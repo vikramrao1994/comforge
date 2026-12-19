@@ -5,16 +5,15 @@ import StatusTag from "../components/StatusTag.vue";
 import { eventText, runtimeLabel, shortTime } from "../model.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { DoctorResult, Prefs } from "../types.ts";
+import RemoteConnections from "./settings/RemoteConnections.vue";
 
 const store = useDispatcher();
 const bridge = useBridge();
 const state = computed(() => store.runtime?.state ?? "unknown");
 const mine = computed(() => ["listening", "paused", "starting"].includes(state.value));
 const doctor = ref<DoctorResult | null>(null);
-const delivery = ref<Record<string, any> | null>(null);
 const prefs = ref<Prefs | null>(store.boot ? { ...store.boot.prefs } : null);
 const extraPath = ref((store.boot?.prefs.extraPath ?? []).join("\n"));
-const webhooks = computed(() => store.config?.config?.events?.webhooks ?? []);
 const exit = computed(() => store.runtime?.process);
 const CLOSE = [
   { label: "Ask each time", value: "ask" },
@@ -24,9 +23,6 @@ const CLOSE = [
 
 async function runDoctor() {
   doctor.value = await store.run("doctor", () => bridge.read<DoctorResult>("doctor"));
-}
-async function checkDelivery() {
-  delivery.value = await store.run("delivery", () => bridge.read("deliveryStatus"));
 }
 async function savePrefs() {
   if (!prefs.value) return;
@@ -73,22 +69,7 @@ async function exportDiagnostics() {
     <AppNotice>Unattended background operation requires verified isolation (a dedicated account or a container, declared in the configuration). Otherwise this app runs attended only.</AppNotice>
   </div>
 
-  <div class="panel">
-    <h2>Remote connections</h2>
-    <p v-if="webhooks.length === 0">No remote connection is configured. Local dispatch works independently.</p>
-    <ul v-else>
-      <li v-for="(hook, i) in webhooks" :key="i">Signed event webhook <code>{{ hook.id ?? i }}</code></li>
-    </ul>
-    <p class="muted">Events leave as signed facts to receivers you configure; nothing a receiver answers is read as a command. A remote approval takes effect only when this dispatcher has received and applied its signed grant. Webhook targets are added in the configuration file (see the guide).</p>
-    <div class="bar">
-      <UButton color="neutral" variant="outline" :disabled="store.busy !== null || !store.configured" @click="checkDelivery">Check delivery status</UButton>
-      <UButton color="neutral" variant="outline" :disabled="store.busy !== null || webhooks.length === 0" @click="store.control('deliverEvents', {})">Deliver pending events…</UButton>
-    </div>
-    <ul v-if="delivery">
-      <li v-for="(target, i) in delivery.targets ?? []" :key="i"><code>{{ target.id ?? i }}</code>: {{ target.status ?? "pending" }}<template v-if="target.cursor"> · delivered up to {{ target.cursor }}</template></li>
-      <li v-if="!(delivery.targets ?? []).length">No delivery target.</li>
-    </ul>
-  </div>
+  <RemoteConnections />
 
   <div v-if="prefs" class="panel">
     <h2>Notifications and window</h2>

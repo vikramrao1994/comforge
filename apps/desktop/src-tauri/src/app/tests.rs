@@ -91,6 +91,7 @@ fn rig() -> Rig {
         notified: Default::default(),
         focus_job: Default::default(),
         signing: "unsigned".into(),
+        sign_in: Default::default(),
     };
     std::fs::create_dir_all(root.join("app")).unwrap();
     std::fs::set_permissions(root.join("app"), std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -549,4 +550,54 @@ fn a_policy_edit_is_judged_by_the_engine_named_in_the_confirmation_and_bound_to_
         r.app.repository_preview(&handle, "policy", json!({ "kind": "hygiene", "draft": invalid })).unwrap_err().code,
         "policy-invalid"
     );
+}
+
+#[test]
+fn an_event_targets_secret_is_stored_natively_and_reaches_only_the_runtime_under_its_variable() {
+    let r = rig();
+    r.script.answer.store(true, Ordering::SeqCst);
+    *r.script.secret.lock().unwrap() = Some("whsec_0123456789abcdef".into());
+    let stored = r.app.webhook_secret_set("host").unwrap();
+    let account = stored["account"].as_str().unwrap().to_owned();
+    assert_eq!(account, "CFDS_WEBHOOK_HOST__SIGNING_SECRET");
+    assert!(stored.get("value").is_none());
+    let config = json!({ "events": { "webhooks": [{ "id": "host", "url": "https://host.example/events", "secretEnv": account, "repositories": ["example/widgets"] }] } });
+    let env = secrets::runtime_env(&config, r.app.store.as_ref()).unwrap();
+    assert_eq!(env, vec![(account.clone(), "whsec_0123456789abcdef".to_owned())]);
+    // A variable the person named themselves is theirs: never read from the store.
+    let theirs = json!({ "events": { "webhooks": [{ "id": "host", "secretEnv": "MY_OWN_SECRET" }] } });
+    assert!(secrets::bound_accounts(&theirs).is_empty());
+    *r.script.secret.lock().unwrap() = Some("short".into());
+    assert_eq!(r.app.webhook_secret_set("host").unwrap_err().code, "secret-too-short");
+    assert_eq!(r.app.webhook_secret_set("../x").unwrap_err().code, "webhook-invalid");
+}
+
+#[test]
+fn a_new_event_target_or_one_that_sends_more_is_named_before_saving() {
+    let before = json!({ "events": { "webhooks": [{ "id": "host", "url": "https://a.example/e", "repositories": ["o/a"] }] } });
+    let after = json!({ "events": { "webhooks": [
+        { "id": "host", "url": "https://a.example/e", "repositories": ["o/a", "o/b"], "lifecycle": true,
+          "interventionDetail": { "recipientKeyId": "k", "recipientPublicKeyPem": "pem" } },
+        { "id": "second", "url": "https://b.example/e", "repositories": ["o/a"] }
+    ] } });
+    let found = widenings(&before, &after);
+    for needle in [
+        "sends job events to https://b.example/e (target second)",
+        "changes which repositories",
+        "lifecycle events to target host",
+        "questions, sealed, to target host",
+    ] {
+        assert!(found.iter().any(|w| w.contains(needle)), "{needle}: {found:?}");
+    }
+    assert!(widenings(&after, &before).iter().all(|w| !w.contains("sends")), "removing a target sends nothing new");
+}
+
+#[test]
+fn a_github_sign_in_starts_only_when_the_person_confirms() {
+    let r = rig();
+    assert_eq!(r.app.github_sign_in_state()["state"], "none");
+    assert_eq!(r.app.github_sign_in().unwrap_err().code, "cancelled");
+    assert_eq!(r.app.github_sign_in_state()["state"], "none");
+    let asked = r.script.asked.lock().unwrap().last().unwrap().1.clone();
+    assert!(asked.contains("never sees it"), "{asked}");
 }

@@ -306,3 +306,42 @@ describe("repositories", () => {
     wrapper.unmount();
   });
 });
+
+describe("connections", () => {
+  test("an event target is checked before anything is saved, then added through the confirmed configuration save", async () => {
+    const bridge = fakeBridge();
+    const { wrapper, store } = await open(bridge);
+    store.go({ name: "settings" });
+    await flushPromises();
+    const panel = () => wrapper.get('[aria-labelledby="remote-connections"]');
+    await panel().get("#target-id").setValue("host");
+    await panel().get("#target-url").setValue("http://example.com/events");
+    await panel().findAll('[role="checkbox"]')[0]?.trigger("click");
+    await button(panel(), "Validate and add").trigger("click");
+    await flushPromises();
+    expect(panel().text()).toContain("HTTPS without credentials");
+    expect(bridge.count("configSave")).toBe(0);
+    await panel().get("#target-url").setValue("https://host.example/events");
+    await button(panel(), "Validate and add").trigger("click");
+    await flushPromises();
+    const [draft] = bridge.calls.find((c) => c.name === "configSave")?.args as [
+      { events: { webhooks: { id: string; url: string; repositories: string[] }[] } },
+    ];
+    expect(draft.events.webhooks).toEqual([{ id: "host", url: "https://host.example/events", repositories: ["example/widgets"] }]);
+    wrapper.unmount();
+  });
+
+  test("GitHub sign-in shows the CLI's one-time code; the window never handles a token", async () => {
+    const bridge = fakeBridge({ github: false, configured: false });
+    const { wrapper, store } = await open(bridge);
+    store.go({ name: "setup" });
+    await flushPromises();
+    await button(wrapper, "Sign in with GitHub").trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("AB12-CD34");
+    expect(wrapper.find('input[type="password"]').exists()).toBe(false);
+    await button(wrapper, "Open github.com/login/device").trigger("click");
+    expect(bridge.calls.find((c) => c.name === "openLink")?.args[0]).toBe("github-device");
+    wrapper.unmount();
+  });
+});

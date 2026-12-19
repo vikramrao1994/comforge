@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import AppNotice from "../components/AppNotice.vue";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import StatusTag from "../components/StatusTag.vue";
 import { addRepository, setDefaultAgent } from "../draft.ts";
 import type { Label } from "../model.ts";
+import type { SignInState } from "../bridge.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { DoctorResult, RepositoryHandle } from "../types.ts";
 
@@ -35,6 +36,42 @@ async function readiness() {
 onMounted(async () => {
   await checkGithub();
   if (store.configured) await readiness();
+});
+
+// ── GitHub: the GitHub CLI's own browser sign-in, checked again until it ends ─────────────
+const signIn = ref<SignInState | null>(null);
+let signInTimer: ReturnType<typeof setInterval> | undefined;
+async function startSignIn() {
+  const started = await store.run("sign-in", () => bridge.githubSignIn());
+  if (!started) return;
+  signIn.value = started;
+  clearInterval(signInTimer);
+  signInTimer = setInterval(async () => {
+    signIn.value = await bridge.githubSignInState().catch(() => signIn.value);
+    if (signIn.value?.state !== "waiting") {
+      clearInterval(signInTimer);
+      await checkGithub();
+    }
+  }, 3000);
+}
+const openDevicePage = () => bridge.openLink("github-device", "", 0).catch(store.fail);
+
+// ── The agent: signed in with its own command; this page checks again by itself ──────────
+// Offline: the agent checks are local, and nothing is read from the network every few seconds.
+let agentTimer: ReturnType<typeof setInterval> | undefined;
+watch(
+  () => agentCheck.value?.status,
+  (status) => {
+    clearInterval(agentTimer);
+    if (store.configured && status && status !== "pass")
+      agentTimer = setInterval(async () => {
+        doctor.value = await bridge.read<DoctorResult>("doctor", { offline: true }).catch(() => doctor.value);
+      }, 5000);
+  },
+);
+onUnmounted(() => {
+  clearInterval(signInTimer);
+  clearInterval(agentTimer);
 });
 
 async function choose() {
@@ -85,7 +122,17 @@ async function start() {
       <p v-if="github?.connected">Signed in as <strong>{{ github.login }}</strong>, through the GitHub CLI on this computer. This app never sees or stores your GitHub credential.</p>
       <template v-else-if="github">
         <p>{{ github.remedy }}</p>
-        <UButton color="neutral" variant="outline" @click="checkGithub">Check again</UButton>
+        <div v-if="signIn?.state === 'waiting'" class="panel" aria-live="polite">
+          <p>Enter this code on github.com:</p>
+          <p class="code"><strong>{{ signIn.code }}</strong></p>
+          <small>Your browser should have opened. Approve the GitHub CLI there; this page notices by itself. The token stays in the GitHub CLI on this computer.</small>
+          <div><UButton color="neutral" variant="outline" @click="openDevicePage">Open github.com/login/device</UButton></div>
+        </div>
+        <AppNotice v-if="signIn?.state === 'failed'" tone="warn">{{ signIn.remedy }}</AppNotice>
+        <div class="bar">
+          <UButton :disabled="store.busy !== null || signIn?.state === 'waiting'" @click="startSignIn">Sign in with GitHub…</UButton>
+          <UButton color="neutral" variant="outline" @click="checkGithub">Check again</UButton>
+        </div>
       </template>
     </div>
 
@@ -133,7 +180,7 @@ async function start() {
       </div>
       <p v-if="agentCheck && agentCheck.status !== 'pass'">
         {{ agentCheck.detail }}<br />
-        <small>Sign in with the agent's own command in a terminal (<code>{{ AGENTS.find((a) => a.id === configuredAgent)?.signIn }}</code>), then run the readiness check. This app never asks for a password or an API key for an agent.</small>
+        <small>Sign in with the agent's own command in a terminal (<code>{{ AGENTS.find((a) => a.id === configuredAgent)?.signIn }}</code>). It is an interactive program of its own, so this app does not run it; it checks again every few seconds while this page is open, and never asks for a password or an API key for an agent.</small>
       </p>
     </div>
 

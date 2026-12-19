@@ -33,6 +33,25 @@ pub fn widenings(before: &Value, after: &Value) -> Vec<String> {
     {
         out.push("removes a revoked authorization from the revocation list".into());
     }
+    // Event targets: anything that sends more, or sends somewhere new, is named.
+    let targets = |v: &Value| v["events"]["webhooks"].as_array().cloned().unwrap_or_default();
+    let before_targets = targets(before);
+    for target in targets(after) {
+        let id = target["id"].as_str().unwrap_or("?");
+        let old = before_targets.iter().find(|t| t["id"] == target["id"]).cloned().unwrap_or(Value::Null);
+        if old.is_null() || old["url"] != target["url"] {
+            out.push(format!("sends job events to {} (target {id})", target["url"].as_str().unwrap_or("?")));
+        }
+        if old["repositories"] != target["repositories"] && !old.is_null() {
+            out.push(format!("changes which repositories' events target {id} receives"));
+        }
+        if target["lifecycle"] == true && old["lifecycle"] != true {
+            out.push(format!("also sends lifecycle events to target {id}"));
+        }
+        if target["interventionDetail"].is_object() && !old["interventionDetail"].is_object() {
+            out.push(format!("sends agents' questions, sealed, to target {id}"));
+        }
+    }
     let empty = Map::new();
     let repos = after["repositories"].as_object().unwrap_or(&empty);
     for (key, entry) in repos {

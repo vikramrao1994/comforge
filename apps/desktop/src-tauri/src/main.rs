@@ -211,6 +211,21 @@ fn prefs_save(app: Shared, prefs: Prefs) -> Result<Value> {
 fn github_identity(app: Shared) -> Value {
     app.github_identity()
 }
+
+#[tauri::command(async)]
+fn github_sign_in(app: Shared) -> Result<Value> {
+    app.github_sign_in()
+}
+
+#[tauri::command(async)]
+fn github_sign_in_state(app: Shared) -> Value {
+    app.github_sign_in_state()
+}
+
+#[tauri::command(async)]
+fn webhook_secret_set(app: Shared, target: String) -> Result<Value> {
+    app.webhook_secret_set(&target)
+}
 #[tauri::command(async)]
 fn export_diagnostics(app: Shared) -> Result<Value> {
     app.export_diagnostics()
@@ -271,6 +286,7 @@ fn main() {
                 notified: Default::default(),
                 focus_job: Default::default(),
                 signing: env!("COMFORGE_DESKTOP_SIGNING").to_owned(),
+                sign_in: Default::default(),
             });
             tauri_app.manage(state);
 
@@ -341,6 +357,9 @@ fn main() {
             notify_attention,
             prefs_save,
             github_identity,
+            github_sign_in,
+            github_sign_in_state,
+            webhook_secret_set,
             export_diagnostics,
         ])
         .run(tauri::generate_context!())

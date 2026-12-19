@@ -210,3 +210,55 @@ describe("policy drafts", () => {
     expect(next.rules).toEqual([{ id: "big", type: "large-file", severity: "error", maxBytes: 20, exclude: ["*.png"] }]);
   });
 });
+
+describe("event targets", () => {
+  const config = {
+    schema: "comforge-dispatch-config/v1",
+    enabled: true,
+    sources: [],
+    repositories: {},
+    events: { mode: "none", staleAfterSeconds: 900 },
+  } as unknown as DispatchConfig;
+  test("a target is HTTPS without credentials (HTTP only to localhost), for chosen repositories", async () => {
+    const d = await import("../draft.ts");
+    const add = (url: string, repositories = ["o/a"]) => d.addWebhook(config, { id: "host", url, repositories, lifecycle: false });
+    expect(add("https://host.example/e").ok).toBe(true);
+    expect(add("http://localhost:8080/e").ok).toBe(true);
+    for (const bad of ["http://host.example/e", `https://user:pw${"@"}host.example/e`, "ftp://x", "not a url"]) expect(add(bad).ok).toBe(false);
+    expect(add("https://host.example/e", []).ok).toBe(false);
+    const r = add("https://host.example/e");
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.draft.events).toMatchObject({
+      mode: "none",
+      staleAfterSeconds: 900,
+      webhooks: [{ id: "host", url: "https://host.example/e", repositories: ["o/a"] }],
+    });
+    expect(d.addWebhook(r.draft, { id: "host", url: "https://other.example", repositories: ["o/a"], lifecycle: false }).ok).toBe(false);
+  });
+  test("its secret is named by account, its questions sealed to a public key, and both can be removed", async () => {
+    const d = await import("../draft.ts");
+    const added = d.addWebhook(config, { id: "host", url: "https://host.example/e", repositories: ["o/a"], lifecycle: true });
+    if (!added.ok) throw new Error(added.reason);
+    const secret = d.setWebhookSecret(added.draft, "host", "CFDS_WEBHOOK_HOST__SIGNING_SECRET");
+    expect(secret.events?.webhooks?.[0]?.secretEnv).toBe("CFDS_WEBHOOK_HOST__SIGNING_SECRET");
+    expect(d.setDetailSealing(secret, "host", { recipientKeyId: "k1", recipientPublicKeyPem: "not a key", signingKeyFile: "" }).ok).toBe(false);
+    expect(
+      d.setDetailSealing(secret, "host", {
+        recipientKeyId: "k1",
+        recipientPublicKeyPem: "-----BEGIN PUBLIC KEY-----\nx\n-----END PUBLIC KEY-----",
+        signingKeyFile: "relative.pem",
+      }).ok,
+    ).toBe(false);
+    const sealed = d.setDetailSealing(secret, "host", {
+      recipientKeyId: "k1",
+      recipientPublicKeyPem: "-----BEGIN PUBLIC KEY-----\nx\n-----END PUBLIC KEY-----",
+      signingKeyFile: "/keys/sign.pem",
+    });
+    if (!sealed.ok) throw new Error(sealed.reason);
+    expect(sealed.draft.events?.webhooks?.[0]?.interventionDetail).toMatchObject({ recipientKeyId: "k1", signingKeyFile: "/keys/sign.pem" });
+    const unsealed = d.setDetailSealing(sealed.draft, "host", null);
+    if (!unsealed.ok) throw new Error(unsealed.reason);
+    expect(unsealed.draft.events?.webhooks?.[0]).not.toHaveProperty("interventionDetail");
+    expect(d.removeWebhook(sealed.draft, "host").events?.webhooks).toEqual([]);
+  });
+});

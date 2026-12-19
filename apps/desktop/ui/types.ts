@@ -176,7 +176,7 @@ export interface DispatchConfig {
   repositories: Record<string, RepositoryEntry>;
   agents?: { default?: string; allowed?: string[]; [key: string]: unknown };
   isolation?: { deployment?: string };
-  events?: { webhooks?: { id?: string; url?: string }[]; [key: string]: unknown };
+  events?: { webhooks?: Webhook[]; [key: string]: unknown };
   [key: string]: unknown;
 }
 
@@ -210,4 +210,19 @@ export interface Onboarding {
   };
   trustedBaseline?: { status?: string; ref?: string | null };
   capabilities: Capability[];
+}
+
+/** An event target of the dispatch configuration (`events.webhooks[]`); unknown keys are kept. */
+export interface Webhook {
+  id?: string;
+  url?: string;
+  secretEnv?: string;
+  repositories?: string[];
+  lifecycle?: boolean;
+  interventionDetail?: {
+    recipientKeyId: string;
+    recipientPublicKeyPem: string;
+    signingKeyFile?: string;
+  };
+  [key: string]: unknown;
 }

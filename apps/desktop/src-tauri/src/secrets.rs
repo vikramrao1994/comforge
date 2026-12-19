@@ -81,6 +81,14 @@ pub fn account_for(repository_key: &str, name: &str) -> Result<String> {
     Ok(format!("{PREFIX}{key}__{name}"))
 }
 
+/// The account of an event target's signing secret: also the variable its `secretEnv` names.
+pub fn webhook_account(target: &str) -> Result<String> {
+    if target.is_empty() || target.len() > 32 || !target.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
+        return Err(AppError::new("webhook-invalid", "an event target's id is letters, digits, - and _"));
+    }
+    account_for(&format!("webhook_{target}"), "SIGNING_SECRET")
+}
+
 pub fn is_account(account: &str) -> bool {
     account.starts_with(PREFIX) && upper_ident(account, 120)
 }
@@ -89,8 +97,7 @@ pub fn is_account(account: &str) -> bool {
 /// an `environment` source. Anything else is the person's own arrangement and is left alone.
 pub fn bound_accounts(config: &Value) -> Vec<String> {
     let mut out = Vec::new();
-    let Some(repositories) = config["repositories"].as_object() else { return out };
-    for entry in repositories.values() {
+    for entry in config["repositories"].as_object().into_iter().flat_map(|r| r.values()) {
         let secrets = &entry["agentPolicy"]["secrets"];
         if secrets["source"].as_str().unwrap_or("environment") != "environment" {
             continue;
@@ -100,6 +107,14 @@ pub fn bound_accounts(config: &Value) -> Vec<String> {
                 if is_account(from) && !out.iter().any(|a| a == from) {
                     out.push(from.to_owned());
                 }
+            }
+        }
+    }
+    // An event target's signing secret, under the variable its `secretEnv` names.
+    for target in config["events"]["webhooks"].as_array().into_iter().flatten() {
+        if let Some(env) = target["secretEnv"].as_str() {
+            if is_account(env) && !out.iter().any(|a| a == env) {
+                out.push(env.to_owned());
             }
         }
     }
@@ -121,7 +136,7 @@ pub fn runtime_env(config: &Value, store: &dyn SecretStore) -> Result<Vec<(Strin
 /// Asks for a value in a native prompt owned by the system, not by the window. The texts are
 /// fixed; the repository and the name are passed as arguments, never spliced into a script.
 pub fn prompt(repository: &str, name: &str) -> Result<Option<String>> {
-    let message = format!("Enter the value of {name} for {repository}. It is stored in the system credential store and given only to this repository's permitted job phases.");
+    let message = format!("Enter the value of {name} for {repository}. It is stored in the system credential store and given only to the dispatcher runtime, where it is used; this application never shows it again.");
     #[cfg(target_os = "macos")]
     let output = Command::new("/usr/bin/osascript")
         .args([

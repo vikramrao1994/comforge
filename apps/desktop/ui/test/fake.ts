@@ -52,6 +52,8 @@ export interface Fake extends Bridge {
     runtime: RuntimeState["state"];
     configured: boolean;
     fail: Record<string, { code: string; message: string; detail: Json } | undefined>;
+    /** Whether GitHub is signed in (default true). */
+    github?: boolean;
   };
   count(name: string): number;
 }
@@ -230,7 +232,11 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
     openLink: (kind, repository, number) => record("openLink", [kind, repository, number], () => ({})),
     notifyAttention: (jobId, category) => record("notifyAttention", [jobId, category], () => ({ notified: false })),
     prefsSave: (prefs) => record("prefsSave", [prefs], () => prefs),
-    githubIdentity: () => record("githubIdentity", [], () => ({ connected: true, login: "octocat" })),
+    githubIdentity: () =>
+      record("githubIdentity", [], () => (state.github === false ? { connected: false, remedy: "Sign in to GitHub" } : { connected: true, login: "octocat" })),
+    githubSignIn: () => record("githubSignIn", [], () => ({ state: "waiting" as const, code: "AB12-CD34" })),
+    githubSignInState: () => record("githubSignInState", [], () => ({ state: "waiting" as const, code: "AB12-CD34" })),
+    webhookSecretSet: (target) => record("webhookSecretSet", [target], () => ({ account: `CFDS_WEBHOOK_${target.toUpperCase()}__SIGNING_SECRET` })),
     exportDiagnostics: () => record("exportDiagnostics", [], () => ({})),
   };
   return fake;

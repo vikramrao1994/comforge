@@ -41,6 +41,8 @@ impl App {
     pub fn open_link(&self, kind: &str, repository: &str, number: u64) -> Result<Value> {
         let url = match kind {
             "docs" => "https://github.com/vikramrao1994/comforge/blob/main/docs/guides/dispatcher-desktop.md".to_owned(),
+            // The GitHub CLI's device sign-in page, for a browser that did not open by itself.
+            "github-device" => "https://github.com/login/device".to_owned(),
             "issue" | "pull" if valid_repository(repository) && number > 0 => {
                 format!("https://github.com/{repository}/{}/{number}", if kind == "issue" { "issues" } else { "pull" })
             }
@@ -93,9 +95,67 @@ impl App {
             {
                 json!({ "connected": true, "login": login })
             }
-            Some(_) => json!({ "connected": false, "remedy": "Sign in to GitHub: run `gh auth login` in a terminal, then check again." }),
+            Some(_) => {
+                json!({ "connected": false, "remedy": "Sign in to GitHub with the button below (the GitHub CLI's own browser sign-in), or run `gh auth login` in a terminal; this page checks again by itself." })
+            }
             None => {
                 json!({ "connected": false, "remedy": "The GitHub CLI (gh) was not found or did not answer. Install it from cli.github.com, sign in with `gh auth login`, then check again." })
+            }
+        }
+    }
+
+    /// Starts the GitHub CLI's own browser sign-in, after the person confirms. The window gets
+    /// the one-time code to show; the token is written to the GitHub CLI's store, never here.
+    pub fn github_sign_in(&self) -> Result<Value> {
+        if let Some(running) = self.sign_in.lock().unwrap().as_ref().filter(|s| s.outcome.is_none()) {
+            return Ok(json!({ "state": "waiting", "code": running.code }));
+        }
+        if !self.prompts.confirm(
+            "Sign in to GitHub",
+            "Sign in with the GitHub CLI (gh)?\n\nYour browser opens github.com, where you enter the one-time code this window shows and approve the GitHub CLI. The CLI keeps the token in its own store on this computer; this application never sees it.",
+            "Sign in",
+        ) {
+            return Err(AppError::new("cancelled", "nothing was started"));
+        }
+        let login = crate::tools::device_login(&self.prefs().extra_path, "gh", Duration::from_secs(15 * 60)).ok_or_else(|| {
+            AppError::new(
+                "github-unavailable",
+                "the GitHub CLI (gh) did not start a sign-in: install it from cli.github.com, or run `gh auth login` in a terminal",
+            )
+        })?;
+        let code = login.code.clone();
+        *self.sign_in.lock().unwrap() = Some(SignIn { code: login.code, done: login.done, outcome: None });
+        Ok(json!({ "state": "waiting", "code": code }))
+    }
+
+    /// Where a sign-in started here stands: none, waiting (with its code), done or failed.
+    pub fn github_sign_in_state(&self) -> Value {
+        let mut guard = self.sign_in.lock().unwrap();
+        let Some(sign_in) = guard.as_mut() else { return json!({ "state": "none" }) };
+        if sign_in.outcome.is_none() {
+            if let Ok(ok) = sign_in.done.try_recv() {
+                sign_in.outcome = Some(ok);
+            }
+        }
+        match sign_in.outcome {
+            None => json!({ "state": "waiting", "code": sign_in.code }),
+            Some(true) => json!({ "state": "done" }),
+            Some(false) => {
+                json!({ "state": "failed", "remedy": "The sign-in did not finish (cancelled, refused or timed out). Start it again, or run `gh auth login` in a terminal." })
+            }
+        }
+    }
+
+    /// Stores the signing secret of one event target in the OS credential store, under the
+    /// account its `secretEnv` names; the runtime child receives it as that variable.
+    pub fn webhook_secret_set(&self, target: &str) -> Result<Value> {
+        let account = secrets::webhook_account(target)?;
+        match self.prompts.secret(&format!("the event target {target}"), "SIGNING_SECRET")? {
+            None => Err(AppError::new("cancelled", "nothing was stored")),
+            Some(value) if value.len() < 16 => Err(AppError::new("secret-too-short", "a webhook signing secret is at least 16 characters")),
+            Some(value) => {
+                self.store.set(&account, &value)?;
+                Ok(json!({ "account": account, "stored": true }))
             }
         }
     }

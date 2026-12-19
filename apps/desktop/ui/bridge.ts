@@ -48,12 +48,27 @@ export interface Bridge {
   secretSet(repositoryKey: string, name: string): Promise<{ account: string }>;
   secretStatus(accounts: string[]): Promise<Record<string, boolean>>;
   secretDelete(account: string): Promise<Json>;
-  openLink(kind: "issue" | "pull" | "docs", repository: string, number: number): Promise<Json>;
+  openLink(
+    kind: "issue" | "pull" | "docs" | "github-device",
+    repository: string,
+    number: number,
+  ): Promise<Json>;
   notifyAttention(jobId: string, category: string): Promise<Json>;
   prefsSave(prefs: Prefs): Promise<Prefs>;
   githubIdentity(): Promise<{ connected: boolean; login?: string; remedy?: string }>;
+  /** The GitHub CLI's own browser sign-in: its one-time code; the token never comes here. */
+  githubSignIn(): Promise<SignInState>;
+  githubSignInState(): Promise<SignInState>;
+  /** An event target's signing secret, typed into a native prompt and kept in the OS store. */
+  webhookSecretSet(target: string): Promise<{ account: string }>;
   exportDiagnostics(): Promise<Json>;
 }
+
+export type SignInState = {
+  state: "none" | "waiting" | "done" | "failed";
+  code?: string;
+  remedy?: string;
+};
 
 type Invoke = (command: string, args?: Json) => Promise<unknown>;
 
@@ -85,6 +100,9 @@ export function nativeBridge(invoke: Invoke): Bridge {
     notifyAttention: (jobId, category) => call("notify_attention", { jobId, category }),
     prefsSave: (prefs) => call("prefs_save", { prefs }),
     githubIdentity: () => call("github_identity"),
+    githubSignIn: () => call("github_sign_in"),
+    githubSignInState: () => call("github_sign_in_state"),
+    webhookSecretSet: (target) => call("webhook_secret_set", { target }),
     exportDiagnostics: () => call("export_diagnostics"),
   };
 }

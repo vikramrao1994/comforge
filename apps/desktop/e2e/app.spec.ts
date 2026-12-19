@@ -133,3 +133,28 @@ test("screenshot: a policy edit under review (synthetic data)", async ({ page })
   await expect(editor.getByText("Relaxes the policy")).toBeVisible();
   await editor.screenshot({ path: `test-results/screens/${test.info().project.name}-policy-review.png` });
 });
+
+for (const scheme of ["light", "dark"] as const)
+  test(`no accessibility violation: settings and remote connections, ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const violations = await open(page, "inbox", "settings");
+    const panel = page.locator('[aria-labelledby="remote-connections"]');
+    await expect(panel).toBeVisible();
+    await activate(page, panel.locator("summary", { hasText: "Add an event target" }));
+    await expect(page.locator("#target-url")).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    expect(violations).toEqual([]);
+    await panel.screenshot({ path: `test-results/screens/${test.info().project.name}-remote-connections-${scheme}.png` });
+  });
+
+test("GitHub sign-in shows the CLI's one-time code, accessibly, and asks for no credential", async ({ page }) => {
+  const violations = await open(page, "signin", "setup");
+  await activate(page, page.getByRole("button", { name: "Sign in with GitHub" }));
+  await expect(page.getByText("AB12-CD34")).toBeVisible();
+  expect(await page.locator('input[type="password"]').count()).toBe(0);
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(results.violations.map((v) => v.id)).toEqual([]);
+  expect(violations).toEqual([]);
+  await page.screenshot({ path: `test-results/screens/${test.info().project.name}-github-sign-in.png` });
+});

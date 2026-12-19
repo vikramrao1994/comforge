@@ -25,6 +25,9 @@ const COMMANDS: &[&str] = &[
     "notify_attention",
     "prefs_save",
     "github_identity",
+    "github_sign_in",
+    "github_sign_in_state",
+    "webhook_secret_set",
     "export_diagnostics",
 ];
 

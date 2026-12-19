@@ -14,6 +14,7 @@ import ui from "./ui.ts";
 const id = (n: number) => `job-${String(n).repeat(32)}`;
 const scenarios: Record<string, () => Fake> = {
   empty: () => fakeBridge({ configured: false, jobs: [] }),
+  signin: () => fakeBridge({ configured: false, jobs: [], github: false }),
   inbox: () =>
     fakeBridge({
       jobs: [
@@ -104,3 +105,4 @@ const view = params.get("view");
 if (view === "repository")
   useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets" });
 if (view === "settings") useDispatcher(pinia).go({ name: "settings" });
+if (view === "setup") useDispatcher(pinia).go({ name: "setup" });

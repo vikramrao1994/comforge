@@ -75,6 +75,13 @@ pub struct EngineInfo {
     pub problem: Option<AppError>,
 }
 
+/// The GitHub CLI's browser sign-in: its one-time code and, once known, its outcome.
+pub struct SignIn {
+    pub code: String,
+    pub done: std::sync::mpsc::Receiver<bool>,
+    pub outcome: Option<bool>,
+}
+
 pub struct App {
     pub engine: EngineClient,
     pub info: EngineInfo,
@@ -87,6 +94,8 @@ pub struct App {
     pub notified: Mutex<HashSet<String>>,
     pub focus_job: Mutex<Option<String>>,
     pub signing: String,
+    /// A GitHub sign-in started from the window, while it runs and once it ended.
+    pub sign_in: Mutex<Option<SignIn>>,
 }
 
 pub fn now_iso() -> String {

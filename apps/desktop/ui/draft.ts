@@ -126,3 +126,105 @@ export function removeSecretBinding(
 }
 
 export const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+
+// ── Event targets (events.webhooks) ───────────────────────────────────────────────────────
+
+export type WebhookResult = { ok: true; draft: DispatchConfig } | { ok: false; reason: string };
+
+/** A new target: HTTPS (or HTTP to localhost), the repositories it may hear about, no secret yet. */
+export function addWebhook(
+  config: DispatchConfig,
+  target: { id: string; url: string; repositories: string[]; lifecycle: boolean },
+): WebhookResult {
+  if (!/^[A-Za-z0-9_-]{1,32}$/.test(target.id))
+    return { ok: false, reason: "a target id is letters, digits, - and _" };
+  let url: URL;
+  try {
+    url = new URL(target.url);
+  } catch {
+    return { ok: false, reason: "that is not a URL" };
+  }
+  const local =
+    url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (!(url.protocol === "https:" || local) || url.username || url.password)
+    return {
+      ok: false,
+      reason: "a target is HTTPS without credentials in the URL (plain HTTP only to localhost)",
+    };
+  if (target.repositories.length === 0)
+    return { ok: false, reason: "choose the repositories whose events this target receives" };
+  const draft = clone(config);
+  const events = (draft.events ?? {}) as NonNullable<DispatchConfig["events"]>;
+  const webhooks = [...(events.webhooks ?? [])];
+  if (webhooks.some((w) => w.id === target.id))
+    return { ok: false, reason: `a target ${target.id} exists already` };
+  webhooks.push({
+    id: target.id,
+    url: target.url,
+    repositories: [...target.repositories],
+    ...(target.lifecycle ? { lifecycle: true } : {}),
+  });
+  draft.events = { ...events, webhooks };
+  return { ok: true, draft };
+}
+
+export function removeWebhook(config: DispatchConfig, id: string): DispatchConfig {
+  const draft = clone(config);
+  const events = (draft.events ?? {}) as NonNullable<DispatchConfig["events"]>;
+  draft.events = { ...events, webhooks: (events.webhooks ?? []).filter((w) => w.id !== id) };
+  return draft;
+}
+
+/** Names the variable the target's signing secret is given to the runtime under (its account). */
+export function setWebhookSecret(
+  config: DispatchConfig,
+  id: string,
+  account: string,
+): DispatchConfig {
+  const draft = clone(config);
+  const events = (draft.events ?? {}) as NonNullable<DispatchConfig["events"]>;
+  draft.events = {
+    ...events,
+    webhooks: (events.webhooks ?? []).map((w) => (w.id === id ? { ...w, secretEnv: account } : w)),
+  };
+  return draft;
+}
+
+/**
+ * Sealed questions for one target: its X25519 recipient key, and optionally the dispatcher's own
+ * Ed25519 signing key file (the guide's host-first order applies: the host pins it first).
+ */
+export function setDetailSealing(
+  config: DispatchConfig,
+  id: string,
+  sealing: { recipientKeyId: string; recipientPublicKeyPem: string; signingKeyFile: string } | null,
+): WebhookResult {
+  if (sealing) {
+    if (
+      !sealing.recipientKeyId.trim() ||
+      !sealing.recipientPublicKeyPem.includes("BEGIN PUBLIC KEY")
+    )
+      return { ok: false, reason: "a recipient key id and the host's public key (PEM) are needed" };
+    if (sealing.signingKeyFile && !sealing.signingKeyFile.startsWith("/"))
+      return { ok: false, reason: "the signing key file is an absolute path" };
+  }
+  const draft = clone(config);
+  const events = (draft.events ?? {}) as NonNullable<DispatchConfig["events"]>;
+  draft.events = {
+    ...events,
+    webhooks: (events.webhooks ?? []).map((w) => {
+      if (w.id !== id) return w;
+      const { interventionDetail: _dropped, ...rest } = w;
+      if (!sealing) return rest;
+      return {
+        ...rest,
+        interventionDetail: {
+          recipientKeyId: sealing.recipientKeyId.trim(),
+          recipientPublicKeyPem: sealing.recipientPublicKeyPem.trim(),
+          ...(sealing.signingKeyFile ? { signingKeyFile: sealing.signingKeyFile } : {}),
+        },
+      };
+    }),
+  };
+  return { ok: true, draft };
+}

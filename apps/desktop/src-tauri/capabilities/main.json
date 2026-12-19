@@ -29,6 +29,9 @@
     "allow-notify-attention",
     "allow-prefs-save",
     "allow-github-identity",
+    "allow-github-sign-in",
+    "allow-github-sign-in-state",
+    "allow-webhook-secret-set",
     "allow-export-diagnostics"
   ]
 }
