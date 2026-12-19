@@ -11,7 +11,8 @@ Specification: issue #192 (digest `234ac4f3…`) with its revision 1 (transfer t
 the dispatcher presentation decisions; the owner confirmed it in scope before work began), its
 three input artifacts, and the owner's instructions during the work: make the window look like the
 owner's design system, standardize the website with it, use its icon buttons and its chip buttons,
-and move the website's cards too. Base: `9f8bf5e` (main after #193). Tested head: the head this
+and move the website's cards too; then revision 2 (ship the window as 0.1.2 from this pull
+request; the owner confirmed it and chose to publish 0.1.1 first). Base: `9f8bf5e` (main after #193). Tested head: the head this
 report is committed in. Guide: [the desktop application](../guides/dispatcher-desktop.md).
 Contract: [desktop frontend](../contributing/desktop-frontend.md).
 
@@ -19,7 +20,8 @@ Contract: [desktop frontend](../contributing/desktop-frontend.md).
 |---|---|
 | window | implemented on this branch; no new native command, permission or privilege |
 | website | implemented, not deployed: deployment follows the existing hosting path after a person merges |
-| desktop release | none. The window's version stays 0.1.1; a next preview ships through the release automation under a release intent the owner decides |
+| desktop 0.1.2 | a candidate on this branch: the version, `release.json` and the changelog say 0.1.2. **Not released.** It releases from the merge of this pull request, after that commit's CI gate and the owner's approval of the protected environment ([revision 2](#revision-2-release-012)) |
+| desktop 0.1.1 | **not published.** Its release run (`50537554543`, for `179d521`) was refused before it built: the environment `comforge-desktop-release` does not allow the branch `main` |
 | npm packages | unchanged: no package source changed |
 
 ## Audit
@@ -137,6 +139,34 @@ window's own cost is what is measured.
 The packaged application's memory and CPU were not measured again (desktop-001: application
 98 MiB, engine 77 to 80 MiB, idle CPU under 1 %). The window adds no timer, no polling and no
 continuous animation, so no change there is expected; that is an expectation, not a measurement.
+
+<a id="revision-2-release-012"></a>
+## Revision 2: release 0.1.2
+
+| What | State |
+|---|---|
+| 0.1.1, checked first | not published: no `desktop/v0.1.1` tag or release. The run that should have released it (`50537554543`, triggered by #194's merge) planned the release, then both build jobs were refused before starting: *Branch "main" is not allowed to deploy to comforge-desktop-release due to environment protection rules*. The environment still allows only `desktop/v*` tags, from before #190 moved the release to a merged intent on `main` |
+| The owner's decision | publish 0.1.1 first, then 0.1.2 |
+| The CI failure on #195 | the macOS browser job measured a status badge mid-fade (an out-in swap's instant between leave and enter). The checks now also wait for running animations and check twice; a loading spinner is not waited for, and stands still with reduced motion |
+| 0.1.2 in this pull request | the version together in `package.json`, `tauri.conf.json`, `Cargo.toml` and its lock entry; `release.json` with the summary and changes; the changelog section. The release automation, the #194 intent fix, signing and sealing, the protected environment, the update key and the signed update archives are unchanged |
+| Published, verified, updater | not yet: each needs the steps below, in order |
+
+<a id="owner-actions"></a>
+Owner actions, in order (none is something this pull request can do):
+
+1. Allow `main` in the environment `comforge-desktop-release` (Settings → Environments →
+   Deployment branches and tags), keeping yourself as the required reviewer.
+2. Re-run the failed jobs of run `50537554543` and approve the environment: 0.1.1 is built,
+   checked, published and confirmed from `179d521`. Then commit its release record (the
+   `desktop-release-0.1.1.json` it carries) under `releases/desktop/`, which advances the update feed.
+3. Review and merge this pull request. Its merge commit's CI gate starts the 0.1.2 release;
+   approve the environment again. Then commit 0.1.2's release record the same way.
+
+After step 3, still to do and to add here: the published tag, commit, installers and checksums;
+the packaged self-check; the signed update payload and the public manifest; and 0.1.1 → 0.1.2
+through the real signed updater on macOS (Apple silicon), with its confirmation, its deferral while
+a job runs, and the profile kept. Until then the updater path is covered only by the fixture
+rehearsal (`scripts/update-rehearsal.ts`, a throwaway key between two packaged builds).
 
 ## Known limitations
 
