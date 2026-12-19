@@ -7,6 +7,14 @@
  *   bun scripts/release.ts collect <target> <signing>    assets, checksums, SBOM, candidate record
  *   bun scripts/release.ts verify <directory>            every asset still matches its checksum
  *   bun scripts/release.ts notes <directory>             the release notes, from the candidate records
+ *   bun scripts/release.ts channel <directory>           stable or preview, and why (the release policy)
+ *
+ * The release policy, in one place (`channel`): each target has a support level and a signing
+ * expectation. An asset's name and the notes say both, per platform. The release as a whole is a
+ * pre-release ("preview") when a supported target whose system expects a signature was built
+ * without one, or when it holds no supported target at all; otherwise it is stable. A preview
+ * target (Linux, until its support is verified in use) never makes a release a preview by itself,
+ * and is never presented as supported: its files and its row in the notes say "preview".
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -17,11 +25,12 @@ export const TAG_PREFIX = "desktop/v";
 export const SIGNING = ["signed", "unsigned"] as const;
 export type Signing = (typeof SIGNING)[number];
 /** Targets a release may contain: the ones CI builds, tests and smoke-tests. */
-export const TARGETS: Record<string, { os: string; notarized: boolean; bundles: Record<string, string> }> = {
+export const TARGETS: Record<string, { os: string; notarized: boolean; support: "supported" | "preview"; bundles: Record<string, string> }> = {
   // macOS checks a developer signature and a notarization before it opens an application.
-  "aarch64-apple-darwin": { os: "macOS (Apple silicon)", notarized: true, bundles: { dmg: ".dmg" } },
-  // Linux packages carry no such signature: their integrity is the checksum.
-  "x86_64-unknown-linux-gnu": { os: "Linux (x86-64)", notarized: false, bundles: { deb: ".deb", appimage: ".AppImage" } },
+  "aarch64-apple-darwin": { os: "macOS (Apple silicon)", notarized: true, support: "supported", bundles: { dmg: ".dmg" } },
+  // Linux packages carry no such signature: their integrity is the checksum. Built and
+  // smoke-tested in CI under a virtual display; a preview until its support is verified in use.
+  "x86_64-unknown-linux-gnu": { os: "Linux (x86-64)", notarized: false, support: "preview", bundles: { deb: ".deb", appimage: ".AppImage" } },
 };
 
 /** Whether a build is a preview: a target whose system expects a signature, built without one. */
@@ -62,7 +71,9 @@ export function check(input: CheckInput): { ok: true; version: string } | { ok: 
 
 export function assetName(version: string, target: string, signing: Signing, extension: string): string {
   // An unsigned macOS build says so in its file name: it can never be mistaken for a signed one.
-  return `comforge-dispatcher-${version}-${target}${isPreview(target, signing) ? "-unsigned-preview" : ""}${extension}`;
+  // A preview target says so too: a file never looks more supported than its platform is.
+  const suffix = isPreview(target, signing) ? "-unsigned-preview" : TARGETS[target]?.support === "preview" ? "-preview" : "";
+  return `comforge-dispatcher-${version}-${target}${suffix}${extension}`;
 }
 
 /** Packages of a Cargo.lock, with the checksum the registry recorded for each. */
@@ -88,6 +99,23 @@ export interface Candidate {
   assets: { name: string; sha256: string; bytes: number }[];
 }
 
+/** What one platform's files are, in the notes' words. */
+export function platformLabel(target: string, signing: Signing): string {
+  const t = TARGETS[target];
+  const signed =
+    signing === "signed" ? "signed and notarized" : t?.notarized ? "unsigned (the system warns before opening it)" : "no code signature (verify the checksum)";
+  return `${t?.support === "preview" ? "preview" : "supported"}; ${signed}`;
+}
+
+/** The release policy: stable, or a pre-release with the reasons. */
+export function channel(candidates: readonly Candidate[]): { channel: "stable" | "preview"; reasons: string[] } {
+  const reasons: string[] = [];
+  const supported = candidates.filter((c) => TARGETS[c.target]?.support === "supported");
+  if (supported.length === 0) reasons.push("it holds no supported platform");
+  for (const c of supported) if (isPreview(c.target, c.signing)) reasons.push(`${TARGETS[c.target]?.os ?? c.target} is not signed and notarized`);
+  return { channel: reasons.length ? "preview" : "stable", reasons };
+}
+
 export function notes(candidates: readonly Candidate[]): string {
   const first = candidates[0];
   if (!first) throw new Error("no candidate record");
@@ -107,16 +135,20 @@ export function notes(candidates: readonly Candidate[]): string {
       .map(([name, version]) => `\`${name}\` ${version}`)
       .join(", ")}, run by ${first.engine.runtime}. The application verifies this engine against the digest built into it and refuses any other.`,
     "",
-    "| File | Platform | Signing | SHA-256 |",
+    (() => {
+      const c = channel(candidates);
+      return c.channel === "stable"
+        ? "**Release channel: stable.** Every supported platform's build is signed where its system expects a signature."
+        : `**Release channel: preview** (a pre-release): ${c.reasons.join("; ")}.`;
+    })(),
+    "",
+    "| File | Platform | Support and signing | SHA-256 |",
     "|---|---|---|---|",
     ...candidates.flatMap((c) =>
-      c.assets.map(
-        (a) =>
-          `| \`${a.name}\` | ${TARGETS[c.target]?.os ?? c.target} | ${c.signing === "signed" ? "signed, notarized" : TARGETS[c.target]?.notarized ? "unsigned" : "not signed (verify the checksum)"} | \`${a.sha256}\` |`,
-      ),
+      c.assets.map((a) => `| \`${a.name}\` | ${TARGETS[c.target]?.os ?? c.target} | ${platformLabel(c.target, c.signing)} | \`${a.sha256}\` |`),
     ),
     "",
-    "Linux packages carry no code signature: verify them by the checksum above.",
+    "Linux packages carry no code signature: verify them by the checksum above. Linux is a preview platform: built, tested and smoke-tested in CI, not yet verified in use.",
     "Windows is not supported: the dispatcher itself refuses it. macOS on Intel is not built or tested.",
     "Install, upgrade, uninstall and rollback: `docs/guides/dispatcher-desktop.md`. Each target's software bill of materials (`sbom-<target>.json`) is attached. No build provenance attestation is made yet: verify by checksum.",
   ];
@@ -221,8 +253,12 @@ if (import.meta.main) {
     if (problems.length) process.exit(1);
   } else if (command === "notes" && a) {
     process.stdout.write(notes(candidatesIn(a)));
+  } else if (command === "channel" && a) {
+    const decided = channel(candidatesIn(a));
+    process.stdout.write(`${JSON.stringify(decided, null, 2)}\n`);
+    if (process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT, `channel=${decided.channel}\n`, { flag: "a" });
   } else {
-    process.stderr.write("usage: release.ts check | collect <target> <signed|unsigned> | verify <dir> | notes <dir>\n");
+    process.stderr.write("usage: release.ts check | collect <target> <signed|unsigned> | verify <dir> | notes <dir> | channel <dir>\n");
     process.exit(2);
   }
 }

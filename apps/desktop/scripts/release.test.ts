@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { assetName, type Candidate, cargoPackages, check, notes, TARGETS, verify, versions } from "./release.ts";
+import { assetName, type Candidate, cargoPackages, channel, check, notes, platformLabel, TARGETS, verify, versions } from "./release.ts";
 
 const root = path.join(import.meta.dir, "..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
@@ -77,13 +77,25 @@ describe("what a release says about itself", () => {
     expect(unsigned).toContain("Windows is not supported");
     const signed = notes([staged("signed").c]);
     expect(signed).toContain("signed and notarized");
-    // A Linux package is never called signed, and never a preview for lacking a signature.
+    // A Linux package is never called signed; it is a preview platform, and its name says so.
     const linux = staged("unsigned", "x86_64-unknown-linux-gnu");
-    expect(linux.name).toBe("comforge-dispatcher-0.1.0-x86_64-unknown-linux-gnu.deb");
+    expect(linux.name).toBe("comforge-dispatcher-0.1.0-x86_64-unknown-linux-gnu-preview.deb");
     expect(verify(linux.dir)).toEqual([]);
-    expect(notes([linux.c])).toContain("not signed (verify the checksum)");
+    expect(notes([linux.c])).toContain("preview; no code signature (verify the checksum)");
     expect(notes([linux.c])).not.toContain("is signed");
     expect(signed).not.toContain("Unsigned preview");
+  });
+
+  test("the release channel: a supported platform unsigned is a preview; a preview platform alone is too; Linux never forces one", () => {
+    const mac = (signing: Candidate["signing"]) => staged(signing).c;
+    const linux = staged("unsigned", "x86_64-unknown-linux-gnu").c;
+    expect(channel([mac("signed"), linux])).toEqual({ channel: "stable", reasons: [] });
+    expect(notes([mac("signed"), linux])).toContain("**Release channel: stable.**");
+    expect(channel([mac("unsigned"), linux])).toEqual({ channel: "preview", reasons: ["macOS (Apple silicon) is not signed and notarized"] });
+    expect(notes([mac("unsigned"), linux])).toContain("**Release channel: preview** (a pre-release)");
+    expect(channel([linux])).toEqual({ channel: "preview", reasons: ["it holds no supported platform"] });
+    expect(platformLabel("aarch64-apple-darwin", "signed")).toBe("supported; signed and notarized");
+    expect(platformLabel("x86_64-unknown-linux-gnu", "unsigned")).toBe("preview; no code signature (verify the checksum)");
   });
 
   test("a changed, missing or misnamed asset fails verification", () => {

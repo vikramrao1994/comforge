@@ -98,17 +98,21 @@ describe("desktop-release.yml", () => {
     expect(targets.some((t) => t.includes("windows"))).toBe(false);
   });
 
-  test("publication verifies every asset again, creates the release on the pushed tag, and marks an unsigned build", () => {
+  test("publication verifies every asset again, creates the release on the pushed tag, and lets the release policy decide the channel", () => {
     const publish = wf.jobs.publish as Job;
     expect(at(publish, "release.ts verify release-assets")).toBeLessThan(at(publish, "gh release create"));
     const create = publish.steps.find((s) => (s.run ?? "").includes("gh release create"));
     expect(create?.run).toContain('gh release create "$TAG" --verify-tag');
+    // Stable only when the policy says so; anything else (preview, or no answer) is a pre-release.
+    expect(at(publish, "release.ts channel release-assets")).toBeLessThan(at(publish, "release create"));
+    expect(create?.run).toContain('if [ "$CHANNEL" != "stable" ]; then');
     expect(create?.run).toContain("--prerelease");
-    expect(create?.run).toContain("(unsigned preview)");
+    expect(create?.run).not.toContain("unsigned-preview*");
     expect(create?.env).toEqual({
       GH_TOKEN: expr("steps.app-token.outputs.token || secrets.COMFORGE_RELEASE_TOKEN"),
       TAG: expr("github.ref_name"),
       VERSION: expr("needs.verify.outputs.version"),
+      CHANNEL: expr("steps.channel.outputs.channel"),
     });
     // Without the owner's credential nothing is published, and the run says what is missing.
     expect(create?.run).toContain('if [ -z "$GH_TOKEN" ]; then');

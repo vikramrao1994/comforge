@@ -14,8 +14,10 @@
 #            uploaded.
 #   publish  verifies every asset against its recorded checksum again, then creates the GitHub
 #            release on the tag with the owner's release credential from that environment (a
-#            GitHub App installation token, or a fine-grained token). An unsigned build is
-#            published as a pre-release.
+#            GitHub App installation token, or a fine-grained token). The release policy
+#            (apps/desktop/scripts/release.ts channel) decides stable or pre-release: a supported
+#            platform built unsigned makes a pre-release; a preview platform (Linux) is labelled
+#            preview in its file names and notes, and never makes the release one by itself.
 #
 # The workflow's own token stays read-only in every job: no job widens `permissions`. A build
 # provenance attestation needs `id-token: write` and `attestations: write`, which the repository's
@@ -164,9 +166,11 @@ jobs:
           pattern: desktop-release-*
           path: release-assets
           merge-multiple: true
-      - name: Every asset still matches its recorded checksum; one version, one commit
+      - name: Every asset still matches its recorded checksum; one version, one commit; the release channel
+        id: channel
         run: |
           bun apps/desktop/scripts/release.ts verify release-assets
+          bun apps/desktop/scripts/release.ts channel release-assets
           bun apps/desktop/scripts/release.ts notes release-assets > release-notes.md
       # The owner's release credential, as in release.yml: a GitHub App (preferred: a short-lived
       # installation token for this repository) when COMFORGE_APP_ID is configured; otherwise the
@@ -180,11 +184,12 @@ jobs:
           private-key: ${{ secrets.COMFORGE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
-      - name: Create the release (a pre-release while any installer is unsigned)
+      - name: Create the release (a pre-release when the release policy says preview)
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.COMFORGE_RELEASE_TOKEN }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.verify.outputs.version }}
+          CHANNEL: ${{ steps.channel.outputs.channel }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::error::Publishing needs the owner's release credential in environment comforge-desktop-release (vars.COMFORGE_APP_ID + secrets.COMFORGE_APP_PRIVATE_KEY, or secrets.COMFORGE_RELEASE_TOKEN). The verified candidates are this run's artifacts."
@@ -192,8 +197,8 @@ jobs:
           fi
           flags=""
           title="Comforge Dispatcher Desktop $VERSION"
-          if ls release-assets/*unsigned-preview* >/dev/null 2>&1; then
+          if [ "$CHANNEL" != "stable" ]; then
             flags="--prerelease"
-            title="$title (unsigned preview)"
+            title="$title (preview)"
           fi
           gh release create "$TAG" --verify-tag --title "$title" --notes-file release-notes.md $flags release-assets/*
