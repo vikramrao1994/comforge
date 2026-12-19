@@ -81,7 +81,7 @@ export const CATALOG = [
             {
                 code: "allow-broad",
                 meaning: "an allow rule grants a whole tool or an interpreter",
-                remediation: "Allow specific commands, e.g. Bash(bun run test:*).",
+                remediation: "Allow specific commands, e.g. Bash(bun run test *).",
             },
             {
                 code: "allow-added",

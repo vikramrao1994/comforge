@@ -208,7 +208,7 @@ export const agentPermissions = {
                     subject: p,
                     message: `permissions.allow grants "${safeValue(p)}", which lets the agent run any command or use the whole tool without asking`,
                     confidence: "semantic",
-                    remediation: "Allow the specific commands the agent needs (e.g. `Bash(bun run test:*)`), not a whole tool or interpreter.",
+                    remediation: "Allow the specific commands the agent needs (e.g. `Bash(bun run test *)`), not a whole tool or interpreter.",
                 });
         const fullAccess = [...s.modes].find(([k, v]) => k.endsWith("sandbox_mode") && v === "danger-full-access")?.[0];
         if (s.modes.get("defaultMode") === "bypassPermissions" || fullAccess)
