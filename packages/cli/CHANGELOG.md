@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.26.1
+
+- Issue #188: verify (and the resume brief) count only an initiative's own commits for the commit trailer, leaving out commits on the trusted base branch as fetched from the remote, so a branch that took in its base branch can be verified; a moved local ref exempts nothing.
+
 ## 0.26.0
 
 - Issue #181: the dispatch lifecycle port reports where and why a delivery stopped and what verification needs; ignored .claude files count as settings only where Claude Code reads them; dispatch authorize takes --execute or --write.

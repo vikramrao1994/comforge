@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Issue #188: verify (and the resume brief) count only an initiative's own commits for the commit trailer, leaving out commits on the trusted base branch as fetched from the remote, so a branch that took in its base branch can be verified; a moved local ref exempts nothing.",
+  "breaking": null,
+  "covers": ["8e45e2b08e8f15fab20ed27ed0fc6b61c7799ca2"]
+}
