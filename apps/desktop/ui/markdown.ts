@@ -43,7 +43,8 @@ export function parseInline(text: string): Inline[] {
     [/^_([^_\s][^_]*)_(?![A-Za-z0-9])/, (m) => push("em", m[1] as string)],
     // An image is never fetched and a link never followed: both are words and an address.
     [
-      /^!?\[([^\]]*)\]\(([^)\s]*)\)/,
+      // The address may hold one level of balanced parentheses.
+      /^!?\[([^\]]*)\]\(((?:[^()\s]|\([^()\s]*\))*)\)/,
       (m) => out.push({ t: "link", v: m[1] || (m[2] as string), href: m[2] as string }),
     ],
   ];

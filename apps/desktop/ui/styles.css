@@ -324,3 +324,5 @@ dialog.palette { margin: 12vh auto auto; width: min(36rem, calc(100vw - 2 * var(
   .knowledge[data-open] { grid-template-columns: minmax(0, 1fr); }
   .top-actions .bell .nav-count { display: none; }
 }
+.checks { border: 0; padding: 0; margin: var(--desk-space-3) 0; }
+.checks legend { font-weight: 600; margin-bottom: var(--desk-space-1); }

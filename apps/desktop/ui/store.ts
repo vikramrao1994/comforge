@@ -203,7 +203,10 @@ export const useDispatcher = defineStore("dispatcher", {
      */
     observe(known: ReadonlySet<string>, read: readonly DispatchEvent[]) {
       const feedback = useFeedback();
-      const fresh = newActivity(known, read);
+      // Known: what this window had read, and what its history already holds (a replay of the
+      // journal after a gap re-reads old events; they are not news).
+      const seen = new Set([...known, ...feedback.activity.map((a) => a.id)]);
+      const fresh = newActivity(seen, read);
       const backfill = !this.journalRead;
       this.journalRead = true;
       feedback.record(fresh, { backfill });
@@ -260,16 +263,16 @@ export const useDispatcher = defineStore("dispatcher", {
     /**
      * Asks the native side to notify; it decides (opt-in, once, redacted). Once per job, category
      * and request, not per refresh: a record that changes for another reason does not notify again.
-     * A pull request waiting for review is not a category the native side notifies about.
      */
     async announce() {
       for (const item of this.inbox) {
-        if (item.category === "review") continue;
-        const key = `${item.job.jobId}:${item.category}:${item.job.intervention?.requestId ?? item.job.state}`;
+        // A pull request waiting for review is the native side's opt-in "delivered" category.
+        const category = item.category === "review" ? "delivered" : item.category;
+        const key = `${item.job.jobId}:${category}:${item.job.intervention?.requestId ?? item.job.state}`;
         if (this.announced.includes(key)) continue;
         this.announced.push(key);
         try {
-          await useBridge().notifyAttention(item.job.jobId, item.category);
+          await useBridge().notifyAttention(item.job.jobId, category);
         } catch {
           // A notification that could not be shown changes nothing about the job.
         }
