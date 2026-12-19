@@ -360,6 +360,7 @@
     { "source": "docs/reports/dispatch-hardening-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/dispatch-secrets-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/dispatch-findings-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/lifecycle-base-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-003.md", "group": "project", "sub": "reports", "type": "evidence" },

@@ -5,7 +5,7 @@
   "transcript": "docs/demos/tool-call-hook.md",
   "world": "local synthetic GitHub at 127.0.0.1, repository acme/widgets",
   "packages": {
-    "@comforge/cli": "0.25.0"
+    "@comforge/cli": "0.26.0"
   },
   "records": {
     "denied": {

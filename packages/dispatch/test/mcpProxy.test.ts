@@ -128,8 +128,23 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     const out: string[] = [];
     child.stdout.on("data", (c) => out.push(String(c)));
     const send = (m: unknown) => child.stdin.write(`${JSON.stringify(m)}\n`);
+    // Each step waits for the answer it depends on, not for a fixed time: under load the proxy
+    // and the server start slowly, and a fixed sleep could end the input before the admitted
+    // call was forwarded (the test was flaky in a loaded full run).
+    const answered = async (id: number) => {
+      const until = Date.now() + 20_000;
+      while (
+        !out
+          .join("")
+          .split("\n")
+          .some((l) => l.includes(`"id":${id}`))
+      ) {
+        if (Date.now() > until) throw new Error(`no answer to request ${id}`);
+        await Bun.sleep(20);
+      }
+    };
     send({ jsonrpc: "2.0", id: 1, method: "tools/list" });
-    await Bun.sleep(300);
+    await answered(1);
     send({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "write_note" } });
     send({
       jsonrpc: "2.0",
@@ -137,7 +152,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       method: "tools/call",
       params: { name: "search", arguments: { q: "x" } },
     });
-    await Bun.sleep(300);
+    await answered(2);
+    await answered(3);
     child.stdin.end();
     await new Promise((r) => child.on("exit", r));
     const seen = readFileSync(log, "utf8")

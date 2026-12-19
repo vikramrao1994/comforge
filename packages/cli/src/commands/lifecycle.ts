@@ -927,12 +927,21 @@ export async function brief(
   let changes = 0;
   let withoutTrailer: string[] = [];
   let commits = 0;
+  let briefBaseTip: string | null = null;
   if (present) {
     head = git(rt, record.checkout, ["rev-parse", "HEAD"]);
     const dirty = git(rt, record.checkout, ["status", "--porcelain", "--untracked-files=normal"]);
     changes = dirty ? dirty.split("\n").length : 0;
-    commits = Number(git(rt, record.checkout, ["rev-list", "--count", `${record.base.sha}..HEAD`]));
-    withoutTrailer = commitsWithoutTrailer(ctx, trusted, record, record.checkout);
+    briefBaseTip = lastVerifiedBaseTip(ctx, record);
+    commits = Number(
+      git(rt, record.checkout, [
+        "rev-list",
+        "--count",
+        `${record.base.sha}..HEAD`,
+        ...(briefBaseTip ? [`^${briefBaseTip}`] : []),
+      ]),
+    );
+    withoutTrailer = commitsWithoutTrailer(ctx, trusted, record, record.checkout, briefBaseTip);
   } else
     blockers.push({
       code: "not-found",
@@ -1059,7 +1068,16 @@ export async function brief(
     ...((record.attempt ?? 1) > 1 ? { attempt: record.attempt } : {}),
     branch: record.branch,
     base: { branch: record.base.branch, sha: record.base.sha },
-    checkout: { path: record.checkout, present, head, uncommittedChanges: changes, commits },
+    checkout: {
+      path: record.checkout,
+      present,
+      head,
+      uncommittedChanges: changes,
+      commits,
+      // cli 0.26.1+: what `commits` and the trailer check counted. The base tip is the last
+      // verification's (this brief reads no network); null counts every commit after `from`.
+      trailerRange: { from: trailerFrom(record), baseTip: briefBaseTip },
+    },
     specification: record.specification
       ? {
           ...record.specification,
@@ -1191,7 +1209,15 @@ export async function verify(
       head,
     });
   const tree = git(rt, checkout, ["rev-parse", "HEAD^{tree}"]);
-  const missingTrailer = commitsWithoutTrailer(ctx, trusted, record, checkout);
+  const base = trusted.commits.trailer ? trustedBaseTip(ctx, trusted, checkout) : null;
+  const trailerRange = base ? { from: trailerFrom(record), ...base } : null;
+  const missingTrailer = commitsWithoutTrailer(
+    ctx,
+    trusted,
+    record,
+    checkout,
+    base?.baseTip ?? null,
+  );
   if (missingTrailer.length > 0)
     fail("policy-denied", `commits without "${trusted.commits.trailer}: ${record.ticket}"`, {
       commits: missingTrailer,
@@ -1387,6 +1413,7 @@ export async function verify(
     ...(trusted.verification.summary ? { summary } : {}),
     ...(reason ? { reason } : {}),
     ...(ctx.host.validation ? { policy: "host" as const } : {}),
+    ...(trailerRange ? { trailerRange } : {}),
     ...(securityResult ? { security: securityResult } : {}),
     ...(tdd ? { tdd } : {}),
   };
@@ -1529,11 +1556,79 @@ function readSummary(
   }
 }
 
+/** Where the initiative's own commits start: its base, or an adopted pull request's head. */
+const trailerFrom = (record: InitiativeRecord) => record.adoption?.adoptedHead ?? record.base.sha;
+
+/** The lifecycle's own ref in a checkout: the trusted base tip the last verification fetched. */
+const TRUSTED_BASE_REF = "refs/comforge/trusted-base";
+
+/**
+ * The trusted base branch's tip, as the remote has it now, present in the checkout. It is fetched
+ * the way every trusted read is (`fetchBase`, into the primary checkout, from the owner's remote),
+ * then copied into the checkout under the lifecycle's own ref and checked to be that same commit:
+ * a remote-tracking ref found in the checkout, which anyone writing the checkout can move, is
+ * never trusted. When the base cannot be read, nothing is exempted, and the reason is returned.
+ */
+function trustedBaseTip(
+  ctx: CommandContext,
+  trusted: ComforgeConfig,
+  checkout: string,
+): { baseTip: string | null; reason?: string } {
+  const { remote, baseBranch } = trusted.repository;
+  let tip: string;
+  try {
+    tip = fetchBase(ctx.rt, ctx.repo.root, trusted);
+  } catch (error) {
+    return {
+      baseTip: null,
+      reason: `the base branch could not be read: ${(error as Error).message}`.slice(0, 300),
+    };
+  }
+  const copied = gitRun(ctx.rt, checkout, [
+    "fetch",
+    "--quiet",
+    "--no-tags",
+    ctx.repo.root,
+    `+refs/remotes/${remote}/${baseBranch}:${TRUSTED_BASE_REF}`,
+  ]);
+  if (copied.status !== 0)
+    return {
+      baseTip: null,
+      reason: `the base tip could not be brought into the checkout: ${copied.stderr.trim().slice(0, 200)}`,
+    };
+  const present = gitRun(ctx.rt, checkout, [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    `${TRUSTED_BASE_REF}^{commit}`,
+  ]);
+  if (present.status !== 0 || present.stdout.trim() !== tip)
+    return {
+      baseTip: null,
+      reason: "the base tip in the checkout is not the commit fetched from the remote",
+    };
+  return { baseTip: tip };
+}
+
+/** The base tip the last verification used, if this checkout still has exactly that commit. */
+function lastVerifiedBaseTip(ctx: CommandContext, record: InitiativeRecord): string | null {
+  const tip = record.validations.at(-1)?.trailerRange?.baseTip ?? null;
+  if (!tip) return null;
+  const present = gitRun(ctx.rt, record.checkout, [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    `${tip}^{commit}`,
+  ]);
+  return present.status === 0 && present.stdout.trim() === tip ? tip : null;
+}
+
 function commitsWithoutTrailer(
   ctx: CommandContext,
   trusted: ComforgeConfig,
   record: InitiativeRecord,
   checkout: string,
+  baseTip: string | null,
 ): string[] {
   const trailer = trusted.commits.trailer;
   if (!trailer) return [];
@@ -1543,7 +1638,10 @@ function commitsWithoutTrailer(
     `--format=%H%x1f%(trailers:key=${trailer},valueonly,separator=%x1e)%x1d`,
     // An adopted pull request's earlier commits were made outside the lifecycle: only the
     // commits after the adoption boundary are bound to carry the trailer.
-    `${record.adoption?.adoptedHead ?? record.base.sha}..HEAD`,
+    `${trailerFrom(record)}..HEAD`,
+    // cli 0.26.1: commits already on the trusted base branch (a merge of the base brought them
+    // in) were reviewed and merged by the owner; they are not this initiative's work.
+    ...(baseTip ? [`^${baseTip}`] : []),
   ]);
   return log
     .split("\x1d")

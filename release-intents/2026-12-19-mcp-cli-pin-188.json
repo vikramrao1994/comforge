@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.26.1 (issue #188: verify counts only an initiative's own commits), so a consumer installs one copy of the CLI.",
+  "breaking": null,
+  "covers": ["3c869b150c8ccabf9c7cc791c82e1e0f99222452"]
+}

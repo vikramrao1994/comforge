@@ -113,6 +113,109 @@ describe("C1: start, verify, status (no GitHub writes)", () => {
     expect(fail.json.commands[0]).toMatchObject({ name: "check", exitStatus: 3 });
   });
 
+  test("a branch that took in its base branch verifies: the base's commits are not the initiative's, its own still are", async () => {
+    world = createWorld();
+    const { checkout } = await started(world);
+    world.commitFile(checkout, "src/widget.txt", "widget\n", `feat: widget\n\nTicket: ${TICKET}`);
+    // Meanwhile another initiative lands on main, with its own ticket.
+    const landed = world.commitFile(
+      world.primary,
+      "src/other.txt",
+      "other\n",
+      "feat: other\n\nTicket: OTHER-002",
+    );
+    world.sh(world.primary, "git", "push", "--quiet", "origin", "main");
+    world.sh(checkout, "git", "fetch", "--quiet", "origin", "main");
+    world.sh(
+      checkout,
+      "git",
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.invalid",
+      "merge",
+      "--quiet",
+      "--no-edit",
+      "origin/main",
+    );
+    const pass = await world.cli(["verify", TICKET]);
+    expect([pass.code, pass.json.status]).toEqual([0, "PASS"]);
+    expect(pass.json.trailerRange).toEqual({ from: expect.any(String), baseTip: landed });
+    // The brief counts the initiative's own commits (its commit and its merge), not the base's,
+    // from the last verification's base tip.
+    const brief = (await world.cli(["context", "--initiative", TICKET])).json;
+    expect(brief.checkout.commits).toBe(2);
+    expect(brief.checkout.trailerRange.baseTip).toBe(landed);
+    // An untrailered commit of the initiative's own is still refused after the merge.
+    world.commitFile(checkout, "src/mine.txt", "x\n", "chore: no trailer");
+    const own = await world.cli(["verify", TICKET]);
+    expect([own.code, own.json.error]).toEqual([1, "policy-denied"]);
+    expect(own.json.detail.commits).toEqual([world.sh(checkout, "git", "rev-parse", "HEAD")]);
+  });
+
+  test("a moved remote-tracking ref exempts nothing: only the base tip fetched from the remote does", async () => {
+    world = createWorld();
+    const { checkout } = await started(world);
+    const mine = world.commitFile(checkout, "src/mine.txt", "x\n", "chore: no trailer");
+    // Anyone writing the checkout (or the primary) can point a tracking ref at their own commit.
+    world.sh(checkout, "git", "update-ref", "refs/remotes/origin/main", mine);
+    world.sh(checkout, "git", "update-ref", "refs/comforge/trusted-base", mine);
+    const r = await world.cli(["verify", TICKET]);
+    expect([r.code, r.json.error]).toEqual([1, "policy-denied"]);
+    expect(r.json.detail.commits).toEqual([mine]);
+  });
+
+  test("without the remote, nothing is exempted, and the record says why", async () => {
+    world = createWorld();
+    const { checkout } = await started(world);
+    world.commitFile(checkout, "src/widget.txt", "widget\n", `feat: widget\n\nTicket: ${TICKET}`);
+    world.sh(
+      world.primary,
+      "git",
+      "remote",
+      "set-url",
+      "origin",
+      path.join(world.root, "missing.git"),
+    );
+    const r = await world.cli(["verify", TICKET]);
+    expect([r.code, r.json.status]).toEqual([0, "PASS"]);
+    expect(r.json.trailerRange.baseTip).toBeNull();
+    expect(r.json.trailerRange.reason).toContain("could not be read");
+    // A merged commit of another ticket is then counted, as before cli 0.26.1.
+    world.sh(world.primary, "git", "remote", "set-url", "origin", world.remote);
+    const landed = world.commitFile(
+      world.primary,
+      "src/other.txt",
+      "o\n",
+      "feat: other\n\nTicket: OTHER-002",
+    );
+    world.sh(world.primary, "git", "push", "--quiet", "origin", "main");
+    world.sh(checkout, "git", "fetch", "--quiet", "origin", "main");
+    world.sh(
+      checkout,
+      "git",
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.invalid",
+      "merge",
+      "--quiet",
+      "--no-edit",
+      "origin/main",
+    );
+    world.sh(
+      world.primary,
+      "git",
+      "remote",
+      "set-url",
+      "origin",
+      path.join(world.root, "missing.git"),
+    );
+    const strict = await world.cli(["verify", TICKET]);
+    expect([strict.code, strict.json.error]).toEqual([1, "policy-denied"]);
+    expect(strict.json.detail.commits).toEqual([landed]);
+  });
+
   test("validation never sees the GitHub credential or the developer's gh login", async () => {
     world = createWorld();
     const { checkout } = await started(world);
