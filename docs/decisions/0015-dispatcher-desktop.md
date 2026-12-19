@@ -100,6 +100,9 @@ Four facts from the audit decided the shape:
    head and the preview's exact content; applying it takes the same preview again, refuses a
    difference, a running job in that repository or an expired plan, and never passes `--force`.
    What it writes is a local proposal: the trusted configuration is the remote base branch.
+   The same plan carries the hook installation, policy edits and package updates: a policy draft
+   is judged by the published policy engine (`diffPolicy`), written only at the revision that was
+   previewed, with every relaxation named in the confirmation.
 10. **The window is the website's design system.** Vue 3 and Nuxt UI in its plain Vue mode; the
     website's stylesheet is imported as it is (one owner of the tokens) and its logo component is
     reused. Nuxt UI's start-up colour scale is a static stylesheet with a drift test, and its
@@ -107,7 +110,15 @@ Four facts from the audit decided the shape:
 11. **Releases come from an owner's tag on main.** `desktop/v<version>`, checked against the three
     manifests and the actor, built and signed in a protected environment, labelled signed only
     after the signature and notarization verify, published with the owner's release credential.
-    The workflow's own token stays read-only.
+    The workflow's own token stays read-only. The policy is per platform and in one tested
+    function: a supported platform built unsigned makes a pre-release; a preview platform (Linux)
+    is labelled preview and never makes one by itself.
+12. **The desktop's code is governed by this repository's harness.** Its Rust, TypeScript and
+    boundaries are domains and rules of the existing architecture and hygiene policies, read by
+    the published engine (the Rust analyzer included); the native shell's privileges each have
+    named owner modules (processes, keychain, toolkit, signals; no network at all), the window
+    reaches the native side only through the typed bridge, and the engine bridge starts no
+    process. Vue components, which no analyzer reads, have their imports checked by a test.
 
 ## Consequences
 
@@ -122,11 +133,13 @@ Four facts from the audit decided the shape:
 - No build provenance attestation is made: it needs `id-token: write` and `attestations: write`,
   and the repository's security policy does not let a change widen workflow permissions. Adding
   it is an owner change to that policy, in a change of its own.
-- GitHub and agent sign-in are checked, not performed: the application shows the supported
-  command and never asks for a password or an API key for them.
-- Structured editors for architecture, hygiene and security policies, package upgrades, hook and
-  CI installation, and an onboarding pull request are not automated. The application shows the
-  capability's state and the documented step.
+- GitHub sign-in is the GitHub CLI's own browser sign-in, started from the application; the
+  token stays in the GitHub CLI's store. Agents' sign-in commands are interactive programs: the
+  application shows them and checks again, and never asks for a password or an API key.
+- CI installation and an onboarding pull request have no Comforge command, so they are guided
+  steps, not buttons.
+- A new privileged use in the native shell (a process, the network, the keychain) fails the
+  architecture check until the policy names its owner, a change the owner reviews.
 - Windows is not built (the engine refuses it). macOS on Intel is not built or tested.
 - The event view is a projection read with the engine's cursor every few seconds, deduplicated by
   event id; the engine keeps each job's last 100 events, and a gap is shown as a gap.

@@ -13,24 +13,26 @@ unchanged; it is not a second one. Check an installation first:
 
 - **Platform**: macOS on Apple silicon, or Linux on x86-64. Windows is not supported: the
   dispatcher itself refuses it. macOS on Intel is not built or tested.
-- **Bundled engine**: `@comforge/cli` 0.25.0 and `@comforge/dispatch` 0.5.0, run by Bun 1.4.1.
+- **Bundled engine**: `@comforge/cli` 0.26.0, `@comforge/dispatch` 0.6.0 and `@comforge/validation`
+  0.7.1, run by Bun 1.4.1.
   They ship inside the application; you do not install Node, Bun or the CLI for it.
-- **On this computer already**: `git`, the GitHub CLI (`gh`) signed in, and one coding agent
-  (Claude Code, Codex or OpenCode) signed in with its own account. The application checks these;
-  it never asks for a GitHub password or an agent's API key.
+- **On this computer already**: `git`, the GitHub CLI (`gh`), and one coding agent (Claude
+  Code, Codex or OpenCode) signed in with its own account. The application can start the GitHub
+  CLI's own sign-in for you; it never asks for a GitHub password or an agent's API key.
 - **A repository you cloned**, with a GitHub remote named `origin`.
 - **What it writes**: your dispatch configuration (`~/.config/comforge/dispatch.json`) and the
   dispatcher's state, both the same files the CLI uses; its own preferences; and, only when you
-  apply a reviewed setup, Comforge's files in a repository. Every change asks you first, in a
+  apply a reviewed plan, Comforge's files in a repository. Every change asks you first, in a
   system dialog.
 - **What it never does**: merge, approve, push for you, or open a network port.
 - The application installs unsigned until the owner publishes a signed release; it says
-  "Unsigned preview" in its title bar when it is. See [Release](#release).
+  "Unsigned preview" in its title bar when it is. Linux is a preview platform. See
+  [Release](#release).
 
 ## 1. Install and check the application
 
 Open the disk image and drag the application to Applications (macOS), or install the package
-(Linux: `sudo apt install ./comforge-dispatcher-<version>-x86_64-unknown-linux-gnu.deb`). Compare
+(Linux: `sudo apt install ./comforge-dispatcher-<version>-x86_64-unknown-linux-gnu-preview.deb`). Compare
 the file's SHA-256 with the one in the release notes before you open it.
 
 Then run the self-check. It verifies the bundled engine against the digest built into the
@@ -41,7 +43,7 @@ application and performs the version handshake, without opening a window:
 ```
 
 ```text [output]
-{"desktop":"0.1.0","engine":{…"protocol":"comforge-desktop-engine/v1","type":"hello","versions":{"cli":"0.25.0","desktop":"0.1.0","dispatch":"0.5.0","runtime":"bun 1.4.1"}},…,"ok":true,"problem":null,"signing":"unsigned","verification":"verified"}
+{"desktop":"0.1.0","engine":{…"protocol":"comforge-desktop-engine/v1","type":"hello","versions":{"cli":"0.26.0","desktop":"0.1.0","dispatch":"0.6.0","runtime":"bun 1.4.1"}},…,"ok":true,"problem":null,"signing":"unsigned","verification":"verified"}
 ```
 
 `"verification":"verified"` means every bundled engine file is the one this build was made with.
@@ -51,12 +53,17 @@ application and performs the version handshake, without opening a window:
 
 Open the application. With no configuration yet it opens **Set up your dispatcher**:
 
-1. **GitHub account** shows the login `gh` is signed in with. If it is not connected, run
-   `gh auth login` in a terminal once, then choose **Check again**.
+1. **GitHub account** shows the login `gh` is signed in with. If it is not connected, choose
+   **Sign in with GitHub…**: after you confirm, the GitHub CLI's own browser sign-in starts, the
+   window shows its one-time code, and you approve the GitHub CLI on github.com. The token stays
+   in the GitHub CLI's store; the application never sees it, and notices the sign-in by itself.
+   (`gh auth login` in a terminal does the same.)
 2. **Repository and workspace**: choose **Choose a repository folder…** and pick the clone.
    Nothing in it is run or changed. **Add this repository…** asks GitHub for the repository's
    numeric id through your own sign-in and proposes the route; you confirm the save.
-3. **Coding agent**: pick the client you are signed in to and choose **Use this agent…**.
+3. **Coding agent**: pick the client you are signed in to and choose **Use this agent…**. Its
+   sign-in command is an interactive program of its own, so you run it in a terminal; the page
+   checks again every few seconds while it is open.
 4. **Review and start**: **Run readiness check** runs the dispatcher's own `doctor`. A failed
    check blocks the start and tells you what to fix.
 
@@ -77,8 +84,24 @@ Applying is not readiness. Commit the files and merge them to the base branch th
 review: the dispatcher trusts the remote base branch, never a local file or commit. The state
 moves from "Local draft" to "Committed locally" to ready as that happens.
 
-Hooks, CI integration and package upgrades are shown with their state and the documented step;
-you make those changes yourself.
+Below the setup, everything else on **Governance** is previewed first and written only after
+you confirm, locally, as the same kind of reviewed plan:
+
+- **Policies and configuration** edits `comforge.config.json` (validation commands, test-driven
+  development), `comforge.architecture.json` (domains and the imports each may make, rule
+  severities), `comforge.hygiene.json` and `comforge.security.json` (rule severities and actions).
+  **Preview changes** shows the exact difference and the published policy engine's verdict:
+  stricter, the same, or relaxed, with each relaxation named. A draft the engine cannot parse is
+  refused with its reasons. Values the editors do not show are kept. **Advanced** edits the whole
+  file as JSON. A security policy is read from the base branch when a change is judged, so edit it
+  in a change of its own.
+- **Agent integration** can include the tool-call hook (observe or enforce). An existing Comforge
+  hook entry is never replaced from here.
+- **Comforge packages** moves exact `@comforge/*` pins together with `comforge consumer update`:
+  each version is read back from the registry and its public release first, and any failure
+  restores the previous pins. It needs the repository's consumer policy.
+- **CI and the onboarding pull request** are steps you take: Comforge has no command that writes a
+  CI workflow or opens a pull request, so the page lists them instead of offering a button.
 
 ## 4. Start listening and authorize a job
 
@@ -104,6 +127,20 @@ value; it goes straight to the operating system's credential store. The window n
 and it is handed only to the runtime's job phases you chose. Save, then restart listening.
 
 A bound secret is readable by the code in its phase. Bind only what the repository needs.
+
+## 7. Connect a control plane (optional)
+
+Local dispatch needs no remote service. To send job events to one you run, open **Settings →
+Remote connections** and **Add an event target**: an HTTPS URL (plain HTTP only to `localhost`),
+the repositories whose events it receives, and whether lifecycle events go too. The save's
+confirmation names what is sent where. Then **Store signing secret…**: a system prompt takes the
+secret (at least 16 characters) into the credential store, and the runtime receives it under the
+variable the target's `secretEnv` names; nothing is sent unsigned. **Sealed questions** sends a
+pending question's text to that target alone, sealed to the host's public key, optionally signed
+with a dispatcher key file: follow the host-first order in
+[answer from a hosted control plane](local-dispatch.md#answer-from-a-hosted-control-plane).
+**Check delivery status** shows each target's delivered count, failures and next attempt; nothing
+a target answers is read as a command.
 
 ## 6. Pause, stop and close
 
@@ -133,7 +170,10 @@ see one dispatcher, not two.
 |---|---|---|
 | "the bundled engine does not match this build" (`engine-integrity`) | a file inside the application was changed, added or removed | reinstall the application from a verified download |
 | `engine-version`, `engine-protocol` | the bundled engine is not the release this build pins | reinstall; do not replace files inside the application |
-| Start refused with `doctor-failed` | a readiness check failed (an agent not signed in, a checkout problem) | fix what the listed check names, run the readiness check again |
+| Start refused with `doctor-failed` | a readiness check failed (an agent not signed in, a checkout that is not a Git repository) | fix what the listed check names, run the readiness check again |
+| `policy-invalid` | the policy engine cannot parse the draft | fix the values it names; nothing was written |
+| `policy-stale` | the policy file changed after the preview | preview again |
+| The GitHub sign-in "did not finish" | it was cancelled, refused or took longer than 15 minutes | start it again, or run `gh auth login` in a terminal |
 | "a dispatcher started outside this application is already running" (`runtime-external`) | `comforge dispatch watch` or a scheduler runs on the same state | stop it there; the application observes it and can pause it, never stops it |
 | `runtime-still-draining` | a previous session's runtime is finishing its jobs | wait; it stops by itself |
 | "the configuration changed since you opened it" (`config-stale`) | the file was edited elsewhere | reload, review the difference, save again |
@@ -161,11 +201,16 @@ Dispatcher refusals keep their own codes: see [errors](../reference/errors.md).
 
 A release is the owner's: a tag `desktop/v<version>` on a commit of `main` starts
 `desktop-release.yml`, which checks the tag against the application's version, builds and tests
-each supported target in a protected environment, and publishes the installers with their
-SHA-256 checksums and a bill of materials. With an Apple signing identity in that environment the
-macOS build is signed and notarized, and both are verified before it is called signed. Without
-one it is published as a pre-release named `…-unsigned-preview`, and the operating system's
-warning when you open it is correct.
+each target in a protected environment, and publishes the installers with their SHA-256
+checksums and a bill of materials. With an Apple signing identity in that environment the macOS
+build is signed and notarized, and both are verified before it is called signed.
+
+The release policy is per platform. macOS on Apple silicon is supported; Linux on x86-64 is a
+preview platform (built, tested and smoke-tested, not yet verified in use), and its files end in
+`-preview`. An unsigned macOS build ends in `-unsigned-preview`, and the operating system's
+warning when you open it is correct. The release is a pre-release when the supported platform is
+unsigned, or when none is present; a preview platform alone never makes it one. The release notes
+say which, and why.
 
 ## Next steps
 
