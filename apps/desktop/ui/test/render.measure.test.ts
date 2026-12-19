@@ -2,7 +2,7 @@
  * Rendering cost in happy-dom (the method of docs/reports/desktop-001.md#measurements): the shell's
  * first render, the jobs list with 50 jobs (the engine's page size), a job view, a refresh that
  * changes one job, and a refresh that changes nothing. Run on demand only:
- * `DESKTOP_MEASURE=1 bunx vitest run ui/test/render.measure.test.ts`, which prints one JSON line
+ * `DESKTOP_MEASURE=1 bunx vitest run ui/test/render.measure.test.ts --silent=false`, which prints one JSON line
  * per run (`MEASURE {…}`): the window may import nothing from Node, so it writes no file.
  */
 import { flushPromises, mount } from "@vue/test-utils";

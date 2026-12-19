@@ -1,0 +1,119 @@
+/**
+ * Short recordings of the window's state transitions, over synthetic data (the preview's fake
+ * bridge stands in for the engine; every state change below is a change of its records, read by
+ * the window's own four-second refresh). Fixture evidence, never a live run. On demand only:
+ * `DESKTOP_RECORD=1 bunx playwright test e2e/record.spec.ts --project=chromium`; the videos are in
+ * test-results/<test>/video.webm.
+ */
+import { expect, type Page, test } from "@playwright/test";
+
+test.skip(!process.env.DESKTOP_RECORD, "set DESKTOP_RECORD=1 to record");
+test.use({ video: { mode: "on", size: { width: 1180, height: 780 } }, viewport: { width: 1180, height: 780 } });
+test.setTimeout(120_000);
+
+const open = async (page: Page, scenario: string, view?: string) => {
+  await page.goto(`/preview.html?scenario=${scenario}${view ? `&view=${view}` : ""}`);
+  await expect(page.locator("h1")).toBeVisible();
+  await page.waitForTimeout(800);
+};
+const press = async (page: Page, name: string | RegExp, within?: ReturnType<Page["locator"]>) => {
+  await (within ?? page).getByRole("button", { name }).first().focus();
+  await page.waitForTimeout(400);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(900);
+};
+/** Changes the synthetic records, as the engine would, and waits for the next refresh. */
+const record = async (page: Page, change: string) => {
+  await page.evaluate(change);
+  await page.waitForTimeout(4600);
+};
+const JOB = `(id, over) => { const f = window.__fake; f.state.jobs = f.state.jobs.map((j) => j.jobId === id ? { ...j, ...over, updatedAt: new Date().toISOString() } : j); }`;
+
+for (const motion of ["no-preference", "reduce"] as const)
+  test(`approval, then running, verifying, delivering and a pull request (${motion === "reduce" ? "reduced motion" : "motion"})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page, "inbox");
+    const id = await page.evaluate(
+      () =>
+        (window as unknown as { __fake: { state: { jobs: { jobId: string; state: string }[] } } }).__fake.state.jobs.find(
+          (j) => j.state === "awaiting_authorization",
+        )?.jobId,
+    );
+    await press(page, /Review approval/);
+    await press(page, /Approve 1 launch/);
+    const step = (over: string) => record(page, `(${JOB})(${JSON.stringify(id)}, ${over})`);
+    await step(`{ state: "ready", reason: null, authorized: true }`);
+    await step(`{ state: "running", attempts: 1 }`);
+    await step(`{ state: "verifying" }`);
+    await step(`{ state: "delivering" }`);
+    await step(`{ state: "completed", pullRequest: 57, cleanup: { state: "awaiting-merge" } }`);
+  });
+
+test("a question answered, then a blocked job retried", async ({ page }) => {
+  await open(page, "question");
+  await press(page, /^Answer/);
+  await page.getByLabel("Your answer").fill("Version 2, the current one.");
+  await page.waitForTimeout(600);
+  await press(page, /Send answer/);
+  await page.waitForTimeout(1500);
+  await open(page, "inbox", "blocked");
+  await page.waitForTimeout(1200);
+  await press(page, /Retry/);
+  await page.waitForTimeout(1500);
+});
+
+test("a policy edit whose write is refused as stale keeps the draft", async ({ page }) => {
+  await open(page, "inbox", "repository");
+  const editor = page.locator('[aria-labelledby="policy-editor"]');
+  await editor.scrollIntoViewIfNeeded();
+  await editor.getByLabel("Command 1", { exact: true }).fill("go test -race ./...");
+  await press(page, "Use these commands", editor);
+  await press(page, "Preview changes", editor);
+  await page.evaluate(() => {
+    (window as unknown as { __fake: { state: { fail: Record<string, unknown> } } }).__fake.state.fail.repositoryApply = {
+      code: "plan-stale",
+      message: "that is not the preview you reviewed",
+      detail: {},
+    };
+  });
+  await press(page, /Write file/, editor);
+  await page.waitForTimeout(2000);
+});
+
+test("the engine disconnects, and the window says it is out of date, then recovers", async ({ page }) => {
+  await open(page, "inbox");
+  await record(page, `window.__fake.state.fail.runtimeState = { code: "engine-lost", message: "the engine stopped", detail: {} }`);
+  await page.waitForTimeout(1500);
+  await record(page, "window.__fake.state.fail.runtimeState = undefined");
+});
+
+test("an update is downloaded and installed", async ({ page }) => {
+  await open(page, "update", "settings");
+  await page.locator('[aria-labelledby="app-updates"]').scrollIntoViewIfNeeded();
+  await press(page, /Download 0.1.2/);
+  await press(page, /Install and restart/);
+  await page.waitForTimeout(1500);
+});
+
+test("navigation between screens, and back to the row that was opened", async ({ page }) => {
+  await open(page, "smoke");
+  for (const name of ["Jobs", "Repositories", "Settings", "Inbox"]) {
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("button", { name: new RegExp(`^${name}`) })
+      .focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(1000);
+  }
+  await page.locator(".job-row [data-open]").nth(2).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(1800);
+  await press(page, /^Inbox$/);
+  await page.waitForTimeout(1200);
+});
+
+test("onboarding: the setup stages and the GitHub sign-in code", async ({ page }) => {
+  await open(page, "signin", "setup");
+  await press(page, /Sign in with GitHub/);
+  await page.waitForTimeout(2000);
+});
