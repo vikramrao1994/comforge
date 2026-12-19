@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,6 +14,7 @@ import {
   feed,
   type InstallCheck,
   type Intent,
+  intentCommit,
   localFiles,
   notes,
   type PlanInput,
@@ -107,6 +109,17 @@ describe("the application's own records agree", () => {
     expect(Object.keys(TARGETS).some((t) => t.includes("windows"))).toBe(false);
     expect(TARGETS["aarch64-apple-darwin"]?.update?.platform).toBe("darwin-aarch64");
     expect(TARGETS["x86_64-unknown-linux-gnu"]?.update).toBeNull();
+  });
+});
+
+describe("the commit that carries the intent", () => {
+  test("is found from this script's own directory, as the release workflow runs it", () => {
+    const found = intentCommit("HEAD");
+    expect(found).toMatch(/^[0-9a-f]{40}$/);
+    // It is a commit that changed release.json.
+    const changed = spawnSync("git", ["show", "--name-only", "--format=", "-m", "--first-parent", found], { cwd: root, encoding: "utf8" }).stdout;
+    expect(changed).toContain("apps/desktop/release.json");
+    expect(intentCommit("no-such-ref")).toBe("");
   });
 });
 
