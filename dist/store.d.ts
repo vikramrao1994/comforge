@@ -401,5 +401,12 @@ export declare function withEvent(job: JobRecord, at: string, event: Pick<Dispat
  * error or a lost race, never silently written.
  */
 export declare function transition(job: JobRecord, to: JobState, at: string, reason?: Reason | null, detail?: Record<string, string | number | boolean | null> | null): JobRecord;
+/**
+ * Issue #181 (3): a held job (blocked, failed, uncertain) whose blocking reason changed without a
+ * move (a retry refused because its authorization can launch no more): the new reason is the
+ * job's, and a transition to the same state says so, so a consumer that reads state and reason
+ * from transitions shows what the job needs now. Null when nothing changes.
+ */
+export declare function restate(job: JobRecord, reason: Reason, at: string, detail?: Record<string, string | number | boolean | null> | null): JobRecord | null;
 export declare function createDispatchStore(options: StoreOptions): DispatchStore;
 export {};

@@ -34,7 +34,12 @@ export declare const PREFLIGHT_CHECKS: readonly [
  * 0.5.0 (issue #178): the repository's named secrets: the client can carry them, the grant
  * approves their scope, none is a control-plane credential, each required one has a value.
  */
-"secrets"];
+"secrets", 
+/**
+ * Issue #181 (5): what the repository's verification needs beyond its commands is installed
+ * where the lifecycle runs (the validation engine of `verification.security`).
+ */
+"verification"];
 export type PreflightCheckId = (typeof PREFLIGHT_CHECKS)[number];
 export interface PreflightFinding {
     check: PreflightCheckId;
@@ -82,6 +87,13 @@ export interface PreflightInput {
 export declare function resolveProgram(word: string, checkout: string, agentPath: string): string | null;
 /** A hook's command as words: the project-dir variable filled in, quotes and assignments dropped. */
 export declare function hookWords(command: string, checkout: string): string[] | null;
+/**
+ * Issue #181 (10): `env` keys in a repository's committed client settings that choose a model, a
+ * token budget or what the client reports about itself, and so grant nothing: no tool, command,
+ * directory, endpoint, proxy or credential. Under an enforced policy an `env` block of only these
+ * (string values, bounded) is not a widening; any other key still is, and is named.
+ */
+export declare const BENIGN_SETTINGS_ENV: Set<string>;
 /** Git's own answer, in the fresh checkout, with a minimal environment. */
 export declare function gitTracked(checkout: string, names: readonly string[]): Set<string> | null;
 export declare function runPreflight(input: PreflightInput): PreflightFinding[];

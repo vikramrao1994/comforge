@@ -10,20 +10,21 @@ import { AuthorizationRefusal, bindAuthorization, CLOCK_SKEW_MS, checkLifetime, 
 import { scanCheckoutBoundary } from "./boundary.js";
 import { AgentEntrySchema, agentFor, repositoryEntry, SECRET_ENV, } from "./config.js";
 import { commandsInComment, MAX_COMMAND_LIFETIME_MS, resolveDispatchKeys, verifyCommand, } from "./control.js";
+import { loadDetailSigner } from "./detailSigner.js";
 import { deliverWebhooks, MAX_LIFECYCLE_SEEN, } from "./events.js";
 import { clearStagedInputs, inputSetDigest, stageInputs } from "./inputs.js";
 import { AnswerRefusal, answerBinding, answerDigest, answersInComment, detailEventKey, INTERVENTION_DETAIL_EVENT_TYPE, interventionDetailEvent, REQUEST_TTL_MS, requestIdFor, sanitizeText, verifyAnswer, } from "./intervention.js";
 import { isolationProblem, isolationReport, systemHost } from "./isolation.js";
 import { refusalEventKey, } from "./lifecycle.js";
-import { ACTIVE_STATES, CandidateSchema, candidateKey, EnqueueSchema, HELD_STATES, jobIdFor, SCHEMAS, streamKey, TERMINAL_STATES, transitionTable, } from "./model.js";
-import { effectivePolicy, entryUnder, policySummary } from "./policy.js";
+import { ACTIVE_STATES, CandidateSchema, candidateKey, EnqueueSchema, HELD_STATES, jobIdFor, NEEDS_NEW_GRANT, SCHEMAS, streamKey, TERMINAL_STATES, transitionTable, } from "./model.js";
+import { colonWildcardRules, effectivePolicy, entryUnder, policySummary, } from "./policy.js";
 import { githubPollSource, LifecycleError, } from "./ports.js";
 import { firstFailure, resolveProgram, runPreflight } from "./preflight.js";
 import { agentPrompt } from "./prompt.js";
 import { backoffMs, failureClassOf, planRecovery, } from "./recovery.js";
 import { openSeal, sealKeyId } from "./seal.js";
 import { redactDeep, resolveSecrets, scopeApproved, secretClientRefusal, secretScope, verificationEnvironment, } from "./secrets.js";
-import { isoAt, LeaseLost, StoreConflict, startedAttempts, transition, withEvent, } from "./store.js";
+import { isoAt, LeaseLost, restate, StoreConflict, startedAttempts, transition, withEvent, } from "./store.js";
 /**
  * The dispatcher: discovery, authorization, the durable queue and the supervised run of one job
  * through the published lifecycle. It holds no credential and decides no permission the
@@ -1899,6 +1900,7 @@ export function createDispatcher(options) {
                     bindAuthorization(job.authorization, job.candidate, {
                         now: new Date(t),
                         revoked: revokedFor(job),
+                        launches: nextStep(job) === "launch",
                     });
                 }
                 catch (error) {
@@ -2651,6 +2653,50 @@ export function createDispatcher(options) {
         timer.unref?.();
         return () => clearInterval(timer);
     }
+    /**
+     * Revision R2: every owner signing key the dispatcher's authorization would read, from every
+     * repository: its pins, and its committed owner-grant keys where they count (no pins, or
+     * `lifecycleKeys`). Before revocation, so a revoked owner key is not reused either. Null when a
+     * source that counts could not be read: the separation cannot be shown, so nothing is signed.
+     * A good read is kept five minutes; a failed one is not kept.
+     */
+    let ownerKeyCache = null;
+    async function allOwnerKeys(offline = false) {
+        if (!offline && ownerKeyCache && clock() - ownerKeyCache.at < 300_000)
+            return ownerKeyCache.keys;
+        const keys = [];
+        for (const [key, entry] of Object.entries(config.repositories)) {
+            const pinned = entry.signers?.keys ?? null;
+            for (const k of pinned ?? [])
+                keys.push(k.publicKeyPem);
+            if (!offline && (pinned === null || entry.signers?.lifecycleKeys)) {
+                try {
+                    for (const k of await portsFor(key, entry).tracker.trustedKeys())
+                        keys.push(k.publicKeyPem);
+                }
+                catch {
+                    return null;
+                }
+            }
+        }
+        if (!offline)
+            ownerKeyCache = { at: clock(), keys };
+        return keys;
+    }
+    /**
+     * Issue #181 (9), revision R1 and R2: the detail-signing key, refused inside any primary
+     * checkout, any governed worktree this dispatcher knows, or any Git work tree, and refused when
+     * it is, or cannot be shown not to be, an owner signing key.
+     */
+    async function detailSignerOf(file, offline = false) {
+        const governed = (await store.list())
+            .map((j) => j.checkout)
+            .filter((c) => typeof c === "string" && c.length > 0);
+        return loadDetailSigner(file, {
+            forbiddenRoots: [...Object.values(config.repositories).map((r) => r.checkout), ...governed],
+            ownerKeys: await allOwnerKeys(offline),
+        });
+    }
     /** One delivery pass to every configured webhook (also `dispatch events --deliver`). */
     /**
      * Revision 2 (R7): the pending, unexpired requests of every job, each sealed to one recipient.
@@ -2659,6 +2705,16 @@ export function createDispatcher(options) {
     function detailProducer(recipient) {
         const all = async () => {
             const out = [];
+            // Issue #181 (9): signed when the operator configured a key, read fresh for each pass (a
+            // rotated file is used at once). A configured key that cannot be used sends nothing: a
+            // detail is never sent unsigned in its place (`doctor` names the problem).
+            let signer;
+            if (recipient.signingKeyFile) {
+                const loaded = await detailSignerOf(recipient.signingKeyFile);
+                if (!loaded.ok)
+                    return [];
+                signer = { privateKeyPem: loaded.privateKeyPem };
+            }
             for (const j of await store.list()) {
                 const r = j.intervention;
                 if (!r || r.state !== "pending" || Date.parse(r.expiresAt) <= clock())
@@ -2669,7 +2725,7 @@ export function createDispatcher(options) {
                     repositoryId: j.candidate.repositoryId,
                     repository: j.candidate.repository,
                     jobId: j.operationId,
-                }, { publicKeyPem: recipient.recipientPublicKeyPem }));
+                }, { publicKeyPem: recipient.recipientPublicKeyPem }, signer));
             }
             return out.sort((a, b) => {
                 const x = detailEventKey(a);
@@ -2878,6 +2934,37 @@ export function createDispatcher(options) {
     }
     const SUPERSEDING = ["specification-changed", "head-moved", "review-changed"];
     /**
+     * Issue #181 (5): the repository's verification prerequisites, as its lifecycle reports them.
+     * A lifecycle that cannot say (an older one, or a read that failed) reports none: verification
+     * itself still says UNAVAILABLE, as before.
+     */
+    async function verificationPrerequisites(ports) {
+        try {
+            return (await ports.lifecycle.verificationPrerequisites?.()) ?? [];
+        }
+        catch {
+            return [];
+        }
+    }
+    /**
+     * The step a run of this job takes next, as the run itself decides it: a launch, or (the
+     * agent's work complete and kept in its checkout) only verification or delivery. Issue #181
+     * (4): a step that is not a launch needs no launch from the authorization.
+     */
+    function nextStep(job) {
+        const answering = answerPending(job);
+        const verifyLeft = job.resumeAt === "verify";
+        const continued = (rc.enabled || answering || verifyLeft) &&
+            job.initiative !== null &&
+            job.checkout !== null &&
+            job.attempts.length > 0;
+        if (continued && verifyLeft)
+            return "verify";
+        if (continued && job.recovery && job.recovery.action !== "none")
+            return job.recovery.action;
+        return "launch";
+    }
+    /**
      * What stops a launch or a delivery inside the very write that records it: a cancel, or an
      * authorization revoked, expired or out of launches since the recheck (another poller may have
      * written in between: the recheck's network reads take time).
@@ -2950,6 +3037,15 @@ export function createDispatcher(options) {
                 ? transition(j, "cancelled", now(), "cancelled-by-owner")
                 : transition(j, to, now(), reason, detail), { step, ...(verification !== null ? { verification } : {}) });
         });
+        /**
+         * Issue #181 (4): a stop after the agent's work is complete and kept, at verification or
+         * delivery: the next retry resumes there (`verify`) and spends no launch. A stop the agent
+         * must fix (`null`) clears it, so a retry launches.
+         */
+        const holdAt = async (resume, reason, detail = null) => {
+            await guarded((j) => ({ ...j, resumeAt: resume }));
+            return await move("blocked", reason, detail);
+        };
         /** A preflight failure: recorded on the job (no launch spent), then the job stops for its owner. */
         const preflightFailed = async (f) => {
             await guarded((j) => ({
@@ -3022,18 +3118,14 @@ export function createDispatcher(options) {
             // Earlier launches left their work in the recorded checkout: it is continued, never reset.
             // An answered request continues the same checkout's work, as recovery would.
             const answering = answerPending(job);
-            // Only verification left (its credentials were missing after the agent's work): resumed there.
+            // Only verification left (its credentials were missing after the agent's work, or it could
+            // not run; issue #181 (4)): resumed there.
             const verifyLeft = job.resumeAt === "verify";
             // The head the agent left, which a resumed verification must still find.
             const resumeHead = verifyLeft ? job.head : null;
             const resumed = (rc.enabled || answering || verifyLeft) && job.initiative !== null && job.checkout !== null;
             const continued = resumed && job.attempts.length > 0;
-            step =
-                continued && verifyLeft
-                    ? "verify"
-                    : continued && job.recovery && job.recovery.action !== "none"
-                        ? job.recovery.action
-                        : "launch";
+            step = nextStep(job);
             // The recovery's own deadline holds when the step runs, not only when it was scheduled.
             if (continued &&
                 job.recovery &&
@@ -3096,6 +3188,19 @@ export function createDispatcher(options) {
                         retryable: true,
                         remediation: secretsRefused.remediation,
                         detail: secretsRefused.detail,
+                    });
+                // Issue #181 (5): verification would be UNAVAILABLE after the whole agent run: said now,
+                // before a checkout or a launch is spent.
+                const missing = (await verificationPrerequisites(ports)).find((p) => !p.ok);
+                if (missing)
+                    return await preflightFailed({
+                        check: "verification",
+                        ok: false,
+                        reason: "verify-unavailable",
+                        source: "dispatch-config",
+                        retryable: true,
+                        remediation: missing.remediation,
+                        detail: { prerequisite: missing.id },
                     });
             }
             // 2. The governed checkout, through the lifecycle (or the one this job already has).
@@ -3635,7 +3740,14 @@ export function createDispatcher(options) {
                         }, now(), {
                             type: "note",
                             attemptId,
-                            detail: { intervention: requestId, kind: req.kind, state: "pending" },
+                            // Issue #181 (8): the head the request was made at, which its detail's seal
+                            // binds (the job's own head moves only at verification).
+                            detail: {
+                                intervention: requestId,
+                                kind: req.kind,
+                                state: "pending",
+                                head: record.head,
+                            },
                         }));
                         return await move("blocked", "awaiting-answer", { requestId, kind: req.kind });
                     }
@@ -3742,7 +3854,7 @@ export function createDispatcher(options) {
                     }
                     if (error instanceof LifecycleError && error.kind === "refused")
                         return await move("blocked", "verify-failed", { code: error.code });
-                    return await move("blocked", "verify-unavailable", {
+                    return await holdAt("verify", "verify-unavailable", {
                         code: error instanceof LifecycleError ? error.code : "error",
                     });
                 }
@@ -3750,7 +3862,7 @@ export function createDispatcher(options) {
                 if (verified.status === "FAIL")
                     return await move("failed", "verify-failed");
                 if (verified.status === "UNAVAILABLE")
-                    return await move("blocked", "verify-unavailable");
+                    return await holdAt("verify", "verify-unavailable");
                 if (verified.commit !== after.sha)
                     return await move("blocked", "verify-failed", { problem: "head" });
                 await guarded((j) => ({
@@ -3767,7 +3879,7 @@ export function createDispatcher(options) {
                 return await move("completed", "delivery-not-authorized");
             }
             if (!outcome?.completion)
-                return await move("blocked", "agent-no-outcome", { missing: "completion" });
+                return await holdAt(null, "agent-no-outcome", { missing: "completion" });
             const final = await precheck(job, ports, entry, undefined, "delivery");
             if (final)
                 return await move("blocked", final.reason);
@@ -3787,16 +3899,16 @@ export function createDispatcher(options) {
             try {
                 const plan = await ports.lifecycle.deliver({ ...deliverInput, execute: false });
                 if (plan.delivery !== "planned")
-                    return await move("blocked", "delivery-refused", { problem: "plan" });
+                    return await holdAt("verify", "delivery-refused", { problem: "plan" });
             }
             catch (error) {
                 if (error instanceof LifecycleError && error.code === "completion-invalid")
-                    return await move("blocked", "completion-invalid", {
+                    return await holdAt(null, "completion-invalid", {
                         fields: fieldsOf(error.detail).join(","),
                     });
                 if (error instanceof LifecycleError && error.kind === "refused")
-                    return await move("blocked", "delivery-refused", { code: error.code });
-                return await move("blocked", "delivery-refused", { problem: "plan-failed" });
+                    return await holdAt("verify", "delivery-refused", { code: error.code });
+                return await holdAt("verify", "delivery-refused", { problem: "plan-failed" });
             }
             let deliveryVeto = null;
             await guarded((j) => {
@@ -3813,14 +3925,29 @@ export function createDispatcher(options) {
             }
             catch (error) {
                 if (error instanceof LifecycleError && error.kind === "refused")
-                    return await move("blocked", "delivery-refused", { code: error.code });
+                    return await holdAt("verify", "delivery-refused", { code: error.code });
                 // A write may have happened: reconciled against the remote, never sent again blind.
                 return await move("uncertain", "delivery-incomplete", {
                     code: error instanceof LifecycleError ? error.code : "error",
                 });
             }
-            if (delivered.delivery !== "complete")
-                return await move("uncertain", "delivery-incomplete");
+            if (delivered.delivery !== "complete") {
+                // Issue #181 (2): where and why the delivery stopped, on the job and its event. A stage
+                // the lifecycle refused before its write needs a fix and a retry, not a reconciliation:
+                // blocked, and a retry resumes at delivery without a launch (the head stays verified). A
+                // completion result its contract refused is the agent's to redo (`completion-invalid`).
+                const s = delivered.stopped;
+                const where = s ? { stage: s.stage, code: s.code } : null;
+                if (s?.outcome === "refused") {
+                    if (s.code === "completion-invalid")
+                        return await holdAt(null, "completion-invalid", {
+                            stage: s.stage,
+                            fields: (s.fields ?? []).join(","),
+                        });
+                    return await holdAt("verify", "delivery-refused", where);
+                }
+                return await move("uncertain", "delivery-incomplete", where);
+            }
             const stage = await ports.lifecycle.status(prepared.initiative);
             if (stage.stage !== "published" && stage.stage !== "completed")
                 return await move("uncertain", "delivery-unverified", { stage: stage.stage });
@@ -3957,6 +4084,8 @@ export function createDispatcher(options) {
             ...(outcome === "none" ? { reason: `state-${j.state}` } : {}),
         };
     }
+    /** Issue #181 (3): the job's blocking reason, restated when it changed (a same-state transition). */
+    const restated = (j, reason) => restate(j, reason, now());
     async function retry(jobId, opts) {
         const job = (await store.get(jobId)) ?? fail("not-found", `no job ${jobId}`);
         if (job.state !== "blocked" && job.state !== "failed")
@@ -3970,18 +4099,29 @@ export function createDispatcher(options) {
             });
         const found = entryOf(job.candidate.repository);
         const ports = portsFor(found.key, found.entry);
-        const problem = await precheck(job, ports, found.entry);
+        // Issue #181 (4): what the retry runs. The agent's work complete and kept (a verification
+        // or delivery stop): verified again, and delivered, without a launch; so no launch is
+        // needed from the authorization, and the attempt limit does not apply.
+        const resumes = job.resumeAt === "verify" && nextStep(job) === "verify";
+        const problem = await precheck(job, ports, found.entry, undefined, resumes ? "delivery" : "launch");
         const checks = {
             attempts: job.attempts.length,
             maxAttempts: config.limits.maxAttempts,
             authorization: problem?.reason ?? "ok",
+            step: resumes ? "verify" : "launch",
+            spendsLaunch: !resumes,
         };
-        if (problem)
+        if (problem) {
+            // Issue #181 (3): a retry refused because the authorization can launch no more (or is
+            // gone) changes what the job needs: a new grant. Said as the job's state, not only a note.
+            if (opts.execute && NEEDS_NEW_GRANT.includes(problem.reason))
+                await write(jobId, (cur) => restated(cur, problem.reason));
             fail("unauthorized", `cannot retry: ${problem.reason}`, {
                 reason: problem.reason,
                 ...checks,
             });
-        if (startedAttempts(job) >= config.limits.maxAttempts)
+        }
+        if (!resumes && startedAttempts(job) >= config.limits.maxAttempts)
             fail("policy-denied", "no attempts left (limits.maxAttempts)", checks);
         if (!opts.execute)
             return { jobId, executed: false, checks };
@@ -4610,6 +4750,49 @@ export function createDispatcher(options) {
                 });
             }
         }
+        // Issue #181 (9): a host target's request details are signed, or the owner is told they are not.
+        for (const t of config.events.webhooks) {
+            if (!t.interventionDetail)
+                continue;
+            const file = t.interventionDetail.signingKeyFile;
+            if (!file) {
+                checks.push({
+                    id: `detail-signing:${t.id}`,
+                    status: "warn",
+                    detail: "request details are sealed to the host but not signed: anyone holding the webhook secret can post one the owner would read as the agent's. Set interventionDetail.signingKeyFile to an Ed25519 key (outside every checkout, mode 600) and pin its public key in the host (openInterventionDetail trust.dispatcherKeys)",
+                });
+                continue;
+            }
+            const loaded = await detailSignerOf(file, opts.offline);
+            // Offline, a repository whose owner keys are read from GitHub is not compared: said so.
+            const unread = opts.offline &&
+                Object.values(config.repositories).some((r) => !r.signers || r.signers.lifecycleKeys === true);
+            checks.push(loaded.ok
+                ? {
+                    id: `detail-signing:${t.id}`,
+                    status: unread ? "warn" : "pass",
+                    detail: unread
+                        ? `request details are signed with key ${loaded.keyId}; its separation from the owner's committed owner-grant keys was not checked (--offline), and the dispatcher checks it before it signs`
+                        : `request details are signed with key ${loaded.keyId}: the host must pin its public key`,
+                }
+                : {
+                    id: `detail-signing:${t.id}`,
+                    status: "fail",
+                    detail: loaded.problem === "owner-keys-unavailable"
+                        ? "the owner's signing keys could not be read (a repository without pinned signers reads its committed owner-grant keys): whether the detail key is distinct from them cannot be shown, so no request detail is sent. Check the repository's access, or pin its owner keys in repositories.<key>.signers"
+                        : `interventionDetail.signingKeyFile cannot be used (${loaded.problem}): no request detail is sent until it can. It must be an Ed25519 private key in a regular file (not a link) of this user's only (mode 600), outside every checkout and Git work tree, and not an owner signing key`,
+                });
+        }
+        // Issue #181 (6): allow rules in the legacy `:*` form, which never match a colon-named script.
+        for (const [id, client] of Object.entries(config.agents.clients)) {
+            const legacy = colonWildcardRules(client.allowedTools ?? []);
+            if (legacy.length > 0)
+                checks.push({
+                    id: `allowed-tools:${id}`,
+                    status: "warn",
+                    detail: `${legacy.map((l) => l.rule).join(", ")}: a "<command>:*" rule allows the command alone or with arguments, never a script named "<command>:name" (bun run test:affected is denied by Bash(bun run test:*)). Prefer ${legacy.map((l) => l.suggest[1]).join(", ")}, and give each colon-named script its own rule (Bash(bun run test:affected *))`,
+                });
+        }
         for (const [key, entry] of Object.entries(config.repositories)) {
             if (opts.repository !== undefined && key !== opts.repository)
                 continue;
@@ -4636,6 +4819,13 @@ export function createDispatcher(options) {
                     id: `checkout:${key}`,
                     status: "pass",
                     detail: "no .env files in the primary checkout",
+                });
+            // Issue #181 (5): what verification needs beyond its commands, in the lifecycle that runs it.
+            for (const p of await verificationPrerequisites(portsFor(key, entry)))
+                checks.push({
+                    id: `verification:${key}:${p.id}`,
+                    status: p.ok ? "pass" : "fail",
+                    detail: p.remediation,
                 });
             // Which keys verify this repository's signed approvals and commands, by id only.
             if (config.authorization.signed && !opts.offline) {

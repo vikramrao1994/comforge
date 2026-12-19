@@ -228,6 +228,17 @@ export interface LifecyclePort {
         run: string[];
     }[]>;
     /**
+     * Optional (issue #181 (5)): what the repository's configured verification needs beyond its
+     * commands, checked in the lifecycle the dispatcher runs (for one, the validation engine that
+     * `verification.security` loads next to the CLI). `doctor` reports each, and a launch is
+     * refused before anything is spent while one is missing. Ids and remediations only.
+     */
+    verificationPrerequisites?(): Promise<{
+        id: string;
+        ok: boolean;
+        remediation: string;
+    }[]>;
+    /**
      * The lifecycle's independent verification of the head. 0.5.0 (issue #178 revision):
      * `environment` is the exact environment its commands get (the dispatcher's, without any
      * secret, plus the verification-phase secrets the grant approves); `redact` are values to mask
@@ -249,6 +260,19 @@ export interface LifecyclePort {
     }): Promise<{
         delivery: "planned" | "complete" | "incomplete";
         pullRequest: number | null;
+        /**
+         * Issue #181 (2), optional: for an `incomplete` delivery, where and why the lifecycle stopped.
+         * `refused`: a governance or usage check refused the stage before its write (the same
+         * delivery can run again once the cause is fixed); `uncertain`: anything else, where a write
+         * may have happened. `fields`: for a completion result the contract refused, the fields it
+         * named. Names and codes only, never a message.
+         */
+        stopped?: {
+            stage: string;
+            code: string;
+            outcome: "refused" | "uncertain";
+            fields?: string[];
+        };
     }>;
     /**
      * Optional: the remote branch and pull request as they are now (reads only). Without it the

@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, verify } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify, } from "node:crypto";
 import { canonicalJson, keyIdFor } from "@comforge/core";
 import { z } from "zod";
 import { GitHubId, IsoTime, Positive, RepositoryName, Sha40, Sha64 } from "./model.js";
@@ -233,6 +233,47 @@ export const answerDigest = (text) => createHash("sha256").update(text).digest("
  * recipient, so a repeat is a duplicate.
  */
 export const INTERVENTION_DETAIL_EVENT_TYPE = "io.comforge.dispatch.intervention.detail.v1";
+export const DETAIL_SIGNATURE_ALG = "ed25519";
+export const DetailSignatureSchema = z
+    .object({
+    alg: z.literal(DETAIL_SIGNATURE_ALG),
+    keyId: z.string().regex(/^[0-9a-f]{16}$/),
+    value: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
+})
+    .strict();
+/** The id of a dispatcher's detail-signing public key: SHA-256 of its SPKI DER, 16 hex digits. */
+export function detailSigningKeyId(publicKeyPem) {
+    const der = createPublicKey(publicKeyPem).export({ type: "spki", format: "der" });
+    return createHash("sha256").update(der).digest("hex").slice(0, 16);
+}
+/**
+ * Issue #181 (9): a new Ed25519 key pair for a dispatcher to sign intervention details with. The
+ * private key stays with the dispatcher (a file outside every checkout, readable by its user
+ * only); a host pins the public key.
+ */
+export function generateDetailSigningKeys() {
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+    const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+    return {
+        publicKeyPem,
+        privateKeyPem: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+        keyId: detailSigningKeyId(publicKeyPem),
+    };
+}
+/** What a detail's signature covers: its id, the seal's binding, the attempt and the sealed bytes. */
+function detailSigningBytes(id, d) {
+    return Buffer.from([
+        "comforge-dispatch-intervention-signature/v1",
+        id,
+        interventionBinding(d),
+        String(d.attempt),
+        d.sealed.alg,
+        d.sealed.recipientKeyId,
+        d.sealed.ephemeralPublicKey,
+        d.sealed.nonce,
+        d.sealed.ciphertext,
+    ].join("\n"), "utf8");
+}
 /** What the seal binds: every identity the detail belongs to. */
 export function interventionBinding(d) {
     return [
@@ -247,7 +288,9 @@ export function interventionBinding(d) {
     ].join("\n");
 }
 const detailId = (requestId, recipientKeyId) => `detail-${createHash("sha256").update(`${requestId}\n${recipientKeyId}`).digest("hex").slice(0, 40)}`;
-export function interventionDetailEvent(r, context, recipient) {
+export function interventionDetailEvent(r, context, recipient, 
+/** Issue #181 (9): the dispatcher's Ed25519 signing key; absent: the detail is not signed. */
+signer) {
     const data = {
         schemaVersion: 1,
         repositoryId: String(context.repositoryId),
@@ -268,15 +311,28 @@ export function interventionDetailEvent(r, context, recipient) {
         capability: r.capability ? sanitizeText(r.capability, 200) : null,
     });
     const sealed = seal(recipient.publicKeyPem, plaintext, interventionBinding(data));
+    const id = detailId(r.requestId, sealed.recipientKeyId);
+    let signature;
+    if (signer) {
+        const key = createPrivateKey(signer.privateKeyPem);
+        if (key.asymmetricKeyType !== "ed25519")
+            throw new Error("the detail signing key is not Ed25519");
+        const publicKeyPem = createPublicKey(key).export({ type: "spki", format: "pem" }).toString();
+        signature = {
+            alg: DETAIL_SIGNATURE_ALG,
+            keyId: detailSigningKeyId(publicKeyPem),
+            value: sign(null, detailSigningBytes(id, { ...data, sealed }), key).toString("base64url"),
+        };
+    }
     return {
         specversion: "1.0",
-        id: detailId(r.requestId, sealed.recipientKeyId),
+        id,
         source: `urn:comforge:repository:${context.repositoryId}:dispatcher`,
         type: INTERVENTION_DETAIL_EVENT_TYPE,
         subject: `jobs/${context.jobId}`,
         time: r.createdAt,
         datacontenttype: "application/json",
-        data: { ...data, sealed },
+        data: { ...data, sealed, ...(signature ? { signature } : {}) },
     };
 }
 export const detailEventKey = (e) => `${e.time}|00|${e.id}`;
@@ -302,6 +358,7 @@ const DetailEnvelope = z
         attempt: z.number().int().min(1).max(100),
         expiresAt: IsoTime,
         sealed: SealedSchema,
+        signature: DetailSignatureSchema.optional(),
     })
         .strict(),
 })
@@ -340,10 +397,21 @@ const DetailPayload = z
  * request, and the head when it knows it), refuses an expired one, opens the seal with its own
  * private key under the exact binding, and returns the request's text as untrusted, bounded,
  * sanitized data. Never an instruction.
+ *
+ * `expect.head` is the head the request was made at: `JobSummary.intervention.head`, or the
+ * `head` of the note that announced the request (issue #181 (8)). It is not `JobSummary.head`,
+ * which moves only when the job is verified, so a request made after the agent's first commit
+ * would never match it.
+ *
+ * Issue #181 (9): the seal makes a detail confidential to the host, not authentic: anyone who
+ * holds the webhook secret can seal a well-formed detail. Pass the dispatcher's pinned public
+ * key(s) as `trust.dispatcherKeys` and a detail opens only when one of them signed it; without
+ * `trust`, a signature is not checked (the behaviour before), and the detail's text is to be
+ * shown as not authenticated.
  */
 export function openInterventionDetail(raw, recipientPrivateKeyPem, 
 /** From the host's own job record: every field is compared (review of revision 2). */
-expect, now) {
+expect, now, trust) {
     const p = parseInterventionDetailEvent(raw);
     if (!p.ok)
         return { ok: false, reason: "detail-malformed" };
@@ -356,6 +424,35 @@ expect, now) {
         return { ok: false, reason: "detail-mismatch" };
     if (Date.parse(d.expiresAt) <= now)
         return { ok: false, reason: "detail-expired" };
+    if (trust) {
+        // Fail closed: a host that pins keys accepts nothing it cannot verify against one of them.
+        if (!d.signature)
+            return { ok: false, reason: "detail-unsigned" };
+        const sig = d.signature;
+        let pinned;
+        for (const pem of trust.dispatcherKeys) {
+            try {
+                if (detailSigningKeyId(pem) === sig.keyId)
+                    pinned = pem;
+            }
+            catch {
+                // A pinned key that does not parse verifies nothing.
+            }
+        }
+        let valid = false;
+        if (pinned)
+            try {
+                const key = createPublicKey(pinned);
+                valid =
+                    key.asymmetricKeyType === "ed25519" &&
+                        verify(null, detailSigningBytes(p.event.id, d), key, Buffer.from(sig.value, "base64url"));
+            }
+            catch {
+                valid = false;
+            }
+        if (!valid)
+            return { ok: false, reason: "detail-signature-invalid" };
+    }
     let text;
     try {
         text = openSeal(d.sealed, recipientPrivateKeyPem, interventionBinding(d));
@@ -396,6 +493,8 @@ expect, now) {
             head: d.head,
             expiresAt: d.expiresAt,
             untrusted: true,
+            /** Issue #181 (9): opened under pinned dispatcher keys, and one of them signed it. */
+            authenticated: trust !== undefined,
         },
     };
 }

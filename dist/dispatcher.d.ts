@@ -563,6 +563,8 @@ export declare function createDispatcher(options: DispatcherOptions): {
             attempts: number;
             maxAttempts: number;
             authorization: string;
+            step: string;
+            spendsLaunch: boolean;
         };
     } | {
         jobId: string;
@@ -572,6 +574,8 @@ export declare function createDispatcher(options: DispatcherOptions): {
             attempts: number;
             maxAttempts: number;
             authorization: string;
+            step: string;
+            spendsLaunch: boolean;
         };
         duplicate: boolean;
         outcome: string;

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { createFileLedger } from "@comforge/ledger/file";
-import { ACTIVE_STATES, candidateKey, canTransition, JOB_ID, JOB_STATES, jobIdFor, SCHEMAS, streamKey, TERMINAL_STATES, } from "./model.js";
+import { ACTIVE_STATES, candidateKey, canTransition, HELD_STATES, JOB_ID, JOB_STATES, jobIdFor, SCHEMAS, streamKey, TERMINAL_STATES, } from "./model.js";
 /** Attempts that actually started (a failed spawn is not one): what the attempt limit counts. */
 export const startedAttempts = (j) => j.attempts.filter((a) => a.started !== false).length;
 export const CLEANUP_STATES = [
@@ -83,6 +83,27 @@ export function transition(job, to, at, reason = null, detail = null) {
         ...(job.head ? { head: job.head } : {}),
         ...(job.pullRequest ? { pullRequest: job.pullRequest } : {}),
         ...(detail ? { detail } : {}),
+    });
+}
+/**
+ * Issue #181 (3): a held job (blocked, failed, uncertain) whose blocking reason changed without a
+ * move (a retry refused because its authorization can launch no more): the new reason is the
+ * job's, and a transition to the same state says so, so a consumer that reads state and reason
+ * from transitions shows what the job needs now. Null when nothing changes.
+ */
+export function restate(job, reason, at, detail = null) {
+    if (!HELD_STATES.includes(job.state) || job.reason === reason)
+        return null;
+    const lastAt = job.events.at(-1)?.at;
+    return withEvent({ ...job, reason, reasonDetail: detail, updatedAt: at }, at, {
+        type: "transition",
+        from: job.state,
+        to: job.state,
+        reasonCode: reason,
+        ...(lastAt ? { durationMs: Math.max(0, Date.parse(at) - Date.parse(lastAt)) } : {}),
+        ...(job.head ? { head: job.head } : {}),
+        ...(job.pullRequest ? { pullRequest: job.pullRequest } : {}),
+        detail: { ...(detail ?? {}), previous: job.reason },
     });
 }
 function validate(record) {

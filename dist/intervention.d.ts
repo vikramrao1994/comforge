@@ -154,8 +154,33 @@ export interface InterventionDetailEvent {
         attempt: number;
         expiresAt: string;
         sealed: Sealed;
+        /**
+         * Issue #181 (9): the dispatcher's Ed25519 signature over the detail (its id, every identity
+         * the seal binds, the attempt and the sealed bytes), when the operator configured a signing
+         * key. A host that pins the dispatcher's public key refuses a detail without it.
+         */
+        signature?: DetailSignature;
     };
 }
+export declare const DETAIL_SIGNATURE_ALG = "ed25519";
+export declare const DetailSignatureSchema: z.ZodObject<{
+    alg: z.ZodLiteral<"ed25519">;
+    keyId: z.ZodString;
+    value: z.ZodString;
+}, z.core.$strict>;
+export type DetailSignature = z.infer<typeof DetailSignatureSchema>;
+/** The id of a dispatcher's detail-signing public key: SHA-256 of its SPKI DER, 16 hex digits. */
+export declare function detailSigningKeyId(publicKeyPem: string): string;
+/**
+ * Issue #181 (9): a new Ed25519 key pair for a dispatcher to sign intervention details with. The
+ * private key stays with the dispatcher (a file outside every checkout, readable by its user
+ * only); a host pins the public key.
+ */
+export declare function generateDetailSigningKeys(): {
+    publicKeyPem: string;
+    privateKeyPem: string;
+    keyId: string;
+};
 /** What the seal binds: every identity the detail belongs to. */
 export declare function interventionBinding(d: {
     repositoryId: string | number;
@@ -183,6 +208,10 @@ export declare function interventionDetailEvent(r: {
     jobId: string;
 }, recipient: {
     publicKeyPem: string;
+}, 
+/** Issue #181 (9): the dispatcher's Ed25519 signing key; absent: the detail is not signed. */
+signer?: {
+    privateKeyPem: string;
 }): InterventionDetailEvent;
 export declare const detailEventKey: (e: Pick<InterventionDetailEvent, "time" | "id">) => string;
 /** A detail event as the contract allows it (shape, subject, source, id); never opened here. */
@@ -194,12 +223,27 @@ export declare function parseInterventionDetailEvent(raw: unknown): {
     field: string;
 };
 /** Why a host could not read a request's detail (closed codes). */
-export type DetailRefusal = "detail-malformed" | "detail-mismatch" | "detail-expired" | "detail-wrong-recipient" | "detail-undecryptable";
+export type DetailRefusal = "detail-malformed" | "detail-mismatch" | "detail-expired" | "detail-wrong-recipient" | "detail-undecryptable"
+/** Issue #181 (9): the host pins dispatcher keys and the detail carries no signature. */
+ | "detail-unsigned"
+/** Issue #181 (9): signed by no pinned dispatcher key, or the signature does not verify. */
+ | "detail-signature-invalid";
 /**
  * The host's side: checks a detail event against the request it expects (repository, job,
  * request, and the head when it knows it), refuses an expired one, opens the seal with its own
  * private key under the exact binding, and returns the request's text as untrusted, bounded,
  * sanitized data. Never an instruction.
+ *
+ * `expect.head` is the head the request was made at: `JobSummary.intervention.head`, or the
+ * `head` of the note that announced the request (issue #181 (8)). It is not `JobSummary.head`,
+ * which moves only when the job is verified, so a request made after the agent's first commit
+ * would never match it.
+ *
+ * Issue #181 (9): the seal makes a detail confidential to the host, not authentic: anyone who
+ * holds the webhook secret can seal a well-formed detail. Pass the dispatcher's pinned public
+ * key(s) as `trust.dispatcherKeys` and a detail opens only when one of them signed it; without
+ * `trust`, a signature is not checked (the behaviour before), and the detail's text is to be
+ * shown as not authenticated.
  */
 export declare function openInterventionDetail(raw: unknown, recipientPrivateKeyPem: string, 
 /** From the host's own job record: every field is compared (review of revision 2). */
@@ -209,7 +253,9 @@ expect: {
     requestId: string;
     head: string;
     specDigest: string;
-}, now: number): {
+}, now: number, trust?: {
+    dispatcherKeys: readonly string[];
+}): {
     ok: true;
     detail: {
         requestId: string;
@@ -220,6 +266,7 @@ expect: {
         head: string;
         expiresAt: string;
         untrusted: true;
+        authenticated: boolean;
     };
 } | {
     ok: false;

@@ -37,6 +37,11 @@ export const PREFLIGHT_CHECKS = [
      * approves their scope, none is a control-plane credential, each required one has a value.
      */
     "secrets",
+    /**
+     * Issue #181 (5): what the repository's verification needs beyond its commands is installed
+     * where the lifecycle runs (the validation engine of `verification.security`).
+     */
+    "verification",
 ];
 const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
 const META = /[|&;<>()`\\*?[\]{}]/;
@@ -144,6 +149,38 @@ function readSettings(file) {
 }
 /** Under an enforced policy, the only settings keys a repository may commit (anything else widens). */
 const ENFORCED_SETTINGS_KEYS = new Set(["$schema", "hooks", "permissions"]);
+/**
+ * Issue #181 (10): `env` keys in a repository's committed client settings that choose a model, a
+ * token budget or what the client reports about itself, and so grant nothing: no tool, command,
+ * directory, endpoint, proxy or credential. Under an enforced policy an `env` block of only these
+ * (string values, bounded) is not a widening; any other key still is, and is named.
+ */
+export const BENIGN_SETTINGS_ENV = new Set([
+    "CLAUDE_CODE_SUBAGENT_MODEL",
+    "ANTHROPIC_MODEL",
+    "ANTHROPIC_SMALL_FAST_MODEL",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+    "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
+    "MAX_THINKING_TOKENS",
+    "DISABLE_TELEMETRY",
+    "DISABLE_ERROR_REPORTING",
+    "DISABLE_AUTOUPDATER",
+    "DISABLE_COST_WARNINGS",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
+]);
+/** The `env` keys of a settings file that are not benign (all of them when `env` is not an object). */
+function widenedEnv(env) {
+    if (env === null || typeof env !== "object" || Array.isArray(env))
+        return ["env"];
+    return Object.entries(env)
+        .filter(([k, v]) => !BENIGN_SETTINGS_ENV.has(k) ||
+        typeof v !== "string" ||
+        v.length > 200 ||
+        !/^[\w.:@/-]*$/.test(v))
+        .map(([k]) => (/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(k) ? k : "env"));
+}
 const ENFORCED_PERMISSION_KEYS = new Set([
     "allow",
     "deny",
@@ -419,8 +456,10 @@ export function runPreflight(input) {
         const read = readSettings(path.join(checkout, ".claude", "settings.json"));
         const settings = read.value;
         // Keys that would change what the session runs or loads (env, helper commands, plugins...).
+        // Issue #181 (10): an `env` block of benign keys only is not counted; any other key is named.
+        const envKeys = settings && "env" in settings ? widenedEnv(settings.env) : [];
         const otherKeys = settings
-            ? Object.keys(settings).filter((k) => !ENFORCED_SETTINGS_KEYS.has(k)).length +
+            ? Object.keys(settings).filter((k) => !ENFORCED_SETTINGS_KEYS.has(k) && !(k === "env" && envKeys.length === 0)).length +
                 (settings.permissions && typeof settings.permissions === "object"
                     ? Object.keys(settings.permissions).filter((k) => !ENFORCED_PERMISSION_KEYS.has(k)).length
                     : 0)
@@ -446,8 +485,15 @@ export function runPreflight(input) {
                 reason: "policy-widened",
                 source: "repository",
                 retryable: false,
-                remediation: "the repository's .claude/settings.json allows more than its agent policy (allow rules, directories, or keys such as env, helper commands or plugins): change the policy, or the settings on the base branch",
-                detail: { allowRules: extra.length, additionalDirectories: dirs, otherKeys },
+                remediation: envKeys.length > 0
+                    ? `the repository's .claude/settings.json sets env ${[...new Set(envKeys)].slice(0, 8).join(", ")}, which can change what the session runs or where it connects (only model, token and telemetry selectors are accepted under an enforced policy): remove them from the settings on the base branch, or give the agent what it needs through the policy`
+                    : "the repository's .claude/settings.json allows more than its agent policy (allow rules, directories, or keys such as env, helper commands or plugins): change the policy, or the settings on the base branch",
+                detail: {
+                    allowRules: extra.length,
+                    additionalDirectories: dirs,
+                    otherKeys,
+                    ...(envKeys.length > 0 ? { envKeys: [...new Set(envKeys)].slice(0, 8).join(",") } : {}),
+                },
             });
         else
             pass("client-settings");

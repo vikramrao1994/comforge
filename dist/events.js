@@ -67,8 +67,11 @@ export function toCloudEvent(e) {
         data.pullRequest = e.pullRequest;
     if (e.durationMs !== undefined)
         data.durationMs = e.durationMs;
-    if (e.detail)
-        data.detail = e.detail;
+    if (e.detail) {
+        const detail = contractDetail(e.detail);
+        if (detail)
+            data.detail = detail;
+    }
     return {
         specversion: CLOUD_EVENTS_SPEC,
         id: e.eventId,
@@ -79,6 +82,35 @@ export function toCloudEvent(e) {
         datacontenttype: "application/json",
         data,
     };
+}
+const DETAIL_KEY = /^[A-Za-z][\w.-]{0,63}$/;
+const DETAIL_STRING = /^[\w.:/@#+=,-]*$/;
+const MAX_DETAIL_FIELDS = 32;
+/**
+ * Issue #181 (1): an event's detail as the published contract bounds it (identifier keys, at
+ * most 32 fields, identifier strings of at most 200 characters, finite numbers, booleans, null).
+ * A value outside it is left out and counted in `detailDropped`, so the event itself is always
+ * one a receiver accepts: a launch is never lost because one of its details outgrew the bound.
+ */
+export function contractDetail(detail) {
+    const out = {};
+    let dropped = 0;
+    for (const [k, v] of Object.entries(detail)) {
+        const ok = DETAIL_KEY.test(k) &&
+            k !== "detailDropped" &&
+            (v === null ||
+                typeof v === "boolean" ||
+                (typeof v === "number" && Number.isFinite(v)) ||
+                (typeof v === "string" && v.length <= 200 && DETAIL_STRING.test(v)));
+        if (!ok || Object.keys(out).length >= MAX_DETAIL_FIELDS - 1) {
+            dropped++;
+            continue;
+        }
+        out[k] = v;
+    }
+    if (dropped > 0)
+        out.detailDropped = dropped;
+    return Object.keys(out).length > 0 ? out : undefined;
 }
 /** A dispatcher heartbeat: not a journal event; its id is unique per instant. */
 export function heartbeatEvent(at, detail = {}) {
@@ -259,6 +291,18 @@ export const WebhookTargetSchema = z
         .object({
         recipientKeyId: z.string().regex(/^[0-9a-f]{16}$/),
         recipientPublicKeyPem: z.string().min(40).max(1024),
+        /**
+         * Issue #181 (9): the dispatcher's Ed25519 private key (PEM), an absolute path outside
+         * every checkout, readable by its user only. Each detail is then signed, and a host that
+         * pins the matching public key refuses any detail it did not sign. Absent: unsigned (a
+         * host before 0.6.0 refuses the signature field, so upgrade the host first).
+         */
+        signingKeyFile: z
+            .string()
+            .min(1)
+            .max(4096)
+            .refine((p) => path.isAbsolute(p) && !p.includes("\0"), "an absolute path")
+            .optional(),
     })
         .strict()
         .superRefine((r, ctx) => {

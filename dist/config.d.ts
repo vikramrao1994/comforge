@@ -467,6 +467,7 @@ export declare const DispatchConfigSchema: z.ZodObject<{
             interventionDetail: z.ZodOptional<z.ZodObject<{
                 recipientKeyId: z.ZodString;
                 recipientPublicKeyPem: z.ZodString;
+                signingKeyFile: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
         }, z.core.$strict>>>;
         staleAfterSeconds: z.ZodDefault<z.ZodNumber>;

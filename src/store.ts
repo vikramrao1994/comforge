@@ -9,6 +9,7 @@ import {
   type Candidate,
   candidateKey,
   canTransition,
+  HELD_STATES,
   JOB_ID,
   JOB_STATES,
   type JobState,
@@ -500,6 +501,32 @@ export function transition(
     ...(job.head ? { head: job.head } : {}),
     ...(job.pullRequest ? { pullRequest: job.pullRequest } : {}),
     ...(detail ? { detail } : {}),
+  });
+}
+
+/**
+ * Issue #181 (3): a held job (blocked, failed, uncertain) whose blocking reason changed without a
+ * move (a retry refused because its authorization can launch no more): the new reason is the
+ * job's, and a transition to the same state says so, so a consumer that reads state and reason
+ * from transitions shows what the job needs now. Null when nothing changes.
+ */
+export function restate(
+  job: JobRecord,
+  reason: Reason,
+  at: string,
+  detail: Record<string, string | number | boolean | null> | null = null,
+): JobRecord | null {
+  if (!HELD_STATES.includes(job.state) || job.reason === reason) return null;
+  const lastAt = job.events.at(-1)?.at;
+  return withEvent({ ...job, reason, reasonDetail: detail, updatedAt: at }, at, {
+    type: "transition",
+    from: job.state,
+    to: job.state,
+    reasonCode: reason,
+    ...(lastAt ? { durationMs: Math.max(0, Date.parse(at) - Date.parse(lastAt)) } : {}),
+    ...(job.head ? { head: job.head } : {}),
+    ...(job.pullRequest ? { pullRequest: job.pullRequest } : {}),
+    detail: { ...(detail ?? {}), previous: job.reason },
   });
 }
 

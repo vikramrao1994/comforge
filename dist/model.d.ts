@@ -104,6 +104,11 @@ export declare const TERMINAL_STATES: readonly JobState[];
  * only for what `recovery.ts` allows.
  */
 export declare const HELD_STATES: readonly JobState[];
+/**
+ * Issue #181 (3): reasons a retry is refused for that only a new or wider authorization fixes.
+ * When one of them stops a retry, it becomes the held job's reason.
+ */
+export declare const NEEDS_NEW_GRANT: readonly Reason[];
 export declare const canTransition: (from: JobState, to: JobState) => boolean;
 export declare function transitionTable(): Readonly<Record<JobState, readonly JobState[]>>;
 /**

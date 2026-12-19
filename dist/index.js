@@ -23,7 +23,7 @@ export { ANSWER_MARKER, ANSWER_REFUSALS, ANSWER_SCHEMA, AnswerRefusal, AnswerSch
 export { isolationProblem, isolationReport, systemHost, } from "./isolation.js";
 export { LIFECYCLE_DATA_VERSION, LIFECYCLE_EVENT_TYPE, LIFECYCLE_OUTCOMES, LIFECYCLE_REFUSAL_EVENT_TYPE, LIFECYCLE_STEPS, LifecycleDataSchema, lifecycleCloudEvent, lifecycleEventId, lifecycleEventKey, lifecycleRefusalEvent, lifecycleRefusalId, parseLifecycleEvent, parseLifecycleRefusalEvent, refusalEventKey, } from "./lifecycle.js";
 export { ACTIVE_STATES, CandidateSchema, canTransition, EnqueueSchema, HELD_STATES, JOB_STATES, jobIdFor, jobIdOf, OUTCOME_JSON_SCHEMA, OutcomeSchema, REASONS, SCHEMAS, TERMINAL_STATES, } from "./model.js";
-export { commandAllowed, effectivePolicy, entryUnder, NO_POLICY_SUPPORT, policySummary, } from "./policy.js";
+export { colonWildcardRules, commandAllowed, effectivePolicy, entryUnder, NO_POLICY_SUPPORT, policySummary, } from "./policy.js";
 export { fixtureSource, githubPollSource, LifecycleError, PORTS_VERSION, } from "./ports.js";
 export { firstFailure, gitTracked, hookWords, PREFLIGHT_CHECKS, resolveProgram, runPreflight, } from "./preflight.js";
 export { exportPrepared, MAX_PREPARED_LIFETIME_MS, PREPARED_ACTIONS, PREPARED_REFUSALS, PREPARED_SCHEMA, PREPARED_VERSION, PreparedBindingSchema, PreparedRequesterSchema, PreparedRequestSchema, preparedBytes, preparedDigestOf, restorePrepared, } from "./prepared.js";
@@ -37,7 +37,7 @@ export const systemProcesses = {
     alive,
     terminate: (pid) => terminate(pid),
 };
-export const DISPATCH_VERSION = "0.5.0";
+export const DISPATCH_VERSION = "0.6.0";
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
  * (`agents.adapters`). Declared adapters are data from the trusted local configuration only.
@@ -49,7 +49,7 @@ export function agentRegistryFor(config) {
     return registry;
 }
 // Revision 2 (R7): a request's detail sealed to a host's pinned key, and answers sealed back.
-export { answerBinding, detailEventKey, INTERVENTION_DETAIL_EVENT_TYPE, interventionBinding, interventionDetailEvent, openInterventionDetail, parseInterventionDetailEvent, sealAnswerText, } from "./intervention.js";
+export { answerBinding, DETAIL_SIGNATURE_ALG, DetailSignatureSchema, detailEventKey, detailSigningKeyId, generateDetailSigningKeys, INTERVENTION_DETAIL_EVENT_TYPE, interventionBinding, interventionDetailEvent, openInterventionDetail, parseInterventionDetailEvent, sealAnswerText, } from "./intervention.js";
 // Revision 2 (R8): the host-owned MCP proxy that enforces a repository policy's tool allowlist.
 export { createMcpProxy, PROXY_REFUSAL, toolSchemaDigest, } from "./mcpProxy.js";
 export { generateSealKeys, openSeal, SEAL_ALG, SealError, sealKeyId } from "./seal.js";

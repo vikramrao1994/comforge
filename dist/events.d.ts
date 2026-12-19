@@ -49,6 +49,13 @@ export interface DispatchCloudEvent {
 }
 /** The CloudEvents form of one journal event. Pure: the same event always gives the same envelope. */
 export declare function toCloudEvent(e: DispatchEvent): DispatchCloudEvent;
+/**
+ * Issue #181 (1): an event's detail as the published contract bounds it (identifier keys, at
+ * most 32 fields, identifier strings of at most 200 characters, finite numbers, booleans, null).
+ * A value outside it is left out and counted in `detailDropped`, so the event itself is always
+ * one a receiver accepts: a launch is never lost because one of its details outgrew the bound.
+ */
+export declare function contractDetail(detail: Readonly<Record<string, unknown>>): Record<string, string | number | boolean | null> | undefined;
 /** A dispatcher heartbeat: not a journal event; its id is unique per instant. */
 export declare function heartbeatEvent(at: string, detail?: {
     cycle?: number;
@@ -121,6 +128,7 @@ export declare const WebhookTargetSchema: z.ZodObject<{
     interventionDetail: z.ZodOptional<z.ZodObject<{
         recipientKeyId: z.ZodString;
         recipientPublicKeyPem: z.ZodString;
+        signingKeyFile: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export type WebhookTarget = z.infer<typeof WebhookTargetSchema>;

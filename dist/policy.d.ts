@@ -98,3 +98,14 @@ export declare function entryUnder(entry: AgentEntry, policy: EffectivePolicy): 
 export declare function commandAllowed(words: readonly string[], allowed: readonly string[]): boolean;
 /** A short, identifier-only view for events and `doctor` (no paths, no arguments). */
 export declare function policySummary(p: EffectivePolicy): Record<string, string | number | boolean>;
+/**
+ * Issue #181 (6): allow rules in the legacy `Bash(<words>:*)` form, with the rules that say what
+ * was meant. Claude Code matches `Bash(bun run test:*)` against `bun run test` and `bun run test
+ * <args>` only: never `bun run test:affected`, so a colon-named script it seems to allow is denied
+ * (under `dontAsk`, without a prompt). The space-wildcard form says the same thing visibly, and a
+ * colon-named script gets its own rule.
+ */
+export declare function colonWildcardRules(rules: readonly string[]): {
+    rule: string;
+    suggest: string[];
+}[];

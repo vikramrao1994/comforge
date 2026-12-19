@@ -125,13 +125,32 @@ export function policySummary(p) {
         mcpDeclared: p.mcp.servers.filter((s) => s.mode === "declared").length,
         mcpEnforcement: p.mcp.enforcement,
         userSettings: p.userSettings,
-        // 0.5.0 (issue #178): names and the scope, never a value; absent when none are passed.
+        // 0.5.0 (issue #178): the count and the scope, never a value; absent when none are passed.
+        // Issue #181 (1): never the joined names, which outgrow an event's detail bound; the names
+        // are in `doctor` and `dispatch policy`, and the scope digest identifies them.
         ...(p.secrets.scope
             ? {
                 secrets: p.secrets.names.length,
-                secretNames: p.secrets.names.join(","),
                 secretScope: p.secrets.scope.slice(0, 16),
             }
             : {}),
     };
+}
+/**
+ * Issue #181 (6): allow rules in the legacy `Bash(<words>:*)` form, with the rules that say what
+ * was meant. Claude Code matches `Bash(bun run test:*)` against `bun run test` and `bun run test
+ * <args>` only: never `bun run test:affected`, so a colon-named script it seems to allow is denied
+ * (under `dontAsk`, without a prompt). The space-wildcard form says the same thing visibly, and a
+ * colon-named script gets its own rule.
+ */
+export function colonWildcardRules(rules) {
+    const out = [];
+    for (const rule of rules) {
+        const m = /^Bash\((.+):\*\)$/.exec(rule);
+        if (!m)
+            continue;
+        const words = m[1].trim();
+        out.push({ rule, suggest: [`Bash(${words})`, `Bash(${words} *)`] });
+    }
+    return out;
 }

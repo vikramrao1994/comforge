@@ -715,6 +715,11 @@ function summarize(events) {
                             ? j.intervention.kind
                             : null,
                     state: d.detail.state,
+                    head: typeof d.detail.head === "string" && /^[0-9a-f]{40}$/.test(d.detail.head)
+                        ? d.detail.head
+                        : j.intervention?.requestId === d.detail.intervention
+                            ? j.intervention.head
+                            : null,
                 };
             if (d.head)
                 j.head = d.head;

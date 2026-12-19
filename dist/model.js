@@ -174,6 +174,16 @@ const TRANSITIONS = {
     cancelled: [],
     superseded: [],
 };
+/**
+ * Issue #181 (3): reasons a retry is refused for that only a new or wider authorization fixes.
+ * When one of them stops a retry, it becomes the held job's reason.
+ */
+export const NEEDS_NEW_GRANT = [
+    "authorization-exhausted",
+    "authorization-expired",
+    "authorization-revoked",
+    "authorization-missing",
+];
 export const canTransition = (from, to) => TRANSITIONS[from].includes(to);
 export function transitionTable() {
     return TRANSITIONS;

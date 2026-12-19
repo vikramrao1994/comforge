@@ -13,7 +13,7 @@ export { ANSWER_MARKER, ANSWER_REFUSALS, ANSWER_SCHEMA, type Answer, type Answer
 export { type HostFacts, type IsolationReport, isolationProblem, isolationReport, systemHost, } from "./isolation.ts";
 export { LIFECYCLE_DATA_VERSION, LIFECYCLE_EVENT_TYPE, LIFECYCLE_OUTCOMES, LIFECYCLE_REFUSAL_EVENT_TYPE, LIFECYCLE_STEPS, type LifecycleCloudEvent, LifecycleDataSchema, type LifecycleFact, type LifecycleOutcome, type LifecycleRefusal, type LifecycleRefusalCloudEvent, type LifecycleStep, lifecycleCloudEvent, lifecycleEventId, lifecycleEventKey, lifecycleRefusalEvent, lifecycleRefusalId, parseLifecycleEvent, parseLifecycleRefusalEvent, refusalEventKey, } from "./lifecycle.ts";
 export { ACTIVE_STATES, type AgentOutcome, type Candidate, CandidateSchema, canTransition, type EnqueueRequest, EnqueueSchema, HELD_STATES, JOB_STATES, type JobState, jobIdFor, jobIdOf, OUTCOME_JSON_SCHEMA, OutcomeSchema, REASONS, type Reason, SCHEMAS, TERMINAL_STATES, type WorkKind, } from "./model.ts";
-export { commandAllowed, type EffectiveMcpServer, type EffectivePolicy, type Enforcement, effectivePolicy, entryUnder, NO_POLICY_SUPPORT, type PolicyRefusal, type PolicySupport, policySummary, } from "./policy.ts";
+export { colonWildcardRules, commandAllowed, type EffectiveMcpServer, type EffectivePolicy, type Enforcement, effectivePolicy, entryUnder, NO_POLICY_SUPPORT, type PolicyRefusal, type PolicySupport, policySummary, } from "./policy.ts";
 export { type CandidateRef, type ChecksState, type EventSink, fixtureSource, githubPollSource, LifecycleError, type LifecyclePort, PORTS_VERSION, type ProcessPort, type PullRequestState, type RemoteState, type RepositoryPorts, type ReviewState, type SpecificationState, type TrackerPort, type TriggerSource, } from "./ports.ts";
 export { firstFailure, gitTracked, hookWords, PREFLIGHT_CHECKS, type PreflightCheckId, type PreflightFinding, type PreflightInput, resolveProgram, runPreflight, } from "./preflight.ts";
 export { type ExportPreparedInput, exportPrepared, MAX_PREPARED_LIFETIME_MS, PREPARED_ACTIONS, PREPARED_REFUSALS, PREPARED_SCHEMA, PREPARED_VERSION, type PreparedAction, PreparedBindingSchema, type PreparedRefusal, type PreparedRequest, PreparedRequesterSchema, PreparedRequestSchema, preparedBytes, preparedDigestOf, type RestoredPrepared, type RestorePreparedOptions, restorePrepared, } from "./prepared.ts";
@@ -24,12 +24,12 @@ export { type Attempt, CLEANUP_STATES, type CleanupState, type CleanupStateName,
 export type { ProcessResult, ProcessSpec, } from "./supervisor.ts";
 /** The default process port: real processes, process groups, pid and start-time identity. */
 export declare const systemProcesses: import("./ports.ts").ProcessPort;
-export declare const DISPATCH_VERSION = "0.5.0";
+export declare const DISPATCH_VERSION = "0.6.0";
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
  * (`agents.adapters`). Declared adapters are data from the trusted local configuration only.
  */
 export declare function agentRegistryFor(config: import("./config.ts").DispatchConfig): import("./agents/adapter.ts").AgentRegistry;
-export { answerBinding, type DetailRefusal, detailEventKey, INTERVENTION_DETAIL_EVENT_TYPE, type InterventionDetailEvent, interventionBinding, interventionDetailEvent, openInterventionDetail, parseInterventionDetailEvent, sealAnswerText, } from "./intervention.ts";
+export { answerBinding, DETAIL_SIGNATURE_ALG, type DetailRefusal, type DetailSignature, DetailSignatureSchema, detailEventKey, detailSigningKeyId, generateDetailSigningKeys, INTERVENTION_DETAIL_EVENT_TYPE, type InterventionDetailEvent, interventionBinding, interventionDetailEvent, openInterventionDetail, parseInterventionDetailEvent, sealAnswerText, } from "./intervention.ts";
 export { createMcpProxy, type McpProxy, type McpProxyPolicy, PROXY_REFUSAL, toolSchemaDigest, } from "./mcpProxy.ts";
 export { generateSealKeys, openSeal, SEAL_ALG, SealError, type Sealed, sealKeyId } from "./seal.ts";

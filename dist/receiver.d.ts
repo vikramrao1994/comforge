@@ -158,6 +158,12 @@ export interface JobSummary {
         requestId: string;
         kind: string | null;
         state: string;
+        /**
+         * Issue #181 (8): the checkout's head when the agent made the request, which the sealed
+         * detail binds: pass it to `openInterventionDetail` as `expect.head` (not `head` above,
+         * which moves only when the job is verified). Null from a dispatcher before it reported it.
+         */
+        head: string | null;
     } | null;
 }
 export declare const FEED_SCHEMA = "comforge-dispatch-feed/v1";

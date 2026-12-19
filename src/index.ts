@@ -277,6 +277,7 @@ export {
   type WorkKind,
 } from "./model.ts";
 export {
+  colonWildcardRules,
   commandAllowed,
   type EffectiveMcpServer,
   type EffectivePolicy,
@@ -400,7 +401,7 @@ export const systemProcesses: import("./ports.ts").ProcessPort = {
   terminate: (pid: number) => terminate(pid),
 };
 
-export const DISPATCH_VERSION = "0.5.0";
+export const DISPATCH_VERSION = "0.6.0";
 
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
@@ -417,8 +418,13 @@ export function agentRegistryFor(
 // Revision 2 (R7): a request's detail sealed to a host's pinned key, and answers sealed back.
 export {
   answerBinding,
+  DETAIL_SIGNATURE_ALG,
   type DetailRefusal,
+  type DetailSignature,
+  DetailSignatureSchema,
   detailEventKey,
+  detailSigningKeyId,
+  generateDetailSigningKeys,
   INTERVENTION_DETAIL_EVENT_TYPE,
   type InterventionDetailEvent,
   interventionBinding,
