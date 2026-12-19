@@ -33,6 +33,13 @@ export interface Validation {
   reason?: string;
   /** "host": the embedder's trusted validation policy ran instead of the configuration's. */
   policy?: "host";
+  /**
+   * The commits the trailer check covered (cli 0.26.1+): those after `from` that are not on the
+   * trusted base branch at `baseTip`, fetched from the remote at verification time. `baseTip` is
+   * null when the base could not be read; then every commit after `from` counted, and `reason`
+   * says why.
+   */
+  trailerRange?: { from: string; baseTip: string | null; reason?: string };
   /** The security check of verification.security, bound to the base and head it judged. */
   security?: {
     outcome: "pass" | "fail" | "incomplete" | "skipped";
