@@ -744,6 +744,13 @@ async function confirm(dir: string, input: { repository: string; tag: string; sh
   return problems;
 }
 
+/**
+ * The first-parent commit of a ref that last changed the release intent. The path is given
+ * absolute: git reads a relative pathspec from its working directory, which is `apps/desktop`
+ * here, not the repository root (desktop 0.1.1's first release run found nothing for that reason).
+ */
+export const intentCommit = (ref: string): string => git(["log", "-1", "--first-parent", "--format=%H", ref, "--", path.join(root, "release.json")]).out;
+
 /** The conclusion of a commit's `CI gate` check, or `pending` while it has none. */
 async function ciGate(repository: string, sha: string): Promise<string> {
   const checks = await github(`/repos/${repository}/commits/${sha}/check-runs?check_name=${encodeURIComponent("CI gate")}&per_page=100`);
@@ -792,7 +799,7 @@ async function planInput(): Promise<PlanInput> {
     // anyway never waits for CI.
     ciGate: "success",
     intent: intentText,
-    intentCommit: git(["log", "-1", "--first-parent", "--format=%H", "origin/main", "--", "apps/desktop/release.json"]).out,
+    intentCommit: intentCommit("origin/main"),
     versions: versions({
       manifest: read("package.json"),
       cargo: read("src-tauri/Cargo.toml"),
