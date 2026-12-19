@@ -157,6 +157,12 @@ pub fn proposed_files(preview: &Value) -> Vec<String> {
             }
         }
     }
+    // A policy edit: the one file, unless nothing changes.
+    if let (Some(path), false) = (preview["path"].as_str(), preview["unchanged"] == true) {
+        if preview["text"].is_string() {
+            files.push(path.to_owned());
+        }
+    }
     for item in preview["files"].as_array().into_iter().flatten() {
         if let Some(path) = item["path"].as_str().or(item.as_str()) {
             files.push(path.to_owned());

@@ -1,12 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-const open = async (page: Page, scenario: string) => {
+const open = async (page: Page, scenario: string, view?: string) => {
   const violations: string[] = [];
   page.on("console", (m) => {
     if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text());
   });
-  await page.goto(`/preview.html?scenario=${scenario}`);
+  await page.goto(`/preview.html?scenario=${scenario}${view ? `&view=${view}` : ""}`);
   await expect(page.locator("h1")).toBeVisible();
   return violations;
 };
@@ -92,4 +92,44 @@ test("navigation, setup and a narrow window", async ({ page }) => {
   await page.setViewportSize({ width: 700, height: 800 });
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+for (const scheme of ["light", "dark"] as const)
+  test(`no accessibility violation: repository governance, ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await open(page, "inbox", "repository");
+    await expect(page.getByRole("heading", { name: "Policies and configuration" })).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    await page
+      .locator('[aria-labelledby="policy-editor"]')
+      .screenshot({ path: `test-results/screens/${test.info().project.name}-policy-editor-${scheme}.png` });
+  });
+
+test("a policy edit is reviewed from the keyboard: the engine's verdict and the exact difference come first", async ({ page }) => {
+  const violations = await open(page, "inbox", "repository");
+  const editor = page.locator('[aria-labelledby="policy-editor"]');
+  await editor.getByLabel("Command 1", { exact: true }).fill("go test -race ./...");
+  await activate(page, editor.getByRole("button", { name: "Use these commands" }));
+  await activate(page, editor.getByRole("button", { name: "Preview changes" }));
+  await expect(editor.getByText("Relaxes the policy")).toBeVisible();
+  await expect(editor.getByText("rule decisions-kept is removed")).toBeVisible();
+  expect(violations).toEqual([]);
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(results.violations.map((v) => v.id)).toEqual([]);
+  expect((await calls(page)).filter((c) => c.name === "repositoryApply")).toEqual([]);
+  await activate(page, editor.getByRole("button", { name: "Write file" }));
+  await expect.poll(async () => (await calls(page)).filter((c) => c.name === "repositoryApply").map((c) => c.args)).toEqual([["plan-2", "pd2"]]);
+  // Checked before any screenshot: Playwright's own screenshot styles are not the application's.
+  expect(violations).toEqual([]);
+});
+
+test("screenshot: a policy edit under review (synthetic data)", async ({ page }) => {
+  await open(page, "inbox", "repository");
+  const editor = page.locator('[aria-labelledby="policy-editor"]');
+  await editor.getByLabel("Command 1", { exact: true }).fill("go test -race ./...");
+  await activate(page, editor.getByRole("button", { name: "Use these commands" }));
+  await activate(page, editor.getByRole("button", { name: "Preview changes" }));
+  await expect(editor.getByText("Relaxes the policy")).toBeVisible();
+  await editor.screenshot({ path: `test-results/screens/${test.info().project.name}-policy-review.png` });
 });

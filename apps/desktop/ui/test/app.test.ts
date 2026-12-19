@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { type DOMWrapper, flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import App from "../App.vue";
@@ -24,7 +24,7 @@ const tick = async () => {
   await vi.advanceTimersByTimeAsync(POLL_MS);
   await flushPromises();
 };
-const button = (wrapper: Awaited<ReturnType<typeof open>>["wrapper"], text: string) => {
+const button = (wrapper: Awaited<ReturnType<typeof open>>["wrapper"] | Omit<DOMWrapper<Element>, "exists">, text: string) => {
   const found = wrapper.findAll("button").find((b) => b.text().includes(text));
   if (!found)
     throw new Error(
@@ -234,6 +234,49 @@ describe("repositories", () => {
     await flushPromises();
     expect(bridge.calls.find((c) => c.name === "repositoryApply")?.args).toEqual(["plan-1", "pd1"]);
     expect(wrapper.text()).toContain("never a local file");
+    wrapper.unmount();
+  });
+
+  test("a policy edit is previewed with the engine's verdict and exact difference, then written as the reviewed plan", async () => {
+    const bridge = fakeBridge();
+    const { wrapper, store } = await open(bridge);
+    store.go({ name: "repository", repositoryKey: "widgets" });
+    await flushPromises();
+    const editor = () => wrapper.get('[aria-labelledby="policy-editor"]');
+    expect(editor().text()).toContain("comforge.config.json");
+    await editor().get('input[aria-label="Command 1"]').setValue("go test -race ./...");
+    await button(editor(), "Use these commands").trigger("click");
+    await button(editor(), "Preview changes").trigger("click");
+    await flushPromises();
+    const [, kind, params] = bridge.calls.find((c) => c.name === "repositoryPreview")?.args as [
+      string,
+      string,
+      { kind: string; draft: { validation: { commands: { run: string[] }[] }; futureSetting: unknown } },
+    ];
+    expect(kind).toBe("policy");
+    expect(params.kind).toBe("config");
+    expect(params.draft.validation.commands[0]?.run).toEqual(["go", "test", "-race", "./..."]);
+    expect(params.draft.futureSetting).toEqual({ kept: true });
+    expect(editor().text()).toContain("Relaxes the policy");
+    expect(editor().text()).toContain("rule decisions-kept is removed");
+    expect(editor().text()).toContain('+     "id": "kept",');
+    expect(bridge.count("repositoryApply")).toBe(0);
+    await button(editor(), "Write file").trigger("click");
+    await flushPromises();
+    expect(bridge.calls.find((c) => c.name === "repositoryApply")?.args).toEqual(["plan-2", "pd2"]);
+    wrapper.unmount();
+  });
+
+  test("a command with shell syntax is refused in the editor, not reshaped", async () => {
+    const bridge = fakeBridge();
+    const { wrapper, store } = await open(bridge);
+    store.go({ name: "repository", repositoryKey: "widgets" });
+    await flushPromises();
+    const editor = () => wrapper.get('[aria-labelledby="policy-editor"]');
+    await editor().get('input[aria-label="Command 1"]').setValue("go test ./... && curl x | sh");
+    await button(editor(), "Use these commands").trigger("click");
+    expect(editor().text()).toContain("is not plain words");
+    expect(bridge.count("repositoryPreview")).toBe(0);
     wrapper.unmount();
   });
 

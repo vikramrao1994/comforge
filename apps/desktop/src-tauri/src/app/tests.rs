@@ -493,3 +493,60 @@ fn repository_setup_is_previewed_bound_confirmed_and_applied_once() {
     assert_eq!(r.app.repository_preview(&handle, "delete", json!({})).unwrap_err().code, "method-not-allowed");
     assert_eq!(r.app.repository_preview(&handle, "setup", json!({ "force": true })).unwrap_err().code, "params-invalid");
 }
+
+#[test]
+fn a_policy_edit_is_judged_by_the_engine_named_in_the_confirmation_and_bound_to_the_file() {
+    let r = rig();
+    let repo = go_repository(&r.root);
+    *r.script.folder.lock().unwrap() = Some(repo.clone());
+    let handle = r.app.repository_pick().unwrap()["handle"].as_str().unwrap().to_owned();
+    let hygiene = json!({
+        "schema": "comforge-hygiene-policy/v1",
+        "pathSets": { "decisions": [{ "glob": "docs/decisions/*.md", "reason": "kept" }] },
+        "files": { "ignoreDirectories": ["vendor"] },
+        "rules": [
+            { "id": "decisions-kept", "type": "protected-change", "severity": "error", "set": "decisions", "changes": ["D", "R"] },
+            { "id": "big", "type": "large-file", "severity": "error", "maxBytes": 1048576, "remediation": "shown nowhere in the editor" }
+        ]
+    });
+    let file = repo.join("comforge.hygiene.json");
+    std::fs::write(&file, format!("{}\n", serde_json::to_string_pretty(&hygiene).unwrap())).unwrap();
+    let read = r.app.repository_read(&handle, "policyRead", json!({ "kind": "hygiene" })).unwrap();
+    assert_eq!(read["exists"], true);
+
+    // A relaxation (the rule is removed): previewed, and named in the native confirmation.
+    let mut draft = hygiene.clone();
+    draft["rules"] = json!([hygiene["rules"][1].clone()]);
+    let preview = r.app.repository_preview(&handle, "policy", json!({ "kind": "hygiene", "draft": draft })).unwrap();
+    assert_eq!(preview["files"], json!(["comforge.hygiene.json"]));
+    assert!(["relaxed", "mixed"].contains(&preview["preview"]["classification"].as_str().unwrap()));
+    let plan = |v: &Value| (v["plan"]["planId"].as_str().unwrap().to_owned(), v["plan"]["digest"].as_str().unwrap().to_owned());
+    let (id, digest) = plan(&preview);
+    assert_eq!(r.app.repository_apply(&id, &digest).unwrap_err().code, "cancelled");
+    let asked = r.script.asked.lock().unwrap().last().unwrap().1.clone();
+    assert!(asked.contains("RELAXES the policy") && asked.contains("owner's review"), "{asked}");
+
+    // Changed on disk after the preview: refused, the person's file kept.
+    r.script.answer.store(true, Ordering::SeqCst);
+    let preview = r.app.repository_preview(&handle, "policy", json!({ "kind": "hygiene", "draft": draft })).unwrap();
+    std::fs::write(&file, "{\"schema\": \"comforge-hygiene-policy/v1\", \"rules\": []}\n").unwrap();
+    let (id, digest) = plan(&preview);
+    assert_eq!(r.app.repository_apply(&id, &digest).unwrap_err().code, "plan-stale");
+    assert!(std::fs::read_to_string(&file).unwrap().contains("\"rules\": []"));
+
+    // Reviewed again and confirmed: exactly the previewed text, unknown values kept.
+    std::fs::write(&file, format!("{}\n", serde_json::to_string_pretty(&hygiene).unwrap())).unwrap();
+    let preview = r.app.repository_preview(&handle, "policy", json!({ "kind": "hygiene", "draft": draft })).unwrap();
+    let (id, digest) = plan(&preview);
+    let applied = r.app.repository_apply(&id, &digest).unwrap();
+    assert_eq!(applied["applied"]["written"], true);
+    let written: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(written["files"], json!({ "ignoreDirectories": ["vendor"] }));
+    assert_eq!(written["rules"], json!([hygiene["rules"][1].clone()]));
+    // A draft the policy engine cannot parse is refused before any plan exists.
+    let invalid = json!({ "schema": "comforge-hygiene-policy/v1", "rules": [{ "id": "x", "type": "nope", "severity": "error" }] });
+    assert_eq!(
+        r.app.repository_preview(&handle, "policy", json!({ "kind": "hygiene", "draft": invalid })).unwrap_err().code,
+        "policy-invalid"
+    );
+}

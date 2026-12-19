@@ -38,7 +38,11 @@ export interface Bridge {
   repositoryOpen(key: string): Promise<RepositoryHandle>;
   repositoryIdentity(handle: string): Promise<{ repository: string; repositoryId: number }>;
   repositoryRead<T = Json>(handle: string, method: string, params?: Json): Promise<T>;
-  repositoryPreview(handle: string, kind: "setup" | "agent", params: Json): Promise<Json>;
+  repositoryPreview(
+    handle: string,
+    kind: "setup" | "agent" | "policy" | "packages",
+    params: Json,
+  ): Promise<Json>;
   repositoryApply(planId: string, digest: string): Promise<Json>;
   repositoryRebuildKnowledge(handle: string): Promise<Json>;
   secretSet(repositoryKey: string, name: string): Promise<{ account: string }>;

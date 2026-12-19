@@ -93,6 +93,12 @@ const agentArgs = (p: z.infer<typeof agentParams>) => [
   ...flag(p.offline, "--offline"),
 ];
 
+/** Exact `@comforge/<name>@<version>` pins only: no range, tag or other package. */
+const comforgePin = z
+  .string()
+  .regex(/^@comforge\/[a-z][a-z0-9-]{0,40}@\d+\.\d+\.\d+$/, "an exact @comforge package pin");
+const packagesParams = z.strictObject({ checkout, packages: z.array(comforgePin).min(1).max(8) });
+
 const delivery = z.enum(["none", "draft", "ready"]);
 /** A signed envelope is opaque here: the pinned engine verifies it. Only its size is bounded. */
 const envelope = z.record(z.string(), z.unknown());
@@ -235,6 +241,17 @@ export const ROUTES = {
   agentApply: repositoryRoute("control", agentParams, (p) => ({
     args: [...agentArgs(p), "--write"],
   })),
+  /**
+   * A consumer's exact Comforge pins, moved together (`comforge consumer update`): the preview
+   * reads the registry and the release records and writes nothing; the update is atomic and
+   * restores package.json, the lockfile and the record on failure. It never commits.
+   */
+  packagesPreview: repositoryRoute("read", packagesParams, (p) => ({
+    args: ["consumer", "update", ...p.packages],
+  })),
+  packagesApply: repositoryRoute("control", packagesParams, (p) => ({
+    args: ["consumer", "update", ...p.packages, "--execute"],
+  })),
   hooksStatus: repositoryRoute(
     "read",
     z.strictObject({ checkout, client: client.optional() }),
@@ -264,9 +281,17 @@ export const ROUTES = {
   })),
 } as const satisfies Record<string, Route>;
 
-export type Method = keyof typeof ROUTES | "configRead" | "configValidate" | "versions";
+export type Method = keyof typeof ROUTES | (typeof HOST_METHODS)[number];
 
 /** Methods answered by the host itself (the configuration projection), not by a CLI action. */
-export const HOST_METHODS = ["configRead", "configValidate", "versions"] as const;
+export const HOST_METHODS = [
+  "configRead",
+  "configValidate",
+  "versions",
+  // A repository's own policy files, for the editors (engine/policies.ts).
+  "policyRead",
+  "policyPreview",
+  "policyApply",
+] as const;
 
 export const METHODS: string[] = [...Object.keys(ROUTES), ...HOST_METHODS].sort();

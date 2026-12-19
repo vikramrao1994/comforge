@@ -3,7 +3,6 @@
  * published: its own argument parser refuses an unknown flag, its own services read GitHub and
  * drive the lifecycle, and the dispatcher's decisions stay in `@comforge/dispatch`.
  */
-import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -24,6 +23,8 @@ import {
 } from "@comforge/dispatch";
 import { z } from "zod";
 import manifest from "../package.json" with { type: "json" };
+import { revisionOf } from "./digest.ts";
+import { PolicyRefusal, policyApply, policyPreview, policyRead } from "./policies.ts";
 import type { EngineFailure, EngineResponse } from "./protocol.ts";
 import { HOST_METHODS, ROUTES, type Route } from "./routes.ts";
 
@@ -62,11 +63,11 @@ export function failureOf(error: unknown): EngineFailure {
     return failure(error.code, error.message, error.detail ?? {}, error.exit);
   if (error instanceof ConfigError)
     return failure(error.code, error.message, error.detail ?? {}, 2);
+  if (error instanceof PolicyRefusal) return failure(error.code, error.message, error.detail, 1);
   return failure("engine-failed", error instanceof Error ? error.message : String(error));
 }
 
-export const revisionOf = (bytes: string | Uint8Array): string =>
-  createHash("sha256").update(bytes).digest("hex");
+export { revisionOf };
 
 const configFileOf = (options: HostOptions) =>
   options.configFile ?? defaultPaths(options.env).config;
@@ -161,7 +162,13 @@ export async function call(
           ? configRead(options)
           : method === "configValidate"
             ? configValidate(params)
-            : versions();
+            : method === "policyRead"
+              ? policyRead(params)
+              : method === "policyPreview"
+                ? policyPreview(params)
+                : method === "policyApply"
+                  ? policyApply(params)
+                  : versions();
       return { id, ok: true, result, exit: 0 };
     }
     const route = Object.hasOwn(ROUTES, method) ? ROUTES[method as keyof typeof ROUTES] : null;

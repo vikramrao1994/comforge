@@ -69,7 +69,7 @@ impl App {
     }
 
     pub fn repository_read(&self, handle: &str, method: &str, mut params: Value) -> Result<Value> {
-        const READS: &[&str] = &["repositoryDoctor", "hooksStatus", "knowledgeStatus", "knowledgeSearch"];
+        const READS: &[&str] = &["repositoryDoctor", "hooksStatus", "knowledgeStatus", "knowledgeSearch", "policyRead"];
         if !READS.contains(&method) || !params.is_object() {
             return Err(AppError::new("method-not-allowed", "that is not a repository read of this application"));
         }
@@ -83,6 +83,8 @@ impl App {
         match kind {
             "setup" => Ok(("setupPreview", "setupApply")),
             "agent" => Ok(("agentPreview", "agentApply")),
+            "policy" => Ok(("policyPreview", "policyApply")),
+            "packages" => Ok(("packagesPreview", "packagesApply")),
             _ => Err(AppError::new("method-not-allowed", "that is not a plan of this application")),
         }
     }
@@ -110,7 +112,13 @@ impl App {
         let plan = self.workspace.take(plan_id, digest)?;
         let checkout = self.workspace.resolve(&plan.handle)?;
         let described = self.describe(&plan.handle, &checkout);
-        let preview_method = if plan.method == "setupApply" { "setupPreview" } else { "agentPreview" };
+        let preview_method = match plan.method.as_str() {
+            "setupApply" => "setupPreview",
+            "agentApply" => "agentPreview",
+            "policyApply" => "policyPreview",
+            "packagesApply" => "packagesPreview",
+            _ => return Err(AppError::new("method-not-allowed", "that is not a plan of this application")),
+        };
         let mut params = plan.params.clone();
         params["checkout"] = json!(checkout.to_string_lossy());
         let fresh = self.engine.call(preview_method, params.clone(), NETWORK_TIMEOUT)?.result;
@@ -126,12 +134,22 @@ impl App {
                 return Err(AppError::new("job-active", "a job is running in this repository; apply the changes when it has finished"));
             }
         }
-        let files = proposed_files(&fresh);
+        let files = if plan.method == "packagesApply" {
+            vec!["package.json".to_owned(), "the lockfile".to_owned(), "comforge.consumer.lock.json".to_owned()]
+        } else {
+            proposed_files(&fresh)
+        };
         let message = format!(
-            "Write these files in {}?\n\n{}\n\nExisting values and policy files are kept. Nothing is committed or pushed. The repository's owner still reviews and merges the change to the base branch before it is trusted.",
+            "Write these files in {}?\n\n{}\n\n{}{}Nothing is committed or pushed. The repository's owner still reviews and merges the change to the base branch before it is trusted.",
             described["path"].as_str().unwrap_or("the repository"),
             if files.is_empty() { "(the engine reports nothing to write)".to_owned() } else { files.join("\n") },
+            apply_note(&plan.method),
+            relaxations(&fresh),
         );
+        if plan.method == "policyApply" {
+            // Bound to the file the person reviewed: the engine refuses if it changed since.
+            params["expectRevision"] = fresh["revision"].clone();
+        }
         if !self.prompts.confirm("Apply local changes", &message, "Write files") {
             return Err(AppError::new("cancelled", "nothing was written"));
         }
@@ -151,4 +169,35 @@ impl App {
         self.ready()?;
         Ok(self.engine.call("knowledgeRebuild", json!({ "checkout": checkout.to_string_lossy() }), CONTROL_TIMEOUT)?.result)
     }
+}
+
+/** What an apply keeps, in the confirmation's words. */
+fn apply_note(method: &str) -> &'static str {
+    match method {
+        "policyApply" => "Only the values you changed are different; values this application does not show are kept. ",
+        "packagesApply" => {
+            "The exact pins are installed and read back; on any failure the previous pins, lockfile and record are restored. "
+        }
+        _ => "Existing values and policy files are kept. ",
+    }
+}
+
+/** The policy engine's own judgement of a policy change, when it relaxes anything. */
+pub fn relaxations(preview: &Value) -> String {
+    let classification = preview["classification"].as_str().unwrap_or("");
+    if !["relaxed", "mixed", "unknown"].contains(&classification) {
+        return String::new();
+    }
+    let relaxed: Vec<String> = preview["changes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|c| c["effect"] != "tightened")
+        .take(8)
+        .map(|c| format!("• {} ({})", c["detail"].as_str().unwrap_or(""), c["code"].as_str().unwrap_or("")))
+        .collect();
+    format!(
+        "This RELAXES the policy compared with the file on disk ({classification}):\n{}\nA relaxation needs the owner's review before it is merged.\n\n",
+        if relaxed.is_empty() { "• the engine could not classify the change".to_owned() } else { relaxed.join("\n") }
+    )
 }

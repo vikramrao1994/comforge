@@ -6,7 +6,7 @@
 import { createPinia } from "pinia";
 import { createApp } from "vue";
 import App from "./App.vue";
-import { useBridge } from "./store.ts";
+import { useBridge, useDispatcher } from "./store.ts";
 import "./styles.css";
 import { event, type Fake, fakeBridge, job } from "./test/fake.ts";
 import ui from "./ui.ts";
@@ -97,4 +97,10 @@ const params = new URLSearchParams(location.search);
 const bridge = (scenarios[params.get("scenario") ?? "inbox"] ?? scenarios.inbox)?.() as Fake;
 (window as unknown as { __calls: Fake["calls"] }).__calls = bridge.calls;
 useBridge(bridge);
-createApp(App).use(createPinia()).use(ui).mount("#app");
+const pinia = createPinia();
+createApp(App).use(pinia).use(ui).mount("#app");
+// A screen to open first, for the browser tests and screenshots (synthetic data only).
+const view = params.get("view");
+if (view === "repository")
+  useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets" });
+if (view === "settings") useDispatcher(pinia).go({ name: "settings" });

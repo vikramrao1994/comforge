@@ -75,7 +75,12 @@ describe("protocol", () => {
       if (route.kind !== "read") continue;
       const base =
         route.scope === "repository"
-          ? { checkout, ...(name === "knowledgeSearch" ? { query: "release" } : {}), ...(name === "agentPreview" ? { client: "claude-code" } : {}) }
+          ? {
+              checkout,
+              ...(name === "knowledgeSearch" ? { query: "release" } : {}),
+              ...(name === "agentPreview" ? { client: "claude-code" } : {}),
+              ...(name === "packagesPreview" ? { packages: ["@comforge/cli@0.26.0"] } : {}),
+            }
           : {};
       const { args } = route.argv(route.params.parse(sample[name] ?? base) as never);
       expect(args).not.toContain("--write");

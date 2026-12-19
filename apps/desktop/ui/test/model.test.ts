@@ -162,3 +162,51 @@ describe("reasons in words", () => {
     expect(explain(null)).toBeNull();
   });
 });
+
+describe("policy drafts", () => {
+  test("an edit changes one value and keeps everything else, unknown values included", async () => {
+    const d = await import("../policyDraft.ts");
+    const config = {
+      schema: "comforge-config/v1",
+      validation: { commands: [{ name: "test", run: ["go", "test"], extra: 1 }], timeoutSeconds: 10 },
+      later: { x: 1 },
+    };
+    const r = d.setValidationCommands(config, [
+      { name: "test", run: "go test ./..." },
+      { name: "lint", run: "golangci-lint run" },
+    ]);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.draft.later).toEqual({ x: 1 });
+    expect((r.draft.validation as { timeoutSeconds: number }).timeoutSeconds).toBe(10);
+    expect((r.draft.validation as { commands: unknown[] }).commands).toEqual([
+      { name: "test", run: ["go", "test", "./..."], extra: 1 },
+      { name: "lint", run: ["golangci-lint", "run"] },
+    ]);
+    expect(config.validation.commands[0]?.run).toEqual(["go", "test"]);
+  });
+  test("shell syntax and bad names are refused, never reshaped", async () => {
+    const d = await import("../policyDraft.ts");
+    for (const run of ["a && b", "echo $HOME", "x | y", "a > f", "'quoted'"]) expect(d.words(run)).toBeNull();
+    expect(d.setValidationCommands({}, [{ name: "Bad Name", run: "go test" }]).ok).toBe(false);
+    expect(d.setTdd({}, { mode: "enforce", runnerKind: "bun", run: "bun test; rm", testPaths: "" }).ok).toBe(false);
+  });
+  test("removing a domain removes every allowance that named it; adding one checks its id and folder", async () => {
+    const d = await import("../policyDraft.ts");
+    const policy = {
+      domains: [
+        { id: "a", root: "a", mayImport: ["b"] },
+        { id: "b", root: "b" },
+      ],
+    };
+    expect(d.domainsOf(d.removeDomain(policy, "b"))).toEqual([{ id: "a", root: "a", description: "", mayImport: [] }]);
+    expect(d.addDomain(policy, { id: "c", root: "../c", description: "", mayImport: [] }).ok).toBe(false);
+    expect(d.addDomain(policy, { id: "a", root: "x", description: "", mayImport: [] }).ok).toBe(false);
+    expect(d.domainsOf(d.setMayImport(policy, "b", ["a", "a"]))[1]?.mayImport).toEqual(["a"]);
+  });
+  test("a rule's severity, action or file limit is the only thing that changes", async () => {
+    const d = await import("../policyDraft.ts");
+    const policy = { rules: [{ id: "big", type: "large-file", severity: "error", maxBytes: 10, exclude: ["*.png"] }] };
+    const next = d.setRuleField(policy, "big", "maxBytes", 20);
+    expect(next.rules).toEqual([{ id: "big", type: "large-file", severity: "error", maxBytes: 20, exclude: ["*.png"] }]);
+  });
+});

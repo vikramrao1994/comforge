@@ -134,6 +134,7 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
               { id: "isolation", status: "warn", detail: "attended" },
             ],
           } as never;
+        if (method === "policyRead") return policyFile(String(params.kind)) as never;
         return {} as never;
       }),
     runtimeState: () =>
@@ -187,23 +188,40 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
               ],
             },
           } as never;
+        if (method === "policyRead") return policyFile(String(params.kind)) as never;
         return {} as never;
       }),
     repositoryPreview: (handle, kind, params) =>
-      record("repositoryPreview", [handle, kind, params], () => ({
-        preview: {
-          file: "comforge.config.json",
-          state: "absent",
-          content: { schema: "comforge-config/v1" },
-          policies: [
-            { kind: "hygiene", path: "comforge.hygiene.json", content: {} },
-            { kind: "architecture", path: "comforge.architecture.json", state: "unsupported", notes: ["no source directories yet"] },
-          ],
-          notes: [],
-        },
-        plan: { planId: "plan-1", digest: "pd1" },
-        files: ["comforge.config.json", "comforge.hygiene.json"],
-      })),
+      record("repositoryPreview", [handle, kind, params], () =>
+        kind === "policy"
+          ? {
+              preview: {
+                kind: params.kind,
+                path: policyFile(String(params.kind)).path,
+                unchanged: false,
+                text: `${JSON.stringify(params.draft, null, 2)}\n`,
+                classification: "relaxed",
+                changes: [{ pointer: "/rules/decisions-kept", effect: "relaxed", code: "rule-removed", detail: "rule decisions-kept is removed" }],
+                diff: { lines: ['-     "id": "decisions-kept",', '+     "id": "kept",'], truncated: false },
+              },
+              plan: { planId: "plan-2", digest: "pd2" },
+              files: [policyFile(String(params.kind)).path],
+            }
+          : {
+              preview: {
+                file: "comforge.config.json",
+                state: "absent",
+                content: { schema: "comforge-config/v1" },
+                policies: [
+                  { kind: "hygiene", path: "comforge.hygiene.json", content: {} },
+                  { kind: "architecture", path: "comforge.architecture.json", state: "unsupported", notes: ["no source directories yet"] },
+                ],
+                notes: [],
+              },
+              plan: { planId: "plan-1", digest: "pd1" },
+              files: ["comforge.config.json", "comforge.hygiene.json"],
+            },
+      ),
     repositoryApply: (planId, digest) => record("repositoryApply", [planId, digest], () => ({ applied: { written: true } })),
     repositoryRebuildKnowledge: (handle) => record("repositoryRebuildKnowledge", [handle], () => ({})),
     secretSet: (key, name) => record("secretSet", [key, name], () => ({ account: `CFDS_${key.toUpperCase()}__${name}` })),
@@ -216,4 +234,46 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
     exportDiagnostics: () => record("exportDiagnostics", [], () => ({})),
   };
   return fake;
+}
+
+/** A repository's policy file as the engine reads it (synthetic). */
+export function policyFile(kind: string) {
+  const files: Record<string, { path: string; value: Record<string, unknown> }> = {
+    config: {
+      path: "comforge.config.json",
+      value: {
+        schema: "comforge-config/v1",
+        repository: { owner: "example", name: "api", baseBranch: "main" },
+        validation: { commands: [{ name: "test", run: ["go", "test", "./..."] }], timeoutSeconds: 1800 },
+        futureSetting: { kept: true },
+      },
+    },
+    architecture: {
+      path: "comforge.architecture.json",
+      value: {
+        schema: "comforge-architecture-policy/v1",
+        domains: [
+          { id: "api", root: "internal/api", description: "HTTP handlers", mayImport: ["store"] },
+          { id: "store", root: "internal/store", description: "Persistence" },
+        ],
+        rules: [{ id: "deps", type: "domain-dependencies", severity: "error" }],
+      },
+    },
+    hygiene: {
+      path: "comforge.hygiene.json",
+      value: {
+        schema: "comforge-hygiene-policy/v1",
+        rules: [
+          { id: "decisions-kept", type: "protected-change", severity: "error", set: "decisions", changes: ["D", "R"] },
+          { id: "big", type: "large-file", severity: "error", maxBytes: 1048576 },
+        ],
+      },
+    },
+    security: {
+      path: "comforge.security.json",
+      value: { schema: "comforge-security-policy/v1", rules: [{ id: "secrets", type: "secrets", action: "deny" }] },
+    },
+  };
+  const file = files[kind] ?? (files.config as { path: string; value: Record<string, unknown> });
+  return { kind, path: file.path, exists: true, revision: `r-${kind}`, value: file.value, problem: null };
 }

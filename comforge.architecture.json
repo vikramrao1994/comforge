@@ -79,10 +79,11 @@
     {
       "id": "desktop-engine",
       "root": "apps/desktop/engine",
-      "description": "The desktop's engine bridge: the published @comforge/cli and @comforge/dispatch (pinned exactly in apps/desktop/package.json) behind a fixed route table, run as a child process of the native shell. Never imports the window or the native code.",
+      "description": "The desktop's engine bridge: the published @comforge/cli and @comforge/dispatch behind a fixed route table, and @comforge/validation's policy parsers for the policy editors (all pinned exactly in apps/desktop/package.json), run as a child process of the native shell. Never imports the window or the native code.",
       "mayImport": [
         "cli",
-        "dispatch"
+        "dispatch",
+        "validation"
       ]
     },
     {
