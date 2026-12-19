@@ -213,6 +213,11 @@ fn github_identity(app: Shared) -> Value {
 }
 
 #[tauri::command(async)]
+fn issue_title(app: Shared, repository: String, number: u64) -> Result<Value> {
+    app.issue_title(&repository, number)
+}
+
+#[tauri::command(async)]
 fn github_sign_in(app: Shared) -> Result<Value> {
     app.github_sign_in()
 }
@@ -358,6 +363,7 @@ fn main() {
             prefs_save,
             github_identity,
             github_sign_in,
+            issue_title,
             github_sign_in_state,
             webhook_secret_set,
             export_diagnostics,

@@ -59,6 +59,8 @@ export interface Bridge {
   /** The GitHub CLI's own browser sign-in: its one-time code; the token never comes here. */
   githubSignIn(): Promise<SignInState>;
   githubSignInState(): Promise<SignInState>;
+  /** An issue's title from GitHub, for display (untrusted text), or null when unavailable. */
+  issueTitle(repository: string, number: number): Promise<{ title: string | null }>;
   /** An event target's signing secret, typed into a native prompt and kept in the OS store. */
   webhookSecretSet(target: string): Promise<{ account: string }>;
   exportDiagnostics(): Promise<Json>;
@@ -102,6 +104,7 @@ export function nativeBridge(invoke: Invoke): Bridge {
     githubIdentity: () => call("github_identity"),
     githubSignIn: () => call("github_sign_in"),
     githubSignInState: () => call("github_sign_in_state"),
+    issueTitle: (repository, number) => call("issue_title", { repository, number }),
     webhookSecretSet: (target) => call("webhook_secret_set", { target }),
     exportDiagnostics: () => call("export_diagnostics"),
   };

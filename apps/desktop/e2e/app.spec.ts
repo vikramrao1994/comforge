@@ -69,7 +69,7 @@ test("the whole approval flow works from the keyboard", async ({ page, browserNa
 test("a question is answered from the keyboard, and the agent's text is marked untrusted", async ({ page }) => {
   await open(page, "question");
   await activate(page, page.getByRole("button", { name: "Answer" }));
-  await expect(page.getByText("untrusted text")).toBeVisible();
+  await expect(page.getByText("From the agent · untrusted text")).toBeVisible();
   await expect(page.getByRole("button", { name: /Send answer/ })).toBeDisabled();
   await page.getByLabel("Your answer").fill("Version 2");
   await expect(page.getByRole("button", { name: /Send answer/ })).toBeEnabled();
@@ -158,3 +158,15 @@ test("GitHub sign-in shows the CLI's one-time code, accessibly, and asks for no 
   expect(violations).toEqual([]);
   await page.screenshot({ path: `test-results/screens/${test.info().project.name}-github-sign-in.png` });
 });
+
+for (const scheme of ["light", "dark"] as const)
+  test(`a blocked job says why and what to do, with the exact code under details: ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const violations = await open(page, "inbox", "blocked");
+    await expect(page.getByText("A check before launch failed, so no agent was started.")).toBeVisible();
+    await expect(page.getByText("Fix what the findings below name, then retry.")).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+    expect(violations).toEqual([]);
+    await page.screenshot({ path: `test-results/screens/${test.info().project.name}-blocked-${scheme}.png` });
+  });

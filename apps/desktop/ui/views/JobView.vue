@@ -21,6 +21,17 @@ async function load() {
   }
 }
 onMounted(load);
+// The issue's title, from GitHub through the person's own CLI: display only, untrusted text.
+const title = ref<string | null>(null);
+watch(
+  () => (job.value ? `${job.value.repository}#${job.value.issue}` : ""),
+  async (id) => {
+    title.value = null;
+    if (!id || !job.value?.issue) return;
+    title.value = (await bridge.issueTitle(job.value.repository, job.value.issue).catch(() => ({ title: null }))).title;
+  },
+  { immediate: true },
+);
 // The record is read again whenever the queue shows this job changed.
 watch(() => job.value?.updatedAt, load);
 
@@ -54,6 +65,7 @@ const open = (kind: "issue" | "pull", n: number | null | undefined) => {
       <div>
         <StatusTag :label="jobLabel(merged)" />
         <h1 tabindex="-1">#{{ merged.issue }} {{ merged.ticket }}</h1>
+        <p v-if="title" class="title-line">{{ title }} <UBadge color="neutral" variant="outline" size="sm">From GitHub · untrusted text</UBadge></p>
         <p>{{ merged.repository }} · Attempt {{ merged.attempts }} · {{ merged.authorized ? "Authorized" : "Not authorized" }}</p>
       </div>
       <div class="bar">

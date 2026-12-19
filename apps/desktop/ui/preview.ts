@@ -106,3 +106,8 @@ if (view === "repository")
   useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets" });
 if (view === "settings") useDispatcher(pinia).go({ name: "settings" });
 if (view === "setup") useDispatcher(pinia).go({ name: "setup" });
+if (view === "blocked")
+  useDispatcher(pinia).go({
+    name: "job",
+    jobId: bridge.state.jobs.find((j) => j.state === "blocked")?.jobId,
+  });

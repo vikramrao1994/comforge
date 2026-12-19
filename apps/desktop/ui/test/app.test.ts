@@ -123,6 +123,19 @@ describe("live updates", () => {
     wrapper.unmount();
   });
 
+  test("the job view shows the issue's title from GitHub, marked untrusted, and a plain reason with its code under details", async () => {
+    const bridge = fakeBridge({ jobs: [job({ state: "blocked", reason: "verify-unavailable", authorized: true })] });
+    const { wrapper, store } = await open(bridge);
+    store.go({ name: "job", jobId: bridge.state.jobs[0]?.jobId });
+    await flushPromises();
+    expect(wrapper.text()).toContain("Add retries to the importer");
+    expect(wrapper.text()).toContain("From GitHub · untrusted text");
+    expect(wrapper.text()).toContain("Validation could not run");
+    expect(wrapper.text()).toContain("without a new launch");
+    expect(wrapper.find("details code").text()).toBe("verify-unavailable");
+    wrapper.unmount();
+  });
+
   test("a failed refresh marks the view out of date and never shows it as stopped", async () => {
     const bridge = fakeBridge();
     const { wrapper } = await open(bridge);

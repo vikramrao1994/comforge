@@ -193,7 +193,7 @@ mod repositories;
 mod runtime;
 
 #[cfg(test)]
-use {config::widenings, controls::retry_summary, diagnostics::redact};
+use {config::widenings, connections::clean_title, controls::retry_summary, diagnostics::redact};
 
 #[cfg(test)]
 mod tests;

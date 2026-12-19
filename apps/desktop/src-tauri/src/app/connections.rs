@@ -159,4 +159,25 @@ impl App {
             }
         }
     }
+
+    /// An issue's title from GitHub, for display only: read with the person's own GitHub CLI,
+    /// stripped of control characters and bounded. Untrusted text; nothing reads it as an
+    /// instruction. Unavailable (no gh, no access, no network) is no title, never an error.
+    pub fn issue_title(&self, repository: &str, number: u64) -> Result<Value> {
+        if !valid_repository(repository) || number == 0 || number > 10_000_000 {
+            return Err(AppError::new("link-invalid", "that is not an issue of a repository"));
+        }
+        let api = format!("repos/{repository}/issues/{number}");
+        let title = crate::tools::tool(&self.prefs().extra_path, "gh", &["api", &api, "--jq", ".title"], None, Duration::from_secs(15))
+            .filter(|r| r.0)
+            .map(|r| clean_title(&r.1))
+            .filter(|t| !t.is_empty());
+        Ok(json!({ "title": title }))
+    }
+}
+
+/// One line of display text: no control characters, at most 160 characters.
+pub fn clean_title(raw: &str) -> String {
+    let spaced: String = raw.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    spaced.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(160).collect()
 }

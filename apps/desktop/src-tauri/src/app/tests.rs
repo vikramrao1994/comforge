@@ -381,7 +381,10 @@ fn the_real_runtime_child_starts_once_drains_and_leaves_no_duplicate() {
     };
     start(true).unwrap();
     let end = std::time::Instant::now() + Duration::from_secs(20);
-    while r.app.runtime_state()["state"] != "paused" && std::time::Instant::now() < end {
+    // The state comes from the child's own event, the heartbeat from the engine's loop a moment
+    // later: wait for both (under load the first can arrive before the second is written).
+    let ready = |s: &Value| s["state"] == "paused" && s["heartbeat"]["stale"] == false;
+    while !ready(&r.app.runtime_state()) && std::time::Instant::now() < end {
         std::thread::sleep(Duration::from_millis(100));
     }
     let state = r.app.runtime_state();
@@ -600,4 +603,13 @@ fn a_github_sign_in_starts_only_when_the_person_confirms() {
     assert_eq!(r.app.github_sign_in_state()["state"], "none");
     let asked = r.script.asked.lock().unwrap().last().unwrap().1.clone();
     assert!(asked.contains("never sees it"), "{asked}");
+}
+
+#[test]
+fn an_issue_title_is_one_bounded_line_and_only_for_a_real_issue() {
+    assert_eq!(clean_title("  Fix\tthe\nimporter\u{7}  "), "Fix the importer");
+    assert_eq!(clean_title(&"x".repeat(500)).len(), 160);
+    let r = rig();
+    assert_eq!(r.app.issue_title("not a repo", 3).unwrap_err().code, "link-invalid");
+    assert_eq!(r.app.issue_title("example/widgets", 0).unwrap_err().code, "link-invalid");
 }

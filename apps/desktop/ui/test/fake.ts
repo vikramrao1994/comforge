@@ -235,6 +235,7 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
     githubIdentity: () =>
       record("githubIdentity", [], () => (state.github === false ? { connected: false, remedy: "Sign in to GitHub" } : { connected: true, login: "octocat" })),
     githubSignIn: () => record("githubSignIn", [], () => ({ state: "waiting" as const, code: "AB12-CD34" })),
+    issueTitle: (repository, number) => record("issueTitle", [repository, number], () => ({ title: `Add retries to the importer (#${number})` })),
     githubSignInState: () => record("githubSignInState", [], () => ({ state: "waiting" as const, code: "AB12-CD34" })),
     webhookSecretSet: (target) => record("webhookSecretSet", [target], () => ({ account: `CFDS_WEBHOOK_${target.toUpperCase()}__SIGNING_SECRET` })),
     exportDiagnostics: () => record("exportDiagnostics", [], () => ({})),
