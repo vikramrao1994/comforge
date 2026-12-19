@@ -7,7 +7,7 @@ An agent's change widens its own permissions and drops the CI test step. comforg
 ![A security regression blocked, then remediated: terminal recording](../assets/demos/security-blocked-regression.svg)
 
 **What this is.** The real output of an executable scenario, recorded with the published
-`@comforge/cli` 0.25.0, `@comforge/validation` 0.7.0 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
+`@comforge/cli` 0.26.0, `@comforge/validation` 0.7.1 against a **local synthetic GitHub** (127.0.0.1, repository `acme/widgets`):
 nothing reaches github.com, and the credential is synthetic. Setup steps that are not shown
 (writing the configuration and completion result) follow
 [this page](../recipes/19-secure-agent-changes.md). Normalized: the temporary directory is shown as `~`,
@@ -44,7 +44,7 @@ BLOCK [new] agent/deny-removed .claude/settings.json
   fix: Restore the deny entry; a guard should be removed only by the owner of the policy.
 BLOCK [new] agent/allow-broad .claude/settings.json:1
   permissions.allow grants "Bash(*)", which lets the agent run any command or use the whole tool without asking
-  fix: Allow the specific commands the agent needs (e.g. `Bash(bun run test:*)`), not a whole tool or interpreter.
+  fix: Allow the specific commands the agent needs (e.g. `Bash(bun run test *)`), not a whole tool or interpreter.
 BLOCK [new] ci/check-removed .github/workflows/ci.yml
   required check "tests" was removed from the workflow
   was: 1 blocking step(s) → now: 0

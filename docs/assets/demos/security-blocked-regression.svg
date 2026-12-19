@@ -34,7 +34,7 @@
 <text x="16" y="548" fill="#f8fafc" xml:space="preserve">BLOCK [new] agent/allow-broad .claude/settings.json:1</text>
 <text x="16" y="566" fill="#f8fafc" xml:space="preserve">  permissions.allow grants "Bash(*)", which lets the agent run any command or use the whole tool wit</text>
 <text x="16" y="584" fill="#f8fafc" xml:space="preserve">  hout asking</text>
-<text x="16" y="602" fill="#f8fafc" xml:space="preserve">  fix: Allow the specific commands the agent needs (e.g. `Bash(bun run test:*)`), not a whole tool o</text>
+<text x="16" y="602" fill="#f8fafc" xml:space="preserve">  fix: Allow the specific commands the agent needs (e.g. `Bash(bun run test *)`), not a whole tool o</text>
 <text x="16" y="620" fill="#f8fafc" xml:space="preserve">  r interpreter.</text>
 <text x="16" y="638" fill="#f8fafc" xml:space="preserve">BLOCK [new] ci/check-removed .github/workflows/ci.yml</text>
 <text x="16" y="656" fill="#f8fafc" xml:space="preserve">  required check "tests" was removed from the workflow</text>
