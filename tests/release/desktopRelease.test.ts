@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { DESKTOP_TARGETS } from "../../tooling/ci/impact";
 
 /**
  * The desktop release workflow (docs/decisions/0015-dispatcher-desktop.md): it starts only from an
@@ -94,7 +95,9 @@ describe("desktop-release.yml", () => {
   test("the targets are the ones CI builds and smoke-tests, and none is Windows", () => {
     const targets = (wf.jobs.build?.strategy?.matrix?.include ?? []).map((m) => m.target);
     const ci = Bun.YAML.parse(readFileSync(path.join(REPO, ".github/workflows/ci.yml"), "utf8")) as { jobs: Record<string, Job> };
-    expect(targets).toEqual((ci.jobs.desktop?.strategy?.matrix?.include ?? []).map((m) => m.target));
+    // CI's cells come from the classifier (tooling/ci/impact.ts); its full mode is every target.
+    expect(targets).toEqual(DESKTOP_TARGETS.map((m) => m.target));
+    expect(String(ci.jobs.desktop?.strategy?.matrix?.include)).toContain("needs.impact.outputs.desktop-matrix");
     expect(targets.some((t) => t.includes("windows"))).toBe(false);
   });
 
