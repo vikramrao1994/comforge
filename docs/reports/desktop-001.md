@@ -131,7 +131,7 @@ configuration was extended; no policy was duplicated.
 | Hygiene | yes | apps isolated from workspace sources | the same rule covers the desktop's TypeScript; its trust-boundary files may not be deleted or moved |
 | File-size rule | one byte limit per rule, no per-path scope | 1 MiB | applies; the native command layer (1,363 lines) and the repository view (415 lines) were split by responsibility, not to meet a rule |
 | Security policy | yes | workflows, secrets, governance paths | unchanged here: a policy change of its own (see the owner actions) |
-| Validation commands | argument lists, no path scope | lint, typecheck, validate, test | `desktop` (`bun run desktop:check`): types, tests, rustfmt, clippy, native tests, run when the CI router says the desktop is affected; read from the trusted base, so it applies after merge |
+| Validation commands | argument lists, no path scope | lint, typecheck, validate, test | unchanged here: the lifecycle refuses to deliver a change to its own validation commands, so adding `desktop` (`bun run desktop:check`: types, tests, rustfmt, clippy, native tests) is an owner change (see the owner actions); CI's `desktop` job runs the same check meanwhile |
 | Test-driven development | bun, vitest, go, pytest, generic runners | not configured | applicable to the engine and window tests (bun, vitest); not to Cargo, which has no runner kind; not enabled here: a repository-wide owner decision |
 | CI | — | job `desktop` | plus rustfmt and clippy in `desktop`, and the Rust toolchain in `checks` for the analyzer |
 | Knowledge | yes | — | decision 0015, the guide and this report are the top three hits for "desktop shell around the published dispatcher" |
@@ -229,3 +229,6 @@ benchmarking code was added (the scripts lived outside the repository).
 4. In a security policy change of its own, consider adding the desktop's capability file and
    `tauri.conf.json` to the governance paths, and the `policy-change` rule.
 5. Decide whether to enable test-driven development for the engine and window tests.
+6. In a configuration change of its own, add the validation command `desktop`
+   (`["bun", "run", "desktop:check"]`) to `comforge.config.json`, so `comforge verify` runs the
+   desktop check too.
