@@ -152,6 +152,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [developer-experience-001](reports/developer-experience-001.md),
 [docs-ts-001](reports/docs-ts-001.md), [docs-dx-002](reports/docs-dx-002.md),
 [knowledge-freshness-001](reports/knowledge-freshness-001.md),
+[lifecycle-base-001](reports/lifecycle-base-001.md),
 [self-governance-001](reports/self-governance-001.md),
 [knowledge-cd-001](reports/knowledge-cd-001.md),
 [validation-go-001](reports/validation-go-001.md),
