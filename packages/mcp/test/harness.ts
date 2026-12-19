@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { main, type RunOptions, type RunResult, type Runtime, spawnRun } from "@comforge/cli";
+import { main, type RunOptions, type RunResult, type Runtime } from "@comforge/cli";
 import { createSpecificationProtocol } from "@comforge/core";
 import { Client, InMemoryTransport, ProtocolError } from "@modelcontextprotocol/client";
 import { serveStdio as serveSdkStdio } from "@modelcontextprotocol/server/stdio";
@@ -9,6 +9,7 @@ import { BOT, createFakeGitHub, TOKEN } from "../../github/test/fakeGitHub.ts";
 import type { Principal } from "../src/contracts.ts";
 import type { HostServices, RepositoryBinding } from "../src/host.ts";
 import { type ComforgeMcpOptions, createComforgeMcpServer } from "../src/server.ts";
+import { fixtureRun, pipeFreeRun } from "./childRun.ts";
 
 /**
  * A synthetic world: a bare Git remote, a primary clone with a committed configuration, the
@@ -17,35 +18,17 @@ import { type ComforgeMcpOptions, createComforgeMcpServer } from "../src/server.
  */
 
 /**
- * Every child process the harness or the server under test starts: bounded, so a call that
- * never returns fails in seconds instead of holding the test until its 30 s timeout, and the
- * failure names what was running. On CI runners a plain `git add` in a fresh fixture has hung
- * intermittently; the process listing is how the next occurrence is diagnosed.
+ * Every child process a call under test starts (the runtime's `run`). It goes through the same
+ * pipe-free, bounded child as fixture setup (childRun.ts, #186), so the call waits for the child
+ * to exit and never for an end of file another process withholds. It is never retried: a stall
+ * of the code under test is reported with its diagnosis and fails. The CLI's own `spawnRun` is
+ * tested in @comforge/cli; this harness tests what the MCP server does with the result.
  */
-const CHILD_TIMEOUT_MS = 20_000;
-export function boundedRun(
+export const boundedRun = (
   command: string,
   args: readonly string[],
   options: RunOptions,
-): RunResult {
-  const r = spawnRun(command, args, {
-    ...options,
-    timeoutMs: options.timeoutMs ?? CHILD_TIMEOUT_MS,
-  });
-  if (!r.timedOut) return r;
-  const ps = Bun.spawnSync(["ps", "-A", "-o", "pid,ppid,pgid,stat,etime,command"], {
-    timeout: 5_000,
-  });
-  const listing = ps.stdout
-    .toString()
-    .split("\n")
-    .filter((l, i) => i === 0 || /git|node|bun|gh|comforge/.test(l))
-    .join("\n");
-  console.error(
-    `harness: ${command} ${args.join(" ")} timed out after ${options.timeoutMs ?? CHILD_TIMEOUT_MS} ms in ${options.cwd}; test process ${process.pid}\n${listing}`,
-  );
-  return { ...r, stderr: `${r.stderr}timed out (harness bound); process listing on stderr` };
-}
+): RunResult => pipeFreeRun(command, args, options);
 
 export const SPEC = {
   digestScheme: "acme-spec/v1",
@@ -96,7 +79,8 @@ export function createWorld(options: { config?: Record<string, unknown> } = {}) 
     // A path a server hid from an HTTP caller ("<host>/…") must never resolve inside the
     // repository the tests run in.
     if (!path.isAbsolute(cwd)) throw new Error(`harness: refusing a relative directory: ${cwd}`);
-    const r = boundedRun(args[0] as string, args.slice(1), { cwd, env });
+    // Fixture setup: no pipes, bounded, one retry after a stall (each stall is diagnosed).
+    const r = fixtureRun(args[0] as string, args.slice(1), { cwd, env, retryOnce: true });
     if (r.status !== 0) throw new Error(`${args.join(" ")}: ${r.stderr}`);
     return r.stdout.trim();
   };
@@ -146,9 +130,11 @@ export function createWorld(options: { config?: Record<string, unknown> } = {}) 
     if (p === "/user") return ok({ login: BOT });
     let m = p.match(/^\/repos\/acme\/widgets\/git\/ref\/heads\/(.+)$/);
     if (m) {
-      const r = boundedRun("git", ["rev-parse", "--verify", `refs/heads/${m[1]}`], {
+      // The fake GitHub reading the fixture's remote: part of the fixture, not the code under test.
+      const r = fixtureRun("git", ["rev-parse", "--verify", `refs/heads/${m[1]}`], {
         cwd: remote,
         env,
+        retryOnce: true,
       });
       if (r.status === 0) gh.refs.set(m[1] as string, r.stdout.trim());
       return undefined;
