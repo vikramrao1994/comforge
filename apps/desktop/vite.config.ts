@@ -4,6 +4,7 @@ import ui from "@nuxt/ui/vite";
 import vue from "@vitejs/plugin-vue";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import { BUTTON_THEME } from "../website/app/utils/buttonTheme.ts";
 import { ICONS } from "./ui/icon-names.ts";
 
 /** `virtual:icons`: the named glyphs of the installed Lucide set, and nothing else of it. */
@@ -44,7 +45,11 @@ function icons(): Plugin {
 export default defineConfig({
   plugins: [
     vue(),
-    ui({ router: false, ui: { colors: { primary: "slate", neutral: "slate" } } }),
+    // The site's button theme (the shared design language's chip), from its one owner.
+    ui({
+      router: false,
+      ui: { colors: { primary: "slate", neutral: "slate" }, button: BUTTON_THEME },
+    }),
     icons(),
   ],
   clearScreen: false,

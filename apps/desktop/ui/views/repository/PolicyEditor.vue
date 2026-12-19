@@ -4,6 +4,7 @@
  * every draft in the preview (valid or not, tightened or relaxed); the exact text and its
  * difference are shown before anything is written, and the write is confirmed natively.
  */
+import IconAction from "../../components/IconAction.vue";
 import { computed, ref, watch } from "vue";
 import AppNotice from "../../components/AppNotice.vue";
 import FlowStepper, { type FlowStep } from "../../components/FlowStepper.vue";
@@ -197,7 +198,7 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
         <div v-for="(command, i) in commands" :key="i" class="bar">
           <UInput v-model="command.name" :aria-label="`Name of command ${i + 1}`" class="w-40" spellcheck="false" />
           <UInput v-model="command.run" :aria-label="`Command ${i + 1}`" class="w-full" spellcheck="false" />
-          <UButton color="neutral" variant="outline" :aria-label="`Remove command ${i + 1}`" @click="commands.splice(i, 1)">Remove</UButton>
+          <IconAction action="delete" :label="`Remove command ${i + 1}`" @click="commands.splice(i, 1)" />
         </div>
         <div class="bar">
           <UButton color="neutral" variant="outline" @click="commands.push({ name: '', run: '' })">Add command</UButton>
@@ -237,7 +238,7 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
                 <strong>{{ domain.id }}</strong> <code>{{ domain.root }}</code><br />
                 <small>{{ domain.description }}</small>
               </div>
-              <UButton color="neutral" variant="outline" :aria-label="`Remove domain ${domain.id}`" @click="edit((d) => done(removeDomain(d, domain.id)))">Remove</UButton>
+              <IconAction action="delete" :label="`Remove domain ${domain.id}`" @click="edit((d) => done(removeDomain(d, domain.id)))" />
             </div>
             <div class="bar" role="group" :aria-label="`${domain.id} may import`">
               <UCheckbox

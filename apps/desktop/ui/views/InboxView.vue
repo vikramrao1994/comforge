@@ -50,7 +50,7 @@ const state = computed(() => store.runtime?.state ?? "unknown");
   <section aria-labelledby="needs-you">
     <div class="section-head">
       <h2 id="needs-you">Needs you</h2>
-      <small v-if="store.inbox.length">{{ store.inbox.length }} job{{ store.inbox.length === 1 ? "" : "s" }}</small>
+      <small v-if="store.inbox.length" class="eyebrow">{{ store.inbox.length }} job{{ store.inbox.length === 1 ? "" : "s" }}</small>
     </div>
     <SkeletonRows v-if="fresh === 'loading' && store.configured" :rows="2" label="Reading the queue…" />
     <div v-else-if="store.inbox.length === 0" class="rows">

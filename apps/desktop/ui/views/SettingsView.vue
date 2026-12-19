@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import IconAction from "../components/IconAction.vue";
 import AppNotice from "../components/AppNotice.vue";
 import { computed, ref } from "vue";
 import { appearance, type Motion, setAppearance, type Theme } from "../appearance.ts";
@@ -152,7 +153,7 @@ async function exportDiagnostics() {
       </dl>
       <AppNotice v-if="store.eventGaps.length" tone="warn">
         Events are missing in what was read for {{ store.eventGaps.length }} job(s) (the engine keeps each job's last 100).
-        <UButton color="neutral" variant="outline" @click="store.replayEvents()">Read the journal again</UButton>
+        <IconAction action="refresh" label="Read the journal again" @click="store.replayEvents()" />
       </AppNotice>
       <ul v-if="doctor">
         <li v-for="check in doctor.checks" :key="check.id"><code>{{ check.status }}</code> {{ check.id }} — {{ check.detail }}</li>

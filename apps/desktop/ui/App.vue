@@ -72,7 +72,7 @@ watch(viewKey, async (next, previous) => {
             v-for="item in nav"
             :key="item.name"
             color="neutral"
-            :variant="section === item.name ? 'soft' : 'ghost'"
+            variant="ghost"
             :icon="item.icon"
             block
             class="nav-item justify-start"
@@ -83,7 +83,7 @@ watch(viewKey, async (next, previous) => {
             @click="store.go({ name: item.name })"
           >
             <span class="label-text grow text-left">{{ item.label }}</span>
-            <UBadge v-if="item.name === 'inbox' && store.inbox.length" class="nav-count" color="warning" variant="subtle" aria-hidden="true">{{ store.inbox.length }}</UBadge>
+            <span v-if="item.name === 'inbox' && store.inbox.length" class="pill nav-count" data-tone="warn" aria-hidden="true">{{ store.inbox.length }}</span>
           </UButton>
           <div class="foot">
             <template v-if="store.boot?.engine">Engine: dispatch {{ store.boot.engine.versions.dispatch }}<br />cli {{ store.boot.engine.versions.cli }}<br /></template>

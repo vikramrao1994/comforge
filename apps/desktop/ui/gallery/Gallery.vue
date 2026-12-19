@@ -8,6 +8,7 @@
 import { ref } from "vue";
 import { appearance, setAppearance } from "../appearance.ts";
 import EmptyState from "../components/EmptyState.vue";
+import IconAction from "../components/IconAction.vue";
 import FlowStepper from "../components/FlowStepper.vue";
 import LifecycleRail from "../components/LifecycleRail.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
@@ -39,6 +40,8 @@ const cycle = () => {
 
 <template>
   <UApp :toaster="null">
+    <!-- On the workspace sheet, as every screen of the window is (contrast is measured there). -->
+    <div class="shell gallery-shell"><div class="content">
     <main class="page" aria-labelledby="gallery">
       <div class="page-head">
         <div>
@@ -60,7 +63,26 @@ const cycle = () => {
           <UButton color="error" variant="outline">Destructive…</UButton>
           <UButton disabled>Disabled</UButton>
         </div>
-        <small>An ellipsis means a system dialog confirms before anything is recorded.</small>
+        <div class="bar">
+          <UButton size="sm">Primary, small</UButton>
+          <UButton size="sm" color="neutral" variant="outline">Secondary, small</UButton>
+          <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-git-pull-request">With a glyph</UButton>
+          <UButton size="sm" color="neutral" variant="outline" loading>Pending</UButton>
+        </div>
+        <small>Every button is the shared chip: a pill that presses; secondary is an ink tint with a hairline. An ellipsis means a system dialog confirms before anything is recorded.</small>
+      </section>
+
+      <section aria-labelledby="g-icons" class="panel">
+        <h2 id="g-icons">Icon buttons: one glyph per action, named for assistive technology</h2>
+        <div class="bar">
+          <IconAction action="inspect" label="Inspect the record" />
+          <IconAction action="open-external" label="Open issue #42 on GitHub" />
+          <IconAction action="refresh" label="Read the journal again" />
+          <IconAction action="delete" label="Remove command 1" />
+          <IconAction action="refresh" label="Reading…" pending />
+          <IconAction action="delete" label="Remove (unavailable)" disabled />
+        </div>
+        <small>Row actions only, never a region's primary action. Hover shows the name; pending keeps focus.</small>
       </section>
 
       <section aria-labelledby="g-status" class="panel">
@@ -125,7 +147,7 @@ const cycle = () => {
       <section aria-labelledby="g-steps" class="panel">
         <h2 id="g-steps">Steppers</h2>
         <FlowStepper label="Setup stages" :steps="[{ name: 'GitHub', state: 'done' }, { name: 'Repository', state: 'done' }, { name: 'Agent', state: 'current' }, { name: 'Readiness', state: 'todo' }, { name: 'Start', state: 'todo' }]" />
-        <FlowStepper class="mt-3" label="Policy edit stages" :steps="[{ name: 'Edit', state: 'done' }, { name: 'Review', state: 'current' }, { name: 'Confirm', state: 'todo' }, { name: 'Written locally', state: 'todo' }, { name: 'On the base branch', state: 'todo' }]" />
+        <div class="mt-3" /><FlowStepper label="Policy edit stages" :steps="[{ name: 'Edit', state: 'done' }, { name: 'Review', state: 'current' }, { name: 'Confirm', state: 'todo' }, { name: 'Written locally', state: 'todo' }, { name: 'On the base branch', state: 'todo' }]" />
       </section>
 
       <section aria-labelledby="g-code" class="panel">
@@ -134,5 +156,12 @@ const cycle = () => {
 PASS  validation (3 commands)</pre>
       </section>
     </main>
+    </div></div>
   </UApp>
 </template>
+
+<style scoped>
+/* A sheet of every component: the shell grows with its content instead of scrolling inside one window. */
+.gallery-shell { height: auto; min-height: 100vh; }
+.gallery-shell .content { overflow: visible; }
+</style>

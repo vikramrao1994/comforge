@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** This computer's settings for dispatching one repository: its route, commands and secrets. */
+import IconAction from "../../components/IconAction.vue";
 import { computed, onMounted, ref } from "vue";
 import AppNotice from "../../components/AppNotice.vue";
 import StatusTag from "../../components/StatusTag.vue";
@@ -124,7 +125,7 @@ async function runDoctor() {
           </div>
           <div class="bar">
             <StatusTag :label="binding.from && stored[binding.from] ? { text: 'Stored', tone: 'ok' } : { text: 'No value stored', tone: 'warn' }" />
-            <UButton color="neutral" variant="outline" @click="removeBinding(binding.name, binding.from)">Remove…</UButton>
+            <IconAction action="delete" :label="`Remove the binding ${binding.name}…`" :pending="store.busy === 'secret'" @click="removeBinding(binding.name, binding.from)" />
           </div>
         </div>
       </div>

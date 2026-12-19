@@ -5,6 +5,7 @@
  * lifecycle rail beside the recorded activity, and the technical details on request. Every word
  * comes from presentation.ts; this file decides placement only.
  */
+import IconAction from "../components/IconAction.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import EventTimeline from "../components/EventTimeline.vue";
 import LifecycleRail from "../components/LifecycleRail.vue";
@@ -133,7 +134,7 @@ function primary() {
         </p>
       </div>
       <div class="bar">
-        <UButton color="neutral" variant="outline" @click="open('issue', merged.issue)">Open issue</UButton>
+        <IconAction action="open-external" :label="`Open issue #${merged.issue} on GitHub`" @click="open('issue', merged.issue)" />
         <UButton v-if="merged.pullRequest" color="neutral" variant="outline" icon="i-lucide-git-pull-request" @click="open('pull', merged.pullRequest)">Pull request #{{ merged.pullRequest }}</UButton>
         <UButton v-if="controls.includes('cancel')" color="error" variant="outline" :disabled="store.busy !== null" @click="store.control('cancel', { jobId })">Cancel job…</UButton>
       </div>

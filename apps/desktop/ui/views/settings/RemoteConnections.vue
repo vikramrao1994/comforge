@@ -5,6 +5,7 @@
  * Every change is a configuration save the engine validates and the native side confirms, naming
  * what it sends where; a signing secret goes from a native prompt to the OS credential store.
  */
+import IconAction from "../../components/IconAction.vue";
 import { computed, ref } from "vue";
 import AppNotice from "../../components/AppNotice.vue";
 import StatusTag from "../../components/StatusTag.vue";
@@ -102,7 +103,7 @@ const targetOf = (id?: string) => (delivery.value?.targets ?? []).find((t: { id?
             <StatusTag :label="hook.secretEnv && stored[hook.secretEnv] ? { text: 'Signing secret stored', tone: 'ok' } : hook.secretEnv ? { text: 'Secret named elsewhere', tone: 'neutral' } : { text: 'No signing secret', tone: 'warn' }" />
             <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="storeSecret(hook.id ?? '')">{{ hook.secretEnv && stored[hook.secretEnv] ? "Replace secret…" : "Store signing secret…" }}</UButton>
             <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="editSealing(hook)">Sealed questions</UButton>
-            <UButton color="error" variant="outline" :disabled="store.busy !== null" @click="remove(hook.id ?? '')">Remove…</UButton>
+            <IconAction action="delete" :label="`Remove the event target ${hook.id}…`" :pending="store.busy === 'save'" :disabled="store.busy !== null && store.busy !== 'save'" @click="remove(hook.id ?? '')" />
           </div>
         </div>
         <template v-if="targetOf(hook.id)">

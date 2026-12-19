@@ -82,5 +82,6 @@ for (const size of SIZES)
         await page.setViewportSize({ width: size.width, height: size.height });
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
         await route.go(page);
-        await page.screenshot({ path: `${DIR}/${route.name}-${scheme}-${size.name}.png` });
+        // The gallery is a sheet of every component: the whole page, not one window's height.
+        await page.screenshot({ path: `${DIR}/${route.name}-${scheme}-${size.name}.png`, fullPage: route.name === "gallery" });
       });

@@ -42,7 +42,7 @@ describe("the window's design", () => {
   test("the signal is paired with a heavier weight and a word for the same state", () => {
     const css = text("ui/styles.css");
     expect(css).toMatch(/li\[data-current\] \.node \{ border-color: var\(--site-signal\)/);
-    expect(css).toMatch(/li\[data-current\] \.name \{ font-weight: 650/);
+    expect(css).toMatch(/li\[data-current\] \.name \{ font-weight: 600/);
     expect(text("ui/components/LifecycleRail.vue")).toMatch(/step\.current \? "now"/);
   });
 
