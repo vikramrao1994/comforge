@@ -15,6 +15,8 @@ export declare const DISPATCH_ACTIONS: readonly ["doctor", "policy", "scan", "au
 export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
 /** The flags each action takes (besides `--config` and the global ones). */
 export declare const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly string[]>>;
+/** Whether a client reads this ignored file as configuration (a path relative to the checkout). */
+export declare function clientReads(file: string): boolean;
 export interface DispatchOptions {
     action: DispatchAction;
     job?: string;

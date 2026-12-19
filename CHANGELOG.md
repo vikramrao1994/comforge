@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.0
+
+- Issue #181: the dispatch lifecycle port reports where and why a delivery stopped and what verification needs; ignored .claude files count as settings only where Claude Code reads them; dispatch authorize takes --execute or --write.
+- Peers @comforge/dispatch 0.6.0 and @comforge/validation 0.7.1, whose lifecycle port, signed request details and fix hints the dispatch and security commands use.
+
 ## 0.25.0
 
 - verify takes an embedder's environment (also for snapshot provisioning) and values to mask in its kept reason, note, summary and security result; the dispatcher's lifecycle port passes both. dispatch policy names the verification phase.
