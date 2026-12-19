@@ -384,10 +384,10 @@ export declare function createDispatchControl(host: DispatchControlHost): Promis
      * writer's own reconciliation: reads only, nothing is sent. Never submit again blind.
      */
     reconcile(principal: Principal, repositoryId: string, operationId: string): Promise<{
-        commentId?: undefined;
         ok: false;
         reason: string;
         stage?: undefined;
+        commentId?: undefined;
         dispatcher?: undefined;
     } | {
         reason?: undefined;
