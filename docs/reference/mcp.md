@@ -1,6 +1,6 @@
 # MCP reference — `@comforge/mcp`
 
-Status: published (`@comforge/mcp` 0.21.1): MCP protocol 2026-07-28 and the 2025 revisions on the
+Status: published (`@comforge/mcp` 0.21.2): MCP protocol 2026-07-28 and the 2025 revisions on the
 TypeScript SDK v2 ([protocol eras](#protocol-eras)). Moving from 0.15.0:
 [upgrading to SDK v2](#upgrading-to-sdk-v2). The generated [tool inventory](inventory/mcp-tools.md)
 is authoritative for tools, profiles, launch flags and the remote read set. The

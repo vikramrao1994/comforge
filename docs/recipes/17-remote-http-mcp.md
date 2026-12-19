@@ -12,7 +12,7 @@ authenticates every request. This recipe runs a real HTTP listener and covers:
 - one repository served from a checkout;
 - one served **without a checkout**, from GitHub only.
 
-`@comforge/cli` 0.26.0 and `@comforge/mcp` 0.21.1 (published).
+`@comforge/cli` 0.26.1 and `@comforge/mcp` 0.21.2 (published).
 
 **What the handler does and what your host does.**
 
