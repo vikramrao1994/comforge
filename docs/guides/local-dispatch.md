@@ -1529,6 +1529,8 @@ not been observed yet; one there says what happened to it.
 
 ## Next steps
 
+- [Run the dispatcher from the desktop application](dispatcher-desktop.md): the same dispatcher
+  in a window, for approving, following and answering without a terminal (a developer preview).
 - Every command, configuration key and job reason: [CLI reference, local dispatch](../reference/cli.md#local-dispatch).
 - Why it works this way, and what it does not protect against: [decision 0014](../decisions/0014-local-dispatch.md).
 - The library, adapters and event schema: [`@comforge/dispatch`](../../packages/dispatch/README.md).

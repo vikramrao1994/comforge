@@ -69,6 +69,14 @@
   the host for unattended runs. Delivery without a person needs operator mode; macOS and Linux
   only; at most one active attempt per job on one machine, never exactly-once
   ([decision 0014](../decisions/0014-local-dispatch.md#consequences)).
+- **The desktop application is a developer preview.** macOS on Apple silicon and Linux on x86-64
+  only. Its macOS build is signed ad hoc and not notarized, so macOS asks before it opens it the
+  first time; version 0.1.0's disk image does not open at all (a packaging defect: use a later
+  version). It updates itself on macOS only, from the version after 0.1.0, and only from an
+  archive signed with the project's own update key; Linux packages update by installing the newer
+  one. The pictures of it on the website are its released window over synthetic data, not a
+  recording of a run ([guide](../guides/dispatcher-desktop.md),
+  [decision 0016](../decisions/0016-desktop-release-and-updates.md#consequences)).
 - **Local dispatch recovery has edges it does not cross.** A launch whose process was never
   recorded, a live agent process, a remote branch or pull request that is not at the verified
   head, and a GitHub write that stays unknown all stay `uncertain` for the owner. A usage limit,

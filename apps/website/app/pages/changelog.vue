@@ -13,6 +13,7 @@ const md = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace
     <p class="eyebrow">Changelog</p>
     <h1 class="mt-3 text-4xl font-bold tracking-tight text-highlighted">What changed, package by package.</h1>
     <p class="mt-4 text-muted">Generated from each package's <code>CHANGELOG.md</code>. A version marked “npm” has a release record with an npm pin in this repository.</p>
+    <p class="mt-2 text-sm text-muted">The desktop application has its own versions and release notes: <NuxtLink to="/desktop#download" class="font-medium text-highlighted underline underline-offset-4">Desktop</NuxtLink>.</p>
     <div class="mt-8">
       <label for="pkg" class="text-sm font-medium">Package</label>
       <select id="pkg" v-model="pkg" class="ml-3 rounded-md border border-default bg-default px-3 py-1.5 font-mono text-sm">

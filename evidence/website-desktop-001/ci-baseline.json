@@ -1,0 +1,4279 @@
+{
+ "schema": "comforge-ci-baseline/v1",
+ "workflow": "CI",
+ "repository": "vikramrao1994/comforge",
+ "note": "Read from the GitHub Actions API on 19 December 2026 (ci-baseline.ts). Runner minutes are each job's duration rounded up to a whole minute. Steps are kept for one push to main and one selected pull request.",
+ "runs": [
+  {
+   "id": 50507069586,
+   "event": "pull_request",
+   "branch": "owner/verify-desktop-check",
+   "sha": "4a81008518",
+   "conclusion": "success",
+   "created": "2026-12-19T15:48:54Z",
+   "wallSeconds": 1738,
+   "ubuntuMinutes": 52,
+   "macosMinutes": 72,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 8
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 43
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 305
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 111
+    },
+    {
+     "name": "Desktop application \u00b7 x86_64-unknown-linux-gnu",
+     "conclusion": "success",
+     "seconds": 500
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 52
+    },
+    {
+     "name": "Desktop application \u00b7 aarch64-apple-darwin",
+     "conclusion": "success",
+     "seconds": 507
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 130
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 51
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 52
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 484
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 465
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1140
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 492
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1416
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1147
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 6
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50505891719,
+   "event": "push",
+   "branch": "main",
+   "sha": "8e85e4adef",
+   "conclusion": "success",
+   "created": "2026-12-19T15:37:13Z",
+   "wallSeconds": 1343,
+   "ubuntuMinutes": 50,
+   "macosMinutes": 62,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 9,
+     "steps": []
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "success",
+     "seconds": 16,
+     "steps": [
+      {
+       "name": "Unit tests (snapshot builder, deploy gate, policy)",
+       "seconds": 5
+      }
+     ]
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 46,
+     "steps": [
+      {
+       "name": "Browser",
+       "seconds": 10
+      },
+      {
+       "name": "The View in a browser",
+       "seconds": 29
+      }
+     ]
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 346,
+     "steps": [
+      {
+       "name": "Install (the website's own lockfile only)",
+       "seconds": 5
+      },
+      {
+       "name": "Unit tests",
+       "seconds": 8
+      },
+      {
+       "name": "Static build",
+       "seconds": 29
+      },
+      {
+       "name": "Typecheck",
+       "seconds": 11
+      },
+      {
+       "name": "Cloudflare Worker configuration (Wrangler dry run; no account, nothing uploaded)",
+       "seconds": 26
+      },
+      {
+       "name": "Browsers",
+       "seconds": 9
+      },
+      {
+       "name": "Diagrams (each committed SVG is a rendering of its source, re-rendered offline)",
+       "seconds": 31
+      },
+      {
+       "name": "End-to-end and accessibility (WCAG 2.2 A/AA, light and dark, desktop and mobile)",
+       "seconds": 217
+      }
+     ]
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 42,
+     "steps": [
+      {
+       "name": "Install, typecheck and run every example",
+       "seconds": 28
+      }
+     ]
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 82,
+     "steps": [
+      {
+       "name": "Rust toolchain for the Rust analyzer",
+       "seconds": 8
+      },
+      {
+       "name": "Typecheck (each package, then tooling and tests)",
+       "seconds": 5
+      },
+      {
+       "name": "Repository validators (routing, skills, docs, boundaries, harness, disclosure, reference drift, invented flags, versions, recipes, benchmarks and charts, capability coverage, links, README excerpts, brand assets, recorded demos)",
+       "seconds": 26
+      },
+      {
+       "name": "Repository security (agent hooks, disclosure, ruleset, validators) and the release environment approval",
+       "seconds": 24
+      }
+     ]
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 121,
+     "steps": [
+      {
+       "name": "Red-team and contract tests in workerd",
+       "seconds": 107
+      }
+     ]
+    },
+    {
+     "name": "Desktop application \u00b7 aarch64-apple-darwin",
+     "conclusion": "success",
+     "seconds": 539,
+     "steps": [
+      {
+       "name": "Types (engine bridge, window, scripts)",
+       "seconds": 9
+      },
+      {
+       "name": "Window component tests",
+       "seconds": 7
+      },
+      {
+       "name": "Browsers for the window tests",
+       "seconds": 24
+      },
+      {
+       "name": "Window in WebKit and Chromium (content security policy, accessibility, keyboard)",
+       "seconds": 50
+      },
+      {
+       "name": "Native format and lints (rustfmt, clippy with warnings as errors)",
+       "seconds": 93
+      },
+      {
+       "name": "Native tests (supervisor, locks, configuration writes, the real engine)",
+       "seconds": 88
+      },
+      {
+       "name": "Build the installers (unsigned candidates)",
+       "seconds": 228
+      },
+      {
+       "name": "Packaged smoke test (macOS)",
+       "seconds": 13
+      }
+     ]
+    },
+    {
+     "name": "Desktop application \u00b7 x86_64-unknown-linux-gnu",
+     "conclusion": "success",
+     "seconds": 527,
+     "steps": [
+      {
+       "name": "System libraries of the Linux webview, tray and credential store",
+       "seconds": 19
+      },
+      {
+       "name": "Browsers for the window tests",
+       "seconds": 24
+      },
+      {
+       "name": "Window in WebKit and Chromium (content security policy, accessibility, keyboard)",
+       "seconds": 28
+      },
+      {
+       "name": "Native format and lints (rustfmt, clippy with warnings as errors)",
+       "seconds": 80
+      },
+      {
+       "name": "Native tests (supervisor, locks, configuration writes, the real engine)",
+       "seconds": 88
+      },
+      {
+       "name": "Build the installers (unsigned candidates)",
+       "seconds": 255
+      },
+      {
+       "name": "Packaged smoke test (Linux package, unpacked)",
+       "seconds": 10
+      },
+      {
+       "name": "Keep the candidates and the screenshots",
+       "seconds": 5
+      }
+     ]
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 53,
+     "steps": [
+      {
+       "name": "Rehearse every package's release",
+       "seconds": 43
+      }
+     ]
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 42,
+     "steps": [
+      {
+       "name": "Create the worker user and ACL support",
+       "seconds": 30
+      }
+     ]
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 446,
+     "steps": [
+      {
+       "name": "Tests (the classifier's plan)",
+       "seconds": 436
+      }
+     ]
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 382,
+     "steps": [
+      {
+       "name": "Tests (the classifier's plan)",
+       "seconds": 374
+      }
+     ]
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1077,
+     "steps": [
+      {
+       "name": "Tests (the classifier's plan)",
+       "seconds": 1058
+      }
+     ]
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 898,
+     "steps": [
+      {
+       "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+       "seconds": 7
+      },
+      {
+       "name": "Tests (the classifier's plan)",
+       "seconds": 874
+      }
+     ]
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 384,
+     "steps": [
+      {
+       "name": "Tests (the classifier's plan)",
+       "seconds": 375
+      }
+     ]
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1184,
+     "steps": [
+      {
+       "name": "Tests (the classifier's plan)",
+       "seconds": 1170
+      }
+     ]
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 8,
+     "steps": []
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "success",
+     "seconds": 25,
+     "steps": [
+      {
+       "name": "Verify, gate, activate, read back, probe",
+       "seconds": 11
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 50501063968,
+   "event": "pull_request",
+   "branch": "agent/comforge-desktop-001",
+   "sha": "0b5a105615",
+   "conclusion": "success",
+   "created": "2026-12-19T14:49:38Z",
+   "wallSeconds": 2803,
+   "ubuntuMinutes": 51,
+   "macosMinutes": 71,
+   "jobs": [
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 517
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 112
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 41
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 424
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 486
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1157
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 60
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1168
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1155
+    },
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 13
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 44
+    },
+    {
+     "name": "Desktop application \u00b7 aarch64-apple-darwin",
+     "conclusion": "success",
+     "seconds": 617
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 279
+    },
+    {
+     "name": "Desktop application \u00b7 x86_64-unknown-linux-gnu",
+     "conclusion": "success",
+     "seconds": 486
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 40
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 126
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 6
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50490536627,
+   "event": "push",
+   "branch": "main",
+   "sha": "de3716fdb9",
+   "conclusion": "success",
+   "created": "2026-12-19T13:01:40Z",
+   "wallSeconds": 2622,
+   "ubuntuMinutes": 42,
+   "macosMinutes": 58,
+   "jobs": [
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 447
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 342
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 306
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 45
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 92
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1139
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 50
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1167
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1113
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 463
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 133
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 95
+    },
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 9
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 48
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "success",
+     "seconds": 16
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 8
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "success",
+     "seconds": 30
+    }
+   ]
+  },
+  {
+   "id": 50488394753,
+   "event": "pull_request",
+   "branch": "agent/comforge-lifecycle-base-001",
+   "sha": "a827370109",
+   "conclusion": "success",
+   "created": "2026-12-19T12:38:52Z",
+   "wallSeconds": 1269,
+   "ubuntuMinutes": 40,
+   "macosMinutes": 59,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 10
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 48
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 73
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 136
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 42
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 352
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 79
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 56
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1084
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 470
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1141
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 465
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 340
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1165
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 6
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50482833316,
+   "event": "pull_request",
+   "branch": "agent/comforge-lifecycle-base-001",
+   "sha": "00d17af2d4",
+   "conclusion": "failure",
+   "created": "2026-12-19T11:39:40Z",
+   "wallSeconds": 1246,
+   "ubuntuMinutes": 35,
+   "macosMinutes": 56,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 11
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 45
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 131
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 87
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 45
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "failure",
+     "seconds": 15
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 89
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 33
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 399
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 433
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 415
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1108
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1124
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1049
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "failure",
+     "seconds": 9
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50466345604,
+   "event": "pull_request",
+   "branch": "agent/comforge-mcp-fixture-git-001",
+   "sha": "965951cad0",
+   "conclusion": "success",
+   "created": "2026-12-19T08:39:04Z",
+   "wallSeconds": 769,
+   "ubuntuMinutes": 31,
+   "macosMinutes": 32,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 7,
+     "steps": []
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0,
+     "steps": []
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 62,
+     "steps": [
+      {
+       "name": "Typecheck (each package, then tooling and tests)",
+       "seconds": 5
+      },
+      {
+       "name": "Repository validators (routing, skills, docs, boundaries, harness, disclosure, reference drift, invented flags, versions, recipes, benchmarks and charts, capability coverage, links, README excerpts, brand assets, recorded demos)",
+       "seconds": 27
+      },
+      {
+       "name": "Repository security (agent hooks, disclosure, ruleset, validators) and the release environment approval",
+       "seconds": 14
+      }
+     ]
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 48,
+     "steps": [
+      {
+       "name": "Browser",
+       "seconds": 10
+      },
+      {
+       "name": "The View in a browser",
+       "seconds": 29
+      }
+     ]
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 291,
+     "steps": [
+      {
+       "name": "Install (the website's own lockfile only)",
+       "seconds": 5
+      },
+      {
+       "name": "Unit tests",
+       "seconds": 5
+      },
+      {
+       "name": "Static build",
+       "seconds": 21
+      },
+      {
+       "name": "Typecheck",
+       "seconds": 9
+      },
+      {
+       "name": "Cloudflare Worker configuration (Wrangler dry run; no account, nothing uploaded)",
+       "seconds": 18
+      },
+      {
+       "name": "Browsers",
+       "seconds": 9
+      },
+      {
+       "name": "Diagrams (each committed SVG is a rendering of its source, re-rendered offline)",
+       "seconds": 28
+      },
+      {
+       "name": "End-to-end and accessibility (WCAG 2.2 A/AA, light and dark, desktop and mobile)",
+       "seconds": 182
+      }
+     ]
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 132,
+     "steps": [
+      {
+       "name": "Red-team and contract tests in workerd",
+       "seconds": 109
+      }
+     ]
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "skipped",
+     "seconds": 0,
+     "steps": []
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 147,
+     "steps": [
+      {
+       "name": "Rehearse every package's release",
+       "seconds": 131
+      }
+     ]
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 674,
+     "steps": [
+      {
+       "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+       "seconds": 5
+      },
+      {
+       "name": "Install",
+       "seconds": 6
+      },
+      {
+       "name": "Tests (the classifier's plan)",
+       "seconds": 652
+      }
+     ]
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 271,
+     "steps": [
+      {
+       "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+       "seconds": 5
+      },
+      {
+       "name": "Tests (the classifier's plan)",
+       "seconds": 259
+      }
+     ]
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 259,
+     "steps": [
+      {
+       "name": "Tests (the classifier's plan)",
+       "seconds": 251
+      }
+     ]
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 273,
+     "steps": [
+      {
+       "name": "Tests (the classifier's plan)",
+       "seconds": 254
+      }
+     ]
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 606,
+     "steps": [
+      {
+       "name": "Tests (the classifier's plan)",
+       "seconds": 589
+      }
+     ]
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 514,
+     "steps": [
+      {
+       "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+       "seconds": 6
+      },
+      {
+       "name": "Tests (the classifier's plan)",
+       "seconds": 493
+      }
+     ]
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "skipped",
+     "seconds": 0,
+     "steps": []
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 6,
+     "steps": []
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0,
+     "steps": []
+    }
+   ]
+  },
+  {
+   "id": 50451799437,
+   "event": "push",
+   "branch": "main",
+   "sha": "fd65764961",
+   "conclusion": "success",
+   "created": "2026-12-19T05:59:55Z",
+   "wallSeconds": 1363,
+   "ubuntuMinutes": 43,
+   "macosMinutes": 58,
+   "jobs": [
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "success",
+     "seconds": 15
+    },
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 10
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 82
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 41
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 46
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 130
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 290
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 123
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 56
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1192
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 464
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1081
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1098
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 405
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 425
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 11
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "success",
+     "seconds": 28
+    }
+   ]
+  },
+  {
+   "id": 50409087680,
+   "event": "pull_request",
+   "branch": "agent/comforge-desktop-001",
+   "sha": "9575c9aad8",
+   "conclusion": "failure",
+   "created": "2026-12-18T23:18:11Z",
+   "wallSeconds": 1947,
+   "ubuntuMinutes": 74,
+   "macosMinutes": 64,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 7
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 133
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 49
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 90
+    },
+    {
+     "name": "Desktop application \u00b7 aarch64-apple-darwin",
+     "conclusion": "success",
+     "seconds": 390
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 295
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 51
+    },
+    {
+     "name": "Desktop application \u00b7 x86_64-unknown-linux-gnu",
+     "conclusion": "failure",
+     "seconds": 567
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 41
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 68
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1135
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1150
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "cancelled",
+     "seconds": 1816
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 475
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 457
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1072
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "failure",
+     "seconds": 6
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50397008775,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-findings-001",
+   "sha": "d00cfa602d",
+   "conclusion": "success",
+   "created": "2026-12-18T21:58:48Z",
+   "wallSeconds": 1335,
+   "ubuntuMinutes": 42,
+   "macosMinutes": 60,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 13
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 70
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 45
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 48
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 123
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 345
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 146
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 43
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 409
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1136
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1214
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 466
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 448
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1187
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 8
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50387878024,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-findings-001",
+   "sha": "cbd177d073",
+   "conclusion": "success",
+   "created": "2026-12-18T21:03:25Z",
+   "wallSeconds": 1371,
+   "ubuntuMinutes": 44,
+   "macosMinutes": 61,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 9
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 130
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 47
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 35
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 340
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 69
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 135
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1166
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 457
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1239
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 483
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1179
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 478
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 59
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 12
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50356677987,
+   "event": "push",
+   "branch": "main",
+   "sha": "ce07dc444d",
+   "conclusion": "success",
+   "created": "2026-12-18T18:06:12Z",
+   "wallSeconds": 1533,
+   "ubuntuMinutes": 43,
+   "macosMinutes": 66,
+   "jobs": [
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "success",
+     "seconds": 22
+    },
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 9
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 279
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 133
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 47
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 67
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 49
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 53
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 72
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1275
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 442
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 440
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1187
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 464
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1390
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 5
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "success",
+     "seconds": 24
+    }
+   ]
+  },
+  {
+   "id": 50352093690,
+   "event": "pull_request",
+   "branch": "agent/comforge-release-records-013",
+   "sha": "91646495e2",
+   "conclusion": "success",
+   "created": "2026-12-18T17:41:11Z",
+   "wallSeconds": 1414,
+   "ubuntuMinutes": 39,
+   "macosMinutes": 64,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 12
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 44
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 134
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 51
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 86
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 309
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 45
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 58
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 471
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1277
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1295
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 382
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1154
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 381
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 7
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50321473878,
+   "event": "push",
+   "branch": "main",
+   "sha": "abf919b051",
+   "conclusion": "success",
+   "created": "2026-12-18T15:00:30Z",
+   "wallSeconds": 1431,
+   "ubuntuMinutes": 43,
+   "macosMinutes": 59,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 8
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "success",
+     "seconds": 16
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 49
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 40
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 70
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 133
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 283
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 57
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 996
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 482
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 91
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1283
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 382
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 462
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1198
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 8
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "success",
+     "seconds": 27
+    }
+   ]
+  },
+  {
+   "id": 50316815263,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-secrets-001",
+   "sha": "b6256cb832",
+   "conclusion": "success",
+   "created": "2026-12-18T14:34:57Z",
+   "wallSeconds": 1456,
+   "ubuntuMinutes": 39,
+   "macosMinutes": 65,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 7
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 78
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 277
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 41
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 136
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 49
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 83
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 50
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1211
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 479
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 413
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1223
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1340
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 380
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 6
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50304996387,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-secrets-001",
+   "sha": "fbaf364415",
+   "conclusion": "success",
+   "created": "2026-12-18T13:27:46Z",
+   "wallSeconds": 1315,
+   "ubuntuMinutes": 41,
+   "macosMinutes": 54,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 7
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 51
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 139
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 283
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 44
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 66
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 88
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 912
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 517
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 350
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 110
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1204
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 470
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 999
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 7
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50290777231,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-secrets-001",
+   "sha": "4b23c1b5be",
+   "conclusion": "success",
+   "created": "2026-12-18T12:00:09Z",
+   "wallSeconds": 1342,
+   "ubuntuMinutes": 42,
+   "macosMinutes": 56,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 10
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 324
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 47
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 63
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 132
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 52
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 143
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1249
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 451
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 450
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1001
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1076
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 455
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 6
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50280671628,
+   "event": "push",
+   "branch": "main",
+   "sha": "a7f6d37d2f",
+   "conclusion": "success",
+   "created": "2026-12-18T10:56:03Z",
+   "wallSeconds": 1566,
+   "ubuntuMinutes": 39,
+   "macosMinutes": 67,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 11
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "success",
+     "seconds": 21
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 39
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 49
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 95
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 133
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 276
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 97
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 411
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 347
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1273
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 113
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1372
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 347
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1292
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 12
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "success",
+     "seconds": 33
+    }
+   ]
+  },
+  {
+   "id": 50275877440,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-hardening-001",
+   "sha": "b70ff26a44",
+   "conclusion": "success",
+   "created": "2026-12-18T10:26:05Z",
+   "wallSeconds": 1690,
+   "ubuntuMinutes": 41,
+   "macosMinutes": 63,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 7
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 345
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 74
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 42
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 123
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 31
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 116
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 88
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1585
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 375
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 399
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 421
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1093
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 992
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 6
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50260470011,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-hardening-001",
+   "sha": "cbeedc28be",
+   "conclusion": "success",
+   "created": "2026-12-18T08:50:43Z",
+   "wallSeconds": 1282,
+   "ubuntuMinutes": 38,
+   "macosMinutes": 55,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 6
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 345
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 155
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 44
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 78
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 47
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 44
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 111
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 959
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 345
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 397
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 410
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1136
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1176
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 7
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50194577094,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-hardening-001",
+   "sha": "daac35c7c3",
+   "conclusion": "success",
+   "created": "2026-12-18T00:41:16Z",
+   "wallSeconds": 1340,
+   "ubuntuMinutes": 43,
+   "macosMinutes": 61,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 8
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 62
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 46
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 368
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 48
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 123
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 133
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 103
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 409
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 376
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1180
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1186
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1249
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 421
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 6
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50171598780,
+   "event": "push",
+   "branch": "main",
+   "sha": "3f8885a648",
+   "conclusion": "success",
+   "created": "2026-12-17T22:20:04Z",
+   "wallSeconds": 1382,
+   "ubuntuMinutes": 45,
+   "macosMinutes": 58,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 6
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "success",
+     "seconds": 13
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 68
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 132
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 48
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 342
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 41
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 68
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 130
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 444
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 457
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 961
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1179
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1257
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 362
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 6
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "success",
+     "seconds": 23
+    }
+   ]
+  },
+  {
+   "id": 50162425437,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-control-003",
+   "sha": "bef57bf212",
+   "conclusion": "success",
+   "created": "2026-12-17T21:31:12Z",
+   "wallSeconds": 1393,
+   "ubuntuMinutes": 38,
+   "macosMinutes": 61,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 13
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 49
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 45
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 358
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 65
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 138
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 53
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 112
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 342
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 342
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1142
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 440
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1293
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1134
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 9
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50155913685,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-control-003",
+   "sha": "d7a2b1ffbe",
+   "conclusion": "failure",
+   "created": "2026-12-17T20:57:27Z",
+   "wallSeconds": 1393,
+   "ubuntuMinutes": 40,
+   "macosMinutes": 64,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 7
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 69
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 41
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 139
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 291
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 43
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 123
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "failure",
+     "seconds": 122
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1273
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 449
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1226
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 360
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1242
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 346
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "failure",
+     "seconds": 7
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50151688803,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-control-003",
+   "sha": "2449dd04ae",
+   "conclusion": "failure",
+   "created": "2026-12-17T20:35:24Z",
+   "wallSeconds": 367,
+   "ubuntuMinutes": 14,
+   "macosMinutes": 0,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 6
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "failure",
+     "seconds": 6
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 32
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "failure",
+     "seconds": 7
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 133
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 345
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Tests \u00b7 ${{ matrix.os }} \u00b7 Node ${{ matrix.node }} + Bun",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "failure",
+     "seconds": 5
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50087937814,
+   "event": "pull_request",
+   "branch": "agent/comforge-release-records-012",
+   "sha": "47af31d962",
+   "conclusion": "success",
+   "created": "2026-12-17T15:24:51Z",
+   "wallSeconds": 1297,
+   "ubuntuMinutes": 40,
+   "macosMinutes": 55,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 8
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 123
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 354
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 89
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 50
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 53
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 66
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 452
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 957
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1182
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 346
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 55
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1135
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 454
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 11
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50067788117,
+   "event": "push",
+   "branch": "main",
+   "sha": "66a575d481",
+   "conclusion": "success",
+   "created": "2026-12-17T13:48:05Z",
+   "wallSeconds": 2072,
+   "ubuntuMinutes": 42,
+   "macosMinutes": 62,
+   "jobs": [
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "success",
+     "seconds": 18
+    },
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 7
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 52
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 40
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 276
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 70
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 135
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 379
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 120
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1225
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 56
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 447
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 456
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1209
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1172
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 7
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "success",
+     "seconds": 28
+    }
+   ]
+  },
+  {
+   "id": 50062488101,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-control-002",
+   "sha": "fab1d5ab69",
+   "conclusion": "success",
+   "created": "2026-12-17T13:20:33Z",
+   "wallSeconds": 1369,
+   "ubuntuMinutes": 42,
+   "macosMinutes": 57,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 8
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 53
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 88
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 44
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 132
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 298
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 133
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 113
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 451
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 973
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1127
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1253
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 381
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 477
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 12
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50045736076,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-control-002",
+   "sha": "853470933a",
+   "conclusion": "success",
+   "created": "2026-12-17T11:48:19Z",
+   "wallSeconds": 1326,
+   "ubuntuMinutes": 39,
+   "macosMinutes": 61,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 6
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 67
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 54
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 128
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 296
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 50
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 76
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 45
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1146
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 364
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 480
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 395
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1236
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1160
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 9
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50031505707,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-control-002",
+   "sha": "075e127cb9",
+   "conclusion": "success",
+   "created": "2026-12-17T10:27:30Z",
+   "wallSeconds": 1532,
+   "ubuntuMinutes": 38,
+   "macosMinutes": 66,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 8
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 41
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 92
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 39
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 332
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 125
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 82
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 80
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1122
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 345
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 340
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1365
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1414
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 363
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 10
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 50020394822,
+   "event": "push",
+   "branch": "main",
+   "sha": "d1d8b372e6",
+   "conclusion": "success",
+   "created": "2026-12-17T09:26:07Z",
+   "wallSeconds": 1325,
+   "ubuntuMinutes": 43,
+   "macosMinutes": 56,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 11
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "success",
+     "seconds": 15
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 86
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 51
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 130
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 352
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 44
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 53
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1112
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 466
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 421
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 431
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 33
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1177
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 965
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 9
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "success",
+     "seconds": 30
+    }
+   ]
+  },
+  {
+   "id": 50010189287,
+   "event": "pull_request",
+   "branch": "agent/comforge-release-records-011",
+   "sha": "586c1b8e16",
+   "conclusion": "success",
+   "created": "2026-12-17T08:27:12Z",
+   "wallSeconds": 1430,
+   "ubuntuMinutes": 38,
+   "macosMinutes": 57,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 11
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 85
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 49
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 287
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 135
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 36
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1104
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 46
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 924
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1319
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 423
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 381
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 62
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 357
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 8
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 49998979265,
+   "event": "pull_request",
+   "branch": "agent/comforge-release-records-010",
+   "sha": "f09147e961",
+   "conclusion": "failure",
+   "created": "2026-12-17T07:14:57Z",
+   "wallSeconds": 1364,
+   "ubuntuMinutes": 41,
+   "macosMinutes": 61,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 9
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 260
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 47
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 61
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 134
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 50
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "failure",
+     "seconds": 70
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 34
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1101
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 417
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1174
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 514
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 436
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1277
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "failure",
+     "seconds": 10
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 49986408938,
+   "event": "push",
+   "branch": "main",
+   "sha": "948bc47945",
+   "conclusion": "success",
+   "created": "2026-12-17T05:46:45Z",
+   "wallSeconds": 1346,
+   "ubuntuMinutes": 41,
+   "macosMinutes": 60,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 9
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "success",
+     "seconds": 15
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 68
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 46
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 133
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 52
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 259
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 98
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 37
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 409
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 372
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1189
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1230
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1092
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 450
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 7
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "success",
+     "seconds": 22
+    }
+   ]
+  },
+  {
+   "id": 49931596515,
+   "event": "pull_request",
+   "branch": "comforge-release/group-dispatch-cli-mcp",
+   "sha": "9d68f1001e",
+   "conclusion": "success",
+   "created": "2026-12-16T23:27:01Z",
+   "wallSeconds": 1993,
+   "ubuntuMinutes": 37,
+   "macosMinutes": 62,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 11
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 86
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 41
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 124
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 348
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 48
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 54
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 79
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 411
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 348
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 874
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 353
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1150
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1571
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 6
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 49929168289,
+   "event": "pull_request",
+   "branch": "agent/comforge-release-records-010",
+   "sha": "9fe8398d7e",
+   "conclusion": "success",
+   "created": "2026-12-16T23:13:11Z",
+   "wallSeconds": 1301,
+   "ubuntuMinutes": 38,
+   "macosMinutes": 60,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 9
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 265
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 83
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 52
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 43
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 137
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 56
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 52
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 440
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 447
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1185
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 341
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1143
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1145
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 16
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 49915338881,
+   "event": "push",
+   "branch": "main",
+   "sha": "df32c29949",
+   "conclusion": "success",
+   "created": "2026-12-16T21:59:20Z",
+   "wallSeconds": 1293,
+   "ubuntuMinutes": 41,
+   "macosMinutes": 55,
+   "jobs": [
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "success",
+     "seconds": 17
+    },
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 6
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 49
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 267
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 133
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 39
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 89
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 67
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 67
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1129
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 447
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 362
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1039
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 329
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1039
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 7
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "success",
+     "seconds": 39
+    }
+   ]
+  },
+  {
+   "id": 49877446709,
+   "event": "pull_request",
+   "branch": "agent/comforge-release-records-009",
+   "sha": "66788b9769",
+   "conclusion": "success",
+   "created": "2026-12-16T18:53:36Z",
+   "wallSeconds": 10464,
+   "ubuntuMinutes": 41,
+   "macosMinutes": 62,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 9
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 429
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 290
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 47
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 50
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 82
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 127
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 40
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 450
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1298
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 68
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1195
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 439
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1141
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 11
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  },
+  {
+   "id": 49845091430,
+   "event": "push",
+   "branch": "main",
+   "sha": "235acf50eb",
+   "conclusion": "success",
+   "created": "2026-12-16T16:22:21Z",
+   "wallSeconds": 1451,
+   "ubuntuMinutes": 42,
+   "macosMinutes": 62,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 10
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "success",
+     "seconds": 29
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 64
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 134
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 298
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 42
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 55
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 37
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 60
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 442
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 459
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 446
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1182
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1312
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1163
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 11
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "success",
+     "seconds": 30
+    }
+   ]
+  },
+  {
+   "id": 49839030887,
+   "event": "pull_request",
+   "branch": "agent/comforge-dispatch-001",
+   "sha": "6d8d98fe7f",
+   "conclusion": "success",
+   "created": "2026-12-16T15:55:19Z",
+   "wallSeconds": 1300,
+   "ubuntuMinutes": 38,
+   "macosMinutes": 59,
+   "jobs": [
+    {
+     "name": "Impact routing",
+     "conclusion": "success",
+     "seconds": 7
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 build the snapshot (no credential)",
+     "conclusion": "skipped",
+     "seconds": 0
+    },
+    {
+     "name": "Website \u00b7 build, test, accessibility",
+     "conclusion": "success",
+     "seconds": 294
+    },
+    {
+     "name": "Lint, types, repository validators, security",
+     "conclusion": "success",
+     "seconds": 74
+    },
+    {
+     "name": "Knowledge MCP host \u00b7 snapshot, Worker build, workerd tests",
+     "conclusion": "success",
+     "seconds": 137
+    },
+    {
+     "name": "TypeScript examples \u00b7 published packages, Node and Bun",
+     "conclusion": "success",
+     "seconds": 38
+    },
+    {
+     "name": "MCP Apps Views \u00b7 Chromium, AppBridge, axe",
+     "conclusion": "success",
+     "seconds": 48
+    },
+    {
+     "name": "Release rehearsal (credential-free, all five packages)",
+     "conclusion": "success",
+     "seconds": 75
+    },
+    {
+     "name": "Host policy with a real second OS user (Linux)",
+     "conclusion": "success",
+     "seconds": 53
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 455
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 22 + Bun",
+     "conclusion": "success",
+     "seconds": 1119
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 1195
+    },
+    {
+     "name": "Tests \u00b7 macos-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 1196
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 24 + Bun",
+     "conclusion": "success",
+     "seconds": 364
+    },
+    {
+     "name": "Tests \u00b7 ubuntu-latest \u00b7 Node 26 + Bun",
+     "conclusion": "success",
+     "seconds": 341
+    },
+    {
+     "name": "CI gate",
+     "conclusion": "success",
+     "seconds": 15
+    },
+    {
+     "name": "Knowledge host deployment \u00b7 activate (knowledge-production)",
+     "conclusion": "skipped",
+     "seconds": 0
+    }
+   ]
+  }
+ ]
+}
