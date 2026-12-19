@@ -66,30 +66,6 @@ export function jobLabel(job: JobSummary): Label {
   }
 }
 
-export type AttentionCategory = "approval" | "question" | "blocked";
-export interface Attention {
-  job: JobSummary;
-  category: AttentionCategory;
-  action: string;
-}
-
-/** What needs the person, most urgent first, then oldest first. */
-export function attention(jobs: readonly JobSummary[]): Attention[] {
-  const rank: Record<AttentionCategory, number> = { question: 0, blocked: 1, approval: 2 };
-  const out: Attention[] = [];
-  for (const job of jobs) {
-    if (job.intervention?.state === "pending")
-      out.push({ job, category: "question", action: "Answer" });
-    else if (["blocked", "failed", "uncertain"].includes(job.state))
-      out.push({ job, category: "blocked", action: "Resolve" });
-    else if (job.state === "awaiting_authorization")
-      out.push({ job, category: "approval", action: "Review approval" });
-  }
-  return out.sort(
-    (a, b) => rank[a.category] - rank[b.category] || a.job.updatedAt.localeCompare(b.job.updatedAt),
-  );
-}
-
 /**
  * Where an authorization stands, as the local dispatcher knows it. "Published somewhere" is not
  * a state this machine can see: until the dispatcher has received a grant, it is `none`.

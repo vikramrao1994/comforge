@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import EmptyState from "../components/EmptyState.vue";
+import SkeletonRows from "../components/SkeletonRows.vue";
 import StatusTag from "../components/StatusTag.vue";
 import type { Label } from "../model.ts";
 import { useBridge, useDispatcher } from "../store.ts";
@@ -82,26 +84,28 @@ async function add() {
 </script>
 
 <template>
-  <div class="row">
+  <div class="page-head">
     <div>
       <h1 tabindex="-1">Repositories</h1>
-      <p>Manage Comforge and dispatcher settings.</p>
+      <p class="lead">Each repository's Comforge setup and this computer's dispatcher settings for it.</p>
     </div>
     <UButton :disabled="store.busy !== null" @click="add">Add repository…</UButton>
   </div>
   <section aria-label="Repositories">
-    <p v-if="loading" class="muted">Reading the repositories…</p>
-    <p v-else-if="rows.length === 0" class="muted">No repository is routed yet. Add one to set up Comforge in it and let the dispatcher work on it.</p>
-    <div v-for="row in rows" :key="row.key ?? row.name" class="panel row">
-      <div>
-        <h3>{{ row.name }}</h3>
-        <small>{{ summary(row) }}</small>
-      </div>
-      <div class="bar">
-        <StatusTag :label="label(row)" />
-        <UButton v-if="row.key" :color="row.onboarding?.state === 'uninitialized' ? 'primary' : 'neutral'" :variant="row.onboarding?.state === 'uninitialized' ? 'solid' : 'outline'" @click="store.go({ name: 'repository', repositoryKey: row.key })">
-          {{ row.onboarding?.state === "uninitialized" ? "Set up Comforge" : row.onboarding?.state === "local-plan" || row.onboarding?.state === "awaiting-trusted-baseline" ? "Review changes" : "Open" }}
-        </UButton>
+    <SkeletonRows v-if="loading" :rows="Math.max(1, entries.length)" label="Reading the repositories…" />
+    <div v-else-if="rows.length === 0" class="rows">
+      <EmptyState title="No repository yet" body="Add one to set up Comforge in it and let the dispatcher work on it." icon="i-lucide-folder-git-2" />
+    </div>
+    <div v-else class="rows">
+      <div v-for="row in rows" :key="row.key ?? row.name" class="job-row">
+        <div class="who"><span class="ref">{{ row.name }}</span></div>
+        <div class="what">{{ summary(row) }}</div>
+        <div class="end">
+          <StatusTag :label="label(row)" />
+          <UButton v-if="row.key" :color="row.onboarding?.state === 'uninitialized' ? 'primary' : 'neutral'" :variant="row.onboarding?.state === 'uninitialized' ? 'solid' : 'outline'" :aria-label="`${row.onboarding?.state === 'uninitialized' ? 'Set up Comforge' : 'Open'}: ${row.name}`" @click="store.go({ name: 'repository', repositoryKey: row.key })">
+            {{ row.onboarding?.state === "uninitialized" ? "Set up Comforge" : row.onboarding?.state === "local-plan" || row.onboarding?.state === "awaiting-trusted-baseline" ? "Review changes" : "Open" }}
+          </UButton>
+        </div>
       </div>
     </div>
   </section>

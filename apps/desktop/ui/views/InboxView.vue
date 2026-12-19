@@ -1,70 +1,84 @@
 <script setup lang="ts">
+/**
+ * The inbox: what needs the person, one row per job, most urgent first, the action on the row.
+ * The dispatcher's state and counts are in the status strip, once; this screen does not repeat
+ * them. An empty list says "nothing needs you" only when the queue was read; otherwise it says it
+ * does not know.
+ */
 import { computed } from "vue";
+import EmptyState from "../components/EmptyState.vue";
 import JobRow from "../components/JobRow.vue";
-import StatusTag from "../components/StatusTag.vue";
-import { isActive, runtimeLabel, shortTime } from "../model.ts";
+import SkeletonRows from "../components/SkeletonRows.vue";
+import { emptyInbox, freshness, isFinished } from "../presentation.ts";
+import { isActive, runtimeLabel } from "../model.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 
 const store = useDispatcher();
 const bridge = useBridge();
+const fresh = computed(() => freshness(store));
+const empty = computed(() => emptyInbox(fresh.value, store.configured));
+const inProgress = computed(() =>
+  [...store.jobs]
+    .filter((j) => (isActive(j) || j.state === "ready") && !store.inbox.some((a) => a.job.jobId === j.jobId))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+);
 const recent = computed(() =>
   [...store.jobs]
-    .filter((j) => !store.attention.some((a) => a.job.jobId === j.jobId))
+    .filter(isFinished)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .slice(0, 8),
+    .slice(0, 5),
 );
-const running = computed(() => store.jobs.filter(isActive).length);
-const lastScan = computed(() => {
-  const times = Object.values(store.status?.polls ?? {}).map((p) => p.lastOkAt ?? "");
-  return times.sort().at(-1) || null;
-});
 const state = computed(() => store.runtime?.state ?? "unknown");
 </script>
 
 <template>
-  <div class="row">
+  <div class="page-head">
     <div>
       <h1 tabindex="-1">Inbox</h1>
-      <p>Work that needs your attention.</p>
+      <p class="lead">Approvals, questions and stopped jobs, most urgent first.</p>
     </div>
     <div class="bar">
-      <UButton color="neutral" variant="outline" v-if="state === 'listening'" :disabled="store.busy !== null" @click="store.run('pause', () => bridge.runtimePause(true))">Pause listening</UButton>
-      <UButton color="neutral" variant="outline" v-else-if="state === 'paused'" :disabled="store.busy !== null" @click="store.run('resume', () => bridge.runtimePause(false))">Resume listening</UButton>
+      <UButton v-if="state === 'listening'" color="neutral" variant="outline" :disabled="store.busy !== null" @click="store.run('pause', () => bridge.runtimePause(true))">Pause listening</UButton>
+      <UButton v-else-if="state === 'paused'" color="neutral" variant="outline" :disabled="store.busy !== null" @click="store.run('resume', () => bridge.runtimePause(false))">Resume listening</UButton>
       <UButton v-else-if="state === 'stopped' || state === 'crashed'" :disabled="store.busy !== null" @click="store.run('start', () => bridge.runtimeStart())">Start listening</UButton>
     </div>
   </div>
 
-  <section class="grid" aria-label="Summary">
-    <div class="panel">
-      <small>Dispatcher</small>
-      <h2><StatusTag :label="runtimeLabel(store.runtime)" /></h2>
-      <small>Last successful scan: {{ shortTime(lastScan) }}</small>
-      <p v-if="state === 'crashed'" class="muted">It is not restarted automatically. Check the jobs below, then start it again.</p>
-      <p v-if="state === 'external'" class="muted">A dispatcher started elsewhere (for example from a terminal) is running. This app observes it and can pause it; it does not stop or replace it.</p>
+  <p v-if="state === 'crashed'" class="muted">The dispatcher {{ runtimeLabel(store.runtime).text.toLowerCase() }}. It is not restarted automatically: check the jobs below, then start it again.</p>
+  <p v-else-if="state === 'external'" class="muted">A dispatcher started elsewhere (for example from a terminal) is running. This app observes it and can pause it; it does not stop or replace it.</p>
+
+  <section aria-labelledby="needs-you">
+    <div class="section-head">
+      <h2 id="needs-you">Needs you</h2>
+      <small v-if="store.inbox.length">{{ store.inbox.length }} job{{ store.inbox.length === 1 ? "" : "s" }}</small>
     </div>
-    <div class="panel">
-      <small>Jobs</small>
-      <h2>{{ running }} running · {{ store.attention.length }} need attention</h2>
-      <UButton variant="link" class="px-0" @click="store.go({ name: 'jobs' })">View all jobs</UButton>
+    <SkeletonRows v-if="fresh === 'loading' && store.configured" :rows="2" label="Reading the queue…" />
+    <div v-else-if="store.inbox.length === 0" class="rows">
+      <EmptyState :title="empty.title" :body="empty.body" :icon="fresh === 'stale' ? 'i-lucide-triangle-alert' : 'i-lucide-inbox'">
+        <UButton v-if="!store.configured" @click="store.go({ name: 'setup' })">Open setup</UButton>
+      </EmptyState>
     </div>
+    <TransitionGroup v-else tag="div" name="list" class="rows">
+      <JobRow v-for="item in store.inbox" :key="item.job.jobId" :job="item.job" :category="item.category" :selected="store.returnTo === item.job.jobId" />
+    </TransitionGroup>
   </section>
 
-  <section aria-labelledby="attention">
-    <h2 id="attention">Needs attention</h2>
-    <p v-if="!store.status" class="muted">{{ store.configured ? "Reading the queue…" : "Nothing yet: finish the setup first." }}</p>
-    <p v-else-if="store.attention.length === 0" class="muted">Nothing needs you right now.</p>
-    <div v-for="item in store.attention" :key="item.job.jobId" class="panel">
-      <JobRow :job="item.job" :action="item.action" />
-      <small v-if="item.job.intervention?.state === 'pending'">The agent is waiting for your answer.</small>
-      <small v-else-if="item.job.nextAction?.detail">{{ item.job.nextAction.detail }}</small>
+  <section v-if="inProgress.length" aria-labelledby="in-progress">
+    <div class="section-head">
+      <h2 id="in-progress">In progress</h2>
+      <UButton variant="link" color="neutral" class="px-0" @click="store.go({ name: 'jobs' })">All jobs</UButton>
     </div>
+    <TransitionGroup tag="div" name="list" class="rows">
+      <JobRow v-for="job in inProgress" :key="job.jobId" :job="job" :selected="store.returnTo === job.jobId" />
+    </TransitionGroup>
   </section>
 
-  <section aria-labelledby="recent">
-    <h2 id="recent">Recent jobs</h2>
-    <p v-if="recent.length === 0" class="muted">No other jobs.</p>
-    <div class="list">
-      <JobRow v-for="job in recent" :key="job.jobId" :job="job" />
+  <section v-if="recent.length" aria-labelledby="recent">
+    <div class="section-head">
+      <h2 id="recent">Recently finished</h2>
+    </div>
+    <div class="rows">
+      <JobRow v-for="job in recent" :key="job.jobId" :job="job" :selected="store.returnTo === job.jobId" />
     </div>
   </section>
 </template>

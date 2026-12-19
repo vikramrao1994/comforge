@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppNotice from "../components/AppNotice.vue";
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 import StatusTag from "../components/StatusTag.vue";
 import type { Label } from "../model.ts";
 import { useBridge, useDispatcher } from "../store.ts";
@@ -59,35 +59,59 @@ const stateLabel = computed<Label>(() => {
       return { text: onboarding.value?.state ?? "Checking…", tone: "neutral" };
   }
 });
+const TABS = [
+  { value: "governance", label: "Governance" },
+  { value: "dispatcher", label: "Dispatcher" },
+] as const;
+async function onTabKey(event: KeyboardEvent) {
+  const at = TABS.findIndex((t) => t.value === tab.value);
+  const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: TABS.length - 1 }[event.key];
+  if (to === undefined) return;
+  event.preventDefault();
+  tab.value = TABS[(to + TABS.length) % TABS.length]?.value ?? tab.value;
+  await nextTick();
+  document.getElementById(`tab-${tab.value}`)?.focus();
+}
 const inferred = computed(() => onboarding.value?.repository.branchStatus === "inferred");
 const routed = computed(() => (key.value ? (store.config?.config?.repositories[key.value]?.repository ?? null) : null));
 </script>
 
 <template>
-  <UButton variant="link" class="px-0" @click="store.go({ name: 'repositories' })">← Repositories</UButton>
-  <section>
-    <div class="row">
-      <div>
-        <h1 tabindex="-1">{{ routed ?? handle?.repository ?? "Repository" }}</h1>
-        <p v-if="onboarding">
-          {{ onboarding.repository.languages.join(", ") || "No language detected" }} ·
-          {{ onboarding.repository.defaultBranch ?? "base branch unknown" }}<template v-if="inferred"> (inferred, not confirmed by the remote)</template>
-        </p>
-      </div>
-      <StatusTag :label="stateLabel" />
+  <UButton variant="ghost" color="neutral" size="sm" icon="i-lucide-arrow-left" class="back" @click="store.go({ name: 'repositories' })">Repositories</UButton>
+  <div class="page-head">
+    <div>
+      <h1 tabindex="-1">{{ routed ?? handle?.repository ?? "Repository" }}</h1>
+      <p v-if="onboarding" class="lead">
+        {{ onboarding.repository.languages.join(", ") || "No language detected" }} ·
+        {{ onboarding.repository.defaultBranch ?? "base branch unknown" }}<template v-if="inferred"> (inferred, not confirmed by the remote)</template>
+      </p>
     </div>
-    <AppNotice v-if="problem" tone="error">{{ problem }}</AppNotice>
+    <StatusTag :label="stateLabel" />
+  </div>
+  <AppNotice v-if="problem" tone="error">{{ problem }}</AppNotice>
 
-    <div class="tabs" role="tablist" aria-label="Repository settings">
-      <UButton color="neutral" variant="ghost" role="tab" :aria-selected="tab === 'governance'" @click="tab = 'governance'">Governance</UButton>
-      <UButton color="neutral" variant="ghost" role="tab" :aria-selected="tab === 'dispatcher'" @click="tab = 'dispatcher'">Dispatcher</UButton>
-    </div>
+  <!-- Tabs with the keyboard of the ARIA pattern: one tab stop, arrows, Home and End. -->
+  <div class="tabs" role="tablist" aria-label="Repository settings" @keydown="onTabKey">
+    <UButton
+      v-for="t in TABS"
+      :id="`tab-${t.value}`"
+      :key="t.value"
+      color="neutral"
+      variant="ghost"
+      role="tab"
+      :aria-selected="tab === t.value"
+      :aria-controls="`panel-${t.value}`"
+      :tabindex="tab === t.value ? 0 : -1"
+      @click="tab = t.value"
+    >
+      {{ t.label }}
+    </UButton>
+  </div>
 
-    <div v-if="tab === 'governance'" role="tabpanel">
-      <RepositoryGovernance :handle="handle" :onboarding="onboarding" @refresh="describe" />
-    </div>
-    <div v-else role="tabpanel">
-      <RepositoryDispatcher v-model:repository-key="key" :handle="handle" />
-    </div>
-  </section>
+  <div v-if="tab === 'governance'" id="panel-governance" role="tabpanel" aria-labelledby="tab-governance">
+    <RepositoryGovernance :handle="handle" :onboarding="onboarding" @refresh="describe" />
+  </div>
+  <div v-else id="panel-dispatcher" role="tabpanel" aria-labelledby="tab-dispatcher">
+    <RepositoryDispatcher v-model:repository-key="key" :handle="handle" />
+  </div>
 </template>

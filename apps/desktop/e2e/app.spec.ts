@@ -8,8 +8,14 @@ const open = async (page: Page, scenario: string, view?: string) => {
   });
   await page.goto(`/preview.html?scenario=${scenario}${view ? `&view=${view}` : ""}`);
   await expect(page.locator("h1")).toBeVisible();
+  await settle(page);
   return violations;
 };
+/**
+ * Waits until no transition is running: accessibility and screenshots judge the settled state
+ * (a fading element is measured at its momentary opacity), never a frame mid-transition.
+ */
+const settle = (page: Page) => page.waitForFunction(() => !document.querySelector('[class*="-enter-active"], [class*="-leave-active"]'));
 const calls = (page: Page) => page.evaluate(() => (window as unknown as { __calls: { name: string; args: unknown[] }[] }).__calls);
 // Controls are activated from the keyboard (focus, then Enter): it is the flow these tests are
 // about, and headless WebKit on some macOS hosts delivers synthetic mouse events at an offset.
@@ -17,7 +23,10 @@ const activate = async (page: Page, control: Locator) => {
   await control.focus();
   await page.keyboard.press("Enter");
 };
-const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/screens/${test.info().project.name}-${name}.png` });
+const shot = async (page: Page, name: string) => {
+  await settle(page);
+  await page.screenshot({ path: `test-results/screens/${test.info().project.name}-${name}.png` });
+};
 
 test("renders styled under the packaged content security policy", async ({ page }) => {
   const violations = await open(page, "inbox");
@@ -36,6 +45,7 @@ for (const scheme of ["light", "dark"] as const)
     test(`no accessibility violation: ${scenario}, ${scheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await open(page, scenario);
+      await settle(page);
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
       expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
       await shot(page, `${scenario}-${scheme}`);
@@ -99,6 +109,7 @@ for (const scheme of ["light", "dark"] as const)
     await page.emulateMedia({ colorScheme: scheme });
     await open(page, "inbox", "repository");
     await expect(page.getByRole("heading", { name: "Policies and configuration" })).toBeVisible();
+    await settle(page);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     await page
@@ -115,6 +126,7 @@ test("a policy edit is reviewed from the keyboard: the engine's verdict and the 
   await expect(editor.getByText("Effect unknown", { exact: true })).toBeVisible();
   await expect(editor.getByText("validation command test runs something else")).toBeVisible();
   expect(violations).toEqual([]);
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(results.violations.map((v) => v.id)).toEqual([]);
   expect((await calls(page)).filter((c) => c.name === "repositoryApply")).toEqual([]);
@@ -142,6 +154,7 @@ for (const scheme of ["light", "dark"] as const)
     await expect(panel).toBeVisible();
     await activate(page, panel.locator("summary", { hasText: "Add an event target" }));
     await expect(page.locator("#target-url")).toBeVisible();
+    await settle(page);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     expect(violations).toEqual([]);
@@ -153,6 +166,7 @@ test("GitHub sign-in shows the CLI's one-time code, accessibly, and asks for no 
   await activate(page, page.getByRole("button", { name: "Sign in with GitHub" }));
   await expect(page.getByText("AB12-CD34")).toBeVisible();
   expect(await page.locator('input[type="password"]').count()).toBe(0);
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(results.violations.map((v) => v.id)).toEqual([]);
   expect(violations).toEqual([]);
@@ -165,6 +179,7 @@ for (const scheme of ["light", "dark"] as const)
     const violations = await open(page, "inbox", "blocked");
     await expect(page.getByText("A check before launch failed, so no agent was started.")).toBeVisible();
     await expect(page.getByText("Fix what the findings below name, then retry.")).toBeVisible();
+    await settle(page);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(results.violations.map((v) => v.id)).toEqual([]);
     expect(violations).toEqual([]);
@@ -178,6 +193,7 @@ for (const scheme of ["light", "dark"] as const)
     const panel = page.locator('[aria-labelledby="app-updates"]');
     await expect(panel.getByText("Version 0.1.2 is available")).toBeVisible();
     await expect(panel.locator("pre")).toContainText("Synthetic release notes");
+    await settle(page);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     expect(violations).toEqual([]);
@@ -192,3 +208,99 @@ for (const scheme of ["light", "dark"] as const)
       ["updateInstall", []],
     ]);
   });
+
+// ── Issue #192: motion, the minimum window, the smoke situations, the gallery ──────────────
+
+const motion = (page: Page) =>
+  page.evaluate(() => {
+    // In milliseconds: the production build writes 160ms as .16s.
+    const css = getComputedStyle(document.documentElement);
+    const ms = (name: string) => {
+      const v = css.getPropertyValue(name).trim();
+      return v.endsWith("ms") ? Number.parseFloat(v) : Number.parseFloat(v) * 1000;
+    };
+    return { fast: ms("--motion-fast"), base: ms("--motion-base"), slow: ms("--motion-slow") };
+  });
+
+test("motion uses the website's tokens, and reduced motion collapses them: the system's or the person's own", async ({ page }) => {
+  await open(page, "inbox");
+  expect(await motion(page)).toEqual({ fast: 160, base: 240, slow: 520 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await motion(page)).toEqual({ fast: 0.01, base: 0.01, slow: 0.01 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  expect((await motion(page)).base).toBe(240);
+  // The person's own choice, in Settings › Appearance, whatever the system says.
+  await activate(page, page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Settings" }));
+  await activate(page, page.locator("#motion"));
+  await activate(page, page.getByRole("option", { name: "Reduce motion" }));
+  expect(await motion(page)).toEqual({ fast: 0.01, base: 0.01, slow: 0.01 });
+  await page.reload();
+  await expect(page.locator("h1")).toBeVisible();
+  expect((await motion(page)).base).toBe(0.01);
+});
+
+test("a new screen replaces the old one at once: never two headings, focus on the new one", async ({ page }) => {
+  await open(page, "inbox");
+  for (const name of ["Jobs", "Repositories", "Settings", "Inbox"]) {
+    await activate(page, page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: new RegExp(`^${name}`) }));
+    expect(await page.locator("h1").count()).toBe(1);
+    await expect(page.locator("h1")).toBeFocused();
+  }
+});
+
+for (const scheme of ["light", "dark"] as const)
+  test(`the smallest window: a rail of named icons, every row's action on screen, no horizontal scroll: ${scheme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 760, height: 560 });
+    await page.emulateMedia({ colorScheme: scheme });
+    await open(page, "inbox");
+    const nav = page.getByRole("navigation", { name: "Main" });
+    for (const name of ["Inbox", "Jobs", "Repositories", "Settings"]) await expect(nav.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
+    for (const action of await page.locator(".job-row .end button").all()) {
+      const box = await action.boundingBox();
+      expect(box && box.x + box.width).toBeLessThanOrEqual(760);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await settle(page);
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    await shot(page, `small-inbox-${scheme}`);
+  });
+
+for (const scheme of ["light", "dark"] as const)
+  for (const [scenario, view] of [
+    ["smoke", undefined],
+    ["smoke", "uncertain"],
+    ["inbox", "approval"],
+    ["inbox", "jobs"],
+    ["inbox", "gallery"],
+  ] as const)
+    test(`no accessibility violation: ${scenario}${view ? ` ${view}` : ""}, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const violations = await open(page, scenario, view);
+      await settle(page);
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      expect(violations).toEqual([]);
+      await shot(page, `${scenario}${view ? `-${view}` : ""}-${scheme}`);
+    });
+
+test("smoke 004: a recorded pull request with delivery unconfirmed is never offered as a retry", async ({ page }) => {
+  await open(page, "smoke", "uncertain");
+  await expect(page.getByText("Pull request #61 is recorded at the reported head · delivery not confirmed.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Retry/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Reconcile/ })).toBeVisible();
+});
+
+test("repository tabs follow the keyboard pattern: arrows move and select, one tab stop", async ({ page }) => {
+  await open(page, "inbox", "repository");
+  const governance = page.getByRole("tab", { name: "Governance" });
+  await governance.focus();
+  await page.keyboard.press("ArrowRight");
+  const dispatcher = page.getByRole("tab", { name: "Dispatcher" });
+  await expect(dispatcher).toBeFocused();
+  await expect(dispatcher).toHaveAttribute("aria-selected", "true");
+  await expect(governance).toHaveAttribute("tabindex", "-1");
+  await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "tab-dispatcher");
+  await page.keyboard.press("Home");
+  await expect(governance).toBeFocused();
+});

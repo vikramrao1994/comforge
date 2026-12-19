@@ -5,7 +5,8 @@
  */
 import { defineStore } from "pinia";
 import { type Bridge, isNativeError, type Json, type NativeError } from "./bridge.ts";
-import { attention, gaps, mergeEvents } from "./model.ts";
+import { gaps, mergeEvents } from "./model.ts";
+import { inbox, type JobFilter } from "./presentation.ts";
 import type {
   Bootstrap,
   ConfigRead,
@@ -62,13 +63,24 @@ export const useDispatcher = defineStore("dispatcher", {
     route: { name: "inbox" } as Route,
     timer: null as ReturnType<typeof setInterval> | null,
     refreshing: false,
+    /** A refresh was asked for while one was reading: read once more after it, never in parallel. */
+    again: false,
+    /** The jobs list's filter, kept when a job is opened and the person comes back. */
+    jobFilter: { scope: "open", query: "" } as JobFilter,
+    /** The job whose row was opened from a list: focus returns to it on the way back. */
+    returnTo: null as string | null,
+    /** The list a job or an approval was opened from, for its Back. */
+    back: "jobs" as RouteName,
+    /** Scroll positions of the screens left, by view key, restored on the way back. */
+    scroll: {} as Record<string, number>,
     announced: [] as string[],
     busy: null as string | null,
   }),
   getters: {
     jobs: (s) => s.status?.jobs ?? [],
-    attention(): ReturnType<typeof attention> {
-      return attention(this.jobs);
+    /** What needs the person, one row per job, most urgent first (presentation.ts). */
+    inbox(): ReturnType<typeof inbox> {
+      return inbox(this.jobs);
     },
     configured: (s) => Boolean(s.config?.config),
     eventGaps: (s) => gaps(s.events),
@@ -76,6 +88,16 @@ export const useDispatcher = defineStore("dispatcher", {
   },
   actions: {
     go(route: Route) {
+      const fromList = ["inbox", "jobs"].includes(this.route.name);
+      if (fromList && route.jobId) {
+        this.returnTo = route.jobId;
+        this.back = this.route.name;
+      } else if (
+        route.name !== "job" &&
+        route.name !== "approval" &&
+        !["inbox", "jobs"].includes(route.name)
+      )
+        this.returnTo = null;
       this.route = route;
       this.lastError = null;
       this.notice = null;
@@ -109,10 +131,27 @@ export const useDispatcher = defineStore("dispatcher", {
       this.config = await useBridge().read<ConfigRead>("configRead");
       return this.config;
     },
-    /** One refresh: runtime, queue, then only the events after the cursor. Never overlapping. */
+    /**
+     * One refresh: runtime, queue, then only the events after the cursor. Never overlapping: a
+     * refresh asked for during another (a control's, while the timer's reads) is not dropped, it
+     * reads once more when the first ends, so a control's outcome is never shown a poll late.
+     */
     async refresh() {
-      if (this.refreshing) return;
+      if (this.refreshing) {
+        this.again = true;
+        return;
+      }
       this.refreshing = true;
+      try {
+        do {
+          this.again = false;
+          await this.readOnce();
+        } while (this.again);
+      } finally {
+        this.refreshing = false;
+      }
+    },
+    async readOnce() {
       const b = useBridge();
       try {
         void this.refreshUpdate();
@@ -130,8 +169,6 @@ export const useDispatcher = defineStore("dispatcher", {
       } catch {
         // Keep what was shown, and say it may be old. A stale snapshot never reads as "stopped".
         this.stale = true;
-      } finally {
-        this.refreshing = false;
       }
     },
     async pullEvents() {
@@ -156,10 +193,15 @@ export const useDispatcher = defineStore("dispatcher", {
         if (!job || job.updatedAt > at) delete this.uncertain[jobId];
       }
     },
-    /** Asks the native side to notify; it decides (opt-in, once, redacted). */
+    /**
+     * Asks the native side to notify; it decides (opt-in, once, redacted). Once per job, category
+     * and request, not per refresh: a record that changes for another reason does not notify again.
+     * A pull request waiting for review is not a category the native side notifies about.
+     */
     async announce() {
-      for (const item of this.attention) {
-        const key = `${item.job.jobId}:${item.category}:${item.job.updatedAt}`;
+      for (const item of this.inbox) {
+        if (item.category === "review") continue;
+        const key = `${item.job.jobId}:${item.category}:${item.job.intervention?.requestId ?? item.job.state}`;
         if (this.announced.includes(key)) continue;
         this.announced.push(key);
         try {
@@ -170,8 +212,12 @@ export const useDispatcher = defineStore("dispatcher", {
       }
       this.announced = this.announced.slice(-500);
     },
-    /** One control, sent once. A lost answer is recorded as unknown, never repeated. */
+    /**
+     * One control, sent once. A lost answer is recorded as unknown, never repeated. While one write
+     * is in flight a second is refused here, before any native call: no double submit.
+     */
     async control(action: string, params: Json): Promise<Json | null> {
+      if (this.busy !== null) return null;
       this.busy = action;
       this.lastError = null;
       try {
@@ -192,6 +238,7 @@ export const useDispatcher = defineStore("dispatcher", {
       }
     },
     async run<T>(label: string, work: () => Promise<T>): Promise<T | null> {
+      if (this.busy !== null) return null;
       this.busy = label;
       this.lastError = null;
       try {

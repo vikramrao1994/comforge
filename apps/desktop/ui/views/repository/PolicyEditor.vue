@@ -6,6 +6,8 @@
  */
 import { computed, ref, watch } from "vue";
 import AppNotice from "../../components/AppNotice.vue";
+import FlowStepper, { type FlowStep } from "../../components/FlowStepper.vue";
+import StateBanner from "../../components/StateBanner.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import type { Label } from "../../model.ts";
 import {
@@ -43,10 +45,25 @@ const file = ref<{ path: string; exists: boolean; revision: string | null; value
 const draft = ref<Policy | null>(null);
 const problem = ref<string | null>(null);
 const preview = ref<Record<string, any> | null>(null);
+/** Where the edit is: a draft, under review, or written locally (never "on the base branch" here). */
+const stage = ref<"edit" | "review" | "written">("edit");
+/** The write was refused because the file or the preview changed since it was reviewed. */
+const conflict = ref<string | null>(null);
+const STALE = new Set(["plan-stale", "plan-expired", "policy-stale"]);
+const steps = computed<FlowStep[]>(() => {
+  const at = { edit: 0, review: 1, written: 3 }[stage.value];
+  return ["Edit", "Review", "Confirm", "Written locally", "On the base branch"].map((name, i) => ({
+    name,
+    // The base branch is never claimed here: it changes only by a reviewed merge, on GitHub.
+    state: i < at ? "done" : i === at ? "current" : "todo",
+  }));
+});
 
 async function load() {
   preview.value = null;
   problem.value = null;
+  conflict.value = null;
+  stage.value = "edit";
   file.value = await store.run("policy", () => bridge.repositoryRead(props.handle, "policyRead", { kind: kind.value }));
   draft.value = file.value?.value ? JSON.parse(JSON.stringify(file.value.value)) : null;
   syncForms();
@@ -78,6 +95,7 @@ function edit(change: (d: Policy) => Edit) {
   problem.value = null;
   draft.value = r.draft;
   preview.value = null;
+  stage.value = "edit";
 }
 const applyCommands = () => edit((d) => setValidationCommands(d, commands.value));
 const applyTdd = () => edit((d) => setTdd(d, tdd.value));
@@ -111,9 +129,11 @@ function useJson() {
 // ── Preview and write ───────────────────────────────────────────────────────────────────
 async function review() {
   if (!draft.value) return;
+  conflict.value = null;
   preview.value = await store.run("policy-preview", () =>
     bridge.repositoryPreview(props.handle, "policy", { kind: kind.value, draft: draft.value as Policy }),
   );
+  if (preview.value) stage.value = "review";
 }
 async function write() {
   const p = preview.value?.plan;
@@ -122,6 +142,13 @@ async function write() {
   if (done) {
     store.notice = `${file.value?.path} was written locally. Commit it and merge it through review: governed work reads the policy from the base branch.`;
     await load();
+    stage.value = "written";
+  } else if (store.lastError && STALE.has(store.lastError.code)) {
+    // Nothing was written. The draft is kept; the review must be made again against the file now.
+    conflict.value = store.lastError.code;
+    store.lastError = null;
+    preview.value = null;
+    stage.value = "edit";
   }
 }
 const verdict = computed<Label | null>(() => {
@@ -145,6 +172,20 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
     <p class="muted">
       Edit <code>{{ file?.path ?? "…" }}</code> here. Each change is previewed and judged by the published Comforge policy engine first, then written locally after you confirm. Values not shown here are kept as they are.
     </p>
+    <FlowStepper :steps="steps" label="Policy edit stages" class="my-2" />
+    <StateBanner
+      v-if="conflict"
+      tone="warn"
+      live
+      headline="Nothing was written: the file or the preview changed since you reviewed it."
+      why="Your draft is kept. Preview it again to review it against the file as it is now, or discard it and read the file again."
+      :code="conflict"
+    >
+      <template #actions>
+        <UButton :disabled="store.busy !== null" @click="review">Preview again</UButton>
+        <UButton color="neutral" variant="outline" @click="load">Discard and reload</UButton>
+      </template>
+    </StateBanner>
     <AppNotice v-if="file && !file.exists">This file does not exist yet. Create it with <strong>Set up Comforge</strong> above, then edit it here.</AppNotice>
     <AppNotice v-if="file?.problem" tone="error">The file is not valid JSON ({{ file.problem }}). Fix it in your editor; nothing is written over it here.</AppNotice>
     <AppNotice v-if="problem" tone="error">{{ problem }}</AppNotice>
@@ -283,10 +324,10 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
       </AppNotice>
       <details open>
         <summary>Exact difference</summary>
-        <pre class="diff">{{ preview.preview.diff.lines.join("\n") }}</pre>
+        <pre class="diff code-surface">{{ preview.preview.diff.lines.join("\n") }}</pre>
       </details>
       <div class="bar">
-        <UButton color="neutral" variant="outline" @click="preview = null">Back</UButton>
+        <UButton color="neutral" variant="outline" @click="(preview = null), (stage = 'edit')">Back</UButton>
         <UButton :disabled="store.busy !== null || preview.preview.unchanged" @click="write">Write file…</UButton>
       </div>
       <small>Written locally only. Nothing is committed or pushed.</small>

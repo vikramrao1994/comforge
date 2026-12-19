@@ -56,5 +56,10 @@ export default defineConfig({
     sourcemap: false,
     chunkSizeWarningLimit: 900,
   },
-  test: { environment: "happy-dom", include: ["ui/test/**/*.test.ts"] },
+  // CSS is read as text by the design test (`?raw`); Vitest returns it empty unless included.
+  test: {
+    environment: "happy-dom",
+    include: ["ui/test/**/*.test.ts"],
+    css: { include: [/\.css(\?|$)/] },
+  },
 });
