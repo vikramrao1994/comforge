@@ -152,3 +152,13 @@ describe("configuration drafts", () => {
     expect(setCommands(unbound, "widgets", "").repositories.widgets?.agentPolicy).toBeUndefined();
   });
 });
+
+describe("reasons in words", () => {
+  test("a known code has a sentence and a next step; an unknown one is shown as it is", async () => {
+    const { explain, known } = await import("../reasons.ts");
+    expect(explain("verify-unavailable")?.next).toContain("without a new launch");
+    expect(known("delivery-refused")).toBe(true);
+    expect(explain("some-new-code")).toEqual({ summary: "some-new-code" });
+    expect(explain(null)).toBeNull();
+  });
+});

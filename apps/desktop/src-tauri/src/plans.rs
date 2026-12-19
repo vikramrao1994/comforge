@@ -71,9 +71,13 @@ impl Workspace {
     }
 
     pub fn resolve(&self, handle: &str) -> Result<PathBuf> {
-        let path = self.folders.lock().unwrap().get(handle).cloned().ok_or_else(|| {
-            AppError::new("repository-unknown", "choose the repository folder again")
-        })?;
+        let path = self
+            .folders
+            .lock()
+            .unwrap()
+            .get(handle)
+            .cloned()
+            .ok_or_else(|| AppError::new("repository-unknown", "choose the repository folder again"))?;
         // The folder is checked again at every use: it may have been replaced since it was chosen.
         let real = canonical_checkout(&path)?;
         if real != path {
@@ -88,15 +92,28 @@ impl Workspace {
         let id = self.next("plan");
         let mut plans = self.plans.lock().unwrap();
         plans.retain(|_, p| p.created.elapsed() < PLAN_LIFETIME);
-        plans.insert(id.clone(), Plan { handle: handle.into(), method: method.into(), params, digest: digest.clone(), head: head.clone(), created: Instant::now() });
+        plans.insert(
+            id.clone(),
+            Plan {
+                handle: handle.into(),
+                method: method.into(),
+                params,
+                digest: digest.clone(),
+                head: head.clone(),
+                created: Instant::now(),
+            },
+        );
         json!({ "planId": id, "digest": digest, "head": head, "expiresInSeconds": PLAN_LIFETIME.as_secs() })
     }
 
     /// Takes a plan for applying. A plan is used once; an unknown or expired one is refused.
     pub fn take(&self, plan_id: &str, digest: &str) -> Result<Plan> {
-        let plan = self.plans.lock().unwrap().remove(plan_id).ok_or_else(|| {
-            AppError::new("plan-unknown", "that preview is no longer available; preview the changes again")
-        })?;
+        let plan = self
+            .plans
+            .lock()
+            .unwrap()
+            .remove(plan_id)
+            .ok_or_else(|| AppError::new("plan-unknown", "that preview is no longer available; preview the changes again"))?;
         if plan.created.elapsed() >= PLAN_LIFETIME {
             return Err(AppError::new("plan-expired", "that preview is too old; preview the changes again"));
         }
@@ -110,11 +127,17 @@ impl Workspace {
 /// Refuses an apply whose fresh preview differs from the reviewed one, or whose repository moved.
 pub fn check_unchanged(plan: &Plan, fresh_preview: &Value, head_now: Option<&str>) -> Result<()> {
     if plan.head.as_deref() != head_now {
-        return Err(AppError::new("plan-stale", "the repository changed since the preview (a new commit or branch); preview the changes again")
-            .with(json!({ "reviewedHead": plan.head, "head": head_now })));
+        return Err(AppError::new(
+            "plan-stale",
+            "the repository changed since the preview (a new commit or branch); preview the changes again",
+        )
+        .with(json!({ "reviewedHead": plan.head, "head": head_now })));
     }
     if sha256_hex(fresh_preview.to_string().as_bytes()) != plan.digest {
-        return Err(AppError::new("plan-stale", "the proposed changes are different now (a file changed since the preview); preview them again"));
+        return Err(AppError::new(
+            "plan-stale",
+            "the proposed changes are different now (a file changed since the preview); preview them again",
+        ));
     }
     Ok(())
 }

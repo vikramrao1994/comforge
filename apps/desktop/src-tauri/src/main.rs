@@ -58,12 +58,7 @@ impl Prompts for NativePrompts {
 /// Where a packaged build keeps its resources, relative to the executable, per platform.
 fn resource_candidates() -> Vec<PathBuf> {
     let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)) else { return vec![] };
-    vec![
-        dir.join("../Resources"),
-        dir.join("../lib/Comforge Dispatcher"),
-        dir.join("../lib/comforge-desktop"),
-        dir.clone(),
-    ]
+    vec![dir.join("../Resources"), dir.join("../lib/Comforge Dispatcher"), dir.join("../lib/comforge-desktop"), dir.clone()]
 }
 
 /// Where the engine is. A packaged build runs the bundled runtime on the bundled, verified
@@ -93,9 +88,8 @@ fn locate_engine(resources: &[PathBuf], extra_path: &[String]) -> EngineInfo {
         cwd: root,
         env,
     };
-    let problem = (!cfg!(debug_assertions)).then(|| {
-        AppError::new("engine-missing", "this build has no bundled engine; reinstall the application")
-    });
+    let problem =
+        (!cfg!(debug_assertions)).then(|| AppError::new("engine-missing", "this build has no bundled engine; reinstall the application"));
     EngineInfo { launcher, verification: "development".into(), problem }
 }
 
@@ -119,7 +113,11 @@ fn self_check() -> i32 {
         "ok": ok,
     });
     println!("{report}");
-    if ok { 0 } else { 1 }
+    if ok {
+        0
+    } else {
+        1
+    }
 }
 
 type Shared<'a> = State<'a, Arc<App>>;

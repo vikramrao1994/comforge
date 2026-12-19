@@ -32,21 +32,13 @@ fn main() {
     println!("cargo:rerun-if-changed=resources/engine/integrity.json");
     println!("cargo:rerun-if-env-changed=COMFORGE_DESKTOP_SIGNING");
     let digest = std::fs::read("resources/engine/integrity.json")
-        .map(|bytes| {
-            Sha256::digest(&bytes)
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect::<String>()
-        })
+        .map(|bytes| Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect::<String>())
         .unwrap_or_default();
     println!("cargo:rustc-env=COMFORGE_ENGINE_DIGEST={digest}");
     // What this build may truthfully say about itself: set only by the release workflow, and
     // only after the signing step it names succeeded.
     let signing = std::env::var("COMFORGE_DESKTOP_SIGNING").unwrap_or_else(|_| "unsigned".into());
     println!("cargo:rustc-env=COMFORGE_DESKTOP_SIGNING={signing}");
-    tauri_build::try_build(
-        tauri_build::Attributes::new()
-            .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
-    )
-    .expect("the Tauri build configuration is valid");
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)))
+        .expect("the Tauri build configuration is valid");
 }

@@ -150,7 +150,9 @@ fn git(app: &App, checkout: &Path, args: &[&str]) -> Option<String> {
 }
 
 pub fn valid_repository(name: &str) -> bool {
-    let part = |s: &str| !s.is_empty() && s.len() <= 100 && !s.starts_with('.') && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b));
+    let part = |s: &str| {
+        !s.is_empty() && s.len() <= 100 && !s.starts_with('.') && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
+    };
     matches!(name.split_once('/'), Some((o, n)) if part(o) && part(n) && !n.contains('/'))
 }
 
@@ -162,6 +164,24 @@ pub fn github_remote(url: &str) -> Option<String> {
         .or_else(|| url.strip_prefix(concat!("ssh://git", "@", "github.com/")))?;
     let name = rest.strip_suffix(".git").unwrap_or(rest).trim_end_matches('/');
     valid_repository(name).then(|| name.to_owned())
+}
+
+/// The engine's retry checks in words: where the job resumes, whether a launch is spent, and the
+/// attempts. A plan without the checks (an older engine) says only what the engine checks.
+pub fn retry_summary(checks: &Value) -> String {
+    let Some(step) = checks["step"].as_str() else {
+        return "The engine checks the authorization, the launch budget and the attempt limit again before it queues the job.".to_owned();
+    };
+    let launch = if checks["spendsLaunch"] == true {
+        "It starts the agent again and uses one launch of the authorization."
+    } else {
+        "The agent's work is kept: it uses no launch."
+    };
+    let attempts = match (checks["attempts"].as_u64(), checks["maxAttempts"].as_u64()) {
+        (Some(a), Some(m)) => format!(" Attempts used: {a} of {m}."),
+        _ => String::new(),
+    };
+    format!("It resumes at: {step}. {launch}{attempts}\nThe engine checks the authorization and the attempt limit again before it queues the job.")
 }
 
 fn changed_paths(before: &Value, after: &Value, prefix: &str, out: &mut Vec<String>) {
@@ -192,7 +212,8 @@ pub fn widenings(before: &Value, after: &Value) -> Vec<String> {
     if before["isolation"]["deployment"] != after["isolation"]["deployment"] && !after["isolation"]["deployment"].is_null() {
         out.push(format!("declares the deployment as {}", after["isolation"]["deployment"]));
     }
-    if before["authorization"]["revoked"].as_array().map_or(0, Vec::len) > after["authorization"]["revoked"].as_array().map_or(0, Vec::len) {
+    if before["authorization"]["revoked"].as_array().map_or(0, Vec::len) > after["authorization"]["revoked"].as_array().map_or(0, Vec::len)
+    {
         out.push("removes a revoked authorization from the revocation list".into());
     }
     let empty = Map::new();
@@ -207,7 +228,9 @@ pub fn widenings(before: &Value, after: &Value) -> Vec<String> {
             out.push(format!("{key}: stops enforcing the agent policy"));
         }
         let list = |v: &Value| v.as_array().map(|a| a.iter().map(Value::to_string).collect::<HashSet<_>>()).unwrap_or_default();
-        for (field, what) in [("commands", "permits a command"), ("env", "passes an environment variable"), ("path", "adds a program directory")] {
+        for (field, what) in
+            [("commands", "permits a command"), ("env", "passes an environment variable"), ("path", "adds a program directory")]
+        {
             if !list(&p_new[field]).is_subset(&list(&p_old[field])) {
                 out.push(format!("{key}: {what}"));
             }
@@ -348,7 +371,8 @@ impl App {
         }
         let config = self.read("configRead", json!({}))?;
         if !config["config"].is_object() {
-            return Err(AppError::new("not-configured", "finish the setup first: there is no valid dispatch configuration yet").with(json!({ "problem": config["problem"] })));
+            return Err(AppError::new("not-configured", "finish the setup first: there is no valid dispatch configuration yet")
+                .with(json!({ "problem": config["problem"] })));
         }
         let status = self.read("status", json!({}))?;
         if status["heartbeat"]["stale"] == false {
@@ -358,11 +382,22 @@ impl App {
             ));
         }
         // The readiness check is the engine's own doctor, online: a failed check blocks the start.
-        let doctor = self.engine.call("doctor", json!({}), NETWORK_TIMEOUT)?.result;
+        // An engine refusal of the check itself (a checkout that is not a Git repository, say) is a
+        // failed check with the engine's own words, not a different kind of error.
+        let doctor = match self.engine.call("doctor", json!({}), NETWORK_TIMEOUT) {
+            Ok(r) => r.result,
+            Err(e) if e.detail["exit"].is_number() => {
+                let check = json!({ "id": "doctor", "status": "fail", "detail": e.message, "code": e.code });
+                return Err(AppError::new("doctor-failed", "the readiness check could not run; fix the cause, then start")
+                    .with(json!({ "checks": [check] })));
+            }
+            Err(e) => return Err(e),
+        };
         let checks = doctor["checks"].as_array().cloned().unwrap_or_default();
         let failed: Vec<&Value> = checks.iter().filter(|c| c["status"] == "fail").collect();
         if !failed.is_empty() {
-            return Err(AppError::new("doctor-failed", "the readiness check found problems; fix them, then start").with(json!({ "checks": failed })));
+            return Err(AppError::new("doctor-failed", "the readiness check found problems; fix them, then start")
+                .with(json!({ "checks": failed })));
         }
         let isolation = checks.iter().find(|c| c["id"] == "isolation");
         let unattended = isolation.is_some_and(|c| c["status"] == "pass");
@@ -466,7 +501,10 @@ impl App {
             }
             "retry" => {
                 let (_, scope) = self.job_scope(&job_id)?;
-                ("Retry this job", format!("{scope}\n\nThe engine checks the authorization, the launch budget and the attempt limit again before it queues the job."), "Retry")
+                // The engine's own plan says where the job resumes and whether a launch is spent
+                // (a job whose work is kept resumes at verification or delivery without one).
+                let plan = self.read("retryPlan", json!({ "jobId": job_id }))?;
+                ("Retry this job", format!("{scope}\n\n{}", retry_summary(&plan["checks"])), "Retry")
             }
             "recover" => {
                 let (_, scope) = self.job_scope(&job_id)?;
@@ -496,11 +534,15 @@ impl App {
         let file = PathBuf::from(current["file"].as_str().unwrap_or_default());
         let checked = self.read("configValidate", json!({ "draft": draft }))?;
         if checked["ok"] != true {
-            return Err(AppError::new("config-invalid", "the configuration is not valid; nothing was saved").with(json!({ "issues": checked["issues"] })));
+            return Err(AppError::new("config-invalid", "the configuration is not valid; nothing was saved")
+                .with(json!({ "issues": checked["issues"] })));
         }
         // Checked before the person is asked, and again under the lock when it is written.
         if configfile::revision(&file)?.as_deref() != expected.as_deref() {
-            return Err(AppError::new("config-stale", "the configuration changed since you opened it; reload it, review the difference and save again"));
+            return Err(AppError::new(
+                "config-stale",
+                "the configuration changed since you opened it; reload it, review the difference and save again",
+            ));
         }
         let before = if current["config"].is_object() { current["config"].clone() } else { json!({}) };
         let mut paths = Vec::new();
@@ -509,7 +551,8 @@ impl App {
             return Ok(json!({ "saved": false, "revision": expected, "changed": [] }));
         }
         let wider = widenings(&before, &draft);
-        let mut message = format!("Save the dispatcher configuration?\n\nChanged: {}", paths.iter().take(12).cloned().collect::<Vec<_>>().join(", "));
+        let mut message =
+            format!("Save the dispatcher configuration?\n\nChanged: {}", paths.iter().take(12).cloned().collect::<Vec<_>>().join(", "));
         if paths.len() > 12 {
             message.push_str(&format!(" and {} more", paths.len() - 12));
         }
@@ -558,7 +601,9 @@ impl App {
     /// A handle for a repository the dispatch configuration already routes.
     pub fn repository_open(&self, key: &str) -> Result<Value> {
         let config = self.read("configRead", json!({}))?;
-        let checkout = config["config"]["repositories"][key]["checkout"].as_str().ok_or_else(|| AppError::new("repository-unknown", "that repository is not in the configuration"))?;
+        let checkout = config["config"]["repositories"][key]["checkout"]
+            .as_str()
+            .ok_or_else(|| AppError::new("repository-unknown", "that repository is not in the configuration"))?;
         let real = canonical_checkout(Path::new(checkout))?;
         let handle = self.workspace.register(real.clone());
         Ok(self.describe(&handle, &real))
@@ -576,11 +621,16 @@ impl App {
             Some((true, out)) => {
                 let parts: Vec<&str> = out.split('\t').collect();
                 match (parts.first().and_then(|p| p.parse::<u64>().ok()), parts.get(1)) {
-                    (Some(id), Some(full)) if valid_repository(full) => Ok(json!({ "repository": full, "repositoryId": id, "defaultBranch": parts.get(2) })),
+                    (Some(id), Some(full)) if valid_repository(full) => {
+                        Ok(json!({ "repository": full, "repositoryId": id, "defaultBranch": parts.get(2) }))
+                    }
                     _ => Err(AppError::new("github-unreadable", "GitHub's answer could not be read")),
                 }
             }
-            _ => Err(AppError::new("github-unavailable", "GitHub could not be asked: sign in with `gh auth login` in a terminal and check the network, then try again")),
+            _ => Err(AppError::new(
+                "github-unavailable",
+                "GitHub could not be asked: sign in with `gh auth login` in a terminal and check the network, then try again",
+            )),
         }
     }
 
@@ -633,7 +683,11 @@ impl App {
         check_unchanged(&plan, &fresh, described["head"].as_str())?;
         if let (Some(name), Ok(status)) = (described["repository"].as_str(), self.read("status", json!({}))) {
             const ACTIVE: &[&str] = &["claimed", "preparing", "running", "verifying", "delivering"];
-            let busy = status["jobs"].as_array().into_iter().flatten().any(|j| j["repository"] == name && ACTIVE.contains(&j["state"].as_str().unwrap_or("")));
+            let busy = status["jobs"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|j| j["repository"] == name && ACTIVE.contains(&j["state"].as_str().unwrap_or("")));
             if busy {
                 return Err(AppError::new("job-active", "a job is running in this repository; apply the changes when it has finished"));
             }
@@ -653,7 +707,11 @@ impl App {
 
     pub fn repository_rebuild_knowledge(&self, handle: &str) -> Result<Value> {
         let checkout = self.workspace.resolve(handle)?;
-        if !self.prompts.confirm("Rebuild the knowledge index", "Rebuild this repository's knowledge index from its committed documents? Only the derived index file is written.", "Rebuild") {
+        if !self.prompts.confirm(
+            "Rebuild the knowledge index",
+            "Rebuild this repository's knowledge index from its committed documents? Only the derived index file is written.",
+            "Rebuild",
+        ) {
             return Err(AppError::new("cancelled", "nothing was changed"));
         }
         self.ready()?;
@@ -748,11 +806,15 @@ impl App {
 
     pub fn github_identity(&self) -> Value {
         match tool(self, "gh", &["api", "user", "--jq", ".login"], None, Duration::from_secs(20)) {
-            Some((true, login)) if !login.is_empty() && login.len() <= 40 && login.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') => {
+            Some((true, login))
+                if !login.is_empty() && login.len() <= 40 && login.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') =>
+            {
                 json!({ "connected": true, "login": login })
             }
             Some(_) => json!({ "connected": false, "remedy": "Sign in to GitHub: run `gh auth login` in a terminal, then check again." }),
-            None => json!({ "connected": false, "remedy": "The GitHub CLI (gh) was not found or did not answer. Install it from cli.github.com, sign in with `gh auth login`, then check again." }),
+            None => {
+                json!({ "connected": false, "remedy": "The GitHub CLI (gh) was not found or did not answer. Install it from cli.github.com, sign in with `gh auth login`, then check again." })
+            }
         }
     }
 
@@ -784,7 +846,13 @@ impl App {
         });
         let text = serde_json::to_string_pretty(&redact(&report, &home, &known)).expect("a report serializes");
         use std::os::unix::fs::OpenOptionsExt;
-        let mut out = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&file).map_err(|e| crate::error::io("the export could not be written", e))?;
+        let mut out = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&file)
+            .map_err(|e| crate::error::io("the export could not be written", e))?;
         use std::io::Write;
         out.write_all(text.as_bytes()).map_err(|e| crate::error::io("the export could not be written", e))?;
         Ok(json!({ "exported": true, "bytes": text.len() }))
@@ -854,11 +922,8 @@ mod tests {
         let keep = tempfile::tempdir().unwrap();
         let root = keep.path().canonicalize().unwrap();
         std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700)).unwrap();
-        let out = Command::new("bun")
-            .arg(desktop_root().join("engine/test/seed.ts"))
-            .arg(&root)
-            .output()
-            .expect("bun runs the seeding fixture");
+        let out =
+            Command::new("bun").arg(desktop_root().join("engine/test/seed.ts")).arg(&root).output().expect("bun runs the seeding fixture");
         assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
         let config = root.join("config/comforge/dispatch.json");
         let mut env = vec![
@@ -950,7 +1015,10 @@ mod tests {
         assert!(r.script.asked.lock().unwrap().is_empty(), "a stale request is refused before anyone is asked");
         assert_eq!(r.app.control_submit("authorizeLocal", json!({ "jobId": id })).unwrap_err().code, "stale");
         // A forged signed envelope is the engine's refusal; the job stays unauthorized.
-        let forged = r.app.control_submit("authorizeSigned", json!({ "jobId": id, "envelope": { "authorization": {}, "keyId": "k", "signature": "AAAA" } }));
+        let forged = r.app.control_submit(
+            "authorizeSigned",
+            json!({ "jobId": id, "envelope": { "authorization": {}, "keyId": "k", "signature": "AAAA" } }),
+        );
         assert!(forged.is_err());
         assert_eq!(jobs(&r.app).iter().find(|j| j["jobId"] == id).unwrap()["authorized"], false);
     }
@@ -993,14 +1061,38 @@ mod tests {
     }
 
     #[test]
+    fn a_retry_says_where_it_resumes_and_whether_it_spends_a_launch() {
+        let kept = retry_summary(&json!({ "step": "verify", "spendsLaunch": false, "attempts": 1, "maxAttempts": 3 }));
+        assert!(kept.contains("resumes at: verify") && kept.contains("uses no launch") && kept.contains("1 of 3"), "{kept}");
+        let launch = retry_summary(&json!({ "step": "launch", "spendsLaunch": true, "attempts": 2, "maxAttempts": 3 }));
+        assert!(launch.contains("uses one launch") && launch.contains("2 of 3"), "{launch}");
+        assert!(retry_summary(&json!({})).starts_with("The engine checks"));
+    }
+
+    #[test]
     fn widenings_are_named_and_narrowings_are_not() {
         let before = json!({ "enabled": false, "authorization": { "local": false, "revoked": ["a"] }, "repositories": { "w": { "agentPolicy": { "mode": "enforce", "commands": ["a", "b"], "secrets": { "pass": [{ "name": "K", "phases": ["verify"] }] } }, "cleanup": { "mode": "plan" } } }, "agents": { "clients": { "claude-code": {} } } });
         let after = json!({ "enabled": true, "authorization": { "local": true, "revoked": [] }, "isolation": { "deployment": "dedicated-user" }, "repositories": { "w": { "agentPolicy": { "mode": "inherit", "commands": ["a", "b", "c"], "secrets": { "pass": [{ "name": "K", "phases": ["verify", "agent"] }] } }, "cleanup": { "mode": "execute" } }, "n": {} }, "agents": { "clients": { "claude-code": { "acceptUnverifiedAuth": true } } } });
         let found = widenings(&before, &after);
-        for needle in ["turns the dispatcher on", "local (unsigned)", "declares the deployment", "revocation list", "adds the repository n", "stops enforcing", "permits a command", "gives a secret", "without asking", "cannot be verified"] {
+        for needle in [
+            "turns the dispatcher on",
+            "local (unsigned)",
+            "declares the deployment",
+            "revocation list",
+            "adds the repository n",
+            "stops enforcing",
+            "permits a command",
+            "gives a secret",
+            "without asking",
+            "cannot be verified",
+        ] {
             assert!(found.iter().any(|w| w.contains(needle)), "{needle}: {found:?}");
         }
-        assert!(widenings(&after, &before).iter().all(|w| w.contains("declares") || w.contains("adds")), "{:?}", widenings(&after, &before));
+        assert!(
+            widenings(&after, &before).iter().all(|w| w.contains("declares") || w.contains("adds")),
+            "{:?}",
+            widenings(&after, &before)
+        );
         assert!(widenings(&before, &before).is_empty());
     }
 
@@ -1028,10 +1120,18 @@ mod tests {
         assert!(!exported.contains("canary"));
         assert!(!exported.contains(r.root.to_str().unwrap()), "personal paths are shortened");
         assert_eq!(std::fs::metadata(&export).unwrap().permissions().mode() & 0o777, 0o600);
-        for value in [r.app.bootstrap(), r.app.runtime_state(), r.app.engine_read("configRead", json!({})).unwrap(), r.app.engine_read("status", json!({})).unwrap()] {
+        for value in [
+            r.app.bootstrap(),
+            r.app.runtime_state(),
+            r.app.engine_read("configRead", json!({})).unwrap(),
+            r.app.engine_read("status", json!({})).unwrap(),
+        ] {
             assert!(!value.to_string().contains("canary"));
         }
-        assert_eq!(secrets::runtime_env(&config, r.app.store.as_ref()).unwrap(), vec![("CFDS_WIDGETS__API_KEY".to_owned(), "s3cret-canary-value".to_owned())]);
+        assert_eq!(
+            secrets::runtime_env(&config, r.app.store.as_ref()).unwrap(),
+            vec![("CFDS_WIDGETS__API_KEY".to_owned(), "s3cret-canary-value".to_owned())]
+        );
         assert_eq!(r.app.secret_delete("CFDS_WIDGETS__API_KEY").unwrap_err().code, "cancelled");
         r.script.answer.store(true, Ordering::SeqCst);
         r.app.secret_delete("CFDS_WIDGETS__API_KEY").unwrap();
@@ -1068,10 +1168,19 @@ mod tests {
         let r = rig();
         r.app.open_link("issue", "example/widgets", 42).unwrap();
         r.app.open_link("pull", "example/widgets", 57).unwrap();
-        for (kind, repository, number) in [("issue", "example/widgets/../../evil", 1), ("issue", "evil.example/x?y", 1), ("url", "https://evil.example", 1), ("issue", "example/widgets", 0), ("file", "/etc/passwd", 1)] {
+        for (kind, repository, number) in [
+            ("issue", "example/widgets/../../evil", 1),
+            ("issue", "evil.example/x?y", 1),
+            ("url", "https://evil.example", 1),
+            ("issue", "example/widgets", 0),
+            ("file", "/etc/passwd", 1),
+        ] {
             assert_eq!(r.app.open_link(kind, repository, number).unwrap_err().code, "link-invalid");
         }
-        assert_eq!(*r.script.opened.lock().unwrap(), vec!["https://github.com/example/widgets/issues/42", "https://github.com/example/widgets/pull/57"]);
+        assert_eq!(
+            *r.script.opened.lock().unwrap(),
+            vec!["https://github.com/example/widgets/issues/42", "https://github.com/example/widgets/pull/57"]
+        );
         assert_eq!(github_remote(concat!("git", "@", "github.com:example/widgets.git")).as_deref(), Some("example/widgets"));
         assert_eq!(github_remote("https://github.com/example/widgets").as_deref(), Some("example/widgets"));
         assert!(github_remote("https://gitlab.example/a/b.git").is_none());
@@ -1084,10 +1193,25 @@ mod tests {
         let defaults = r.app.prefs();
         assert!(!defaults.notify_approval && !defaults.notify_finished);
         assert_eq!(defaults.close_behavior, "ask");
-        assert_eq!(r.app.prefs_save(Prefs { close_behavior: "delete-everything".into(), ..Prefs::default() }).unwrap_err().code, "prefs-invalid");
+        assert_eq!(
+            r.app.prefs_save(Prefs { close_behavior: "delete-everything".into(), ..Prefs::default() }).unwrap_err().code,
+            "prefs-invalid"
+        );
         assert_eq!(r.app.prefs_save(Prefs { extra_path: vec!["relative".into()], ..Prefs::default() }).unwrap_err().code, "prefs-invalid");
         r.app.prefs_save(Prefs { close_behavior: "tray".into(), extra_path: vec!["/opt/tools/bin".into()], ..Prefs::default() }).unwrap();
         assert_eq!(r.app.prefs().close_behavior, "tray");
+    }
+
+    #[test]
+    fn a_readiness_check_the_engine_refuses_blocks_the_start_with_its_reason() {
+        let r = rig();
+        std::fs::remove_dir_all(r.root.join("widgets/.git")).unwrap();
+        let refused = r.app.runtime_start().unwrap_err();
+        assert_eq!(refused.code, "doctor-failed");
+        let check = &refused.detail["checks"][0];
+        assert_eq!(check["id"], "doctor");
+        assert!(check["detail"].as_str().unwrap().contains("not inside a Git repository"), "{check}");
+        assert!(!r.app.supervisor.is_active());
     }
 
     #[test]
@@ -1193,7 +1317,8 @@ mod tests {
         let doctor = r.app.repository_read(&handle, "repositoryDoctor", json!({ "offline": true })).unwrap();
         assert_eq!(doctor["onboarding"]["state"], "uninitialized");
         let listing = || {
-            let mut names: Vec<String> = std::fs::read_dir(&repo).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+            let mut names: Vec<String> =
+                std::fs::read_dir(&repo).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
             names.sort();
             names
         };
@@ -1235,5 +1360,4 @@ mod tests {
         assert_eq!(r.app.repository_preview(&handle, "delete", json!({})).unwrap_err().code, "method-not-allowed");
         assert_eq!(r.app.repository_preview(&handle, "setup", json!({ "force": true })).unwrap_err().code, "params-invalid");
     }
-
 }

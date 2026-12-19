@@ -90,12 +90,7 @@ impl Supervisor {
 
     pub fn view(&self) -> RuntimeView {
         let g = self.inner.lock().unwrap();
-        RuntimeView {
-            phase: g.phase.clone(),
-            pid: g.child.as_ref().map(Child::id),
-            attended: g.attended,
-            started_at: g.started_at.clone(),
-        }
+        RuntimeView { phase: g.phase.clone(), pid: g.child.as_ref().map(Child::id), attended: g.attended, started_at: g.started_at.clone() }
     }
 
     pub fn is_active(&self) -> bool {
@@ -380,7 +375,8 @@ while [ "$i" -lt 200 ]; do sleep 0.1; i=$((i+1)); if [ "$n" -ge 1 ] && [ -f fini
     fn a_runtime_that_ignores_cancel_is_killed_after_the_bound_and_nothing_else_is() {
         let dir = tempfile::tempdir().unwrap();
         let sup = Supervisor::new(Duration::from_millis(600));
-        let launcher = fixture(dir.path(), "trap '' TERM\necho '{\"type\":\"runtime\",\"event\":\"starting\"}'\nwhile :; do sleep 0.1; done");
+        let launcher =
+            fixture(dir.path(), "trap '' TERM\necho '{\"type\":\"runtime\",\"event\":\"starting\"}'\nwhile :; do sleep 0.1; done");
         let mut bystander = std::process::Command::new("/bin/sleep").arg("30").spawn().unwrap();
         sup.start(&launcher, lock(dir.path()), true, &[], "/state", "now").unwrap();
         until(&sup, |p| *p == Phase::Running);
@@ -396,7 +392,10 @@ while [ "$i" -lt 200 ]; do sleep 0.1; i=$((i+1)); if [ "$n" -ge 1 ] && [ -f fini
     fn a_refusal_to_start_is_an_exit_with_its_reason_and_a_crash_is_a_crash() {
         let dir = tempfile::tempdir().unwrap();
         let sup = Supervisor::default();
-        let refuse = fixture(dir.path(), r#"echo '{"type":"runtime","event":"starting"}'; echo '{"type":"runtime","event":"exited","ok":false,"error":{"code":"policy-denied","detail":{"reason":"isolation-unsupported"}}}'; exit 1"#);
+        let refuse = fixture(
+            dir.path(),
+            r#"echo '{"type":"runtime","event":"starting"}'; echo '{"type":"runtime","event":"exited","ok":false,"error":{"code":"policy-denied","detail":{"reason":"isolation-unsupported"}}}'; exit 1"#,
+        );
         sup.start(&refuse, lock(dir.path()), false, &[], "/state", "now").unwrap();
         assert!(sup.wait_stopped(Duration::from_secs(10)));
         match sup.view().phase {
@@ -421,7 +420,8 @@ while [ "$i" -lt 200 ]; do sleep 0.1; i=$((i+1)); if [ "$n" -ge 1 ] && [ -f fini
         let sup = Supervisor::default();
         let launcher = fixture(dir.path(), CONTRACT);
         std::env::set_var("AMBIENT_TOKEN", "ambient-canary-value");
-        sup.start(&launcher, lock(dir.path()), true, &[("CFDS_WIDGETS_API_KEY".into(), "bound-canary-value".into())], "/state", "now").unwrap();
+        sup.start(&launcher, lock(dir.path()), true, &[("CFDS_WIDGETS_API_KEY".into(), "bound-canary-value".into())], "/state", "now")
+            .unwrap();
         until(&sup, |p| *p == Phase::Running);
         let env = std::fs::read_to_string(dir.path().join("env.txt")).unwrap();
         let args = std::fs::read_to_string(dir.path().join("args.txt")).unwrap();

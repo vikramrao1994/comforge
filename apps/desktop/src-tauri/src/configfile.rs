@@ -34,7 +34,8 @@ pub fn save(file: &Path, text: &str, expected: Option<&str>) -> Result<String> {
     }
     if !dir.exists() {
         std::fs::DirBuilder::new().recursive(true).create(dir).map_err(|e| io("the configuration directory could not be created", e))?;
-        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(|e| io("the configuration directory could not be protected", e))?;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+            .map_err(|e| io("the configuration directory could not be protected", e))?;
     }
     let dir_meta = std::fs::symlink_metadata(dir).map_err(|e| io("the configuration directory could not be read", e))?;
     if !dir_meta.is_dir() {
@@ -66,7 +67,12 @@ pub fn save(file: &Path, text: &str, expected: Option<&str>) -> Result<String> {
             let backup = dir.join(format!("{name}.bak"));
             let _ = std::fs::remove_file(&backup);
             let previous = std::fs::read(file).map_err(|e| io("the configuration could not be read", e))?;
-            let mut out = OpenOptions::new().write(true).create_new(true).mode(0o600).custom_flags(libc::O_NOFOLLOW).open(&backup)
+            let mut out = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .custom_flags(libc::O_NOFOLLOW)
+                .open(&backup)
                 .map_err(|e| io("the backup could not be written", e))?;
             out.write_all(&previous).and_then(|_| out.sync_all()).map_err(|e| io("the backup could not be written", e))?;
         }

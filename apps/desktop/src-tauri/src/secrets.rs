@@ -3,8 +3,10 @@
 //! runtime child's environment. No command returns a value, and none accepts one from the window.
 use crate::error::{AppError, Result};
 use serde_json::Value;
+#[cfg(test)]
 use std::collections::BTreeMap;
 use std::process::Command;
+#[cfg(test)]
 use std::sync::Mutex;
 
 pub const SERVICE: &str = "dev.comforge.dispatcher";
@@ -43,9 +45,12 @@ impl SecretStore for KeyringStore {
     }
 }
 
+/// An in-memory store for the tests; never used by a build.
+#[cfg(test)]
 #[derive(Default)]
 pub struct MemoryStore(pub Mutex<BTreeMap<String, String>>);
 
+#[cfg(test)]
 impl SecretStore for MemoryStore {
     fn set(&self, account: &str, value: &str) -> Result<()> {
         self.0.lock().unwrap().insert(account.into(), value.into());
@@ -61,7 +66,9 @@ impl SecretStore for MemoryStore {
 }
 
 fn upper_ident(s: &str, max: usize) -> bool {
-    !s.is_empty() && s.len() <= max && s.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+    !s.is_empty()
+        && s.len() <= max
+        && s.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
         && !s.as_bytes()[0].is_ascii_digit()
 }
 
@@ -127,10 +134,13 @@ pub fn prompt(repository: &str, name: &str) -> Result<Option<String>> {
         .env_clear()
         .output();
     #[cfg(not(target_os = "macos"))]
-    let output = Command::new("zenity")
-        .args(["--password", "--title", "Comforge Dispatcher", "--text", &message])
-        .output();
-    let output = output.map_err(|_| AppError::new("secret-prompt-unavailable", "no native password prompt is available on this system (zenity is needed on Linux); nothing was stored"))?;
+    let output = Command::new("zenity").args(["--password", "--title", "Comforge Dispatcher", "--text", &message]).output();
+    let output = output.map_err(|_| {
+        AppError::new(
+            "secret-prompt-unavailable",
+            "no native password prompt is available on this system (zenity is needed on Linux); nothing was stored",
+        )
+    })?;
     if !output.status.success() {
         return Ok(None);
     }

@@ -3,6 +3,7 @@ import AppNotice from "../components/AppNotice.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import StatusTag from "../components/StatusTag.vue";
 import { authorizationState, controlsFor, eventText, jobLabel, lifecycle, shortTime } from "../model.ts";
+import { explain } from "../reasons.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 
 const store = useDispatcher();
@@ -29,6 +30,11 @@ const events = computed(() => store.events.filter((e) => e.jobId === jobId.value
 const attempt = computed(() => record.value?.attempts?.at(-1) ?? null);
 const question = computed(() => (job.value?.intervention?.state === "pending" ? job.value.intervention : null));
 const uncertain = computed(() => store.uncertain[jobId.value]);
+const why = computed(() => explain(merged.value?.reason));
+const detail = computed(() => {
+  const d = record.value?.reasonDetail;
+  return d === undefined || d === null ? null : typeof d === "string" ? d : JSON.stringify(d);
+});
 
 async function send() {
   if (!question.value || !answer.value.trim()) return;
@@ -76,7 +82,8 @@ const open = (kind: "issue" | "pull", n: number | null | undefined) => {
 
     <div v-if="['blocked', 'failed', 'uncertain'].includes(merged.state)" class="panel">
       <h2>{{ merged.state === "uncertain" ? "The outcome of the last step is unknown" : "Why it stopped" }}</h2>
-      <p><code>{{ merged.reason }}</code> <span v-if="record?.reasonDetail"> · {{ typeof record.reasonDetail === "string" ? record.reasonDetail : JSON.stringify(record.reasonDetail) }}</span></p>
+      <p v-if="why">{{ why.summary }}</p>
+      <p v-if="why?.next"><strong>Next:</strong> {{ why.next }}</p>
       <ul v-if="merged.preflight?.length">
         <li v-for="(finding, i) in merged.preflight" :key="i">{{ finding.check }}: {{ finding.reason }}<template v-if="finding.remediation"> — {{ finding.remediation }}</template></li>
       </ul>
@@ -84,8 +91,12 @@ const open = (kind: "issue" | "pull", n: number | null | undefined) => {
         <UButton v-if="controls.includes('retry')" :disabled="store.busy !== null" @click="store.control('retry', { jobId })">Retry…</UButton>
         <UButton v-if="controls.includes('recover')" :disabled="store.busy !== null" @click="store.control('recover', { jobId })">Reconcile…</UButton>
       </div>
+      <details v-if="merged.reason">
+        <summary>Details</summary>
+        <p><code>{{ merged.reason }}</code><template v-if="detail"> · {{ detail }}</template></p>
+      </details>
       <small v-if="merged.state === 'uncertain'">Nothing is rerun. The engine reads back what actually happened first.</small>
-      <small v-else>A retry needs a valid authorization and remaining launch budget; the engine checks both.</small>
+      <small v-else>Before a retry you are shown where the job resumes and whether it uses a launch; the engine checks the authorization and the attempt limit.</small>
     </div>
 
     <div v-if="controls.includes('authorize')" class="panel row">

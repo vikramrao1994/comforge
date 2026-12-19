@@ -22,10 +22,7 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 const MANIFEST: &str = include_str!("../../package.json");
 
 pub fn pinned(package: &str) -> String {
-    serde_json::from_str::<Value>(MANIFEST)
-        .ok()
-        .and_then(|m| m["dependencies"][package].as_str().map(str::to_owned))
-        .unwrap_or_default()
+    serde_json::from_str::<Value>(MANIFEST).ok().and_then(|m| m["dependencies"][package].as_str().map(str::to_owned)).unwrap_or_default()
 }
 
 /// Read methods the window may call directly. Every other engine method is a control and goes
@@ -71,14 +68,22 @@ impl Launcher {
 /// environment. Credentials are not in it; the runtime child gets its bound secrets separately.
 pub fn base_env(extra_path: &[String]) -> Vec<(String, String)> {
     const KEEP: &[&str] = &[
-        "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "XDG_CONFIG_HOME",
-        "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR",
-        "DBUS_SESSION_BUS_ADDRESS", "COMFORGE_DESKTOP_CONFIG",
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "LANG",
+        "LC_ALL",
+        "LC_CTYPE",
+        "TMPDIR",
+        "XDG_CONFIG_HOME",
+        "XDG_STATE_HOME",
+        "XDG_DATA_HOME",
+        "XDG_CACHE_HOME",
+        "XDG_RUNTIME_DIR",
+        "DBUS_SESSION_BUS_ADDRESS",
+        "COMFORGE_DESKTOP_CONFIG",
     ];
-    let mut env: Vec<(String, String)> = KEEP
-        .iter()
-        .filter_map(|k| std::env::var(k).ok().map(|v| ((*k).to_owned(), v)))
-        .collect();
+    let mut env: Vec<(String, String)> = KEEP.iter().filter_map(|k| std::env::var(k).ok().map(|v| ((*k).to_owned(), v))).collect();
     env.push(("PATH".into(), search_path(extra_path)));
     env.push(("NO_COLOR".into(), "1".into()));
     env
@@ -88,12 +93,8 @@ pub fn base_env(extra_path: &[String]) -> Vec<(String, String)> {
 /// and the agent clients are added after the system directories; the person may add more.
 pub fn search_path(extra: &[String]) -> String {
     let home = std::env::var("HOME").unwrap_or_default();
-    let mut dirs: Vec<String> = std::env::var("PATH")
-        .unwrap_or_default()
-        .split(':')
-        .filter(|d| d.starts_with('/'))
-        .map(str::to_owned)
-        .collect();
+    let mut dirs: Vec<String> =
+        std::env::var("PATH").unwrap_or_default().split(':').filter(|d| d.starts_with('/')).map(str::to_owned).collect();
     for d in ["/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin", "/opt/homebrew/bin"] {
         dirs.push(d.to_owned());
     }
@@ -119,16 +120,14 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 /// Verifies a bundled engine tree against its integrity manifest, and the manifest against the
 /// digest compiled into this binary. Any difference refuses the engine: nothing is started.
 pub fn verify_tree(root: &Path, expected_manifest_digest: &str) -> Result<usize> {
-    let refuse = |why: String| AppError::new("engine-integrity", format!(
-        "the bundled engine does not match this build ({why}); reinstall the application"
-    ));
-    let manifest = std::fs::read(root.join("integrity.json"))
-        .map_err(|e| refuse(format!("no integrity manifest: {e}")))?;
+    let refuse = |why: String| {
+        AppError::new("engine-integrity", format!("the bundled engine does not match this build ({why}); reinstall the application"))
+    };
+    let manifest = std::fs::read(root.join("integrity.json")).map_err(|e| refuse(format!("no integrity manifest: {e}")))?;
     if expected_manifest_digest.is_empty() || sha256_hex(&manifest) != expected_manifest_digest {
         return Err(refuse("the integrity manifest is not the one this build was made with".into()));
     }
-    let parsed: Value = serde_json::from_slice(&manifest)
-        .map_err(|_| refuse("the integrity manifest is not JSON".into()))?;
+    let parsed: Value = serde_json::from_slice(&manifest).map_err(|_| refuse("the integrity manifest is not JSON".into()))?;
     let files = parsed["files"].as_object().ok_or_else(|| refuse("no file list".into()))?;
     for (rel, digest) in files {
         if rel.starts_with('/') || rel.split('/').any(|s| s == "..") {
@@ -226,11 +225,7 @@ impl EngineClient {
         let routes = pending.clone();
         std::thread::spawn(move || {
             let mut first = Some(tx);
-            loop {
-                let line = match read_bounded_line(&mut reader) {
-                    Ok(Some(l)) => l,
-                    _ => break,
-                };
+            while let Ok(Some(line)) = read_bounded_line(&mut reader) {
                 let Ok(value) = serde_json::from_str::<Value>(&line) else { break };
                 if let Some(tx) = first.take() {
                     let _ = tx.send(value);
@@ -296,10 +291,7 @@ impl EngineClient {
             }
         };
         if response["ok"].as_bool() == Some(true) {
-            return Ok(EngineOk {
-                result: response["result"].clone(),
-                exit: response["exit"].as_i64().unwrap_or(0),
-            });
+            return Ok(EngineOk { result: response["result"].clone(), exit: response["exit"].as_i64().unwrap_or(0) });
         }
         let error = &response["error"];
         Err(AppError {
@@ -323,8 +315,11 @@ pub fn check_hello(hello: &Value) -> Result<()> {
     for (package, key) in [("@comforge/cli", "cli"), ("@comforge/dispatch", "dispatch")] {
         let want = pinned(package);
         if want.is_empty() || hello["versions"][key].as_str() != Some(want.as_str()) {
-            return Err(AppError::new("engine-version", "the bundled engine is not the release this application pins; reinstall the application")
-                .with(json!({ "package": package, "expected": want, "found": hello["versions"][key] })));
+            return Err(AppError::new(
+                "engine-version",
+                "the bundled engine is not the release this application pins; reinstall the application",
+            )
+            .with(json!({ "package": package, "expected": want, "found": hello["versions"][key] })));
         }
     }
     Ok(())
@@ -375,11 +370,11 @@ mod tests {
     #[test]
     fn refuses_an_engine_with_another_protocol_or_version() {
         let dir = tempfile::tempdir().unwrap();
-        let other = EngineClient::new(fake(dir.path(), r#"echo '{"type":"hello","protocol":"something/v9","versions":{}}'; cat >/dev/null"#));
+        let other =
+            EngineClient::new(fake(dir.path(), r#"echo '{"type":"hello","protocol":"something/v9","versions":{}}'; cat >/dev/null"#));
         assert_eq!(other.call("status", json!({}), Duration::from_secs(5)).unwrap_err().code, "engine-protocol");
-        let stale = format!(
-            r#"echo '{{"type":"hello","protocol":"{PROTOCOL}","versions":{{"cli":"0.0.1","dispatch":"0.0.1"}}}}'; cat >/dev/null"#
-        );
+        let stale =
+            format!(r#"echo '{{"type":"hello","protocol":"{PROTOCOL}","versions":{{"cli":"0.0.1","dispatch":"0.0.1"}}}}'; cat >/dev/null"#);
         let old = EngineClient::new(fake(dir.path(), &stale));
         assert_eq!(old.call("status", json!({}), Duration::from_secs(5)).unwrap_err().code, "engine-version");
     }

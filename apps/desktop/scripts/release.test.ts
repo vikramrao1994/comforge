@@ -53,7 +53,7 @@ describe("what a release says about itself", () => {
     commit: "c".repeat(40),
     target: "aarch64-apple-darwin",
     signing: "unsigned",
-    engine: { runtime: "bun 1.4.1", packages: { "@comforge/cli": "0.25.0", "@comforge/dispatch": "0.5.0", zod: "4.6.6" }, integrity: "i".repeat(64) },
+    engine: { runtime: "bun 1.4.1", packages: { "@comforge/cli": "0.26.0", "@comforge/dispatch": "0.6.0", zod: "4.6.6" }, integrity: "i".repeat(64) },
     assets: [],
     ...over,
   });
@@ -72,7 +72,7 @@ describe("what a release says about itself", () => {
     expect(unsigned).toContain("**Unsigned preview.**");
     expect(unsigned).toContain("not signed and not notarized");
     expect(unsigned).not.toContain("is signed");
-    expect(unsigned).toContain("`@comforge/dispatch` 0.5.0");
+    expect(unsigned).toContain("`@comforge/dispatch` 0.6.0");
     expect(unsigned).toContain("c".repeat(40));
     expect(unsigned).toContain("Windows is not supported");
     const signed = notes([staged("signed").c]);

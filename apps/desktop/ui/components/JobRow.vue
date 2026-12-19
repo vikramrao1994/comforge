@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { jobLabel } from "../model.ts";
+import { explain } from "../reasons.ts";
 import { useDispatcher } from "../store.ts";
 import type { JobSummary } from "../types.ts";
 import StatusTag from "./StatusTag.vue";
@@ -15,7 +16,7 @@ const store = useDispatcher();
         <strong>#{{ job.issue ?? "?" }} {{ job.ticket ?? "" }}</strong>
       </UButton>
       <br />
-      <small>{{ job.repository }}<template v-if="job.pullRequest"> · pull request #{{ job.pullRequest }}</template><template v-if="job.reason"> · {{ job.reason }}</template></small>
+      <small>{{ job.repository }}<template v-if="job.pullRequest"> · pull request #{{ job.pullRequest }}</template><template v-if="job.reason"> · <span :title="job.reason">{{ explain(job.reason)?.summary }}</span></template></small>
     </div>
     <div class="bar">
       <StatusTag :label="jobLabel(job)" />

@@ -1,0 +1,4 @@
+# The native code is formatted by rustfmt (checked in CI with `cargo fmt --check`).
+edition = "2021"
+max_width = 140
+use_small_heuristics = "Max"

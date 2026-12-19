@@ -11,6 +11,10 @@ const ok = (r: Awaited<ReturnType<typeof call>>) => {
   if (!r.ok) throw new Error(`${r.error.code}: ${r.error.message}`);
   return r.result as Record<string, unknown>;
 };
+const PINS = JSON.parse(readFileSync(path.join(import.meta.dir, "../../package.json"), "utf8")).dependencies as {
+  "@comforge/cli": string;
+  "@comforge/dispatch": string;
+};
 const refused = (r: Awaited<ReturnType<typeof call>>) => {
   if (r.ok) throw new Error("expected a refusal");
   return r.error;
@@ -20,8 +24,8 @@ describe("handshake", () => {
   test("names the protocol, the pinned versions and every method", () => {
     const h = hello();
     expect(h.protocol).toBe(PROTOCOL);
-    expect(h.versions.cli).toBe("0.25.0");
-    expect(h.versions.dispatch).toBe("0.5.0");
+    expect(h.versions.cli).toBe(PINS["@comforge/cli"]);
+    expect(h.versions.dispatch).toBe(PINS["@comforge/dispatch"]);
     expect(h.methods).toEqual(METHODS);
     expect(h.methods).toContain("status");
   });
@@ -93,7 +97,7 @@ describe("protocol", () => {
     await serve(options, { lines: linesOf(input()), write: (t) => written.push(t) });
     const lines = written.map((t) => JSON.parse(t));
     expect(lines[0].type).toBe("hello");
-    expect(lines.find((l) => l.id === "r1").result.dispatch).toBe("0.5.0");
+    expect(lines.find((l) => l.id === "r1").result.dispatch).toBe(PINS["@comforge/dispatch"]);
     expect(lines.find((l) => l.id === "r2").error.code).toBe("method-unknown");
   });
 });

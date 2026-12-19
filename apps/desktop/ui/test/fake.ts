@@ -95,7 +95,7 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
     bootstrap: () =>
       record("bootstrap", [], () => ({
         desktop: "0.1.0",
-        engine: { protocol: "comforge-desktop-engine/v1", versions: { desktop: "0.1.0", cli: "0.25.0", dispatch: "0.5.0", runtime: "bun 1.4.1" } },
+        engine: { protocol: "comforge-desktop-engine/v1", versions: { desktop: "0.1.0", cli: "0.26.0", dispatch: "0.6.0", runtime: "bun 1.4.1" } },
         engineProblem: null,
         verification: "verified",
         signing: "unsigned",
