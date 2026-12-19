@@ -2,9 +2,10 @@
 import AppNotice from "../components/AppNotice.vue";
 import { computed, ref } from "vue";
 import StatusTag from "../components/StatusTag.vue";
-import { eventText, runtimeLabel, shortTime } from "../model.ts";
+import { eventText, runtimeLabel, shortTime, signingLabel } from "../model.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { DoctorResult, Prefs } from "../types.ts";
+import AppUpdates from "./settings/AppUpdates.vue";
 import RemoteConnections from "./settings/RemoteConnections.vue";
 
 const store = useDispatcher();
@@ -85,6 +86,8 @@ async function exportDiagnostics() {
     <div class="bar"><UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="savePrefs">Save preferences</UButton></div>
   </div>
 
+  <AppUpdates />
+
   <div class="panel">
     <div class="row">
       <div>
@@ -100,7 +103,7 @@ async function exportDiagnostics() {
       <summary>Show status, delivery, events and versions</summary>
       <dl class="facts">
         <dt>Application</dt>
-        <dd>{{ store.boot?.desktop }} · {{ store.boot?.signing === "signed" ? "signed" : "unsigned preview build" }} · engine {{ store.boot?.verification }}</dd>
+        <dd>{{ store.boot?.desktop }} · {{ signingLabel(store.boot?.signing).text }} · engine {{ store.boot?.verification }}</dd>
         <dt>Engine</dt>
         <dd>dispatch {{ store.boot?.engine?.versions.dispatch }} · cli {{ store.boot?.engine?.versions.cli }} · {{ store.boot?.engine?.versions.runtime }}</dd>
         <dt>Runtime owner</dt>

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "The only window. It may call the application's own typed commands and nothing else: no shell, no filesystem, no HTTP, no plugin command.",
+  "description": "The only window. It may call the application's own typed commands and nothing else: no shell, no filesystem, no HTTP, no plugin command. The update commands take no parameter: the feed, the key and the package are the native side's.",
   "windows": [
     "main"
   ],
@@ -33,6 +33,10 @@
     "allow-issue-title",
     "allow-github-sign-in-state",
     "allow-webhook-secret-set",
-    "allow-export-diagnostics"
+    "allow-export-diagnostics",
+    "allow-update-state",
+    "allow-update-check",
+    "allow-update-download",
+    "allow-update-install"
   ]
 }

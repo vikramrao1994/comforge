@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Comforge Dispatcher",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "dev.comforge.dispatcher",
   "build": {
     "frontendDist": "../dist",
@@ -36,6 +36,13 @@
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/256x256.png", "icons/icon.icns", "icons/icon.ico"],
     "externalBin": ["binaries/comforge-runtime"],
     "resources": { "resources/engine": "engine" },
-    "macOS": { "minimumSystemVersion": "12.0" }
+    "macOS": { "minimumSystemVersion": "12.0", "signingIdentity": "-" }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "COMFORGE-UPDATER-KEY-NOT-PROVISIONED",
+      "endpoints": ["https://comforge.dev/desktop/updates/preview.json"],
+      "requireSignedVersion": true
+    }
   }
 }

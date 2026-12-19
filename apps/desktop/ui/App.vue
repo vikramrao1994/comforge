@@ -4,7 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import SiteLogo from "../../website/app/components/SiteLogo.vue";
 import ErrorNotice from "./components/ErrorNotice.vue";
 import StatusTag from "./components/StatusTag.vue";
-import { runtimeLabel, shortTime } from "./model.ts";
+import { runtimeLabel, shortTime, signingLabel } from "./model.ts";
 import { type RouteName, useDispatcher } from "./store.ts";
 import ApprovalView from "./views/ApprovalView.vue";
 import InboxView from "./views/InboxView.vue";
@@ -54,7 +54,8 @@ watch(viewKey, async () => {
       <header class="topbar">
         <SiteLogo />
         <span class="text-muted">Dispatcher</span>
-        <UBadge v-if="store.boot && store.boot.signing !== 'signed'" color="warning" variant="subtle" icon="i-lucide-triangle-alert" title="This build is not signed or notarized">Unsigned preview</UBadge>
+        <UBadge v-if="store.boot && signingLabel(store.boot.signing).badge" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="signingLabel(store.boot.signing).title">{{ signingLabel(store.boot.signing).badge }}</UBadge>
+        <UButton v-if="store.update && ['available', 'downloaded'].includes(store.update.status)" color="neutral" variant="outline" size="xs" @click="store.go({ name: 'settings' })">Update {{ store.update.available?.version }}</UButton>
         <span class="spacer" />
         <UBadge v-if="store.stale" color="warning" variant="subtle" icon="i-lucide-triangle-alert" role="status">Out of date · last read {{ shortTime(store.lastRefreshed) }}</UBadge>
         <span role="status" aria-live="polite"><StatusTag :label="runtimeLabel(store.runtime)" /></span>

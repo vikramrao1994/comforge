@@ -1,6 +1,6 @@
 /** A recording stand-in for the native side: synthetic data, no privileged API. */
 import type { Bridge, Json } from "../bridge.ts";
-import type { DispatchEvent, JobSummary, RuntimeState, StatusResult } from "../types.ts";
+import type { DispatchEvent, JobSummary, RuntimeState, StatusResult, UpdateState } from "../types.ts";
 
 export const DIGEST = "a".repeat(64);
 
@@ -44,6 +44,21 @@ export const event = (jobId: string, sequence: number, over: Partial<DispatchEve
   ...over,
 });
 
+export const update = (over: Partial<UpdateState> = {}): UpdateState => ({
+  status: "current",
+  current: "0.1.1",
+  reason: null,
+  available: null,
+  progress: null,
+  problem: null,
+  checkedAt: "2026-12-18T10:00:00.000Z",
+  notice: null,
+  waiting: null,
+  automatic: { check: true, install: false },
+  ...over,
+});
+const OFFER = { version: "0.1.2", notes: "Fixes the job timeline.\nSee the changelog.", published: "2026-12-20T10:00:00.000Z" };
+
 export interface Fake extends Bridge {
   calls: { name: string; args: unknown[] }[];
   state: {
@@ -54,12 +69,15 @@ export interface Fake extends Bridge {
     fail: Record<string, { code: string; message: string; detail: Json } | undefined>;
     /** Whether GitHub is signed in (default true). */
     github?: boolean;
+    /** What the native side knows about updates, and what the next check finds. */
+    update: UpdateState;
+    offers: boolean;
   };
   count(name: string): number;
 }
 
 export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
-  const state: Fake["state"] = { jobs: [job()], events: [], runtime: "listening", configured: true, fail: {}, ...initial };
+  const state: Fake["state"] = { jobs: [job()], events: [], runtime: "listening", configured: true, fail: {}, update: update(), offers: false, ...initial };
   const calls: Fake["calls"] = [];
   const record = <T>(name: string, args: unknown[], value: () => T): Promise<T> => {
     calls.push({ name, args });
@@ -96,13 +114,22 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
     count: (name) => calls.filter((c) => c.name === name).length,
     bootstrap: () =>
       record("bootstrap", [], () => ({
-        desktop: "0.1.0",
-        engine: { protocol: "comforge-desktop-engine/v1", versions: { desktop: "0.1.0", cli: "0.26.0", dispatch: "0.6.0", runtime: "bun 1.4.1" } },
+        desktop: "0.1.1",
+        engine: { protocol: "comforge-desktop-engine/v1", versions: { desktop: "0.1.1", cli: "0.26.0", dispatch: "0.6.0", runtime: "bun 1.4.1" } },
         engineProblem: null,
         verification: "verified",
-        signing: "unsigned",
+        signing: "adhoc",
         platform: { os: "macos", arch: "aarch64", supported: true },
-        prefs: { notifyApproval: false, notifyQuestion: false, notifyBlocked: false, notifyFinished: false, closeBehavior: "ask" as const, extraPath: [] },
+        prefs: {
+          notifyApproval: false,
+          notifyQuestion: false,
+          notifyBlocked: false,
+          notifyFinished: false,
+          closeBehavior: "ask" as const,
+          extraPath: [],
+          updateCheck: true,
+          updateInstall: false,
+        },
         focusJob: null,
       })),
     read: (method, params = {}) =>
@@ -255,6 +282,31 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
     githubSignInState: () => record("githubSignInState", [], () => ({ state: "waiting" as const, code: "AB12-CD34" })),
     webhookSecretSet: (target) => record("webhookSecretSet", [target], () => ({ account: `CFDS_WEBHOOK_${target.toUpperCase()}__SIGNING_SECRET` })),
     exportDiagnostics: () => record("exportDiagnostics", [], () => ({})),
+    updateState: () => record("updateState", [], () => ({ ...state.update })),
+    updateCheck: () =>
+      record("updateCheck", [], () => {
+        if (state.update.status !== "unavailable")
+          state.update = { ...state.update, status: state.offers ? "available" : "current", available: state.offers ? OFFER : null, problem: null };
+        return { ...state.update };
+      }),
+    updateDownload: () =>
+      record("updateDownload", [], () => {
+        if (state.update.status === "available")
+          state.update = {
+            ...state.update,
+            status: "downloaded",
+            waiting:
+              state.runtime === "listening" ? "The dispatcher is listening. Stop it, or wait until it has stopped; the update is installed after that." : null,
+          };
+        return { ...state.update };
+      }),
+    updateInstall: () =>
+      record("updateInstall", [], () => {
+        if (state.update.status !== "downloaded") throw { code: "update-not-ready", message: "there is no downloaded update to install", detail: {} };
+        if (state.update.waiting) throw { code: "update-deferred", message: "stop the dispatcher first", detail: {} };
+        state.update = { ...state.update, status: "installed" };
+        return { installed: state.update.available?.version };
+      }),
   };
   return fake;
 }

@@ -9,6 +9,7 @@ use crate::plans::{canonical_checkout, check_unchanged, proposed_files, Workspac
 use crate::profile::ProfileLock;
 use crate::secrets::{self, SecretStore};
 use crate::supervisor::{project, Supervisor};
+use crate::update::Updates;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
@@ -42,6 +43,11 @@ pub struct Prefs {
     pub close_behavior: String,
     /// Extra directories searched for git, gh and the agent clients.
     pub extra_path: Vec<String>,
+    /// Ask the update feed shortly after the start and at a long interval while running.
+    pub update_check: bool,
+    /// Opt-in: download an offered update without asking, and install it when the application
+    /// quits. Off, every download and installation is asked for.
+    pub update_install: bool,
 }
 
 impl Default for Prefs {
@@ -53,6 +59,8 @@ impl Default for Prefs {
             notify_finished: false,
             close_behavior: "ask".into(),
             extra_path: vec![],
+            update_check: true,
+            update_install: false,
         }
     }
 }
@@ -96,6 +104,7 @@ pub struct App {
     pub signing: String,
     /// A GitHub sign-in started from the window, while it runs and once it ended.
     pub sign_in: Mutex<Option<SignIn>>,
+    pub updates: Updates,
 }
 
 pub fn now_iso() -> String {
@@ -140,6 +149,10 @@ impl App {
     }
 
     fn ready(&self) -> Result<()> {
+        // The bundle is being replaced, or was: nothing starts an engine from it in this process.
+        if matches!(self.updates.status(), crate::update::Status::Installing | crate::update::Status::Installed) {
+            return Err(AppError::new("update-installed", "the application was updated; restart it to continue"));
+        }
         match &self.info.problem {
             Some(problem) => Err(problem.clone()),
             None => Ok(()),
@@ -191,6 +204,7 @@ mod controls;
 mod diagnostics;
 mod repositories;
 mod runtime;
+mod updates;
 
 #[cfg(test)]
 use {config::widenings, connections::clean_title, controls::retry_summary, diagnostics::redact};

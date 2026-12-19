@@ -13,6 +13,7 @@ import type {
   EventsPage,
   RuntimeState,
   StatusResult,
+  UpdateState,
 } from "./types.ts";
 
 export type RouteName =
@@ -47,6 +48,8 @@ export const useDispatcher = defineStore("dispatcher", {
     runtime: null as RuntimeState | null,
     status: null as StatusResult | null,
     config: null as ConfigRead | null,
+    /** What the native side knows about application updates; read with every refresh. */
+    update: null as UpdateState | null,
     events: [] as DispatchEvent[],
     cursor: null as string | null,
     /** The last refresh failed: what is shown may be out of date, and the header says so. */
@@ -94,6 +97,14 @@ export const useDispatcher = defineStore("dispatcher", {
       if (!this.configured) this.route = { name: "setup" };
       else if (this.boot.focusJob) this.route = { name: "job", jobId: this.boot.focusJob };
     },
+    /** Reads the update state. A failure keeps what was shown: updates never block the rest. */
+    async refreshUpdate() {
+      try {
+        this.update = await useBridge().updateState();
+      } catch {
+        // Nothing to do: the panel keeps its last state.
+      }
+    },
     async loadConfig() {
       this.config = await useBridge().read<ConfigRead>("configRead");
       return this.config;
@@ -104,6 +115,7 @@ export const useDispatcher = defineStore("dispatcher", {
       this.refreshing = true;
       const b = useBridge();
       try {
+        void this.refreshUpdate();
         this.runtime = await b.runtimeState();
         if (this.runtime.focusJob) this.route = { name: "job", jobId: this.runtime.focusJob };
         await this.loadConfig();

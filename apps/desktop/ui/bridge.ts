@@ -12,6 +12,7 @@ import type {
   RepositoryHandle,
   RuntimeState,
   StatusResult,
+  UpdateState,
 } from "./types.ts";
 
 export interface NativeError {
@@ -64,6 +65,16 @@ export interface Bridge {
   /** An event target's signing secret, typed into a native prompt and kept in the OS store. */
   webhookSecretSet(target: string): Promise<{ account: string }>;
   exportDiagnostics(): Promise<Json>;
+  /**
+   * Updates. No parameter anywhere: the window never names a feed, a file or a version. The native
+   * side verifies every package against the key built into the application before it installs it.
+   */
+  updateState(): Promise<UpdateState>;
+  updateCheck(): Promise<UpdateState>;
+  /** Starts the download of the offered update; progress arrives through `updateState`. */
+  updateDownload(): Promise<UpdateState>;
+  /** Asks in a native dialog, installs, and restarts. Refused while the dispatcher runs. */
+  updateInstall(): Promise<Json>;
 }
 
 export type SignInState = {
@@ -107,6 +118,10 @@ export function nativeBridge(invoke: Invoke): Bridge {
     issueTitle: (repository, number) => call("issue_title", { repository, number }),
     webhookSecretSet: (target) => call("webhook_secret_set", { target }),
     exportDiagnostics: () => call("export_diagnostics"),
+    updateState: () => call("update_state"),
+    updateCheck: () => call("update_check"),
+    updateDownload: () => call("update_download"),
+    updateInstall: () => call("update_install"),
   };
 }
 

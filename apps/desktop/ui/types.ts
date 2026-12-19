@@ -10,6 +10,38 @@ export interface Prefs {
   notifyFinished: boolean;
   closeBehavior: "ask" | "tray" | "drain-quit";
   extraPath: string[];
+  /** Ask the update feed shortly after the start and at a long interval. */
+  updateCheck: boolean;
+  /** Opt-in: download an offered update, and install it when the application quits. */
+  updateInstall: boolean;
+}
+
+/** What the native side knows about updates (src-tauri/src/update.rs). */
+export interface UpdateState {
+  status:
+    | "unavailable"
+    | "idle"
+    | "checking"
+    | "current"
+    | "available"
+    | "downloading"
+    | "downloaded"
+    | "installing"
+    | "installed"
+    | "failed";
+  current: string;
+  /** Why this build cannot update itself, and what to do instead. */
+  reason: string | null;
+  /** Notes are text from the feed: untrusted, shown as text. */
+  available: { version: string; notes: string | null; published: string | null } | null;
+  progress: { received: number; total: number | null } | null;
+  problem: { code: string; message: string } | null;
+  checkedAt: string | null;
+  /** What the last start found: an update that was applied, or one that was not. */
+  notice: string | null;
+  /** Why a downloaded update is not installed yet. */
+  waiting: string | null;
+  automatic: { check: boolean; install: boolean };
 }
 
 export interface Bootstrap {

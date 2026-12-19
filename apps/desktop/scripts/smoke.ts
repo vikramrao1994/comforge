@@ -5,6 +5,7 @@
  *
  * 1. `--self-check`: the bundled engine verifies and answers the pinned-version handshake.
  * 2. A copy with one changed, one added and one removed engine file each refuses to start it.
+ *    On macOS the bundle's code signature must verify strictly and its resources must be sealed.
  * 3. With `--launch` (needs a display): the application starts with an empty profile, its
  *    window loads and calls the native side (which is what starts the engine process), nothing
  *    listens on a network port, and closing it leaves no process behind. Startup time and idle
@@ -14,6 +15,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, cpSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { parseCodesign } from "./release.ts";
 
 const executable = process.argv[2];
 if (!executable) throw new Error("usage: bun scripts/smoke.ts <app executable> [--launch]");
@@ -52,6 +54,17 @@ const rootFlag = process.argv.indexOf("--root");
 const bundleRoot =
   rootFlag > 0 ? realpathSync(String(process.argv[rootFlag + 1])) : exe.includes(".app/") ? exe.slice(0, exe.indexOf(".app/") + 4) : path.dirname(exe);
 const relative = path.relative(bundleRoot, exe);
+// On macOS the bundle's signature must be intact and its resources sealed: a bundle without a
+// seal is what macOS on Apple silicon refuses as "damaged" (0.1.0 shipped that way). This checks
+// the seal, not who signed: a candidate is signed ad hoc, and nothing here is notarized.
+if (process.platform === "darwin" && bundleRoot.endsWith(".app")) {
+  const strict = spawnSync("codesign", ["--verify", "--deep", "--strict", "--verbose=2", bundleRoot], { encoding: "utf8" });
+  const described = spawnSync("codesign", ["-dv", "--verbose=2", bundleRoot], { encoding: "utf8" });
+  const signature = parseCodesign(`${described.stdout}${described.stderr}`);
+  results.signature = { verifies: strict.status === 0, kind: signature.kind, sealedFiles: signature.sealedFiles, infoPlistBound: signature.infoPlistBound };
+  if (strict.status !== 0) fail(`the bundle's signature does not verify: ${strict.stderr.trim().split("\n").at(-1)}`);
+  if (signature.sealedFiles === 0 || !signature.infoPlistBound) fail("the bundle is not sealed");
+}
 const engineDir = (root: string) => {
   const found = spawnSync("find", [root, "-name", "integrity.json", "-path", "*engine*"], { encoding: "utf8" }).stdout.trim().split("\n")[0];
   if (!found) fail("no bundled engine found beside the executable");

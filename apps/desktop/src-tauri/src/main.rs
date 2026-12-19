@@ -12,6 +12,7 @@ mod profile;
 mod secrets;
 mod supervisor;
 mod tools;
+mod update;
 
 use app::{App, EngineInfo, Prefs, Prompts};
 use engine::{base_env, verify_tree, EngineClient, Launcher};
@@ -26,6 +27,8 @@ use tauri::{AppHandle, Manager, State, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_updater::UpdaterExt;
+use update::{Offer, UpdateError, UpdateSource, Updates};
 
 struct NativePrompts(AppHandle);
 
@@ -53,6 +56,112 @@ impl Prompts for NativePrompts {
     }
     fn open_url(&self, url: &str) -> Result<()> {
         self.0.opener().open_url(url, None::<&str>).map_err(|e| AppError::new("link-failed", format!("the page could not be opened: {e}")))
+    }
+}
+
+/// The updater plugin behind `UpdateSource`: it asks the feed this build was configured with,
+/// verifies a package against the key this build was compiled with, and replaces the bundle. The
+/// offer and the verified bytes stay here; the window never holds either.
+struct PluginUpdates {
+    handle: AppHandle,
+    offer: std::sync::Mutex<Option<tauri_plugin_updater::Update>>,
+    package: std::sync::Mutex<Option<Vec<u8>>>,
+}
+
+/// One sentence per kind of failure, leading with what happened to the installed application.
+fn update_error(error: tauri_plugin_updater::Error) -> UpdateError {
+    use tauri_plugin_updater::Error as E;
+    match error {
+        E::Minisign(_) | E::Base64(_) | E::SignatureUtf8(_) | E::SignedVersionMismatch { .. } | E::MissingSignedVersion => UpdateError::new(
+            "update-signature",
+            "The download was refused: its signature did not verify against the key built into this application. Nothing was installed. Check again later; if it repeats, install the newer version from the release page.",
+        ),
+        E::Reqwest(_) | E::Network(_) | E::ReleaseNotFound => UpdateError::new(
+            "update-unreachable",
+            "The update feed or the download could not be reached or read. Nothing was changed; check again when you are online.",
+        ),
+        E::Serialization(_) | E::Semver(_) | E::UrlParse(_) | E::FormatDate => {
+            UpdateError::new("update-feed-invalid", "The update feed could not be read. Nothing was changed; check again later.")
+        }
+        E::TargetNotFound(_) | E::TargetsNotFound(_) | E::UnsupportedArch | E::UnsupportedOs => UpdateError::new(
+            "update-unsupported-target",
+            "The update feed has no build for this platform. Install the newer version from the release page.",
+        ),
+        E::PreviousAppNotRestored(path) => UpdateError::new(
+            "update-install-failed",
+            format!(
+                "The update could not be installed and the previous application could not be put back; it was left at {}. Install the application again from the release page.",
+                path.display()
+            ),
+        ),
+        other => UpdateError::new(
+            "update-failed",
+            format!("The update did not complete ({other}). The installed application was not changed; check again, or install the newer version from the release page."),
+        ),
+    }
+}
+
+impl UpdateSource for PluginUpdates {
+    fn check(&self) -> std::result::Result<Option<Offer>, UpdateError> {
+        let updater = self.handle.updater_builder().timeout(Duration::from_secs(30)).build().map_err(update_error)?;
+        let found = tauri::async_runtime::block_on(updater.check()).map_err(update_error)?;
+        let offer =
+            found.as_ref().map(|u| Offer { version: u.version.clone(), notes: u.body.clone(), published: u.date.map(|d| d.to_string()) });
+        let mut held = self.offer.lock().unwrap();
+        // A package downloaded for another version is not this offer's package.
+        if held.as_ref().map(|u| &u.version) != found.as_ref().map(|u| &u.version) {
+            *self.package.lock().unwrap() = None;
+        }
+        *held = found;
+        Ok(offer)
+    }
+    fn download(&self, progress: &dyn Fn(u64, Option<u64>)) -> std::result::Result<(), UpdateError> {
+        let Some(update) = self.offer.lock().unwrap().clone() else {
+            return Err(UpdateError::new("update-not-ready", "there is no offered update to download"));
+        };
+        let mut received = 0u64;
+        // `download` verifies the signature before it returns the bytes.
+        let bytes = tauri::async_runtime::block_on(update.download(
+            |chunk, total| {
+                received += chunk as u64;
+                progress(received, total);
+            },
+            || {},
+        ))
+        .map_err(update_error)?;
+        *self.package.lock().unwrap() = Some(bytes);
+        Ok(())
+    }
+    fn install(&self) -> std::result::Result<(), UpdateError> {
+        let update = self.offer.lock().unwrap().clone();
+        let package = self.package.lock().unwrap().take();
+        let (Some(update), Some(package)) = (update, package) else {
+            return Err(UpdateError::new("update-not-ready", "there is no downloaded update to install"));
+        };
+        // `install` verifies the bytes again before it replaces anything.
+        update.install(package).map_err(update_error)
+    }
+}
+
+/// Whether this build may update itself, and how it says so when it may not.
+fn updates(handle: &AppHandle, verification: &str, config_dir: &std::path::Path) -> Updates {
+    let current = env!("CARGO_PKG_VERSION");
+    let reason = if env!("COMFORGE_UPDATER") != "provisioned" {
+        Some("This build carries no update verification key, so it cannot verify an update. Install newer versions from the release page.")
+    } else if verification != "verified" {
+        Some("Only an installed, verified application updates itself.")
+    } else if !cfg!(target_os = "macos") {
+        Some("On this platform, install the newer package from the release page: the application does not replace a system package.")
+    } else {
+        None
+    };
+    match reason {
+        Some(reason) => Updates::unavailable(current, reason),
+        None => Updates::new(
+            current,
+            Box::new(PluginUpdates { handle: handle.clone(), offer: Default::default(), package: Default::default() }),
+            Some(config_dir.join("update.json")),
+        ),
     }
 }
 
@@ -114,6 +223,67 @@ fn self_check() -> i32 {
         "ok": ok,
     });
     println!("{report}");
+    if ok {
+        0
+    } else {
+        1
+    }
+}
+
+/// `--update-check` and `--update-install`: the same check, verification and installation as the
+/// window's, without a window, printed as one line of JSON. For a person recovering an
+/// installation, and for the update rehearsal with packaged builds. `--update-install` asks nobody:
+/// passing it is the request. It is refused while the dispatcher this profile started is running,
+/// and it does not restart anything: the next start is the new version.
+fn headless_update(install: bool, mut context: tauri::Context) -> i32 {
+    let current = env!("CARGO_PKG_VERSION");
+    let refuse = |code: &str, message: &str| -> i32 {
+        println!(
+            "{}",
+            serde_json::json!({ "ok": false, "current": current, "status": "unavailable", "problem": { "code": code, "message": message } })
+        );
+        1
+    };
+    if env!("COMFORGE_UPDATER") != "provisioned" {
+        return refuse("update-unavailable", "this build carries no update verification key; install newer versions from the release page");
+    }
+    // No window: this run only asks the feed, verifies and replaces the bundle.
+    context.config_mut().app.windows.clear();
+    let app = match tauri::Builder::default().plugin(tauri_plugin_updater::Builder::new().build()).build(context) {
+        Ok(app) => app,
+        Err(error) => return refuse("update-unavailable", &format!("the application could not start for an update: {error}")),
+    };
+    let handle = app.handle().clone();
+    let Ok(config_dir) = handle.path().app_config_dir() else {
+        return refuse("update-unavailable", "the application's own directory could not be found");
+    };
+    let info = locate_engine(&resource_candidates(), &[]);
+    let updates = updates(&handle, &info.verification, &config_dir);
+    updates.check(&app::now_iso());
+    let mut deferred = None;
+    if install && updates.status() == update::Status::Available {
+        // The profile lock is the dispatcher's: held, or naming a runtime that is still alive,
+        // means work may be running on this bundle.
+        match profile::ProfileLock::acquire(&config_dir.join("profile.lock")) {
+            Err(held) => deferred = Some(held),
+            Ok(_lock) => {
+                updates.download();
+                if updates.begin_install(false).is_ok() {
+                    let _ = updates.install();
+                }
+            }
+        }
+    }
+    let mut view = updates.view(false, (false, false));
+    if let Some(held) = &deferred {
+        view["problem"] = serde_json::json!({
+            "code": "update-deferred",
+            "message": format!("the dispatcher is running on this profile ({}); stop it first: an update is never installed while it is listening or a job is running", held.code),
+        });
+    }
+    let ok = view["problem"].is_null() && view["status"] != "unavailable";
+    view["ok"] = serde_json::json!(ok);
+    println!("{view}");
     if ok {
         0
     } else {
@@ -235,6 +405,26 @@ fn webhook_secret_set(app: Shared, target: String) -> Result<Value> {
 fn export_diagnostics(app: Shared) -> Result<Value> {
     app.export_diagnostics()
 }
+#[tauri::command(async)]
+fn update_state(app: Shared) -> Value {
+    app.update_state()
+}
+#[tauri::command(async)]
+fn update_check(app: Shared) -> Value {
+    app.update_check()
+}
+#[tauri::command(async)]
+fn update_download(app: Shared) -> Value {
+    let worker = app.inner().clone();
+    std::thread::spawn(move || worker.update_download());
+    app.update_state()
+}
+#[tauri::command(async)]
+fn update_install(app: Shared, handle: AppHandle) -> Result<Value> {
+    app.update_install()?;
+    // The bundle on disk is the new version; this process is the old one. Nothing else runs first.
+    handle.restart()
+}
 
 fn show(handle: &AppHandle) {
     if let Some(window) = handle.get_webview_window("main") {
@@ -258,6 +448,7 @@ fn quit(handle: &AppHandle) {
             app.supervisor.wait_stopped(Duration::from_secs(6 * 3600));
         }
         app.engine.shutdown();
+        app.update_on_quit();
         handle.exit(0);
     });
 }
@@ -266,11 +457,23 @@ fn main() {
     if std::env::args().any(|a| a == "--self-check") {
         std::process::exit(self_check());
     }
-    tauri::Builder::default()
+    let context = tauri::generate_context!();
+    for (flag, install) in [("--update-check", false), ("--update-install", true)] {
+        if std::env::args().any(|a| a == flag) {
+            std::process::exit(headless_update(install, context));
+        }
+    }
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|handle, _args, _cwd| show(handle)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_opener::init());
+    // The updater exists only in a build that carries the owner's verification key. Its own
+    // window commands stay unreachable either way: the capability file grants none of them.
+    if env!("COMFORGE_UPDATER") == "provisioned" {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
         .setup(|tauri_app| {
             let handle = tauri_app.handle().clone();
             let config_dir = handle.path().app_config_dir()?;
@@ -279,6 +482,7 @@ fn main() {
             let mut resources: Vec<PathBuf> = handle.path().resource_dir().into_iter().collect();
             resources.extend(resource_candidates());
             let info = locate_engine(&resources, &prefs.extra_path);
+            let updates = updates(&handle, &info.verification, &config_dir);
             let state = Arc::new(App {
                 engine: EngineClient::new(info.launcher.clone()),
                 info,
@@ -292,8 +496,21 @@ fn main() {
                 focus_job: Default::default(),
                 signing: env!("COMFORGE_DESKTOP_SIGNING").to_owned(),
                 sign_in: Default::default(),
+                updates,
             });
-            tauri_app.manage(state);
+            tauri_app.manage(state.clone());
+            // Automatic checks: once shortly after the start, then at a long interval, and only
+            // while the person leaves them on. With the opt-in, an offered update is downloaded
+            // too; it is installed only when the application quits (`update_on_quit`).
+            std::thread::spawn(move || loop {
+                std::thread::sleep(Duration::from_secs(15));
+                if state.update_due() {
+                    state.update_check();
+                    if state.prefs().update_install {
+                        state.update_download();
+                    }
+                }
+            });
 
             let open = MenuItem::with_id(&handle, "open", "Open Comforge Dispatcher", true, None::<&str>)?;
             let stop = MenuItem::with_id(&handle, "quit", "Stop after active jobs and quit", true, None::<&str>)?;
@@ -318,6 +535,7 @@ fn main() {
             if !app.supervisor.is_active() {
                 // Nothing is running: closing the window ends the application.
                 app.engine.shutdown();
+                app.update_on_quit();
                 return;
             }
             api.prevent_close();
@@ -367,7 +585,11 @@ fn main() {
             github_sign_in_state,
             webhook_secret_set,
             export_diagnostics,
+            update_state,
+            update_check,
+            update_download,
+            update_install,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("the application could not start");
 }

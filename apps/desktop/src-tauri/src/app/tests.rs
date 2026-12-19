@@ -92,6 +92,7 @@ fn rig() -> Rig {
         focus_job: Default::default(),
         signing: "unsigned".into(),
         sign_in: Default::default(),
+        updates: crate::update::Updates::unavailable(env!("CARGO_PKG_VERSION"), "a test build does not update"),
     };
     std::fs::create_dir_all(root.join("app")).unwrap();
     std::fs::set_permissions(root.join("app"), std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -612,4 +613,101 @@ fn an_issue_title_is_one_bounded_line_and_only_for_a_real_issue() {
     let r = rig();
     assert_eq!(r.app.issue_title("not a repo", 3).unwrap_err().code, "link-invalid");
     assert_eq!(r.app.issue_title("example/widgets", 0).unwrap_err().code, "link-invalid");
+}
+
+/// An update source that offers one newer version and counts what it is asked to do.
+#[derive(Default)]
+struct OneUpdate {
+    installs: Arc<AtomicUsize>,
+}
+impl crate::update::UpdateSource for OneUpdate {
+    fn check(&self) -> std::result::Result<Option<crate::update::Offer>, crate::update::UpdateError> {
+        Ok(Some(crate::update::Offer { version: "999.0.0".into(), notes: Some("Notes from the feed.".into()), published: None }))
+    }
+    fn download(&self, _progress: &dyn Fn(u64, Option<u64>)) -> std::result::Result<(), crate::update::UpdateError> {
+        Ok(())
+    }
+    fn install(&self) -> std::result::Result<(), crate::update::UpdateError> {
+        self.installs.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+}
+
+#[test]
+fn an_update_is_installed_only_after_the_person_confirms_and_then_nothing_uses_the_engine() {
+    let mut r = rig();
+    let installs = Arc::new(AtomicUsize::new(0));
+    r.app.updates = crate::update::Updates::new(env!("CARGO_PKG_VERSION"), Box::new(OneUpdate { installs: installs.clone() }), None);
+    // Nothing downloaded yet: nothing to install, and nobody is asked.
+    assert_eq!(r.app.update_install().unwrap_err().code, "update-not-ready");
+    assert_eq!(r.app.update_check()["status"], "available");
+    r.app.update_download();
+    let state = r.app.update_state();
+    assert_eq!(state["status"], "downloaded");
+    assert_eq!(state["automatic"], json!({ "check": true, "install": false }));
+    // Declined: the package is kept and nothing is replaced.
+    r.script.answer.store(false, Ordering::SeqCst);
+    assert_eq!(r.app.update_install().unwrap_err().code, "cancelled");
+    assert_eq!(installs.load(Ordering::SeqCst), 0);
+    assert_eq!(r.app.update_state()["status"], "downloaded");
+    let asked = r.script.asked.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(asked.0, "Install the update");
+    assert!(asked.1.contains("999.0.0") && asked.1.contains("signature verified") && asked.1.contains("not changed"), "{}", asked.1);
+    // The engine still answers while the update only waits.
+    assert!(r.app.engine_read("status", json!({})).is_ok());
+    // Quitting without the opt-in installs nothing.
+    r.app.update_on_quit();
+    assert_eq!(installs.load(Ordering::SeqCst), 0);
+    // Confirmed: installed once; from then on this process starts no engine from the bundle.
+    r.script.answer.store(true, Ordering::SeqCst);
+    assert_eq!(r.app.update_install().unwrap()["installed"], "999.0.0");
+    assert_eq!(installs.load(Ordering::SeqCst), 1);
+    assert_eq!(r.app.engine_read("status", json!({})).unwrap_err().code, "update-installed");
+    assert_eq!(r.app.runtime_start().unwrap_err().code, "update-installed");
+    assert_eq!(r.app.update_install().unwrap_err().code, "update-not-ready");
+    assert_eq!(installs.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn an_update_is_never_installed_while_the_dispatcher_runs_and_the_opt_in_installs_on_quit_once_it_stopped() {
+    let mut r = rig();
+    let installs = Arc::new(AtomicUsize::new(0));
+    r.app.updates = crate::update::Updates::new(env!("CARGO_PKG_VERSION"), Box::new(OneUpdate { installs: installs.clone() }), None);
+    r.app.prefs_save(Prefs { update_install: true, ..Prefs::default() }).unwrap();
+    r.app.update_check();
+    r.app.update_download();
+    let config = r.app.engine_read("configRead", json!({})).unwrap();
+    let lock = ProfileLock::acquire(&r.app.profile_lock).unwrap();
+    r.app.supervisor.start(&r.app.info.launcher, lock, true, &[], config["stateDirectory"].as_str().unwrap(), &now_iso()).unwrap();
+    assert!(r.app.supervisor.is_active());
+    r.script.answer.store(true, Ordering::SeqCst);
+    let asked_before = r.script.asked.lock().unwrap().len();
+    // Listening: refused before anyone is asked, on quit as well, and the package is kept.
+    assert_eq!(r.app.update_install().unwrap_err().code, "update-deferred");
+    r.app.update_on_quit();
+    assert_eq!(r.script.asked.lock().unwrap().len(), asked_before);
+    assert_eq!(installs.load(Ordering::SeqCst), 0);
+    let waiting = r.app.update_state();
+    assert_eq!(waiting["status"], "downloaded");
+    assert!(waiting["waiting"].as_str().unwrap().contains("dispatcher is listening"));
+    // Stopped: the opt-in installs on the way out, without a dialog.
+    r.app.supervisor.drain().unwrap();
+    assert!(r.app.supervisor.wait_stopped(Duration::from_secs(20)));
+    r.app.update_on_quit();
+    assert_eq!(installs.load(Ordering::SeqCst), 1);
+    assert_eq!(r.script.asked.lock().unwrap().len(), asked_before);
+    assert_eq!(r.app.update_state()["status"], "installed");
+}
+
+#[test]
+fn update_preferences_default_to_checking_and_asking_and_old_files_still_read() {
+    let r = rig();
+    assert_eq!((r.app.prefs().update_check, r.app.prefs().update_install), (true, false));
+    // A preferences file written before updates existed.
+    std::fs::write(&r.app.prefs_file, r#"{"notifyApproval":true,"closeBehavior":"tray","extraPath":[]}"#).unwrap();
+    let prefs = r.app.prefs();
+    assert!(prefs.notify_approval && prefs.update_check && !prefs.update_install);
+    assert_eq!(r.app.update_state()["automatic"], json!({ "check": true, "install": false }));
+    r.app.prefs_save(Prefs { update_check: false, ..Prefs::default() }).unwrap();
+    assert!(!r.app.update_due());
 }
