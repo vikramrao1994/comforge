@@ -20,7 +20,7 @@ const MAIN_CSS =
 const text = (p: string) => sources.find((s) => s.path === p)?.text ?? "";
 
 /** Each refreshes data (the queue, a sign-in, an update's progress) and clears its interval. */
-const TIMER_OWNERS = ["ui/store.ts", "ui/views/SetupView.vue", "ui/views/settings/AppUpdates.vue"];
+const TIMER_OWNERS = ["ui/store.ts", "ui/feedback.ts", "ui/views/SetupView.vue", "ui/views/settings/AppUpdates.vue"];
 /** The current lifecycle stage is the one live path: the signal, with weight and the word "now". */
 const SIGNAL_OWNERS = ["ui/styles.css"];
 

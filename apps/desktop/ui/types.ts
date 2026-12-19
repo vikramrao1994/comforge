@@ -8,6 +8,16 @@ export interface Prefs {
   notifyQuestion: boolean;
   notifyBlocked: boolean;
   notifyFinished: boolean;
+  /** A draft pull request is ready for review. */
+  notifyDelivered: boolean;
+  /** An application update is offered. */
+  notifyUpdate: boolean;
+  /** The dispatcher this application started stopped by itself. */
+  notifyRuntime: boolean;
+  /** Name the repository and issue in a notification (off: "A job needs your approval"). */
+  notifyDetail: boolean;
+  /** Also notify while the window is focused. */
+  notifyWhenFocused: boolean;
   closeBehavior: "ask" | "tray" | "drain-quit";
   extraPath: string[];
   /** Ask the update feed shortly after the start and at a long interval. */
@@ -256,5 +266,145 @@ export interface Webhook {
     recipientPublicKeyPem: string;
     signingKeyFile?: string;
   };
+  [key: string]: unknown;
+}
+
+// ── Knowledge, specifications and artifacts: the pinned CLI's own results ─────────────────────
+
+/** The knowledge index's freshness: only current, refreshed and snapshot results are evidence. */
+export interface KnowledgeFreshness {
+  status: "current" | "refreshed" | "stale" | "snapshot" | "behind" | "unknown" | string;
+  checkedAt: string;
+  head: string | null;
+  branch: string | null;
+  indexedHead: string | null;
+  indexedAt: string | null;
+  error?: string;
+}
+
+export interface KnowledgeDocument {
+  path: string;
+  title: string;
+  ticketId: string | null;
+  docType: string;
+  domain: string;
+  isArchive: boolean;
+  gitState: string;
+  contentOid: string;
+  lastCommit: { oid: string; date: string } | null;
+  bytes: number;
+  redactions: number;
+}
+
+export interface KnowledgeHitSection {
+  sectionId: string;
+  heading: string;
+  headingPath: string;
+  lines: { start: number; end: number };
+  /** Repository text: untrusted, shown as text only. */
+  snippet: string;
+}
+
+export interface KnowledgeHit {
+  rank: number;
+  matchedBy: string[];
+  document: KnowledgeDocument;
+  sections: KnowledgeHitSection[];
+}
+
+export interface KnowledgeSearch {
+  kind: "search";
+  freshness: KnowledgeFreshness;
+  results: KnowledgeHit[];
+  truncated: boolean;
+  note: string;
+}
+
+export interface KnowledgeGet {
+  kind: "get";
+  status: "ok" | "ambiguous" | "not_found";
+  freshness: KnowledgeFreshness;
+  document?: KnowledgeDocument;
+  mode?: "outline" | "sections" | "full";
+  outline?: {
+    sectionId: string;
+    heading: string;
+    headingPath: string;
+    depth: number;
+    lines: { start: number; end: number };
+    bytes: number;
+  }[];
+  sections?: {
+    sectionId: string;
+    heading: string;
+    headingPath: string;
+    lines: { start: number; end: number };
+    content: string;
+    truncated: boolean;
+  }[];
+  note: string;
+}
+
+export interface KnowledgeStatus {
+  kind: "status";
+  freshness: KnowledgeFreshness;
+  index?: { documents: number; sections: number } & Record<string, unknown>;
+}
+
+/** `spec publish` without --execute: the digest and whether it creates, replaces or replays. */
+export interface SpecPlan {
+  ticket: string;
+  digest: string;
+  executed: boolean;
+  action: "create" | "update" | "replayed";
+  issueNumber: number | null;
+  url?: string;
+  /** Present in owner-grants mode: the grant the owner signs for this exact publication. */
+  grantTemplate?: Record<string, unknown>;
+}
+
+/** A file the person picked in the native picker: a handle, never a path. */
+export interface PickedFile {
+  handle: string;
+  name: string;
+  bytes: number;
+}
+
+export interface ArtifactPlanFile {
+  id: string;
+  filename: string;
+  mime: string;
+  sha256: string;
+  bytes?: number;
+  provider: string;
+}
+
+export interface ArtifactManifestView {
+  manifest: {
+    id: string;
+    filename: string;
+    mime: string;
+    bytes: number;
+    sha256: string;
+    purpose: string;
+    createdAt: string;
+    publisher: string;
+  };
+  trusted: boolean;
+  untrustedReason?: string | null;
+  revoked: boolean;
+  expired: boolean;
+  superseded: boolean;
+}
+
+export interface AdvisoryReviewView {
+  commentId?: number;
+  verdict?: string;
+  head?: string;
+  author?: string;
+  state?: string;
+  actionable?: boolean;
+  stale?: boolean;
+  integrity?: string;
   [key: string]: unknown;
 }

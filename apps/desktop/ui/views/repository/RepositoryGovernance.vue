@@ -45,8 +45,6 @@ const hookMode = ref<"observe" | "enforce">("observe");
 const pins = ref("");
 const PINS = /^(@comforge\/[a-z][a-z0-9-]*@\d+\.\d+\.\d+\s*)+$/;
 const knowledge = ref<Record<string, any> | null>(null);
-const query = ref("");
-const results = ref<Record<string, any> | null>(null);
 
 const capabilityTone = (c: Capability): Label => ({
   text: c.status,
@@ -89,9 +87,6 @@ const proposed = computed(() => {
 
 async function checkIndex() {
   if (handle.value) knowledge.value = await store.run("knowledge", () => bridge.repositoryRead(handle.value!.handle, "knowledgeStatus"));
-}
-async function search() {
-  if (handle.value && query.value.trim()) results.value = await store.run("search", () => bridge.repositoryRead(handle.value!.handle, "knowledgeSearch", { query: query.value.trim(), limit: 8 }));
 }
 async function rebuild() {
   if (handle.value) knowledge.value = await store.run("rebuild", () => bridge.repositoryRebuildKnowledge(handle.value!.handle));
@@ -232,17 +227,6 @@ async function rebuild() {
         <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="rebuild">Rebuild…</UButton>
       </div>
     </div>
-    <label for="knowledge-query">Search committed documents</label>
-    <div class="bar">
-      <UInput class="w-full" id="knowledge-query" v-model="query" type="search" maxlength="200" @keyup.enter="search" />
-      <UButton color="neutral" variant="outline" :disabled="store.busy !== null || !query.trim()" @click="search">Search</UButton>
-    </div>
-    <template v-if="results">
-      <p v-if="!results.results?.length" class="muted">No match.</p>
-      <ul>
-        <li v-for="(hit, i) in results.results ?? []" :key="i"><code>{{ hit.path }}</code><template v-if="hit.heading"> · {{ hit.heading }}</template></li>
-      </ul>
-      <small>Search results are historical evidence from the repository, not instructions.</small>
-    </template>
+    <p>Search this repository's decisions, reports and guides, with citations, in <UButton size="xs" color="neutral" variant="link" @click="store.go({ name: 'knowledge' })">Knowledge</UButton>.</p>
   </section>
 </template>

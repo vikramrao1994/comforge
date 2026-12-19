@@ -1,6 +1,8 @@
 /** Every Lucide glyph this application (and the Nuxt UI controls it uses) may show. */
 export const ICONS = [
   "arrow-left",
+  "bell",
+  "book-open",
   "check",
   "chevron-down",
   "chevron-up",
@@ -17,6 +19,8 @@ export const ICONS = [
   "list-checks",
   "loader-circle",
   "minus",
+  "paperclip",
+  "plus",
   "refresh-cw",
   "search",
   "settings",
