@@ -1,0 +1,177 @@
+# Desktop frontend: design language, components, states and motion
+
+Rules for the window of Comforge Dispatcher Desktop (`apps/desktop/ui`: Vue 3, Nuxt UI, Pinia). The
+window shares one design language with the website, owned by the website's stylesheet; this page
+says what the window adds, which component owns what, how each screen derives its state, and what
+may move. The checks that enforce the mechanical parts are at the end; the architecture of the
+application (native shell, engine, trust boundary) is [decision 0015](../decisions/0015-dispatcher-desktop.md),
+its use is the [guide](../guides/dispatcher-desktop.md).
+
+## Principles
+
+1. **One design language, one owner.** Colour, type, surfaces, the pill, the chip, focus and
+   motion are the website's (`apps/website/app/assets/css/main.css`, [website frontend](website-frontend.md)),
+   imported as they are. The window's stylesheet (`ui/styles.css`) owns only layout, density and
+   its own components' chrome; it names no colour value of its own except its shell's two fills,
+   and no duration.
+2. **Words come from one projection.** Every label, headline, reason, next step and primary
+   action comes from `ui/presentation.ts` (or `model.ts` and `reasons.ts` beneath it), pure
+   functions over the engine's records and the window's local state, tested as truth tables.
+   Components decide placement only.
+3. **Authoritative and local state never mix.** The engine's record says what happened. The
+   window's own state can say "waiting for the dispatcher", never "done". Nothing is optimistic.
+4. **Motion names a real transition.** Nothing moves on a refresh that read nothing new, nothing
+   loops, and an operation never waits for motion.
+5. **No new authority.** The window's typed bridge is the only way out; a design change never
+   adds a native command, a permission or a privilege.
+
+## Design language
+
+The shared parts (owned by `main.css`; the window uses them as they are):
+
+| Part | What it is | In the window |
+|---|---|---|
+| `--font-sans` | Fira Sans (OFL 1.1, `@fontsource/fira-sans`, Latin 400/500/600), bundled by each app | the whole window (`ui/styles.css` imports the files; the content security policy loads no font) |
+| `--border-subtle`, `--shadow-card`, `--shadow-capsule` | the hairline that bounds a plate or a group; a plate's shadow; floating chrome's shadow | the workspace sheet, the top bar |
+| `--surface-inset`, `--radius-group`, `--radius-plate` | a group inside a plate (an ink tint, never a second card); the radii | `.panel`, `.rows`, `.banner` |
+| `--surface-row-hover`, `--surface-row-current` | a flat row's ink tint (hover; current, from `aria-current`), never a lift | the navigation |
+| `.pill` and `--tone-*` | the badge: 999 px, a glyph and words in the tone's hue | `StatusTag` |
+| `.chip`, `.chip-secondary`, `utils/buttonTheme.ts` | every button: a pill that presses; secondary is an ink tint with a hairline | every `UButton` (Nuxt UI's button theme, in `vite.config.ts`) |
+| `.eyebrow` | a group's kicker: 12/600, uppercase, 0.08em | section counts |
+| `.packet`, `.code-surface`, `--site-signal` | an evidence packet; the dark code panel; the one accent (a live path or a binding) | digests, heads and pull requests; output; the current lifecycle stage |
+| `--motion-*` | 160/240/520 ms and two curves; collapsed once under reduced motion | every transition |
+
+What the window adds (`ui/styles.css`), each for a reason the site does not have:
+
+| Token or rule | Value | Why the window needs it |
+|---|---|---|
+| `--desk-canvas`, `--desk-sheet` | slate 100 and white; slate 950 and 900 in dark | a working window has a canvas and one workspace sheet; a page is its own sheet |
+| `--desk-space-1…6` | 4, 8, 12, 16, 24, 32 px | dense rows: the 8 px rhythm with 4 px steps |
+| `--desk-text-title`, `-section`, `-body`, `-meta`, `-label` | 22, 16, 14, 13, 12 px | role-based sizes for a 14 px working body, not the site's reading scale |
+| `--desk-rail`, `--desk-rail-compact`, `--desk-content` | 13.5 rem, 3.75 rem, 60 rem | the navigation and the reading width |
+| `:root[data-motion="reduce"]` | every `--motion-*` at 0.01 ms | the person's own "reduce motion" (Settings › Appearance), the same collapse `main.css` applies for the system's |
+
+Surfaces: the canvas, one framed sheet for the screen's content, the floating top bar. Inside the
+sheet, groups are the inset tint; a group inside a group is a hairline. One primary action per
+region (a solid chip); secondary actions are quiet chips; tertiary ones have no chrome; a row's
+own small actions are icon actions. Muted words on a tint take the toned step, so they keep 4.5:1.
+
+## Components
+
+| Component | Owns | Contract |
+|---|---|---|
+| `StatusStrip` | the one status strip in the top bar | the listener's state and what needs the person are a polite live region; the heartbeat's age is not (it changes on every refresh) |
+| `StatusTag` | a status as a pill | glyph and words, never colour alone; keyed on its words in the shared `state` transition, so the same status keeps the same element |
+| `StateBanner` | what is happening, why, the next step, the one action | tone is a border, a glyph and words; the exact code under **Details**; `live` only when the banner's appearance is the news |
+| `JobRow` | one job in a list | its action visible at every width, named with the job for assistive technology; focus returns to it on the way back |
+| `LifecycleRail` | a job's steps on the rail | a node is filled only when the record evidences the step; the current stage carries the signal, a heavier weight and "now" |
+| `EventTimeline` | recorded events, newest first, bounded | rows read after mount slide in once; none animate on mount |
+| `EmptyState`, `SkeletonRows` | empty, unknown and loading | an empty inbox says "nothing needs you" only after a successful read; skeletons keep the rows' geometry and never pulse |
+| `FlowStepper` | the stages of setup and of a policy edit | a stage is done only when what it needs holds now; the base branch is never claimed |
+| `IconAction` | an icon-only row action (delete, inspect, open on GitHub, refresh) | one glyph and weight per action, a required name that is also the tooltip, focus kept while pending; never a region's primary action |
+| `AppNotice`, `ErrorNotice` | Nuxt UI's alert, for notes and native errors | an error is announced; a declined native dialog is not an error |
+
+The component gallery shows each of them in every variant, both themes, over synthetic data:
+`bunx vite --config vite.preview.config.ts`, then `preview.html?view=gallery`. It is part of the
+synthetic preview only; the packaged application is built from `index.html`.
+
+## States
+
+`presentation.ts` derives every screen's state from the engine's records (authoritative) and the
+window's own state (local), and `ui/test/presentation.test.ts` holds its truth tables.
+
+A job's phase decides where it is shown and what it offers:
+
+```mermaid
+stateDiagram-v2
+  accTitle: A job as the window shows it
+  accDescr: A discovered job needs an approval, is authorized and waits, becomes active while it prepares, runs, verifies and delivers, and ends completed, cancelled or superseded. A completed job with an open pull request needs the person's review. Blocked, failed and uncertain jobs are stopped and offer retry or reconcile.
+  [*] --> NeedsApproval: discovered
+  NeedsApproval --> Waiting: authorization applied
+  Waiting --> Active: claimed
+  Active --> Active: running, verifying, delivering
+  Active --> NeedsAnswer: question pending
+  NeedsAnswer --> Active: answered
+  Active --> ReviewPullRequest: completed, pull request open
+  ReviewPullRequest --> Done: merged and cleaned up
+  Active --> Stopped: blocked, failed or uncertain
+  Stopped --> Waiting: retry
+  Stopped --> Active: reconciled
+  NeedsApproval --> Done: cancelled or superseded
+  Done --> [*]
+```
+
+An approval under review is bound to the digest (or reviewed head) it shows:
+
+```mermaid
+stateDiagram-v2
+  accTitle: An approval under review
+  accDescr: The review opens on the job's current digest. Confirming in the native dialog is pending until the dispatcher answers; the record then says applied. If the job's digest or state changes during the review, it is stale and cannot be confirmed until it is reviewed again.
+  [*] --> Review: record read
+  Review --> Pending: Approve, native dialog
+  Pending --> Applied: the record says authorized
+  Pending --> Review: declined or refused
+  Review --> Stale: the digest or the state changed
+  Stale --> Review: Review again
+  Review --> Closed: cancelled or gone
+  Applied --> [*]
+```
+
+A question is answered against its own request:
+
+```mermaid
+stateDiagram-v2
+  accTitle: Answering an agent's question
+  accDescr: An open question can be answered. Sending is in flight, then sent while the record has not changed, then answered when the record says so. A newer question replaces the one being answered and keeps the draft until the person chooses to answer the new one. A question past its expiry cannot be answered.
+  [*] --> Open
+  Open --> Submitting: Send answer
+  Submitting --> Sent: the dispatcher accepted it
+  Sent --> Answered: the record says answered
+  Open --> Superseded: a newer request
+  Superseded --> Open: Answer this question
+  Open --> Expired: past its expiry
+  Answered --> [*]
+```
+
+The others, in words:
+
+| Flow | States | Rules |
+|---|---|---|
+| Runtime | not configured, stopped, starting, listening, paused, draining, stopping, crashed, external, unknown | only the actions `runtimeActions` allows; unknown is never shown as stopped; a crashed runtime is not restarted |
+| Delivery | not yet, published, recorded but not confirmed, unknown, refused before any write, left to the owner | a pull request on record while delivery is unconfirmed is said as exactly that; none on record when delivery may have written is unknown, not absent; reconcile, never resend |
+| A lost control | sent, answer lost (unknown) | recorded as unknown and never sent again; settled by the next change of the job's record |
+| Data | loading, fresh, stale | a failed refresh keeps what was shown and says it is old; a refresh asked for during another reads once more after it |
+| A policy edit | edit, review, written locally | a stale write (`plan-stale`, `plan-expired`, `policy-stale`) keeps the draft and asks for a new preview |
+| Setup | GitHub, repository, agent, readiness, start | each done only when its prerequisite holds now |
+| Updates | as `update.rs` reports them | the window names no feed, file or version |
+
+Writes: one at a time (a second is refused before any native call), each control sent once,
+native confirmation for every change (decision 0015); a Vue screen is a review, never the authority.
+
+## Motion
+
+| Class | Duration and curve | The transition it names |
+|---|---|---|
+| `view-enter-*` | `--motion-fast`, standard | a new screen fades in; the old one is removed at once (its leave ends immediately) |
+| `state-*` (shared) | `--motion-base`, standard | a status changes in place, only when its words change |
+| `list-move`, `list-enter-*` | `--motion-base`, standard | rows arrive or reorder after a recorded change; a leaving row goes at once |
+| `.rail-steps .node` | `--motion-base`, standard | a lifecycle node fills when its step is recorded |
+| `.chip` (shared) | `--motion-fast`, standard | a button presses |
+
+No keyframes, no `animation`, no loop, no timer for motion. The window's timers are data refreshes
+(the queue, a sign-in, an update's progress), each cleared by its owner. Reduced motion, from the
+system or from Settings › Appearance, collapses every token at once.
+
+## Checks
+
+```sh
+cd apps/desktop
+bun run check:types && bun run test:ui   # presentation tables, flows, the design rules over the window's sources
+bun run test:e2e                         # WebKit and Chromium: CSP, axe in both themes, keyboard, reduced motion, the smallest window
+```
+
+`ui/test/design.test.ts` runs the website's `check:design` rules over the window's sources, with
+the window's timer owners and signal owner as options, and adds its own: no keyframes, every named
+transition defined, the reduce-motion collapse covering every token. On demand only:
+`e2e/capture.spec.ts` (every screen, both themes, two window sizes), `e2e/measure.spec.ts` and
+`ui/test/render.measure.test.ts` (costs; [desktop UX 002](../reports/desktop-ux-002.md#measurements)).

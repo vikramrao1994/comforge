@@ -326,6 +326,7 @@
     { "source": "docs/contributing/visual-identity.md", "group": "project", "sub": "contributing", "type": "project" },
     { "source": "docs/contributing/website.md", "group": "project", "sub": "contributing", "type": "project" },
     { "source": "docs/contributing/website-frontend.md", "group": "project", "sub": "contributing", "type": "project" },
+    { "source": "docs/contributing/desktop-frontend.md", "group": "project", "sub": "contributing", "type": "project" },
 
     { "source": "docs/decisions/0001-deterministic-governance.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0002-published-harness.md", "group": "project", "sub": "decisions", "type": "explanation" },
@@ -373,6 +374,7 @@
     { "source": "docs/reports/dispatch-secrets-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/desktop-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/website-desktop-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/desktop-ux-002.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/dispatch-findings-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/lifecycle-base-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-001.md", "group": "project", "sub": "reports", "type": "evidence" },
