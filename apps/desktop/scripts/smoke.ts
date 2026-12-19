@@ -11,7 +11,7 @@
  *    memory and CPU are measured and printed; they are measurements of this run, not claims.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -90,17 +90,28 @@ if (launch) {
       .split(/\s+/);
     return { rssMiB: Math.round((Number(out[0]) / 1024) * 10) / 10, cpuPercent: Number(out[1]) };
   };
+  // The display session passes through as it is (xvfb-run authenticates X with XAUTHORITY; without
+  // it GTK cannot open the display and the application aborts); everything else is a clean profile.
+  const session = Object.fromEntries(
+    ["DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"]
+      .filter((k) => process.env[k])
+      .map((k) => [k, process.env[k] as string]),
+  );
+  const output = path.join(home, "application.log");
+  const log = openSync(output, "w");
   const started = Date.now();
   const app = spawn(exe, [], {
     env: {
+      ...session,
       HOME: home,
       PATH: "/usr/bin:/bin",
       XDG_CONFIG_HOME: path.join(home, "config"),
       XDG_STATE_HOME: path.join(home, "state"),
-      DISPLAY: process.env.DISPLAY ?? "",
     },
-    stdio: "ignore",
+    stdio: ["ignore", log, log],
   });
+  // The application's own output, shown only when the launch fails.
+  const tail = () => readFileSync(output, "utf8").split("\n").slice(-25).join("\n");
   const pid = app.pid as number;
   let engineStartedMs: number | null = null;
   let runtime: string | undefined;
@@ -114,8 +125,10 @@ if (launch) {
     }
   }
   if (engineStartedMs === null) {
+    const exited = app.exitCode !== null || app.signalCode !== null;
     app.kill("SIGKILL");
-    fail("the window did not load and call the native side within 30 s (no engine process)");
+    results.applicationOutput = tail();
+    fail(`the window did not load and call the native side within 30 s (no engine process${exited ? "; the application exited" : ""})`);
   }
   await Bun.sleep(6000);
   const enginePid = Number((runtime as string).split(" ")[0]);
