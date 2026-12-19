@@ -11,6 +11,7 @@ mod plans;
 mod profile;
 mod secrets;
 mod supervisor;
+mod tools;
 
 use app::{App, EngineInfo, Prefs, Prompts};
 use engine::{base_env, verify_tree, EngineClient, Launcher};

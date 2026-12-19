@@ -1,0 +1,90 @@
+//! Starting, pausing and stopping the one runtime this application supervises.
+use super::*;
+
+impl App {
+    pub fn runtime_state(&self) -> Value {
+        let config = self.read("configRead", json!({})).ok();
+        let configured = config.as_ref().is_some_and(|c| c["config"].is_object());
+        let status = if configured { self.read("status", json!({})).ok() } else { None };
+        let mut view = project(&self.supervisor.view(), status.as_ref(), configured);
+        view["focusJob"] = json!(self.focus_job.lock().unwrap().take());
+        view
+    }
+
+    pub fn runtime_start(&self) -> Result<Value> {
+        self.ready()?;
+        if self.supervisor.is_active() {
+            return Err(AppError::new("runtime-already-running", "the runtime is already running"));
+        }
+        let config = self.read("configRead", json!({}))?;
+        if !config["config"].is_object() {
+            return Err(AppError::new("not-configured", "finish the setup first: there is no valid dispatch configuration yet")
+                .with(json!({ "problem": config["problem"] })));
+        }
+        let status = self.read("status", json!({}))?;
+        if status["heartbeat"]["stale"] == false {
+            return Err(AppError::new(
+                "runtime-external",
+                "a dispatcher started outside this application is already running on this state (for example `comforge dispatch watch`); stop it there first",
+            ));
+        }
+        // The readiness check is the engine's own doctor, online: a failed check blocks the start.
+        // An engine refusal of the check itself (a checkout that is not a Git repository, say) is a
+        // failed check with the engine's own words, not a different kind of error.
+        let doctor = match self.engine.call("doctor", json!({}), NETWORK_TIMEOUT) {
+            Ok(r) => r.result,
+            Err(e) if e.detail["exit"].is_number() => {
+                let check = json!({ "id": "doctor", "status": "fail", "detail": e.message, "code": e.code });
+                return Err(AppError::new("doctor-failed", "the readiness check could not run; fix the cause, then start")
+                    .with(json!({ "checks": [check] })));
+            }
+            Err(e) => return Err(e),
+        };
+        let checks = doctor["checks"].as_array().cloned().unwrap_or_default();
+        let failed: Vec<&Value> = checks.iter().filter(|c| c["status"] == "fail").collect();
+        if !failed.is_empty() {
+            return Err(AppError::new("doctor-failed", "the readiness check found problems; fix them, then start")
+                .with(json!({ "checks": failed })));
+        }
+        let isolation = checks.iter().find(|c| c["id"] == "isolation");
+        let unattended = isolation.is_some_and(|c| c["status"] == "pass");
+        if !unattended {
+            let detail = isolation.and_then(|c| c["detail"].as_str()).unwrap_or("no isolated deployment is declared");
+            let message = format!(
+                "Start an attended run?\n\nJobs you authorize will start a coding agent on this computer, as you. It can read what your account can read; this is not a sandbox. Stay at this computer while it runs.\n\nUnattended use needs a declared, isolated deployment ({detail})."
+            );
+            if !self.prompts.confirm("Start listening (attended)", &message, "Start attended") {
+                return Err(AppError::new("cancelled", "not started"));
+            }
+        }
+        let lock = ProfileLock::acquire(&self.profile_lock)?;
+        let secrets = secrets::runtime_env(&config["config"], self.store.as_ref())?;
+        let state_directory = config["stateDirectory"].as_str().unwrap_or_default();
+        let view = self.supervisor.start(&self.info.launcher, lock, !unattended, &secrets, state_directory, &now_iso())?;
+        Ok(json!({ "process": view }))
+    }
+
+    pub fn runtime_pause(&self, paused: bool) -> Result<Value> {
+        self.ready()?;
+        Ok(self.engine.call(if paused { "pause" } else { "resume" }, json!({}), CONTROL_TIMEOUT)?.result)
+    }
+
+    pub fn runtime_stop(&self, strategy: &str) -> Result<Value> {
+        let view = match strategy {
+            "drain" => self.supervisor.drain()?,
+            "cancel" => {
+                let active = self.read("status", json!({})).ok().and_then(|s| s["active"].as_u64());
+                let message = format!(
+                    "Stop the runtime and cancel its running jobs?\n\n{} running. Each one ends as cancelled; work that was not delivered stays in its checkout. This cannot be undone.",
+                    active.map_or("An unknown number of jobs are".to_owned(), |n| format!("{n} job(s) are"))
+                );
+                if !self.prompts.confirm("Stop and cancel", &message, "Stop and cancel jobs") {
+                    return Err(AppError::new("cancelled", "not stopped"));
+                }
+                self.supervisor.cancel()?
+            }
+            _ => return Err(AppError::new("params-invalid", "the strategy is drain or cancel")),
+        };
+        Ok(json!({ "process": view }))
+    }
+}
