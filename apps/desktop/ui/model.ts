@@ -92,7 +92,10 @@ export function authorizationState(job: JobSummary): { state: ControlState; text
 
 /** A lifecycle step is shown as reached only when the engine's record evidences it. */
 export interface Step {
+  /** The milestone, said only once the record shows it ("Verification passed"). */
   name: string;
+  /** What is in progress while this is the current step ("Running and verifying"): never the outcome. */
+  doing: string;
   reached: boolean;
   note?: string;
 }
@@ -113,18 +116,24 @@ export function lifecycle(job: JobSummary): Step[] {
   const cleanup = cleanupState(job);
   const merged = cleanup !== null && !["awaiting-merge", "skipped"].includes(cleanup);
   return [
-    { name: "Discovered", reached: true },
-    { name: "Authorization applied", reached: job.authorized || past("ready") },
-    { name: "Agent started", reached: job.attempts > 0 },
-    { name: "Verification passed", reached: past("delivering") },
+    { name: "Discovered", doing: "Discovering", reached: true },
+    {
+      name: "Authorization applied",
+      doing: "Waiting for authorization",
+      reached: job.authorized || past("ready"),
+    },
+    { name: "Agent started", doing: "Starting the agent", reached: job.attempts > 0 },
+    { name: "Verification passed", doing: "Running and verifying", reached: past("delivering") },
     {
       name: "Pull request published",
+      doing: "Delivering the pull request",
       reached: job.pullRequest !== null && job.kind === "initial" ? past("completed") : false,
       ...(job.kind !== "initial" ? { note: "a revision updates its existing pull request" } : {}),
     },
-    { name: "Merge observed", reached: merged },
+    { name: "Merge observed", doing: "Waiting for your review and merge", reached: merged },
     {
       name: "Cleanup",
+      doing: "Cleaning up",
       reached: cleanup === "cleaned",
       ...(cleanup && cleanup !== "cleaned" ? { note: cleanup } : {}),
     },

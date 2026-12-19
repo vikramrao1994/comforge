@@ -1,11 +1,12 @@
 {
   "schema": "comforge-desktop-release-intent/v1",
-  "version": "0.1.2",
-  "summary": "A redesigned, state-driven window in the design language it now shares with the website.",
+  "version": "0.1.3",
+  "summary": "From a supervision window to a small engineering workspace: write and publish a specification, search your repositories' knowledge, and get told what needs you.",
   "changes": [
-    "One status strip on every screen, and an inbox of what needs you, one row per job with its action: approvals, questions, stopped jobs, then pull requests waiting for your review.",
-    "Each job says what is happening, why and what to do next; the approval review shows the exact digest and is marked stale, and cannot be approved, if the job changes while you read it.",
-    "An agent's newer question never takes the answer you were writing; a pull request recorded while delivery is unconfirmed is said as exactly that, and is reconciled, never sent again.",
-    "The design language shared with the website: Fira Sans, a framed workspace, pill status tags, chip and icon buttons; motion only where a recorded state changed, and Settings > Appearance for the theme and reduced motion."
+    "New specification (the New button): Markdown beside a preview, a draft kept on this computer, and a review of exactly what GitHub will receive, with its digest, before a system dialog confirms the publication.",
+    "Publishing approves nothing, and a publication whose answer was lost is checked, never sent again. Files chosen in the system's file dialog are then attached to the issue as their own reviewed step.",
+    "Knowledge: search the committed decisions, reports and guides of up to three repositories, see whether each index is current enough to cite, read sections, and add a cited section to your draft.",
+    "Toasts for what just happened, an activity history behind the bell, and system notifications for what needs you, naming nothing on a locked screen unless you choose; they no longer move the window.",
+    "Cmd/Ctrl+K goes to any screen, repository, job or knowledge search, and a job shows its evidence on GitHub (attached files, advisory reviews) on request."
   ]
 }

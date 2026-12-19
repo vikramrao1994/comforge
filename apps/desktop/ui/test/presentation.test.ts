@@ -195,6 +195,11 @@ describe("the lifecycle rail", () => {
     expect(at({ state: "ready", authorized: true })).toBe("Agent started");
     expect(at({ state: "running", authorized: true, attempts: 1 })).toBe("Verification passed");
     expect(at({ state: "blocked", authorized: true, attempts: 1 })).toBeNull();
+    // While the agent runs, the rail says so; it never reads "Verification passed · now" (#196).
+    const doing = (over: Partial<JobSummary>) => rail(job(over)).find((s) => s.current)?.doing ?? null;
+    expect(doing({ state: "running", authorized: true, attempts: 1 })).toBe("Running and verifying");
+    expect(doing({ state: "delivering", authorized: true, attempts: 1 })).toBe("Delivering the pull request");
+    for (const s of rail(job({ state: "running", authorized: true, attempts: 1 }))) if (s.current) expect(s.doing).not.toMatch(/passed|published|observed/);
     expect(at({ state: "cancelled" })).toBeNull();
   });
 });
