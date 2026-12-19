@@ -17,8 +17,8 @@ so a release never verifies itself. `@comforge/cli` 0.26.1 (published).
   `github.com` anonymously (no credential); they are shown in section 4 with captured output.
 
 **How this page is tested.** CI runs sections 1–3 offline in a throwaway directory. The project
-there is the install this repository pins in `harness/` (`@comforge/cli` 0.26.0,
-`@comforge/mcp` 0.21.1, `@comforge/knowledge` 0.1.2, `@comforge/validation` 0.7.1,
+there is the install this repository pins in `harness/` (`@comforge/cli` 0.26.1,
+`@comforge/mcp` 0.21.2, `@comforge/knowledge` 0.1.2, `@comforge/validation` 0.7.1,
 `@comforge/artifacts` 0.2.1 and their dependencies), and its lock record
 is [`fixtures/comforge.consumer.lock.json`](fixtures/comforge.consumer.lock.json), written by
 `comforge consumer readback --write` for each published package (last on 2026-12-19). Section 4 is not
