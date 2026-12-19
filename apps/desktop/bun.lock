@@ -13,6 +13,7 @@
       },
       "devDependencies": {
         "@axe-core/playwright": "4.14.1",
+        "@fontsource/fira-sans": "5.3.1",
         "@iconify-json/lucide": "1.2.168",
         "@iconify/vue": "5.0.6",
         "@nuxt/ui": "4.13.1",
@@ -71,6 +72,8 @@
     "@floating-ui/utils": ["@floating-ui/utils@0.2.13", "", {}, "sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg=="],
 
     "@floating-ui/vue": ["@floating-ui/vue@2.0.2", "", { "dependencies": { "@floating-ui/dom": "^1.8.1", "@floating-ui/utils": "^0.2.13" }, "peerDependencies": { "vue": ">=3.3.0" } }, "sha512-M/rz+q5wlYp4F/lb7fb6Z+BdHu8A7NDOU6EBX+JZx62VlvQkYs2l3kCM/AyyNd1pu8BEwWMgTfwC6K78FmTJGw=="],
+
+    "@fontsource/fira-sans": ["@fontsource/fira-sans@5.3.1", "", {}, "sha512-sBUso9lfQLENKKZXRPOesCtp7t/JmiivYGGI0lmK2s4eVneQxD1gkDcu8MoU39ovpJilcfU0VYraKLBMa2MHZA=="],
 
     "@iconify-json/lucide": ["@iconify-json/lucide@1.2.168", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-wxyPaFU/mjTz+3AKZN+bgXshr1bV/t+sHOz4F84NeKDB8w6zkVQPTTefnHuT08DaJL/xWbZGbXPjZ6jc8etIfA=="],
 

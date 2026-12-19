@@ -9,7 +9,14 @@ export default defineNuxtConfig({
   // The site is its own workspace: never type-check or watch the package monorepo around it.
   workspaceDir: import.meta.dirname,
   modules: ["@nuxt/ui", "@nuxt/content"],
-  css: ["~/assets/css/main.css"],
+  // Fira Sans (OFL 1.1, @fontsource/fira-sans): the face of the shared design language (main.css
+  // --font-sans), Latin, the three weights it uses, served from the site itself.
+  css: [
+    "@fontsource/fira-sans/latin-400.css",
+    "@fontsource/fira-sans/latin-500.css",
+    "@fontsource/fira-sans/latin-600.css",
+    "~/assets/css/main.css",
+  ],
   devtools: { enabled: false },
   telemetry: false,
   runtimeConfig: { public: { siteUrl, repository: "https://github.com/vikramrao1994/comforge" } },

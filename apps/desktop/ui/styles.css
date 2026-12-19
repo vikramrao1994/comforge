@@ -1,57 +1,214 @@
-/* The palette, semantic colours, typography and focus ring are the website's: its stylesheet is
-   imported as it is, so the tokens keep one owner (docs/contributing/website-frontend.md).
-   Controls are Nuxt UI components, as on the website. What follows is only this application's
-   layout: where things sit, never what colour they are. */
+/* The palette, semantic colours, typography, focus ring, motion tokens, the evidence packet
+   (.packet), the dark code surface (.code-surface) and the shared in-place transition (.state-*)
+   are the website's: its stylesheet is imported as it is, so each keeps one owner
+   (docs/contributing/website-frontend.md). Controls are Nuxt UI components, as on the website.
+   What follows is this application's layer only: layout, density and the window's own component
+   chrome (docs/contributing/desktop-frontend.md). It never names a colour value or a duration:
+   colours are the website's tokens, durations its --motion-* tokens (ui/test/design.test.ts). */
 @import "../../website/app/assets/css/main.css";
 @import "./palette.css";
+/* Fira Sans, the shared design language's face (main.css --font-sans) (OFL 1.1, from @fontsource/fira-sans): Latin, the
+   three weights it uses, bundled with the window (the content security policy loads no font
+   from the network). */
+@import "@fontsource/fira-sans/latin-400.css";
+@import "@fontsource/fira-sans/latin-500.css";
+@import "@fontsource/fira-sans/latin-600.css";
 @source "./";
 @source "../../website/app/components/SiteLogo.vue";
 
+/* ── Desktop tokens: density and layout, not colour ─────────────────────────────────────────
+   A working window, not a reading page: 14 px body on the website's 8 px rhythm, with 4 px steps
+   for dense rows. Role-based type sizes, so a screen names what text is, not how big it is. */
+:root {
+  --desk-space-1: 0.25rem;
+  --desk-space-2: 0.5rem;
+  --desk-space-3: 0.75rem;
+  --desk-space-4: 1rem;
+  --desk-space-5: 1.5rem;
+  --desk-space-6: 2rem;
+  --desk-text-title: 1.375rem;
+  --desk-text-section: 1rem;
+  --desk-text-body: 0.875rem;
+  --desk-text-meta: 0.8125rem;
+  --desk-text-label: 0.75rem;
+  --desk-rail: 13.5rem;
+  --desk-rail-compact: 3.75rem;
+  --desk-content: 60rem;
+  /* The shared design language (#192; its tokens are main.css's, shared with the site): the window
+     adds only its shell's two fills, a quiet canvas and
+     the one workspace sheet on it. */
+  --desk-canvas: rgb(241 245 249);
+  --desk-sheet: rgb(255 255 255);
+}
+.dark {
+  --desk-canvas: rgb(2 6 23);
+  --desk-sheet: rgb(15 23 42);
+}
+/* The person's own "reduce motion" (Settings › Appearance): the same collapse main.css applies
+   for the system preference, once, for every transition in the window. */
+:root[data-motion="reduce"] { --motion-fast: 0.01ms; --motion-base: 0.01ms; --motion-slow: 0.01ms; }
+:root[data-motion="reduce"] .chip:active { transform: none; }
+/* A loading spinner (Nuxt UI's, while a request the person started is in flight) is the one motion
+   that repeats; with reduced motion, from the system or the person, it stands still and the
+   control's state and words still say it is busy. */
+@media (prefers-reduced-motion: reduce) { .animate-spin { animation: none; } }
+:root[data-motion="reduce"] .animate-spin { animation: none; }
+
 html, body, #app { height: 100%; }
-body { background: var(--ui-bg); color: var(--ui-text); font-size: 14px; }
-h1 { font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.02em; font-weight: 650; margin: 0 0 0.25rem; color: var(--ui-text-highlighted); }
+body { background: var(--desk-canvas); color: var(--ui-text); font-family: var(--font-sans); font-size: var(--desk-text-body); line-height: 1.5; }
+h1 { font-size: var(--desk-text-title); line-height: 1.25; letter-spacing: -0.015em; font-weight: 600; margin: 0; color: var(--ui-text-highlighted); }
 h1:focus { outline: none; }
-h2 { font-size: 1.05rem; font-weight: 650; margin: 0 0 0.6rem; color: var(--ui-text-highlighted); }
-h3 { font-size: 0.95rem; font-weight: 650; margin: 0; color: var(--ui-text-highlighted); }
-p { margin: 0.25rem 0 0.75rem; }
-ul, ol { padding-left: 1.25rem; margin: 0.4rem 0; }
+h2 { font-size: var(--desk-text-section); font-weight: 600; margin: 0 0 var(--desk-space-2); color: var(--ui-text-highlighted); }
+h3 { font-size: var(--desk-text-body); font-weight: 600; margin: 0; color: var(--ui-text-highlighted); }
+p { margin: var(--desk-space-1) 0 var(--desk-space-3); }
+ul, ol { padding-left: 1.25rem; margin: var(--desk-space-2) 0; }
 ul { list-style: disc; }
 code, pre { font-family: var(--font-mono); font-size: 0.85em; }
-pre { background: var(--ui-bg-muted); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); padding: 0.75rem; overflow: auto; max-height: 22rem; white-space: pre-wrap; word-break: break-word; }
-small, .muted { color: var(--ui-text-muted); font-size: 0.85rem; }
-label, .label { display: block; font-size: 0.85rem; margin: 0.75rem 0 0.25rem; }
-details { border-top: 1px solid var(--ui-border); padding: 0.6rem 0; }
-summary { cursor: pointer; }
+pre { background: var(--ui-bg-muted); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); padding: var(--desk-space-3); overflow: auto; max-height: 22rem; white-space: pre-wrap; word-break: break-word; }
+pre.code-surface { border-color: var(--site-code-border); }
+small, .muted { color: var(--ui-text-muted); font-size: var(--desk-text-meta); }
+label, .label { display: block; font-size: var(--desk-text-meta); margin: var(--desk-space-3) 0 var(--desk-space-1); color: var(--ui-text-toned); }
+details { border-top: 1px solid var(--ui-border); padding: var(--desk-space-2) 0; }
+summary { cursor: pointer; color: var(--ui-text-toned); }
 strong { color: var(--ui-text-highlighted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 0.5rem; top: 0.5rem; z-index: 10; background: var(--ui-bg); padding: 0.4rem 0.8rem; }
-.shell { display: grid; grid-template-rows: auto 1fr; height: 100vh; }
-.topbar { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 1.25rem; border-bottom: 1px solid var(--ui-border); background: var(--ui-bg-muted); color: var(--ui-text-highlighted); }
+
+/* ── Shell: canvas, persistent navigation, one status strip ────────────────────────────────── */
+.shell { display: grid; grid-template-rows: auto 1fr; height: 100vh; gap: var(--desk-space-2); padding: var(--desk-space-2); }
+/* Floating chrome: the capsule, above the canvas and the sheet. */
+.topbar { display: flex; align-items: center; gap: var(--desk-space-3); padding: var(--desk-space-2) var(--desk-space-4); border-radius: var(--radius-plate); background: var(--desk-sheet); box-shadow: inset 0 0 0 1px var(--border-subtle), var(--shadow-capsule); color: var(--ui-text-highlighted); min-height: 3rem; }
 .topbar .spacer { flex: 1; }
-.frame { display: grid; grid-template-columns: 13rem 1fr; min-height: 0; }
-.sidebar { background: var(--ui-bg-muted); border-right: 1px solid var(--ui-border); padding: 1rem 0.6rem; display: flex; flex-direction: column; gap: 0.25rem; }
-.sidebar .foot { margin-top: auto; padding: 0.6rem 0.75rem; border-top: 1px solid var(--ui-border); font-size: 0.75rem; color: var(--ui-text-muted); }
-.content { overflow: auto; padding: 1.5rem 1.75rem 3rem; min-width: 0; }
-.content > section, section + section { margin-top: 1.5rem; }
-.row { display: flex; align-items: center; gap: 0.75rem; justify-content: space-between; }
-.bar { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0.5rem 0; }
-.panel { padding: 1rem; border: 1px solid var(--ui-border); border-radius: calc(var(--ui-radius) * 1.5); margin: 0.6rem 0; background: var(--ui-bg); }
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
-.list > * { padding: 0.75rem 0; border-bottom: 1px solid var(--ui-border); }
+.frame { display: grid; grid-template-columns: var(--desk-rail) 1fr; gap: var(--desk-space-2); min-height: 0; }
+/* Navigation on the canvas: flat rows, a quiet ink tint on hover and on the current one (read from
+   aria-current), never a lift. */
+.rail { padding: var(--desk-space-2) var(--desk-space-1); display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.rail .nav-item { border-radius: var(--radius-group); background: transparent; }
+.rail .nav-item:hover { background: var(--surface-row-hover); }
+.rail .nav-item[aria-current="page"] { background: var(--surface-row-current); color: var(--ui-text-highlighted); }
+.rail .foot { margin-top: auto; padding: var(--desk-space-2) var(--desk-space-3); border-top: 1px solid var(--border-subtle); font-size: var(--desk-text-label); color: var(--ui-text-toned); }
+/* The one workspace sheet: framed by a hairline and the card shadow, never a card inside it. */
+.content { overflow: auto; min-width: 0; scroll-padding-top: var(--desk-space-4); background: var(--desk-sheet); border-radius: var(--radius-plate); box-shadow: inset 0 0 0 1px var(--border-subtle), var(--shadow-card); }
+.page { max-width: var(--desk-content); padding: var(--desk-space-5) var(--desk-space-6) var(--desk-space-6); }
+.page > section, .page > .panel, .page > .rows, .page > .banner, .page > .split, .page > details { margin-top: var(--desk-space-5); }
+
+/* The status strip: the dispatcher's state and what needs the person, once, in the top bar. */
+.strip { display: flex; align-items: center; gap: var(--desk-space-3); font-size: var(--desk-text-meta); color: var(--ui-text-muted); min-width: 0; }
+.strip .count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.strip .count strong { font-weight: 600; }
+.strip .sep { width: 1px; height: 1rem; background: var(--ui-border); }
+
+/* ── Page head: title, one line of context, the page's actions ─────────────────────────────── */
+.page-head { display: flex; align-items: flex-start; gap: var(--desk-space-4); justify-content: space-between; flex-wrap: wrap; }
+.page-head .lead { margin: var(--desk-space-1) 0 0; color: var(--ui-text-muted); }
+.back { margin: 0 0 var(--desk-space-2) calc(-1 * var(--desk-space-2)); }
+
+/* ── Surfaces: canvas → one content surface → floating chrome. Never a card inside a card:
+   inside a surface, groups are separated by a hairline. ─────────────────────────────────── */
+/* A group on the sheet: an ink inset, not a second framed card (the design language's level rule). */
+.panel { padding: var(--desk-space-4); border-radius: var(--radius-group); background: var(--surface-inset); }
+.panel .panel { background: transparent; border-top: 1px solid var(--border-subtle); border-radius: 0; padding: var(--desk-space-4) 0 0; margin-top: var(--desk-space-4); }
+/* Muted words on the inset tint take the toned step, as on the site's cards (main.css). */
+.panel, .rows, .banner { --ui-text-muted: var(--ui-text-toned); --ui-text-dimmed: var(--ui-text-toned); }
+.row { display: flex; align-items: center; gap: var(--desk-space-3); justify-content: space-between; }
+.bar { display: flex; gap: var(--desk-space-2); align-items: center; flex-wrap: wrap; margin: var(--desk-space-2) 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--desk-space-3); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--desk-space-5); align-items: start; }
+.list > * { padding: var(--desk-space-3) 0; border-bottom: 1px solid var(--ui-border); }
 .list > *:last-child { border-bottom: 0; }
-.timeline { border-left: 2px solid var(--ui-border-accented); margin-left: 0.4rem; padding-left: 1rem; list-style: none; }
-.timeline li { padding: 0.35rem 0; }
-.steps { list-style: none; padding: 0; margin: 0; }
-.steps li { padding: 0.3rem 0; }
-.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--ui-border); margin: 1rem 0; }
-.tabs [aria-selected="true"] { font-weight: 650; box-shadow: inset 0 -2px 0 var(--ui-primary); }
-dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.25rem; margin: 0.5rem 0; }
+.tabs { display: flex; gap: var(--desk-space-1); border-bottom: 1px solid var(--ui-border); margin: var(--desk-space-4) 0; }
+.tabs [aria-selected="true"] { font-weight: 600; box-shadow: inset 0 -2px 0 var(--ui-primary); }
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--desk-space-1) var(--desk-space-5); margin: var(--desk-space-2) 0; }
 dl.facts dt { color: var(--ui-text-muted); }
 dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywhere; }
-@media (max-width: 760px) {
-  .frame { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .sidebar { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--ui-border); padding: 0.4rem; }
-  .sidebar .foot { display: none; }
+
+/* ── Rows: one actionable row per job, hairlines between, the action always visible ─────────── */
+.rows { border-radius: var(--radius-group); background: var(--surface-inset); }
+.rows > * + * { border-top: 1px solid var(--border-subtle); }
+.job-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--desk-space-1) var(--desk-space-4); align-items: center; padding: var(--desk-space-3) var(--desk-space-4); }
+.job-row .who { display: flex; align-items: baseline; gap: var(--desk-space-2); min-width: 0; }
+.job-row .who .ref { font-weight: 600; color: var(--ui-text-highlighted); white-space: nowrap; }
+.job-row .what { grid-column: 1; font-size: var(--desk-text-meta); color: var(--ui-text-muted); min-width: 0; overflow-wrap: anywhere; }
+.job-row .end { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: var(--desk-space-2); justify-content: flex-end; flex-wrap: wrap; }
+.job-row[data-selected] { box-shadow: inset 3px 0 0 var(--ui-border-accented); }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--desk-space-3); margin-bottom: var(--desk-space-2); }
+.section-head h2 { margin: 0; }
+
+/* ── State banner: what is happening, why, what to do. Tone is a border, a glyph and words. ── */
+.banner { display: grid; align-content: start; grid-template-columns: auto minmax(0, 1fr); gap: var(--desk-space-1) var(--desk-space-3); padding: var(--desk-space-3) var(--desk-space-4); border: 0; border-left: 3px solid; border-radius: var(--radius-group); background: var(--surface-inset); }
+.banner[data-tone="ok"] { border-left-color: var(--ui-success); }
+.banner[data-tone="info"] { border-left-color: var(--ui-info); }
+.banner[data-tone="warn"] { border-left-color: var(--ui-warning); }
+.banner[data-tone="error"] { border-left-color: var(--ui-error); }
+.banner[data-tone="neutral"] { border-left-color: var(--ui-border-accented); }
+.banner .glyph { padding-top: 2px; }
+.banner .headline { font-weight: 600; color: var(--ui-text-highlighted); margin: 0; }
+.banner .why, .banner .next { margin: 0; }
+.banner .actions { grid-column: 2; display: flex; align-items: center; gap: var(--desk-space-2); flex-wrap: wrap; margin-top: var(--desk-space-2); }
+
+/* ── Lifecycle rail: the visual grammar's rail (nodes on a hairline), filled where recorded.
+   The current stage is the one live path: the signal colour, a heavier weight and its word. ── */
+.rail-steps { list-style: none; margin: 0; padding: 0; position: relative; }
+.rail-steps li { position: relative; display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: var(--desk-space-2); padding: 0 0 var(--desk-space-3); }
+.rail-steps li:not(:last-child)::before { content: ""; position: absolute; left: calc(0.625rem - 0.5px); top: 0.9rem; bottom: -0.1rem; width: 1px; background: var(--site-connector); }
+.rail-steps .node { margin: 0.3rem auto 0; width: 10px; height: 10px; border-radius: 999px; border: 1px solid var(--site-node); background: var(--ui-bg); transition: background-color var(--motion-base) var(--motion-ease-standard), border-color var(--motion-base) var(--motion-ease-standard); }
+.rail-steps li[data-reached] .node { background: var(--site-node); }
+.rail-steps li[data-current] .node { border-color: var(--site-signal); border-width: 2px; }
+.rail-steps .name { color: var(--ui-text); }
+.rail-steps li:not([data-reached]):not([data-current]) .name { color: var(--ui-text-muted); }
+.rail-steps li[data-current] .name { font-weight: 600; color: var(--ui-text-highlighted); }
+
+/* ── Event timeline: recorded events only, newest first, on a hairline ────────────────────── */
+.timeline { border-left: 1px solid var(--site-connector); margin: 0 0 0 0.3rem; padding: 0 0 0 var(--desk-space-4); list-style: none; }
+.timeline li { padding: var(--desk-space-1) 0; }
+.timeline time { color: var(--ui-text-muted); font-size: var(--desk-text-meta); font-variant-numeric: tabular-nums; margin-right: var(--desk-space-2); }
+
+/* ── Stepper: the stages of a flow, each with its real state ──────────────────────────────── */
+.stepper { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--desk-space-2); flex-wrap: wrap; }
+.stepper li { display: flex; align-items: center; gap: var(--desk-space-2); font-size: var(--desk-text-meta); color: var(--ui-text-muted); }
+.stepper li + li::before { content: ""; width: 1.25rem; height: 1px; background: var(--site-connector); }
+.stepper li[aria-current="step"] { color: var(--ui-text-highlighted); font-weight: 600; }
+.stepper li[data-done] { color: var(--ui-text-toned); }
+
+/* ── Empty, loading and filter chrome ─────────────────────────────────────────────────────── */
+.empty { padding: var(--desk-space-5) var(--desk-space-4); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--desk-space-1) var(--desk-space-3); align-items: start; }
+.empty .title { margin: 0; font-weight: 600; color: var(--ui-text-highlighted); }
+.empty .body { margin: 0; color: var(--ui-text-muted); }
+/* A skeleton keeps the geometry of what it stands for, and does not pulse: nothing loops. */
+.skeleton { display: block; height: 0.8rem; border-radius: var(--ui-radius); background: var(--ui-bg-accented); }
+.skeleton + .skeleton { margin-top: var(--desk-space-2); }
+.skeleton.short { width: 40%; }
+.skeleton.mid { width: 65%; }
+.toolbar { display: flex; gap: var(--desk-space-3); align-items: end; flex-wrap: wrap; margin-top: var(--desk-space-4); }
+.toolbar .search { flex: 1 1 16rem; }
+.segmented { display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 999px; padding: 2px; gap: 2px; }
+.segmented button { border-radius: 999px; }
+.segmented [aria-pressed="true"] { font-weight: 600; }
+
+/* ── Motion: each class names one real transition (desktop-frontend.md#motion) ───────────── */
+/* A new screen: the content fades in; the old one leaves at once, so nothing waits on motion. */
+.view-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-standard); }
+.view-enter-from { opacity: 0; }
+/* A list whose rows arrive or reorder after a recorded change; a leaving row goes at once. */
+.list-move, .list-enter-active { transition: opacity var(--motion-base) var(--motion-ease-standard), transform var(--motion-base) var(--motion-ease-standard); }
+.list-enter-from { opacity: 0; transform: translateY(-4px); }
+
+/* ── Narrow windows (the native window's minimum is 760 × 560): the navigation becomes a rail
+   of icons with their names kept for assistive technology; content keeps the width. ──────── */
+@media (max-width: 980px) {
+  .frame { grid-template-columns: var(--desk-rail-compact) 1fr; }
+  .rail { padding: var(--desk-space-2) 0; align-items: center; }
+  .rail .label-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .rail .nav-item { position: relative; }
+  .rail .nav-count { position: absolute; top: -2px; right: -4px; }
+  .rail .foot { display: none; }
+  .page { padding: var(--desk-space-4) var(--desk-space-4) var(--desk-space-5); }
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .strip .wide { display: none; }
+}
+@media (max-width: 820px) {
   .grid { grid-template-columns: 1fr; }
   .row { flex-wrap: wrap; }
+  .topbar .product { display: none; }
 }

@@ -16,7 +16,7 @@ const md = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace
     <p class="mt-2 text-sm text-muted">The desktop application has its own versions and release notes: <NuxtLink to="/desktop#download" class="font-medium text-highlighted underline underline-offset-4">Desktop</NuxtLink>.</p>
     <div class="mt-8">
       <label for="pkg" class="text-sm font-medium">Package</label>
-      <select id="pkg" v-model="pkg" class="ml-3 rounded-md border border-default bg-default px-3 py-1.5 font-mono text-sm">
+      <select id="pkg" v-model="pkg" class="ml-3 rounded-(--radius-group) border border-(--border-subtle) bg-default px-3 py-1.5 font-mono text-sm">
         <option v-for="n in names" :key="n" :value="n">{{ n }}</option>
       </select>
     </div>

@@ -40,7 +40,7 @@ const lines = computed(() => (current.value?.source.text ?? "").replace(/\n$/, "
           <label
             v-for="l in languages"
             :key="l.id"
-            class="flex min-h-11 items-start gap-3 rounded-md border border-default p-3 text-sm has-[:checked]:border-(--ui-primary) has-[:checked]:bg-elevated has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--ui-primary) has-[:disabled]:cursor-not-allowed"
+            class="flex min-h-11 items-start gap-3 rounded-(--radius-group) border border-(--border-subtle) p-3 text-sm has-[:checked]:border-(--ui-primary) has-[:checked]:bg-elevated has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--ui-primary) has-[:disabled]:cursor-not-allowed"
             :class="l.status === 'published' ? 'cursor-pointer' : 'text-muted'"
           >
             <input v-model="language" type="radio" name="validation-language" :value="l.id" :disabled="l.status !== 'published'" class="mt-1 accent-(--ui-primary)">
@@ -54,7 +54,7 @@ const lines = computed(() => (current.value?.source.text ?? "").replace(/\n$/, "
       <fieldset>
         <legend class="mb-2 text-sm font-medium text-highlighted">Case</legend>
         <div class="space-y-2">
-          <label v-for="k in kinds" :key="k.id" class="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-default p-3 text-sm has-[:checked]:border-(--ui-primary) has-[:checked]:bg-elevated has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--ui-primary)">
+          <label v-for="k in kinds" :key="k.id" class="flex min-h-11 cursor-pointer items-center gap-3 rounded-(--radius-group) border border-(--border-subtle) p-3 text-sm has-[:checked]:border-(--ui-primary) has-[:checked]:bg-elevated has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--ui-primary)">
             <input v-model="kind" type="radio" name="validation-case" :value="k.id" class="accent-(--ui-primary)">
             <span>{{ k.label }}</span>
           </label>
@@ -75,7 +75,7 @@ const lines = computed(() => (current.value?.source.text ?? "").replace(/\n$/, "
       </div>
       <div>
         <p class="mb-1 text-xs text-muted">Graph edges from this file (<code class="font-mono">comforge-dependency-graph/v1</code>)</p>
-        <ul class="divide-y divide-(--ui-border) rounded-md border border-default font-mono text-xs">
+        <ul class="divide-y divide-(--ui-border) rounded-(--radius-group) border border-(--border-subtle) font-mono text-xs">
           <li v-for="(e, i) in current.edges" :key="i" class="flex flex-wrap gap-x-2 px-3 py-2">
             <span class="text-muted">line {{ e.line }}</span>
             <span class="text-highlighted">{{ e.specifier }}</span>
@@ -85,7 +85,7 @@ const lines = computed(() => (current.value?.source.text ?? "").replace(/\n$/, "
           </li>
         </ul>
       </div>
-      <div class="rounded-lg border border-default p-4">
+      <div class="card p-4">
         <Transition name="state" mode="out-in">
           <div :key="current.id">
             <p class="flex items-center gap-2 text-xl font-bold">

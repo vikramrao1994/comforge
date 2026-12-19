@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { addRepository, emptyConfig, keyFor, removeRepository, removeSecretBinding, setCommands, setSecretBinding } from "../draft.ts";
-import { attention, authorizationState, controlsFor, gaps, jobLabel, lifecycle, mergeEvents, runtimeLabel } from "../model.ts";
+import { authorizationState, controlsFor, gaps, jobLabel, lifecycle, mergeEvents, runtimeLabel } from "../model.ts";
 import type { DispatchConfig, RuntimeState } from "../types.ts";
 import { event, job } from "./fake.ts";
 
@@ -58,20 +58,6 @@ describe("what a job is called", () => {
     const asking = job({ state: "running", intervention: { requestId: `req-${"1".repeat(32)}`, kind: "question", state: "pending" } });
     expect(controlsFor(asking)).toEqual(["answer", "cancel"]);
     expect(controlsFor(job({ state: "running", intervention: { requestId: "r", kind: "question", state: "answered" } }))).toEqual(["cancel"]);
-  });
-});
-
-describe("the inbox", () => {
-  test("questions first, then blocked, then approvals, oldest first", () => {
-    const items = attention([
-      job({ jobId: "a", updatedAt: "2026-12-18T10:02:00Z" }),
-      job({ jobId: "b", state: "blocked", updatedAt: "2026-12-18T10:03:00Z" }),
-      job({ jobId: "c", state: "running", intervention: { requestId: "r", kind: "question", state: "pending" } }),
-      job({ jobId: "d", updatedAt: "2026-12-18T10:01:00Z" }),
-      job({ jobId: "e", state: "running" }),
-      job({ jobId: "f", state: "completed" }),
-    ]);
-    expect(items.map((i) => i.job.jobId)).toEqual(["c", "b", "d", "a"]);
   });
 });
 

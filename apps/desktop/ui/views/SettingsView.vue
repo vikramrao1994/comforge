@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import IconAction from "../components/IconAction.vue";
 import AppNotice from "../components/AppNotice.vue";
 import { computed, ref } from "vue";
+import { appearance, type Motion, setAppearance, type Theme } from "../appearance.ts";
+import EventTimeline from "../components/EventTimeline.vue";
 import StatusTag from "../components/StatusTag.vue";
-import { eventText, runtimeLabel, shortTime, signingLabel } from "../model.ts";
+import { runtimeLabel, shortTime, signingLabel } from "../model.ts";
+import { runtimeActions } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { DoctorResult, Prefs } from "../types.ts";
 import AppUpdates from "./settings/AppUpdates.vue";
@@ -11,7 +15,18 @@ import RemoteConnections from "./settings/RemoteConnections.vue";
 const store = useDispatcher();
 const bridge = useBridge();
 const state = computed(() => store.runtime?.state ?? "unknown");
-const mine = computed(() => ["listening", "paused", "starting"].includes(state.value));
+const actions = computed(() => runtimeActions(state.value));
+const THEMES: { label: string; value: Theme }[] = [
+  { label: "Same as the system", value: "system" },
+  { label: "Light", value: "light" },
+  { label: "Dark", value: "dark" },
+];
+const MOTIONS: { label: string; value: Motion }[] = [
+  { label: "Same as the system", value: "system" },
+  { label: "Reduce motion", value: "reduce" },
+];
+const theme = computed({ get: () => appearance.value.theme, set: (theme: Theme) => setAppearance({ theme }) });
+const motion = computed({ get: () => appearance.value.motion, set: (motion: Motion) => setAppearance({ motion }) });
 const doctor = ref<DoctorResult | null>(null);
 const prefs = ref<Prefs | null>(store.boot ? { ...store.boot.prefs } : null);
 const extraPath = ref((store.boot?.prefs.extraPath ?? []).join("\n"));
@@ -44,8 +59,27 @@ async function exportDiagnostics() {
 </script>
 
 <template>
-  <h1 tabindex="-1">Dispatcher settings</h1>
-  <p>Manage the local runtime and optional connections.</p>
+  <div class="page-head">
+    <div>
+      <h1 tabindex="-1">Settings</h1>
+      <p class="lead">Appearance, the local runtime, notifications, updates, connections and diagnostics.</p>
+    </div>
+  </div>
+
+  <section class="panel" aria-labelledby="appearance">
+    <h2 id="appearance">Appearance</h2>
+    <div class="grid">
+      <div>
+        <label for="theme">Theme</label>
+        <USelect id="theme" v-model="theme" :items="THEMES" class="w-full" />
+      </div>
+      <div>
+        <label for="motion">Motion</label>
+        <USelect id="motion" v-model="motion" :items="MOTIONS" class="w-full" />
+      </div>
+    </div>
+    <small>Applied at once, on this computer only. "Reduce motion" makes every transition immediate, whatever the system setting.</small>
+  </section>
 
   <div class="panel">
     <div class="row">
@@ -54,17 +88,17 @@ async function exportDiagnostics() {
         <StatusTag :label="runtimeLabel(store.runtime)" />
       </div>
       <div class="bar">
-        <UButton color="neutral" variant="outline" v-if="state === 'listening'" :disabled="store.busy !== null" @click="store.run('pause', () => bridge.runtimePause(true))">Pause</UButton>
-        <UButton color="neutral" variant="outline" v-if="state === 'paused'" :disabled="store.busy !== null" @click="store.run('resume', () => bridge.runtimePause(false))">Resume</UButton>
-        <UButton v-if="['stopped', 'crashed'].includes(state)" :disabled="store.busy !== null" @click="store.run('start', () => bridge.runtimeStart())">Start listening…</UButton>
-        <UButton v-if="state === 'not-configured'" @click="store.go({ name: 'setup' })">Open setup</UButton>
+        <UButton v-if="actions.includes('pause')" color="neutral" variant="outline" :disabled="store.busy !== null" @click="store.run('pause', () => bridge.runtimePause(true))">Pause</UButton>
+        <UButton v-if="actions.includes('resume')" color="neutral" variant="outline" :disabled="store.busy !== null" @click="store.run('resume', () => bridge.runtimePause(false))">Resume</UButton>
+        <UButton v-if="actions.includes('start')" :disabled="store.busy !== null" @click="store.run('start', () => bridge.runtimeStart())">Start listening…</UButton>
+        <UButton v-if="actions.includes('setup')" @click="store.go({ name: 'setup' })">Open setup</UButton>
       </div>
     </div>
     <p>Pause stops new jobs from being taken; running jobs continue. Closing the window while it listens asks whether to keep it in the tray. Sleep stops local execution; it is not always on.</p>
     <AppNotice v-if="exit?.phase === 'exited' && exit.ok === false" tone="warn">It did not start: {{ exit.error?.message ?? exit.error?.detail?.reason ?? "the engine refused" }}</AppNotice>
     <AppNotice v-if="state === 'crashed'" tone="error">The runtime stopped without reporting why. It is not restarted automatically. Jobs that were running are held as "outcome unknown" until you reconcile them.</AppNotice>
-    <div v-if="mine || state === 'draining'" class="bar">
-      <UButton color="neutral" variant="outline" :disabled="store.busy !== null || state === 'draining'" @click="store.run('stop', () => bridge.runtimeStop('drain'))">Stop after active jobs</UButton>
+    <div v-if="actions.includes('drain') || actions.includes('cancel')" class="bar">
+      <UButton v-if="actions.includes('drain')" color="neutral" variant="outline" :disabled="store.busy !== null" @click="store.run('stop', () => bridge.runtimeStop('drain'))">Stop after active jobs</UButton>
       <UButton color="error" variant="outline" :disabled="store.busy !== null" @click="store.run('stop', () => bridge.runtimeStop('cancel'))">Stop and cancel…</UButton>
     </div>
     <AppNotice>Unattended background operation requires verified isolation (a dedicated account or a container, declared in the configuration). Otherwise this app runs attended only.</AppNotice>
@@ -119,15 +153,13 @@ async function exportDiagnostics() {
       </dl>
       <AppNotice v-if="store.eventGaps.length" tone="warn">
         Events are missing in what was read for {{ store.eventGaps.length }} job(s) (the engine keeps each job's last 100).
-        <UButton color="neutral" variant="outline" @click="store.replayEvents()">Read the journal again</UButton>
+        <IconAction action="refresh" label="Read the journal again" @click="store.replayEvents()" />
       </AppNotice>
       <ul v-if="doctor">
         <li v-for="check in doctor.checks" :key="check.id"><code>{{ check.status }}</code> {{ check.id }} — {{ check.detail }}</li>
       </ul>
       <h3>Latest events</h3>
-      <ol class="timeline">
-        <li v-for="event in store.events.slice(0, 30)" :key="event.eventId">{{ shortTime(event.at) }} · {{ event.repository }} {{ event.ticket }} · {{ eventText(event) }}</li>
-      </ol>
+      <EventTimeline :events="store.events" :limit="30" context />
       <div class="bar">
         <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="exportDiagnostics">Export redacted diagnostics…</UButton>
         <UButton color="neutral" variant="outline" @click="bridge.openLink('docs', '', 0)">Open the guide</UButton>

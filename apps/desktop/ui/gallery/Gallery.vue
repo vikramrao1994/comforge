@@ -1,0 +1,167 @@
+<script setup lang="ts">
+/**
+ * The component gallery: every shared component of the window in each of its variants, over
+ * synthetic data, in both themes. A development page of the synthetic preview
+ * (`preview.html?view=gallery`), never part of the packaged application. The contracts are in
+ * docs/contributing/desktop-frontend.md; this page shows them.
+ */
+import { ref } from "vue";
+import { appearance, setAppearance } from "../appearance.ts";
+import EmptyState from "../components/EmptyState.vue";
+import IconAction from "../components/IconAction.vue";
+import FlowStepper from "../components/FlowStepper.vue";
+import LifecycleRail from "../components/LifecycleRail.vue";
+import SkeletonRows from "../components/SkeletonRows.vue";
+import StateBanner from "../components/StateBanner.vue";
+import StatusTag from "../components/StatusTag.vue";
+import type { Label, Tone } from "../model.ts";
+import { jobStatus, rail } from "../presentation.ts";
+import { job } from "../test/fake.ts";
+
+const TONES: Tone[] = ["neutral", "info", "ok", "warn", "error"];
+const STATES = ["awaiting_authorization", "ready", "running", "verifying", "delivering", "completed", "blocked", "failed", "uncertain", "cancelled", "superseded"];
+const labels: Label[] = STATES.map((state) => jobStatus(job({ state, pullRequest: state === "completed" ? 57 : null, cleanup: state === "completed" ? { state: "awaiting-merge" } : null })).label);
+const rails = [
+  { name: "Authorized, waiting", steps: rail(job({ state: "ready", authorized: true })) },
+  { name: "Running", steps: rail(job({ state: "running", authorized: true, attempts: 1 })) },
+  { name: "Pull request open", steps: rail(job({ state: "completed", authorized: true, attempts: 1, pullRequest: 57, cleanup: { state: "awaiting-merge" } })) },
+];
+const live = ref<Label>({ text: "Running", tone: "info" });
+const cycle = () => {
+  const order: Label[] = [
+    { text: "Running", tone: "info" },
+    { text: "Verifying", tone: "info" },
+    { text: "Delivering", tone: "info" },
+    { text: "Pull request open · awaiting review", tone: "neutral" },
+  ];
+  live.value = order[(order.findIndex((l) => l.text === live.value.text) + 1) % order.length] as Label;
+};
+</script>
+
+<template>
+  <UApp :toaster="null">
+    <!-- On the workspace sheet, as every screen of the window is (contrast is measured there). -->
+    <div class="shell gallery-shell"><div class="content">
+    <main class="page" aria-labelledby="gallery">
+      <div class="page-head">
+        <div>
+          <h1 id="gallery" tabindex="-1">Component gallery</h1>
+          <p class="lead">The window's shared components and their variants, over synthetic data. Development only.</p>
+        </div>
+        <div class="bar">
+          <UButton color="neutral" variant="outline" @click="setAppearance({ theme: appearance.theme === 'dark' ? 'light' : 'dark' })">Theme: {{ appearance.theme }}</UButton>
+          <UButton color="neutral" variant="outline" @click="setAppearance({ motion: appearance.motion === 'reduce' ? 'system' : 'reduce' })">Motion: {{ appearance.motion }}</UButton>
+        </div>
+      </div>
+
+      <section aria-labelledby="g-actions" class="panel">
+        <h2 id="g-actions">Actions: one primary per region</h2>
+        <div class="bar">
+          <UButton>Primary</UButton>
+          <UButton color="neutral" variant="outline">Secondary</UButton>
+          <UButton color="neutral" variant="ghost">Tertiary</UButton>
+          <UButton color="error" variant="outline">Destructive…</UButton>
+          <UButton disabled>Disabled</UButton>
+        </div>
+        <div class="bar">
+          <UButton size="sm">Primary, small</UButton>
+          <UButton size="sm" color="neutral" variant="outline">Secondary, small</UButton>
+          <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-git-pull-request">With a glyph</UButton>
+          <UButton size="sm" color="neutral" variant="outline" loading>Pending</UButton>
+        </div>
+        <small>Every button is the shared chip: a pill that presses; secondary is an ink tint with a hairline. An ellipsis means a system dialog confirms before anything is recorded.</small>
+      </section>
+
+      <section aria-labelledby="g-icons" class="panel">
+        <h2 id="g-icons">Icon buttons: one glyph per action, named for assistive technology</h2>
+        <div class="bar">
+          <IconAction action="inspect" label="Inspect the record" />
+          <IconAction action="open-external" label="Open issue #42 on GitHub" />
+          <IconAction action="refresh" label="Read the journal again" />
+          <IconAction action="delete" label="Remove command 1" />
+          <IconAction action="refresh" label="Reading…" pending />
+          <IconAction action="delete" label="Remove (unavailable)" disabled />
+        </div>
+        <small>Row actions only, never a region's primary action. Hover shows the name; pending keeps focus.</small>
+      </section>
+
+      <section aria-labelledby="g-status" class="panel">
+        <h2 id="g-status">Status tags: a glyph and words, never colour alone</h2>
+        <div class="bar"><StatusTag v-for="tone in TONES" :key="tone" :label="{ text: tone, tone }" /></div>
+        <div class="bar"><StatusTag v-for="label in labels" :key="label.text" :label="label" /></div>
+        <div class="bar">
+          <StatusTag :label="live" />
+          <UButton color="neutral" variant="outline" size="sm" @click="cycle">Record the next state</UButton>
+          <small>Changes in place (the website's <code>state</code> transition) only when its words change.</small>
+        </div>
+      </section>
+
+      <section aria-labelledby="g-banners">
+        <h2 id="g-banners">State banners: what, why, next, one action</h2>
+        <div class="grid">
+          <StateBanner tone="warn" headline="Waiting for your approval." next="Review its scope and authorize it, or leave it."><template #actions><UButton>Review approval</UButton></template></StateBanner>
+          <StateBanner tone="error" headline="Stopped before it could continue." why="A check before launch failed, so no agent was started." next="Fix what the findings name, then retry." code="preflight-failed"><template #actions><UButton>Retry…</UButton></template></StateBanner>
+          <StateBanner tone="error" headline="The outcome of the last step is unknown." why="Delivery stopped part-way and its outcome is not known." next="Reconcile the job to read back what actually happened." code="delivery-incomplete"><template #actions><UButton>Reconcile…</UButton></template></StateBanner>
+          <StateBanner tone="info" headline="Answer sent. Waiting for the dispatcher to record it." why="It is not sent again." />
+          <StateBanner tone="ok" headline="Completed and cleaned up." />
+          <StateBanner tone="neutral" headline="This job cannot be authorized now." why="It is no longer waiting for an approval." />
+        </div>
+      </section>
+
+      <section aria-labelledby="g-rows">
+        <h2 id="g-rows">Rows, empty and loading</h2>
+        <div class="rows">
+          <div class="job-row">
+            <div class="who"><span class="ref">#42 WIDGET-42</span><small>example/widgets</small></div>
+            <div class="what">Waiting for your approval.</div>
+            <div class="end"><StatusTag :label="{ text: 'Approval required', tone: 'warn' }" /><UButton>Review approval</UButton></div>
+          </div>
+          <div class="job-row" data-selected>
+            <div class="who"><span class="ref">#41 WIDGET-41</span><small>example/widgets</small></div>
+            <div class="what">The agent is working. (the row last opened)</div>
+            <div class="end"><StatusTag :label="{ text: 'Running', tone: 'info' }" /></div>
+          </div>
+        </div>
+        <div class="grid mt-3">
+          <div class="rows"><EmptyState title="Nothing needs you" body="Approvals, questions and stopped jobs appear here." /></div>
+          <div class="rows"><EmptyState title="Not known right now" body="The queue could not be read since the last successful read. This is not shown as empty." icon="i-lucide-triangle-alert" /></div>
+        </div>
+        <SkeletonRows class="mt-3" :rows="2" />
+      </section>
+
+      <section aria-labelledby="g-rail" class="panel">
+        <h2 id="g-rail">Lifecycle rail and evidence packets</h2>
+        <div class="grid">
+          <div v-for="r in rails" :key="r.name">
+            <h3 class="mb-2">{{ r.name }}</h3>
+            <LifecycleRail :steps="r.steps" />
+          </div>
+        </div>
+        <div class="bar">
+          <span class="packet" data-bound>digest <b>{{ "a".repeat(64) }}</b></span>
+          <span class="packet">pull request <b>#57</b></span>
+          <span class="packet">verified head <b>{{ "c0ffee".padEnd(40, "0") }}</b></span>
+        </div>
+      </section>
+
+      <section aria-labelledby="g-steps" class="panel">
+        <h2 id="g-steps">Steppers</h2>
+        <FlowStepper label="Setup stages" :steps="[{ name: 'GitHub', state: 'done' }, { name: 'Repository', state: 'done' }, { name: 'Agent', state: 'current' }, { name: 'Readiness', state: 'todo' }, { name: 'Start', state: 'todo' }]" />
+        <div class="mt-3" /><FlowStepper label="Policy edit stages" :steps="[{ name: 'Edit', state: 'done' }, { name: 'Review', state: 'current' }, { name: 'Confirm', state: 'todo' }, { name: 'Written locally', state: 'todo' }, { name: 'On the base branch', state: 'todo' }]" />
+      </section>
+
+      <section aria-labelledby="g-code" class="panel">
+        <h2 id="g-code">Code and output</h2>
+        <pre class="code-surface">$ comforge verify WIDGET-42
+PASS  validation (3 commands)</pre>
+      </section>
+    </main>
+    </div></div>
+  </UApp>
+</template>
+
+<style scoped>
+/* A sheet of every component: the shell grows with its content instead of scrolling inside one window. */
+.gallery-shell { height: auto; min-height: 100vh; }
+.gallery-shell .content { overflow: visible; }
+</style>

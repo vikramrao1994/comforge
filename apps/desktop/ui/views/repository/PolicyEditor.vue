@@ -4,8 +4,11 @@
  * every draft in the preview (valid or not, tightened or relaxed); the exact text and its
  * difference are shown before anything is written, and the write is confirmed natively.
  */
+import IconAction from "../../components/IconAction.vue";
 import { computed, ref, watch } from "vue";
 import AppNotice from "../../components/AppNotice.vue";
+import FlowStepper, { type FlowStep } from "../../components/FlowStepper.vue";
+import StateBanner from "../../components/StateBanner.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import type { Label } from "../../model.ts";
 import {
@@ -43,10 +46,25 @@ const file = ref<{ path: string; exists: boolean; revision: string | null; value
 const draft = ref<Policy | null>(null);
 const problem = ref<string | null>(null);
 const preview = ref<Record<string, any> | null>(null);
+/** Where the edit is: a draft, under review, or written locally (never "on the base branch" here). */
+const stage = ref<"edit" | "review" | "written">("edit");
+/** The write was refused because the file or the preview changed since it was reviewed. */
+const conflict = ref<string | null>(null);
+const STALE = new Set(["plan-stale", "plan-expired", "policy-stale"]);
+const steps = computed<FlowStep[]>(() => {
+  const at = { edit: 0, review: 1, written: 3 }[stage.value];
+  return ["Edit", "Review", "Confirm", "Written locally", "On the base branch"].map((name, i) => ({
+    name,
+    // The base branch is never claimed here: it changes only by a reviewed merge, on GitHub.
+    state: i < at ? "done" : i === at ? "current" : "todo",
+  }));
+});
 
 async function load() {
   preview.value = null;
   problem.value = null;
+  conflict.value = null;
+  stage.value = "edit";
   file.value = await store.run("policy", () => bridge.repositoryRead(props.handle, "policyRead", { kind: kind.value }));
   draft.value = file.value?.value ? JSON.parse(JSON.stringify(file.value.value)) : null;
   syncForms();
@@ -78,6 +96,7 @@ function edit(change: (d: Policy) => Edit) {
   problem.value = null;
   draft.value = r.draft;
   preview.value = null;
+  stage.value = "edit";
 }
 const applyCommands = () => edit((d) => setValidationCommands(d, commands.value));
 const applyTdd = () => edit((d) => setTdd(d, tdd.value));
@@ -111,9 +130,11 @@ function useJson() {
 // ── Preview and write ───────────────────────────────────────────────────────────────────
 async function review() {
   if (!draft.value) return;
+  conflict.value = null;
   preview.value = await store.run("policy-preview", () =>
     bridge.repositoryPreview(props.handle, "policy", { kind: kind.value, draft: draft.value as Policy }),
   );
+  if (preview.value) stage.value = "review";
 }
 async function write() {
   const p = preview.value?.plan;
@@ -122,6 +143,13 @@ async function write() {
   if (done) {
     store.notice = `${file.value?.path} was written locally. Commit it and merge it through review: governed work reads the policy from the base branch.`;
     await load();
+    stage.value = "written";
+  } else if (store.lastError && STALE.has(store.lastError.code)) {
+    // Nothing was written. The draft is kept; the review must be made again against the file now.
+    conflict.value = store.lastError.code;
+    store.lastError = null;
+    preview.value = null;
+    stage.value = "edit";
   }
 }
 const verdict = computed<Label | null>(() => {
@@ -145,6 +173,20 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
     <p class="muted">
       Edit <code>{{ file?.path ?? "…" }}</code> here. Each change is previewed and judged by the published Comforge policy engine first, then written locally after you confirm. Values not shown here are kept as they are.
     </p>
+    <FlowStepper :steps="steps" label="Policy edit stages" class="my-2" />
+    <StateBanner
+      v-if="conflict"
+      tone="warn"
+      live
+      headline="Nothing was written: the file or the preview changed since you reviewed it."
+      why="Your draft is kept. Preview it again to review it against the file as it is now, or discard it and read the file again."
+      :code="conflict"
+    >
+      <template #actions>
+        <UButton :disabled="store.busy !== null" @click="review">Preview again</UButton>
+        <UButton color="neutral" variant="outline" @click="load">Discard and reload</UButton>
+      </template>
+    </StateBanner>
     <AppNotice v-if="file && !file.exists">This file does not exist yet. Create it with <strong>Set up Comforge</strong> above, then edit it here.</AppNotice>
     <AppNotice v-if="file?.problem" tone="error">The file is not valid JSON ({{ file.problem }}). Fix it in your editor; nothing is written over it here.</AppNotice>
     <AppNotice v-if="problem" tone="error">{{ problem }}</AppNotice>
@@ -156,7 +198,7 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
         <div v-for="(command, i) in commands" :key="i" class="bar">
           <UInput v-model="command.name" :aria-label="`Name of command ${i + 1}`" class="w-40" spellcheck="false" />
           <UInput v-model="command.run" :aria-label="`Command ${i + 1}`" class="w-full" spellcheck="false" />
-          <UButton color="neutral" variant="outline" :aria-label="`Remove command ${i + 1}`" @click="commands.splice(i, 1)">Remove</UButton>
+          <IconAction action="delete" :label="`Remove command ${i + 1}`" @click="commands.splice(i, 1)" />
         </div>
         <div class="bar">
           <UButton color="neutral" variant="outline" @click="commands.push({ name: '', run: '' })">Add command</UButton>
@@ -181,7 +223,7 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
         <label for="tdd-run">Focused test command</label>
         <UInput id="tdd-run" v-model="tdd.run" class="w-full" spellcheck="false" placeholder="bun test" />
         <label for="tdd-paths">Test paths (one per line)</label>
-        <UTextarea id="tdd-paths" v-model="tdd.testPaths" class="w-full" rows="2" spellcheck="false" />
+        <UTextarea id="tdd-paths" v-model="tdd.testPaths" class="w-full" :rows="2" spellcheck="false" />
         <small>A generic runner never proves a failing test first, so enforce needs bun, vitest, go or pytest. Cargo has no focused runner.</small>
         <div><UButton color="neutral" variant="outline" @click="applyTdd">Use these settings</UButton></div>
       </template>
@@ -196,7 +238,7 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
                 <strong>{{ domain.id }}</strong> <code>{{ domain.root }}</code><br />
                 <small>{{ domain.description }}</small>
               </div>
-              <UButton color="neutral" variant="outline" :aria-label="`Remove domain ${domain.id}`" @click="edit((d) => done(removeDomain(d, domain.id)))">Remove</UButton>
+              <IconAction action="delete" :label="`Remove domain ${domain.id}`" @click="edit((d) => done(removeDomain(d, domain.id)))" />
             </div>
             <div class="bar" role="group" :aria-label="`${domain.id} may import`">
               <UCheckbox
@@ -256,7 +298,7 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
 
       <details @toggle="openJson">
         <summary>Advanced: edit the whole file as JSON</summary>
-        <UTextarea v-model="json" class="w-full font-mono" rows="14" spellcheck="false" aria-label="The policy file as JSON" />
+        <UTextarea v-model="json" class="w-full font-mono" :rows="14" spellcheck="false" aria-label="The policy file as JSON" />
         <UButton color="neutral" variant="outline" @click="useJson">Use this JSON</UButton>
       </details>
 
@@ -283,10 +325,10 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
       </AppNotice>
       <details open>
         <summary>Exact difference</summary>
-        <pre class="diff">{{ preview.preview.diff.lines.join("\n") }}</pre>
+        <pre class="diff code-surface">{{ preview.preview.diff.lines.join("\n") }}</pre>
       </details>
       <div class="bar">
-        <UButton color="neutral" variant="outline" @click="preview = null">Back</UButton>
+        <UButton color="neutral" variant="outline" @click="(preview = null), (stage = 'edit')">Back</UButton>
         <UButton :disabled="store.busy !== null || preview.preview.unchanged" @click="write">Write file…</UButton>
       </div>
       <small>Written locally only. Nothing is committed or pushed.</small>

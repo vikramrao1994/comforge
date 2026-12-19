@@ -37,14 +37,18 @@ place to go. `bun run check:design` (in `apps/website`) enforces the mechanical 
 | Focus ring of Nuxt UI controls (full-strength action colour, 2 px offset) | `main.css` (one rule; Nuxt UI's own halo is 25% alpha and under 3:1) |
 | Long-form documentation typography | `.prose-content` in `main.css` (the only consumer is `DocsPage`) |
 | Shared in-place value change (`<Transition name="state">`), one-shot reveal | `main.css` |
-| A page's or section's kicker (`.eyebrow`: mono, uppercase, tracked, action colour) | `main.css` (every page with a kicker) |
+| A page's or section's kicker (`.eyebrow`: 12/600, uppercase, 0.08em, action colour) | `main.css` (every page with a kicker, and the desktop window) |
+| The shared design language with the desktop window (#192): Fira Sans (`--font-sans`, served from `@fontsource/fira-sans`), surface tokens (`--border-subtle`, `--shadow-card`, `--shadow-capsule`, `--surface-inset`, `--surface-row-hover`, `--surface-row-current`, `--radius-plate`, `--radius-group`, `--tone-*`) and their parts: `.card` (a group on the page: the inset tint), `.card-frame` (a hairline-bounded list or table), `.plate` (what floats: a capture), `.pill` (a status badge), `.chip` and `.chip-secondary` (every button) | `main.css`; which buttons are chips: `utils/buttonTheme.ts` (Nuxt UI's button theme, read by `app.config.ts` and by the desktop window) |
 | A component's chrome (borders, local states, its one exceptional animation) | that component's `<style scoped>` |
 | Placement and spacing between components | the page that places them |
 
 - Share a rule when independent consumers encode the **same decision**, at their nearest common
   owner; matching numbers alone are not a shared decision.
 - Surfaces: canvas, content surface, floating chrome (header, modal). Do not nest elevated cards
-  inside cards; group inside a surface with type, spacing and hairlines (`border-t`).
+  inside cards; group inside a surface with type, spacing and hairlines (`border-t`). A card on a
+  page is `.card` (the inset tint and the group radius), a list or table `.card-frame`, a capture
+  `.plate`; muted words on a tint take the toned step. The desktop window follows the same rules
+  ([desktop frontend](desktop-frontend.md)).
 - Actions: one primary (`UButton`), secondary (`variant="outline"`), tertiary (`variant="ghost"`
   or `link`) per region.
 - Progressive disclosure hides evidence detail, never essential information.
@@ -286,7 +290,8 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `BenchmarkExplorer` | metric/view selection, bars and table | `/benchmarks` |
 | `PolicyExplorer` | real policy decisions over fixtures | `/showcase`, `/security` |
 | `ArtifactLifecycle` | manifest and in-browser SHA-256 verification | `/showcase` |
-| `ComparisonMatrix`, `StatusBadge` | the comparison grid and status labels | `/compare`, `/compare/*` |
+| `ComparisonMatrix`, `StatusBadge` | the comparison grid and status labels (`StatusBadge` is the shared `.pill`) | `/compare`, `/compare/*` |
+| `utils/buttonTheme.ts` | which buttons carry the shared chip (every one; secondary is the quiet chip) | `app.config.ts`; the desktop window's `vite.config.ts` |
 | `useSite`, `useDocsNav` | generated repository facts, docs tree (groups and sub-groups in manifest order) | pages and components |
 | `useReducedMotion` | the motion preference: one media-query listener for the page | motion consumers |
 | `useReveal` | the one-shot reveal of a page's sections: one observer for all of them | `/` |

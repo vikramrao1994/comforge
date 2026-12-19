@@ -167,7 +167,8 @@
         "docs/guides/dispatcher-desktop.md",
         "docs/decisions/0015-dispatcher-desktop.md",
         "docs/reports/desktop-001.md",
-        "docs/contributing/website-frontend.md"
+        "docs/contributing/website-frontend.md",
+        "docs/contributing/desktop-frontend.md"
       ],
       "validation": [
         "cd apps/desktop && bun install --frozen-lockfile && bun run check:types && bun run test && bun run test:e2e",

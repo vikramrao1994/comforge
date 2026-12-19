@@ -27,7 +27,7 @@ const capture = computed(() => {
 
 <template>
   <figure :data-testid="`capture-${name}`">
-    <div class="capture-frame overflow-hidden rounded-xl border border-default bg-default">
+    <div class="capture-frame overflow-hidden plate bg-default">
       <img
         class="capture-image dark:hidden"
         :src="capture.light"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppNotice from "../components/AppNotice.vue";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import FlowStepper, { type FlowStep } from "../components/FlowStepper.vue";
 import StatusTag from "../components/StatusTag.vue";
 import { addRepository, setDefaultAgent } from "../draft.ts";
 import type { Label } from "../model.ts";
@@ -26,6 +27,22 @@ const agentCheck = computed(() => doctor.value?.checks.find((c) => c.id === `age
 const failed = computed(() => doctor.value?.checks.filter((c) => c.status === "fail") ?? []);
 const isolation = computed(() => doctor.value?.checks.find((c) => c.id === "isolation") ?? null);
 const tag = (done: boolean, pending = "To do"): Label => (done ? { text: "Done", tone: "ok" } : { text: pending, tone: "warn" });
+// The stages, each done only when what it needs holds now (never to look finished); the current
+// stage is the first that does not.
+const steps = computed<FlowStep[]>(() => {
+  const done = [
+    github.value?.connected === true,
+    repositories.value.length > 0,
+    agentCheck.value?.status === "pass",
+    Boolean(doctor.value) && failed.value.length === 0,
+    ["listening", "paused", "external"].includes(store.runtime?.state ?? ""),
+  ];
+  const at = done.indexOf(false);
+  return ["GitHub", "Repository", "Agent", "Readiness", "Start"].map((name, i) => ({
+    name,
+    state: done[i] ? "done" : i === at ? "current" : "todo",
+  }));
+});
 
 async function checkGithub() {
   github.value = await bridge.githubIdentity();
@@ -110,8 +127,13 @@ async function start() {
 </script>
 
 <template>
-  <h1 tabindex="-1">Set up your dispatcher</h1>
-  <p>Connect a repository and choose how jobs may run. You can come back to any step.</p>
+  <div class="page-head">
+    <div>
+      <h1 tabindex="-1">Set up your dispatcher</h1>
+      <p class="lead">Connect a repository and choose how jobs may run. You can come back to any step.</p>
+    </div>
+  </div>
+  <section aria-label="Progress" class="mt-4"><FlowStepper :steps="steps" label="Setup stages" /></section>
 
   <div class="panel list">
     <div>
@@ -185,7 +207,7 @@ async function start() {
     </div>
 
     <div>
-      <h2>4. Review and start</h2>
+      <h2>4. Readiness and start</h2>
       <dl class="facts">
         <dt>Mode</dt>
         <dd>{{ isolation?.status === "pass" ? "Unattended: an isolated deployment is declared and its checks hold" : "Attended: you stay at this computer while jobs run" }}</dd>

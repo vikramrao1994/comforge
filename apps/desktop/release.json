@@ -1,11 +1,11 @@
 {
   "schema": "comforge-desktop-release-intent/v1",
-  "version": "0.1.1",
-  "summary": "Fixes the macOS disk image that macOS refused as damaged, and adds signed updates.",
+  "version": "0.1.2",
+  "summary": "A redesigned, state-driven window in the design language it now shares with the website.",
   "changes": [
-    "macOS: the application bundle is now signed ad hoc and sealed, with its bundled runtime; 0.1.0 shipped without a seal, so macOS on Apple silicon refused it as damaged.",
-    "macOS: the application checks for a newer version and installs it only if the update verifies against the key built into it, never while the dispatcher is listening or a job is running.",
-    "Settings has an Updates panel: check now, release notes, download progress, and two preferences (automatic checks; download and install on quit).",
-    "The build says what it is: a developer preview that is ad-hoc signed and not notarized."
+    "One status strip on every screen, and an inbox of what needs you, one row per job with its action: approvals, questions, stopped jobs, then pull requests waiting for your review.",
+    "Each job says what is happening, why and what to do next; the approval review shows the exact digest and is marked stale, and cannot be approved, if the job changes while you read it.",
+    "An agent's newer question never takes the answer you were writing; a pull request recorded while delivery is unconfirmed is said as exactly that, and is reconciled, never sent again.",
+    "The design language shared with the website: Fira Sans, a framed workspace, pill status tags, chip and icon buttons; motion only where a recorded state changed, and Settings > Appearance for the theme and reduced motion."
   ]
 }

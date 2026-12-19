@@ -35,6 +35,11 @@
  *   none }` and hides the whole page; an ancestor class needs no `:global` (`.dark .x`).
  *
  * Proportionate by design: it reads text, it does not parse CSS. Exit 1 with one line per problem.
+ *
+ * The desktop application's window imports this stylesheet and runs the same rules over its own
+ * sources (apps/desktop/ui/test/design.test.ts), with its two differences passed as options: the
+ * files that own a refresh timer (`timerOwners`, each must clear what it sets) and the files that
+ * own the signal accent (`signalOwners`). The defaults are this site's.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -64,10 +69,19 @@ const LITERAL_DURATION =
   /\b(?:transition(?:-duration)?|animation(?:-duration)?)\s*:[^;{}]*\b\d+(?:\.\d+)?m?s\b/;
 const TAILWIND_DURATION = /\bduration-\d+\b/;
 
+export interface DesignOptions {
+  /** Files that may run an interval timer (a data refresh, never motion); each must clear it. */
+  timerOwners?: readonly string[];
+  /** The visual grammar's owners, which may use the signal accent (default: this site's). */
+  signalOwners?: readonly string[];
+}
+
 export function checkDesign(
   sources: SourceFile[],
   pkg: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> },
+  options: DesignOptions = {},
 ): string[] {
+  const timerOwners = options.timerOwners ?? [];
   const problems: string[] = [];
   const css = sources.find((s) => s.path.endsWith("assets/css/main.css"));
   const others = sources.filter((s) => s !== css);
@@ -90,7 +104,14 @@ export function checkDesign(
       problems.push(
         `reduced-motion-pair: ${f.path} animates without an adjacent prefers-reduced-motion rule`,
       );
-    if (/\bsetInterval\s*\(|\brequestAnimationFrame\s*\(/.test(f.text))
+    if (timerOwners.includes(f.path)) {
+      if (/\brequestAnimationFrame\s*\(/.test(f.text))
+        problems.push(
+          `timers: ${f.path} uses requestAnimationFrame; a timer owner refreshes data, it does not animate`,
+        );
+      if (/\bsetInterval\s*\(/.test(f.text) && !/\bclearInterval\s*\(/.test(f.text))
+        problems.push(`timers: ${f.path} sets an interval it never clears`);
+    } else if (/\bsetInterval\s*\(|\brequestAnimationFrame\s*\(/.test(f.text))
       problems.push(
         `timers: ${f.path} uses setInterval or requestAnimationFrame; schedule with a cleared setTimeout`,
       );
@@ -154,7 +175,7 @@ export function checkDesign(
         );
     });
   problems.push(...checkAmbient(sources));
-  problems.push(...checkSignal(sources));
+  problems.push(...checkSignal(sources, options.signalOwners));
   problems.push(...checkIcons(sources));
 
   const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
@@ -173,11 +194,14 @@ export const SIGNAL_OWNERS = [
   "app/components/AgentSetup.vue",
 ];
 /** The signal accent keeps one meaning: a live path or a binding, always with a non-colour cue. */
-export function checkSignal(sources: SourceFile[]): string[] {
+export function checkSignal(
+  sources: SourceFile[],
+  owners: readonly string[] = SIGNAL_OWNERS,
+): string[] {
   const problems: string[] = [];
   for (const f of sources) {
     if (!/--site(?:-code)?-signal\b/.test(f.text)) continue;
-    if (!SIGNAL_OWNERS.includes(f.path)) {
+    if (!owners.includes(f.path)) {
       problems.push(
         `signal: ${f.path} uses the signal accent; only the visual grammar's owners may (a live path or a binding)`,
       );

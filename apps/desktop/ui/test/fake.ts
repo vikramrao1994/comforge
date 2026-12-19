@@ -72,6 +72,10 @@ export interface Fake extends Bridge {
     /** What the native side knows about updates, and what the next check finds. */
     update: UpdateState;
     offers: boolean;
+    /** The specification digest `inspect` reports (a change makes an open review stale). */
+    digest?: string;
+    /** More of a job's record, by job id, merged into what `inspect` returns (delivery, heads…). */
+    records?: Record<string, Json>;
   };
   count(name: string): number;
 }
@@ -149,9 +153,10 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         if (method === "inspect")
           return {
             job: {
-              candidate: { repository: "example/widgets", repositoryId: 4242, kind: "initial", specDigest: DIGEST, issue: 42 },
+              candidate: { repository: "example/widgets", repositoryId: 4242, kind: "initial", specDigest: state.digest ?? DIGEST, issue: 42 },
               attempts: [],
               cancelRequested: false,
+              ...(state.records?.[String(params.jobId)] ?? {}),
             },
           } as never;
         if (method === "policy") return { policies: [{ agent: "claude-code", commands: ["bun run test"], digest: "d1" }] } as never;

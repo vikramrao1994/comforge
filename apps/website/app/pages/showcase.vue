@@ -22,7 +22,7 @@ const href = (s: string) => (s.startsWith("https://") ? s : `${repository}/blob/
       <h2 id="cs" class="text-2xl font-bold text-highlighted">Case study: {{ cs.title }}</h2>
       <p class="mt-2 max-w-3xl text-muted">{{ cs.summary }}</p>
       <ol class="mt-6 space-y-3">
-        <li v-for="(s, i) in cs.steps" :key="s.step" class="grid gap-2 rounded-lg border border-default p-4 sm:grid-cols-[10rem_1fr]">
+        <li v-for="(s, i) in cs.steps" :key="s.step" class="grid gap-2 card p-4 sm:grid-cols-[10rem_1fr]">
           <span class="font-semibold"><span class="font-mono text-xs text-primary">0{{ i + 1 }}</span> {{ s.step }}</span>
           <span class="text-sm">{{ s.fact }} <a :href="href(s.source)" class="text-primary underline underline-offset-2">Source</a></span>
         </li>

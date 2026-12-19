@@ -147,7 +147,7 @@ Per-package references are the package READMEs: [cli](../packages/cli/README.md)
 [release governance](contributing/release-governance.md) ·
 [CI and impact routing](contributing/ci.md) ·
 [release publisher transition](contributing/release-transition.md) ·
-[the developer website](contributing/website.md) and [its frontend rules](contributing/website-frontend.md) · [decisions](decisions/) ·
+[the developer website](contributing/website.md) and [its frontend rules](contributing/website-frontend.md) · [the desktop window's frontend rules](contributing/desktop-frontend.md) · [decisions](decisions/) ·
 reports: [documentation-001](reports/documentation-001.md), [documentation-002](reports/documentation-002.md),
 [documentation-003](reports/documentation-003.md),
 [developer-experience-001](reports/developer-experience-001.md),
@@ -172,6 +172,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [dispatch-secrets-001](reports/dispatch-secrets-001.md),
 [desktop-001](reports/desktop-001.md),
 [website-desktop-001](reports/website-desktop-001.md),
+[desktop-ux-002](reports/desktop-ux-002.md),
 [docs-rendering-001](reports/docs-rendering-001.md),
 [docs-skill-001](reports/docs-skill-001.md),
 [homepage-004](reports/homepage-004.md),

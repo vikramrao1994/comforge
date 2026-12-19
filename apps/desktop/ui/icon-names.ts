@@ -1,5 +1,6 @@
 /** Every Lucide glyph this application (and the Nuxt UI controls it uses) may show. */
 export const ICONS = [
+  "arrow-left",
   "check",
   "chevron-down",
   "chevron-up",
@@ -7,14 +8,20 @@ export const ICONS = [
   "circle-check",
   "circle-dot",
   "circle-x",
+  "external-link",
+  "eye",
   "folder-git-2",
+  "git-pull-request",
   "inbox",
   "info",
   "list-checks",
   "loader-circle",
   "minus",
+  "refresh-cw",
+  "search",
   "settings",
   "shield-alert",
+  "trash-2",
   "triangle-alert",
   "x",
 ] as const;

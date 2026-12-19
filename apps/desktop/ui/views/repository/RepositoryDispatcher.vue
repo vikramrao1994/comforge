@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** This computer's settings for dispatching one repository: its route, commands and secrets. */
+import IconAction from "../../components/IconAction.vue";
 import { computed, onMounted, ref } from "vue";
 import AppNotice from "../../components/AppNotice.vue";
 import StatusTag from "../../components/StatusTag.vue";
@@ -109,7 +110,7 @@ async function runDoctor() {
     <div class="panel">
       <h2>Execution policy</h2>
       <label for="commands">Allowed commands (one per line; empty inherits the agent client's own defaults)</label>
-      <UTextarea class="w-full" id="commands" v-model="commandsText" rows="4" spellcheck="false" placeholder="bun run test" @change="applyCommands" />
+      <UTextarea class="w-full" id="commands" v-model="commandsText" :rows="4" spellcheck="false" placeholder="bun run test" @change="applyCommands" />
       <small>Plain words only: the engine refuses shell syntax. A listed command switches this repository's policy to enforced.</small>
 
       <div class="row">
@@ -124,7 +125,7 @@ async function runDoctor() {
           </div>
           <div class="bar">
             <StatusTag :label="binding.from && stored[binding.from] ? { text: 'Stored', tone: 'ok' } : { text: 'No value stored', tone: 'warn' }" />
-            <UButton color="neutral" variant="outline" @click="removeBinding(binding.name, binding.from)">Remove…</UButton>
+            <IconAction action="delete" :label="`Remove the binding ${binding.name}…`" :pending="store.busy === 'secret'" @click="removeBinding(binding.name, binding.from)" />
           </div>
         </div>
       </div>

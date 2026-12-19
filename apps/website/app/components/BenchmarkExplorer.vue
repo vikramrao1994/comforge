@@ -43,7 +43,7 @@ const armColor: Record<Arm, string> = { A: "bg-slate-300 dark:bg-slate-600", B: 
       <fieldset>
         <legend class="mb-2 text-sm font-medium">Metric</legend>
         <div class="flex flex-wrap gap-2">
-          <label v-for="m in metricIds" :key="m" class="cursor-pointer rounded-md border px-3 py-1.5 text-sm has-[:checked]:border-(--ui-primary) has-[:checked]:bg-elevated has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--ui-primary) border-default">
+          <label v-for="m in metricIds" :key="m" class="cursor-pointer rounded-(--radius-group) border px-3 py-1.5 text-sm has-[:checked]:border-(--ui-primary) has-[:checked]:bg-elevated has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--ui-primary) border-(--border-subtle)">
             <input v-model="metric" type="radio" name="metric" :value="m" class="sr-only">{{ METRICS[m].label }}
           </label>
         </div>
@@ -51,7 +51,7 @@ const armColor: Record<Arm, string> = { A: "bg-slate-300 dark:bg-slate-600", B: 
       <fieldset>
         <legend class="mb-2 text-sm font-medium">View</legend>
         <div class="flex gap-2">
-          <label v-for="o in [{ v: 'total', l: 'Totals' }, { v: 'task', l: 'Per task' }]" :key="o.v" class="cursor-pointer rounded-md border border-default px-3 py-1.5 text-sm has-[:checked]:border-(--ui-primary) has-[:checked]:bg-elevated has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--ui-primary)">
+          <label v-for="o in [{ v: 'total', l: 'Totals' }, { v: 'task', l: 'Per task' }]" :key="o.v" class="cursor-pointer rounded-(--radius-group) border border-(--border-subtle) px-3 py-1.5 text-sm has-[:checked]:border-(--ui-primary) has-[:checked]:bg-elevated has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--ui-primary)">
             <input v-model="view" type="radio" name="view" :value="o.v" class="sr-only">{{ o.l }}
           </label>
         </div>
@@ -89,9 +89,9 @@ const armColor: Record<Arm, string> = { A: "bg-slate-300 dark:bg-slate-600", B: 
     </table>
 
     <div class="grid gap-4 sm:grid-cols-3">
-      <div class="rounded-lg border border-default p-4"><p class="text-xs text-muted">Input-equivalent tokens, guided vs vanilla</p><p class="mt-1 text-2xl font-bold">{{ pct(change.C.inputEquivalent) }}</p><p class="text-xs text-muted">passive {{ pct(change.B.inputEquivalent) }}</p></div>
-      <div class="rounded-lg border border-default p-4"><p class="text-xs text-muted">Cache-neutral cost, guided vs vanilla</p><p class="mt-1 text-2xl font-bold">{{ pct(change.C.cacheNeutralUsd) }}</p><p class="text-xs text-muted">passive {{ pct(change.B.cacheNeutralUsd) }}</p></div>
-      <div class="rounded-lg border border-default p-4"><p class="text-xs text-muted">Harness wall clock, guided vs vanilla</p><p class="mt-1 text-2xl font-bold">{{ pct(change.C.wallMs) }}</p><p class="text-xs text-muted">passive {{ pct(change.B.wallMs) }}</p></div>
+      <div class="card p-4"><p class="text-xs text-muted">Input-equivalent tokens, guided vs vanilla</p><p class="mt-1 text-2xl font-bold">{{ pct(change.C.inputEquivalent) }}</p><p class="text-xs text-muted">passive {{ pct(change.B.inputEquivalent) }}</p></div>
+      <div class="card p-4"><p class="text-xs text-muted">Cache-neutral cost, guided vs vanilla</p><p class="mt-1 text-2xl font-bold">{{ pct(change.C.cacheNeutralUsd) }}</p><p class="text-xs text-muted">passive {{ pct(change.B.cacheNeutralUsd) }}</p></div>
+      <div class="card p-4"><p class="text-xs text-muted">Harness wall clock, guided vs vanilla</p><p class="mt-1 text-2xl font-bold">{{ pct(change.C.wallMs) }}</p><p class="text-xs text-muted">passive {{ pct(change.B.wallMs) }}</p></div>
     </div>
     <p class="text-xs text-muted">Changes are computed from unrounded totals by the repository's own aggregation (<code>tooling/benchmarks/guided.ts</code>). {{ g.status }}.</p>
   </div>

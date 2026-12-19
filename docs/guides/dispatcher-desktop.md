@@ -138,15 +138,25 @@ Choose **Start listening…**. Unless you declared an isolated deployment, the r
 dialog says so, and you stay at the computer. An agent runs as you and can read what your account
 can read; this is not a sandbox ([unattended use](local-dispatch.md#keep-it-running)).
 
-A published specification issue appears in the **Inbox** as "Approval required". **Review
-approval** shows the agent, the permitted commands, the secrets, the launch budget, the delivery
-and the expiry. **Approve…** opens a dialog with the exact repository, issue and specification
-digest; confirming records a local authorization bound to that digest. Work starts when the
-runtime picks the job up, and the job's page shows each step only once the dispatcher recorded
-it. A pull request is not a merge, and a merge is not a cleanup.
+The **Inbox** lists what needs you, one row per job with its action on the row: approvals first,
+then an agent's questions, then stopped jobs, then pull requests waiting for your review. The
+status strip at the top of every screen shows whether the dispatcher listens, its heartbeat's age
+and how many jobs need you. If the queue cannot be read, the Inbox says so instead of showing
+itself empty.
 
-When an agent asks a question, the job moves to the top of the Inbox. Its text is marked as the
-agent's, untrusted; your answer is bound to that one open request.
+A published specification issue appears as "Approval required". **Review approval** shows the
+agent, the permitted commands, the secrets and the exact specification digest, then the launch
+budget, the expiry and the delivery. **Approve…** opens a dialog with the exact repository, issue
+and digest; confirming records a local authorization bound to that digest. If the job changes
+while you review it, the review is marked stale and cannot be approved until you **Review again**.
+Work starts when the runtime picks the job up, and the job's page shows each step only once the
+dispatcher recorded it. A pull request is not a merge, and a merge is not a cleanup; a pull
+request the record names while delivery is not confirmed is shown as exactly that, and you
+**Reconcile…** rather than send it again.
+
+When an agent asks a question, the job joins the Inbox with **Answer**. Its text is marked as the
+agent's, untrusted; your answer is bound to that one open request. If a newer question replaces
+it while you type, your draft is kept and is sent only after you choose **Answer this question**.
 
 ## 5. Give a repository a secret (optional)
 
@@ -181,6 +191,9 @@ a target answers is read as a command.
 
 A runtime that stops unexpectedly is shown as such and is not restarted for you. Jobs it was
 running are held as "outcome unknown" until you **Reconcile…** them; nothing is rerun.
+
+**Settings → Appearance** chooses the theme (the system's, light or dark) and whether motion is
+reduced whatever the system says; both apply at once and stay on this computer.
 
 ## Verify the installation and the runtime
 

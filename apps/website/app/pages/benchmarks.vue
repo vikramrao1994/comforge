@@ -19,11 +19,11 @@ const setup = g.setup as Record<string, unknown> & { packages: Record<string, st
     <section class="mt-12" aria-labelledby="explorer">
       <h2 id="explorer" class="text-2xl font-bold text-highlighted">guided-integration-001 explorer</h2>
       <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-3">
-        <div class="rounded-lg border border-default p-4"><dt class="font-semibold">Vanilla (A)</dt><dd class="mt-1 text-muted">{{ (setup.arms as Record<string,string>).A }}</dd></div>
-        <div class="rounded-lg border border-default p-4"><dt class="font-semibold">Passive (B)</dt><dd class="mt-1 text-muted">{{ (setup.arms as Record<string,string>).B }}</dd></div>
-        <div class="rounded-lg border border-default p-4"><dt class="font-semibold">Guided (C)</dt><dd class="mt-1 text-muted">{{ (setup.arms as Record<string,string>).C }}</dd></div>
+        <div class="card p-4"><dt class="font-semibold">Vanilla (A)</dt><dd class="mt-1 text-muted">{{ (setup.arms as Record<string,string>).A }}</dd></div>
+        <div class="card p-4"><dt class="font-semibold">Passive (B)</dt><dd class="mt-1 text-muted">{{ (setup.arms as Record<string,string>).B }}</dd></div>
+        <div class="card p-4"><dt class="font-semibold">Guided (C)</dt><dd class="mt-1 text-muted">{{ (setup.arms as Record<string,string>).C }}</dd></div>
       </dl>
-      <div class="mt-8 rounded-xl border border-default p-6"><BenchmarkExplorer /></div>
+      <div class="mt-8 card p-6"><BenchmarkExplorer /></div>
     </section>
 
     <section class="mt-16 grid gap-8 lg:grid-cols-2" aria-labelledby="method">
@@ -59,7 +59,7 @@ const setup = g.setup as Record<string, unknown> & { packages: Record<string, st
     <section class="mt-16" aria-labelledby="component">
       <h2 id="component" class="text-2xl font-bold text-highlighted">Component measurements</h2>
       <p class="mt-2 max-w-3xl text-sm text-muted">Characters of the exact text an agent reads, before and after compact output — including the case where MCP is larger than the CLI's compact JSON. These are a different run and unit from the campaign above and are never combined with it.</p>
-      <img src="/docs-assets/charts/current.svg" alt="Bar chart: characters before and after compact output with the current releases, and the case where MCP is larger than the CLI's compact JSON" class="mt-6 w-full max-w-3xl rounded-lg border border-default" width="760" height="380" loading="lazy">
+      <img src="/docs-assets/charts/current.svg" alt="Bar chart: characters before and after compact output with the current releases, and the case where MCP is larger than the CLI's compact JSON" class="mt-6 w-full max-w-3xl card-frame" width="760" height="380" loading="lazy">
     </section>
   </div>
 </template>

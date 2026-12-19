@@ -66,7 +66,7 @@ onBeforeUnmount(() => {
         <label
           v-for="c in CONNECTIONS"
           :key="c.id"
-          class="group flex min-h-11 cursor-pointer items-center gap-2.5 rounded-(--ui-radius) border border-default px-3 py-2 text-sm font-semibold text-highlighted transition-[border-color] duration-(--motion-fast) has-checked:border-2 has-checked:border-(--ui-primary) has-checked:bg-elevated has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--ui-primary)"
+          class="group flex min-h-11 cursor-pointer items-center gap-2.5 rounded-(--radius-group) border border-(--border-subtle) px-3 py-2 text-sm font-semibold text-highlighted transition-[border-color] duration-(--motion-fast) has-checked:border-2 has-checked:border-(--ui-primary) has-checked:bg-elevated has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--ui-primary)"
         >
           <input v-model="connection" type="radio" name="setup-connection" :value="c.id" :disabled="!mounted" class="sr-only">
           <span class="size-2.5 flex-none rounded-full border-[1.5px] border-(--site-connector) group-has-checked:border-(--site-signal) group-has-checked:bg-(--site-signal)" aria-hidden="true" />

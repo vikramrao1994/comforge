@@ -1,7 +1,7 @@
 {
   "name": "comforge-desktop",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "Comforge Dispatcher Desktop: a local-first desktop control plane for the Comforge dispatcher. Outside the package workspace (own lockfile), never published to npm.",
   "license": "Apache-2.0",
@@ -32,6 +32,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
+    "@fontsource/fira-sans": "5.3.1",
     "@iconify-json/lucide": "1.2.168",
     "@iconify/vue": "5.0.6",
     "@nuxt/ui": "4.13.1",

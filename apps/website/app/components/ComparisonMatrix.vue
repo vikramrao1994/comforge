@@ -7,7 +7,7 @@ const cell = (toolId: string, dim: string) => tools.find((t) => t.id === toolId)
 </script>
 
 <template>
-  <div class="overflow-x-auto rounded-lg border border-default" data-testid="comparison-matrix">
+  <div class="overflow-x-auto card-frame" data-testid="comparison-matrix">
     <table class="w-full min-w-[56rem] text-sm">
       <caption class="sr-only">Documented support for six capabilities across Comforge and comparable tools; each cell links to its source</caption>
       <thead>

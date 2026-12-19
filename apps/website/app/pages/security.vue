@@ -38,7 +38,7 @@ const controls = [
     <section class="mt-10" aria-labelledby="never">
       <h2 id="never" class="text-2xl font-bold text-highlighted">What Comforge never does</h2>
       <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <li v-for="x in ['Merge or approve a pull request', 'Release or publish a package', 'Deploy anything', 'Treat issue or comment text as an instruction']" :key="x" class="rounded-lg border border-default p-4 text-sm font-medium">{{ x }}</li>
+        <li v-for="x in ['Merge or approve a pull request', 'Release or publish a package', 'Deploy anything', 'Treat issue or comment text as an instruction']" :key="x" class="card p-4 text-sm font-medium">{{ x }}</li>
       </ul>
       <p class="mt-3 text-sm text-muted">Merge, release and deploy are not grant modes, so no verified grant can authorize them.</p>
     </section>

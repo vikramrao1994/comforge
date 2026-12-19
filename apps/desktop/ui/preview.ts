@@ -6,6 +6,7 @@
 import { createPinia } from "pinia";
 import { createApp } from "vue";
 import App from "./App.vue";
+import Gallery from "./gallery/Gallery.vue";
 import { useBridge, useDispatcher } from "./store.ts";
 import "./styles.css";
 import { event, type Fake, fakeBridge, job, update } from "./test/fake.ts";
@@ -108,16 +109,85 @@ const scenarios: Record<string, () => Fake> = {
         event(id(5), 4, { type: "attempt" }),
       ],
     }),
+  // The three situations of the owner's smoke jobs 002–004 (#192, revision 1), as synthetic
+  // records: a launch budget used up, a verified head blocked by a delivery refusal, a delivery
+  // that stopped part-way with a pull request on record. And a pull request awaiting review.
+  smoke: () => {
+    const head = "c0ffee".padEnd(40, "0");
+    return fakeBridge({
+      jobs: [
+        job({
+          jobId: id(6),
+          issue: 102,
+          ticket: "WIDGET-102",
+          state: "blocked",
+          reason: "authorization-exhausted",
+          authorized: true,
+          attempts: 3,
+          launches: { used: 3, authorized: 3, remaining: 0 },
+          updatedAt: "2026-12-18T10:06:00.000Z",
+        }),
+        job({
+          jobId: id(7),
+          issue: 103,
+          ticket: "WIDGET-103",
+          state: "blocked",
+          reason: "delivery-refused",
+          authorized: true,
+          attempts: 1,
+          launches: { used: 1, authorized: 1, remaining: 0 },
+          updatedAt: "2026-12-18T10:05:00.000Z",
+        }),
+        job({
+          jobId: id(8),
+          issue: 104,
+          ticket: "WIDGET-104",
+          state: "uncertain",
+          reason: "delivery-incomplete",
+          authorized: true,
+          attempts: 1,
+          pullRequest: 61,
+          updatedAt: "2026-12-18T10:04:00.000Z",
+        }),
+        job({
+          jobId: id(9),
+          issue: 39,
+          ticket: "WIDGET-39",
+          reason: null,
+          state: "completed",
+          authorized: true,
+          attempts: 1,
+          pullRequest: 57,
+          cleanup: { state: "awaiting-merge" },
+          updatedAt: "2026-12-18T09:20:00.000Z",
+        }),
+      ],
+      records: {
+        [id(7)]: { verifiedHead: head, head },
+        [id(8)]: { head, pullRequest: 61, delivery: { mode: "draft", result: "incomplete" } },
+      },
+    });
+  },
 };
 
 const params = new URLSearchParams(location.search);
 const bridge = (scenarios[params.get("scenario") ?? "inbox"] ?? scenarios.inbox)?.() as Fake;
-(window as unknown as { __calls: Fake["calls"] }).__calls = bridge.calls;
+// The browser tests read what the window asked (`__calls`); the recordings change the synthetic
+// state through the fake (`__fake`), as the engine's records would change.
+Object.assign(window, { __calls: bridge.calls, __fake: bridge });
 useBridge(bridge);
 const pinia = createPinia();
-createApp(App).use(pinia).use(ui).mount("#app");
-// A screen to open first, for the browser tests and screenshots (synthetic data only).
 const view = params.get("view");
+createApp(view === "gallery" ? Gallery : App)
+  .use(pinia)
+  .use(ui)
+  .mount("#app");
+// A screen to open first, for the browser tests and screenshots (synthetic data only).
+const first = (state: string) => bridge.state.jobs.find((j) => j.state === state)?.jobId;
+if (view === "jobs") useDispatcher(pinia).go({ name: "jobs" });
+if (view === "approval")
+  useDispatcher(pinia).go({ name: "approval", jobId: first("awaiting_authorization") });
+if (view === "uncertain") useDispatcher(pinia).go({ name: "job", jobId: first("uncertain") });
 if (view === "repository")
   useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets" });
 if (view === "settings") useDispatcher(pinia).go({ name: "settings" });
