@@ -66,6 +66,14 @@ export interface Bootstrap {
   platform: { os: string; arch: string; supported: boolean };
   prefs: Prefs;
   focusJob: string | null;
+  /** The sanitized record the last run left when it stopped on a panic (native crashlog.rs). */
+  lastCrash?: {
+    at: string;
+    version: string;
+    thread: string | null;
+    message: string;
+    location: string | null;
+  } | null;
 }
 
 export type RuntimeName =

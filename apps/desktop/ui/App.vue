@@ -20,6 +20,7 @@ import RepositoryView from "./views/RepositoryView.vue";
 import SettingsView from "./views/SettingsView.vue";
 import SetupView from "./views/SetupView.vue";
 import SpecView from "./views/SpecView.vue";
+import WorkflowsView from "./views/WorkflowsView.vue";
 
 const store = useDispatcher();
 const feedback = useFeedback();
@@ -33,10 +34,13 @@ function onKey(event: KeyboardEvent) {
   }
 }
 const main = ref<HTMLElement | null>(null);
+// The primary shell (#201): what needs you, the configured workflow, its executions, the
+// repositories, this computer's settings. Knowledge is reached from the palette (⌘K) and from a
+// repository's Governance tab.
 const nav: { name: RouteName; label: string; icon: string }[] = [
-  { name: "inbox", label: "Inbox", icon: "i-lucide-inbox" },
-  { name: "jobs", label: "Jobs", icon: "i-lucide-list-checks" },
-  { name: "knowledge", label: "Knowledge", icon: "i-lucide-book-open" },
+  { name: "inbox", label: "Overview", icon: "i-lucide-layout-dashboard" },
+  { name: "workflows", label: "Workflows", icon: "i-lucide-workflow" },
+  { name: "jobs", label: "Executions", icon: "i-lucide-list-checks" },
   { name: "repositories", label: "Repositories", icon: "i-lucide-folder-git-2" },
   { name: "settings", label: "Settings", icon: "i-lucide-settings" },
 ];
@@ -47,7 +51,7 @@ const section = computed<RouteName>(() => {
   if (n === "new") return "inbox";
   return n;
 });
-const views = { inbox: InboxView, jobs: JobsView, job: JobView, approval: ApprovalView, repositories: RepositoriesView, repository: RepositoryView, setup: SetupView, settings: SettingsView, new: SpecView, knowledge: KnowledgeView };
+const views = { inbox: InboxView, jobs: JobsView, job: JobView, approval: ApprovalView, repositories: RepositoriesView, repository: RepositoryView, setup: SetupView, settings: SettingsView, new: SpecView, knowledge: KnowledgeView, workflows: WorkflowsView };
 const view = computed(() => views[store.route.name]);
 const leaveAtOnce = (_el: Element, done: () => void) => done();
 const viewKey = computed(() => `${store.route.name}:${store.route.jobId ?? ""}:${store.route.repositoryKey ?? ""}:${store.route.handle ?? ""}`);
@@ -85,7 +89,7 @@ watch(viewKey, async (next, previous) => {
         <SiteLogo />
         <span class="product text-muted">Dispatcher</span>
         <UBadge v-if="store.boot && signingLabel(store.boot.signing).badge" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="signingLabel(store.boot.signing).title">{{ signingLabel(store.boot.signing).badge }}</UBadge>
-        <UButton v-if="store.update && ['available', 'downloaded'].includes(store.update.status)" color="neutral" variant="outline" size="xs" @click="store.go({ name: 'settings' })">Update {{ store.update.available?.version }}</UButton>
+        <UButton v-if="store.update && ['available', 'downloaded'].includes(store.update.status)" color="neutral" variant="outline" size="xs" @click="store.go({ name: 'settings', query: 'updates' })">Update {{ store.update.available?.version }}</UButton>
         <span class="spacer" />
         <StatusStrip />
         <div class="top-actions">

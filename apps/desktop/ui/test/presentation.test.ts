@@ -19,6 +19,7 @@ import {
   jobStatus,
   launchBudget,
   questionState,
+  readiness,
   reviewState,
   runtimeActions,
   scopeCounts,
@@ -306,5 +307,21 @@ describe("the runtime", () => {
     expect(runtimeActions("external")).toEqual([]);
     expect(runtimeActions("unknown")).toEqual([]);
     expect(runtimeActions("not-configured")).toEqual(["setup"]);
+  });
+});
+
+describe("a repository's readiness", () => {
+  test("only a verified trusted baseline is ready; a local draft and an unread repository never are", () => {
+    expect(readiness({ state: "ready-governed" }).label).toEqual({ text: "Ready", tone: "ok" });
+    for (const state of ["local-plan", "awaiting-trusted-baseline", "ready-read-only", "awaiting-owner-authorization", "uninitialized"]) {
+      const r = readiness({ state });
+      expect([state, r.label.tone]).toEqual([state, "warn"]);
+      expect(r.label.text).not.toBe("Ready");
+      expect(r.action.primary).toBe(true);
+    }
+    expect(readiness({ state: "local-plan" }).label.text).toContain("not committed");
+    expect(readiness(null).label.text).toBe("Checking…");
+    expect(readiness({ state: "ready-governed" }, "the folder is not there any more").label).toEqual({ text: "Folder unavailable", tone: "error" });
+    expect(readiness({ state: "quarantined" }).detail).toContain("does not know");
   });
 });

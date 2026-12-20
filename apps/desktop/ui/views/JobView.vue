@@ -130,7 +130,7 @@ function primary() {
 </script>
 
 <template>
-  <UButton variant="ghost" color="neutral" size="sm" icon="i-lucide-arrow-left" class="back" @click="store.go({ name: store.back })">{{ store.back === "inbox" ? "Inbox" : "Jobs" }}</UButton>
+  <UButton variant="ghost" color="neutral" size="sm" icon="i-lucide-arrow-left" class="back" @click="store.go({ name: store.back })">{{ store.back === "inbox" ? "Overview" : "Executions" }}</UButton>
   <template v-if="!merged || !status">
     <h1 tabindex="-1">Job</h1>
     <p class="muted">This job is not in the queue any more, or the queue has not been read yet.</p>

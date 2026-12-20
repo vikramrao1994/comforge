@@ -548,3 +548,86 @@ export function runtimeActions(state: string): RuntimeAction[] {
       return [];
   }
 }
+
+// ── A repository's readiness ─────────────────────────────────────────────────────────────
+
+export interface Readiness {
+  label: Label;
+  /** One sentence: what the repository's own trusted setup says now. */
+  detail: string;
+  /** The one next step, and which tab of the repository takes it. */
+  action: {
+    label: string;
+    tab: "overview" | "governance" | "permissions" | "automation";
+    primary: boolean;
+  };
+}
+
+/**
+ * What a repository's offline doctor says, as one label, one sentence and one next step. The
+ * trusted baseline (committed and on the base branch) and a local draft are never confused: only
+ * "ready-governed" is called ready. Not yet read is "checking", never "ready"; a read that failed
+ * says the folder is unavailable.
+ */
+export function readiness(
+  onboarding: { state?: string; trustedBaseline?: { status?: string } } | null,
+  problem: string | null = null,
+): Readiness {
+  if (problem)
+    return {
+      label: { text: "Folder unavailable", tone: "error" },
+      detail: problem,
+      action: { label: "Open", tab: "overview", primary: false },
+    };
+  switch (onboarding?.state) {
+    case "ready-governed":
+      return {
+        label: { text: "Ready", tone: "ok" },
+        detail: "Its trusted setup is on the base branch and verified.",
+        action: { label: "Open", tab: "overview", primary: false },
+      };
+    case "ready-read-only":
+      return {
+        label: { text: "Ready · a blocker remains", tone: "warn" },
+        detail: "Its setup is on the base branch, and something still blocks governed work.",
+        action: { label: "Review blockers", tab: "governance", primary: true },
+      };
+    case "awaiting-owner-authorization":
+      return {
+        label: { text: "Awaiting your authorization", tone: "warn" },
+        detail: "Its setup waits for the owner's authorization.",
+        action: { label: "Review", tab: "governance", primary: true },
+      };
+    case "awaiting-trusted-baseline":
+      return {
+        label: { text: "Committed · not on the base branch", tone: "warn" },
+        detail: "The setup is committed locally; it is trusted once it is on the base branch.",
+        action: { label: "Review changes", tab: "governance", primary: true },
+      };
+    case "local-plan":
+      return {
+        label: { text: "Local draft · not committed", tone: "warn" },
+        detail:
+          "A setup was planned on this computer and is not committed: nothing is trusted yet.",
+        action: { label: "Review changes", tab: "governance", primary: true },
+      };
+    case "uninitialized":
+      return {
+        label: { text: "Setup needed", tone: "warn" },
+        detail: "Comforge is not set up in this repository.",
+        action: { label: "Set up Comforge", tab: "governance", primary: true },
+      };
+    case undefined:
+      return {
+        label: { text: "Checking…", tone: "neutral" },
+        detail: "Not read yet.",
+        action: { label: "Open", tab: "overview", primary: false },
+      };
+    default:
+      return {
+        label: { text: String(onboarding?.state), tone: "neutral" },
+        detail: `A state this version does not know: ${onboarding?.state}.`,
+        action: { label: "Open", tab: "overview", primary: false },
+      };
+  }
+}

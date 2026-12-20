@@ -51,7 +51,7 @@ const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delive
 <template>
   <div class="exec" :data-layout="execution.layout">
     <ol class="exec-stages" role="tablist" aria-label="Stages of this execution" aria-orientation="horizontal" @keydown="onKey">
-      <li v-for="(s, i) in execution.stages" :key="s.id" class="exec-item" :data-state="s.state" :data-at="s.id === execution.at || undefined">
+      <li v-for="(s, i) in execution.stages" :key="s.id" role="presentation" class="exec-item" :data-state="s.state" :data-at="s.id === execution.at || undefined">
         <button
           :id="`${uid}-stage-${s.id}`"
           type="button"

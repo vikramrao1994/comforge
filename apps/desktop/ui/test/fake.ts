@@ -91,6 +91,8 @@ export interface Fake extends Bridge {
     engine?: { dispatch: string; cli: string };
     /** The repository's follow-up setting (dispatch 0.7.0+). */
     followUp?: FollowUpSetting;
+    /** What the last run left when it stopped on a panic (native crashlog.rs). */
+    lastCrash?: { at: string; version: string; thread: string | null; message: string; location: string | null } | null;
   };
   count(name: string): number;
 }
@@ -235,6 +237,7 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         verification: "verified",
         signing: "adhoc",
         platform: { os: "macos", arch: "aarch64", supported: true },
+        lastCrash: state.lastCrash ?? null,
         prefs: {
           notifyApproval: false,
           notifyQuestion: false,

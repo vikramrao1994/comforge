@@ -97,7 +97,7 @@ test("an update is downloaded and installed", async ({ page }) => {
 
 test("navigation between screens, and back to the row that was opened", async ({ page }) => {
   await open(page, "smoke");
-  for (const name of ["Jobs", "Repositories", "Settings", "Inbox"]) {
+  for (const name of ["Workflows", "Executions", "Repositories", "Settings", "Overview"]) {
     await page
       .getByRole("navigation", { name: "Main" })
       .getByRole("button", { name: new RegExp(`^${name}`) })

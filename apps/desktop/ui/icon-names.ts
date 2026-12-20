@@ -16,6 +16,7 @@ export const ICONS = [
   "git-pull-request",
   "inbox",
   "info",
+  "layout-dashboard",
   "list-checks",
   "loader-circle",
   "minus",
@@ -27,5 +28,6 @@ export const ICONS = [
   "shield-alert",
   "trash-2",
   "triangle-alert",
+  "workflow",
   "x",
 ] as const;

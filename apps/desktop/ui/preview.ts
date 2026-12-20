@@ -318,7 +318,15 @@ if (view === "repository")
   useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets" });
 if (view === "permissions")
   useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets", query: "permissions" });
+if (view === "governance")
+  useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets", query: "governance" });
 if (view === "settings") useDispatcher(pinia).go({ name: "settings" });
+// #201: the settings tabs, the workflow, the repositories and an execution, each on its own.
+for (const tab of ["notifications", "updates", "advanced"])
+  if (view === tab) useDispatcher(pinia).go({ name: "settings", query: tab });
+if (view === "workflows") useDispatcher(pinia).go({ name: "workflows" });
+if (view === "repositories") useDispatcher(pinia).go({ name: "repositories" });
+if (view === "running") useDispatcher(pinia).go({ name: "job", jobId: first("running") });
 if (view === "follow-up") useDispatcher(pinia).go({ name: "job", jobId: first("completed") });
 if (view === "follow-up-round") useDispatcher(pinia).go({ name: "job", jobId: first("ready") });
 if (view === "setup") useDispatcher(pinia).go({ name: "setup" });

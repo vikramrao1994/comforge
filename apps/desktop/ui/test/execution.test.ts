@@ -3,7 +3,7 @@
  * records it, and the map must say exactly what the record shows, stage by stage.
  */
 import { describe, expect, test } from "vitest";
-import { type ExecutionRecord, execution, stageOfState, WORKFLOW } from "../execution.ts";
+import { type ExecutionRecord, execution, stageOfState, WORKFLOW, workflowView } from "../execution.ts";
 import type { DispatchEvent, JobSummary } from "../types.ts";
 import { event, job } from "./fake.ts";
 
@@ -71,6 +71,10 @@ describe("an execution", () => {
     const agent = e.stages.find((s) => s.id === "agent");
     expect(agent?.state).toBe("blocked");
     expect(agent?.summary).toContain("not read");
+    // Even when the queue no longer shows the authorization: the reason names the agent stage.
+    expect(execution(job({ state: "blocked", reason: "preflight-failed" }), [], null).at).toBe("agent");
+    // No reason it names: the first stage the record does not show.
+    expect(execution(job({ ...authorized, state: "blocked", reason: "something-else", attempts: 1 }), [], null).at).toBe("verification");
   });
 
   test("an ambiguous remote write: delivery is uncertain, never published", () => {
@@ -210,5 +214,46 @@ describe("an execution", () => {
     const other = event(`job-${"2".repeat(32)}`, 1, { type: "authorized" });
     const s = execution(job({ ...authorized, state: "ready" }), [other], null).stages.find((x) => x.id === "authorization");
     expect(s?.source.kind).not.toBe("event");
+  });
+});
+
+describe("a repository's workflow", () => {
+  const config = {
+    repositories: {
+      widgets: {
+        repository: "example/widgets",
+        agentPolicy: { mode: "enforced", research: { webSearch: true } },
+        tdd: "observe",
+        followUp: { ci: "correct", reviews: "authorized", requiredChecks: ["test"], rounds: 2 },
+      },
+    },
+    agents: { default: "claude-code", allowed: ["claude-code", "codex"] },
+  };
+  test("the template with this repository's configured facts, names only", () => {
+    const w = workflowView("widgets", config, []);
+    expect(w.map((s) => s.id)).toEqual(WORKFLOW.map((s) => s.id));
+    const facts = Object.fromEntries(w.map((s) => [s.id, s.facts.join(" | ")]));
+    expect(facts.agent).toContain("Agent: claude-code (allowed: claude-code, codex)");
+    expect(facts.agent).toContain("Test-first: observe");
+    expect(facts.agent).toContain("Research tools: web search");
+    expect(facts.checks).toContain("After delivery, CI: correct");
+    expect(facts.checks).toContain("Required checks: test");
+    expect(facts.review).toContain("authorized, up to 2 rounds");
+    expect(workflowView("other", config, [])).toEqual([]);
+  });
+
+  test("each execution is counted at the stage it is at, a stopped one where it stopped", () => {
+    const jobs = [
+      job({ jobId: "a", state: "awaiting_authorization" }),
+      job({ jobId: "b", state: "running", authorized: true, attempts: 1 }),
+      job({ jobId: "c", state: "failed", authorized: true, attempts: 1 }),
+      job({ jobId: "d", state: "completed", authorized: true, attempts: 1, pullRequest: 5, cleanup: { state: "awaiting-merge" } }),
+      job({ jobId: "e", state: "completed", authorized: true, attempts: 1, pullRequest: 6, cleanup: "cleaned" }),
+      job({ jobId: "f", repository: "example/other", state: "running" }),
+    ];
+    const stop = event("c", 4, { type: "transition", from: "verifying", to: "failed" });
+    const at = Object.fromEntries(workflowView("widgets", config, jobs, [stop]).map((s) => [s.id, s.jobs.map((j) => j.jobId).join(",")]));
+    expect(at).toMatchObject({ authorization: "a", agent: "b", verification: "c", review: "d", cleanup: "" });
+    expect(workflowView("widgets", config, jobs, [stop]).find((s) => s.id === "verification")?.stopped).toBe(1);
   });
 });

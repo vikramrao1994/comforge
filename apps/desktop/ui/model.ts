@@ -251,6 +251,14 @@ export function updateProgress(update: UpdateState | null): string {
   return `Downloaded ${mb(p.received)} of ${mb(p.total)} MB (${Math.min(100, Math.round((p.received / p.total) * 100))}%)`;
 }
 
+/** The time of day only ("13:28"), for a compact place such as the status strip. */
+export const clockTime = (iso: string | null | undefined): string => {
+  if (!iso) return "never";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+};
 export const shortTime = (iso: string | null | undefined): string => {
   if (!iso) return "never";
   const d = new Date(iso);

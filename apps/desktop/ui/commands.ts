@@ -8,7 +8,7 @@ import type { JobSummary } from "./types.ts";
 
 export interface Command {
   id: string;
-  group: "Go to" | "Create" | "Repositories" | "Jobs" | "Knowledge";
+  group: "Go to" | "Create" | "Repositories" | "Executions" | "Knowledge";
   label: string;
   hint: string | null;
   target: Route;
@@ -18,15 +18,22 @@ const PLACES: Command[] = [
   {
     id: "go:inbox",
     group: "Go to",
-    label: "Inbox",
+    label: "Overview",
     hint: "What needs you",
     target: { name: "inbox" },
   },
   {
+    id: "go:workflows",
+    group: "Go to",
+    label: "Workflows",
+    hint: "The lifecycle every job follows, per repository",
+    target: { name: "workflows" },
+  },
+  {
     id: "go:jobs",
     group: "Go to",
-    label: "Jobs",
-    hint: "Every job and its history",
+    label: "Executions",
+    hint: "Every job and its stages",
     target: { name: "jobs" },
   },
   {
@@ -47,7 +54,7 @@ const PLACES: Command[] = [
     id: "go:settings",
     group: "Go to",
     label: "Settings",
-    hint: "Runtime, notifications, updates",
+    hint: "General, notifications, updates, advanced",
     target: { name: "settings" },
   },
   {
@@ -87,7 +94,7 @@ export function commands(
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .map((j) => ({
       id: `job:${j.jobId}`,
-      group: "Jobs",
+      group: "Executions",
       label: `${j.ticket ?? `#${j.issue ?? "?"}`} · ${j.repository}`,
       hint: j.state.replaceAll("_", " "),
       target: { name: "job", jobId: j.jobId },

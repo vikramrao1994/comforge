@@ -34,8 +34,8 @@ const state = computed(() => store.runtime?.state ?? "unknown");
 <template>
   <div class="page-head">
     <div>
-      <h1 tabindex="-1">Inbox</h1>
-      <p class="lead">Approvals, questions and stopped jobs, most urgent first.</p>
+      <h1 tabindex="-1">Overview</h1>
+      <p class="lead">What needs you, most urgent first: approvals, questions, stopped jobs and pull requests to review.</p>
     </div>
     <div class="bar">
       <UButton v-if="state === 'listening'" color="neutral" variant="outline" :disabled="store.busy !== null" @click="store.run('pause', () => bridge.runtimePause(true))">Pause listening</UButton>

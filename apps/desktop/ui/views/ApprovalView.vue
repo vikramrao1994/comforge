@@ -134,7 +134,7 @@ async function approve() {
 </script>
 
 <template>
-  <UButton variant="ghost" color="neutral" size="sm" icon="i-lucide-arrow-left" class="back" @click="store.go({ name: store.back })">{{ store.back === "inbox" ? "Inbox" : "Jobs" }}</UButton>
+  <UButton variant="ghost" color="neutral" size="sm" icon="i-lucide-arrow-left" class="back" @click="store.go({ name: store.back })">{{ store.back === "inbox" ? "Overview" : "Executions" }}</UButton>
   <div class="page-head">
     <div>
       <h1 tabindex="-1">Review authorization</h1>

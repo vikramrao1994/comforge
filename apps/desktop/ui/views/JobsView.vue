@@ -25,8 +25,8 @@ const fresh = computed(() => freshness(store));
 <template>
   <div class="page-head">
     <div>
-      <h1 tabindex="-1">Jobs</h1>
-      <p class="lead">Every job the dispatcher knows, newest change first.</p>
+      <h1 tabindex="-1">Executions</h1>
+      <p class="lead">Every job the dispatcher knows, newest change first. Open one to see its execution stage by stage.</p>
     </div>
   </div>
   <div class="toolbar" role="search">
@@ -51,7 +51,7 @@ const fresh = computed(() => freshness(store));
       </div>
     </div>
   </div>
-  <section aria-label="Jobs">
+  <section aria-label="Executions">
     <SkeletonRows v-if="fresh === 'loading' && store.configured" :rows="4" label="Reading the queue…" />
     <div v-else-if="!store.configured" class="rows"><EmptyState title="No jobs yet" body="Finish the setup to see jobs." /></div>
     <div v-else-if="shown.length === 0" class="rows">

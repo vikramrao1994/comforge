@@ -31,7 +31,8 @@ export type RouteName =
   | "setup"
   | "settings"
   | "new"
-  | "knowledge";
+  | "knowledge"
+  | "workflows";
 export interface Route {
   name: RouteName;
   jobId?: string;
@@ -157,6 +158,15 @@ export const useDispatcher = defineStore("dispatcher", {
     async init() {
       const b = useBridge();
       this.boot = await b.bootstrap();
+      // The last run stopped on a panic: said once, with the sanitized record in Settings › Advanced.
+      if (this.boot.lastCrash)
+        useFeedback().notify({
+          key: "last-crash",
+          tone: "warn",
+          title: "The last run stopped unexpectedly",
+          detail: `Version ${this.boot.lastCrash.version}. What it recorded is in Settings › Advanced and in the diagnostics export.`,
+          action: { label: "Open", target: { name: "settings", query: "advanced" } },
+        });
       await this.refresh();
       if (!this.configured) this.route = { name: "setup" };
       else if (this.boot.focusJob) this.route = { name: "job", jobId: this.boot.focusJob };

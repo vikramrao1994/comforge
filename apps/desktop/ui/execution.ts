@@ -289,9 +289,20 @@ export function execution(
     cleanup: cleanup === "cleaned",
   };
 
-  // The first stage the record does not show, for a stop whose transition was not read.
+  // For a stop whose transition was not read: the stage its reason names, else the first stage
+  // the record does not show.
+  const reason = job.reason ?? "";
+  const byReason: StageId | null = /^(preflight|launch|agent|attempt|checkout|prepare)/.test(reason)
+    ? "agent"
+    : /^(verification|validation)/.test(reason)
+      ? "verification"
+      : /^delivery/.test(reason)
+        ? "delivery"
+        : /^authorization/.test(reason)
+          ? "authorization"
+          : null;
   const firstOpen =
-    WORKFLOW.find((s) => !reached[s.id] && (s.id !== "checks" || job.ci))?.id ?? null;
+    byReason ?? WORKFLOW.find((s) => !reached[s.id] && (s.id !== "checks" || job.ci))?.id ?? null;
   const inferred = (stopped || ended) && !stopStage;
   // The stage the job is at now, while it moves.
   let at: StageId | null = null;
@@ -434,8 +445,9 @@ export function execution(
           job.state === "uncertain" ? "uncertain" : job.state === "blocked" ? "blocked" : "failed";
         summary = status.reason?.summary ?? status.headline;
         if (inferred)
-          summary +=
-            " (The transition that stopped it was not read; this is the first stage the record does not show.)";
+          summary += byReason
+            ? " (The transition that stopped it was not read; the stage is the one its reason names.)"
+            : " (The transition that stopped it was not read; this is the first stage the record does not show.)";
         code = job.reason;
         next = status.next ?? (status.action ? status.action.label.replace(/…$/, "") : null);
       } else if (state === "not-reached" || state === "pending") {
@@ -482,4 +494,99 @@ export function execution(
     Boolean(job.followUpOf) ||
     (job.followUp?.jobs.length ?? 0) > 0;
   return { stages, at, layout: branching ? "map" : "stepper" };
+}
+
+// ── The workflow of one repository: the template, its configured facts, who is where ─────────
+
+export interface WorkflowStageView extends WorkflowStage {
+  /** What this repository's configuration says about the stage (names only, never a value). */
+  facts: string[];
+  /** The executions at this stage now, newest change first. */
+  jobs: JobSummary[];
+  /** Of those, how many stopped here (blocked, failed or outcome unknown). */
+  stopped: number;
+}
+
+/** Where a job is in the workflow now (the stage of its state, or where it waits after delivery). */
+export function stageOfJob(job: JobSummary, events: readonly DispatchEvent[] = []): StageId | null {
+  if (["blocked", "failed", "uncertain"].includes(job.state)) {
+    const stop = events.find(
+      (e) => e.jobId === job.jobId && e.type === "transition" && e.to === job.state,
+    );
+    return stageOfState(stop?.from) ?? "agent";
+  }
+  if (job.state === "ready") return "agent";
+  if (job.state === "completed") {
+    const cleanup = cleanupOf(job);
+    if (cleanup && !["awaiting-merge", "skipped", "cleaned"].includes(cleanup)) return "cleanup";
+    if (job.ci && job.ci.verdict !== "passing") return "checks";
+    return awaitingReview(job) ? "review" : null;
+  }
+  return stageOfState(job.state);
+}
+
+/** A configured repository's workflow: the template with its facts, and the executions in it. */
+export function workflowView(
+  key: string,
+  config: {
+    repositories: Record<
+      string,
+      {
+        repository: string;
+        agent?: string;
+        agentPolicy?: { mode?: string; research?: { webSearch?: boolean; webFetch?: boolean } };
+        tdd?: string;
+        followUp?: { ci?: string; reviews?: string; requiredChecks?: string[]; rounds?: number };
+      }
+    >;
+    agents?: { default?: string; allowed?: string[] };
+  },
+  jobs: readonly JobSummary[],
+  events: readonly DispatchEvent[] = [],
+): WorkflowStageView[] {
+  const entry = config.repositories[key];
+  if (!entry) return [];
+  const mine = [...jobs]
+    .filter((j) => j.repository === entry.repository)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const agent = entry.agent ?? config.agents?.default ?? null;
+  const research = [
+    entry.agentPolicy?.research?.webSearch ? "web search" : null,
+    entry.agentPolicy?.research?.webFetch ? "web fetch" : null,
+  ].filter(Boolean);
+  const facts: Record<StageId, string[]> = {
+    specification: [`Issues of ${entry.repository} with a published specification`],
+    authorization: ["Each job: your review, then a system dialog"],
+    agent: [
+      agent
+        ? `Agent: ${agent}${config.agents?.allowed?.length ? ` (allowed: ${config.agents.allowed.join(", ")})` : ""}`
+        : "Agent: not configured",
+      entry.agentPolicy?.mode
+        ? `Agent policy: ${entry.agentPolicy.mode}`
+        : "Agent policy: the default",
+      ...(entry.tdd ? [`Test-first: ${entry.tdd}`] : []),
+      ...(research.length ? [`Research tools: ${research.join(", ")}`] : []),
+    ],
+    verification: ["The repository's own validation, from its trusted configuration"],
+    delivery: ["A pull request at the verified head; never a merge"],
+    checks: [
+      `After delivery, CI: ${entry.followUp?.ci ?? "off"}`,
+      ...(entry.followUp?.requiredChecks?.length
+        ? [`Required checks: ${entry.followUp.requiredChecks.join(", ")}`]
+        : []),
+    ],
+    review: [
+      `Review follow-up: ${entry.followUp?.reviews ?? "manual"}${entry.followUp?.rounds ? `, up to ${entry.followUp.rounds} rounds within a budget you grant` : ""}`,
+    ],
+    cleanup: ["After the merge is observed"],
+  };
+  return WORKFLOW.map((w) => {
+    const here = mine.filter((j) => stageOfJob(j, events) === w.id);
+    return {
+      ...w,
+      facts: facts[w.id],
+      jobs: here,
+      stopped: here.filter((j) => ["blocked", "failed", "uncertain"].includes(j.state)).length,
+    };
+  });
 }

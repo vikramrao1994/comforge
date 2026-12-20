@@ -35,7 +35,7 @@ const ROUTES: { name: string; go: (page: Page) => Promise<void> }[] = [
     name: "jobs",
     go: async (p) => {
       await open(p, "inbox");
-      await nav(p, "Jobs");
+      await nav(p, "(Jobs|Executions)");
     },
   },
   {
