@@ -18,6 +18,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { GIT_TIMEOUT_MS, gitFailure } from "../../fixtures.ts";
 
 export interface Preparation {
   /** The frozen commit (full SHA) whose ancestry the clone holds. */
@@ -58,15 +59,17 @@ const ENV = {
 };
 
 export function git(cwd: string, args: string[], input?: string): string {
+  const started = Date.now();
   const r = spawnSync("git", args, {
     cwd,
     encoding: "utf8",
     input,
     env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: cwd, ...ENV },
     maxBuffer: 1 << 28,
+    timeout: GIT_TIMEOUT_MS,
+    killSignal: "SIGKILL",
   });
-  if (r.status !== 0)
-    throw new Error(`git ${args.slice(0, 3).join(" ")} failed: ${r.stderr.trim().slice(0, 400)}`);
+  if (r.status !== 0) throw new Error(gitFailure(args, r, Date.now() - started));
   return r.stdout.trim();
 }
 
