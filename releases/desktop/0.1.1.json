@@ -1,0 +1,150 @@
+{
+  "schema": "comforge-desktop-release/v1",
+  "version": "0.1.1",
+  "tag": "desktop/v0.1.1",
+  "commit": "179d52123dd68b1101340e287d56609194acc4d4",
+  "channel": "preview",
+  "published": "2026-12-19T21:44:25+01:00",
+  "summary": "Fixes the macOS disk image that macOS refused as damaged, and adds signed updates.",
+  "changes": [
+    "macOS: the application bundle is now signed ad hoc and sealed, with its bundled runtime; 0.1.0 shipped without a seal, so macOS on Apple silicon refused it as damaged.",
+    "macOS: the application checks for a newer version and installs it only if the update verifies against the key built into it, never while the dispatcher is listening or a job is running.",
+    "Settings has an Updates panel: check now, release notes, download progress, and two preferences (automatic checks; download and install on quit).",
+    "The build says what it is: a developer preview that is ad-hoc signed and not notarized."
+  ],
+  "platforms": [
+    {
+      "target": "aarch64-apple-darwin",
+      "os": "macOS (Apple silicon)",
+      "support": "supported",
+      "signing": "adhoc",
+      "label": "supported; ad-hoc signed, not notarized (macOS asks before it opens it)"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "os": "Linux (x86-64)",
+      "support": "preview",
+      "signing": "unsigned",
+      "label": "preview; no code signature (verify the checksum)"
+    }
+  ],
+  "candidates": [
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.1",
+      "commit": "179d52123dd68b1101340e287d56609194acc4d4",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/cli": "0.26.0",
+          "@comforge/dispatch": "0.6.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "937fdb8fbf227af030d8a2db50c9d5c17a0cb8b7d11744694f6119891fd52889"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.1-aarch64-apple-darwin-adhoc-preview.dmg",
+          "sha256": "7d4c2fd0c5214677f2fe5adb5badfd2aa291e807b33c287d8c1adaa7a006fcbe",
+          "bytes": 30795447
+        }
+      ],
+      "update": {
+        "name": "comforge-dispatcher-0.1.1-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "sha256": "224814ecc3f4ac1837c336d101cb71781c3e4f223ad2dc47a9df471b331205e0",
+        "bytes": 31570299,
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bk0zZHFZU2ZaMHI4Z2lVcGErRmR5QTViRi9jQlA4QS85UGNTMlI2dG9PVDVwOXcraG1RN0xWazNLYzBpVUhwbllnekc3ZGF3cUdBRktEZlZrTi9QcXdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzE1OTY4CWZpbGU6Q29tZm9yZ2UgRGlzcGF0Y2hlci5hcHAudGFyLmd6CXZlcnNpb246MC4xLjEKNFJtR053c3RWVDNrbGl6V0FCa2lBbmZyUVhUQjRmM0plZ1pjSUVYZFE4MDRqVUJEL29tUXlWN2I1Qlc2Q09vdTNKaTBISlRRa0Q0WVRhOXBqSUhMQ0E9PQo="
+      }
+    },
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.1",
+      "commit": "179d52123dd68b1101340e287d56609194acc4d4",
+      "target": "x86_64-unknown-linux-gnu",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/cli": "0.26.0",
+          "@comforge/dispatch": "0.6.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "1266cbbd1eadc468c82ce5cf7ed250b95c241ed5a6a38d5d0b975e0bf93fb35b"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.1-x86_64-unknown-linux-gnu-preview.deb",
+          "sha256": "63024e8453755da75b53d18b929cde43565e77ca2f002c37548c294ac55feca3",
+          "bytes": 43594712
+        },
+        {
+          "name": "comforge-dispatcher-0.1.1-x86_64-unknown-linux-gnu-preview.AppImage",
+          "sha256": "1d5b192062e41c03b4511360f43b11a5744452c98a6f2373a209e3a8a5ebc009",
+          "bytes": 123660792
+        }
+      ]
+    }
+  ],
+  "installChecks": [
+    {
+      "schema": "comforge-desktop-install-check/v1",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "image": {
+        "name": "comforge-dispatcher-0.1.1-aarch64-apple-darwin-adhoc-preview.dmg",
+        "sha256": "7d4c2fd0c5214677f2fe5adb5badfd2aa291e807b33c287d8c1adaa7a006fcbe",
+        "bytes": 30795447
+      },
+      "application": {
+        "identifier": "dev.comforge.dispatcher",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 1488,
+        "infoPlistBound": true,
+        "hardenedRuntime": true
+      },
+      "runtime": {
+        "identifier": "comforge-runtime-555549444c4c440755553144a14e3ddc7a476075",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 0,
+        "infoPlistBound": false,
+        "hardenedRuntime": true
+      },
+      "selfCheck": {
+        "desktop": "0.1.1",
+        "signing": "adhoc",
+        "verification": "verified",
+        "ok": true
+      },
+      "updateArchive": {
+        "name": "comforge-dispatcher-0.1.1-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "application": {
+          "identifier": "dev.comforge.dispatcher",
+          "kind": "adhoc",
+          "team": null,
+          "sealedFiles": 1488,
+          "infoPlistBound": true,
+          "hardenedRuntime": true
+        }
+      }
+    }
+  ],
+  "feed": {
+    "version": "0.1.1",
+    "notes": "Fixes the macOS disk image that macOS refused as damaged, and adds signed updates.\n- macOS: the application bundle is now signed ad hoc and sealed, with its bundled runtime; 0.1.0 shipped without a seal, so macOS on Apple silicon refused it as damaged.\n- macOS: the application checks for a newer version and installs it only if the update verifies against the key built into it, never while the dispatcher is listening or a job is running.\n- Settings has an Updates panel: check now, release notes, download progress, and two preferences (automatic checks; download and install on quit).\n- The build says what it is: a developer preview that is ad-hoc signed and not notarized.",
+    "pub_date": "2026-12-19T21:44:25+01:00",
+    "platforms": {
+      "darwin-aarch64": {
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bk0zZHFZU2ZaMHI4Z2lVcGErRmR5QTViRi9jQlA4QS85UGNTMlI2dG9PVDVwOXcraG1RN0xWazNLYzBpVUhwbllnekc3ZGF3cUdBRktEZlZrTi9QcXdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzE1OTY4CWZpbGU6Q29tZm9yZ2UgRGlzcGF0Y2hlci5hcHAudGFyLmd6CXZlcnNpb246MC4xLjEKNFJtR053c3RWVDNrbGl6V0FCa2lBbmZyUVhUQjRmM0plZ1pjSUVYZFE4MDRqVUJEL29tUXlWN2I1Qlc2Q09vdTNKaTBISlRRa0Q0WVRhOXBqSUhMQ0E9PQo=",
+        "url": "https://github.com/vikramrao1994/comforge/releases/download/desktop/v0.1.1/comforge-dispatcher-0.1.1-aarch64-apple-darwin-adhoc-preview.app.tar.gz"
+      }
+    }
+  }
+}

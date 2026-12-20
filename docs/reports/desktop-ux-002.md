@@ -20,8 +20,9 @@ Contract: [desktop frontend](../contributing/desktop-frontend.md).
 |---|---|
 | window | implemented on this branch; no new native command, permission or privilege |
 | website | implemented, not deployed: deployment follows the existing hosting path after a person merges |
-| desktop 0.1.2 | a candidate on this branch: the version, `release.json` and the changelog say 0.1.2. **Not released.** It releases from the merge of this pull request, after that commit's CI gate and the owner's approval of the protected environment ([revision 2](#revision-2-release-012)) |
-| desktop 0.1.1 | **not published.** Its release run (`50537554543`, for `179d521`) was refused before it built: the environment `comforge-desktop-release` does not allow the branch `main` |
+| desktop 0.1.2 | **published** on 19 December 2026 as `desktop/v0.1.2` (pre-release, developer preview) from `e5b0998`, the merge of #195, by the release automation after that commit's CI gate and the owner's approval; verified below ([revision 2](#revision-2-release-012)) |
+| desktop 0.1.1 | **published** as `desktop/v0.1.1` from `179d521`, after the owner allowed `main` in the release environment and re-ran its run |
+| update feed and website | advance when the records pull request (which adds `releases/desktop/0.1.1.json` and `0.1.2.json`) is merged |
 | npm packages | unchanged: no package source changed |
 
 ## Audit
@@ -149,10 +150,14 @@ continuous animation, so no change there is expected; that is an expectation, no
 | The owner's decision | publish 0.1.1 first, then 0.1.2 |
 | The CI failure on #195 | the macOS browser job measured a status badge mid-fade (an out-in swap's instant between leave and enter). The checks now also wait for running animations and check twice; a loading spinner is not waited for, and stands still with reduced motion |
 | 0.1.2 in this pull request | the version together in `package.json`, `tauri.conf.json`, `Cargo.toml` and its lock entry; `release.json` with the summary and changes; the changelog section. The release automation, the #194 intent fix, signing and sealing, the protected environment, the update key and the signed update archives are unchanged |
-| Published, verified, updater | not yet: each needs the steps below, in order |
+| 0.1.1, published | `desktop/v0.1.1` at `179d521`; every one of its 13 assets matches its record (`release.ts verify`: ok, no problem) |
+| 0.1.2, published | `desktop/v0.1.2` at `e5b0998` (the tag and the release name the same commit), a pre-release. Installers: `comforge-dispatcher-0.1.2-aarch64-apple-darwin-adhoc-preview.dmg` (SHA-256 `0c9fc42c…c7c12d`), the Linux `.deb` and `.AppImage`; both `SHA256SUMS` files check; the signed update archive and its `.sig`; SBOMs; the installed-image check |
+| 0.1.2, verified | `release.ts verify` over the downloaded release: ok, no problem. On an Apple M2 Pro (macOS 26.5.1), from the read-only mounted disk image: `--self-check` reports `desktop 0.1.2`, `ok: true`, engine `verified`, `adhoc`; `codesign --verify --deep --strict` passes. CI's installed-image check: a sealed bundle (1,488 sealed files, hardened runtime) |
+| Update feed | `desktop-release-0.1.2.json` carries the feed entry for 0.1.2; the website and the feed serve it once `releases/desktop/0.1.2.json` is merged (the records pull request). Until then installed applications are offered nothing newer than the committed records say |
+| 0.1.1 → 0.1.2 through the signed updater | **not exercised on a real device.** It needs the records merged (the feed offers 0.1.2 only then) and 0.1.1 installed and running on a Mac; the update path is covered by the fixture rehearsal (`scripts/update-rehearsal.ts`) only |
 
 <a id="owner-actions"></a>
-Owner actions, in order (none is something this pull request can do):
+Owner actions, in order (none is something this pull request can do; steps 1 to 3 are done):
 
 1. Allow `main` in the environment `comforge-desktop-release` (Settings → Environments →
    Deployment branches and tags), keeping yourself as the required reviewer.
@@ -162,7 +167,9 @@ Owner actions, in order (none is something this pull request can do):
 3. Review and merge this pull request. Its merge commit's CI gate starts the 0.1.2 release;
    approve the environment again. Then commit 0.1.2's release record the same way.
 
-After step 3, still to do and to add here: the published tag, commit, installers and checksums;
+4. Review and merge the records pull request.
+
+Still to do after step 4, and to add here: the published tag, commit, installers and checksums;
 the packaged self-check; the signed update payload and the public manifest; and 0.1.1 → 0.1.2
 through the real signed updater on macOS (Apple silicon), with its confirmation, its deferral while
 a job runs, and the profile kept. Until then the updater path is covered only by the fixture

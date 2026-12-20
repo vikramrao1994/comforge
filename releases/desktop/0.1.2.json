@@ -1,0 +1,150 @@
+{
+  "schema": "comforge-desktop-release/v1",
+  "version": "0.1.2",
+  "tag": "desktop/v0.1.2",
+  "commit": "e5b099825e1322f76e773a146cd1a8b4565e8e7b",
+  "channel": "preview",
+  "published": "2026-12-19T23:54:28+01:00",
+  "summary": "A redesigned, state-driven window in the design language it now shares with the website.",
+  "changes": [
+    "One status strip on every screen, and an inbox of what needs you, one row per job with its action: approvals, questions, stopped jobs, then pull requests waiting for your review.",
+    "Each job says what is happening, why and what to do next; the approval review shows the exact digest and is marked stale, and cannot be approved, if the job changes while you read it.",
+    "An agent's newer question never takes the answer you were writing; a pull request recorded while delivery is unconfirmed is said as exactly that, and is reconciled, never sent again.",
+    "The design language shared with the website: Fira Sans, a framed workspace, pill status tags, chip and icon buttons; motion only where a recorded state changed, and Settings > Appearance for the theme and reduced motion."
+  ],
+  "platforms": [
+    {
+      "target": "aarch64-apple-darwin",
+      "os": "macOS (Apple silicon)",
+      "support": "supported",
+      "signing": "adhoc",
+      "label": "supported; ad-hoc signed, not notarized (macOS asks before it opens it)"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "os": "Linux (x86-64)",
+      "support": "preview",
+      "signing": "unsigned",
+      "label": "preview; no code signature (verify the checksum)"
+    }
+  ],
+  "candidates": [
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.2",
+      "commit": "e5b099825e1322f76e773a146cd1a8b4565e8e7b",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/cli": "0.26.0",
+          "@comforge/dispatch": "0.6.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "387d0a1353fb5a44cc4ab06fbe009418215ce3a26c1a38c2be6b141b7c1ddeec"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.2-aarch64-apple-darwin-adhoc-preview.dmg",
+          "sha256": "0c9fc42c2e81210027224841fd4df252bbb5bd56ee83788b58e21bcc43c7c12d",
+          "bytes": 30926835
+        }
+      ],
+      "update": {
+        "name": "comforge-dispatcher-0.1.2-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "sha256": "1c705ae1147e85905c8fdcb9c514a95b34a47e371f2524a5af2d26f1edc299fb",
+        "bytes": 31722442,
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bks4NWdzUGMvTXN5QVV6dTVuMGVidWsyQytKcWdrQWFKT1dGelhkUHkxZFFTNVJFLy9ad1N2Z1o3b0FleHdYQ2phdlh2bVBHRGpMcUVOZ1lIbWt4dVEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzIyNzQ1CWZpbGU6Q29tZm9yZ2UgRGlzcGF0Y2hlci5hcHAudGFyLmd6CXZlcnNpb246MC4xLjIKckYrY1hkZlIvcGJlemsvUzRMbjR1L0ljVExFcG1xeXpubkhheFdUeE9lYWRIR2h6RVk3MWdSWlhRYjg5clluRGJXMGVEWG5RMzcwUURmcUVyWSt6QUE9PQo="
+      }
+    },
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.2",
+      "commit": "e5b099825e1322f76e773a146cd1a8b4565e8e7b",
+      "target": "x86_64-unknown-linux-gnu",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/cli": "0.26.0",
+          "@comforge/dispatch": "0.6.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "675b2ea11bd78ca73aac59d260ec9090848e500d8308eda67f59d8e2ceb2a307"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.2-x86_64-unknown-linux-gnu-preview.deb",
+          "sha256": "498aa0652875dcff735ccd339a924d2a0e6f1e6347676214dcdfb50c7b33ef23",
+          "bytes": 43739768
+        },
+        {
+          "name": "comforge-dispatcher-0.1.2-x86_64-unknown-linux-gnu-preview.AppImage",
+          "sha256": "3902e595ca20ae61daaf9b3ba1da6e82bfe17aaad5ca74b62121b95ee710f4a2",
+          "bytes": 123808248
+        }
+      ]
+    }
+  ],
+  "installChecks": [
+    {
+      "schema": "comforge-desktop-install-check/v1",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "image": {
+        "name": "comforge-dispatcher-0.1.2-aarch64-apple-darwin-adhoc-preview.dmg",
+        "sha256": "0c9fc42c2e81210027224841fd4df252bbb5bd56ee83788b58e21bcc43c7c12d",
+        "bytes": 30926835
+      },
+      "application": {
+        "identifier": "dev.comforge.dispatcher",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 1488,
+        "infoPlistBound": true,
+        "hardenedRuntime": true
+      },
+      "runtime": {
+        "identifier": "comforge-runtime-555549444c4c440755553144a14e3ddc7a476075",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 0,
+        "infoPlistBound": false,
+        "hardenedRuntime": true
+      },
+      "selfCheck": {
+        "desktop": "0.1.2",
+        "signing": "adhoc",
+        "verification": "verified",
+        "ok": true
+      },
+      "updateArchive": {
+        "name": "comforge-dispatcher-0.1.2-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "application": {
+          "identifier": "dev.comforge.dispatcher",
+          "kind": "adhoc",
+          "team": null,
+          "sealedFiles": 1488,
+          "infoPlistBound": true,
+          "hardenedRuntime": true
+        }
+      }
+    }
+  ],
+  "feed": {
+    "version": "0.1.2",
+    "notes": "A redesigned, state-driven window in the design language it now shares with the website.\n- One status strip on every screen, and an inbox of what needs you, one row per job with its action: approvals, questions, stopped jobs, then pull requests waiting for your review.\n- Each job says what is happening, why and what to do next; the approval review shows the exact digest and is marked stale, and cannot be approved, if the job changes while you read it.\n- An agent's newer question never takes the answer you were writing; a pull request recorded while delivery is unconfirmed is said as exactly that, and is reconciled, never sent again.\n- The design language shared with the website: Fira Sans, a framed workspace, pill status tags, chip and icon buttons; motion only where a recorded state changed, and Settings > Appearance for the theme and reduced motion.",
+    "pub_date": "2026-12-19T23:54:28+01:00",
+    "platforms": {
+      "darwin-aarch64": {
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bks4NWdzUGMvTXN5QVV6dTVuMGVidWsyQytKcWdrQWFKT1dGelhkUHkxZFFTNVJFLy9ad1N2Z1o3b0FleHdYQ2phdlh2bVBHRGpMcUVOZ1lIbWt4dVEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzIyNzQ1CWZpbGU6Q29tZm9yZ2UgRGlzcGF0Y2hlci5hcHAudGFyLmd6CXZlcnNpb246MC4xLjIKckYrY1hkZlIvcGJlemsvUzRMbjR1L0ljVExFcG1xeXpubkhheFdUeE9lYWRIR2h6RVk3MWdSWlhRYjg5clluRGJXMGVEWG5RMzcwUURmcUVyWSt6QUE9PQo=",
+        "url": "https://github.com/vikramrao1994/comforge/releases/download/desktop/v0.1.2/comforge-dispatcher-0.1.2-aarch64-apple-darwin-adhoc-preview.app.tar.gz"
+      }
+    }
+  }
+}
