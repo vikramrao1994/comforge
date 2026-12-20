@@ -1,0 +1,153 @@
+{
+  "schema": "comforge-desktop-release/v1",
+  "version": "0.1.3",
+  "tag": "desktop/v0.1.3",
+  "commit": "4384cc929608641d392ab11308592cf27f5a4b7a",
+  "channel": "preview",
+  "published": "2026-12-20T02:05:02+01:00",
+  "summary": "From a supervision window to a small engineering workspace: write and publish a specification, search your repositories' knowledge, and get told what needs you.",
+  "changes": [
+    "New specification (the New button): Markdown beside a preview, a draft kept on this computer, and a review of exactly what GitHub will receive, with its digest, before a system dialog confirms the publication.",
+    "Publishing approves nothing, and a publication whose answer was lost is checked, never sent again. Files chosen in the system's file dialog are then attached to the issue as their own reviewed step.",
+    "Knowledge: search the committed decisions, reports and guides of up to three repositories, see whether each index is current enough to cite, read sections, and add a cited section to your draft.",
+    "Toasts for what just happened, an activity history behind the bell, and system notifications for what needs you, naming nothing on a locked screen unless you choose; they no longer move the window.",
+    "Cmd/Ctrl+K goes to any screen, repository, job or knowledge search, and a job shows its evidence on GitHub (attached files, advisory reviews) on request."
+  ],
+  "platforms": [
+    {
+      "target": "aarch64-apple-darwin",
+      "os": "macOS (Apple silicon)",
+      "support": "supported",
+      "signing": "adhoc",
+      "label": "supported; ad-hoc signed, not notarized (macOS asks before it opens it)"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "os": "Linux (x86-64)",
+      "support": "preview",
+      "signing": "unsigned",
+      "label": "preview; no code signature (verify the checksum)"
+    }
+  ],
+  "candidates": [
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.3",
+      "commit": "4384cc929608641d392ab11308592cf27f5a4b7a",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.26.0",
+          "@comforge/dispatch": "0.6.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "2f049e76f4f1e93b09c9fdd8b73ed71c0bee0b11c6fb02d4938a8875fe35eee1"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.3-aarch64-apple-darwin-adhoc-preview.dmg",
+          "sha256": "bbc97ed36adeb614149a135ab63aea5b93c78bb4f64eb4a2c5c87a8ee349495b",
+          "bytes": 31030876
+        }
+      ],
+      "update": {
+        "name": "comforge-dispatcher-0.1.3-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "sha256": "0ac374f180e34c99f2b8fef5fa61d485013563e833252449e54f576b61665df1",
+        "bytes": 31800592,
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90blByMzJzR0Nnd29Yamh6ZTJiUktKeWFMenNWaU1ZbWcvdVhtVGM0V3d3dEFkcERXbS9DRmY1ZEtnOUlSc0xvRlFGSm5oeUJadi9JTklacWp5ZEV1NUFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzMwOTMzCWZpbGU6Q29tZm9yZ2UgRGlzcGF0Y2hlci5hcHAudGFyLmd6CXZlcnNpb246MC4xLjMKVm8wQ2VBTEM2WkN4a3JDSDlUa0w2REYzdVJKcm1Ja0VxUC9hYUp1akdndldETTJjTHhvakNPdFF2TG5GY1lUMDdydm8ra3dOZDEzSVdtT0U2RnIxQVE9PQo="
+      }
+    },
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.3",
+      "commit": "4384cc929608641d392ab11308592cf27f5a4b7a",
+      "target": "x86_64-unknown-linux-gnu",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.26.0",
+          "@comforge/dispatch": "0.6.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "29d648bf16be600ae6c31c3ebed66f6d047013fe418e993a3d640e5cf8a3d3f4"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.3-x86_64-unknown-linux-gnu-preview.deb",
+          "sha256": "d1dbe6f681ad5dece15ee33ff70e7d2947bcbf720d9506ce3eb0ca226e67a543",
+          "bytes": 43813308
+        },
+        {
+          "name": "comforge-dispatcher-0.1.3-x86_64-unknown-linux-gnu-preview.AppImage",
+          "sha256": "8ef47704f1a6c8ff223f2a1be1e8602e1bf8eb8172206dc3f1af3ee77ddc9d64",
+          "bytes": 123877880
+        }
+      ]
+    }
+  ],
+  "installChecks": [
+    {
+      "schema": "comforge-desktop-install-check/v1",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "image": {
+        "name": "comforge-dispatcher-0.1.3-aarch64-apple-darwin-adhoc-preview.dmg",
+        "sha256": "bbc97ed36adeb614149a135ab63aea5b93c78bb4f64eb4a2c5c87a8ee349495b",
+        "bytes": 31030876
+      },
+      "application": {
+        "identifier": "dev.comforge.dispatcher",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 1508,
+        "infoPlistBound": true,
+        "hardenedRuntime": true
+      },
+      "runtime": {
+        "identifier": "comforge-runtime-555549444c4c440755553144a14e3ddc7a476075",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 0,
+        "infoPlistBound": false,
+        "hardenedRuntime": true
+      },
+      "selfCheck": {
+        "desktop": "0.1.3",
+        "signing": "adhoc",
+        "verification": "verified",
+        "ok": true
+      },
+      "updateArchive": {
+        "name": "comforge-dispatcher-0.1.3-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "application": {
+          "identifier": "dev.comforge.dispatcher",
+          "kind": "adhoc",
+          "team": null,
+          "sealedFiles": 1508,
+          "infoPlistBound": true,
+          "hardenedRuntime": true
+        }
+      }
+    }
+  ],
+  "feed": {
+    "version": "0.1.3",
+    "notes": "From a supervision window to a small engineering workspace: write and publish a specification, search your repositories' knowledge, and get told what needs you.\n- New specification (the New button): Markdown beside a preview, a draft kept on this computer, and a review of exactly what GitHub will receive, with its digest, before a system dialog confirms the publication.\n- Publishing approves nothing, and a publication whose answer was lost is checked, never sent again. Files chosen in the system's file dialog are then attached to the issue as their own reviewed step.\n- Knowledge: search the committed decisions, reports and guides of up to three repositories, see whether each index is current enough to cite, read sections, and add a cited section to your draft.\n- Toasts for what just happened, an activity history behind the bell, and system notifications for what needs you, naming nothing on a locked screen unless you choose; they no longer move the window.\n- Cmd/Ctrl+K goes to any screen, repository, job or knowledge search, and a job shows its evidence on GitHub (attached files, advisory reviews) on request.",
+    "pub_date": "2026-12-20T02:05:02+01:00",
+    "platforms": {
+      "darwin-aarch64": {
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90blByMzJzR0Nnd29Yamh6ZTJiUktKeWFMenNWaU1ZbWcvdVhtVGM0V3d3dEFkcERXbS9DRmY1ZEtnOUlSc0xvRlFGSm5oeUJadi9JTklacWp5ZEV1NUFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzMwOTMzCWZpbGU6Q29tZm9yZ2UgRGlzcGF0Y2hlci5hcHAudGFyLmd6CXZlcnNpb246MC4xLjMKVm8wQ2VBTEM2WkN4a3JDSDlUa0w2REYzdVJKcm1Ja0VxUC9hYUp1akdndldETTJjTHhvakNPdFF2TG5GY1lUMDdydm8ra3dOZDEzSVdtT0U2RnIxQVE9PQo=",
+        "url": "https://github.com/vikramrao1994/comforge/releases/download/desktop/v0.1.3/comforge-dispatcher-0.1.3-aarch64-apple-darwin-adhoc-preview.app.tar.gz"
+      }
+    }
+  }
+}
