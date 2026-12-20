@@ -16,7 +16,7 @@ import EmptyState from "../components/EmptyState.vue";
 import IconAction from "../components/IconAction.vue";
 import FlowStepper from "../components/FlowStepper.vue";
 import { identity, presence } from "../agents.ts";
-import AgentAvatar from "../components/AgentAvatar.vue";
+import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
 import AgentIdentity from "../components/AgentIdentity.vue";
 import ExecutionMap from "../components/ExecutionMap.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";

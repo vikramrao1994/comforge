@@ -9,7 +9,7 @@
  */
 import { nextTick } from "vue";
 import { type AgentIdentity, expressionOf } from "../agents.ts";
-import AgentAvatar from "./AgentAvatar.vue";
+import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
 
 export interface LaneItem {
   id: string;

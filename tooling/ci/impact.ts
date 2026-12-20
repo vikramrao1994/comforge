@@ -45,12 +45,15 @@ export type Category =
 
 /**
  * The website files the desktop application imports by path (its stylesheet owns the design
- * tokens; the logo is one implementation for both surfaces; the design checker's rules judge the
- * window's sources too, in its tests). A change to one runs job `desktop`.
+ * tokens; the logo and the agent's face are one implementation for both surfaces, #203; the
+ * design checker's rules judge the window's sources too, in its tests). A change to one runs job
+ * `desktop`.
  */
 export const DESKTOP_WEBSITE_INPUTS: readonly string[] = [
   "apps/website/app/assets/css/main.css",
   "apps/website/app/components/SiteLogo.vue",
+  "apps/website/app/components/AgentAvatar.vue",
+  "apps/website/app/utils/agentIdentity.ts",
   "apps/website/scripts/check-design.ts",
   "apps/website/app/utils/buttonTheme.ts",
 ];

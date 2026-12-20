@@ -169,7 +169,10 @@ const sh = (command: string, args: string[], cwd: string) => {
 };
 
 try {
-  // The application exactly as released, with the two website files its window imports.
+  // The application exactly as released, with the website files its window imports by path (the
+  // stylesheet, the logo, the button theme, the agent's face: tooling/ci/impact.ts
+  // DESKTOP_WEBSITE_INPUTS). The website's app/ is taken whole at that commit, so a release that
+  // imports one more of its files still builds as released.
   const tar = path.join(work, "source.tar");
   sh(
     "git",
@@ -179,8 +182,8 @@ try {
       tar,
       record.commit,
       "apps/desktop",
-      "apps/website/app/assets/css/main.css",
-      "apps/website/app/components/SiteLogo.vue",
+      "apps/website/app",
+      "apps/website/scripts/check-design.ts",
     ],
     repo,
   );

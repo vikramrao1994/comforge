@@ -12,7 +12,7 @@ import { useFeedback } from "../feedback.ts";
 import { shortTime } from "../model.ts";
 import { identity } from "../agents.ts";
 import { useDispatcher } from "../store.ts";
-import AgentAvatar from "./AgentAvatar.vue";
+import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
 
 const feedback = useFeedback();
 const store = useDispatcher();

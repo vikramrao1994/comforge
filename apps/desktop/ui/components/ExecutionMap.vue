@@ -10,7 +10,7 @@ import { computed, ref, useId, watch } from "vue";
 import { expressionOf, identity } from "../agents.ts";
 import { type Execution, type ExecutionStage, type Fact, type StageId, WORKFLOW } from "../execution.ts";
 import { shortTime } from "../model.ts";
-import AgentAvatar from "./AgentAvatar.vue";
+import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
 import FactGroup from "./FactGroup.vue";
 import StageLane, { type LaneItem } from "./StageLane.vue";
 import StatusTag from "./StatusTag.vue";

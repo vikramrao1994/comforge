@@ -1,20 +1,21 @@
 <script setup lang="ts">
 /**
  * An agent's face (issue #201, R8): an original geometric robot in inline SVG, one silhouette for
- * every runner, its accent the runner's identity (`--agent-*` tokens, styles.css), never its
- * status. A small badge carries the status tone; the words beside the avatar say it (the avatar is
+ * every runner, its accent the runner's identity (`--agent-*` tokens, main.css), never its
+ * status. One source for the website and Comforge Studio (#203): the window imports this file,
+ * `utils/agentIdentity.ts` and main.css by path, and nothing here may reach the window's bridge. A small badge carries the status tone; the words beside the avatar say it (the avatar is
  * decorative and hidden from assistive technology whenever text next to it names the agent; give
  * `label` where nothing does). The eyes are lit only for an observed activity (running,
  * verifying), and change with one transition when the recorded state changes: nothing loops.
  */
-import type { AgentIdentity, AgentPresence, Expression } from "../agents.ts";
+import type { AgentIdentity, Expression, Tone } from "../utils/agentIdentity";
 
 withDefaults(
   defineProps<{
     identity: AgentIdentity;
     size?: 24 | 32 | 44 | 64;
     /** The status tone of the badge; none: no badge. */
-    tone?: AgentPresence["label"]["tone"] | null;
+    tone?: Tone | null;
     active?: boolean;
     /** An accessible name, only where no adjacent text names the agent. */
     label?: string;

@@ -8,7 +8,7 @@
 import { computed } from "vue";
 import { type AgentPresence, expressionOf, identity } from "../agents.ts";
 import { shortTime } from "../model.ts";
-import AgentAvatar from "./AgentAvatar.vue";
+import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
 
 const props = withDefaults(defineProps<{ presence: AgentPresence; size?: 24 | 32 | 44 | 64; detail?: boolean; showState?: boolean }>(), {
   size: 24,

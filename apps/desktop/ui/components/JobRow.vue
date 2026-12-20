@@ -9,7 +9,7 @@ import { type InboxCategory, jobStatus } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { JobSummary } from "../types.ts";
 import { expressionOf, identity, presence } from "../agents.ts";
-import AgentAvatar from "./AgentAvatar.vue";
+import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
 import StatusTag from "./StatusTag.vue";
 
 const props = defineProps<{ job: JobSummary; category?: InboxCategory; selected?: boolean }>();
