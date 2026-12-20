@@ -13,7 +13,50 @@ import { event, type Fake, fakeBridge, job, update } from "./test/fake.ts";
 import ui from "./ui.ts";
 
 const id = (n: number) => `job-${String(n).repeat(32)}`;
+// Issue #198: a repository's discovered development files, by name only (synthetic).
+const ENV_FILES = [
+  {
+    handle: "env-1",
+    file: ".env",
+    template: false,
+    modified: 1766200000,
+    bytes: 180,
+    entries: [
+      { name: "OPENROUTER_API_KEY", line: 1, status: "ok" },
+      { name: "DATABASE_URL", line: 2, status: "ok" },
+      { name: "PUBLIC_APP_URL", line: 3, status: "ok" },
+      { name: "GITHUB_TOKEN", line: 4, status: "reserved" },
+      { name: "ANTHROPIC_API_KEY", line: 5, status: "client-login" },
+      { name: "FEATURE_FLAG", line: 6, status: "empty" },
+    ],
+  },
+  {
+    handle: "env-2",
+    file: ".env.local",
+    template: false,
+    modified: 1766200100,
+    bytes: 60,
+    entries: [{ name: "DATABASE_URL", line: 1, status: "ok" }],
+  },
+  {
+    handle: "env-3",
+    file: ".env.example",
+    template: true,
+    modified: 1766100000,
+    bytes: 90,
+    entries: [{ name: "SENTRY_DSN", line: 1, status: "empty" }],
+  },
+] as Fake["state"]["envFiles"];
 const scenarios: Record<string, () => Fake> = {
+  // The Permissions screen with the engine this build bundles (research and test-first shown, not offered).
+  permissions: () => fakeBridge({ envFiles: ENV_FILES }),
+  // The same with an engine that honours them (dispatch 0.7.0, cli 0.27.0): a fixture of the next engine.
+  "permissions-next": () =>
+    fakeBridge({
+      envFiles: ENV_FILES,
+      engine: { dispatch: "0.7.0", cli: "0.27.0" },
+      ownerGrants: true,
+    }),
   empty: () => fakeBridge({ configured: false, jobs: [] }),
   signin: () => fakeBridge({ configured: false, jobs: [], github: false }),
   // An update is offered while nothing runs: the Updates panel in Settings.
@@ -190,6 +233,8 @@ if (view === "approval")
 if (view === "uncertain") useDispatcher(pinia).go({ name: "job", jobId: first("uncertain") });
 if (view === "repository")
   useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets" });
+if (view === "permissions")
+  useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets", query: "permissions" });
 if (view === "settings") useDispatcher(pinia).go({ name: "settings" });
 if (view === "setup") useDispatcher(pinia).go({ name: "setup" });
 if (view === "blocked")

@@ -310,13 +310,59 @@ test("repository tabs follow the keyboard pattern: arrows move and select, one t
   const governance = page.getByRole("tab", { name: "Governance" });
   await governance.focus();
   await page.keyboard.press("ArrowRight");
-  const dispatcher = page.getByRole("tab", { name: "Dispatcher" });
-  await expect(dispatcher).toBeFocused();
-  await expect(dispatcher).toHaveAttribute("aria-selected", "true");
+  const permissions = page.getByRole("tab", { name: "Permissions" });
+  await expect(permissions).toBeFocused();
+  await expect(permissions).toHaveAttribute("aria-selected", "true");
   await expect(governance).toHaveAttribute("tabindex", "-1");
-  await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "tab-dispatcher");
+  await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "tab-permissions");
+  await page.keyboard.press("End");
+  await expect(page.getByRole("tab", { name: "Dispatcher" })).toBeFocused();
   await page.keyboard.press("Home");
   await expect(governance).toBeFocused();
+});
+
+// ── Repository permissions (#198) ───────────────────────────────────────────────────────────
+for (const scheme of ["light", "dark"] as const)
+  for (const scenario of ["permissions", "permissions-next"] as const)
+    test(`permissions have no accessibility violation and no CSP refusal: ${scenario}, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const violations = await open(page, scenario, "permissions");
+      await expect(page.getByRole("heading", { name: "Environment" })).toBeVisible();
+      await settle(page);
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      expect(violations).toEqual([]);
+      // Names only: the synthetic files have no value, and none is ever asked for here.
+      expect(await page.locator("input[type=password]").count()).toBe(0);
+    });
+
+test("permissions: eligible development values are selected, imported and saved from the keyboard", async ({ page }) => {
+  await open(page, "permissions-next", "permissions");
+  await activate(page, page.getByRole("button", { name: /Select all eligible/ }));
+  await activate(page, page.getByRole("button", { name: /Import 3 selected/ }));
+  await expect(page.getByRole("button", { name: "Dismiss: Imported 2 values from .env", exact: true })).toBeVisible();
+  // A checkbox toggles with Space, as the ARIA pattern says.
+  await page.getByRole("checkbox", { name: "Web search" }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByText("Research: web search allowed")).toBeVisible();
+  await activate(page, page.getByRole("button", { name: "Review and save…" }));
+  const imports = (await calls(page)).filter((c) => c.name === "envImport").map((c) => c.args);
+  expect(imports).toEqual([
+    ["widgets", "env-2", ["DATABASE_URL"]],
+    ["widgets", "env-1", ["OPENROUTER_API_KEY", "PUBLIC_APP_URL"]],
+  ]);
+  const saved = (await calls(page)).find((c) => c.name === "configSave")?.args[0] as {
+    repositories: { widgets: { agentPolicy: { research: unknown; secrets: { pass: { name: string }[] } } } };
+  };
+  expect(saved.repositories.widgets.agentPolicy.research).toEqual({ webSearch: true, webFetch: false });
+  expect(saved.repositories.widgets.agentPolicy.secrets.pass.map((p) => p.name).sort()).toEqual(["DATABASE_URL", "OPENROUTER_API_KEY", "PUBLIC_APP_URL"]);
+});
+
+test("permissions: the smallest window scrolls only down", async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 560 });
+  await open(page, "permissions", "permissions");
+  await expect(page.getByRole("heading", { name: "Environment" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 // ── The workspace (#196): new specification, knowledge, palette, activity, toasts ──────────────

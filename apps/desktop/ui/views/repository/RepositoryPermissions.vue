@@ -78,8 +78,12 @@ onMounted(async () => {
   reload();
   await Promise.all([discover(), readEffective(), readCommitted()]);
 });
-watch(saved, () => {
-  if (!dirty.value) reload();
+// The configuration may arrive after this screen mounts; an unsaved draft is never replaced.
+watch(saved, async (now, before) => {
+  if (draft.value === null || !dirty.value) {
+    reload();
+    if (!before && now) await Promise.all([discover(), readEffective()]);
+  }
 });
 
 // ── Status: what is a draft, saved, running and in force ─────────────────────────────────
@@ -464,7 +468,7 @@ async function save() {
     <section class="panel" aria-labelledby="perm-review">
       <h2 id="perm-review">Review and save</h2>
       <p v-if="!dirty" class="muted">No change to save.</p>
-      <ul v-else class="list">
+      <ul v-else class="list changes">
         <li v-for="c in changes" :key="c.text" :data-widens="c.widens || undefined">
           <UIcon v-if="c.widens" name="i-lucide-triangle-alert" class="size-4" aria-hidden="true" />
           {{ c.text }}<span v-if="c.widens" class="sr-only"> (widens what may run)</span>
