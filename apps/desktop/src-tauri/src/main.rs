@@ -384,22 +384,34 @@ fn headless_update(install: bool, mut context: tauri::Context) -> i32 {
         return refuse("update-unavailable", "the application's own directory could not be found");
     };
     let info = locate_engine(&resource_candidates(), &[]);
-    let updates = updates(&handle, &info.verification, &config_dir);
-    updates.check(&app::now_iso());
-    let mut deferred = None;
-    if install && updates.status() == update::Status::Available {
-        // The profile lock is the dispatcher's: held, or naming a runtime that is still alive,
-        // means work may be running on this bundle.
-        match profile::ProfileLock::acquire(&config_dir.join("profile.lock")) {
-            Err(held) => deferred = Some(held),
-            Ok(_lock) => {
-                updates.download();
-                if updates.begin_install(false).is_ok() {
-                    let _ = updates.install();
+    let updates = std::sync::Arc::new(updates(&handle, &info.verification, &config_dir));
+    // The window's execution context: its commands' synchronous bodies run inside a task on
+    // Tauri's runtime, where 0.1.3's update check aborted. This path runs there too, so the
+    // packaged update rehearsal exercises what the window does, not only a main-thread call.
+    let worker = updates.clone();
+    let lock_file = config_dir.join("profile.lock");
+    let task = tauri::async_runtime::spawn(async move {
+        worker.check(&app::now_iso());
+        let mut deferred = None;
+        if install && worker.status() == update::Status::Available {
+            // The profile lock is the dispatcher's: held, or naming a runtime that is still alive,
+            // means work may be running on this bundle.
+            match profile::ProfileLock::acquire(&lock_file) {
+                Err(held) => deferred = Some(held),
+                Ok(_lock) => {
+                    worker.download();
+                    if worker.begin_install(false).is_ok() {
+                        let _ = worker.install();
+                    }
                 }
             }
         }
-    }
+        deferred
+    });
+    let deferred = match tauri::async_runtime::block_on(task) {
+        Ok(deferred) => deferred,
+        Err(_) => return refuse("update-failed", "the update could not complete; the installed application was not changed"),
+    };
     let mut view = updates.view(false, (false, false));
     if let Some(held) = &deferred {
         view["problem"] = serde_json::json!({

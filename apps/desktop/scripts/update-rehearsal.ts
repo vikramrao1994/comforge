@@ -1,7 +1,16 @@
 /**
  * Update rehearsal: the real update path between two packaged builds, with a throwaway key.
  *
- *   bun scripts/update-rehearsal.ts [--out <file>] [--keep]
+ *   bun scripts/update-rehearsal.ts [--out <file>] [--keep] [--from <apps/desktop of another tree>]
+ *
+ * With `--from`, the installed application is built from another source tree (an earlier
+ * release's `apps/desktop`, as `git archive` exports it, with its dependencies installed) at its
+ * own version, and the update offered is this tree at its own version: the real path from a
+ * released version to this candidate. Without it, this tree is installed and the next patch
+ * version is offered.
+ *
+ * The application's `--update-check` and `--update-install` run inside a task on Tauri's runtime,
+ * the window's own execution context (where 0.1.3's check aborted): the rehearsal exercises that.
  *
  * It builds the current version and the next patch version as packaged applications, each
  * carrying a key pair made for this run, serves an update feed on this machine, and drives the
@@ -36,6 +45,8 @@ if (process.platform !== "darwin" || process.arch !== "arm64") throw new Error("
 const outFlag = process.argv.indexOf("--out");
 const out = outFlag > 0 ? path.resolve(String(process.argv[outFlag + 1])) : null;
 const keep = process.argv.includes("--keep");
+const fromFlag = process.argv.indexOf("--from");
+const from = fromFlag > 0 ? path.resolve(String(process.argv[fromFlag + 1])) : null;
 
 // The real path: the application refuses to resolve its own executable through a symbolic link,
 // and the system's temporary directory is reached through one.
@@ -53,9 +64,11 @@ const saved = Object.fromEntries(VERSION_FILES.map((f) => [f, readFileSync(path.
 const restore = () => {
   for (const [f, text] of Object.entries(saved)) writeFileSync(path.join(root, f), text);
 };
-const current = JSON.parse(saved["package.json"] as string).version as string;
+const own = JSON.parse(saved["package.json"] as string).version as string;
+// Installed and offered: an earlier tree's version and this tree's, or this tree's and the next.
+const current = from ? (JSON.parse(readFileSync(path.join(from, "package.json"), "utf8")).version as string) : own;
 const [major, minor, patch] = current.split(".").map(Number) as [number, number, number];
-const next = `${major}.${minor}.${patch + 1}`;
+const next = from ? own : `${major}.${minor}.${patch + 1}`;
 const later = `${major}.${minor}.${patch + 2}`;
 const older = `${major}.${minor}.${Math.max(0, patch - 1)}`;
 
@@ -67,8 +80,9 @@ const key = (name: string) => {
 };
 
 const port = 20_000 + Math.floor(Math.random() * 20_000);
-const bundle = path.join(root, "src-tauri", "target", TARGET, "release", "bundle", "macos");
-const build = (signing: { private: string; public: string }) => {
+const bundleOf = (dir: string) => path.join(dir, "src-tauri", "target", TARGET, "release", "bundle", "macos");
+const bundle = bundleOf(root);
+const build = (signing: { private: string; public: string }, dir = root) => {
   const overlay = path.join(work, "overlay.json");
   writeFileSync(
     overlay,
@@ -85,13 +99,13 @@ const build = (signing: { private: string; public: string }) => {
       },
     }),
   );
-  sh("bun", ["run", "engine:build", "--", "--target", TARGET]);
-  sh("bunx", ["tauri", "build", "--target", TARGET, "--bundles", "app", "--config", overlay], {
-    CI: "true",
-    COMFORGE_DESKTOP_SIGNING: "adhoc",
-    TAURI_SIGNING_PRIVATE_KEY: signing.private,
-    TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "",
-  });
+  sh("bun", ["run", "engine:build", "--", "--target", TARGET], {}, dir);
+  sh(
+    "bunx",
+    ["tauri", "build", "--target", TARGET, "--bundles", "app", "--config", overlay],
+    { CI: "true", COMFORGE_DESKTOP_SIGNING: "adhoc", TAURI_SIGNING_PRIVATE_KEY: signing.private, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "" },
+    dir,
+  );
 };
 
 interface Report {
@@ -101,7 +115,13 @@ interface Report {
   available: { version: string } | null;
   problem: { code: string; message: string } | null;
 }
-const results: Record<string, unknown> = { installed: current, offered: next, target: TARGET, cases: [] as unknown[] };
+const results: Record<string, unknown> = {
+  installed: current,
+  offered: next,
+  installedFrom: from ? "another tree" : "this tree",
+  target: TARGET,
+  cases: [] as unknown[],
+};
 let failed = false;
 let server: ReturnType<typeof Bun.serve> | null = null;
 let holder: ReturnType<typeof spawn> | null = null;
@@ -110,24 +130,27 @@ try {
   const owner = key("release-key");
   const stranger = key("other-key");
 
-  // The installed application: the current version.
-  build(owner);
+  // The installed application: this tree's version, or the earlier tree's.
+  build(owner, from ?? root);
   const installed = path.join(work, "Applications", "Comforge Dispatcher.app");
   mkdirSync(path.dirname(installed), { recursive: true });
-  cpSync(path.join(bundle, "Comforge Dispatcher.app"), installed, { recursive: true, verbatimSymlinks: true });
+  cpSync(path.join(bundleOf(from ?? root), "Comforge Dispatcher.app"), installed, { recursive: true, verbatimSymlinks: true });
   const exe = path.join(installed, "Contents", "MacOS", "comforge-desktop");
 
-  // The update: the next patch version, built the same way, with its signed archive.
-  writeFileSync(path.join(root, "package.json"), (saved["package.json"] as string).replace(`"version": "${current}"`, `"version": "${next}"`));
-  writeFileSync(
-    path.join(root, "src-tauri/tauri.conf.json"),
-    (saved["src-tauri/tauri.conf.json"] as string).replace(`"version": "${current}"`, `"version": "${next}"`),
-  );
-  writeFileSync(
-    path.join(root, "src-tauri/Cargo.toml"),
-    (saved["src-tauri/Cargo.toml"] as string).replace(`name = "comforge-desktop"\nversion = "${current}"`, `name = "comforge-desktop"\nversion = "${next}"`),
-  );
-  sh("cargo", ["update", "--offline", "--package", "comforge-desktop"], {}, path.join(root, "src-tauri"));
+  // The update: this tree at its own version (with --from), or the next patch version, built
+  // the same way, with its signed archive.
+  if (!from) {
+    writeFileSync(path.join(root, "package.json"), (saved["package.json"] as string).replace(`"version": "${current}"`, `"version": "${next}"`));
+    writeFileSync(
+      path.join(root, "src-tauri/tauri.conf.json"),
+      (saved["src-tauri/tauri.conf.json"] as string).replace(`"version": "${current}"`, `"version": "${next}"`),
+    );
+    writeFileSync(
+      path.join(root, "src-tauri/Cargo.toml"),
+      (saved["src-tauri/Cargo.toml"] as string).replace(`name = "comforge-desktop"\nversion = "${current}"`, `name = "comforge-desktop"\nversion = "${next}"`),
+    );
+    sh("cargo", ["update", "--offline", "--package", "comforge-desktop"], {}, path.join(root, "src-tauri"));
+  }
   build(owner);
   const archiveName = readdirSync(bundle).find((f) => f.endsWith(".app.tar.gz"));
   if (!archiveName) throw new Error("the build made no update archive");
@@ -138,9 +161,11 @@ try {
   const signature = readFileSync(path.join(bundle, `${archiveName}.sig`), "utf8").trim();
   restore();
 
-  // The same archive with one byte appended, and the same archive signed by somebody else.
+  // The same archive with one byte appended, cut off halfway, and signed by somebody else.
   const changed = path.join(served, "changed.app.tar.gz");
   writeFileSync(changed, Buffer.concat([readFileSync(archive), Buffer.from([0])]));
+  const partial = path.join(served, "partial.app.tar.gz");
+  writeFileSync(partial, readFileSync(archive).subarray(0, Math.floor(readFileSync(archive).byteLength / 2)));
   const foreign = path.join(served, "foreign.app.tar.gz");
   cpSync(archive, foreign);
   sh("bunx", ["tauri", "signer", "sign", "--private-key", stranger.private, "--password", "", "--app-version", next, foreign]);
@@ -246,6 +271,9 @@ try {
 
   feed = offer(next, "changed.app.tar.gz", signature);
   note("the archive was changed after signing: refused", refused("update-signature", "failed", next), await outcome(ask("--update-install")));
+
+  feed = offer(next, "partial.app.tar.gz", signature);
+  note("the download was cut off halfway: refused, nothing changes", refused("update-signature", "failed", next), await outcome(ask("--update-install")));
 
   feed = offer(next, "foreign.app.tar.gz", foreignSignature);
   note("the archive is signed with another key: refused", refused("update-signature", "failed", next), await outcome(ask("--update-install")));
