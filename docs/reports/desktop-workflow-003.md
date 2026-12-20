@@ -285,6 +285,13 @@ agent for a job blocked before launch, no running animation, the lane's and the 
 **Not run**: VoiceOver on screen and macOS display scaling (they need an interactive session this
 work did not have); the e2e checks stand in and are named as such.
 
+**Found by the suite: a palette race.** About one full run in three failed the command palette's
+keyboard test. The browser fires a dialog's close event in a later task, so a Cmd+K right after
+Escape either opened nothing or reopened the palette only for the stale close event to close it;
+the next Enter then went to the "Go to" button. Fixed in the product (a close event that arrives
+while the dialog is open is ignored, and Cmd+K decides from the dialog itself); the test now passes
+60 of 60 under parallel load in Chromium and 20 of 20 in WebKit.
+
 0.1.4's release record (`releases/desktop/0.1.4.json`, byte for byte from the release, every
 hash verified against its assets) travels in this pull request, so merging it puts 0.1.4 on the
 website and in the feed; 0.1.5 is released by the existing protected automation after the merge.

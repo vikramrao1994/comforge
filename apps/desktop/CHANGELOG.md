@@ -45,6 +45,8 @@ The workflow workspace, and the crash on "Check for updates". A developer previe
   Repositories and Settings; Knowledge is in the command palette (⌘K) and a repository's
   Governance tab. The top bar shows the dispatcher's state and when the window last read it, and a
   late heartbeat only when it is late.
+- **Fixed: the command palette.** ⌘K right after closing the palette with Escape could leave it
+  closed, or close it again before Enter chose the place.
 - **Settings** has four tabs (General, Notifications, Updates, Advanced) of compact rows; every
   on/off choice is a switch, saved when you change it. Notifications are grouped into what needs
   you and what is optional.
