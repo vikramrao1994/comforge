@@ -334,6 +334,29 @@ describe("evidence", () => {
     ).toEqual([[2, "CHANGES_REQUESTED"]]);
   });
 
+  test("0.9.0: commit statuses are evidence for exactly one commit, with ids", async () => {
+    const status = (context: string, state: string, id = 7) => ({
+      id,
+      context,
+      state,
+      updated_at: "2026-12-20T00:00:00Z",
+    });
+    const read = (sha: string, statuses: unknown[]) =>
+      evidenceFor(() => json({ sha, total_count: statuses.length, statuses })).evidence;
+    const got = await read(HEAD, [
+      status("ci/legacy", "failure", 11),
+      status("deploy/preview", "pending", 12),
+    ]).getCommitStatuses(HEAD);
+    expect(got.statuses).toEqual([
+      { id: 11, context: "ci/legacy", state: "failure", updatedAt: "2026-12-20T00:00:00Z" },
+      { id: 12, context: "deploy/preview", state: "pending", updatedAt: "2026-12-20T00:00:00Z" },
+    ]);
+    await expect(
+      read("B".repeat(40).toLowerCase(), [status("ci", "success")]).getCommitStatuses(HEAD),
+    ).rejects.toMatchObject({ code: "malformed-response" });
+    await expect(read(HEAD, []).getCommitStatuses("HEAD")).rejects.toThrow();
+  });
+
   test("checks are evidence for exactly one commit", async () => {
     const run = (name: string, conclusion: string | null, sha = HEAD, status = "completed") => ({
       id: Math.floor(Math.random() * 1e9),
