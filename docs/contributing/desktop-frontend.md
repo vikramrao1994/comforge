@@ -70,6 +70,10 @@ own small actions are icon actions. Muted words on a tint take the toned step, s
 | `FlowStepper` | the stages of setup and of a policy edit | a stage is done only when what it needs holds now; the base branch is never claimed |
 | `IconAction` | an icon-only row action (delete, inspect, open on GitHub, refresh) | one glyph and weight per action, a required name that is also the tooltip, focus kept while pending; never a region's primary action |
 | `AppNotice`, `ErrorNotice` | Nuxt UI's alert, for notes and native errors | an error is announced; a declined native dialog is not an error |
+| `ToastStack` | the one toast container (`feedback.ts` owns its content) | never takes focus; held on hover and focus; errors never time out; at most three; each message announced once, errors assertively; never the only sign of a failure or a decision |
+| `ActivityPanel` | the activity history behind the bell | a native `<dialog>` sheet; read state is ids only; reading changes nothing about a job |
+| `CommandPalette` | Cmd/Ctrl+K | a native `<dialog>` with the combobox pattern; every item navigates (`commands.ts`); focus returns to the opener |
+| `MarkdownView` | a specification's preview | a token tree (`markdown.ts`) rendered by text interpolation: no HTML, no image fetch, no followed link |
 
 The component gallery shows each of them in every variant, both themes, over synthetic data:
 `bunx vite --config vite.preview.config.ts`, then `preview.html?view=gallery`. It is part of the
@@ -144,6 +148,9 @@ The others, in words:
 | A policy edit | edit, review, written locally | a stale write (`plan-stale`, `plan-expired`, `policy-stale`) keeps the draft and asks for a new preview |
 | Setup | GitHub, repository, agent, readiness, start | each done only when its prerequisite holds now |
 | Updates | as `update.rs` reports them | the window names no feed, file or version |
+| A specification | edit, checking, review, publishing, published, unknown, stale | the draft is kept on this computer; publishing follows a review of the engine's dry run; unknown is settled by a fresh dry run, never by sending again |
+| Attachments | none, review, attaching, attached, unknown, failed | their own plan after the issue exists; a failure after publication says the specification is published and the files are not |
+| Feedback | toast, activity, inbox row, banner, field error | the routing table is in [desktop workspace 001](../reports/desktop-workspace-001.md#the-notification-and-state-routing); the first journal read is history only |
 
 Writes: one at a time (a second is refused before any native call), each control sent once,
 native confirmation for every change (decision 0015); a Vue screen is a review, never the authority.
@@ -159,7 +166,8 @@ native confirmation for every change (decision 0015); a Vue screen is a review, 
 | `.chip` (shared) | `--motion-fast`, standard | a button presses |
 
 No keyframes, no `animation`, no loop, no timer for motion. The window's timers are data refreshes
-(the queue, a sign-in, an update's progress), each cleared by its owner. Reduced motion, from the
+(the queue, a sign-in, an update's progress) and a toast's dismissal (`feedback.ts`), each cleared
+by its owner. Overlays are native `<dialog>` elements: they need no inline style and no motion. Reduced motion, from the
 system or from Settings › Appearance, collapses every token at once.
 
 ## Checks

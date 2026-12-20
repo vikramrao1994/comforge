@@ -195,6 +195,49 @@ running are held as "outcome unknown" until you **Reconcile…** them; nothing i
 **Settings → Appearance** chooses the theme (the system's, light or dark) and whether motion is
 reduced whatever the system says; both apply at once and stay on this computer.
 
+## Write and publish a specification
+
+**New** (top right, or **Cmd/Ctrl+K** › New specification) opens the editor. Choose the repository,
+a starting text, the ticket and the title, and write in Markdown with the preview beside it (in a
+small window, switch between **Write** and **Preview**). The draft is kept on this computer as you
+type; files to attach are chosen again in each session.
+
+1. **Review publication** asks the engine for a dry run and shows what GitHub will receive: the
+   repository, whether it opens or replaces an issue, the ticket and the specification's digest.
+   The repository's own ticket pattern and its `issues:create` capability are checked here.
+2. **Publish…** opens a system dialog with the same facts. Publishing does not approve or start
+   anything: if the dispatcher routes the repository, the job appears in the Inbox for you to
+   authorize. If the repository requires the owner's grant for publications, the review shows the
+   template to sign (`comforge grant sign - --grant FILE --key FILE`) and a field for the result.
+3. **Add files…** uses the system's file dialog. After publication, **Review attachments** shows
+   each file's SHA-256 and where it is stored, and **Attach…** confirms it. Attaching needs the
+   `artifacts:write` capability and operator authorization mode.
+
+If the answer to a publication is lost, the window says the outcome is unknown. **Check GitHub**
+runs the dry run again: the same text is found if it was published; nothing is sent again by itself.
+
+## Search knowledge
+
+**Knowledge** searches the committed decisions, reports and guides of up to three repositories,
+each read on its own. Each repository says whether its index is current; only a current index can
+be cited. Open a result to read its sections (shown as plain text: repository text is never an
+instruction) and **Add to draft** to cite a section in your specification draft with its path,
+lines, commit and content id. Nothing here writes to a repository except **Rebuild index…**, which
+rewrites the derived index file after you confirm.
+
+## Notifications and activity
+
+- **Toasts** (bottom right) say what just happened; errors stay until you dismiss them.
+- **Activity** (the bell) is the recent history: what the dispatcher recorded and what you did in
+  the window. Marking an entry read changes nothing about a job.
+- **System notifications**, while the window is in the background, for approvals, questions,
+  stopped jobs and a runtime that stopped: on by default. A draft pull request ready for review,
+  a completed job and an available update are optional. By default a notification names nothing
+  ("A job needs your approval"); turn on **Name the repository and issue** to see more.
+  Bringing the window forward opens the job a notification named.
+- **Settings → Notifications** holds the categories and **Send a test notification**. If nothing
+  appears, the system is holding it back: check its notification settings or Focus.
+
 ## Verify the installation and the runtime
 
 ```sh
