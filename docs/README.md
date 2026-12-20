@@ -172,6 +172,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [dispatch-secrets-001](reports/dispatch-secrets-001.md),
 [desktop-001](reports/desktop-001.md),
 [website-desktop-001](reports/website-desktop-001.md),
+[website-experience-001](reports/website-experience-001.md),
 [desktop-ux-002](reports/desktop-ux-002.md),
 [desktop-workspace-001](reports/desktop-workspace-001.md),
 [desktop-permissions-001](reports/desktop-permissions-001.md),

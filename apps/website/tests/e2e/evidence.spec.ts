@@ -22,6 +22,7 @@ const SCENARIOS = [
 test("storyboard: every scenario's stages, both themes, then the reduced-motion settle", async ({
   page,
 }) => {
+  test.setTimeout(180_000); // six scenarios, two themes, a picture per stage
   mkdirSync(`${DIR}/motion`, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const scheme of ["light", "dark"] as const) {
