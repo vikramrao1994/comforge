@@ -8,6 +8,7 @@ export { COMMAND_ACTIONS, COMMAND_MARKER, CONTROL_OPERATION_MARKER, type Command
 export { type ControlItem, createDispatcher, DISPATCH_ERROR_CODES, DispatchError, type DispatchErrorCode, type Dispatcher, type DispatcherOptions, MAX_CONTROL_ISSUES, readRegular, type ScanItem, withOutcomeDefaults, } from "./dispatcher.ts";
 export { CLOUD_EVENT_TYPES, CLOUD_EVENTS_SPEC, type CloudEventProducer, type CloudEventType, type DeliveryReport, type DispatchCloudEvent, deliverWebhooks, EVENT_DATA_VERSION, type EventFilter, type EventSource, eventKey, fileWebhookState, heartbeatEvent, journalProducer, LOOKBACK_MS, lookbackKey, MIN_WEBHOOK_KEY_BYTES, matches as eventMatches, type ParsedEvent, parseDispatchEvent, type Severity, type SubscribeOptions, signWebhook, subscribe, toCloudEvent, verifyWebhook, type WebhookState, type WebhookStateStore, type WebhookTarget, WebhookTargetSchema, type WebhookVerdict, webhookBackoffMs, webhookKey, writeAtomic, } from "./events.ts";
 export { type FenceConflict, type FencedRepository, fenceRepositories, OWNER_SCHEMA, releaseRepositories, } from "./fence.ts";
+export { CHECK_VERDICTS, type CheckRead, type CheckVerdict, type CiVerdict, classifyChecks, FollowUpConfigSchema, type FollowUpGrant, FollowUpGrantSchema, type FollowUpOf, type FollowUpState, MAX_FOLLOW_UP_LAUNCHES, MAX_FOLLOW_UP_ROUNDS, } from "./followUp.ts";
 export { type ArtifactFacts, type ArtifactRead, type ArtifactRequest, type AuthorizedInput, type AuthorizedInputSet, clearStagedInputs, containsCredential, DISPATCH_INPUT_FILES, INPUT_EXTENSIONS, INPUT_SET_SCHEMA, INPUTS_SCHEMA, InputSchema, InputSetSchema, inputFromManifest, inputSetDigest, inputsBelongTo, MAX_INPUT_FILE_BYTES, MAX_INPUT_FILES, MAX_INPUT_TOTAL_BYTES, presentationMatches, type StagedInput, type StageResult, safeInputName, stageInputs, } from "./inputs.ts";
 export { ANSWER_MARKER, ANSWER_REFUSALS, ANSWER_SCHEMA, type Answer, type AnswerEnvelope, AnswerRefusal, type AnswerRefusalReason, AnswerSchema, answerComment, answerSigningBytes, answersInComment, INTERVENTION_KINDS, type InterventionKind, prepareAnswer, REQUEST_TTL_MS, requestIdFor, signAnswerThrough, verifyAnswer, } from "./intervention.ts";
 export { type HostFacts, type IsolationReport, isolationProblem, isolationReport, systemHost, } from "./isolation.ts";
@@ -24,7 +25,7 @@ export { type Attempt, CLEANUP_STATES, type CleanupState, type CleanupStateName,
 export type { ProcessResult, ProcessSpec, } from "./supervisor.ts";
 /** The default process port: real processes, process groups, pid and start-time identity. */
 export declare const systemProcesses: import("./ports.ts").ProcessPort;
-export declare const DISPATCH_VERSION = "0.6.0";
+export declare const DISPATCH_VERSION = "0.7.0";
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
  * (`agents.adapters`). Declared adapters are data from the trusted local configuration only.

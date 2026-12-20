@@ -160,7 +160,8 @@ export interface GrantReceipt {
     authorizationId: string;
     /** The signing key; null for a local grant. */
     keyId: string | null;
-    via: "local" | "file" | "issue-comment";
+    /** 0.7.0: `follow-up` for a round authorized from a follow-up budget. */
+    via: "local" | "file" | "issue-comment" | "follow-up";
     outcome: "applied" | "refused" | "deferred";
     reason: string | null;
     at: string;
@@ -288,7 +289,22 @@ export interface JobRecord extends LedgerRecord {
         checkedAt: string;
         total: number;
         failing: number;
+        /**
+         * 0.7.0: the classified verdict when the tracker reports each check (`infrastructure` and
+         * `unknown` are not failures to correct), whether every required check reported, the names
+         * of the actionable and infrastructure failures, and the evidence digest.
+         */
+        verdict?: import("./followUp.ts").CheckVerdict;
+        complete?: boolean;
+        requiredKnown?: boolean;
+        actionable?: string[];
+        infrastructure?: string[];
+        digest?: string;
     } | null;
+    /** 0.7.0: on the job whose grant carries a follow-up budget: what it has used. */
+    followUp?: import("./followUp.ts").FollowUpState;
+    /** 0.7.0: on a follow-up round's job: the job whose budget authorized it. */
+    followUpOf?: import("./followUp.ts").FollowUpOf;
     seq: number;
     events: DispatchEvent[];
 }

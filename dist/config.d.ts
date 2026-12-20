@@ -87,6 +87,7 @@ export declare const AgentPolicySchema: z.ZodObject<{
     unenforced: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
         commands: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
         mcp: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
+        research: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
     }, z.core.$strict>>>;
     secrets: z.ZodOptional<z.ZodObject<{
         acknowledge: z.ZodLiteral<"agent-reads-values">;
@@ -105,6 +106,10 @@ export declare const AgentPolicySchema: z.ZodObject<{
                 verify: "verify";
             }>>>;
         }, z.core.$strict>>;
+    }, z.core.$strict>>;
+    research: z.ZodOptional<z.ZodObject<{
+        webSearch: z.ZodDefault<z.ZodBoolean>;
+        webFetch: z.ZodDefault<z.ZodBoolean>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export type AgentPolicy = z.infer<typeof AgentPolicySchema>;
@@ -163,6 +168,7 @@ export declare const RepositoryEntrySchema: z.ZodObject<{
         unenforced: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
             commands: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
             mcp: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
+            research: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
         }, z.core.$strict>>>;
         secrets: z.ZodOptional<z.ZodObject<{
             acknowledge: z.ZodLiteral<"agent-reads-values">;
@@ -182,6 +188,29 @@ export declare const RepositoryEntrySchema: z.ZodObject<{
                 }>>>;
             }, z.core.$strict>>;
         }, z.core.$strict>>;
+        research: z.ZodOptional<z.ZodObject<{
+            webSearch: z.ZodDefault<z.ZodBoolean>;
+            webFetch: z.ZodDefault<z.ZodBoolean>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
+    tdd: z.ZodOptional<z.ZodEnum<{
+        enforce: "enforce";
+        observe: "observe";
+    }>>;
+    followUp: z.ZodOptional<z.ZodObject<{
+        ci: z.ZodDefault<z.ZodEnum<{
+            correct: "correct";
+            observe: "observe";
+            off: "off";
+        }>>;
+        reviews: z.ZodDefault<z.ZodEnum<{
+            authorized: "authorized";
+            manual: "manual";
+        }>>;
+        requiredChecks: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        watchHours: z.ZodDefault<z.ZodNumber>;
+        rounds: z.ZodDefault<z.ZodNumber>;
+        hours: z.ZodDefault<z.ZodNumber>;
     }, z.core.$strict>>;
     signers: z.ZodOptional<z.ZodObject<{
         keys: z.ZodArray<z.ZodObject<{
@@ -328,6 +357,7 @@ export declare const DispatchConfigSchema: z.ZodObject<{
             unenforced: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
                 commands: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
                 mcp: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
+                research: z.ZodOptional<z.ZodLiteral<"acknowledged">>;
             }, z.core.$strict>>>;
             secrets: z.ZodOptional<z.ZodObject<{
                 acknowledge: z.ZodLiteral<"agent-reads-values">;
@@ -347,6 +377,29 @@ export declare const DispatchConfigSchema: z.ZodObject<{
                     }>>>;
                 }, z.core.$strict>>;
             }, z.core.$strict>>;
+            research: z.ZodOptional<z.ZodObject<{
+                webSearch: z.ZodDefault<z.ZodBoolean>;
+                webFetch: z.ZodDefault<z.ZodBoolean>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
+        tdd: z.ZodOptional<z.ZodEnum<{
+            enforce: "enforce";
+            observe: "observe";
+        }>>;
+        followUp: z.ZodOptional<z.ZodObject<{
+            ci: z.ZodDefault<z.ZodEnum<{
+                correct: "correct";
+                observe: "observe";
+                off: "off";
+            }>>;
+            reviews: z.ZodDefault<z.ZodEnum<{
+                authorized: "authorized";
+                manual: "manual";
+            }>>;
+            requiredChecks: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            watchHours: z.ZodDefault<z.ZodNumber>;
+            rounds: z.ZodDefault<z.ZodNumber>;
+            hours: z.ZodDefault<z.ZodNumber>;
         }, z.core.$strict>>;
         signers: z.ZodOptional<z.ZodObject<{
             keys: z.ZodArray<z.ZodObject<{

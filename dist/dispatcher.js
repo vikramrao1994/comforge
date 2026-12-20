@@ -12,12 +12,13 @@ import { AgentEntrySchema, agentFor, repositoryEntry, SECRET_ENV, } from "./conf
 import { commandsInComment, MAX_COMMAND_LIFETIME_MS, resolveDispatchKeys, verifyCommand, } from "./control.js";
 import { loadDetailSigner } from "./detailSigner.js";
 import { deliverWebhooks, MAX_LIFECYCLE_SEEN, } from "./events.js";
+import { ciEvidence, classifyChecks, nextRound, } from "./followUp.js";
 import { clearStagedInputs, inputSetDigest, stageInputs } from "./inputs.js";
 import { AnswerRefusal, answerBinding, answerDigest, answersInComment, detailEventKey, INTERVENTION_DETAIL_EVENT_TYPE, interventionDetailEvent, REQUEST_TTL_MS, requestIdFor, sanitizeText, verifyAnswer, } from "./intervention.js";
 import { isolationProblem, isolationReport, systemHost } from "./isolation.js";
 import { refusalEventKey, } from "./lifecycle.js";
 import { ACTIVE_STATES, CandidateSchema, candidateKey, EnqueueSchema, HELD_STATES, jobIdFor, NEEDS_NEW_GRANT, SCHEMAS, streamKey, TERMINAL_STATES, transitionTable, } from "./model.js";
-import { colonWildcardRules, effectivePolicy, entryUnder, policySummary, } from "./policy.js";
+import { colonWildcardRules, effectivePolicy, entryUnder, policyDigest, policySummary, } from "./policy.js";
 import { githubPollSource, LifecycleError, } from "./ports.js";
 import { firstFailure, resolveProgram, runPreflight } from "./preflight.js";
 import { agentPrompt } from "./prompt.js";
@@ -359,6 +360,35 @@ export function createDispatcher(options) {
             return { skip: "base-not-allowed", detail: { pullRequest: pr.number } };
         if (!pr.initiative)
             return { skip: "not-an-initiative", detail: { pullRequest: pr.number } };
+        // 0.7.0 (issue #198, second revision): a correction of a delivered head's failing checks. Read
+        // again here like a review: the same head, still failing with the same actionable checks.
+        if (ref.source === "ci") {
+            if (!ports.tracker.checks)
+                return { skip: "ci-unknown", detail: { pullRequest: pr.number } };
+            const read = await ports.tracker.checks(pr.number);
+            if (read.headSha !== pr.headSha ||
+                (ref.reviewedHead !== undefined && ref.reviewedHead !== pr.headSha))
+                return { skip: "head-moved", detail: { pullRequest: pr.number } };
+            if (!read.checks)
+                return { skip: "ci-unknown", detail: { pullRequest: pr.number } };
+            const v = classifyChecks(pr.headSha, read.checks, entry.followUp?.requiredChecks ?? null);
+            const failing = v.checks.find((c) => c.outcome === "actionable");
+            if (v.verdict !== "failing" || !failing)
+                return {
+                    skip: v.verdict === "passing"
+                        ? "ci-passing"
+                        : v.verdict === "infrastructure"
+                            ? "ci-infrastructure"
+                            : "ci-unknown",
+                    detail: { pullRequest: pr.number },
+                };
+            return revisionOf(entry, id.defaultBranch, pr, {
+                reviewedHead: pr.headSha,
+                reviewDigest: v.digest,
+                reviewCommentId: failing.id,
+                source: "ci",
+            });
+        }
         const review = await ports.tracker.latestReview(pr.number);
         if (!review || !review.trusted)
             return { skip: "review-missing", detail: { pullRequest: pr.number } };
@@ -366,31 +396,36 @@ export function createDispatcher(options) {
             return { skip: "head-moved", detail: { pullRequest: pr.number } };
         if (review.verdict !== "revision_recommended")
             return { skip: "review-not-actionable", detail: { pullRequest: pr.number } };
-        const spec = await ports.tracker.specification(pr.initiative.issue);
-        if (!spec.open || !spec.digestMatches || spec.digest !== pr.initiative.digest)
-            return { skip: "specification-changed", detail: { issue: pr.initiative.issue } };
-        // A revision inherits nothing: its own specification is read again and weighed again, so a
-        // publisher revoked since the initial job stops the revision too.
-        const untrusted = publisherGate(entry, { ...spec, issue: pr.initiative.issue }, pr.initiative.digest);
-        if (untrusted)
-            return untrusted;
-        const parsed = CandidateSchema.safeParse({
-            schema: SCHEMAS.candidate,
-            kind: "revision",
-            repository: entry.repository,
-            repositoryId: entry.repositoryId,
-            ticket: pr.initiative.ticket,
-            issue: pr.initiative.issue,
-            specDigest: pr.initiative.digest,
-            baseBranch: pr.baseBranch,
-            revision: {
-                pullRequest: pr.number,
-                reviewedHead: review.reviewedHead,
-                reviewDigest: review.digest,
-                reviewCommentId: review.commentId,
-            },
+        return revisionOf(entry, id.defaultBranch, pr, {
+            reviewedHead: review.reviewedHead,
+            reviewDigest: review.digest,
+            reviewCommentId: review.commentId,
         });
-        return parsed.success ? { candidate: parsed.data } : { skip: "not-an-initiative" };
+        /** A revision of `pr`: its specification read again and weighed again, then the candidate. */
+        async function revisionOf(entry, _defaultBranch, pr, revision) {
+            if (!pr.initiative)
+                return { skip: "not-an-initiative", detail: { pullRequest: pr.number } };
+            const spec = await ports.tracker.specification(pr.initiative.issue);
+            if (!spec.open || !spec.digestMatches || spec.digest !== pr.initiative.digest)
+                return { skip: "specification-changed", detail: { issue: pr.initiative.issue } };
+            // A revision inherits nothing: its own specification is read again and weighed again, so a
+            // publisher revoked since the initial job stops the revision too.
+            const untrusted = publisherGate(entry, { ...spec, issue: pr.initiative.issue }, pr.initiative.digest);
+            if (untrusted)
+                return untrusted;
+            const parsed = CandidateSchema.safeParse({
+                schema: SCHEMAS.candidate,
+                kind: "revision",
+                repository: entry.repository,
+                repositoryId: entry.repositoryId,
+                ticket: pr.initiative.ticket,
+                issue: pr.initiative.issue,
+                specDigest: pr.initiative.digest,
+                baseBranch: pr.baseBranch,
+                revision: { pullRequest: pr.number, ...revision },
+            });
+            return parsed.success ? { candidate: parsed.data } : { skip: "not-an-initiative" };
+        }
     }
     const refOf = (c) => c.kind === "initial"
         ? { repositoryId: c.repositoryId, kind: "initial", issue: c.issue }
@@ -398,6 +433,9 @@ export function createDispatcher(options) {
             repositoryId: c.repositoryId,
             kind: "revision",
             ...(c.revision ? { pullRequest: c.revision.pullRequest } : {}),
+            ...(c.revision?.source === "ci"
+                ? { source: "ci", reviewedHead: c.revision.reviewedHead }
+                : {}),
         };
     // --- queueing -------------------------------------------------------------------------
     const MAX_JOBS_PER_STREAM = 10;
@@ -1062,6 +1100,54 @@ export function createDispatcher(options) {
         const found = Object.entries(config.repositories).find(([, r]) => r.repositoryId === j.candidate.repositoryId);
         return found ? secretScope(config, found[0]) : null;
     }
+    /** Issue #198: the repository key of a job (null: it is no longer configured). */
+    function keyOf(j) {
+        const found = Object.entries(config.repositories).find(([, r]) => r.repositoryId === j.candidate.repositoryId);
+        return found ? found[0] : null;
+    }
+    /** Issue #198: the effective policy digest per agent, as an authorization binds it. */
+    function policiesFor(key, agents) {
+        const out = {};
+        for (const id of agents) {
+            const adapter = options.agents.get(id);
+            if (adapter)
+                out[id] = policyDigest(config, key, adapter);
+        }
+        return out;
+    }
+    /**
+     * Issue #198 revision (P4): the agents a grant names but approved no policy for. A grant issued
+     * before 0.7.0 binds none: what it approved is not known, so it launches nothing (fail closed)
+     * and the job needs a fresh authorization for the policy in force. Its record and signature are
+     * kept as they are; nothing rewrites them.
+     */
+    function policyUnbound(agents, approved) {
+        return agents.filter((agent) => approved?.[agent] === undefined);
+    }
+    /** Issue #198: the agents whose effective policy changed since the grant approved it. */
+    function policyChanged(j, approved) {
+        if (!approved)
+            return [];
+        const key = keyOf(j);
+        if (key === null)
+            return Object.keys(approved);
+        const now = policiesFor(key, Object.keys(approved));
+        return Object.entries(approved)
+            .filter(([agent, digest]) => now[agent] !== digest)
+            .map(([agent]) => agent);
+    }
+    /** Per agent the grant names: `approved` (the policy in force), `changed`, or `unbound`. */
+    function policyState(j) {
+        const a = j.authorization?.authorization;
+        if (!a)
+            return {};
+        const changed = policyChanged(j, a.policy);
+        const unbound = policyUnbound(a.agents, a.policy);
+        return Object.fromEntries(a.agents.map((agent) => [
+            agent,
+            unbound.includes(agent) ? "unbound" : changed.includes(agent) ? "changed" : "approved",
+        ]));
+    }
     function liveGrant(j) {
         const g = j.authorization;
         if (!g)
@@ -1082,6 +1168,11 @@ export function createDispatcher(options) {
         // Issue #178: a grant that does not approve the repository's current secret scope can never
         // launch, so a grant that does is no conflict with it.
         if (!scopeApproved(scopeOf(j), a.secrets))
+            return null;
+        // Issue #198: nor one whose approved policy changed since, or that approved none.
+        if (policyChanged(j, a.policy).length > 0)
+            return null;
+        if (policyUnbound(a.agents, a.policy).length === a.agents.length)
             return null;
         if (!a.agents.some((agent) => config.agents.allowed.includes(agent)))
             return null;
@@ -1118,6 +1209,30 @@ export function createDispatcher(options) {
                 scope: scope?.digest ?? null,
                 names: scope?.names.join(",") ?? null,
             });
+        }
+        // Issue #198 revision (P4): a grant that approves no policy for any agent it names. A grant
+        // that names several agents may bind only some: the unbound ones are refused at their launch.
+        if (policyUnbound(a.agents, a.policy).length === a.agents.length) {
+            await recordGrant(job.operationId, {
+                authorizationId: a.authorizationId,
+                keyId: accepted.source.kind === "signed" ? accepted.source.keyId : null,
+                via: accepted.source.kind === "local" ? "local" : accepted.source.via,
+                outcome: "refused",
+                reason: "policy-unbound",
+            });
+            throw new AuthorizationRefusal("policy-unbound", "the authorization approves no agent policy: sign one that names the job's policy digests (`policy` in the job's inspection)", { authorizationId: a.authorizationId });
+        }
+        // Issue #198: a grant that approved another policy than the one in force now, likewise.
+        const changed = policyChanged(job, a.policy);
+        if (changed.length > 0) {
+            await recordGrant(job.operationId, {
+                authorizationId: a.authorizationId,
+                keyId: accepted.source.kind === "signed" ? accepted.source.keyId : null,
+                via: accepted.source.kind === "local" ? "local" : accepted.source.via,
+                outcome: "refused",
+                reason: "policy-changed",
+            });
+            throw new AuthorizationRefusal("policy-changed", "the authorization approved another agent policy than the one configured now", { authorizationId: a.authorizationId, agents: changed.join(",") });
         }
         // Refused before its nonce is spent: the same grant can still be applied by an explicit replace.
         const current = liveGrant(job);
@@ -1577,20 +1692,30 @@ export function createDispatcher(options) {
         return resume("deliver", seen);
     }
     /** A delivered pull request's checks, read on their own cadence. Reports; starts nothing. */
+    /**
+     * Reads a delivered pull request's checks while they are watched: `recovery.ciWatchHours` (when
+     * recovery is on) or the repository's `followUp.ci` (`observe` or `correct`). With per-check
+     * reports the head is classified (`classifyChecks`); an actionable failure may then start a
+     * correction round, only within the owner's follow-up budget.
+     */
     async function watchChecks(job) {
-        if (rc.ciWatchHours === 0 || job.state !== "completed")
+        if (job.state !== "completed")
             return false;
         if (job.delivery?.result !== "complete" || !job.pullRequest || !job.head)
+            return false;
+        const found = repositoryEntry(config, job.candidate.repository);
+        const fu = found?.entry.followUp;
+        const watchHours = Math.max(rc.enabled ? rc.ciWatchHours : 0, fu && fu.ci !== "off" ? fu.watchHours : 0);
+        if (watchHours === 0)
             return false;
         const ci = job.ci ?? null;
         if (ci && ci.state !== "pending" && ci.state !== "none")
             return false;
         const since = ci?.since ?? job.updatedAt;
-        if (clock() - Date.parse(since) > rc.ciWatchHours * 3_600_000)
+        if (clock() - Date.parse(since) > watchHours * 3_600_000)
             return false;
         if (ci && clock() - Date.parse(ci.checkedAt) < rc.ciPollSeconds * 1000)
             return false;
-        const found = repositoryEntry(config, job.candidate.repository);
         const tracker = found ? portsFor(found.key, found.entry).tracker : null;
         if (!tracker?.checks)
             return false;
@@ -1601,33 +1726,398 @@ export function createDispatcher(options) {
         catch {
             return false;
         }
+        const head = job.head;
         // Checks of another head say nothing about what this job delivered.
-        const state = read.headSha === job.head && read.open ? read.state : "stale";
-        await write(job.operationId, (j) => {
+        const ours = read.headSha === head && read.open;
+        const v = ours && read.checks ? classifyChecks(head, read.checks, fu?.requiredChecks ?? null) : null;
+        const state = !ours
+            ? "stale"
+            : v
+                ? v.verdict === "none" || v.verdict === "pending"
+                    ? v.verdict
+                    : v.verdict === "passing"
+                        ? "passing"
+                        : "failing"
+                : read.state;
+        const reasonOf = () => v
+            ? v.verdict === "passing"
+                ? "ci-passing"
+                : v.verdict === "failing"
+                    ? "ci-failing"
+                    : v.verdict === "infrastructure"
+                        ? "ci-infrastructure"
+                        : v.verdict === "unknown"
+                            ? "ci-unknown"
+                            : null
+            : state === "passing"
+                ? "ci-passing"
+                : state === "failing"
+                    ? "ci-failing"
+                    : null;
+        let settled = false;
+        const written = await write(job.operationId, (j) => {
             if (j.state !== "completed")
                 return null;
             const next = {
                 ...j,
                 ci: {
                     state,
-                    head: job.head,
+                    head,
                     since,
                     checkedAt: now(),
                     total: read.total,
                     failing: read.failing,
+                    ...(v
+                        ? {
+                            verdict: v.verdict,
+                            // Complete: every required check reported, and the statuses were read too.
+                            complete: v.complete && read.statusesRead === true,
+                            requiredKnown: v.requiredKnown,
+                            actionable: v.checks.filter((c) => c.outcome === "actionable").map((c) => c.name),
+                            infrastructure: v.checks
+                                .filter((c) => c.outcome === "infrastructure")
+                                .map((c) => c.name),
+                            digest: v.digest,
+                        }
+                        : {}),
                 },
             };
-            if (state === j.ci?.state || (state !== "passing" && state !== "failing"))
+            const reason = reasonOf();
+            if (state === j.ci?.state || reason === null)
                 return next;
+            settled = true;
             return withEvent(next, now(), {
                 type: "note",
-                reasonCode: state === "passing" ? "ci-passing" : "ci-failing",
-                head: job.head,
+                reasonCode: reason,
+                head,
                 pullRequest: job.pullRequest,
-                detail: { total: read.total, failing: read.failing },
+                detail: {
+                    total: read.total,
+                    failing: read.failing,
+                    ...(v ? { complete: String(v.complete && read.statusesRead === true) } : {}),
+                },
             });
         });
+        if (settled && v?.verdict === "failing" && found && fu?.ci === "correct")
+            await followUpCi(written, found.key, found.entry).catch((error) => {
+                if (error instanceof DispatchError)
+                    throw error;
+            });
         return true;
+    }
+    // --- follow-up after delivery (0.7.0, issue #198 second revision) ------------------------
+    /** The job whose grant carries the follow-up budget of `job`'s pull request, if any. */
+    async function followUpRoot(job) {
+        const id = job.followUpOf?.root ?? job.operationId;
+        const root = id === job.operationId ? job : await store.get(id);
+        return root?.authorization?.authorization.followUp ? root : null;
+    }
+    /** The initial job that delivered pull request `pr` with a follow-up budget, if any. */
+    async function followUpRootOfPullRequest(repositoryId, pr) {
+        const all = await store.list();
+        return (all
+            .filter((j) => j.candidate.repositoryId === repositoryId &&
+            j.candidate.kind === "initial" &&
+            j.pullRequest === pr &&
+            j.authorization?.authorization.followUp !== undefined)
+            .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))[0] ?? null);
+    }
+    /** Whether the grant behind a budget still stands: not revoked, its source still enabled. */
+    function rootRevoked(root) {
+        const g = root.authorization;
+        if (!g)
+            return true;
+        if (revokedFor(root).includes(g.authorization.authorizationId))
+            return true;
+        const a = config.authorization;
+        if (g.source.kind === "local")
+            return !a.local;
+        if (g.source.kind === "signed")
+            return !a.signed || (g.source.via === "issue-comment" && !a.issueComments);
+        return true;
+    }
+    async function followUpNote(root, reason, detail, stop = false) {
+        await write(root.operationId, (r) => {
+            const s = r.followUp ?? { rounds: 0, launches: 0, jobs: [], stopped: null };
+            if (stop && s.stopped)
+                return null;
+            const next = stop ? { ...r, followUp: { ...s, stopped: { reason, at: now() } } } : r;
+            return withEvent(next, now(), {
+                type: "note",
+                reasonCode: reason,
+                ...(r.pullRequest ? { pullRequest: r.pullRequest } : {}),
+                detail,
+            });
+        });
+    }
+    /** Whether the root's budget allows one more round now, and why not. */
+    function roundDecision(root) {
+        const a = root.authorization?.authorization;
+        if (!a?.followUp)
+            return { ok: false, reason: "follow-up-stopped" };
+        const key = keyOf(root);
+        const nowPolicy = key === null ? {} : policiesFor(key, a.agents);
+        return nextRound({
+            grant: a.followUp,
+            state: root.followUp,
+            now: clock(),
+            revoked: rootRevoked(root),
+            policyMatches: key !== null && a.agents.every((agent) => nowPolicy[agent] === a.policy?.[agent]),
+            scopeMatches: scopeApproved(scopeOf(root), a.secrets),
+        });
+    }
+    /** Records why a round did not start: a stop that ends the budget, or a skip of this round. */
+    async function roundRefused(root, reason, trigger, head) {
+        const stops = ["follow-up-expired", "follow-up-exhausted", "authorization-revoked"];
+        if (reason === "follow-up-stopped")
+            return;
+        await followUpNote(root, stops.includes(reason) ? reason : "follow-up-skipped", { trigger, why: reason, head }, stops.includes(reason));
+    }
+    /** A delivered head failed its checks with an actionable failure: one correction round, if allowed. */
+    async function followUpCi(delivered, key, entry) {
+        const root = await followUpRoot(delivered);
+        const g = root?.authorization?.authorization.followUp;
+        if (!root || !g || !delivered.pullRequest || !delivered.head)
+            return;
+        if (!g.ci) {
+            await followUpNote(root, "follow-up-skipped", { trigger: "ci", why: "not-in-budget" });
+            return;
+        }
+        // Nothing is queued under a budget that cannot run it: stopped, spent, expired, revoked, or
+        // a policy or secret scope other than the one the owner approved.
+        const decided = roundDecision(root);
+        if (!decided.ok) {
+            await roundRefused(root, decided.reason, "ci", delivered.head);
+            return;
+        }
+        const ports = portsFor(key, entry);
+        let r;
+        try {
+            r = await resolve(entry, ports, {
+                repositoryId: entry.repositoryId,
+                kind: "revision",
+                pullRequest: delivered.pullRequest,
+                reviewedHead: delivered.head,
+                source: "ci",
+            });
+        }
+        catch {
+            await followUpNote(root, "follow-up-skipped", { trigger: "ci", why: "unreadable" });
+            return;
+        }
+        if ("skip" in r) {
+            await followUpNote(root, "follow-up-skipped", { trigger: "ci", why: r.skip });
+            return;
+        }
+        const { job } = await ingest(r.candidate, entry, ports);
+        if (!job)
+            return;
+        await followUpRound(root, job, "ci", r.candidate.revision?.reviewedHead ?? "", [
+            ...(delivered.ci?.actionable ?? []),
+        ]);
+    }
+    /**
+     * A trusted review asked for a revision of a pull request that a job with a follow-up budget
+     * delivered: authorize it from that budget when the repository and the budget allow reviews
+     * and the reviewer is one the budget names (or any trusted one, when it names none).
+     */
+    async function followUpReview(job, entry, ports) {
+        const rev = job.candidate.revision;
+        if (!rev || rev.source === "ci" || job.authorization)
+            return;
+        if (entry.followUp?.reviews !== "authorized")
+            return;
+        const root = await followUpRootOfPullRequest(job.candidate.repositoryId, rev.pullRequest);
+        const g = root?.authorization?.authorization.followUp;
+        if (!root || !g)
+            return;
+        if (!g.reviews) {
+            await followUpNote(root, "follow-up-skipped", { trigger: "review", why: "not-in-budget" });
+            return;
+        }
+        if (g.reviewers) {
+            const review = await ports.tracker.latestReview(rev.pullRequest).catch(() => null);
+            const reviewer = review?.digest === rev.reviewDigest ? (review.reviewer ?? null) : null;
+            if (!reviewer || !g.reviewers.includes(reviewer)) {
+                await followUpNote(root, "follow-up-skipped", {
+                    trigger: "review",
+                    why: "reviewer-not-eligible",
+                });
+                return;
+            }
+        }
+        await followUpRound(root, job, "review", rev.reviewedHead, [String(rev.reviewCommentId)]);
+    }
+    /**
+     * One corrective round: at most one per pull-request head (a durable marker), counted against
+     * the budget before it is authorized, then authorized with a grant derived from the root's:
+     * the same agents, policy, secret scope and delivery, bound to this job's exact head and
+     * evidence, expiring with the budget. Anything that no longer holds stops or skips the round.
+     */
+    async function followUpRound(root, job, trigger, head, evidence) {
+        const granted = root.authorization;
+        const g = granted?.authorization.followUp;
+        const rev = job.candidate.revision;
+        if (!granted || !g || !rev || job.authorization)
+            return;
+        const a = granted.authorization;
+        // The same work: this specification, repository and pull request, nothing else.
+        if (job.candidate.repositoryId !== a.repositoryId ||
+            job.candidate.specDigest !== a.specDigest ||
+            job.candidate.ticket !== a.ticket ||
+            rev.pullRequest !== root.pullRequest) {
+            await followUpNote(root, "follow-up-skipped", { trigger, why: "other-work" });
+            return;
+        }
+        const decision = roundDecision(root);
+        if (!decision.ok) {
+            await roundRefused(root, decision.reason, trigger, head);
+            return;
+        }
+        // One round per head, whatever asked for it and however many pollers ran: the first wins.
+        const marker = createHash("sha256")
+            .update(["follow-up", a.repositoryId, rev.pullRequest, head].join("\n"))
+            .digest("hex")
+            .slice(0, 32);
+        if (!(await store.useNonce(marker, { jobId: job.operationId, root: root.operationId })))
+            return;
+        // Counted first: a crash after this spends the round, never repeats it.
+        let round = 0;
+        let launches = 0;
+        let reserved = false;
+        await write(root.operationId, (r) => {
+            const s = r.followUp ?? { rounds: 0, launches: 0, jobs: [], stopped: null };
+            const again = s.jobs.find((x) => x.jobId === job.operationId);
+            if (again) {
+                round = again.round;
+                launches = decision.launches;
+                reserved = true;
+                return null;
+            }
+            const d = nextRound({
+                grant: g,
+                state: s,
+                now: clock(),
+                revoked: false,
+                policyMatches: true,
+                scopeMatches: true,
+            });
+            if (!d.ok)
+                return null;
+            round = d.round;
+            launches = d.launches;
+            reserved = true;
+            return withEvent({
+                ...r,
+                followUp: {
+                    ...s,
+                    rounds: d.round,
+                    launches: s.launches + d.launches,
+                    jobs: [
+                        ...s.jobs,
+                        { jobId: job.operationId, round: d.round, trigger, head, at: now() },
+                    ].slice(-20),
+                },
+            }, now(), {
+                type: "note",
+                reasonCode: "follow-up-queued",
+                head,
+                pullRequest: rev.pullRequest,
+                detail: { round: d.round, trigger, jobId: job.operationId },
+            });
+        });
+        if (!reserved)
+            return;
+        const at = new Date(clock());
+        const expires = Math.min(Date.parse(g.expiresAt), at.getTime() + 24 * 3_600_000);
+        const derived = localAuthorization(job.candidate, {
+            authorizationId: random.uuid(),
+            nonce: random.nonce(),
+            agents: a.agents,
+            maxLaunches: Math.max(1, launches),
+            delivery: a.delivery,
+            now: at,
+            hours: 24,
+            expiresAt: new Date(expires),
+            ...(a.policy ? { policy: a.policy } : {}),
+            ...(a.secrets ? { secrets: a.secrets } : {}),
+        });
+        await write(job.operationId, (j) => j.followUpOf
+            ? null
+            : { ...j, followUpOf: { root: root.operationId, round, trigger, evidence } });
+        try {
+            await attach(await store.get(job.operationId).then((j) => j ?? job), {
+                authorization: derived,
+                source: {
+                    kind: "follow-up",
+                    via: "follow-up",
+                    root: root.operationId,
+                    parentAuthorizationId: a.authorizationId,
+                    round,
+                    derivedAt: now(),
+                },
+                launchesUsed: 0,
+            });
+        }
+        catch (error) {
+            if (!(error instanceof AuthorizationRefusal))
+                throw error;
+            await followUpNote(root, "follow-up-skipped", { trigger, why: error.reason, head });
+        }
+    }
+    /**
+     * Whether a round's derived grant still stands at its launch: the budget not stopped, the root
+     * grant the same, unrevoked and enabled, and the budget unexpired.
+     */
+    async function followUpRefused(source) {
+        const root = await store.get(source.root);
+        const a = root?.authorization?.authorization;
+        if (!root || !a || a.authorizationId !== source.parentAuthorizationId)
+            return true;
+        if (root.followUp?.stopped)
+            return true;
+        if (!a.followUp || clock() >= Date.parse(a.followUp.expiresAt))
+            return true;
+        return rootRevoked(root);
+    }
+    /** The owner stops (or resumes) the follow-up rounds of a job's budget. */
+    async function followUp(input) {
+        const job = (await store.get(input.jobId)) ?? fail("not-found", `no job ${input.jobId}`);
+        const root = await followUpRoot(job);
+        if (!root)
+            fail("usage", "this job carries no follow-up budget", { jobId: input.jobId });
+        const r = root;
+        if (input.action === "stop")
+            await followUpNote(r, "follow-up-stopped", { by: "owner" }, true);
+        else
+            await write(r.operationId, (j) => {
+                if (j.followUp?.stopped?.reason !== "follow-up-stopped")
+                    return null;
+                return withEvent({ ...j, followUp: { ...j.followUp, stopped: null } }, now(), {
+                    type: "note",
+                    reasonCode: "follow-up-resumed",
+                    detail: { by: "owner" },
+                });
+            });
+        const after = (await store.get(r.operationId));
+        return { schema: SCHEMAS.result, jobId: r.operationId, followUp: followUpView(after) };
+    }
+    /** What a host shows about a job's follow-up budget and rounds (identifiers and counts). */
+    function followUpView(j) {
+        const g = j.authorization?.authorization.followUp;
+        if (!g)
+            return null;
+        const s = j.followUp ?? { rounds: 0, launches: 0, jobs: [], stopped: null };
+        return {
+            ci: g.ci,
+            reviews: g.reviews,
+            reviewers: g.reviewers ?? null,
+            rounds: { used: s.rounds, authorized: g.rounds },
+            launches: { reserved: s.launches, authorized: g.launches },
+            expiresAt: g.expiresAt,
+            stopped: s.stopped,
+            jobs: s.jobs,
+        };
     }
     // --- reconciliation -------------------------------------------------------------------
     /**
@@ -1862,6 +2352,18 @@ export function createDispatcher(options) {
                     if (error instanceof DispatchError)
                         throw error;
                 }
+            else if (opts.automatic !== false && config.enabled && !(await store.paused()))
+                try {
+                    // 0.7.0: a repository's `followUp.ci` watches delivered heads with recovery off too.
+                    if (await watchChecks(job)) {
+                        changed += 1;
+                        continue;
+                    }
+                }
+                catch (error) {
+                    if (error instanceof DispatchError)
+                        throw error;
+                }
             if (ACTIVE_STATES.includes(job.state) && job.lease && Date.parse(job.lease.expiresAt) <= t) {
                 await write(job.operationId, (j) => {
                     if (!ACTIVE_STATES.includes(j.state) ||
@@ -2078,6 +2580,12 @@ export function createDispatcher(options) {
                         const { job, reason } = await ingest(c, entry, ports);
                         if (job)
                             ingested.add(job.operationId);
+                        // 0.7.0: a trusted review of a pull request delivered under a follow-up budget.
+                        if (job && c.kind === "revision")
+                            await followUpReview(job, entry, ports).catch((error) => {
+                                if (error instanceof DispatchError)
+                                    throw error;
+                            });
                         items.push(job
                             ? {
                                 repository: entry.repository,
@@ -2477,14 +2985,39 @@ export function createDispatcher(options) {
                 for (const a of agents)
                     if (!config.agents.allowed.includes(a))
                         fail("policy-denied", `agent ${a} is not allowed here`);
+                let followUpGrant;
+                if (input.followUp) {
+                    const f = input.followUp;
+                    const fu = entry.followUp;
+                    if (c.kind !== "initial")
+                        fail("usage", "a follow-up budget belongs to an initial job's authorization");
+                    if (!f.ci && !f.reviews)
+                        fail("usage", "a follow-up budget covers CI corrections, reviews, or both");
+                    if (f.ci && fu?.ci !== "correct")
+                        fail("policy-denied", "this repository does not correct CI (`followUp.ci` is not `correct`)");
+                    if (f.reviews && fu?.reviews !== "authorized")
+                        fail("policy-denied", "this repository does not run reviews from a budget (`followUp.reviews`)");
+                    const hours = Math.min(Math.max(f.hours ?? fu?.hours ?? 72, 1), 168);
+                    followUpGrant = {
+                        ci: f.ci === true,
+                        reviews: f.reviews === true,
+                        rounds: Math.min(Math.max(f.rounds ?? fu?.rounds ?? 2, 1), 5),
+                        launches: Math.min(Math.max(f.launches ?? 2 * (f.rounds ?? fu?.rounds ?? 2), 1), 10),
+                        expiresAt: new Date(clock() + hours * 3_600_000).toISOString(),
+                        ...(f.reviewers?.length ? { reviewers: [...f.reviewers] } : {}),
+                    };
+                }
                 const authorization = localAuthorization(c, {
                     authorizationId: random.uuid(),
                     nonce: random.nonce(),
+                    ...(followUpGrant ? { followUp: followUpGrant } : {}),
                     agents,
                     maxLaunches: Math.min(input.maxLaunches ?? config.limits.maxAttempts, 3),
                     delivery: input.delivery ?? "draft",
                     now: new Date(clock()),
                     hours: input.hours ?? 24,
+                    // Issue #198: the effective policy configured now, per agent, by digest.
+                    policy: policiesFor(entryOf(c.repository).key, agents),
                     // Issue #178: the secret scope configured now, by digest and names.
                     ...(scopeOf(job)
                         ? {
@@ -2903,7 +3436,10 @@ export function createDispatcher(options) {
         const a = config.authorization;
         const disabled = source.kind === "local"
             ? !a.local
-            : !a.signed || (source.via === "issue-comment" && !a.issueComments);
+            : source.kind === "follow-up"
+                ? // A round stands only while its budget does: stopped, expired, revoked or replaced, no.
+                    await followUpRefused(source)
+                : !a.signed || (source.via === "issue-comment" && !a.issueComments);
         if (disabled)
             return { reason: "authorization-revoked", detail: { policy: source.kind } };
         if (source.kind === "signed") {
@@ -3219,6 +3755,8 @@ export function createDispatcher(options) {
                         ...(c.revision
                             ? { pullRequest: c.revision.pullRequest, reviewedHead: c.revision.reviewedHead }
                             : {}),
+                        // Issue #198: the repository's test-first mode, for a new initiative only.
+                        ...(c.kind !== "revision" && entry.tdd ? { tdd: entry.tdd } : {}),
                     });
                 }
                 catch (error) {
@@ -3262,6 +3800,36 @@ export function createDispatcher(options) {
             let secretValues = {};
             if (pre !== null) {
                 policyAt = effectivePolicy(config, key, pre.adapter, prepared.checkout);
+                // Issue #198: the policy the grant approved for this agent is still the one in force.
+                const approvedPolicy = job.authorization?.authorization.policy;
+                // A changed secret scope is reported as such, by the secrets check below: it names what
+                // to approve. The policy checks speak for everything else.
+                const scopeOk = scopeApproved(scopeOf(job), job.authorization?.authorization.secrets);
+                // Issue #198 revision (P4): a grant that approved no policy for this agent (one issued
+                // before 0.7.0, or one that names only other agents) launches nothing: it cannot be known
+                // not to widen what the person approved.
+                if (scopeOk && approvedPolicy?.[pre.adapter.id] === undefined)
+                    return await preflightFailed({
+                        check: "policy",
+                        ok: false,
+                        reason: "policy-unbound",
+                        source: "authorization",
+                        retryable: true,
+                        remediation: "this job's authorization does not name the agent policy it approves (it predates dispatch 0.7.0); review the repository's permissions and authorize the job again",
+                        detail: { agent: pre.adapter.id },
+                    });
+                if (scopeOk &&
+                    approvedPolicy?.[pre.adapter.id] !== undefined &&
+                    approvedPolicy[pre.adapter.id] !== policyDigest(config, key, pre.adapter))
+                    return await preflightFailed({
+                        check: "policy",
+                        ok: false,
+                        reason: "policy-changed",
+                        source: "authorization",
+                        retryable: true,
+                        remediation: "the repository's agent policy changed after this job was authorized; review it and authorize the job again",
+                        detail: { agent: pre.adapter.id },
+                    });
                 const under = entryUnder(pre.client, policyAt);
                 const agentPath = agentEnvironment(options.env, pre.executable, under).PATH ?? "";
                 const validation = ports.lifecycle.validationCommands
@@ -3401,7 +3969,19 @@ export function createDispatcher(options) {
                         .catch(() => null);
                     if (template)
                         inputs.completion = writeInput(inputDir, "completion-template.json", `${JSON.stringify(template, null, 2)}\n`);
-                    if (c.kind === "revision" && c.revision) {
+                    if (c.kind === "revision" && c.revision?.source === "ci") {
+                        // The failing checks, read again now: names and conclusions only, never logs.
+                        const read = ports.tracker.checks
+                            ? await ports.tracker.checks(c.revision.pullRequest).catch(() => null)
+                            : null;
+                        const found = repositoryEntry(config, c.repository);
+                        const v = read?.checks && read.headSha === c.revision.reviewedHead
+                            ? classifyChecks(read.headSha, read.checks, found?.entry.followUp?.requiredChecks ?? null)
+                            : null;
+                        if (v && v.digest === c.revision.reviewDigest)
+                            inputs.ci = writeInput(inputDir, "ci.json", `${JSON.stringify(ciEvidence(c.revision.pullRequest, read?.headSha, v), null, 2)}\n`);
+                    }
+                    else if (c.kind === "revision" && c.revision) {
                         const review = await ports.tracker
                             .latestReview(c.revision.pullRequest)
                             .catch(() => null);
@@ -4355,8 +4935,16 @@ export function createDispatcher(options) {
                     keyId: j.authorization.source.kind === "signed" ? j.authorization.source.keyId : null,
                     delivery: j.authorization.authorization.delivery,
                     expiresAt: j.authorization.authorization.expiresAt,
+                    // Issue #198 revision (P4): whether it approved the policy in force now, per agent.
+                    policy: policyState(j),
                 }
                 : null,
+            // Issue #198 revision (P4): the effective policy digest per allowed agent now: what a
+            // signing host puts in the grant's `policy`, so the owner approves exactly this policy.
+            policy: (() => {
+                const key = keyOf(j);
+                return key === null ? null : policiesFor(key, config.agents.allowed);
+            })(),
             reviewedHead: j.candidate.revision?.reviewedHead ?? null,
             checkpoint: j.checkpoint ?? null,
             notBefore: j.notBefore ?? null,
@@ -4424,6 +5012,22 @@ export function createDispatcher(options) {
                 }
                 : null,
             checks: j.ci ? j.ci.state : null,
+            // 0.7.0: the classified checks of the delivered head, when known (names only, untrusted).
+            ci: j.ci
+                ? {
+                    state: j.ci.state,
+                    verdict: j.ci.verdict ?? null,
+                    complete: j.ci.complete ?? false,
+                    requiredKnown: j.ci.requiredKnown ?? false,
+                    head: j.ci.head,
+                    checkedAt: j.ci.checkedAt,
+                    actionable: j.ci.actionable ?? [],
+                    infrastructure: j.ci.infrastructure ?? [],
+                }
+                : null,
+            // 0.7.0: the follow-up budget this job's grant carries, and the round this job is.
+            followUp: followUpView(j),
+            followUpOf: j.followUpOf ?? null,
             // 0.4.0: the cleanup after the owner's merge, beside the delivery (never instead of it).
             // 0.4.0 (revision, R5): the newest grant receipts: applied, refused or deferred, and why.
             grants: (j.grantLog ?? []).slice(-10),
@@ -4546,7 +5150,16 @@ export function createDispatcher(options) {
     }
     async function inspect(jobId) {
         const job = (await store.get(jobId)) ?? fail("not-found", `no job ${jobId}`);
-        return { schema: SCHEMAS.result, job, at: now() };
+        // Issue #198 revision (P4): the policy digests a grant for this job must name, per allowed
+        // agent, and how the job's grant (if any) stands against them.
+        const key = keyOf(job);
+        return {
+            schema: SCHEMAS.result,
+            job,
+            policy: key === null ? null : policiesFor(key, config.agents.allowed),
+            policyState: policyState(job),
+            at: now(),
+        };
     }
     /** Events of every job after `since` (an event cursor), oldest first. */
     async function events(opts) {
@@ -5009,6 +5622,7 @@ export function createDispatcher(options) {
         doctor,
         policies,
         answer,
+        followUp,
         isolation: () => isolationReport(config, host),
         pause: async () => {
             await store.setPaused(true);

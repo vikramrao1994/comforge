@@ -18,6 +18,8 @@ export { COMMAND_ACTIONS, COMMAND_MARKER, CONTROL_OPERATION_MARKER, CommandSchem
 export { createDispatcher, DISPATCH_ERROR_CODES, DispatchError, MAX_CONTROL_ISSUES, readRegular, withOutcomeDefaults, } from "./dispatcher.js";
 export { CLOUD_EVENT_TYPES, CLOUD_EVENTS_SPEC, deliverWebhooks, EVENT_DATA_VERSION, eventKey, fileWebhookState, heartbeatEvent, journalProducer, LOOKBACK_MS, lookbackKey, MIN_WEBHOOK_KEY_BYTES, matches as eventMatches, parseDispatchEvent, signWebhook, subscribe, toCloudEvent, verifyWebhook, WebhookTargetSchema, webhookBackoffMs, webhookKey, writeAtomic, } from "./events.js";
 export { fenceRepositories, OWNER_SCHEMA, releaseRepositories, } from "./fence.js";
+// 0.7.0 (issue #198, second revision): what follows a delivery.
+export { CHECK_VERDICTS, classifyChecks, FollowUpConfigSchema, FollowUpGrantSchema, MAX_FOLLOW_UP_LAUNCHES, MAX_FOLLOW_UP_ROUNDS, } from "./followUp.js";
 export { clearStagedInputs, containsCredential, DISPATCH_INPUT_FILES, INPUT_EXTENSIONS, INPUT_SET_SCHEMA, INPUTS_SCHEMA, InputSchema, InputSetSchema, inputFromManifest, inputSetDigest, inputsBelongTo, MAX_INPUT_FILE_BYTES, MAX_INPUT_FILES, MAX_INPUT_TOTAL_BYTES, presentationMatches, safeInputName, stageInputs, } from "./inputs.js";
 export { ANSWER_MARKER, ANSWER_REFUSALS, ANSWER_SCHEMA, AnswerRefusal, AnswerSchema, answerComment, answerSigningBytes, answersInComment, INTERVENTION_KINDS, prepareAnswer, REQUEST_TTL_MS, requestIdFor, signAnswerThrough, verifyAnswer, } from "./intervention.js";
 export { isolationProblem, isolationReport, systemHost, } from "./isolation.js";
@@ -37,7 +39,7 @@ export const systemProcesses = {
     alive,
     terminate: (pid) => terminate(pid),
 };
-export const DISPATCH_VERSION = "0.6.0";
+export const DISPATCH_VERSION = "0.7.0";
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
  * (`agents.adapters`). Declared adapters are data from the trusted local configuration only.

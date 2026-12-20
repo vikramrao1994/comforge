@@ -20,6 +20,8 @@ export interface CandidateRef {
     /** The head and review the source saw; the tracker reads them again. */
     reviewedHead?: string;
     reviewCommentId?: number;
+    /** 0.7.0: `ci` for a correction of a delivered head's checks (never from a source). */
+    source?: "review" | "ci";
 }
 /**
  * A trigger source: polling today (`githubPollSource`), a fixture in tests; a webhook, n8n or CI
@@ -89,6 +91,8 @@ export interface ReviewState {
     stale: boolean;
     /** Optional: the verified review's findings as JSON text, handed to the agent as data. */
     content?: string | null;
+    /** 0.7.0, optional: the verified reviewer's login (a follow-up budget may name its reviewers). */
+    reviewer?: string | null;
 }
 /**
  * GitHub reads for one repository, through the caller's own authorized transport. Reads only:
@@ -145,6 +149,14 @@ export interface ChecksState {
     state: "none" | "pending" | "passing" | "failing";
     total: number;
     failing: number;
+    /**
+     * 0.7.0, optional: every check run and commit status of the head, as reported. With it the
+     * dispatcher classifies the head itself (`classifyChecks`); without it, only `state` is known
+     * and nothing is corrected.
+     */
+    checks?: import("./followUp.ts").CheckRead[];
+    /** 0.7.0: commit statuses were read too. False: only check runs (a verdict is then incomplete). */
+    statusesRead?: boolean;
 }
 /**
  * The initiative's branch on the remote and its pull request, as they are now: read back before
@@ -186,6 +198,11 @@ export interface LifecyclePort {
         specDigest: string;
         pullRequest?: number;
         reviewedHead?: string;
+        /**
+         * 0.7.0 (issue #198): the repository's configured test-first mode for a new initiative
+         * (`start --tdd`); it can only raise the committed mode. Never set for a revision.
+         */
+        tdd?: "observe" | "enforce";
     }): Promise<{
         initiative: string;
         checkout: string;

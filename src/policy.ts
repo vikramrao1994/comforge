@@ -26,6 +26,11 @@ export interface PolicySupport {
   mcp: "strict-config" | "none";
   /** `excludable`: user-level settings can be left out, so they cannot widen the policy. */
   userSettings: "excludable" | "always";
+  /**
+   * 0.7.0 (issue #198): `allowlist`: its research tools are on or off as the policy says (absent:
+   * `none`, its own defaults apply).
+   */
+  research?: "allowlist" | "none";
 }
 
 export const NO_POLICY_SUPPORT: PolicySupport = {
@@ -45,7 +50,7 @@ export type Enforcement =
   | "unenforceable";
 
 export interface PolicyRefusal {
-  capability: "commands" | "mcp" | "user-settings";
+  capability: "commands" | "mcp" | "user-settings" | "research";
   reason: "policy-unenforceable";
   agent: string;
 }
@@ -93,6 +98,16 @@ export interface EffectivePolicy {
     client: "none" | "supported" | "unsupported" | "conflict";
     conflicts: string[];
   };
+  /**
+   * 0.7.0 (issue #198): the research tools this client is given, and how that is enforced. Null
+   * when the policy says nothing about them; part of the digest only when set.
+   */
+  research: { webSearch: boolean; webFetch: boolean; enforcement: Enforcement } | null;
+  /**
+   * 0.7.0 (issue #198): the test-first mode the dispatcher asks the lifecycle for (it can only
+   * raise the repository's committed mode). Null: the committed mode alone; in the digest when set.
+   */
+  tdd: "observe" | "enforce" | null;
   /** A digest of everything above but `refusals`: recorded with each launch. */
   digest: string;
 }
@@ -141,7 +156,8 @@ export function effectivePolicy(
       mode: s.mode,
       pins: { ...(s.pins ?? {}) },
     }));
-  let out: Omit<EffectivePolicy, "digest" | "secrets">;
+  let out: Omit<EffectivePolicy, "digest" | "secrets" | "research" | "tdd">;
+  let research: EffectivePolicy["research"] = null;
   if (policy.mode === "inherit") {
     out = {
       repository: repositoryKey,
@@ -184,6 +200,18 @@ export function effectivePolicy(
           : commands === "unenforceable"
             ? "unenforceable"
             : decide(false, false, "user-settings");
+    if (policy.research) {
+      const wanted = policy.research;
+      research = {
+        webSearch: wanted.webSearch,
+        webFetch: wanted.webFetch,
+        enforcement: decide(
+          enforcement.research === "allowlist",
+          ack.research === "acknowledged",
+          "research",
+        ),
+      };
+    }
     out = {
       repository: repositoryKey,
       agent: adapter.id,
@@ -199,11 +227,35 @@ export function effectivePolicy(
       refusals,
     };
   }
+  // Under `inherit` the client's own settings decide its research tools: reported, never refused.
+  if (policy.mode === "inherit" && policy.research)
+    research = { ...policy.research, enforcement: "inherited" };
+  const tdd = entry?.tdd ?? null;
   const { refusals: _r, ...hashed } = out;
+  // Each later part is hashed only when it says something, so an earlier policy keeps its digest.
   const digest = createHash("sha256")
-    .update(JSON.stringify(scope ? { ...hashed, secrets } : hashed))
+    .update(
+      JSON.stringify({
+        ...hashed,
+        ...(scope ? { secrets } : {}),
+        ...(research ? { research } : {}),
+        ...(tdd ? { tdd } : {}),
+      }),
+    )
     .digest("hex");
-  return { ...out, secrets, digest };
+  return { ...out, secrets, research, tdd, digest };
+}
+
+/**
+ * 0.7.0 (issue #198): the digest an authorization binds for one client: the effective policy with
+ * no checkout filled in, so the digest seen when authorizing is the one recomputed at launch.
+ */
+export function policyDigest(
+  config: DispatchConfig,
+  repositoryKey: string,
+  adapter: Pick<AgentAdapter, "id" | "capabilities">,
+): string {
+  return effectivePolicy(config, repositoryKey, adapter, null).digest;
 }
 
 /** The client settings a launch uses under a policy: `enforce` replaces PATH and variables. */
@@ -232,6 +284,14 @@ export function policySummary(p: EffectivePolicy): Record<string, string | numbe
     mcpDeclared: p.mcp.servers.filter((s) => s.mode === "declared").length,
     mcpEnforcement: p.mcp.enforcement,
     userSettings: p.userSettings,
+    ...(p.research
+      ? {
+          webSearch: p.research.webSearch,
+          webFetch: p.research.webFetch,
+          researchEnforcement: p.research.enforcement,
+        }
+      : {}),
+    ...(p.tdd ? { tdd: p.tdd } : {}),
     // 0.5.0 (issue #178): the count and the scope, never a value; absent when none are passed.
     // Issue #181 (1): never the joined names, which outgrow an event's detail bound; the names
     // are in `doctor` and `dispatch policy`, and the scope digest identifies them.

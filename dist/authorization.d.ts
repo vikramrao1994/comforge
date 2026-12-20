@@ -79,6 +79,15 @@ export declare const AuthorizationSchema: z.ZodObject<{
         names: z.ZodArray<z.ZodString>;
         verify: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>>;
+    policy: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+    followUp: z.ZodOptional<z.ZodObject<{
+        ci: z.ZodBoolean;
+        reviews: z.ZodBoolean;
+        rounds: z.ZodNumber;
+        launches: z.ZodNumber;
+        expiresAt: z.ZodString;
+        reviewers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type Authorization = z.infer<typeof AuthorizationSchema>;
 export declare const EnvelopeSchema: z.ZodObject<{
@@ -100,6 +109,18 @@ export type AuthorizationSource = {
 } | {
     kind: "local";
     approvedAt: string;
+}
+/**
+ * 0.7.0: a round authorized from a follow-up budget: `root` is the job whose grant carries it.
+ * Never signed by itself and never accepted from outside: the dispatcher derives it.
+ */
+ | {
+    kind: "follow-up";
+    via: "follow-up";
+    root: string;
+    parentAuthorizationId: string;
+    round: number;
+    derivedAt: string;
 };
 export interface AcceptedAuthorization {
     authorization: Authorization;
@@ -156,6 +177,12 @@ export declare function localAuthorization(candidate: Candidate, options: {
         names: readonly string[];
         verify?: readonly string[];
     };
+    /** 0.7.0 (issue #198): the effective policy digest per agent the person authorizing saw. */
+    policy?: Readonly<Record<string, string>>;
+    /** 0.7.0 (issue #198, second revision): a follow-up budget the person authorizing chose. */
+    followUp?: import("./followUp.ts").FollowUpGrant;
+    /** 0.7.0: an exact expiry (a follow-up round ends with its budget), instead of `hours`. */
+    expiresAt?: Date;
 }): Authorization;
 /** The marker of a signed authorization posted as an issue comment. */
 export declare const COMMENT_MARKER = "comforge-dispatch-authorization:v1";

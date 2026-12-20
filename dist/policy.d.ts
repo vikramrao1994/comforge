@@ -23,6 +23,11 @@ export interface PolicySupport {
     mcp: "strict-config" | "none";
     /** `excludable`: user-level settings can be left out, so they cannot widen the policy. */
     userSettings: "excludable" | "always";
+    /**
+     * 0.7.0 (issue #198): `allowlist`: its research tools are on or off as the policy says (absent:
+     * `none`, its own defaults apply).
+     */
+    research?: "allowlist" | "none";
 }
 export declare const NO_POLICY_SUPPORT: PolicySupport;
 export type Enforcement = 
@@ -35,7 +40,7 @@ export type Enforcement =
 /** This client cannot enforce it and nobody acknowledged that: the launch is refused. */
  | "unenforceable";
 export interface PolicyRefusal {
-    capability: "commands" | "mcp" | "user-settings";
+    capability: "commands" | "mcp" | "user-settings" | "research";
     reason: "policy-unenforceable";
     agent: string;
 }
@@ -87,11 +92,30 @@ export interface EffectivePolicy {
         client: "none" | "supported" | "unsupported" | "conflict";
         conflicts: string[];
     };
+    /**
+     * 0.7.0 (issue #198): the research tools this client is given, and how that is enforced. Null
+     * when the policy says nothing about them; part of the digest only when set.
+     */
+    research: {
+        webSearch: boolean;
+        webFetch: boolean;
+        enforcement: Enforcement;
+    } | null;
+    /**
+     * 0.7.0 (issue #198): the test-first mode the dispatcher asks the lifecycle for (it can only
+     * raise the repository's committed mode). Null: the committed mode alone; in the digest when set.
+     */
+    tdd: "observe" | "enforce" | null;
     /** A digest of everything above but `refusals`: recorded with each launch. */
     digest: string;
 }
 /** The policy of one repository key for one client; `checkout` fills `{checkout}` in MCP args. */
 export declare function effectivePolicy(config: DispatchConfig, repositoryKey: string, adapter: Pick<AgentAdapter, "id" | "capabilities">, checkout?: string | null): EffectivePolicy;
+/**
+ * 0.7.0 (issue #198): the digest an authorization binds for one client: the effective policy with
+ * no checkout filled in, so the digest seen when authorizing is the one recomputed at launch.
+ */
+export declare function policyDigest(config: DispatchConfig, repositoryKey: string, adapter: Pick<AgentAdapter, "id" | "capabilities">): string;
 /** The client settings a launch uses under a policy: `enforce` replaces PATH and variables. */
 export declare function entryUnder(entry: AgentEntry, policy: EffectivePolicy): AgentEntry;
 /** Whether a command line (as words) is allowed by a policy's command prefixes. */

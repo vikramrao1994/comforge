@@ -41,7 +41,9 @@ export declare const ContinuationSchema: z.ZodObject<{
         "checkout-tampered": "checkout-tampered";
         "checkout-unsafe": "checkout-unsafe";
         "ci-failing": "ci-failing";
+        "ci-infrastructure": "ci-infrastructure";
         "ci-passing": "ci-passing";
+        "ci-unknown": "ci-unknown";
         "command-invalid": "command-invalid";
         "completion-invalid": "completion-invalid";
         "deadline-passed": "deadline-passed";
@@ -50,6 +52,12 @@ export declare const ContinuationSchema: z.ZodObject<{
         "delivery-refused": "delivery-refused";
         "delivery-unverified": "delivery-unverified";
         disabled: "disabled";
+        "follow-up-exhausted": "follow-up-exhausted";
+        "follow-up-expired": "follow-up-expired";
+        "follow-up-queued": "follow-up-queued";
+        "follow-up-resumed": "follow-up-resumed";
+        "follow-up-skipped": "follow-up-skipped";
+        "follow-up-stopped": "follow-up-stopped";
         fork: "fork";
         "head-moved": "head-moved";
         "input-changed": "input-changed";
@@ -64,6 +72,8 @@ export declare const ContinuationSchema: z.ZodObject<{
         "no-change": "no-change";
         "not-an-initiative": "not-an-initiative";
         paused: "paused";
+        "policy-changed": "policy-changed";
+        "policy-unbound": "policy-unbound";
         "policy-unenforceable": "policy-unenforceable";
         "policy-widened": "policy-widened";
         "preflight-failed": "preflight-failed";
@@ -123,5 +133,7 @@ export declare function agentPrompt(candidate: Candidate, options: {
         artifacts?: string;
         /** 0.4.0 revision (R3): the owner's answer to this job's last request. */
         answer?: string;
+        /** 0.7.0: a CI correction's evidence (the failing checks by name; untrusted data). */
+        ci?: string;
     };
 }): string;

@@ -4,6 +4,7 @@ import { keyIdFor, PublisherPolicySchema } from "@comforge/core";
 import { z } from "zod";
 import { AdapterDefinitionSchema, BUILT_IN_AGENT_IDS } from "./agents/declared.ts";
 import { WebhookTargetSchema } from "./events.ts";
+import { FollowUpConfigSchema } from "./followUp.ts";
 import { AgentId, GitHubId, RepositoryName, SCHEMAS, SECRET_ENV } from "./model.ts";
 import {
   MAX_SECRETS,
@@ -200,12 +201,27 @@ export const AgentPolicySchema = z
           .object({
             commands: z.literal("acknowledged").optional(),
             mcp: z.literal("acknowledged").optional(),
+            /** 0.7.0 (issue #198): its own research tools apply; the policy's choice does not. */
+            research: z.literal("acknowledged").optional(),
           })
           .strict(),
       )
       .default({}),
     /** 0.5.0 (issue #178): named development credentials for this repository's agent. */
     secrets: SecretsPolicySchema.optional(),
+    /**
+     * 0.7.0 (issue #198): the client's own research tools under `enforce`. `webSearch` is its web
+     * search tool, `webFetch` its tool that reads a URL. Absent: not part of the policy (Claude
+     * Code's enforced allowlist omits both, as before). A tool permission, not a network boundary:
+     * an allowed command or MCP server can still reach the network.
+     */
+    research: z
+      .object({
+        webSearch: z.boolean().default(false),
+        webFetch: z.boolean().default(false),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type AgentPolicy = z.infer<typeof AgentPolicySchema>;
@@ -276,6 +292,18 @@ export const RepositoryEntrySchema = z
     agent: AgentId.optional(),
     /** 0.4.0 (issue #175 revision): this repository's agent policy (absent: `inherit`). */
     agentPolicy: AgentPolicySchema.optional(),
+    /**
+     * 0.7.0 (issue #198): the test-first mode every job this dispatcher starts here asks for
+     * (`start --tdd`). It can only raise the repository's committed `workflow.tdd.mode`, never
+     * lower it, and a revision keeps its initiative's mode. Absent: the committed mode alone.
+     */
+    tdd: z.enum(["observe", "enforce"]).optional(),
+    /**
+     * 0.7.0 (issue #198, second revision): what may follow a delivery here: checks observed or
+     * corrected, trusted reviews run, each only within an owner's follow-up budget. Absent:
+     * nothing follows a delivery (checks are read only as `recovery.ciWatchHours` says).
+     */
+    followUp: FollowUpConfigSchema.optional(),
     /** 0.3.0: pinned signing keys for this repository's dispatch authorizations and commands. */
     signers: SignersSchema.optional(),
     /**

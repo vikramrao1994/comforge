@@ -180,6 +180,21 @@ export {
   OWNER_SCHEMA,
   releaseRepositories,
 } from "./fence.ts";
+// 0.7.0 (issue #198, second revision): what follows a delivery.
+export {
+  CHECK_VERDICTS,
+  type CheckRead,
+  type CheckVerdict,
+  type CiVerdict,
+  classifyChecks,
+  FollowUpConfigSchema,
+  type FollowUpGrant,
+  FollowUpGrantSchema,
+  type FollowUpOf,
+  type FollowUpState,
+  MAX_FOLLOW_UP_LAUNCHES,
+  MAX_FOLLOW_UP_ROUNDS,
+} from "./followUp.ts";
 export {
   type ArtifactFacts,
   type ArtifactRead,
@@ -401,7 +416,7 @@ export const systemProcesses: import("./ports.ts").ProcessPort = {
   terminate: (pid: number) => terminate(pid),
 };
 
-export const DISPATCH_VERSION = "0.6.0";
+export const DISPATCH_VERSION = "0.7.0";
 
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares

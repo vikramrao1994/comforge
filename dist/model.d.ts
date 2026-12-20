@@ -62,6 +62,10 @@ export declare const CandidateSchema: z.ZodObject<{
         reviewedHead: z.ZodString;
         reviewDigest: z.ZodString;
         reviewCommentId: z.ZodNumber;
+        source: z.ZodOptional<z.ZodEnum<{
+            ci: "ci";
+            review: "review";
+        }>>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export type Candidate = z.infer<typeof CandidateSchema>;
@@ -115,7 +119,7 @@ export declare function transitionTable(): Readonly<Record<JobState, readonly Jo
  * Stable reason codes on a job, an event or a refusal. A code is never renamed or reused for
  * another meaning; `detail` carries sanitized, bounded identifiers only, never output text.
  */
-export declare const REASONS: readonly ["authorization-missing", "authorization-expired", "authorization-revoked", "authorization-mismatch", "authorization-exhausted", "authorization-replayed", "specification-changed", "specification-closed", "head-moved", "review-changed", "pull-request-closed", "fork", "repository-mismatch", "superseded", "paused", "disabled", "agent-unavailable", "agent-unsupported-version", "agent-auth-missing", "agent-auth-unaccepted", "agent-timeout", "agent-cancelled", "agent-exit", "agent-blocked", "agent-no-outcome", "no-change", "checkout-invalid", "prepare-refused", "prepare-failed", "verify-failed", "verify-unavailable", "delivery-not-authorized", "delivery-refused", "delivery-incomplete", "delivery-unverified", "lease-lost", "process-unknown", "deadline-passed", "cancelled-by-owner", "recovered", "retried", "max-attempts", "not-an-initiative", "base-not-allowed", "review-missing", "review-not-actionable", "queue-full", "bootstrap-preview", "known", "checkout-tampered", "agent-settings-changed", "agent-usage-limit", "agent-auth-lost", "agent-provider-outage", "agent-cooldown", "auto-retry", "recovery-exhausted", "recovery-deadline", "remote-diverged", "remote-unreadable", "writes-unresolved", "isolation-unsupported", "ci-passing", "ci-failing", "completion-invalid", "authorization-invalid", "command-invalid", "input-missing", "input-changed", "input-revoked", "input-unsafe", "input-unavailable", 
+export declare const REASONS: readonly ["authorization-missing", "authorization-expired", "authorization-revoked", "authorization-mismatch", "authorization-exhausted", "authorization-replayed", "specification-changed", "specification-closed", "head-moved", "review-changed", "pull-request-closed", "fork", "repository-mismatch", "superseded", "paused", "disabled", "agent-unavailable", "agent-unsupported-version", "agent-auth-missing", "agent-auth-unaccepted", "agent-timeout", "agent-cancelled", "agent-exit", "agent-blocked", "agent-no-outcome", "no-change", "checkout-invalid", "prepare-refused", "prepare-failed", "verify-failed", "verify-unavailable", "delivery-not-authorized", "delivery-refused", "delivery-incomplete", "delivery-unverified", "lease-lost", "process-unknown", "deadline-passed", "cancelled-by-owner", "recovered", "retried", "max-attempts", "not-an-initiative", "base-not-allowed", "review-missing", "review-not-actionable", "queue-full", "bootstrap-preview", "known", "checkout-tampered", "agent-settings-changed", "agent-usage-limit", "agent-auth-lost", "agent-provider-outage", "agent-cooldown", "auto-retry", "recovery-exhausted", "recovery-deadline", "remote-diverged", "remote-unreadable", "writes-unresolved", "isolation-unsupported", "ci-passing", "ci-failing", "ci-infrastructure", "ci-unknown", "follow-up-queued", "follow-up-skipped", "follow-up-stopped", "follow-up-resumed", "follow-up-expired", "follow-up-exhausted", "completion-invalid", "authorization-invalid", "command-invalid", "input-missing", "input-changed", "input-revoked", "input-unsafe", "input-unavailable", 
 /**
  * 0.4.0, publisher provenance (added, never renamed): the specification's digest matches, and
  * the account or app the tracker says published it is not one this repository's `publishers`
@@ -158,7 +162,13 @@ export declare const REASONS: readonly ["authorization-missing", "authorization-
  * authorization does not approve the repository's current secret scope (absent, or the policy
  * changed since); a grant naming the scope is needed.
  */
-"secrets-missing", "secrets-refused", "secrets-unapproved"];
+"secrets-missing", "secrets-refused", "secrets-unapproved", 
+/**
+ * 0.7.0, issue #198 (added, never renamed): the job's authorization approved an effective agent
+ * policy (commands, MCP servers, research tools, secrets, test-first mode) that has changed
+ * since; a grant naming the current policy is needed. Found before a launch is spent.
+ */
+"policy-changed", "policy-unbound"];
 export type Reason = (typeof REASONS)[number];
 /**
  * What the agent reports at the end. Evidence only: the dispatcher never trusts it for success.

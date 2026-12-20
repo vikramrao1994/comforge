@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 import { canonicalJson, keyIdFor } from "@comforge/core";
 import { z } from "zod";
+import { FollowUpGrantSchema, MAX_FOLLOW_UP_MS } from "./followUp.js";
 import { InputSetSchema, inputsBelongTo } from "./inputs.js";
 import { AgentId, GitHubId, IsoTime, JOB_ID, jobIdFor, Positive, RepositoryName, SCHEMAS, Sha40, Sha64, TicketId, WORK_KINDS, } from "./model.js";
 /**
@@ -89,6 +90,20 @@ export const AuthorizationSchema = z
     })
         .strict()
         .optional(),
+    /**
+     * 0.7.0 (issue #198), optional: the effective agent policy this grant approves, per agent it
+     * names, by digest (`policyDigest`: commands, MCP servers, research tools, secrets, test-first
+     * mode). A launch on an agent whose policy changed since is refused (`policy-changed`) and needs
+     * a new grant. Absent (every earlier grant): not checked. A dispatcher before 0.7.0 refuses it.
+     */
+    policy: z.record(AgentId, Sha64).optional(),
+    /**
+     * 0.7.0 (issue #198, second revision), optional: a bounded budget of later corrective rounds
+     * on the pull request this job delivers (`FollowUpGrantSchema`). Each round is authorized
+     * from it, never beyond it; a revoked grant stops every round. Only an initial job's grant,
+     * and only one that binds its policy, carries one. A dispatcher before 0.7.0 refuses it.
+     */
+    followUp: FollowUpGrantSchema.optional(),
 })
     .strict()
     .superRefine((a, ctx) => {
@@ -101,6 +116,21 @@ export const AuthorizationSchema = z
         ctx.addIssue({ code: "custom", message: "duplicate agent" });
     if (a.secrets && new Set(a.secrets.names).size !== a.secrets.names.length)
         ctx.addIssue({ code: "custom", message: "a secret name is listed twice" });
+    if (a.policy && Object.keys(a.policy).some((agent) => !a.agents.includes(agent)))
+        ctx.addIssue({
+            code: "custom",
+            message: "a policy digest names an agent the grant does not",
+        });
+    if (a.followUp) {
+        if (a.kind !== "initial" || !a.policy)
+            ctx.addIssue({
+                code: "custom",
+                message: "a follow-up budget belongs to an initial job's grant that binds its policy",
+            });
+        const span = Date.parse(a.followUp.expiresAt) - Date.parse(a.issuedAt);
+        if (!(span > 0 && span <= MAX_FOLLOW_UP_MS))
+            ctx.addIssue({ code: "custom", message: "a follow-up budget lasts at most 7 days" });
+    }
     const life = Date.parse(a.expiresAt) - Date.parse(a.issuedAt);
     if (!(life > 0 && life <= MAX_AUTHORIZATION_LIFETIME_MS))
         ctx.addIssue({
@@ -255,7 +285,8 @@ export function localAuthorization(candidate, options) {
         maxLaunches: options.maxLaunches,
         delivery: options.delivery,
         issuedAt: options.now.toISOString(),
-        expiresAt: new Date(options.now.getTime() + hours * 3_600_000).toISOString(),
+        expiresAt: (options.expiresAt ?? new Date(options.now.getTime() + hours * 3_600_000)).toISOString(),
+        ...(options.followUp ? { followUp: { ...options.followUp } } : {}),
         ...(options.secrets
             ? {
                 secrets: {
@@ -266,6 +297,9 @@ export function localAuthorization(candidate, options) {
                         : {}),
                 },
             }
+            : {}),
+        ...(options.policy && Object.keys(options.policy).length > 0
+            ? { policy: { ...options.policy } }
             : {}),
     };
     const parsed = AuthorizationSchema.safeParse(value);

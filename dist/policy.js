@@ -44,6 +44,7 @@ export function effectivePolicy(config, repositoryKey, adapter, checkout = null)
         pins: { ...(s.pins ?? {}) },
     }));
     let out;
+    let research = null;
     if (policy.mode === "inherit") {
         out = {
             repository: repositoryKey,
@@ -80,6 +81,14 @@ export function effectivePolicy(config, repositoryKey, adapter, checkout = null)
                 : commands === "unenforceable"
                     ? "unenforceable"
                     : decide(false, false, "user-settings");
+        if (policy.research) {
+            const wanted = policy.research;
+            research = {
+                webSearch: wanted.webSearch,
+                webFetch: wanted.webFetch,
+                enforcement: decide(enforcement.research === "allowlist", ack.research === "acknowledged", "research"),
+            };
+        }
         out = {
             repository: repositoryKey,
             agent: adapter.id,
@@ -95,11 +104,28 @@ export function effectivePolicy(config, repositoryKey, adapter, checkout = null)
             refusals,
         };
     }
+    // Under `inherit` the client's own settings decide its research tools: reported, never refused.
+    if (policy.mode === "inherit" && policy.research)
+        research = { ...policy.research, enforcement: "inherited" };
+    const tdd = entry?.tdd ?? null;
     const { refusals: _r, ...hashed } = out;
+    // Each later part is hashed only when it says something, so an earlier policy keeps its digest.
     const digest = createHash("sha256")
-        .update(JSON.stringify(scope ? { ...hashed, secrets } : hashed))
+        .update(JSON.stringify({
+        ...hashed,
+        ...(scope ? { secrets } : {}),
+        ...(research ? { research } : {}),
+        ...(tdd ? { tdd } : {}),
+    }))
         .digest("hex");
-    return { ...out, secrets, digest };
+    return { ...out, secrets, research, tdd, digest };
+}
+/**
+ * 0.7.0 (issue #198): the digest an authorization binds for one client: the effective policy with
+ * no checkout filled in, so the digest seen when authorizing is the one recomputed at launch.
+ */
+export function policyDigest(config, repositoryKey, adapter) {
+    return effectivePolicy(config, repositoryKey, adapter, null).digest;
 }
 /** The client settings a launch uses under a policy: `enforce` replaces PATH and variables. */
 export function entryUnder(entry, policy) {
@@ -125,6 +151,14 @@ export function policySummary(p) {
         mcpDeclared: p.mcp.servers.filter((s) => s.mode === "declared").length,
         mcpEnforcement: p.mcp.enforcement,
         userSettings: p.userSettings,
+        ...(p.research
+            ? {
+                webSearch: p.research.webSearch,
+                webFetch: p.research.webFetch,
+                researchEnforcement: p.research.enforcement,
+            }
+            : {}),
+        ...(p.tdd ? { tdd: p.tdd } : {}),
         // 0.5.0 (issue #178): the count and the scope, never a value; absent when none are passed.
         // Issue #181 (1): never the joined names, which outgrow an event's detail bound; the names
         // are in `doctor` and `dispatch policy`, and the scope digest identifies them.
