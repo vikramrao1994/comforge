@@ -20,7 +20,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@comforge/core": "^0.5.0",
+    "@comforge/core": "^0.6.0",
     "zod": "^4.6.6"
   },
   "engines": {
