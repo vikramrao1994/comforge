@@ -176,6 +176,20 @@ const CheckRunsSchema = z.object({
   ),
 });
 
+const CommitStatusSchema = z.object({
+  sha: z.string(),
+  total_count: z.number().int().nonnegative(),
+  statuses: z.array(
+    z.object({
+      id: z.number().int(),
+      context: z.string(),
+      state: z.string(),
+      created_at: z.string().nullable().optional(),
+      updated_at: z.string().nullable().optional(),
+    }),
+  ),
+});
+
 const WorkflowRunsSchema = z.object({
   total_count: z.number().int().nonnegative(),
   workflow_runs: z.array(
@@ -290,6 +304,22 @@ export const DEFAULT_PATCH_LIMITS: PatchLimits = {
   totalMaxChars: 100_000,
 };
 
+/**
+ * 0.9.0: the commit statuses GitHub recorded for exactly one commit (the combined-status read),
+ * the latest per context. Evidence of what reported, never a verdict.
+ */
+export interface CommitStatusEvidence {
+  repository: string;
+  sha: string;
+  statuses: {
+    id: number;
+    context: string;
+    /** `pending`, `success`, `failure` or `error`, as GitHub reports it. */
+    state: string;
+    updatedAt: string | null;
+  }[];
+}
+
 export interface WorkflowRunEvidence {
   repository: string;
   sha: string;
@@ -324,6 +354,8 @@ export interface CheckEvidence {
   repository: string;
   sha: string;
   checks: {
+    /** 0.9.0: GitHub's id of the check run. */
+    id: number;
     name: string;
     status: string;
     conclusion: string | null;
@@ -484,6 +516,11 @@ export interface GitHubEvidence {
    * access. Which one to trust when is the caller's policy; this never reports success.
    */
   listWorkflowRuns(sha: string): Promise<WorkflowRunEvidence>;
+  /**
+   * 0.9.0: commit statuses (the older status API, which some CI services use instead of check
+   * runs) for exactly `sha`, the latest per context. A listing beyond `maxPages` is refused.
+   */
+  getCommitStatuses(sha: string): Promise<CommitStatusEvidence>;
   /**
    * Every comment of an issue or pull request (GitHub's issue-comments endpoint), oldest
    * first. `since` (ISO 8601) is passed to GitHub. A listing beyond `maxPages` is refused
@@ -925,6 +962,7 @@ export function createGitHubEvidence(options: {
       if (runs.some((r) => r.head_sha !== commit))
         throw new GitHubAdapterError("malformed-response", "A check run belongs to another commit");
       const checks = runs.map((r) => ({
+        id: r.id,
         name: r.name,
         status: r.status,
         conclusion: r.conclusion,
@@ -950,6 +988,32 @@ export function createGitHubEvidence(options: {
         checks,
         required: requiredEvidence,
         ok: requiredEvidence.length > 0 && requiredEvidence.every((r) => r.satisfied),
+      };
+    },
+
+    async getCommitStatuses(commit: string) {
+      sha(commit);
+      let reported: string | null = null;
+      const statuses = await pages(["commits", commit, "status"], {}, (body) => {
+        const page = parse(CommitStatusSchema, body, "commit statuses");
+        reported = page.sha;
+        return { items: page.statuses, total: page.total_count };
+      });
+      // A combined status for another commit is not evidence about this one.
+      if (reported !== null && reported !== commit)
+        throw new GitHubAdapterError(
+          "malformed-response",
+          "A commit status belongs to another commit",
+        );
+      return {
+        repository,
+        sha: commit,
+        statuses: statuses.map((s) => ({
+          id: s.id,
+          context: s.context,
+          state: s.state,
+          updatedAt: s.updated_at ?? null,
+        })),
       };
     },
 

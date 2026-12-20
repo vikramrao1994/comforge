@@ -153,6 +153,17 @@ const CheckRunsSchema = z.object({
         app: z.object({ slug: z.string() }).nullable().optional(),
     })),
 });
+const CommitStatusSchema = z.object({
+    sha: z.string(),
+    total_count: z.number().int().nonnegative(),
+    statuses: z.array(z.object({
+        id: z.number().int(),
+        context: z.string(),
+        state: z.string(),
+        created_at: z.string().nullable().optional(),
+        updated_at: z.string().nullable().optional(),
+    })),
+});
 const WorkflowRunsSchema = z.object({
     total_count: z.number().int().nonnegative(),
     workflow_runs: z.array(z.object({
@@ -463,6 +474,7 @@ export function createGitHubEvidence(options) {
             if (runs.some((r) => r.head_sha !== commit))
                 throw new GitHubAdapterError("malformed-response", "A check run belongs to another commit");
             const checks = runs.map((r) => ({
+                id: r.id,
                 name: r.name,
                 status: r.status,
                 conclusion: r.conclusion,
@@ -486,6 +498,28 @@ export function createGitHubEvidence(options) {
                 checks,
                 required: requiredEvidence,
                 ok: requiredEvidence.length > 0 && requiredEvidence.every((r) => r.satisfied),
+            };
+        },
+        async getCommitStatuses(commit) {
+            sha(commit);
+            let reported = null;
+            const statuses = await pages(["commits", commit, "status"], {}, (body) => {
+                const page = parse(CommitStatusSchema, body, "commit statuses");
+                reported = page.sha;
+                return { items: page.statuses, total: page.total_count };
+            });
+            // A combined status for another commit is not evidence about this one.
+            if (reported !== null && reported !== commit)
+                throw new GitHubAdapterError("malformed-response", "A commit status belongs to another commit");
+            return {
+                repository,
+                sha: commit,
+                statuses: statuses.map((s) => ({
+                    id: s.id,
+                    context: s.context,
+                    state: s.state,
+                    updatedAt: s.updated_at ?? null,
+                })),
             };
         },
         async listWorkflowRuns(commit) {

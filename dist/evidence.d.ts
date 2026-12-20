@@ -104,6 +104,21 @@ export interface PatchLimits {
     totalMaxChars: number;
 }
 export declare const DEFAULT_PATCH_LIMITS: PatchLimits;
+/**
+ * 0.9.0: the commit statuses GitHub recorded for exactly one commit (the combined-status read),
+ * the latest per context. Evidence of what reported, never a verdict.
+ */
+export interface CommitStatusEvidence {
+    repository: string;
+    sha: string;
+    statuses: {
+        id: number;
+        context: string;
+        /** `pending`, `success`, `failure` or `error`, as GitHub reports it. */
+        state: string;
+        updatedAt: string | null;
+    }[];
+}
 export interface WorkflowRunEvidence {
     repository: string;
     sha: string;
@@ -135,6 +150,8 @@ export interface CheckEvidence {
     repository: string;
     sha: string;
     checks: {
+        /** 0.9.0: GitHub's id of the check run. */
+        id: number;
         name: string;
         status: string;
         conclusion: string | null;
@@ -283,6 +300,11 @@ export interface GitHubEvidence {
      * access. Which one to trust when is the caller's policy; this never reports success.
      */
     listWorkflowRuns(sha: string): Promise<WorkflowRunEvidence>;
+    /**
+     * 0.9.0: commit statuses (the older status API, which some CI services use instead of check
+     * runs) for exactly `sha`, the latest per context. A listing beyond `maxPages` is refused.
+     */
+    getCommitStatuses(sha: string): Promise<CommitStatusEvidence>;
     /**
      * Every comment of an issue or pull request (GitHub's issue-comments endpoint), oldest
      * first. `since` (ISO 8601) is passed to GitHub. A listing beyond `maxPages` is refused

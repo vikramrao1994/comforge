@@ -8,6 +8,7 @@ export {
   type ChangedFile,
   type CheckEvidence,
   type CommitComparison,
+  type CommitStatusEvidence,
   createGitHubEvidence,
   DEFAULT_FILE_LIMITS,
   type EvidenceLimits,
