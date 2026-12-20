@@ -45,6 +45,14 @@ impl Prompts for NativePrompts {
     fn pick_folder(&self) -> Option<PathBuf> {
         self.0.dialog().file().set_title("Choose a repository folder").blocking_pick_folder().and_then(|p| p.into_path().ok())
     }
+    fn pick_files(&self) -> Option<Vec<PathBuf>> {
+        self.0
+            .dialog()
+            .file()
+            .set_title("Choose files to attach")
+            .blocking_pick_files()
+            .map(|files| files.into_iter().filter_map(|p| p.into_path().ok()).collect())
+    }
     fn save_file(&self, suggested: &str) -> Option<PathBuf> {
         self.0.dialog().file().set_file_name(suggested).blocking_save_file().and_then(|p| p.into_path().ok())
     }
@@ -56,6 +64,9 @@ impl Prompts for NativePrompts {
     }
     fn open_url(&self, url: &str) -> Result<()> {
         self.0.opener().open_url(url, None::<&str>).map_err(|e| AppError::new("link-failed", format!("the page could not be opened: {e}")))
+    }
+    fn window_focused(&self) -> bool {
+        self.0.get_webview_window("main").and_then(|w| w.is_focused().ok()).unwrap_or(false)
     }
 }
 
@@ -346,8 +357,16 @@ fn repository_preview(app: Shared, handle: String, kind: String, params: Value) 
     app.repository_preview(&handle, &kind, params)
 }
 #[tauri::command(async)]
-fn repository_apply(app: Shared, plan_id: String, digest: String) -> Result<Value> {
-    app.repository_apply(&plan_id, &digest)
+fn repository_apply(app: Shared, plan_id: String, digest: String, envelope: Option<Value>) -> Result<Value> {
+    app.repository_apply(&plan_id, &digest, envelope)
+}
+#[tauri::command(async)]
+fn artifact_pick(app: Shared) -> Result<Value> {
+    app.artifact_pick()
+}
+#[tauri::command(async)]
+fn notify_test(app: Shared) -> Value {
+    app.notify_test()
 }
 #[tauri::command(async)]
 fn repository_rebuild_knowledge(app: Shared, handle: String) -> Result<Value> {
@@ -505,7 +524,10 @@ fn main() {
             std::thread::spawn(move || loop {
                 std::thread::sleep(Duration::from_secs(15));
                 if state.update_due() {
-                    state.update_check();
+                    let view = state.update_check();
+                    if view["status"] == "available" {
+                        state.notify_app("update", view["available"]["version"].as_str().unwrap_or(""));
+                    }
                     if state.prefs().update_install {
                         state.update_download();
                     }
@@ -573,11 +595,13 @@ fn main() {
             repository_preview,
             repository_apply,
             repository_rebuild_knowledge,
+            artifact_pick,
             secret_set,
             secret_status,
             secret_delete,
             open_link,
             notify_attention,
+            notify_test,
             prefs_save,
             github_identity,
             github_sign_in,

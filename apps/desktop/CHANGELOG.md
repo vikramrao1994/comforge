@@ -4,6 +4,41 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.3
+
+A small engineering workspace around the dispatcher: a specification can be written, reviewed and
+published from the window, knowledge searched and cited, and the window says what needs you. A
+developer preview, like 0.1.2. It adds two narrow native operations (the file picker for
+attachments, a test notification); everything else is the pinned engine's existing commands.
+
+- **New specification.** The New button opens an editor with a preview beside it (tabs in a small
+  window) and a starting text (feature, bug, refactor, research, audit). The draft is kept on this
+  computer. Review shows what GitHub receives: the repository, whether it opens or replaces an
+  issue, the ticket and the digest, and the owner's grant when the repository requires one. A
+  system dialog confirms the publication. Publishing approves nothing. If the answer is lost, the
+  window says the outcome is unknown and checks GitHub when you ask; it never sends it again.
+- **Attachments.** Files chosen in the system's file dialog (never a path typed into the window)
+  are attached to the published issue as their own reviewed step, each bound to its SHA-256.
+  Links, folders, empty or oversized files and credential files are refused. Needs the
+  repository's `artifacts:write` capability in operator mode.
+- **Knowledge.** Search up to three repositories, each read on its own; each says whether its
+  index is current enough to cite. Read a document's outline and sections as plain text, and add
+  a cited section (path, lines, commit, content id) to your draft. This replaces the search under
+  Repository › Governance, which showed empty rows.
+- **What needs you.** Toasts for what just happened (errors stay until dismissed), an activity
+  history behind the bell, and system notifications for approvals, questions, stopped jobs and a
+  runtime that stopped, on by default. A notification names nothing on a locked screen unless
+  you choose. Delivered pull requests, completions and updates are optional. A notification no
+  longer moves the window to its job while you are working in it.
+- **Getting around.** Cmd/Ctrl+K goes to any screen, repository, job or knowledge search; it never
+  approves or publishes. A job shows its evidence on GitHub (attached files, advisory reviews) on
+  request.
+- **A job's lifecycle says what is happening.** The current step reads "Running and verifying" or
+  "Delivering the pull request" instead of naming a result that is not recorded yet
+  ("Verification passed · now").
+- The bundled engine adds the published `@comforge/artifacts` 0.2.1, which the CLI's artifact
+  commands use.
+
 ## 0.1.2
 
 A redesigned, state-driven window, in the design language it now shares with the website. A

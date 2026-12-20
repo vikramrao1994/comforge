@@ -14,6 +14,7 @@ import StatusTag from "../components/StatusTag.vue";
 import { authorizationState, controlsFor, shortTime } from "../model.ts";
 import { type DeliveryRecord, deliveryEvidence, jobStatus, launchBudget, questionState, rail } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
+import JobEvidence from "./job/JobEvidence.vue";
 
 const store = useDispatcher();
 const bridge = useBridge();
@@ -198,6 +199,8 @@ function primary() {
       </div>
       <small>A pull request is not a merge, and a merge is not a cleanup. Merging stays yours, on GitHub.</small>
     </section>
+
+    <JobEvidence v-if="merged && (merged.issue || merged.pullRequest)" :job="merged" />
 
     <div class="split">
       <section aria-labelledby="lifecycle">

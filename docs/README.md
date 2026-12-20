@@ -173,6 +173,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [desktop-001](reports/desktop-001.md),
 [website-desktop-001](reports/website-desktop-001.md),
 [desktop-ux-002](reports/desktop-ux-002.md),
+[desktop-workspace-001](reports/desktop-workspace-001.md),
 [docs-rendering-001](reports/docs-rendering-001.md),
 [docs-skill-001](reports/docs-skill-001.md),
 [homepage-004](reports/homepage-004.md),

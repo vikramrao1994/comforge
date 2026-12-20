@@ -318,3 +318,84 @@ test("repository tabs follow the keyboard pattern: arrows move and select, one t
   await page.keyboard.press("Home");
   await expect(governance).toBeFocused();
 });
+
+// ── The workspace (#196): new specification, knowledge, palette, activity, toasts ──────────────
+const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`workspace screens and overlays have no accessibility violation and no CSP refusal: ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const violations = await open(page, "inbox");
+    await activate(page, page.getByRole("button", { name: "New", exact: true }));
+    await settle(page);
+    await expect(page.locator("h1")).toHaveText("New specification");
+    expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
+    await activate(page, page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /^Knowledge/ }));
+    await settle(page);
+    await page.getByLabel("Search words").fill("native confirmation");
+    await page.keyboard.press("Enter");
+    await settle(page);
+    await activate(page, page.locator(".result-open").first());
+    await settle(page);
+    expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
+    // Repository text is text: the synthetic snippet's markup is not an element.
+    expect(await page.locator(".results script, .reader script").count()).toBe(0);
+    await activate(page, page.getByRole("button", { name: /^Activity/ }));
+    await settle(page);
+    expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ControlOrMeta+k");
+    await settle(page);
+    await expect(page.getByRole("combobox")).toBeFocused();
+    expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
+    expect(violations).toEqual([]);
+  });
+}
+
+test("the command palette is keyboard-only navigation: it opens a place and returns focus when closed", async ({ page }) => {
+  await open(page, "inbox");
+  const opener = page.getByRole("button", { name: /^Go to/ });
+  await activate(page, opener);
+  await expect(page.getByRole("combobox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.keyboard.type("widget 18");
+  await page.keyboard.press("Enter");
+  await settle(page);
+  await expect(page.locator("h1")).toContainText("18");
+  // It navigated and wrote nothing.
+  expect((await calls(page)).filter((c) => /control|Apply|runtime(Start|Stop|Pause)/.test(c.name))).toEqual([]);
+});
+
+test("a specification is reviewed and published from the keyboard; the publish is one call, after the review", async ({ page }) => {
+  await open(page, "inbox");
+  await activate(page, page.getByRole("button", { name: "New", exact: true }));
+  await settle(page);
+  await page.locator("#spec-ticket").fill("WIDGET-57");
+  await page.locator("#spec-title").fill("Retry once");
+  await page.locator("#spec-body").fill("## Goal\n\nRetry once.");
+  await activate(page, page.getByRole("button", { name: "Review publication" }));
+  await settle(page);
+  await expect(page.getByRole("heading", { name: "Review what GitHub will receive" })).toBeFocused();
+  await activate(page, page.getByRole("button", { name: /^Publish/ }));
+  await settle(page);
+  await expect(page.getByText("Published as #57").first()).toBeVisible();
+  const applies = (await calls(page)).filter((c) => c.name === "repositoryApply");
+  expect(applies).toHaveLength(1);
+  // The toast never took focus, and it is announced politely.
+  await expect(page.locator('.toast-region [aria-live="polite"]')).toContainText(/Published as #57/);
+});
+
+test("the smallest window: the editor becomes tabs, nothing scrolls sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 560 });
+  await open(page, "inbox");
+  await activate(page, page.getByRole("button", { name: "New", exact: true }));
+  await settle(page);
+  await expect(page.getByRole("tab", { name: "Preview" })).toBeVisible();
+  await expect(page.locator("#spec-preview-pane")).toBeHidden();
+  await activate(page, page.getByRole("tab", { name: "Preview" }));
+  await expect(page.locator("#spec-preview-pane")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
+});

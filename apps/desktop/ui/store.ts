@@ -4,7 +4,9 @@
  * keeping an old answer looking current.
  */
 import { defineStore } from "pinia";
+import { newActivity, toastsFor } from "./activity.ts";
 import { type Bridge, isNativeError, type Json, type NativeError } from "./bridge.ts";
+import { useFeedback } from "./feedback.ts";
 import { gaps, mergeEvents } from "./model.ts";
 import { inbox, type JobFilter } from "./presentation.ts";
 import type {
@@ -25,12 +27,16 @@ export type RouteName =
   | "repositories"
   | "repository"
   | "setup"
-  | "settings";
+  | "settings"
+  | "new"
+  | "knowledge";
 export interface Route {
   name: RouteName;
   jobId?: string;
   repositoryKey?: string;
   handle?: string;
+  /** Knowledge: the words to search for when the screen opens (from the command palette). */
+  query?: string;
 }
 
 export const POLL_MS = 4000;
@@ -75,6 +81,10 @@ export const useDispatcher = defineStore("dispatcher", {
     scroll: {} as Record<string, number>,
     announced: [] as string[],
     busy: null as string | null,
+    /** Whether the journal was read once since the window opened (the first read is a backfill). */
+    journalRead: false,
+    /** The runtime state last seen, to tell a transition from a repeat. */
+    lastRuntime: null as string | null,
   }),
   getters: {
     jobs: (s) => s.status?.jobs ?? [],
@@ -156,6 +166,7 @@ export const useDispatcher = defineStore("dispatcher", {
       try {
         void this.refreshUpdate();
         this.runtime = await b.runtimeState();
+        this.observeRuntime(String(this.runtime.state));
         if (this.runtime.focusJob) this.route = { name: "job", jobId: this.runtime.focusJob };
         await this.loadConfig();
         if (this.configured) {
@@ -173,13 +184,69 @@ export const useDispatcher = defineStore("dispatcher", {
     },
     async pullEvents() {
       const b = useBridge();
+      const known = new Set(this.events.map((e) => e.eventId));
+      const read: DispatchEvent[] = [];
       for (let page = 0; page < 5; page += 1) {
         const params: Json = { limit: 200, ...(this.cursor ? { since: this.cursor } : {}) };
         const result = await b.read<EventsPage>("events", params);
+        read.push(...result.events);
         this.events = mergeEvents(this.events, result.events);
         if (result.nextCursor) this.cursor = result.nextCursor;
         if (!result.more) break;
       }
+      this.observe(known, read);
+    },
+    /**
+     * News from the journal: history for every event worth a line, a toast for what needs the
+     * person. Only newly observed events count (by event id), so a replay, a restart or an
+     * out-of-order page never repeats one; the first read after opening is history only.
+     */
+    observe(known: ReadonlySet<string>, read: readonly DispatchEvent[]) {
+      const feedback = useFeedback();
+      // Known: what this window had read, and what its history already holds (a replay of the
+      // journal after a gap re-reads old events; they are not news).
+      const seen = new Set([...known, ...feedback.activity.map((a) => a.id)]);
+      const fresh = newActivity(seen, read);
+      const backfill = !this.journalRead;
+      this.journalRead = true;
+      feedback.record(fresh, { backfill });
+      if (backfill) return;
+      for (const t of toastsFor(fresh))
+        feedback.notify({
+          key: t.key,
+          tone: t.tone,
+          title: t.title,
+          detail: t.detail,
+          action: t.target ? { label: "Open", target: t.target } : null,
+        });
+    },
+    /** The runtime's own transitions that a person must hear about, once each. */
+    observeRuntime(state: string) {
+      const before = this.lastRuntime;
+      this.lastRuntime = state;
+      if (before === null || before === state || state !== "crashed") return;
+      const feedback = useFeedback();
+      const at = new Date().toISOString();
+      feedback.record([
+        {
+          id: `runtime:crashed:${at}`,
+          at,
+          tone: "error",
+          kind: "action",
+          title: "The local dispatcher stopped unexpectedly",
+          detail: "It is not restarted by itself.",
+          target: { name: "settings" },
+          source: "window",
+        },
+      ]);
+      feedback.notify({
+        key: "runtime:crashed",
+        tone: "error",
+        title: "The local dispatcher stopped unexpectedly",
+        detail:
+          "It is not restarted by itself; jobs that were running are held until you reconcile them.",
+        action: { label: "Open Settings", target: { name: "settings" } },
+      });
     },
     /** Forgets the cursor and reads the journal again: the recovery for a detected gap. */
     async replayEvents() {
@@ -196,16 +263,16 @@ export const useDispatcher = defineStore("dispatcher", {
     /**
      * Asks the native side to notify; it decides (opt-in, once, redacted). Once per job, category
      * and request, not per refresh: a record that changes for another reason does not notify again.
-     * A pull request waiting for review is not a category the native side notifies about.
      */
     async announce() {
       for (const item of this.inbox) {
-        if (item.category === "review") continue;
-        const key = `${item.job.jobId}:${item.category}:${item.job.intervention?.requestId ?? item.job.state}`;
+        // A pull request waiting for review is the native side's opt-in "delivered" category.
+        const category = item.category === "review" ? "delivered" : item.category;
+        const key = `${item.job.jobId}:${category}:${item.job.intervention?.requestId ?? item.job.state}`;
         if (this.announced.includes(key)) continue;
         this.announced.push(key);
         try {
-          await useBridge().notifyAttention(item.job.jobId, item.category);
+          await useBridge().notifyAttention(item.job.jobId, category);
         } catch {
           // A notification that could not be shown changes nothing about the job.
         }
@@ -229,8 +296,18 @@ export const useDispatcher = defineStore("dispatcher", {
         if (
           (e.code === "engine-timeout" || e.code === "engine-lost") &&
           typeof params.jobId === "string"
-        )
+        ) {
           this.uncertain[params.jobId] = new Date().toISOString();
+          // Durable on the job's own screen too; this says it wherever the person is now.
+          useFeedback().notify({
+            op: `control:${action}:${params.jobId}`,
+            tone: "error",
+            title: "Outcome unknown",
+            detail:
+              "The answer did not arrive. It is not sent again; the job's record will show what happened.",
+            action: { label: "Open the job", target: { name: "job", jobId: params.jobId } },
+          });
+        }
         await this.refresh();
         return null;
       } finally {

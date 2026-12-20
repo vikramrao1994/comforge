@@ -15,7 +15,8 @@ defineProps<{ steps: RailStep[] }>();
     <li v-for="step in steps" :key="step.name" :data-reached="step.reached || undefined" :data-current="step.current || undefined">
       <span class="node" aria-hidden="true" />
       <span>
-        <span class="name">{{ step.name }}</span>
+        <!-- The current step says what is in progress; a milestone is named only once it is recorded. -->
+        <span class="name">{{ step.current ? step.doing : step.name }}</span>
         <small> · {{ step.current ? "now" : step.reached ? "recorded" : "not recorded" }}<template v-if="step.note"> · {{ step.note }}</template></small>
       </span>
     </li>

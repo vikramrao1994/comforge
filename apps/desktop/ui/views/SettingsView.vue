@@ -7,6 +7,7 @@ import EventTimeline from "../components/EventTimeline.vue";
 import StatusTag from "../components/StatusTag.vue";
 import { runtimeLabel, shortTime, signingLabel } from "../model.ts";
 import { runtimeActions } from "../presentation.ts";
+import { useFeedback } from "../feedback.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { DoctorResult, Prefs } from "../types.ts";
 import AppUpdates from "./settings/AppUpdates.vue";
@@ -14,6 +15,25 @@ import RemoteConnections from "./settings/RemoteConnections.vue";
 
 const store = useDispatcher();
 const bridge = useBridge();
+const feedback = useFeedback();
+const CATEGORIES = [
+  { key: "notifyApproval", label: "Approval required", note: "needs you" },
+  { key: "notifyQuestion", label: "An agent asked a question", note: "needs you" },
+  { key: "notifyBlocked", label: "Blocked, failed or outcome unknown", note: "needs you" },
+  { key: "notifyRuntime", label: "The local dispatcher stopped unexpectedly", note: "needs you" },
+  { key: "notifyDelivered", label: "A draft pull request is ready for review", note: "optional" },
+  { key: "notifyFinished", label: "A job completed", note: "optional" },
+  { key: "notifyUpdate", label: "An application update is available", note: "optional" },
+] as const;
+async function testNotification() {
+  const done = await store.run("notify-test", () => bridge.notifyTest());
+  if (done)
+    feedback.notify({
+      tone: "info",
+      title: "Test notification sent",
+      detail: "If nothing appeared, your system is holding it back: check its notification settings (or Focus / Do Not Disturb) for Comforge Dispatcher.",
+    });
+}
 const state = computed(() => store.runtime?.state ?? "unknown");
 const actions = computed(() => runtimeActions(state.value));
 const THEMES: { label: string; value: Theme }[] = [
@@ -49,7 +69,7 @@ async function savePrefs() {
   const saved = await store.run("prefs", () => bridge.prefsSave(prefs.value as Prefs));
   if (saved && store.boot) {
     store.boot.prefs = saved;
-    store.notice = "Preferences saved.";
+    feedback.notify({ key: "prefs-saved", tone: "ok", title: "Preferences saved" });
   }
 }
 async function exportDiagnostics() {
@@ -106,12 +126,29 @@ async function exportDiagnostics() {
 
   <RemoteConnections />
 
+  <section v-if="prefs" class="panel" aria-labelledby="notifications">
+    <h2 id="notifications">Notifications</h2>
+    <p class="muted">
+      Shown by your system while this window is in the background. Everything also appears in Activity (the bell) and, when it needs you, in the Inbox, so a notification your system holds back is never the only sign.
+      Nothing is notified while the application is not running.
+    </p>
+    <fieldset class="checks">
+      <legend>Notify me when</legend>
+      <UCheckbox v-for="c in CATEGORIES" :key="c.key" v-model="prefs[c.key]" :label="c.label" :description="c.note" class="my-1" />
+    </fieldset>
+    <fieldset class="checks">
+      <legend>Privacy and focus</legend>
+      <UCheckbox v-model="prefs.notifyDetail" label="Name the repository and issue" description="Off: “A job needs your approval”, which says nothing about the work on a locked screen. Issue text and agent output are never shown." class="my-1" />
+      <UCheckbox v-model="prefs.notifyWhenFocused" label="Also notify while this window is in front" class="my-1" />
+    </fieldset>
+    <div class="bar">
+      <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="savePrefs">Save preferences</UButton>
+      <UButton color="neutral" variant="ghost" :disabled="store.busy !== null" @click="testNotification">Send a test notification</UButton>
+    </div>
+  </section>
+
   <div v-if="prefs" class="panel">
-    <h2>Notifications and window</h2>
-    <p class="muted">Off until you turn a category on. A notification names the repository and issue number only.</p>
-    <UCheckbox v-model="prefs.notifyApproval" label="Approval required" class="my-1" />
-    <UCheckbox v-model="prefs.notifyQuestion" label="Agent question" class="my-1" />
-    <UCheckbox v-model="prefs.notifyBlocked" label="Blocked or failed" class="my-1" />
+    <h2>Window</h2>
     <label for="close">When the window is closed while listening</label>
     <USelect id="close" v-model="prefs.closeBehavior" :items="CLOSE" class="w-full" />
     <label for="extra-path">Extra program folders (one absolute folder per line)</label>

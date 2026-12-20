@@ -5,7 +5,12 @@
  * (`preview.html?view=gallery`), never part of the packaged application. The contracts are in
  * docs/contributing/desktop-frontend.md; this page shows them.
  */
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
+import ActivityPanel from "../components/ActivityPanel.vue";
+import CommandPalette from "../components/CommandPalette.vue";
+import MarkdownView from "../components/MarkdownView.vue";
+import ToastStack from "../components/ToastStack.vue";
+import { useFeedback } from "../feedback.ts";
 import { appearance, setAppearance } from "../appearance.ts";
 import EmptyState from "../components/EmptyState.vue";
 import IconAction from "../components/IconAction.vue";
@@ -26,6 +31,26 @@ const rails = [
   { name: "Running", steps: rail(job({ state: "running", authorized: true, attempts: 1 })) },
   { name: "Pull request open", steps: rail(job({ state: "completed", authorized: true, attempts: 1, pullRequest: 57, cleanup: { state: "awaiting-merge" } })) },
 ];
+const feedback = useFeedback();
+const palette = ref(false);
+const SAMPLE = "## Objective\n\nRetry the importer **once** on a `429`, then stop.\n\n- [ ] A test reproduces the failure\n- [x] Logged with its *request id*\n\n> Quoted repository text stays text.\n\nA [link](https://example.invalid) is words and an address, never followed. <img src=x onerror=alert(1)> stays text.\n\n```sh\nbun test --isolate\n```";
+const at = (m: number) => `2026-12-18T10:${String(m).padStart(2, "0")}:00.000Z`;
+function seed() {
+  feedback.clearToasts();
+  feedback.notify({ tone: "ok", sticky: true, title: "Published as #57", detail: "Read back from GitHub. It is not authorized." });
+  feedback.notify({ op: "g-pending", tone: "info", pending: true, title: "Attaching 2 file(s)…", detail: "Each file is stored, then the manifest is posted." });
+  feedback.notify({ key: "g-coalesced", tone: "warn", sticky: true, title: "Approval required · 3 jobs", detail: "Open the inbox to see them.", action: { label: "Open", target: { name: "inbox" } } });
+  feedback.notify({ key: "g-coalesced", tone: "warn", sticky: true, title: "Approval required · 3 jobs", detail: "Open the inbox to see them.", action: { label: "Open", target: { name: "inbox" } } });
+  feedback.notify({ tone: "error", title: "Publication outcome unknown", detail: "It is not sent again. Check what GitHub has.", action: { label: "Open", target: { name: "new" } } });
+  feedback.record([
+    { id: "g1", at: at(9), tone: "warn", kind: "action", title: "Approval required", detail: "example/widgets · WIDGET-42", target: { name: "inbox" }, source: "record" },
+    { id: "g2", at: at(8), tone: "error", kind: "action", title: "Blocked", detail: "example/widgets · WIDGET-18", target: { name: "inbox" }, source: "record" },
+    { id: "g3", at: at(7), tone: "ok", kind: "info", title: "Published as #57", detail: "example/widgets · WIDGET-57", target: null, source: "window" },
+    { id: "g4", at: at(6), tone: "ok", kind: "info", title: "Completed", detail: "example/widgets · WIDGET-40", target: { name: "jobs" }, source: "record" },
+  ]);
+  feedback.markRead(["g4"]);
+}
+onMounted(seed);
 const live = ref<Label>({ text: "Running", tone: "info" });
 const cycle = () => {
   const order: Label[] = [
@@ -53,6 +78,18 @@ const cycle = () => {
           <UButton color="neutral" variant="outline" @click="setAppearance({ motion: appearance.motion === 'reduce' ? 'system' : 'reduce' })">Motion: {{ appearance.motion }}</UButton>
         </div>
       </div>
+
+      <section aria-labelledby="g-workspace" class="panel">
+        <h2 id="g-workspace">Workspace: feedback, activity, palette</h2>
+        <p class="muted">Toasts (bottom right): ok, a pending operation, a coalesced repeat (×2), and an error that never times out. Activity: unread entries are heavier; "needs you" marks an action.</p>
+        <div class="bar">
+          <UButton color="neutral" variant="outline" icon="i-lucide-bell" @click="feedback.panelOpen = true">Open activity ({{ feedback.unread }} unread)</UButton>
+          <UButton color="neutral" variant="outline" icon="i-lucide-search" @click="palette = true">Open the command palette</UButton>
+          <UButton color="neutral" variant="ghost" @click="seed">Show the toasts again</UButton>
+        </div>
+        <h3>Markdown preview (escaped, nothing loads or links)</h3>
+        <div class="review-body"><MarkdownView :source="SAMPLE" label="Sample" /></div>
+      </section>
 
       <section aria-labelledby="g-actions" class="panel">
         <h2 id="g-actions">Actions: one primary per region</h2>
@@ -157,6 +194,9 @@ PASS  validation (3 commands)</pre>
       </section>
     </main>
     </div></div>
+    <ToastStack />
+    <ActivityPanel />
+    <CommandPalette :open="palette" @close="palette = false" />
   </UApp>
 </template>
 

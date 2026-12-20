@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, write
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { call } from "../host.ts";
+import { ROUTES } from "../routes.ts";
 
 /** A committed repository with no Comforge configuration and no JavaScript in it. */
 function goRepository(options: { remote?: boolean } = {}): { checkout: string; env: Record<string, string> } {
@@ -119,15 +120,103 @@ describe("a repository's own Comforge setup", () => {
 
   test("an option cannot be smuggled in as a value", async () => {
     const { checkout, env } = goRepository();
+    const spec = { checkout, ticket: "DEMO-1", title: "A title", body: "Body" };
     for (const [method, params] of [
       ["knowledgeSearch", { checkout, query: "--rebuild" }],
+      ["knowledgeSearch", { checkout, query: "x", docTypes: ["report;rm"] }],
+      ["knowledgeGet", { checkout, path: "../outside.md" }],
+      ["knowledgeGet", { checkout, path: "/etc/passwd" }],
+      ["knowledgeGet", { checkout, path: "--full" }],
+      ["knowledgeGet", { checkout, path: "docs/a.md", section: "--full" }],
       ["setupPreview", { checkout, baseBranch: "--force" }],
       ["setupPreview", { checkout, force: true }],
       ["setupApply", { checkout, force: true }],
       ["agentPreview", { checkout, client: "sh" }],
+      ["specPublishPlan", { ...spec, title: "--execute" }],
+      ["specPublishPlan", { ...spec, title: "two\nlines" }],
+      ["specPublishPlan", { ...spec, ticket: "--issue" }],
+      ["specPublishPlan", { ...spec, ticket: "DEMO-1 --execute" }],
+      ["specPublishPlan", { ...spec, body: "x".repeat(60_001) }],
+      ["specPublishPlan", { ...spec, execute: true }],
+      ["specPublishPlan", { ...spec, bodyFile: "/etc/passwd" }],
+      ["artifactsPlan", { checkout, issue: 7, files: ["relative.md"], purpose: "input" }],
+      ["artifactsPlan", { checkout, issue: 7, files: [`${checkout}/../x`], purpose: "input" }],
+      ["artifactsPlan", { checkout, issue: 7, files: Array.from({ length: 11 }, (_, i) => `/f/${i}`), purpose: "input" }],
+      ["artifactsPlan", { checkout, issue: 7, files: ["/f/a"], purpose: "anything" }],
+      ["artifactsPlan", { checkout, issue: 7, files: ["/f/a"], purpose: "input", note: "--execute" }],
+      ["artifactsPlan", { checkout, issue: 0, files: ["/f/a"], purpose: "input" }],
+      ["reviewList", { checkout, pr: -1 }],
     ] as const) {
       const r = await call("t", method, params, { env });
       expect(!r.ok && r.error.code).toBe("params-invalid");
     }
+  });
+});
+
+describe("specifications, artifacts, knowledge and reviews", () => {
+  const spec = { checkout: "/r", ticket: "DEMO-42", title: "Add retries", body: "## Goal\n--execute is text here" };
+
+  test("a specification's body reaches the CLI as a private file, never as an argument", () => {
+    const plan = ROUTES.specPublishPlan.argv(ROUTES.specPublishPlan.params.parse(spec) as never);
+    expect(plan.args).toEqual(["spec", "publish", "DEMO-42", "--title", "Add retries"]);
+    expect(plan.files).toEqual([{ flag: "--body-file", name: "specification.md", text: spec.body }]);
+    expect(plan.args.join(" ")).not.toContain("--execute");
+    const write = ROUTES.specPublish.argv(ROUTES.specPublish.params.parse({ ...spec, issue: 12 }) as never);
+    expect(write.args).toEqual(["spec", "publish", "DEMO-42", "--title", "Add retries", "--issue", "12", "--execute"]);
+    expect(write.grant).toBeUndefined();
+    expect(ROUTES.specPublishPlan.kind).toBe("read");
+    expect(ROUTES.specPublish.kind).toBe("control");
+  });
+
+  test("an owner's signed grant for a publication is passed as a file, only to the write", () => {
+    const envelope = { schema: "x", payload: "y" };
+    const write = ROUTES.specPublish.argv(ROUTES.specPublish.params.parse({ ...spec, envelope }) as never);
+    expect(write.grant).toEqual(envelope);
+    expect(ROUTES.specPublishPlan.params.safeParse({ ...spec, envelope }).success).toBe(false);
+  });
+
+  test("artifacts are planned before they are stored, and only picked absolute files are named", () => {
+    const p = { checkout: "/r", issue: 7, files: ["/picked/a.png", "/picked/b.md"], purpose: "input", note: "Mockups" };
+    const plan = ROUTES.artifactsPlan.argv(ROUTES.artifactsPlan.params.parse(p) as never).args;
+    expect(plan).toEqual(["artifacts", "attach", "--issue", "7", "--purpose", "input", "--note", "Mockups", "/picked/a.png", "/picked/b.md"]);
+    const write = ROUTES.artifactsAttach.argv(ROUTES.artifactsAttach.params.parse(p) as never).args;
+    expect(write).toEqual([...plan.slice(0, 8), "--execute", "/picked/a.png", "/picked/b.md"]);
+    expect(ROUTES.artifactsList.argv({ checkout: "/r", issue: 7 } as never).args).toEqual(["artifacts", "list", "--issue", "7"]);
+  });
+
+  test("knowledge reads are bounded and read-only: an outline, or one named section", () => {
+    expect(ROUTES.knowledgeGet.argv({ checkout: "/r", path: "docs/a.md" } as never).args).toEqual(["knowledge", "get", "--path", "docs/a.md", "--outline"]);
+    expect(ROUTES.knowledgeGet.argv({ checkout: "/r", path: "docs/a.md", section: "Decision" } as never).args).toEqual([
+      "knowledge",
+      "get",
+      "--path",
+      "docs/a.md",
+      "--section",
+      "Decision",
+    ]);
+    const search = ROUTES.knowledgeSearch.argv(
+      ROUTES.knowledgeSearch.params.parse({ checkout: "/r", query: "release", docTypes: ["decision", "report"], sections: 2 }) as never,
+    ).args;
+    expect(search).toEqual(["knowledge", "search", "--query", "release", "--limit", "8", "--doc-type", "decision,report", "--sections-per-document", "2"]);
+    expect(ROUTES.reviewList.argv({ checkout: "/r", pr: 9 } as never).args).toEqual(["review", "list", "9"]);
+  });
+
+  test("the publication dry run is the published CLI's: a repository without a configuration is refused, and nothing is left behind", async () => {
+    const { checkout, env } = goRepository();
+    const before = readdirSync(checkout).sort();
+    const scratchBefore = readdirSync(tmpdir()).filter((n) => n.startsWith("comforge-desktop-") && !n.includes("repo") && !n.includes("plain"));
+    const r = await call("t", "specPublishPlan", { checkout, ticket: "DEMO-1", title: "T", body: "B" }, { env });
+    expect(r.ok).toBe(false);
+    expect(readdirSync(checkout).sort()).toEqual(before);
+    const scratchAfter = readdirSync(tmpdir()).filter((n) => n.startsWith("comforge-desktop-") && !n.includes("repo") && !n.includes("plain"));
+    expect(scratchAfter.filter((n) => !scratchBefore.includes(n))).toEqual([]);
+  });
+
+  test("the artifact exchange is bundled: a plan is refused by the CLI's own checks, not for a missing package", async () => {
+    const { checkout, env } = goRepository({ remote: true });
+    const file = path.join(checkout, "main.go");
+    const r = await call("t", "artifactsPlan", { checkout, issue: 7, files: [file], purpose: "input" }, { env });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.detail.reason).not.toBe("artifacts-not-installed");
   });
 });

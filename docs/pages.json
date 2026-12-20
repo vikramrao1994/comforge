@@ -375,6 +375,7 @@
     { "source": "docs/reports/desktop-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/website-desktop-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/desktop-ux-002.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/desktop-workspace-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/dispatch-findings-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/lifecycle-base-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/tdd-001.md", "group": "project", "sub": "reports", "type": "evidence" },

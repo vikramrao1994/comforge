@@ -143,3 +143,28 @@ Four facts from the audit decided the shape:
 - Windows is not built (the engine refuses it). macOS on Intel is not built or tested.
 - The event view is a projection read with the engine's cursor every few seconds, deduplicated by
   event id; the engine keeps each job's last 100 events, and a gap is shown as a gap.
+
+## Amendment (#196): specifications, artifacts, knowledge and notifications
+
+Issue #196 ([report](../reports/desktop-workspace-001.md)) adds operations to the application
+within this decision; none changes it.
+
+- **Bundled packages.** The engine also pins `@comforge/artifacts` (0.2.1 at the time), the
+  optional package the CLI's `artifacts` commands load. It is installed and verified like the
+  four others.
+- **Publications are plans too.** A specification (`spec publish`) and attachments
+  (`artifacts attach`) follow point 9: a dry run remembered natively and used once, the same dry
+  run repeated at apply and refused if it differs, and a system dialog built from the engine's
+  answer. They write to GitHub, not the checkout, so they are not bound to the checkout's head
+  and not held back by a running job. Publishing a specification authorizes nothing; the dialog
+  says so. A specification's body reaches the CLI as a private temporary file, like a grant.
+- **Files are chosen natively.** The window receives handles to files picked in the system's
+  open dialog, never a path; each is checked again at every use (a regular file this user owns,
+  1 byte to 25 MiB, not a link, not a credential's file name). This adds one window command,
+  `artifact_pick`, and one more, `notify_test`; neither starts a process or reaches the network.
+- **Notifications follow the record.** The native side notifies only for a state the record
+  shows, once per job, category and change; by default it names nothing on a locked screen and
+  says nothing while the window is in front. The job a notification names opens when the person
+  brings the window forward, never by itself. A notification never acts.
+- **Feedback stays presentation.** Toasts and the activity history are derived from the engine's
+  answers and the journal; marking an entry read changes nothing about a job.

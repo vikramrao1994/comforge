@@ -5,7 +5,7 @@
 use crate::configfile;
 use crate::engine::{EngineClient, Launcher, READ_METHODS};
 use crate::error::{AppError, Result};
-use crate::plans::{canonical_checkout, check_unchanged, proposed_files, Workspace};
+use crate::plans::{canonical_checkout, check_unchanged, checked_file, proposed_files, Workspace, MAX_PICKED_FILES};
 use crate::profile::ProfileLock;
 use crate::secrets::{self, SecretStore};
 use crate::supervisor::{project, Supervisor};
@@ -25,20 +25,35 @@ pub const CONTROL_TIMEOUT: Duration = Duration::from_secs(180);
 pub trait Prompts: Send + Sync {
     fn confirm(&self, title: &str, message: &str, action: &str) -> bool;
     fn pick_folder(&self) -> Option<PathBuf>;
+    /// The native open dialog, several files at once. Nothing is read here.
+    fn pick_files(&self) -> Option<Vec<PathBuf>>;
     fn save_file(&self, suggested: &str) -> Option<PathBuf>;
     fn secret(&self, repository: &str, name: &str) -> Result<Option<String>>;
     fn notify(&self, title: &str, body: &str);
     fn open_url(&self, url: &str) -> Result<()>;
+    /// Whether the window is the focused one now (an operating-system fact, not the window's word).
+    fn window_focused(&self) -> bool;
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct Prefs {
-    /// Opt-in, per category. Nothing is notified until the person turns a category on.
+    /// Per category. Action-required categories are on by default; the rest are opt-in.
     pub notify_approval: bool,
     pub notify_question: bool,
     pub notify_blocked: bool,
     pub notify_finished: bool,
+    /// A draft pull request is ready for review.
+    pub notify_delivered: bool,
+    /// An application update is offered.
+    pub notify_update: bool,
+    /// The dispatcher this application started stopped without being asked to.
+    pub notify_runtime: bool,
+    /// Name the repository and issue in a notification. Off: "A job needs your approval", which
+    /// says nothing on a locked screen about what the work is.
+    pub notify_detail: bool,
+    /// Also notify while the window is focused (off: the window itself shows it).
+    pub notify_when_focused: bool,
     /// What closing the window does while the runtime runs: ask, keep it in the tray, or drain and quit.
     pub close_behavior: String,
     /// Extra directories searched for git, gh and the agent clients.
@@ -53,10 +68,15 @@ pub struct Prefs {
 impl Default for Prefs {
     fn default() -> Self {
         Self {
-            notify_approval: false,
-            notify_question: false,
-            notify_blocked: false,
+            notify_approval: true,
+            notify_question: true,
+            notify_blocked: true,
             notify_finished: false,
+            notify_delivered: false,
+            notify_update: false,
+            notify_runtime: true,
+            notify_detail: false,
+            notify_when_focused: false,
             close_behavior: "ask".into(),
             extra_path: vec![],
             update_check: true,

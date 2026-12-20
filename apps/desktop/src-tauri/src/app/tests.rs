@@ -16,6 +16,8 @@ struct Script {
     opened: Mutex<Vec<String>>,
     folder: Mutex<Option<PathBuf>>,
     file: Mutex<Option<PathBuf>>,
+    files: Mutex<Option<Vec<PathBuf>>>,
+    focused: AtomicBool,
     secret: Mutex<Option<String>>,
     prompts: AtomicUsize,
 }
@@ -27,6 +29,9 @@ impl Prompts for Fake {
     }
     fn pick_folder(&self) -> Option<PathBuf> {
         self.0.folder.lock().unwrap().clone()
+    }
+    fn pick_files(&self) -> Option<Vec<PathBuf>> {
+        self.0.files.lock().unwrap().clone()
     }
     fn save_file(&self, _suggested: &str) -> Option<PathBuf> {
         self.0.file.lock().unwrap().clone()
@@ -41,6 +46,9 @@ impl Prompts for Fake {
     fn open_url(&self, url: &str) -> Result<()> {
         self.0.opened.lock().unwrap().push(url.into());
         Ok(())
+    }
+    fn window_focused(&self) -> bool {
+        self.0.focused.load(Ordering::SeqCst)
     }
 }
 
@@ -281,21 +289,55 @@ fn redaction_drops_free_text_values_and_personal_paths() {
 }
 
 #[test]
-fn notifications_are_opt_in_redacted_and_sent_once() {
+fn notifications_say_little_by_default_follow_the_record_and_are_sent_once() {
     let r = rig();
-    let job = jobs(&r.app)[0].clone();
+    let all = jobs(&r.app);
+    let (job, other) = (all[0].clone(), all[1].clone());
     let id = job["jobId"].as_str().unwrap();
+    r.app.prefs_save(Prefs { notify_approval: false, ..Prefs::default() }).unwrap();
     assert_eq!(r.app.notify_attention(id, "approval").unwrap()["reason"], "category-off");
-    r.app.prefs_save(Prefs { notify_approval: true, ..Prefs::default() }).unwrap();
-    assert_eq!(r.app.notify_attention(id, "approval").unwrap()["notified"], true);
-    assert_eq!(r.app.notify_attention(id, "approval").unwrap()["reason"], "duplicate");
-    assert_eq!(r.app.notify_attention(id, "question").unwrap()["reason"], "category-off");
+    r.app.prefs_save(Prefs::default()).unwrap();
+    // The window cannot make up an alert: a discovered job has no question and no pull request.
+    assert_eq!(r.app.notify_attention(id, "question").unwrap()["reason"], "not-current");
+    r.app.prefs_save(Prefs { notify_delivered: true, ..Prefs::default() }).unwrap();
+    assert_eq!(r.app.notify_attention(id, "delivered").unwrap()["reason"], "not-current");
+    assert_eq!(r.app.notify_attention(id, "anything").unwrap_err().code, "params-invalid");
     assert_eq!(r.app.notify_attention(&format!("job-{}", "0".repeat(32)), "approval").unwrap()["reason"], "unknown-job");
-    let sent = r.script.notified.lock().unwrap().clone();
-    assert_eq!(sent, vec![format!("example/widgets #{} needs your approval", job["issue"])]);
-    // The notification leads to that job, once.
-    assert_eq!(r.app.bootstrap()["focusJob"], id);
-    assert!(r.app.bootstrap()["focusJob"].is_null());
+
+    // In front, the window shows it itself: nothing pops up and nothing will move the window.
+    r.script.focused.store(true, Ordering::SeqCst);
+    assert_eq!(r.app.notify_attention(id, "approval").unwrap()["reason"], "window-focused");
+    assert!(r.script.notified.lock().unwrap().is_empty());
+    assert!(r.app.runtime_state()["focusJob"].is_null());
+
+    // In the background: one notification, naming nothing on a locked screen by default.
+    r.script.focused.store(false, Ordering::SeqCst);
+    let other_id = other["jobId"].as_str().unwrap();
+    assert_eq!(r.app.notify_attention(other_id, "approval").unwrap()["notified"], true);
+    assert_eq!(r.app.notify_attention(other_id, "approval").unwrap()["reason"], "duplicate");
+    assert_eq!(*r.script.notified.lock().unwrap(), vec!["A job needs your approval".to_owned()]);
+    // While the window stays in the background, a refresh does not take the person anywhere;
+    // once it is in front again, the job the notification named opens, once.
+    assert!(r.app.runtime_state()["focusJob"].is_null());
+    r.script.focused.store(true, Ordering::SeqCst);
+    assert_eq!(r.app.runtime_state()["focusJob"], other_id);
+    assert!(r.app.runtime_state()["focusJob"].is_null());
+
+    // Detail is opt-in, and names identifiers only.
+    r.script.focused.store(false, Ordering::SeqCst);
+    r.app.prefs_save(Prefs { notify_detail: true, notify_blocked: true, ..Prefs::default() }).unwrap();
+    r.app.notified.lock().unwrap().clear();
+    assert_eq!(r.app.notify_attention(id, "approval").unwrap()["notified"], true);
+    assert_eq!(r.script.notified.lock().unwrap().last().unwrap(), &format!("example/widgets #{} needs your approval", job["issue"]));
+
+    // The application's own events: once per key, only with the category on.
+    r.app.notify_app("update", "0.1.3");
+    assert_eq!(r.script.notified.lock().unwrap().len(), 2, "updates are opt-in");
+    r.app.prefs_save(Prefs { notify_update: true, ..Prefs::default() }).unwrap();
+    r.app.notify_app("update", "0.1.3");
+    r.app.notify_app("update", "0.1.3");
+    assert_eq!(r.script.notified.lock().unwrap().len(), 3);
+    assert_eq!(r.app.notify_test()["sent"], true);
 }
 
 #[test]
@@ -323,10 +365,13 @@ fn links_are_built_here_from_checked_parts() {
 }
 
 #[test]
-fn preferences_are_checked_and_default_to_no_notifications() {
+fn preferences_are_checked_and_default_to_what_needs_the_person() {
     let r = rig();
     let defaults = r.app.prefs();
-    assert!(!defaults.notify_approval && !defaults.notify_finished);
+    // Action required is on; completions, deliveries and updates are opt-in; detail is off.
+    assert!(defaults.notify_approval && defaults.notify_question && defaults.notify_blocked && defaults.notify_runtime);
+    assert!(!defaults.notify_finished && !defaults.notify_delivered && !defaults.notify_update);
+    assert!(!defaults.notify_detail && !defaults.notify_when_focused);
     assert_eq!(defaults.close_behavior, "ask");
     assert_eq!(
         r.app.prefs_save(Prefs { close_behavior: "delete-everything".into(), ..Prefs::default() }).unwrap_err().code,
@@ -469,23 +514,23 @@ fn repository_setup_is_previewed_bound_confirmed_and_applied_once() {
 
     // Declined: nothing written, and the plan is spent.
     let (id, digest) = plan(&first);
-    assert_eq!(r.app.repository_apply(&id, &digest).unwrap_err().code, "cancelled");
+    assert_eq!(r.app.repository_apply(&id, &digest, None).unwrap_err().code, "cancelled");
     assert_eq!(listing(), before);
-    assert_eq!(r.app.repository_apply(&id, &digest).unwrap_err().code, "plan-unknown");
+    assert_eq!(r.app.repository_apply(&id, &digest, None).unwrap_err().code, "plan-unknown");
 
     // An edit after the preview: the reviewed plan no longer describes what would be written.
     r.script.answer.store(true, Ordering::SeqCst);
     let second = r.app.repository_preview(&handle, "setup", choices.clone()).unwrap();
     std::fs::write(repo.join("comforge.hygiene.json"), "{\"mine\": true}\n").unwrap();
     let (id, digest) = plan(&second);
-    assert_eq!(r.app.repository_apply(&id, &digest).unwrap_err().code, "plan-stale");
+    assert_eq!(r.app.repository_apply(&id, &digest, None).unwrap_err().code, "plan-stale");
     assert_eq!(std::fs::read_to_string(repo.join("comforge.hygiene.json")).unwrap(), "{\"mine\": true}\n");
     assert!(!repo.join("comforge.config.json").exists());
 
     // Reviewed again and confirmed: written; the person's own policy file is kept as it is.
     let third = r.app.repository_preview(&handle, "setup", choices.clone()).unwrap();
     let (id, digest) = plan(&third);
-    let applied = r.app.repository_apply(&id, &digest).unwrap();
+    let applied = r.app.repository_apply(&id, &digest, None).unwrap();
     assert_eq!(applied["applied"]["written"], true);
     assert!(repo.join("comforge.config.json").exists());
     assert_eq!(std::fs::read_to_string(repo.join("comforge.hygiene.json")).unwrap(), "{\"mine\": true}\n");
@@ -527,7 +572,7 @@ fn a_policy_edit_is_judged_by_the_engine_named_in_the_confirmation_and_bound_to_
     assert!(["relaxed", "mixed"].contains(&preview["preview"]["classification"].as_str().unwrap()));
     let plan = |v: &Value| (v["plan"]["planId"].as_str().unwrap().to_owned(), v["plan"]["digest"].as_str().unwrap().to_owned());
     let (id, digest) = plan(&preview);
-    assert_eq!(r.app.repository_apply(&id, &digest).unwrap_err().code, "cancelled");
+    assert_eq!(r.app.repository_apply(&id, &digest, None).unwrap_err().code, "cancelled");
     let asked = r.script.asked.lock().unwrap().last().unwrap().1.clone();
     assert!(asked.contains("RELAXES the policy") && asked.contains("owner's review"), "{asked}");
 
@@ -536,14 +581,14 @@ fn a_policy_edit_is_judged_by_the_engine_named_in_the_confirmation_and_bound_to_
     let preview = r.app.repository_preview(&handle, "policy", json!({ "kind": "hygiene", "draft": draft })).unwrap();
     std::fs::write(&file, "{\"schema\": \"comforge-hygiene-policy/v1\", \"rules\": []}\n").unwrap();
     let (id, digest) = plan(&preview);
-    assert_eq!(r.app.repository_apply(&id, &digest).unwrap_err().code, "plan-stale");
+    assert_eq!(r.app.repository_apply(&id, &digest, None).unwrap_err().code, "plan-stale");
     assert!(std::fs::read_to_string(&file).unwrap().contains("\"rules\": []"));
 
     // Reviewed again and confirmed: exactly the previewed text, unknown values kept.
     std::fs::write(&file, format!("{}\n", serde_json::to_string_pretty(&hygiene).unwrap())).unwrap();
     let preview = r.app.repository_preview(&handle, "policy", json!({ "kind": "hygiene", "draft": draft })).unwrap();
     let (id, digest) = plan(&preview);
-    let applied = r.app.repository_apply(&id, &digest).unwrap();
+    let applied = r.app.repository_apply(&id, &digest, None).unwrap();
     assert_eq!(applied["applied"]["written"], true);
     let written: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     assert_eq!(written["files"], json!({ "ignoreDirectories": ["vendor"] }));
@@ -710,4 +755,43 @@ fn update_preferences_default_to_checking_and_asking_and_old_files_still_read() 
     assert_eq!(r.app.update_state()["automatic"], json!({ "check": true, "install": false }));
     r.app.prefs_save(Prefs { update_check: false, ..Prefs::default() }).unwrap();
     assert!(!r.app.update_due());
+}
+
+#[test]
+fn files_are_picked_natively_and_a_plan_names_handles_never_paths() {
+    let r = rig();
+    let dir = r.root.join("evidence");
+    std::fs::create_dir_all(&dir).unwrap();
+    let shot = dir.join("before.png");
+    std::fs::write(&shot, b"png").unwrap();
+    std::fs::write(dir.join(".env"), b"TOKEN=x").unwrap();
+    *r.script.files.lock().unwrap() = None;
+    assert_eq!(r.app.artifact_pick().unwrap_err().code, "cancelled");
+    *r.script.files.lock().unwrap() = Some(vec![shot.clone(), dir.join(".env"), dir.clone()]);
+    let picked = r.app.artifact_pick().unwrap();
+    let files = picked["files"].as_array().unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0]["name"], "before.png");
+    assert_eq!(files[0]["bytes"], 3);
+    assert!(files[0]["handle"].as_str().unwrap().starts_with("file-"));
+    assert!(!picked.to_string().contains(dir.to_str().unwrap()), "no path reaches the window");
+    assert_eq!(picked["refused"].as_array().unwrap().len(), 2);
+    *r.script.files.lock().unwrap() = Some((0..11).map(|_| shot.clone()).collect());
+    assert_eq!(r.app.artifact_pick().unwrap_err().code, "file-invalid");
+
+    // A plan's files are handles; a path or an unknown handle never reaches the engine.
+    let repo = r.root.join("repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    *r.script.folder.lock().unwrap() = Some(repo);
+    let handle = r.app.repository_pick().unwrap()["handle"].as_str().unwrap().to_owned();
+    for files in [json!(["/etc/passwd"]), json!(["file-999"]), json!([]), json!("file-1")] {
+        let e = r.app.repository_preview(&handle, "artifacts", json!({ "issue": 7, "purpose": "input", "files": files })).unwrap_err();
+        assert!(["file-unknown", "params-invalid"].contains(&e.code.as_str()), "{}", e.code);
+    }
+    // A grant is given when publishing, and only for a specification.
+    let e =
+        r.app.repository_preview(&handle, "spec", json!({ "ticket": "DEMO-1", "title": "T", "body": "B", "envelope": {} })).unwrap_err();
+    assert_eq!(e.code, "params-invalid");
+    assert_eq!(r.app.repository_preview(&handle, "shell", json!({})).unwrap_err().code, "method-not-allowed");
+    assert!(r.script.asked.lock().unwrap().is_empty(), "nothing was confirmed: nothing was about to be written");
 }

@@ -8,6 +8,7 @@ import type {
   ConfigRead,
   DoctorResult,
   EventsPage,
+  PickedFile,
   Prefs,
   RepositoryHandle,
   RuntimeState,
@@ -41,10 +42,16 @@ export interface Bridge {
   repositoryRead<T = Json>(handle: string, method: string, params?: Json): Promise<T>;
   repositoryPreview(
     handle: string,
-    kind: "setup" | "agent" | "policy" | "packages",
+    kind: "setup" | "agent" | "policy" | "packages" | "spec" | "artifacts",
     params: Json,
   ): Promise<Json>;
-  repositoryApply(planId: string, digest: string): Promise<Json>;
+  /**
+   * Applies a reviewed plan after a native confirmation. A specification's publication may carry
+   * the owner's signed grant (owner-grants mode); the engine verifies it.
+   */
+  repositoryApply(planId: string, digest: string, envelope?: Json): Promise<Json>;
+  /** The native file picker: handles, names and sizes of the files chosen; refusals by reason. */
+  artifactPick(): Promise<{ files: PickedFile[]; refused: { code: string; message: string }[] }>;
   repositoryRebuildKnowledge(handle: string): Promise<Json>;
   secretSet(repositoryKey: string, name: string): Promise<{ account: string }>;
   secretStatus(accounts: string[]): Promise<Record<string, boolean>>;
@@ -55,6 +62,8 @@ export interface Bridge {
     number: number,
   ): Promise<Json>;
   notifyAttention(jobId: string, category: string): Promise<Json>;
+  /** A test notification, whatever the categories say. */
+  notifyTest(): Promise<{ sent: boolean }>;
   prefsSave(prefs: Prefs): Promise<Prefs>;
   githubIdentity(): Promise<{ connected: boolean; login?: string; remedy?: string }>;
   /** The GitHub CLI's own browser sign-in: its one-time code; the token never comes here. */
@@ -104,13 +113,16 @@ export function nativeBridge(invoke: Invoke): Bridge {
       call("repository_read", { handle, method, params }),
     repositoryPreview: (handle, kind, params) =>
       call("repository_preview", { handle, kind, params }),
-    repositoryApply: (planId, digest) => call("repository_apply", { planId, digest }),
+    repositoryApply: (planId, digest, envelope) =>
+      call("repository_apply", { planId, digest, envelope: envelope ?? null }),
+    artifactPick: () => call("artifact_pick"),
     repositoryRebuildKnowledge: (handle) => call("repository_rebuild_knowledge", { handle }),
     secretSet: (repositoryKey, name) => call("secret_set", { repositoryKey, name }),
     secretStatus: (accounts) => call("secret_status", { accounts }),
     secretDelete: (account) => call("secret_delete", { account }),
     openLink: (kind, repository, number) => call("open_link", { kind, repository, number }),
     notifyAttention: (jobId, category) => call("notify_attention", { jobId, category }),
+    notifyTest: () => call("notify_test"),
     prefsSave: (prefs) => call("prefs_save", { prefs }),
     githubIdentity: () => call("github_identity"),
     githubSignIn: () => call("github_sign_in"),

@@ -117,3 +117,63 @@ test("onboarding: the setup stages and the GitHub sign-in code", async ({ page }
   await press(page, /Sign in with GitHub/);
   await page.waitForTimeout(2000);
 });
+
+// ── The workspace (#196) ────────────────────────────────────────────────────────────────────
+type FakeWindow = { __fake: { state: Record<string, unknown> & { fail: Record<string, unknown>; events: unknown[]; jobs: { jobId: string }[] } } };
+const writeSpec = async (page: Page) => {
+  await press(page, /^New$/);
+  await page.locator("#spec-ticket").fill("WIDGET-57");
+  await page.locator("#spec-title").fill("Retry the importer once on rate limits");
+  await page.locator("#spec-body").fill("## Objective\n\nRetry **once** on a `429`, then stop.\n\n## Acceptance\n\n- [ ] A test reproduces it\n");
+  await page.waitForTimeout(600);
+};
+
+for (const motion of ["no-preference", "reduce"] as const) {
+  const label = motion === "reduce" ? "reduced motion" : "motion";
+  test(`a specification published, its answer lost, then checked and found, never resent (${label})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page, "inbox");
+    await writeSpec(page);
+    await press(page, "Review publication");
+    await page.evaluate(() => {
+      (window as unknown as FakeWindow).__fake.state.fail.repositoryApply = { code: "engine-timeout", message: "no answer", detail: {} };
+    });
+    await press(page, /^Publish/);
+    await expect(page.getByText("Whether it was published is unknown")).toBeVisible();
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => {
+      const s = (window as unknown as FakeWindow).__fake.state;
+      s.fail.repositoryApply = undefined;
+      s.published = 57;
+    });
+    await press(page, "Check GitHub");
+    await expect(page.getByText("Already published as #57").first()).toBeVisible();
+    await page.waitForTimeout(1500);
+  });
+
+  test(`a job that blocks arrives as a toast and in the activity history (${label})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page, "inbox");
+    await record(
+      page,
+      `(() => { const f = window.__fake; const j = f.state.jobs[0]; f.state.events.push({ eventId: j.jobId + ":99", jobId: j.jobId, sequence: 99, at: new Date().toISOString(), type: "transition", repository: j.repository, ticket: j.ticket, from: "running", to: "blocked" }); })()`,
+    );
+    await expect(page.locator(".toast").first()).toBeVisible();
+    await page.waitForTimeout(1200);
+    await press(page, /^Activity/);
+    await page.waitForTimeout(1500);
+  });
+
+  test(`files attached to the published issue as their own reviewed step (${label})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page, "inbox");
+    await writeSpec(page);
+    await press(page, /Add files/);
+    await press(page, "Review publication");
+    await press(page, /^Publish/);
+    await press(page, "Review attachments");
+    await press(page, /^Attach/);
+    await expect(page.getByText("Attached").first()).toBeVisible();
+    await page.waitForTimeout(1500);
+  });
+}

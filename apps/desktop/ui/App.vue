@@ -2,24 +2,41 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 // The website's own mark, reused as it is: one implementation of the logo for both surfaces.
 import SiteLogo from "../../website/app/components/SiteLogo.vue";
+import ActivityPanel from "./components/ActivityPanel.vue";
+import CommandPalette from "./components/CommandPalette.vue";
 import ErrorNotice from "./components/ErrorNotice.vue";
 import StatusStrip from "./components/StatusStrip.vue";
+import ToastStack from "./components/ToastStack.vue";
+import { useFeedback } from "./feedback.ts";
 import { signingLabel } from "./model.ts";
 import { type RouteName, useDispatcher } from "./store.ts";
 import ApprovalView from "./views/ApprovalView.vue";
 import InboxView from "./views/InboxView.vue";
 import JobsView from "./views/JobsView.vue";
 import JobView from "./views/JobView.vue";
+import KnowledgeView from "./views/KnowledgeView.vue";
 import RepositoriesView from "./views/RepositoriesView.vue";
 import RepositoryView from "./views/RepositoryView.vue";
 import SettingsView from "./views/SettingsView.vue";
 import SetupView from "./views/SetupView.vue";
+import SpecView from "./views/SpecView.vue";
 
 const store = useDispatcher();
+const feedback = useFeedback();
+const palette = ref(false);
+const mac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
+/** Cmd/Ctrl+K opens the palette from anywhere; it only ever navigates. */
+function onKey(event: KeyboardEvent) {
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    palette.value = !palette.value;
+  }
+}
 const main = ref<HTMLElement | null>(null);
 const nav: { name: RouteName; label: string; icon: string }[] = [
   { name: "inbox", label: "Inbox", icon: "i-lucide-inbox" },
   { name: "jobs", label: "Jobs", icon: "i-lucide-list-checks" },
+  { name: "knowledge", label: "Knowledge", icon: "i-lucide-book-open" },
   { name: "repositories", label: "Repositories", icon: "i-lucide-folder-git-2" },
   { name: "settings", label: "Settings", icon: "i-lucide-settings" },
 ];
@@ -27,19 +44,24 @@ const section = computed<RouteName>(() => {
   const n = store.route.name;
   if (n === "job" || n === "approval") return store.inbox.some((a) => a.job.jobId === store.route.jobId) ? "inbox" : "jobs";
   if (n === "repository") return "repositories";
+  if (n === "new") return "inbox";
   return n;
 });
-const views = { inbox: InboxView, jobs: JobsView, job: JobView, approval: ApprovalView, repositories: RepositoriesView, repository: RepositoryView, setup: SetupView, settings: SettingsView };
+const views = { inbox: InboxView, jobs: JobsView, job: JobView, approval: ApprovalView, repositories: RepositoriesView, repository: RepositoryView, setup: SetupView, settings: SettingsView, new: SpecView, knowledge: KnowledgeView };
 const view = computed(() => views[store.route.name]);
 const leaveAtOnce = (_el: Element, done: () => void) => done();
 const viewKey = computed(() => `${store.route.name}:${store.route.jobId ?? ""}:${store.route.repositoryKey ?? ""}:${store.route.handle ?? ""}`);
 
 onMounted(async () => {
+  window.addEventListener("keydown", onKey);
   await store.init();
   store.startPolling();
 });
 // The timer belongs to this component: it is cleared when the shell goes away.
-onBeforeUnmount(() => store.stopPolling());
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onKey);
+  store.stopPolling();
+});
 // Leaving a screen keeps its scroll position; coming back to a list restores it, and moves focus
 // to the row the person had opened. Any other new screen moves focus to its heading, so a screen
 // reader announces where it is.
@@ -54,7 +76,8 @@ watch(viewKey, async (next, previous) => {
 </script>
 
 <template>
-  <!-- No toaster: this application reports through the page, and a toaster styles itself inline. -->
+  <!-- Nuxt UI's toaster styles itself inline, which the content security policy refuses: the
+       window's own ToastStack (feedback.ts) is the one toast container. -->
   <UApp :toaster="null">
     <div class="shell">
       <a class="skip" href="#main">Skip to content</a>
@@ -65,6 +88,22 @@ watch(viewKey, async (next, previous) => {
         <UButton v-if="store.update && ['available', 'downloaded'].includes(store.update.status)" color="neutral" variant="outline" size="xs" @click="store.go({ name: 'settings' })">Update {{ store.update.available?.version }}</UButton>
         <span class="spacer" />
         <StatusStrip />
+        <div class="top-actions">
+          <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-search" :aria-label="`Go to (${mac ? '⌘' : 'Ctrl+'}K)`" :title="`Go to (${mac ? '⌘' : 'Ctrl+'}K)`" aria-keyshortcuts="Meta+K Control+K" @click="palette = true" />
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            icon="i-lucide-bell"
+            class="bell"
+            :aria-label="feedback.unread ? `Activity, ${feedback.unread} unread` : 'Activity'"
+            title="Activity"
+            @click="feedback.panelOpen = true"
+          >
+            <span v-if="feedback.unread" class="pill nav-count" data-tone="info" aria-hidden="true">{{ feedback.unread > 99 ? "99+" : feedback.unread }}</span>
+          </UButton>
+          <UButton v-if="store.configured" size="sm" icon="i-lucide-plus" @click="store.go({ name: 'new' })">New</UButton>
+        </div>
       </header>
       <div class="frame">
         <nav class="rail" aria-label="Main">
@@ -105,5 +144,8 @@ watch(viewKey, async (next, previous) => {
         </main>
       </div>
     </div>
+    <ToastStack />
+    <ActivityPanel />
+    <CommandPalette :open="palette" @close="palette = false" />
   </UApp>
 </template>

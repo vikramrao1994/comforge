@@ -80,6 +80,11 @@ describe("protocol", () => {
               ...(name === "knowledgeSearch" ? { query: "release" } : {}),
               ...(name === "agentPreview" ? { client: "claude-code" } : {}),
               ...(name === "packagesPreview" ? { packages: ["@comforge/cli@0.26.0"] } : {}),
+              ...(name === "knowledgeGet" ? { path: "docs/decisions/0001.md" } : {}),
+              ...(name === "specPublishPlan" ? { ticket: "DEMO-1", title: "A title", body: "--execute" } : {}),
+              ...(name === "artifactsPlan" ? { issue: 7, files: ["/tmp/a.md"], purpose: "input" } : {}),
+              ...(name === "artifactsList" ? { issue: 7 } : {}),
+              ...(name === "reviewList" ? { pr: 7 } : {}),
             }
           : {};
       const { args } = route.argv(route.params.parse(sample[name] ?? base) as never);

@@ -69,7 +69,16 @@ impl App {
     }
 
     pub fn repository_read(&self, handle: &str, method: &str, mut params: Value) -> Result<Value> {
-        const READS: &[&str] = &["repositoryDoctor", "hooksStatus", "knowledgeStatus", "knowledgeSearch", "policyRead"];
+        const READS: &[&str] = &[
+            "repositoryDoctor",
+            "hooksStatus",
+            "knowledgeStatus",
+            "knowledgeSearch",
+            "knowledgeGet",
+            "policyRead",
+            "artifactsList",
+            "reviewList",
+        ];
         if !READS.contains(&method) || !params.is_object() {
             return Err(AppError::new("method-not-allowed", "that is not a repository read of this application"));
         }
@@ -85,31 +94,167 @@ impl App {
             "agent" => Ok(("agentPreview", "agentApply")),
             "policy" => Ok(("policyPreview", "policyApply")),
             "packages" => Ok(("packagesPreview", "packagesApply")),
+            "spec" => Ok(("specPublishPlan", "specPublish")),
+            "artifacts" => Ok(("artifactsPlan", "artifactsAttach")),
             _ => Err(AppError::new("method-not-allowed", "that is not a plan of this application")),
         }
     }
 
+    /// Whether a plan writes to GitHub (a specification, artifacts) rather than into the checkout:
+    /// such a plan is not bound to the checkout's head and is not held back by a running job.
+    fn remote_plan(apply_method: &str) -> bool {
+        matches!(apply_method, "specPublish" | "artifactsAttach")
+    }
+
+    /// What the engine is given: the window's choices with the checkout, and an artifact plan's
+    /// file handles resolved (and checked again) into the picked files' paths.
+    fn engine_params(&self, checkout: &Path, choices: &Value) -> Result<Value> {
+        let mut params = choices.clone();
+        params["checkout"] = json!(checkout.to_string_lossy());
+        if let Some(handles) = choices.get("files") {
+            let handles = handles.as_array().ok_or_else(|| AppError::new("params-invalid", "files are file handles"))?;
+            if handles.is_empty() || handles.len() > MAX_PICKED_FILES {
+                return Err(AppError::new("params-invalid", format!("an attachment is 1 to {MAX_PICKED_FILES} files")));
+            }
+            let mut paths = Vec::new();
+            for h in handles {
+                let h = h.as_str().ok_or_else(|| AppError::new("params-invalid", "files are file handles"))?;
+                paths.push(json!(self.workspace.resolve_file(h)?.to_string_lossy()));
+            }
+            params["files"] = Value::Array(paths);
+        }
+        Ok(params)
+    }
+
     /// A preview: exactly what would be written, and a plan id that binds it. Nothing is written.
-    pub fn repository_preview(&self, handle: &str, kind: &str, mut params: Value) -> Result<Value> {
+    pub fn repository_preview(&self, handle: &str, kind: &str, params: Value) -> Result<Value> {
         let (preview_method, apply_method) = Self::plan_methods(kind)?;
         if !params.is_object() {
             return Err(AppError::new("params-invalid", "parameters must be an object"));
         }
+        if params.get("envelope").is_some() {
+            return Err(AppError::new("params-invalid", "a grant is given when publishing, not in a preview"));
+        }
         let checkout = self.workspace.resolve(handle)?;
         let choices = params.clone();
-        params["checkout"] = json!(checkout.to_string_lossy());
+        let engine_params = self.engine_params(&checkout, &choices)?;
         self.ready()?;
-        let preview = self.engine.call(preview_method, params, NETWORK_TIMEOUT)?.result;
-        let head = crate::tools::git(&self.prefs().extra_path, &checkout, &["rev-parse", "HEAD"]);
+        let preview = self.engine.call(preview_method, engine_params, NETWORK_TIMEOUT)?.result;
+        let head = if Self::remote_plan(apply_method) {
+            None
+        } else {
+            crate::tools::git(&self.prefs().extra_path, &checkout, &["rev-parse", "HEAD"])
+        };
         let plan = self.workspace.remember(handle, apply_method, choices, &preview, head);
         Ok(json!({ "preview": preview, "plan": plan, "files": proposed_files(&preview) }))
     }
 
+    /// The native file picker for an artifact plan. The window receives handles, names and sizes;
+    /// never a path, and nothing is read or sent here.
+    pub fn artifact_pick(&self) -> Result<Value> {
+        let Some(chosen) = self.prompts.pick_files() else {
+            return Err(AppError::new("cancelled", "no file was chosen"));
+        };
+        if chosen.is_empty() {
+            return Err(AppError::new("cancelled", "no file was chosen"));
+        }
+        if chosen.len() > MAX_PICKED_FILES {
+            return Err(AppError::new("file-invalid", format!("choose at most {MAX_PICKED_FILES} files at a time")));
+        }
+        let mut picked = Vec::new();
+        let mut refused = Vec::new();
+        for path in chosen {
+            match checked_file(&path) {
+                Ok((real, bytes)) => {
+                    let name = real.file_name().and_then(|n| n.to_str()).unwrap_or("file").to_owned();
+                    picked.push(json!({ "handle": self.workspace.register_file(real, bytes), "name": name, "bytes": bytes }));
+                }
+                Err(e) => refused.push(json!({ "code": e.code, "message": e.message })),
+            }
+        }
+        Ok(json!({ "files": picked, "refused": refused }))
+    }
+
+    /// A specification or artifacts, published to GitHub exactly as reviewed. The dialog's facts
+    /// (target, ticket, digest, create or replay, files and their SHA-256) are the engine's fresh
+    /// dry run; the title is the text that is being published. A publication never authorizes.
+    fn publish(
+        &self,
+        method: &str,
+        described: &Value,
+        choices: &Value,
+        mut params: Value,
+        fresh: &Value,
+        envelope: Option<Value>,
+    ) -> Result<Value> {
+        let repository = described["repository"].as_str().unwrap_or("this repository");
+        if method == "specPublish" && fresh["action"] == "replayed" {
+            // Already on GitHub with this exact digest: nothing to confirm, nothing is sent.
+            return Ok(json!({ "applied": fresh, "replayed": true }));
+        }
+        let (title, message, action) = if method == "specPublish" {
+            let target = match fresh["issueNumber"].as_u64() {
+                Some(n) if fresh["action"] == "update" => format!("replace the specification on issue #{n}"),
+                _ => "open a new issue".to_owned(),
+            };
+            (
+                "Publish specification",
+                format!(
+                    "Publish {} to {repository}: {target}?\n\nTitle: {}\nSpecification digest: {}\n\nGitHub is written with the credential {repository}'s trusted configuration names (its token or your GitHub CLI sign-in). A rerun of the same text is answered from GitHub, never sent twice.\n\nThis publishes the specification only. It does not approve, authorize or start any work: authorization is a separate decision.",
+                    fresh["ticket"].as_str().unwrap_or("the specification"),
+                    truncate(choices["title"].as_str().unwrap_or(""), 120),
+                    fresh["digest"].as_str().unwrap_or("unknown"),
+                ),
+                "Publish",
+            )
+        } else {
+            let files: Vec<String> = fresh["files"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .take(MAX_PICKED_FILES)
+                .map(|f| {
+                    format!(
+                        "• {} ({} bytes, SHA-256 {}…) → {}",
+                        truncate(f["filename"].as_str().unwrap_or("file"), 80),
+                        f["bytes"].as_u64().map(|b| b.to_string()).unwrap_or_else(|| "?".into()),
+                        f["sha256"].as_str().unwrap_or("").chars().take(12).collect::<String>(),
+                        storage_words(f["provider"].as_str().unwrap_or("")),
+                    )
+                })
+                .collect();
+            (
+                "Attach artifacts",
+                format!(
+                    "Attach these files to issue #{} in {repository}, as {}?\n\n{}\n\nEach file's bytes are bound to the SHA-256 shown; a reader verifies them before use. Only the publisher can revoke them later, and a native attachment's bytes stay on GitHub even then.",
+                    choices["issue"],
+                    choices["purpose"].as_str().unwrap_or("evidence"),
+                    if files.is_empty() { "(the engine reports no file)".to_owned() } else { files.join("\n") },
+                ),
+                "Attach",
+            )
+        };
+        if !self.prompts.confirm(title, &message, action) {
+            return Err(AppError::new("cancelled", "nothing was published"));
+        }
+        if let Some(envelope) = envelope {
+            params["envelope"] = envelope;
+        }
+        let applied = self.engine.call(method, params, CONTROL_TIMEOUT)?.result;
+        Ok(json!({ "applied": applied, "replayed": false }))
+    }
+
     /// Applies a reviewed plan: the same preview is taken again and must be identical, no job of
     /// this repository may be running, and the person confirms the exact files.
-    pub fn repository_apply(&self, plan_id: &str, digest: &str) -> Result<Value> {
+    pub fn repository_apply(&self, plan_id: &str, digest: &str, envelope: Option<Value>) -> Result<Value> {
+        if envelope.as_ref().is_some_and(|e| !e.is_object() || e.to_string().len() > 64 * 1024) {
+            return Err(AppError::new("params-invalid", "a grant is a signed JSON object of at most 64 KiB"));
+        }
         self.ready()?;
         let plan = self.workspace.take(plan_id, digest)?;
+        if envelope.is_some() && plan.method != "specPublish" {
+            return Err(AppError::new("params-invalid", "only a specification's publication takes an owner's grant here"));
+        }
         let checkout = self.workspace.resolve(&plan.handle)?;
         let described = self.describe(&plan.handle, &checkout);
         let preview_method = match plan.method.as_str() {
@@ -117,11 +262,16 @@ impl App {
             "agentApply" => "agentPreview",
             "policyApply" => "policyPreview",
             "packagesApply" => "packagesPreview",
+            "specPublish" => "specPublishPlan",
+            "artifactsAttach" => "artifactsPlan",
             _ => return Err(AppError::new("method-not-allowed", "that is not a plan of this application")),
         };
-        let mut params = plan.params.clone();
-        params["checkout"] = json!(checkout.to_string_lossy());
+        let mut params = self.engine_params(&checkout, &plan.params)?;
         let fresh = self.engine.call(preview_method, params.clone(), NETWORK_TIMEOUT)?.result;
+        if Self::remote_plan(&plan.method) {
+            check_unchanged(&plan, &fresh, None)?;
+            return self.publish(&plan.method, &described, &plan.params, params, &fresh, envelope);
+        }
         check_unchanged(&plan, &fresh, described["head"].as_str())?;
         if let (Some(name), Ok(status)) = (described["repository"].as_str(), self.read("status", json!({}))) {
             const ACTIVE: &[&str] = &["claimed", "preparing", "running", "verifying", "delivering"];
@@ -168,6 +318,26 @@ impl App {
         }
         self.ready()?;
         Ok(self.engine.call("knowledgeRebuild", json!({ "checkout": checkout.to_string_lossy() }), CONTROL_TIMEOUT)?.result)
+    }
+}
+
+/// At most `max` characters of text for a dialog, marked when cut.
+fn truncate(text: &str, max: usize) -> String {
+    let flat: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    if flat.chars().count() <= max {
+        flat
+    } else {
+        format!("{}…", flat.chars().take(max).collect::<String>())
+    }
+}
+
+/// Where an artifact's bytes go, in the words a person needs to judge who can read them.
+fn storage_words(provider: &str) -> &'static str {
+    match provider {
+        "github-attachment" => "a GitHub attachment (readable by anyone who can read the issue; not deletable)",
+        "github-issue-artifact" => "an issue artifact (repository readers; deletable)",
+        "github-release-asset" => "a release asset (push access; deletable)",
+        _ => "storage the engine names",
     }
 }
 

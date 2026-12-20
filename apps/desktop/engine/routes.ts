@@ -6,6 +6,23 @@
 import { z } from "zod";
 import { agentId, cursor, digest, head, jobId, repositoryName, requestId } from "./protocol.ts";
 
+/**
+ * What a route asks the host to put in a private file for the CLI to read, and the flag that
+ * names it: a specification's body. The window never names the file; the host writes it in a
+ * private temporary directory and removes it afterwards, as it does a grant.
+ */
+export interface TextFile {
+  flag: "--body-file";
+  name: string;
+  text: string;
+}
+
+export interface Argv {
+  args: string[];
+  grant?: unknown;
+  files?: TextFile[];
+}
+
 export interface Route {
   /** `read` never writes; `control` changes the queue, a job or a file and is confirmed natively first. */
   kind: "read" | "control";
@@ -14,9 +31,9 @@ export interface Route {
   params: z.ZodType<Record<string, unknown>>;
   /**
    * The argument vector: after `dispatch` for the dispatcher's routes, the whole command for a
-   * repository's. A grant is passed as a file the host writes itself.
+   * repository's. A grant and a body are passed as files the host writes itself.
    */
-  argv(params: never): { args: string[]; grant?: unknown };
+  argv(params: never): Argv;
 }
 
 const none = z.strictObject({});
@@ -51,10 +68,96 @@ const mode = z.enum(["off", "observe", "enforce"]);
 function repositoryRoute<S extends z.ZodType<Record<string, unknown>>>(
   kind: Route["kind"],
   params: S,
-  argv: (p: z.infer<S>) => { args: string[] },
+  argv: (p: z.infer<S>) => Argv,
 ): Route {
   return { kind, scope: "repository", params, argv: argv as Route["argv"] };
 }
+
+/** Text passed as an option's value: bounded, one line, and never read as an option itself. */
+const value = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((v) => !v.startsWith("-") && !/[\0\r\n]/.test(v), {
+      message: "one line of text that does not start with a dash",
+    });
+
+// ── Specifications: the published `comforge spec publish`, dry run first, never a raw issue ──
+/** A ticket id as a token; the repository's own pattern is the CLI's to check. */
+const ticket = z
+  .string()
+  .regex(/^[A-Za-z][A-Za-z0-9]{0,23}-[0-9]{1,9}$/, "a ticket id such as DEMO-42");
+const issueNumber = z.number().int().min(1).max(10_000_000);
+const specParams = z.strictObject({
+  checkout,
+  ticket,
+  title: value(256),
+  /** The CLI's own bound is 60 000 characters; it canonicalizes and digests the text. */
+  body: z.string().min(1).max(60_000),
+  /** Replace the specification published on this issue (the CLI checks it is this ticket's). */
+  issue: issueNumber.optional(),
+});
+const specArgs = (p: z.infer<typeof specParams>): Argv => ({
+  args: ["spec", "publish", p.ticket, "--title", p.title, ...opt(p.issue, "--issue")],
+  files: [{ flag: "--body-file", name: "specification.md", text: p.body }],
+});
+
+// ── Artifacts: the published `comforge artifacts`, files chosen in the native picker only ──
+/** A file the native side resolved from a handle the person picked: absolute, no parent segment. */
+const pickedFile = checkout;
+const purpose = z.enum(["input", "output", "evidence", "review", "reference"]);
+const attachParams = z.strictObject({
+  checkout,
+  issue: issueNumber,
+  files: z.array(pickedFile).min(1).max(10),
+  purpose,
+  note: value(500).optional(),
+});
+const attachArgs = (p: z.infer<typeof attachParams>, execute: boolean) => [
+  "artifacts",
+  "attach",
+  "--issue",
+  String(p.issue),
+  "--purpose",
+  p.purpose,
+  ...opt(p.note, "--note"),
+  ...flag(execute, "--execute"),
+  // The files last: each is an absolute path the native side resolved from a picked handle.
+  ...p.files,
+];
+
+const DOC_TYPES = [
+  "report",
+  "audit",
+  "review",
+  "protocol",
+  "architecture",
+  "planning",
+  "decision",
+  "knowledge",
+  "security",
+  "skill",
+  "agent",
+  "instructions",
+  "guide",
+  "document",
+] as const;
+/** A repository-relative Markdown path, as the knowledge contract defines one. */
+const documentPath = z
+  .string()
+  .min(4)
+  .max(400)
+  .refine(
+    (p) =>
+      !p.startsWith("/") &&
+      !p.startsWith("-") &&
+      !p.split("/").includes("..") &&
+      !/[\0\r\n]/.test(p),
+    {
+      message: "a repository-relative path",
+    },
+  );
 
 const initParams = z.strictObject({
   checkout,
@@ -270,11 +373,63 @@ export const ROUTES = {
         .max(200)
         .refine((q) => !q.startsWith("-"), { message: "a query, not an option" }),
       limit: z.number().int().min(1).max(20).optional(),
+      docTypes: z.array(z.enum(DOC_TYPES)).min(1).max(DOC_TYPES.length).optional(),
+      sections: z.number().int().min(1).max(3).optional(),
     }),
     (p) => ({
-      args: ["knowledge", "search", "--query", p.query, "--limit", String(p.limit ?? 8)],
+      args: [
+        "knowledge",
+        "search",
+        "--query",
+        p.query,
+        "--limit",
+        String(p.limit ?? 8),
+        ...opt(p.docTypes?.join(","), "--doc-type"),
+        ...opt(p.sections, "--sections-per-document"),
+      ],
     }),
   ),
+  /** One document: its outline, or one section of it, bounded by the knowledge contract. */
+  knowledgeGet: repositoryRoute(
+    "read",
+    z.strictObject({ checkout, path: documentPath, section: value(200).optional() }),
+    (p) => ({
+      args: [
+        "knowledge",
+        "get",
+        "--path",
+        p.path,
+        ...(p.section ? ["--section", p.section] : ["--outline"]),
+      ],
+    }),
+  ),
+  /** A specification's dry run: the digest, create or replay, and nothing written. */
+  specPublishPlan: repositoryRoute("read", specParams, specArgs),
+  /** Publishes (or replays) exactly the previewed specification; idempotent by ticket and digest. */
+  specPublish: repositoryRoute(
+    "control",
+    specParams.extend({ envelope: envelope.optional() }),
+    (p) => {
+      const base = specArgs(p);
+      return {
+        ...base,
+        args: [...base.args, "--execute"],
+        ...(p.envelope ? { grant: p.envelope } : {}),
+      };
+    },
+  ),
+  /** Where each picked file would go, its SHA-256 and the operation id; nothing is stored. */
+  artifactsPlan: repositoryRoute("read", attachParams, (p) => ({ args: attachArgs(p, false) })),
+  /** Stores the files and posts the manifest; a rerun replays or reconciles, never duplicates. */
+  artifactsAttach: repositoryRoute("control", attachParams, (p) => ({ args: attachArgs(p, true) })),
+  /** An issue's artifact manifests (trusted, superseded, expired, revoked); nothing is downloaded. */
+  artifactsList: repositoryRoute("read", z.strictObject({ checkout, issue: issueNumber }), (p) => ({
+    args: ["artifacts", "list", "--issue", String(p.issue)],
+  })),
+  /** A pull request's advisory reviews, with integrity, provenance and staleness. Never an approval. */
+  reviewList: repositoryRoute("read", z.strictObject({ checkout, pr: issueNumber }), (p) => ({
+    args: ["review", "list", String(p.pr)],
+  })),
   /** Rebuilds the derived index file from committed documents. */
   knowledgeRebuild: repositoryRoute("control", z.strictObject({ checkout }), () => ({
     args: ["knowledge", "index", "--rebuild"],

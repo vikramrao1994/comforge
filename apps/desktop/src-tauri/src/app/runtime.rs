@@ -7,7 +7,14 @@ impl App {
         let configured = config.as_ref().is_some_and(|c| c["config"].is_object());
         let status = if configured { self.read("status", json!({})).ok() } else { None };
         let mut view = project(&self.supervisor.view(), status.as_ref(), configured);
-        view["focusJob"] = json!(self.focus_job.lock().unwrap().take());
+        if view["state"] == "crashed" {
+            let at = view["process"]["code"].to_string();
+            self.notify_app("runtime", &at);
+        }
+        // A job a notification named is opened only once the window is in front again: a person
+        // working in the window is never moved to another screen by a refresh.
+        let focus = if self.prompts.window_focused() { self.focus_job.lock().unwrap().take() } else { None };
+        view["focusJob"] = json!(focus);
         view
     }
 
