@@ -564,7 +564,7 @@ jobs:
         run: bunx tauri build --target "$TARGET"
       - name: Packaged smoke test (macOS)
         if: runner.os == 'macOS' && env.MODE == 'full'
-        run: bun run smoke -- "src-tauri/target/$TARGET/release/bundle/macos/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --launch
+        run: bun run smoke -- "src-tauri/target/$TARGET/release/bundle/macos/Comforge Studio.app/Contents/MacOS/comforge-desktop" --launch
       - name: Packaged smoke test (Linux package, unpacked)
         if: runner.os == 'Linux' && env.MODE == 'full'
         run: |

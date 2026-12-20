@@ -44,8 +44,17 @@ describe("the shell", () => {
     expect(wrapper.text()).toContain("#42 WIDGET-42");
     expect(wrapper.text()).toContain("Developer preview");
     expect(wrapper.text()).not.toContain("Unsigned preview");
+    expect(wrapper.find('.topbar [title="Comforge Studio is a developer preview"]').exists()).toBe(false);
+    expect(wrapper.find(".topbar .product").text()).toBe("Studio");
     expect(wrapper.text()).toContain("Listening · Attended");
     expect(wrapper.find('nav button[aria-current="page"]').text()).toContain("Overview");
+    wrapper.unmount();
+  });
+
+  test("a notarized build carries no signing badge and is still labelled a preview (#201, R14)", async () => {
+    const { wrapper } = await open(fakeBridge({ signing: "signed" }));
+    expect(wrapper.text()).not.toContain("Developer preview");
+    expect(wrapper.find('.topbar [title="Comforge Studio is a developer preview"]').text()).toBe("Preview");
     wrapper.unmount();
   });
 

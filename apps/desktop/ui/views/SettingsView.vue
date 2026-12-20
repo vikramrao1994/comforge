@@ -80,7 +80,7 @@ async function testNotification() {
     feedback.notify({
       tone: "info",
       title: "Test notification sent",
-      detail: "If nothing appeared, your system is holding it back: check its notification settings (or Focus / Do Not Disturb) for Comforge Dispatcher.",
+      detail: "If nothing appeared, your system is holding it back: check its notification settings (or Focus / Do Not Disturb) for Comforge Studio.",
     });
 }
 
@@ -123,6 +123,8 @@ async function exportDiagnostics() {
   if (done) store.notice = "The redacted diagnostics were written to the file you chose.";
 }
 const crash = computed(() => store.boot?.lastCrash ?? null);
+// A tab chosen anew: its panel rises in; the old one leaves at once (#201, R15).
+const leaveAtOnce = (_el: Element, done: () => void) => done();
 </script>
 
 <template>
@@ -150,6 +152,7 @@ const crash = computed(() => store.boot?.lastCrash ?? null);
     </UButton>
   </div>
 
+  <Transition name="panel" @leave="leaveAtOnce">
   <div v-if="tab === 'general'" id="settings-panel-general" role="tabpanel" aria-labelledby="settings-tab-general">
     <section class="pref-section" aria-labelledby="runtime-heading">
       <h2 id="runtime-heading" class="pref-heading">Local dispatcher</h2>
@@ -294,7 +297,7 @@ const crash = computed(() => store.boot?.lastCrash ?? null);
       <summary>Versions, paths and recent events</summary>
       <dl class="facts">
         <dt>Application</dt>
-        <dd>{{ store.boot?.desktop }} · {{ signingLabel(store.boot?.signing).text }} · engine {{ store.boot?.verification }}</dd>
+        <dd>Comforge Studio {{ store.boot?.desktop }} · {{ signingLabel(store.boot?.signing).text }} · engine {{ store.boot?.verification }}</dd>
         <dt>Engine</dt>
         <dd>dispatch {{ store.boot?.engine?.versions.dispatch }} · cli {{ store.boot?.engine?.versions.cli }} · {{ store.boot?.engine?.versions.runtime }}</dd>
         <dt>Runtime owner</dt>
@@ -321,4 +324,5 @@ const crash = computed(() => store.boot?.lastCrash ?? null);
       <EventTimeline :events="store.events" :limit="30" context />
     </details>
   </div>
+  </Transition>
 </template>

@@ -64,7 +64,7 @@ impl ProfileLock {
             let owner = read_record(&mut file);
             return Err(AppError::new(
                 "runtime-owned-elsewhere",
-                "another Comforge Dispatcher window owns this profile's runtime; use that window, or close it first",
+                "another Comforge Studio window owns this profile's runtime; use that window, or close it first",
             )
             .with(json!({ "owner": owner })));
         }

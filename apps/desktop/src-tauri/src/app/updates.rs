@@ -35,7 +35,7 @@ impl App {
     pub fn update_install(&self) -> Result<Value> {
         let offer = self.updates.begin_install(self.supervisor.is_active())?;
         let message = format!(
-            "Install Comforge Dispatcher {} and restart?\n\nThis is version {}. The update was downloaded and its signature verified with the key built into this application. Your configuration, the job ledger and stored secrets are not changed.",
+            "Install Comforge Studio {} and restart?\n\nThis is version {}. The update was downloaded and its signature verified with the key built into this application. Your configuration, the job ledger and stored secrets are not changed.",
             offer.version,
             env!("CARGO_PKG_VERSION"),
         );

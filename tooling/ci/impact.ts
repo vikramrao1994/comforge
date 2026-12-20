@@ -136,7 +136,7 @@ export interface Decision {
      */
     readonly knowledgeHost: JobDecision;
     /**
-     * Comforge Dispatcher Desktop (apps/desktop, job `desktop`): its own lockfile pins published
+     * Comforge Studio (apps/desktop, job `desktop`): its own lockfile pins published
      * packages, so only its own files, the website files it imports (`DESKTOP_WEBSITE_INPUTS`) or
      * a broad change can change its result. `mode` says how much of it: a change to the window
      * alone (`isDesktopWindowPath`) runs the window's checks; anything else, and every push to

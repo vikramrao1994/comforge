@@ -1,12 +1,14 @@
 {
   "schema": "comforge-desktop-release-intent/v1",
   "version": "0.1.5",
-  "summary": "Checking for updates no longer closes the application, reads no longer wait behind repository checks, and a job is shown as its execution with its agents, in a workspace of Overview, Workflows, Executions, Repositories and Settings.",
+  "summary": "Comforge Dispatcher Desktop is now Comforge Studio; checking for updates no longer closes the application, reads no longer wait behind repository checks, and a job is shown as its execution with its agents, in a workspace of Overview, Workflows, Executions, Repositories and Settings.",
   "changes": [
+    "Renamed Comforge Studio (formerly Comforge Dispatcher Desktop), with the same identity: preferences, stored secrets, update key and feed carry over; an update in place keeps the application's location. Rehearsed from 0.1.3 and 0.1.4.",
     "Fixed: \u201cCheck for updates\u201d in the window ended the application (0.1.3 and 0.1.4); rehearsed with packaged builds from 0.1.4 to this version. On 0.1.3 or 0.1.4, update with the automatic check, from a terminal or by hand.",
     "Faster: reads that change nothing run in a second engine process, so the queue no longer waits behind a repository check; everything that changes something still runs in one engine, in order.",
     "A job is shown as its execution near the top of its page, its attempts read exactly as the dispatcher records them; agents have faces and recorded states, never availability.",
     "Workflows: the lifecycle as a lane of stages with who decides each, the repository's configured facts and the jobs and agents at each stage.",
-    "Settings in four tabs of compact rows with aligned switches; Repositories as compact rows with one next step; a quieter top bar; a crash record of allowlisted facts only."
+    "Settings in four tabs of compact rows with aligned switches; Repositories as compact rows with one next step; a quieter top bar; a crash record of allowlisted facts only.",
+    "Short, interruptible motion for stage, tab, dialog and attempt changes and agent expressions tied to recorded states; nothing loops, and reduced motion makes it instant."
   ]
 }

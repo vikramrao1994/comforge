@@ -1,6 +1,6 @@
 # Desktop frontend: design language, components, states and motion
 
-Rules for the window of Comforge Dispatcher Desktop (`apps/desktop/ui`: Vue 3, Nuxt UI, Pinia). The
+Rules for the window of Comforge Studio (`apps/desktop/ui`: Vue 3, Nuxt UI, Pinia). The
 window shares one design language with the website, owned by the website's stylesheet; this page
 says what the window adds, which component owns what, how each screen derives its state, and what
 may move. The checks that enforce the mechanical parts are at the end; the architecture of the

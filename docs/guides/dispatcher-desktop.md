@@ -1,13 +1,18 @@
 # Run the dispatcher from the desktop application
 
-Comforge Dispatcher Desktop is a window around the [local dispatcher](local-dispatch.md): you
+Comforge Studio (called Comforge Dispatcher Desktop before 0.1.5; a developer preview) is a
+window around the [local dispatcher](local-dispatch.md): you
 connect a repository, start listening, authorize jobs, answer an agent's question and follow a job
 to its pull request, without a terminal for the ordinary work. It runs the published dispatcher
 unchanged; it is not a second one. Check an installation first:
 
 ```sh
-"/Applications/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --self-check
+"/Applications/Comforge Studio.app/Contents/MacOS/comforge-desktop" --self-check
 ```
+
+An installation updated in place from 0.1.4 or earlier keeps its location,
+`/Applications/Comforge Dispatcher.app`: use that path in the commands below
+([the rename](#upgrade-uninstall-and-roll-back)).
 
 ## Before you begin
 
@@ -48,7 +53,7 @@ download it again.
 **macOS.** Open the disk image and drag the application to Applications. The build is not
 notarized, so the first time you open it macOS says it could not verify the application and does
 not open it. If you verified the checksum and trust this project, open **System Settings →
-Privacy & Security**, find the message about Comforge Dispatcher and choose **Open Anyway**; that
+Privacy & Security**, find the message about Comforge Studio and choose **Open Anyway**; that
 allows this one application ([Apple's instructions](https://support.apple.com/en-us/102445)).
 Do not turn Gatekeeper off, and do not remove the download's quarantine attribute by hand.
 
@@ -66,7 +71,7 @@ Then run the self-check. It verifies the bundled engine against the digest built
 application and performs the version handshake, without opening a window:
 
 ```sh
-"/Applications/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --self-check
+"/Applications/Comforge Studio.app/Contents/MacOS/comforge-desktop" --self-check
 ```
 
 ```text [output]
@@ -334,7 +339,7 @@ rewrites the derived index file after you confirm.
 ## Verify the installation and the runtime
 
 ```sh
-"/Applications/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --self-check
+"/Applications/Comforge Studio.app/Contents/MacOS/comforge-desktop" --self-check
 comforge dispatch status --json
 ```
 
@@ -380,8 +385,17 @@ Dispatcher refusals keep their own codes: see [errors](../reference/errors.md).
   automatic check off, or opt in to downloading automatically and installing when you quit.
   Your configuration, the dispatcher's state and stored secrets are not part of the application
   and are kept. From a terminal, the same check and installation:
-  `"/Applications/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --update-check` and
+  `"/Applications/Comforge Studio.app/Contents/MacOS/comforge-desktop" --update-check` and
   `--update-install`.
+- **The rename (0.1.5)**: Comforge Dispatcher Desktop became Comforge Studio. An update in place
+  replaces the application where it is, so an installation updated from 0.1.4 or earlier keeps
+  the location `/Applications/Comforge Dispatcher.app` with the new name inside it; one installed
+  fresh from the 0.1.5 disk image is `/Applications/Comforge Studio.app`. Both keep the same
+  identity (`dev.comforge.dispatcher`): the same preferences, stored secrets, update key and
+  update feed, and the system's approval of the application. Do not keep both: if you installed
+  0.1.5 fresh beside an older copy, quit both and delete `Comforge Dispatcher.app`. On Linux the
+  `comforge-studio` package replaces `comforge-dispatcher`. Downloads keep their
+  `comforge-dispatcher-` file names, and the dispatcher, the CLI and every command keep theirs.
 - **Update by hand** (version 0.1.0, which has no updater; Linux; or when an update fails): stop
   listening, replace the application with the newer one from a verified download, run the
   self-check.

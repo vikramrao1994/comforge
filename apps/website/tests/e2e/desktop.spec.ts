@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import type { DesktopData } from "../../lib/desktop";
+import { type DesktopData, productName } from "../../lib/desktop";
 
 // The Desktop and Workflows pages state what the release records and the capture manifest hold,
 // and nothing else: these tests read the same generated data the pages were built from.
@@ -76,7 +76,7 @@ test("every capture says what it is, in both themes, without JavaScript", async 
       expect(await figures.count()).toBeGreaterThan(3);
       for (const figure of await figures.all()) {
         await expect(figure.locator("figcaption")).toContainText(
-          `Comforge Dispatcher Desktop ${data.captures.release.version} · the released window over synthetic data`,
+          `${productName(data.captures.release.version)} ${data.captures.release.version} · the released window over synthetic data`,
         );
         const images = figure.locator("img");
         await expect(images).toHaveCount(2);

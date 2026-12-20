@@ -1,4 +1,4 @@
-//! Comforge Dispatcher Desktop: the native shell. It owns the window, the tray, the engine
+//! Comforge Studio (formerly Comforge Dispatcher Desktop): the native shell. It owns the window, the tray, the engine
 //! processes, the credential store and every confirmation. The window can call the commands
 //! registered at the bottom of this file and nothing else.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -294,7 +294,13 @@ fn updates(handle: &AppHandle, verification: &str, config_dir: &std::path::Path)
 /// Where a packaged build keeps its resources, relative to the executable, per platform.
 fn resource_candidates() -> Vec<PathBuf> {
     let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)) else { return vec![] };
-    vec![dir.join("../Resources"), dir.join("../lib/Comforge Dispatcher"), dir.join("../lib/comforge-desktop"), dir.clone()]
+    vec![
+        dir.join("../Resources"),
+        dir.join("../lib/Comforge Studio"),
+        dir.join("../lib/Comforge Dispatcher"),
+        dir.join("../lib/comforge-desktop"),
+        dir.clone(),
+    ]
 }
 
 /// Where the engine is. A packaged build runs the bundled runtime on the bundled, verified
@@ -676,10 +682,10 @@ fn main() {
                 }
             });
 
-            let open = MenuItem::with_id(&handle, "open", "Open Comforge Dispatcher", true, None::<&str>)?;
+            let open = MenuItem::with_id(&handle, "open", "Open Comforge Studio", true, None::<&str>)?;
             let stop = MenuItem::with_id(&handle, "quit", "Stop after active jobs and quit", true, None::<&str>)?;
             let menu = Menu::with_items(&handle, &[&open, &stop])?;
-            let mut tray = TrayIconBuilder::with_id("main").tooltip("Comforge Dispatcher").menu(&menu).on_menu_event(|handle, event| {
+            let mut tray = TrayIconBuilder::with_id("main").tooltip("Comforge Studio").menu(&menu).on_menu_event(|handle, event| {
                 match event.id().as_ref() {
                     "open" => show(handle),
                     "quit" => quit(handle),

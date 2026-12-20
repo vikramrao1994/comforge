@@ -3,9 +3,9 @@
 // committed release records, and every picture from the capture manifest (composables/useDesktop).
 // The words here say what the application is and is not; they state no fact about a release.
 useSeoMeta({
-  title: "Comforge Dispatcher Desktop",
+  title: "Comforge Studio",
   description:
-    "Comforge Dispatcher Desktop, a developer preview: a window around the local dispatcher for approving, following and reviewing authorized engineering work. Downloads, checksums, signing status and limitations.",
+    "Comforge Studio (formerly Comforge Dispatcher Desktop), a developer preview: a window around the local dispatcher for approving, following and reviewing authorized engineering work. Downloads, checksums, signing status and limitations.",
 });
 const { repository } = useSite();
 const { latest, releases, updatesTo, captures, megabytes } = useDesktop();
@@ -64,7 +64,7 @@ const link = "font-medium text-highlighted underline underline-offset-4";
     <p class="eyebrow">Desktop · Developer preview (alpha)</p>
     <h1 class="mt-3 max-w-4xl text-4xl font-bold tracking-tight text-highlighted sm:text-5xl">One place to supervise authorized engineering work.</h1>
     <p class="mt-4 max-w-3xl text-lg text-muted">
-      Comforge Dispatcher Desktop is an optional window around the
+      Comforge Studio (formerly Comforge Dispatcher Desktop) is an optional window around the
       <NuxtLink to="/docs/guides/local-dispatch" :class="link">local dispatcher</NuxtLink>: approve a specification, follow the job, answer the agent, review the pull request. It runs on your computer
       and bundles the published dispatcher unchanged. You do not need it to use Comforge.
     </p>

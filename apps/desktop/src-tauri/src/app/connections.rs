@@ -99,7 +99,7 @@ impl App {
         } else {
             format!("A job {what}")
         };
-        self.prompts.notify("Comforge Dispatcher", &body);
+        self.prompts.notify("Comforge Studio", &body);
         if !focused {
             // Opened when the person next brings the window to the front (by the notification or
             // otherwise), never while they are working in it.
@@ -113,7 +113,7 @@ impl App {
     pub fn notify_app(&self, category: &str, key: &str) {
         let prefs = self.prefs();
         let (enabled, body) = match category {
-            "update" => (prefs.notify_update, "An update of Comforge Dispatcher is available"),
+            "update" => (prefs.notify_update, "An update of Comforge Studio is available"),
             "runtime" => (prefs.notify_runtime, "The local dispatcher stopped unexpectedly; it is not restarted"),
             _ => return,
         };
@@ -121,14 +121,14 @@ impl App {
             return;
         }
         if self.notified.lock().unwrap().insert(format!("app:{category}:{key}")) {
-            self.prompts.notify("Comforge Dispatcher", body);
+            self.prompts.notify("Comforge Studio", body);
         }
     }
 
     /// A test notification, on request, whatever the categories say: what the person sees is
     /// whether the operating system shows it.
     pub fn notify_test(&self) -> Value {
-        self.prompts.notify("Comforge Dispatcher", "Notifications from this application look like this");
+        self.prompts.notify("Comforge Studio", "Notifications from this application look like this");
         json!({ "sent": true })
     }
 

@@ -132,9 +132,13 @@ try {
 
   // The installed application: this tree's version, or the earlier tree's.
   build(owner, from ?? root);
-  const installed = path.join(work, "Applications", "Comforge Dispatcher.app");
+  // The bundle's name follows the product name (0.1.4: "Comforge Dispatcher", 0.1.5: "Comforge
+  // Studio"); the installed copy keeps the name it was installed under, as a real one does.
+  const builtName = readdirSync(bundleOf(from ?? root)).find((f) => f.endsWith(".app"));
+  if (!builtName) throw new Error("the build made no application bundle");
+  const installed = path.join(work, "Applications", builtName);
   mkdirSync(path.dirname(installed), { recursive: true });
-  cpSync(path.join(bundleOf(from ?? root), "Comforge Dispatcher.app"), installed, { recursive: true, verbatimSymlinks: true });
+  cpSync(path.join(bundleOf(from ?? root), builtName), installed, { recursive: true, verbatimSymlinks: true });
   const exe = path.join(installed, "Contents", "MacOS", "comforge-desktop");
 
   // The update: this tree at its own version (with --from), or the next patch version, built
@@ -328,6 +332,25 @@ try {
     "the update installs: the new version, an intact signature, a verified engine",
     { exit: 0, status: "installed", available: next, problem: null, application: installedNow },
     await outcome(ask("--update-install")),
+  );
+  // The product's name may have changed (0.1.5: Comforge Studio): the update replaces the bundle
+  // where it is, keeps its identifier, and leaves no second application beside it.
+  const plist = (key: string) =>
+    spawnSync("/usr/bin/defaults", ["read", path.join(installed, "Contents", "Info.plist"), key], { encoding: "utf8" }).stdout.trim();
+  note(
+    "the update replaces the bundle in place: same path and identifier, the new name, no second application",
+    {
+      path: builtName,
+      identifier: "dev.comforge.dispatcher",
+      applications: 1,
+      name: JSON.parse(readFileSync(path.join(root, "src-tauri", "tauri.conf.json"), "utf8")).productName,
+    },
+    {
+      path: path.basename(installed),
+      identifier: plist("CFBundleIdentifier"),
+      applications: readdirSync(path.dirname(installed)).filter((f) => f.endsWith(".app")).length,
+      name: plist("CFBundleName"),
+    },
   );
   note(
     "the profile's files are byte for byte what they were",

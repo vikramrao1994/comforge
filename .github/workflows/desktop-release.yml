@@ -1,4 +1,4 @@
-# Releases Comforge Dispatcher Desktop (apps/desktop) from a release intent. The commit on main
+# Releases Comforge Studio (apps/desktop; formerly Comforge Dispatcher Desktop) from a release intent. The commit on main
 # that changes apps/desktop/release.json releases the version it names, once CI passed for exactly
 # that commit. No tag is pushed by hand: the release creates it. Nothing here runs for a pull
 # request, a fork or another branch, and nothing is released for a commit without the intent, a
@@ -33,9 +33,9 @@
 # security policy does not let a change add; it is not made here.
 #
 # docs/decisions/0016-desktop-release-and-updates.md, docs/guides/dispatcher-desktop.md#release.
-name: Release Comforge Dispatcher Desktop
+name: Release Comforge Studio
 
-run-name: ${{ github.event_name == 'workflow_dispatch' && 'Comforge Dispatcher Desktop release (retry)' || format('Comforge Dispatcher Desktop release ({0})', github.sha) }}
+run-name: ${{ github.event_name == 'workflow_dispatch' && 'Comforge Studio release (retry)' || format('Comforge Studio release ({0})', github.sha) }}
 
 on:
   # A push to main that changes the release intent, and nothing else: no pull request, no fork,
@@ -188,13 +188,13 @@ jobs:
       - name: Verify the signature and the notarization
         if: env.COMFORGE_DESKTOP_SIGNING == 'signed'
         run: |
-          app="src-tauri/target/$TARGET/release/bundle/macos/Comforge Dispatcher.app"
+          app="src-tauri/target/$TARGET/release/bundle/macos/Comforge Studio.app"
           codesign --verify --deep --strict --verbose=2 "$app"
           spctl --assess --type execute --verbose=4 "$app"
           xcrun stapler validate "$app"
       - name: Packaged smoke test (macOS)
         if: runner.os == 'macOS'
-        run: bun run smoke -- "src-tauri/target/$TARGET/release/bundle/macos/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --launch
+        run: bun run smoke -- "src-tauri/target/$TARGET/release/bundle/macos/Comforge Studio.app/Contents/MacOS/comforge-desktop" --launch
       - name: Packaged smoke test (Linux package, unpacked)
         if: runner.os == 'Linux'
         run: |
@@ -281,7 +281,7 @@ jobs:
           CHANNEL: ${{ steps.channel.outputs.channel }}
         run: |
           flags=""
-          title="Comforge Dispatcher Desktop $VERSION"
+          title="Comforge Studio $VERSION"
           if [ "$CHANNEL" != "stable" ]; then
             flags="--prerelease"
             title="$title (preview)"
@@ -317,7 +317,7 @@ jobs:
       - name: What was released, and what is left for a person
         run: |
           {
-            echo "## Comforge Dispatcher Desktop $VERSION"
+            echo "## Comforge Studio $VERSION"
             echo
             echo "- Release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
             echo "- Tag \`$TAG\` at commit \`$SHA\`, from run $GITHUB_RUN_ID"

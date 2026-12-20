@@ -103,6 +103,16 @@ export const capturesSchema = z.object({
 export type CaptureManifest = z.infer<typeof capturesSchema>;
 
 /** One capture file may weigh this much, and all of them together this much (bytes). */
+/**
+ * The application's name at a release: "Comforge Studio" from 0.1.5 (#201, R14), "Comforge
+ * Dispatcher Desktop" before it. A caption names the window it shows, not today's name.
+ */
+export function productName(version: string): string {
+  const [major = 0, minor = 0, patch = 0] = version.split(/[.-]/).map(Number);
+  const studio = major > 0 || minor > 1 || (minor === 1 && patch >= 5);
+  return studio ? "Comforge Studio" : "Comforge Dispatcher Desktop";
+}
+
 export const CAPTURE_BUDGET = { file: 160_000, total: 2_000_000 };
 
 const compare = (a: string, b: string) => {

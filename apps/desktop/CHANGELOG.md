@@ -1,4 +1,6 @@
-# Comforge Dispatcher Desktop: changelog
+# Comforge Studio: changelog
+
+Called Comforge Dispatcher Desktop before 0.1.5.
 
 One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
@@ -6,7 +8,17 @@ required before that release starts ([release](../../docs/guides/dispatcher-desk
 
 ## 0.1.5
 
-The workflow workspace, and the crash on "Check for updates". A developer preview, like 0.1.4.
+The workflow workspace, the crash on "Check for updates", and a new name. A developer preview,
+like 0.1.4.
+
+- **Comforge Dispatcher Desktop is now Comforge Studio.** The dispatcher is the engine inside it
+  and keeps its name, like the CLI, the packages, commands, configuration and records. The
+  application keeps its identity (`dev.comforge.dispatcher`), so preferences, stored secrets, the
+  update key and feed and the system's approval carry over. An update in place keeps the
+  application where it is (`/Applications/Comforge Dispatcher.app`, the new name inside); the
+  disk image installs `Comforge Studio.app`; keep one, not both. On Linux the `comforge-studio`
+  package replaces `comforge-dispatcher`. Rehearsed with packaged builds from 0.1.3 and from 0.1.4
+  ([guide](../../docs/guides/dispatcher-desktop.md#upgrade-uninstall-and-roll-back)).
 
 - **Fixed: checking for updates closed the application.** In 0.1.3 and 0.1.4, "Check for updates"
   in the window ended the application: the check ran on a thread that may not wait for the
@@ -57,6 +69,10 @@ The workflow workspace, and the crash on "Check for updates". A developer previe
 - **Repositories** are compact rows with their readiness and one next step; a repository opens on
   an overview that tells a trusted setup from a local draft. Folders, heads and detection notes are
   under Advanced.
+- **Motion that follows what happened.** A stage that changes state, a newly chosen stage or tab,
+  a dialog that opens and an attempt that arrives move briefly into place (150–220 ms, no
+  bounce); an agent's face looks up when it has a question and alarmed when it failed, only when
+  the record says so. Nothing loops, and with reduced motion everything is instant.
 
 ## 0.1.4
 

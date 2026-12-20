@@ -142,7 +142,7 @@
       ]
     },
     "desktop": {
-      "label": "apps/desktop: Comforge Dispatcher Desktop (Tauri shell, Vue window, bundled engine)",
+      "label": "apps/desktop: Comforge Studio, formerly Comforge Dispatcher Desktop (Tauri shell, Vue window, bundled engine)",
       "triggers": [
         "desktop application",
         "desktop app",

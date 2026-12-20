@@ -778,8 +778,8 @@ export const STATIC_PAGES = [
   },
   {
     route: "/desktop",
-    title: "Comforge Dispatcher Desktop",
-    text: "Comforge Dispatcher Desktop, a developer preview: download, platforms, checksums, signing and notarization status, updates, the inbox, approvals, job questions, blocked jobs, repository setup, policy review, remote connections, GitHub sign-in, known limitations and release notes.",
+    title: "Comforge Studio",
+    text: "Comforge Studio (formerly Comforge Dispatcher Desktop), a developer preview: download, platforms, checksums, signing and notarization status, updates, the inbox, approvals, job questions, blocked jobs, repository setup, policy review, remote connections, GitHub sign-in, known limitations and release notes.",
   },
   {
     route: "/start",

@@ -91,6 +91,8 @@ export interface Fake extends Bridge {
     engine?: { dispatch: string; cli: string };
     /** The repository's follow-up setting (dispatch 0.7.0+). */
     followUp?: FollowUpSetting;
+    /** How the build is signed, as bootstrap reports it; "adhoc" when absent. */
+    signing?: "signed" | "adhoc" | "unsigned";
     /** What the last run left when it stopped on a panic (native crashlog.rs). */
     lastCrash?: { at: string | null; version: string | null; category: string; location: string | null } | null;
   };
@@ -235,7 +237,7 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         },
         engineProblem: null,
         verification: "verified",
-        signing: "adhoc",
+        signing: state.signing ?? "adhoc",
         platform: { os: "macos", arch: "aarch64", supported: true },
         lastCrash: state.lastCrash ?? null,
         prefs: {

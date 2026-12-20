@@ -99,7 +99,9 @@ watch(viewKey, async (next, previous) => {
       <a class="skip" href="#main">Skip to content</a>
       <header class="topbar">
         <SiteLogo />
-        <span class="product text-muted">Dispatcher</span>
+        <span class="product text-muted">Studio</span>
+        <!-- A notarized build carries no signing badge; it is still a developer preview (#201, R14). -->
+        <UBadge v-if="store.boot && !signingLabel(store.boot.signing).badge" class="product" color="neutral" variant="outline" size="sm" title="Comforge Studio is a developer preview">Preview</UBadge>
         <UBadge v-if="store.boot && signingLabel(store.boot.signing).badge" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="signingLabel(store.boot.signing).title">{{ signingLabel(store.boot.signing).badge }}</UBadge>
         <UButton v-if="store.update && ['available', 'downloaded'].includes(store.update.status)" color="neutral" variant="outline" size="xs" @click="store.go({ name: 'settings', query: 'updates' })">Update {{ store.update.available?.version }}</UButton>
         <span class="spacer" />
