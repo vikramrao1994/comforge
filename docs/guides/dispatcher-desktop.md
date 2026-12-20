@@ -160,12 +160,15 @@ it while you type, your draft is kept and is sent only after you choose **Answer
 
 ## 5. Give a repository a secret (optional)
 
-On the repository's **Dispatcher** tab, enter the secret's name, choose the phases that may
-receive it (verification, the agent, or both) and **Add binding…**. A system prompt asks for the
-value; it goes straight to the operating system's credential store. The window never holds it,
-and it is handed only to the runtime's job phases you chose. Save, then restart listening.
+On the repository's **Permissions** tab, under **Environment**, open **Add a value by name**,
+enter the name, choose the phases that may receive it (verification, the agent, or both) and
+**Add value…**. A system prompt asks for the value; it goes straight to the operating system's
+credential store. The window never holds it, and it is handed only to the runtime's job phases
+you chose. Review and save, then restart listening.
 
-A bound secret is readable by the code in its phase. Bind only what the repository needs.
+A bound secret is readable by the code in its phase. Bind only what the repository needs. To take
+several values from the repository's `.env` files at once, see
+[set a repository's permissions](#set-a-repositorys-permissions).
 
 ## 7. Connect a control plane (optional)
 
@@ -195,6 +198,66 @@ running are held as "outcome unknown" until you **Reconcile…** them; nothing i
 **Settings → Appearance** chooses the theme (the system's, light or dark) and whether motion is
 reduced whatever the system says; both apply at once and stay on this computer.
 
+## Set a repository's permissions
+
+**Repositories → (a repository) → Permissions** holds this computer's defaults for the
+repository's future jobs. Saving them authorizes no job; each job is still approved on its own.
+
+1. **Environment.** The application reads the repository's `.env`, `.env.local`,
+   `.env.development` and `.env.test` files (and their `.local` variants) and lists the variable
+   names, never a value. A name the dispatcher never passes (a GitHub, Comforge or system
+   variable), one that would change an agent's own sign-in, an empty one and an unreadable line
+   are marked and cannot be chosen. A name set in two files shows which file it is taken from;
+   you can choose the other. Templates such as `.env.example` only list the names a project
+   expects.
+2. Choose **Agent** and **Verification** per name, or **Select all eligible** (both phases, or one
+   with **Verification only** and **Agent only**). Only the names found now are selected: a name
+   added to the file later is never selected for you. One import moves at most 64 values; with
+   more, select all takes the first 64, and you import the rest after.
+3. **Import selected…** One system dialog names the variables of every file (and any stored value
+   it replaces); the values move into the credential store together. If a file changed since it
+   was read, or while the dialog was open, nothing is imported and you discover it again. The
+   files themselves are never changed. If the credential store fails part-way, every earlier
+   value is put back; a value that could not be put back is named in **Values in an unknown
+   state**, and jobs do not receive it until you import it again, enter it by name or remove it.
+4. **Agent capabilities.** Enforce the repository's policy, list the allowed commands, and allow
+   the agent's **web search** and **web page** tools (dispatch 0.7.0+). A research tool is a tool
+   permission, not a network boundary: an allowed command or MCP server can still reach the
+   network. Claude Code enforces it; another client runs here only if you acknowledge, under
+   **Clients that cannot enforce a part**, that it does not.
+5. **Governance.** The repository's committed test-first mode is shown; **Test-first for new
+   jobs** (dispatch 0.7.0+) asks each new job for `observe` or `enforce`, never less than the
+   committed mode. Architecture, hygiene, security and validation rules stay under **Governance**.
+6. **Execution.** Attempts, the attempt timeout and how many jobs run at once apply to every
+   repository the dispatcher runs.
+7. **Review and save…** The review lists what widens first; the system dialog names it again.
+   While changes are unsaved, a bar at the foot of the screen counts them and leads to the review.
+
+8. **Follow-up automation** (dispatch 0.7.0+). Whether a delivered pull request's checks are
+   observed or corrected, and whether trusted reviews may run from a budget, with the checks that
+   must pass. These allow follow-up rounds here; they authorize none. Allowing either is named
+   as a widening when you save.
+
+From dispatch 0.7.0 a job's approval records the permissions it was approved under. A job approved
+before you change them is held (`policy-changed`) until you approve it again. A job approved
+before 0.7.0 recorded none, so it is held too (`policy-unbound`) until you approve it again. A profile (Standard
+development, Research, Strict test-first, Security review) only fills in named changes for you to
+review. A setting the bundled engine does not support yet is shown as such and not offered.
+
+## Follow a pull request after delivery
+
+Where a repository allows it, **Review authorization** for a new job also offers **After delivery
+(optional)**: corrections of failed CI checks, revisions trusted reviews ask for, how many rounds
+and for how long. The system dialog names the budget before anything is recorded.
+
+A delivered job then shows **After delivery**: its checks as the engine classified them (failed and
+unfinished checks by name), the budget's rounds and launches, its expiry, and each round's job. A
+failed check appears in the Inbox as **See checks**, unless a round for that head already runs.
+**Stop follow-up rounds…** stops new rounds and keeps a queued one from launching; **Resume
+rounds…** lifts your stop. A round's own job says which budget authorized it and what started it.
+Nothing merges: merging stays yours, on GitHub
+([how rounds are bounded](local-dispatch.md#follow-up-after-delivery)).
+
 ## Write and publish a specification
 
 **New** (top right, or **Cmd/Ctrl+K** › New specification) opens the editor. Choose the repository,
@@ -215,6 +278,11 @@ type; files to attach are chosen again in each session.
 
 If the answer to a publication is lost, the window says the outcome is unknown. **Check GitHub**
 runs the dry run again: the same text is found if it was published; nothing is sent again by itself.
+
+In a repository that authorizes with owner grants (cli 0.27.0+), reviewing attachments also
+shows the grant template for exactly those files on that issue. Sign it with `comforge grant sign`
+on your own machine and paste the signed grant; **Attach…** waits for it. It authorizes that one
+attachment and nothing else; it is not a repository setting.
 
 ## Search knowledge
 

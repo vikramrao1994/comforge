@@ -326,3 +326,32 @@ dialog.palette { margin: 12vh auto auto; width: min(36rem, calc(100vw - 2 * var(
 }
 .checks { border: 0; padding: 0; margin: var(--desk-space-3) 0; }
 .checks legend { font-weight: 600; margin-bottom: var(--desk-space-1); }
+
+/* ── Permissions (#198): the review lists each change on one line, a widening marked first ── */
+ul.changes { list-style: none; padding: 0; margin: var(--desk-space-2) 0; }
+ul.changes > li { display: flex; align-items: center; gap: var(--desk-space-2); }
+ul.changes > li[data-widens] { color: var(--ui-text-highlighted); font-weight: 600; }
+
+/* ── Permissions (#198 revision P6): a compact save bar while changes are unsaved ─────────── */
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 1rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-bg-elevated);
+  box-shadow: 0 -4px 12px rgb(0 0 0 / 0.08);
+}
+.save-bar p {
+  margin: 0;
+  flex: 1 1 12rem;
+}
+.save-bar .widens {
+  font-weight: 600;
+}

@@ -22,6 +22,8 @@ const COMMANDS: &[&str] = &[
     "secret_set",
     "secret_status",
     "secret_delete",
+    "env_discover",
+    "env_import",
     "open_link",
     "notify_attention",
     "notify_test",

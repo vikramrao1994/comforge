@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/github",
+  "bump": "minor",
+  "summary": "Issue #198: getChecks reports each check run's id, and getCommitStatuses(sha) reads the combined commit statuses of exactly one commit (latest per context), refusing a response for another commit. Evidence only, never a verdict.",
+  "breaking": null,
+  "covers": [
+    "422bbd343c7f4fdcfd8055d1ba692aba632814b4"
+  ]
+}

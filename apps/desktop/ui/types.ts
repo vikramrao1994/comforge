@@ -136,6 +136,45 @@ export interface JobSummary {
   cleanup: { state?: string } | string | null;
   cancelRequested?: boolean;
   updatedAt: string;
+  /** dispatch 0.7.0+: the delivered head's classified checks (names only; untrusted). */
+  ci?: JobChecks | null;
+  /** dispatch 0.7.0+: the follow-up budget this job's grant carries, and what it has used. */
+  followUp?: FollowUpView | null;
+  /** dispatch 0.7.0+: on a follow-up round's job, where its authority comes from. */
+  followUpOf?: { root: string; round: number; trigger: "ci" | "review"; evidence: string[] } | null;
+}
+
+export interface JobChecks {
+  state: string;
+  verdict: "none" | "pending" | "passing" | "failing" | "infrastructure" | "unknown" | null;
+  /** Every required check reported and the statuses were read: only then can "passing" mean ready. */
+  complete: boolean;
+  requiredKnown: boolean;
+  head: string;
+  checkedAt: string;
+  actionable: string[];
+  infrastructure: string[];
+}
+
+export interface FollowUpView {
+  ci: boolean;
+  reviews: boolean;
+  reviewers: string[] | null;
+  rounds: { used: number; authorized: number };
+  launches: { reserved: number; authorized: number };
+  expiresAt: string;
+  stopped: { reason: string; at: string } | null;
+  jobs: { jobId: string; round: number; trigger: "ci" | "review"; head: string; at: string }[];
+}
+
+/** dispatch 0.7.0+: what may follow a delivery in one repository (`repositories.KEY.followUp`). */
+export interface FollowUpSetting {
+  ci?: "off" | "observe" | "correct";
+  reviews?: "manual" | "authorized";
+  requiredChecks?: string[];
+  watchHours?: number;
+  rounds?: number;
+  hours?: number;
 }
 
 export interface StatusResult {
@@ -206,8 +245,15 @@ export interface RepositoryEntry {
     mode?: string;
     commands?: string[];
     secrets?: { acknowledge?: string; source?: string; pass?: SecretPass[] };
+    /** dispatch 0.7.0+: the client's research tools under an enforced policy. */
+    research?: { webSearch?: boolean; webFetch?: boolean };
+    unenforced?: Record<string, Record<string, string>>;
     [key: string]: unknown;
   };
+  /** dispatch 0.7.0+: the test-first mode new jobs here ask for (raise only). */
+  tdd?: "observe" | "enforce";
+  /** dispatch 0.7.0+: what may follow a delivery (each round still needs a follow-up budget). */
+  followUp?: FollowUpSetting;
   [key: string]: unknown;
 }
 
@@ -218,6 +264,7 @@ export interface DispatchConfig {
   repositories: Record<string, RepositoryEntry>;
   agents?: { default?: string; allowed?: string[]; [key: string]: unknown };
   isolation?: { deployment?: string };
+  limits?: Record<string, unknown>;
   events?: { webhooks?: Webhook[]; [key: string]: unknown };
   [key: string]: unknown;
 }

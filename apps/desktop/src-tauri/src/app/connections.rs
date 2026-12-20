@@ -7,7 +7,10 @@ impl App {
         match self.prompts.secret(repository_key, name)? {
             None => Err(AppError::new("cancelled", "nothing was stored")),
             Some(value) => {
+                let _guard = self.credentials.lock().map_err(|_| AppError::new("internal", "credential lock poisoned"))?;
                 self.store.set(&account, &value)?;
+                // Entered deliberately: its state is known again.
+                self.unreconciled().clear(std::slice::from_ref(&account))?;
                 Ok(json!({ "account": account, "stored": true }))
             }
         }
@@ -31,7 +34,9 @@ impl App {
         if !self.prompts.confirm("Remove secret", &format!("Remove {account} from the system credential store?\n\nFuture jobs no longer receive it. A job that is already running keeps the value it was started with."), "Remove") {
             return Err(AppError::new("cancelled", "nothing was removed"));
         }
+        let _guard = self.credentials.lock().map_err(|_| AppError::new("internal", "credential lock poisoned"))?;
         self.store.delete(account)?;
+        self.unreconciled().clear(&[account.to_owned()])?;
         Ok(json!({ "account": account, "stored": false }))
     }
 
@@ -201,6 +206,7 @@ impl App {
             None => Err(AppError::new("cancelled", "nothing was stored")),
             Some(value) if value.len() < 16 => Err(AppError::new("secret-too-short", "a webhook signing secret is at least 16 characters")),
             Some(value) => {
+                let _guard = self.credentials.lock().map_err(|_| AppError::new("internal", "credential lock poisoned"))?;
                 self.store.set(&account, &value)?;
                 Ok(json!({ "account": account, "stored": true }))
             }

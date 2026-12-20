@@ -168,3 +168,25 @@ within this decision; none changes it.
   brings the window forward, never by itself. A notification never acts.
 - **Feedback stays presentation.** Toasts and the activity history are derived from the engine's
   answers and the journal; marking an entry read changes nothing about a job.
+
+## Amendment (#198): repository permissions and development values
+
+Issue #198 ([report](../reports/desktop-permissions-001.md)) adds operations within this
+decision; none changes it.
+
+- **`.env` files are read natively, as data.** Two window commands: `env_discover` (names and
+  statuses of fixed file names in the routed checkout, never a value) and `env_import` (the
+  selected values of one discovered file into the credential store, after a system dialog that
+  names them). The file is bound as discovered and refused if it changed; a file of another
+  repository's checkout is refused; a store failure restores the earlier values. Neither command
+  starts a process or reaches the network, and neither takes a path from the window.
+- **Permissions are a draft of the dispatch configuration.** They are saved like any
+  configuration change (point 7): validated by the engine, confirmed with what widens, written
+  atomically with a backup. Research tools, a weaker test-first mode and raised limits are named
+  as widenings.
+- **What a job runs under is the engine's to bind.** From dispatch 0.7.0 an authorization binds
+  each agent's effective policy digest, and the engine holds a job whose policy changed; the
+  window shows the reason, it does not decide it.
+- **The bundled engine decides what is offered.** A setting the bundled engine's version would
+  refuse is shown as unavailable, never offered; it becomes available when a release raises the
+  pins, as every engine change reaches the application (see Consequences).

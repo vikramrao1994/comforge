@@ -1,6 +1,7 @@
 /** A recording stand-in for the native side: synthetic data, no privileged API. */
 import type { Bridge, Json } from "../bridge.ts";
-import type { DispatchEvent, JobSummary, RuntimeState, StatusResult, UpdateState } from "../types.ts";
+import type { EnvDiscovery } from "../permissions.ts";
+import type { DispatchEvent, FollowUpSetting, JobSummary, RuntimeState, StatusResult, UpdateState } from "../types.ts";
 
 export const DIGEST = "a".repeat(64);
 
@@ -84,6 +85,12 @@ export interface Fake extends Bridge {
     attached?: string[];
     /** The knowledge index is older than the checkout. */
     staleIndex?: boolean;
+    /** The repository's discovered `.env` files (synthetic names, no values). */
+    envFiles?: EnvDiscovery["files"];
+    /** The bundled engine's dispatch and cli versions (feature gates). */
+    engine?: { dispatch: string; cli: string };
+    /** The repository's follow-up setting (dispatch 0.7.0+). */
+    followUp?: FollowUpSetting;
   };
   count(name: string): number;
 }
@@ -104,7 +111,14 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
       ? {
           schema: "comforge-dispatch-config/v1",
           enabled: true,
-          repositories: { widgets: { repository: "example/widgets", repositoryId: 4242, checkout: "/work/widgets" } },
+          repositories: {
+            widgets: {
+              repository: "example/widgets",
+              repositoryId: 4242,
+              checkout: "/work/widgets",
+              ...(state.followUp ? { followUp: state.followUp } : {}),
+            },
+          },
           agents: { default: "claude-code", allowed: ["claude-code"] },
         }
       : null,
@@ -213,7 +227,10 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
     bootstrap: () =>
       record("bootstrap", [], () => ({
         desktop: "0.1.1",
-        engine: { protocol: "comforge-desktop-engine/v1", versions: { desktop: "0.1.1", cli: "0.26.0", dispatch: "0.6.0", runtime: "bun 1.4.1" } },
+        engine: {
+          protocol: "comforge-desktop-engine/v1",
+          versions: { desktop: "0.1.1", cli: state.engine?.cli ?? "0.26.0", dispatch: state.engine?.dispatch ?? "0.6.0", runtime: "bun 1.4.1" },
+        },
         engineProblem: null,
         verification: "verified",
         signing: "adhoc",
@@ -258,7 +275,21 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
               ...(state.records?.[String(params.jobId)] ?? {}),
             },
           } as never;
-        if (method === "policy") return { policies: [{ agent: "claude-code", commands: ["bun run test"], digest: "d1" }] } as never;
+        if (method === "policy")
+          return {
+            policies: [
+              {
+                agent: "claude-code",
+                mode: "enforce",
+                commands: { allowed: ["bun run test"], enforcement: "enforced" },
+                mcp: { servers: [], enforcement: "enforced" },
+                secrets: { names: [], verify: [] },
+                refusals: [],
+                launchable: true,
+                digest: "d1",
+              },
+            ],
+          } as never;
         if (method === "doctor")
           return {
             ok: true,
@@ -365,6 +396,15 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
                     sha256: "9b2f6c1e0d4a8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d",
                     provider: "github-issue-artifact",
                   })),
+                  ...(state.ownerGrants && (state.engine?.cli ?? "0.26.0") >= "0.27.0"
+                    ? {
+                        batch: "b".repeat(64),
+                        grantTemplate: {
+                          schema: "comforge-command-grant/v1",
+                          scope: { version: 1, commands: [{ command: "publish-artifacts", batch: "b".repeat(64) }] },
+                        },
+                      }
+                    : {}),
                 },
                 plan: { planId: "plan-art", digest: "pa1" },
                 files: [],
@@ -436,6 +476,23 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
     secretSet: (key, name) => record("secretSet", [key, name], () => ({ account: `CFDS_${key.toUpperCase()}__${name}` })),
     secretStatus: (accounts) => record("secretStatus", [accounts], () => Object.fromEntries(accounts.map((a) => [a, true]))),
     secretDelete: (account) => record("secretDelete", [account], () => ({})),
+    envDiscover: (key) =>
+      record("envDiscover", [key], () => ({
+        repository: key,
+        precedence: [".env", ".env.development", ".env.local", ".env.development.local", ".env.test", ".env.test.local"],
+        files: state.envFiles ?? [],
+        problems: [],
+      })),
+    envImport: (key, selections) =>
+      record("envImport", [key, selections], () => {
+        const fileOf = (handle: string) => state.envFiles?.find((f) => f.handle === handle)?.file ?? ".env";
+        return {
+          files: selections.map((s) => fileOf(s.handle)),
+          stored: selections.flatMap((s) =>
+            s.names.map((name) => ({ name, file: fileOf(s.handle), account: `CFDS_${key.toUpperCase()}__${name}`, replaced: false })),
+          ),
+        };
+      }),
     openLink: (kind, repository, number) => record("openLink", [kind, repository, number], () => ({})),
     notifyAttention: (jobId, category) => record("notifyAttention", [jobId, category], () => ({ notified: false })),
     prefsSave: (prefs) => record("prefsSave", [prefs], () => prefs),

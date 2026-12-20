@@ -94,6 +94,14 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   "isolation-unsupported": "security-sensitive",
   "ci-passing": "permanent",
   "ci-failing": "permanent",
+  "ci-infrastructure": "permanent",
+  "ci-unknown": "permanent",
+  "follow-up-queued": "permanent",
+  "follow-up-skipped": "permanent",
+  "follow-up-stopped": "permanent",
+  "follow-up-resumed": "permanent",
+  "follow-up-expired": "permanent",
+  "follow-up-exhausted": "permanent",
   "authorization-invalid": "permanent",
   "command-invalid": "permanent",
   "input-missing": "permanent",
@@ -120,6 +128,9 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   "secrets-missing": "permanent",
   "secrets-refused": "security-sensitive",
   "secrets-unapproved": "permanent",
+  // 0.7.0 (issue #198): a person approves the changed policy with a new grant.
+  "policy-changed": "permanent",
+  "policy-unbound": "permanent",
 };
 
 /**

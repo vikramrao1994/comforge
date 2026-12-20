@@ -612,3 +612,142 @@ describe("tdd-exception: an owner's approval of one exact TDD request", () => {
     );
   });
 });
+
+describe("publish-artifacts: an owner's approval of one exact batch of files", () => {
+  const BATCH = "d".repeat(64);
+  const onIssue = signed(
+    commandGrant({
+      command: "publish-artifacts",
+      target: { kind: "issue", number: 7 },
+      batch: BATCH,
+    }),
+  );
+  const onPr = signed(
+    commandGrant({
+      command: "publish-artifacts",
+      target: { kind: "pull-request", number: 3 },
+      batch: BATCH,
+    }),
+  );
+  const ctx = (over: Partial<CommandContext> = {}): CommandContext =>
+    publishContext({
+      command: "publish-artifacts",
+      artifacts: { target: { kind: "issue", number: 7 }, batch: BATCH },
+      ...over,
+    });
+  const prCtx = (over: Partial<CommandContext> = {}): CommandContext =>
+    ctx({
+      artifacts: { target: { kind: "pull-request", number: 3 }, batch: BATCH },
+      pullRequest: { number: 3, headSha: HEAD, open: true, merged: false },
+      ...over,
+    });
+
+  test("authorizes the named batch on the specification issue, or on an open PR of the ticket's branch", () => {
+    expect(protocol.authorizeCommand(onIssue, TRUSTED, ctx(), NOW).scope).toEqual({
+      command: "publish-artifacts",
+      target: { kind: "issue", number: 7 },
+      batch: BATCH,
+    });
+    expect(protocol.authorizeCommand(onPr, TRUSTED, prCtx(), NOW).scope?.command).toBe(
+      "publish-artifacts",
+    );
+  });
+
+  test("refuses changed bytes or metadata, another destination, an edited specification, a closed PR, another branch", () => {
+    refused(
+      () =>
+        protocol.authorizeCommand(
+          onIssue,
+          TRUSTED,
+          ctx({ artifacts: { target: { kind: "issue", number: 7 }, batch: "0".repeat(64) } }),
+          NOW,
+        ),
+      /not the batch the grant names/,
+    );
+    refused(
+      () =>
+        protocol.authorizeCommand(
+          onIssue,
+          TRUSTED,
+          ctx({ artifacts: { target: { kind: "pull-request", number: 7 }, batch: BATCH } }),
+          NOW,
+        ),
+      /destination is not the one the grant names/,
+    );
+    refused(
+      () => protocol.authorizeCommand(onIssue, TRUSTED, ctx({ artifacts: undefined }), NOW),
+      /No artifact batch/,
+    );
+    refused(
+      () =>
+        protocol.authorizeCommand(
+          onIssue,
+          TRUSTED,
+          ctx({ specification: { ...verifiedSpec, digestMatches: false } }),
+          NOW,
+        ),
+      /no longer an unmodified published specification/,
+    );
+    refused(
+      () =>
+        protocol.authorizeCommand(
+          onPr,
+          TRUSTED,
+          prCtx({ pullRequest: { number: 3, headSha: HEAD, open: false, merged: true } }),
+          NOW,
+        ),
+      /not open/,
+    );
+    refused(
+      () => protocol.authorizeCommand(onPr, TRUSTED, prCtx({ branch: "work/other-2" }), NOW),
+      /not on the ticket's branch/,
+    );
+    refused(
+      () =>
+        protocol.authorizeCommand(
+          onPr,
+          TRUSTED,
+          prCtx({ pullRequest: { number: 4, headSha: HEAD, open: true, merged: false } }),
+          NOW,
+        ),
+      /another pull request/,
+    );
+  });
+
+  test("an issue grant names the specification issue itself, never another issue", () => {
+    const other = signed(
+      commandGrant({
+        command: "publish-artifacts",
+        target: { kind: "issue", number: 8 },
+        batch: BATCH,
+      }),
+    );
+    refused(
+      () =>
+        protocol.authorizeCommand(
+          other,
+          TRUSTED,
+          ctx({ artifacts: { target: { kind: "issue", number: 8 }, batch: BATCH } }),
+          NOW,
+        ),
+      /names the specification issue itself/,
+    );
+  });
+
+  test("other grants never authorize it, and it authorizes nothing else", () => {
+    refused(
+      () => protocol.authorizeCommand(signed(publication()), TRUSTED, ctx(), NOW),
+      /needs a command grant that scopes it/,
+    );
+    refused(
+      () => protocol.authorizeCommand(onIssue, TRUSTED, ctx({ command: "publish-review" }), NOW),
+      /scoped to publish-artifacts/,
+    );
+  });
+
+  test("the published 0.1 verifier refuses the new scope instead of ignoring it", () => {
+    expect(() => publishedGrantProtocol(CONFIG).verifyEnvelope(onIssue, TRUSTED, NOW)).toThrow(
+      /grant schema/,
+    );
+  });
+});

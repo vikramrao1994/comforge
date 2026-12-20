@@ -331,4 +331,35 @@ describe("publishing a specification in the window", () => {
     expect(bridge.calls.find((c) => c.name === "repositoryApply")?.args).toEqual(["plan-spec", "ps1", { payload: "signed" }]);
     w.unmount();
   });
+
+  test("an owner-grant attachment shows its exact grant template and waits for the signed grant, which goes only with it", async () => {
+    const bridge = fakeBridge({ ownerGrants: true, engine: { dispatch: "0.7.0", cli: "0.27.0" } });
+    const w = await openSpec(bridge);
+    await click(w, "Review publication");
+    await w.find("#spec-envelope").setValue('{"payload":"signed"}');
+    await click(w, "Publish");
+    await click(w, "Add files");
+    await click(w, "Review attachments");
+    expect(w.text()).toContain("Your signed grant for these files");
+    expect(w.text()).toContain("publish-artifacts");
+    const attach = () => w.findAll("button").find((b) => b.text().includes("Attach…"));
+    expect(attach()?.attributes("disabled")).toBeDefined();
+    await w.find("#attach-envelope").setValue('{"payload":"batch"}');
+    await click(w, "Attach…");
+    const applied = bridge.calls.filter((c) => c.name === "repositoryApply");
+    expect(applied.at(-1)?.args).toEqual(["plan-art", "pa1", { payload: "batch" }]);
+    w.unmount();
+  });
+
+  test("with an engine that has no attachment grants, nothing asks for one", async () => {
+    const bridge = fakeBridge({ ownerGrants: true });
+    const w = await openSpec(bridge);
+    await click(w, "Review publication");
+    await w.find("#spec-envelope").setValue('{"payload":"signed"}');
+    await click(w, "Publish");
+    await click(w, "Add files");
+    await click(w, "Review attachments");
+    expect(w.find("#attach-envelope").exists()).toBe(false);
+    w.unmount();
+  });
 });

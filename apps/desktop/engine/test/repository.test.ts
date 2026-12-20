@@ -184,6 +184,15 @@ describe("specifications, artifacts, knowledge and reviews", () => {
     expect(ROUTES.artifactsList.argv({ checkout: "/r", issue: 7 } as never).args).toEqual(["artifacts", "list", "--issue", "7"]);
   });
 
+  test("an owner's grant for one attachment batch is passed as a file, only to the write", () => {
+    const p = { checkout: "/r", issue: 7, files: ["/picked/a.png"], purpose: "input" };
+    const envelope = { grant: { scope: "x" }, keyId: "0123456789abcdef", signature: "s" };
+    const write = ROUTES.artifactsAttach.argv(ROUTES.artifactsAttach.params.parse({ ...p, envelope }) as never);
+    expect(write.grant).toEqual(envelope);
+    expect(write.args).not.toContain("--grant");
+    expect(ROUTES.artifactsPlan.params.safeParse({ ...p, envelope }).success).toBe(false);
+  });
+
   test("knowledge reads are bounded and read-only: an outline, or one named section", () => {
     expect(ROUTES.knowledgeGet.argv({ checkout: "/r", path: "docs/a.md" } as never).args).toEqual(["knowledge", "get", "--path", "docs/a.md", "--outline"]);
     expect(ROUTES.knowledgeGet.argv({ checkout: "/r", path: "docs/a.md", section: "Decision" } as never).args).toEqual([
@@ -218,5 +227,34 @@ describe("specifications, artifacts, knowledge and reviews", () => {
     const r = await call("t", "artifactsPlan", { checkout, issue: 7, files: [file], purpose: "input" }, { env });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.detail.reason).not.toBe("artifacts-not-installed");
+  });
+});
+
+describe("issue #198 (second revision): a follow-up budget and its stop", () => {
+  const job = `job-${"a".repeat(32)}`;
+  test("authorizeLocal passes a budget as the CLI's flags, and only a valid one", () => {
+    const parse = (p: unknown) => ROUTES.authorizeLocal.params.safeParse(p);
+    const ok = parse({ jobId: job, expectDigest: "d".repeat(64), followUp: { ci: true, reviews: true, rounds: 2, hours: 24, reviewers: ["alice"] } });
+    expect(ok.success).toBe(true);
+    const { args } = ROUTES.authorizeLocal.argv(ok.data as never);
+    expect(args.slice(args.indexOf("--follow-up"))).toEqual([
+      "--follow-up",
+      "ci,reviews",
+      "--follow-up-rounds",
+      "2",
+      "--follow-up-hours",
+      "24",
+      "--follow-up-reviewers",
+      "alice",
+    ]);
+    expect(parse({ jobId: job, expectDigest: "d".repeat(64), followUp: { ci: false, reviews: false, rounds: 1, hours: 1 } }).success).toBe(false);
+    expect(parse({ jobId: job, expectDigest: "d".repeat(64), followUp: { ci: true, reviews: false, rounds: 9, hours: 1 } }).success).toBe(false);
+    expect(parse({ jobId: job, expectDigest: "d".repeat(64), followUp: { ci: true, reviews: false, rounds: 1, hours: 1, merge: true } }).success).toBe(false);
+  });
+
+  test("followUp stops or resumes, nothing else", () => {
+    expect(ROUTES.followUp.kind).toBe("control");
+    expect(ROUTES.followUp.argv(ROUTES.followUp.params.parse({ jobId: job, action: "stop" }) as never).args).toEqual(["follow-up", job, "--stop"]);
+    expect(ROUTES.followUp.params.safeParse({ jobId: job, action: "merge" }).success).toBe(false);
   });
 });

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Issue #198: agentPolicy.research (web search, URL fetch) for clients that enforce it; repositories.<key>.tdd for new initiatives; an authorization binds each agent's policy digest, and a job whose policy changed is held (policy-changed).",
+  "breaking": null,
+  "covers": []
+}

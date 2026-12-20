@@ -203,12 +203,25 @@ async function reconcile() {
 // ── Attachments: their own plan, after the issue exists ────────────────────────────────────
 type AttachStage =
   | { name: "none" }
-  | { name: "review"; planId: string; digest: string; files: ArtifactPlanFile[] }
+  | { name: "review"; planId: string; digest: string; files: ArtifactPlanFile[]; grantTemplate: Json | null; grantUnavailable: string | null }
   | { name: "attaching" }
   | { name: "attached"; replayed: boolean }
   | { name: "unknown" }
   | { name: "failed"; why: string };
 const attachStage = ref<AttachStage>({ name: "none" });
+// The owner's signed grant for one attachment batch (owner-grant repositories): pasted JSON,
+// parsed here only to say whether it is JSON; the engine verifies the signature and the batch.
+const attachEnvelopeText = ref("");
+const attachEnvelope = computed<{ value: Json | null; error: string | null }>(() => {
+  const text = attachEnvelopeText.value.trim();
+  if (!text) return { value: null, error: null };
+  try {
+    const v = JSON.parse(text) as unknown;
+    return v && typeof v === "object" && !Array.isArray(v) ? { value: v as Json, error: null } : { value: null, error: "A grant is a JSON object." };
+  } catch {
+    return { value: null, error: "This is not JSON: paste the signed grant as the owner's tool printed it." };
+  }
+});
 
 async function addFiles() {
   if (working.value) return;
@@ -236,8 +249,20 @@ async function reviewAttachments() {
       files: files.value.map((f) => f.handle),
       purpose: draft.purpose,
       ...(draft.note.trim() ? { note: draft.note.trim() } : {}),
-    })) as { preview: { files: ArtifactPlanFile[] }; plan: { planId: string; digest: string } };
-    attachStage.value = { name: "review", planId: r.plan.planId, digest: r.plan.digest, files: r.preview.files ?? [] };
+    })) as {
+      preview: { files: ArtifactPlanFile[]; grantTemplate?: Json | null; grantUnavailable?: string };
+      plan: { planId: string; digest: string };
+    };
+    attachEnvelopeText.value = "";
+    attachStage.value = {
+      name: "review",
+      planId: r.plan.planId,
+      digest: r.plan.digest,
+      files: r.preview.files ?? [],
+      // cli 0.27.0+ in an owner-grant repository: this exact batch needs the owner's signed grant.
+      grantTemplate: r.preview.grantTemplate ?? null,
+      grantUnavailable: r.preview.grantUnavailable ?? null,
+    };
   } catch (error) {
     const e = fail(error, "The files cannot be attached as they are");
     attachStage.value = { name: "failed", why: refusalWords(e.code) ?? e.message };
@@ -253,7 +278,7 @@ async function attach() {
   const op = `artifacts:${issueNumber.value}:${a.digest}`;
   feedback.notify({ op, tone: "info", pending: true, title: `Attaching ${a.files.length} file(s)…`, detail: "Each file is stored, then the manifest is posted." });
   try {
-    const done = (await bridge.repositoryApply(a.planId, a.digest)) as { applied: { action?: string } };
+    const done = (await bridge.repositoryApply(a.planId, a.digest, attachEnvelope.value.value ?? undefined)) as { applied: { action?: string } };
     const replayed = done.applied.action === "replayed";
     attachStage.value = { name: "attached", replayed };
     feedback.notify({ op, tone: "ok", title: replayed ? "Already attached" : `Attached to #${issueNumber.value}`, detail: "Each file is bound to its SHA-256; readers verify it before use." });
@@ -496,10 +521,19 @@ const chars = computed(() => `${draft.body.length.toLocaleString()} / 60,000`);
           </tr>
         </tbody>
       </table>
+      <div v-if="attachStage.name === 'review' && attachStage.grantTemplate" class="group-block">
+        <h3>Your signed grant for these files</h3>
+        <p class="muted">This repository authorizes each attachment with the owner's grant for exactly these files on this issue, once. It is not a repository setting. Sign this template with <code>comforge grant sign</code> on your own machine, then paste the result.</p>
+        <pre class="code-surface grant-template"><code>{{ JSON.stringify(attachStage.grantTemplate, null, 2) }}</code></pre>
+        <label for="attach-envelope">Signed grant (JSON)</label>
+        <UTextarea id="attach-envelope" v-model="attachEnvelopeText" class="w-full" :rows="4" spellcheck="false" :aria-invalid="!!attachEnvelope.error" />
+        <small v-if="attachEnvelope.error" class="field-error">{{ attachEnvelope.error }}</small>
+      </div>
+      <StateBanner v-else-if="attachStage.name === 'review' && attachStage.grantUnavailable" tone="warn" headline="No grant can authorize this attachment" :why="attachStage.grantUnavailable" />
       <div class="bar">
         <UButton color="neutral" variant="outline" :disabled="working" @click="attachStage = { name: 'none' }">Back</UButton>
         <span class="spacer" />
-        <UButton :loading="attachStage.name === 'attaching'" :disabled="working" @click="attach">Attach…</UButton>
+        <UButton :loading="attachStage.name === 'attaching'" :disabled="working || (attachStage.name === 'review' && !!attachStage.grantTemplate && !attachEnvelope.value)" @click="attach">Attach…</UButton>
       </div>
     </template>
     <template v-else-if="attachStage.name === 'unknown'">

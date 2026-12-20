@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Issue #198: the dispatcher's lifecycle port passes the repository's configured test-first mode to start (--tdd), which can only raise the committed mode.",
+  "breaking": null,
+  "covers": []
+}

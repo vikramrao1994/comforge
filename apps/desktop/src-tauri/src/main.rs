@@ -6,6 +6,7 @@
 mod app;
 mod configfile;
 mod engine;
+mod envfiles;
 mod error;
 mod plans;
 mod profile;
@@ -385,6 +386,14 @@ fn secret_delete(app: Shared, account: String) -> Result<Value> {
     app.secret_delete(&account)
 }
 #[tauri::command(async)]
+fn env_discover(app: Shared, repository_key: String) -> Result<Value> {
+    app.env_discover(&repository_key)
+}
+#[tauri::command(async)]
+fn env_import(app: Shared, repository_key: String, selections: Vec<app::environment::Selection>) -> Result<Value> {
+    app.env_import(&repository_key, selections)
+}
+#[tauri::command(async)]
 fn open_link(app: Shared, kind: String, repository: String, number: u64) -> Result<Value> {
     app.open_link(&kind, &repository, number)
 }
@@ -516,6 +525,7 @@ fn main() {
                 signing: env!("COMFORGE_DESKTOP_SIGNING").to_owned(),
                 sign_in: Default::default(),
                 updates,
+                credentials: Default::default(),
             });
             tauri_app.manage(state.clone());
             // Automatic checks: once shortly after the start, then at a long interval, and only
@@ -599,6 +609,8 @@ fn main() {
             secret_set,
             secret_status,
             secret_delete,
+            env_discover,
+            env_import,
             open_link,
             notify_attention,
             notify_test,

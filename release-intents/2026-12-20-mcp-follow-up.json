@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "Issue #198: the dispatch control signs the job's policy digests (policy) and an optional bounded follow-up budget (followUp) into an authorization; a request without policy is refused by dispatch 0.7.0 (policy-unbound).",
+  "breaking": null,
+  "covers": [
+    "902e95332703dd69245f650d86a3c957fcd09aab",
+    "a62ab318ec71f158fcf1fd927738e08687c1c5bd"
+  ]
+}

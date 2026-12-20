@@ -20,11 +20,16 @@ struct Script {
     focused: AtomicBool,
     secret: Mutex<Option<String>>,
     prompts: AtomicUsize,
+    /// A file written while a confirmation is open: what changes while the person reads.
+    during_confirm: Mutex<Option<(PathBuf, String)>>,
 }
 struct Fake(Arc<Script>);
 impl Prompts for Fake {
     fn confirm(&self, title: &str, message: &str, _action: &str) -> bool {
         self.0.asked.lock().unwrap().push((title.into(), message.into()));
+        if let Some((path, text)) = self.0.during_confirm.lock().unwrap().take() {
+            std::fs::write(path, text).unwrap();
+        }
         self.0.answer.load(Ordering::SeqCst)
     }
     fn pick_folder(&self) -> Option<PathBuf> {
@@ -101,6 +106,7 @@ fn rig() -> Rig {
         signing: "unsigned".into(),
         sign_in: Default::default(),
         updates: crate::update::Updates::unavailable(env!("CARGO_PKG_VERSION"), "a test build does not update"),
+        credentials: Default::default(),
     };
     std::fs::create_dir_all(root.join("app")).unwrap();
     std::fs::set_permissions(root.join("app"), std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -168,6 +174,39 @@ fn an_authorization_is_bound_to_the_revision_the_person_was_shown() {
         .control_submit("authorizeSigned", json!({ "jobId": id, "envelope": { "authorization": {}, "keyId": "k", "signature": "AAAA" } }));
     assert!(forged.is_err());
     assert_eq!(jobs(&r.app).iter().find(|j| j["jobId"] == id).unwrap()["authorized"], false);
+}
+
+#[test]
+fn a_follow_up_budget_is_named_in_full_and_its_stop_is_confirmed() {
+    let r = rig();
+    let job = jobs(&r.app)[0].clone();
+    let id = job["jobId"].as_str().unwrap();
+    let digest =
+        r.app.engine_read("inspect", json!({ "jobId": id })).unwrap()["job"]["candidate"]["specDigest"].as_str().unwrap().to_owned();
+    // Declined: nothing is sent; the dialog named the budget exactly.
+    let budget = json!({ "ci": true, "reviews": true, "rounds": 2, "hours": 24, "reviewers": ["alice"] });
+    let e = r.app.control_submit("authorizeLocal", json!({ "jobId": id, "expectDigest": digest, "followUp": budget })).unwrap_err();
+    assert_eq!(e.code, "cancelled");
+    let (_, message) = r.script.asked.lock().unwrap().last().unwrap().clone();
+    assert!(message.contains("up to 2 follow-up round(s)") && message.contains("for 24 hour(s)"), "{message}");
+    assert!(message.contains("correcting failed CI checks and revisions from trusted reviews"), "{message}");
+    assert!(message.contains("Only reviews by: alice.") && message.contains("Nothing is merged."), "{message}");
+    // Stop and resume are confirmed with their effect; anything else is refused before asking.
+    assert_eq!(r.app.control_submit("followUp", json!({ "jobId": id, "action": "stop" })).unwrap_err().code, "cancelled");
+    assert_eq!(r.script.asked.lock().unwrap().last().unwrap().0, "Stop follow-up rounds");
+    let asked = r.script.asked.lock().unwrap().len();
+    assert_eq!(r.app.control_submit("followUp", json!({ "jobId": id, "action": "merge" })).unwrap_err().code, "params-invalid");
+    assert_eq!(r.script.asked.lock().unwrap().len(), asked);
+}
+
+#[test]
+fn allowing_follow_up_rounds_is_named_as_a_widening() {
+    let before = json!({ "repositories": { "w": { "followUp": { "ci": "observe", "reviews": "manual" } } } });
+    let after = json!({ "repositories": { "w": { "followUp": { "ci": "correct", "reviews": "authorized" } } } });
+    let found = widenings(&before, &after);
+    assert!(found.iter().any(|w| w.contains("correct failed CI")), "{found:?}");
+    assert!(found.iter().any(|w| w.contains("trusted reviews' revisions")), "{found:?}");
+    assert!(widenings(&after, &before).iter().all(|w| !w.contains("follow-up")));
 }
 
 #[test]
@@ -272,13 +311,13 @@ fn a_secret_value_never_leaves_the_store_except_into_the_runtime() {
         assert!(!value.to_string().contains("canary"));
     }
     assert_eq!(
-        secrets::runtime_env(&config, r.app.store.as_ref()).unwrap(),
+        secrets::runtime_env(&config, r.app.store.as_ref(), &[]).unwrap(),
         vec![("CFDS_WIDGETS__API_KEY".to_owned(), "s3cret-canary-value".to_owned())]
     );
     assert_eq!(r.app.secret_delete("CFDS_WIDGETS__API_KEY").unwrap_err().code, "cancelled");
     r.script.answer.store(true, Ordering::SeqCst);
     r.app.secret_delete("CFDS_WIDGETS__API_KEY").unwrap();
-    assert!(secrets::runtime_env(&config, r.app.store.as_ref()).unwrap().is_empty());
+    assert!(secrets::runtime_env(&config, r.app.store.as_ref(), &[]).unwrap().is_empty());
 }
 
 #[test]
@@ -611,7 +650,7 @@ fn an_event_targets_secret_is_stored_natively_and_reaches_only_the_runtime_under
     assert_eq!(account, "CFDS_WEBHOOK_HOST__SIGNING_SECRET");
     assert!(stored.get("value").is_none());
     let config = json!({ "events": { "webhooks": [{ "id": "host", "url": "https://host.example/events", "secretEnv": account, "repositories": ["example/widgets"] }] } });
-    let env = secrets::runtime_env(&config, r.app.store.as_ref()).unwrap();
+    let env = secrets::runtime_env(&config, r.app.store.as_ref(), &[]).unwrap();
     assert_eq!(env, vec![(account.clone(), "whsec_0123456789abcdef".to_owned())]);
     // A variable the person named themselves is theirs: never read from the store.
     let theirs = json!({ "events": { "webhooks": [{ "id": "host", "secretEnv": "MY_OWN_SECRET" }] } });
@@ -788,10 +827,310 @@ fn files_are_picked_natively_and_a_plan_names_handles_never_paths() {
         let e = r.app.repository_preview(&handle, "artifacts", json!({ "issue": 7, "purpose": "input", "files": files })).unwrap_err();
         assert!(["file-unknown", "params-invalid"].contains(&e.code.as_str()), "{}", e.code);
     }
-    // A grant is given when publishing, and only for a specification.
+    // A grant is given when publishing (a specification or an attachment), never with a preview.
     let e =
         r.app.repository_preview(&handle, "spec", json!({ "ticket": "DEMO-1", "title": "T", "body": "B", "envelope": {} })).unwrap_err();
     assert_eq!(e.code, "params-invalid");
     assert_eq!(r.app.repository_preview(&handle, "shell", json!({})).unwrap_err().code, "method-not-allowed");
     assert!(r.script.asked.lock().unwrap().is_empty(), "nothing was confirmed: nothing was about to be written");
+}
+
+#[test]
+fn env_discovery_names_variables_and_import_stores_only_the_selected_values() {
+    let r = rig();
+    let checkout = r.root.join("widgets");
+    std::fs::write(
+        checkout.join(".env"),
+        "OPENROUTER_API_KEY=sentinel-openrouter-0001\nGITHUB_TOKEN=ghp_sentinel_value_0002\nEMPTY_ONE=\n",
+    )
+    .unwrap();
+    std::fs::write(checkout.join(".env.example"), "OPENROUTER_API_KEY=\n").unwrap();
+    let found = r.app.env_discover("widgets").unwrap();
+    let shown = found.to_string();
+    assert!(!shown.contains("sentinel"), "discovery shows names, never values: {shown}");
+    let files = found["files"].as_array().unwrap();
+    assert_eq!(files.iter().map(|f| f["file"].as_str().unwrap()).collect::<Vec<_>>(), [".env", ".env.example"]);
+    assert_eq!(files[1]["template"], true);
+    let entries = &files[0]["entries"];
+    let status = |n: &str| entries.as_array().unwrap().iter().find(|e| e["name"] == n).unwrap()["status"].clone();
+    assert_eq!(
+        (status("OPENROUTER_API_KEY"), status("GITHUB_TOKEN"), status("EMPTY_ONE")),
+        (json!("ok"), json!("reserved"), json!("empty"))
+    );
+    let handle = files[0]["handle"].as_str().unwrap().to_owned();
+
+    // Declined: nothing stored. A reserved name is refused before anything is asked.
+    assert_eq!(r.app.env_import("widgets", vec![sel(&handle, &["OPENROUTER_API_KEY".into()])]).unwrap_err().code, "cancelled");
+    assert_eq!(r.app.env_import("widgets", vec![sel(&handle, &["GITHUB_TOKEN".into()])]).unwrap_err().code, "env-name-ineligible");
+    assert_eq!(r.app.secret_status(vec!["CFDS_WIDGETS__OPENROUTER_API_KEY".into()]).unwrap()["CFDS_WIDGETS__OPENROUTER_API_KEY"], false);
+
+    r.script.answer.store(true, Ordering::SeqCst);
+    let imported = r.app.env_import("widgets", vec![sel(&handle, &["OPENROUTER_API_KEY".into()])]).unwrap();
+    assert!(!imported.to_string().contains("sentinel"));
+    assert_eq!(imported["stored"][0]["account"], "CFDS_WIDGETS__OPENROUTER_API_KEY");
+    assert_eq!(r.app.store.get("CFDS_WIDGETS__OPENROUTER_API_KEY").unwrap().as_deref(), Some("sentinel-openrouter-0001"));
+    let (_, message) = r.script.asked.lock().unwrap().last().cloned().unwrap();
+    assert!(message.contains("OPENROUTER_API_KEY") && !message.contains("sentinel"));
+
+    // A second import of the same name is a rotation, named in the confirmation.
+    r.app.env_import("widgets", vec![sel(&handle, &["OPENROUTER_API_KEY".into()])]).unwrap();
+    assert!(r.script.asked.lock().unwrap().last().unwrap().1.contains("Replaces the stored value of: OPENROUTER_API_KEY"));
+
+    // The file changed since it was discovered: discover it again.
+    std::fs::write(checkout.join(".env"), "OPENROUTER_API_KEY=sentinel-openrouter-0003\n").unwrap();
+    assert_eq!(r.app.env_import("widgets", vec![sel(&handle, &["OPENROUTER_API_KEY".into()])]).unwrap_err().code, "env-changed");
+    // Another repository key cannot take this repository's file.
+    let file = PathBuf::from(r.app.engine_read("configRead", json!({})).unwrap()["file"].as_str().unwrap());
+    let mut config: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    let other = r.root.join("other");
+    std::fs::create_dir_all(&other).unwrap();
+    assert!(Command::new("git").args(["init", "-q"]).arg(&other).status().unwrap().success());
+    config["repositories"]["other"] = json!({ "repository": "example/other", "repositoryId": 99, "checkout": other.to_string_lossy() });
+    std::fs::write(&file, serde_json::to_string_pretty(&config).unwrap()).unwrap();
+    let fresh = r.app.env_discover("widgets").unwrap();
+    let again = fresh["files"][0]["handle"].as_str().unwrap().to_owned();
+    assert_eq!(r.app.env_import("other", vec![sel(&again, &["OPENROUTER_API_KEY".into()])]).unwrap_err().code, "env-repository-mismatch");
+    assert!(r.app.store.get("CFDS_OTHER__OPENROUTER_API_KEY").unwrap().is_none());
+}
+
+#[test]
+fn a_linked_env_file_is_not_followed() {
+    let r = rig();
+    let checkout = r.root.join("widgets");
+    std::fs::write(r.root.join("elsewhere.env"), "API_KEY=sentinel-linked-0004\n").unwrap();
+    std::os::unix::fs::symlink(r.root.join("elsewhere.env"), checkout.join(".env.local")).unwrap();
+    let found = r.app.env_discover("widgets").unwrap();
+    assert!(found["files"].as_array().unwrap().is_empty());
+    assert_eq!(found["problems"][0]["file"], ".env.local");
+    assert!(!found.to_string().contains("sentinel"));
+}
+
+/// A credential store that refuses one account, to prove an import is all or nothing.
+struct Refusing(MemoryStore, &'static str);
+impl SecretStore for Refusing {
+    fn set(&self, account: &str, value: &str) -> Result<()> {
+        if account == self.1 {
+            return Err(AppError::new("secret-store-unavailable", "refused for the test"));
+        }
+        self.0.set(account, value)
+    }
+    fn get(&self, account: &str) -> Result<Option<String>> {
+        self.0.get(account)
+    }
+    fn delete(&self, account: &str) -> Result<()> {
+        self.0.delete(account)
+    }
+}
+
+#[test]
+fn an_import_the_store_refuses_part_way_restores_what_was_there() {
+    let mut r = rig();
+    let store = MemoryStore::default();
+    store.set("CFDS_WIDGETS__FIRST_API_KEY", "earlier-value-0005").unwrap();
+    r.app.store = Box::new(Refusing(store, "CFDS_WIDGETS__SECOND_API_KEY"));
+    std::fs::write(
+        r.root.join("widgets/.env"),
+        "FIRST_API_KEY=sentinel-first-0006\nSECOND_API_KEY=sentinel-second-0007\nTHIRD_API_KEY=sentinel-third-0008\n",
+    )
+    .unwrap();
+    let found = r.app.env_discover("widgets").unwrap();
+    let handle = found["files"][0]["handle"].as_str().unwrap().to_owned();
+    r.script.answer.store(true, Ordering::SeqCst);
+    let names = ["THIRD_API_KEY".into(), "FIRST_API_KEY".into(), "SECOND_API_KEY".into()];
+    let e = r.app.env_import("widgets", vec![sel(&handle, &names)]).unwrap_err();
+    assert_eq!(e.code, "secret-store-unavailable");
+    assert!(e.message.contains("nothing was changed"));
+    assert_eq!(r.app.store.get("CFDS_WIDGETS__FIRST_API_KEY").unwrap().as_deref(), Some("earlier-value-0005"));
+    assert!(r.app.store.get("CFDS_WIDGETS__THIRD_API_KEY").unwrap().is_none());
+}
+
+fn sel(handle: &str, names: &[String]) -> crate::app::environment::Selection {
+    crate::app::environment::Selection { handle: handle.to_owned(), names: names.to_vec() }
+}
+
+/// A credential store with faults chosen per account: a read that fails, a write that fails, a
+/// removal that fails, a write that reports success but stores something else.
+#[derive(Default)]
+struct Faulty {
+    inner: MemoryStore,
+    get_fails: Mutex<Vec<String>>,
+    set_fails: Mutex<Vec<String>>,
+    delete_fails: Mutex<Vec<String>>,
+    lies: Mutex<Vec<String>>,
+}
+impl SecretStore for Faulty {
+    fn set(&self, account: &str, value: &str) -> Result<()> {
+        if self.set_fails.lock().unwrap().iter().any(|a| a == account) {
+            return Err(AppError::new("secret-store-unavailable", "refused for the test"));
+        }
+        if self.lies.lock().unwrap().iter().any(|a| a == account) {
+            return self.inner.set(account, "something-else-entirely");
+        }
+        self.inner.set(account, value)
+    }
+    fn get(&self, account: &str) -> Result<Option<String>> {
+        if self.get_fails.lock().unwrap().iter().any(|a| a == account) {
+            return Err(AppError::new("secret-store-unavailable", "unreadable for the test"));
+        }
+        self.inner.get(account)
+    }
+    fn delete(&self, account: &str) -> Result<()> {
+        if self.delete_fails.lock().unwrap().iter().any(|a| a == account) {
+            return Err(AppError::new("secret-store-unavailable", "refused for the test"));
+        }
+        self.inner.delete(account)
+    }
+}
+
+/// The rig's store, shared with the test so it can change the faults between calls.
+struct SharedFaulty(Arc<Faulty>);
+impl SecretStore for SharedFaulty {
+    fn set(&self, account: &str, value: &str) -> Result<()> {
+        self.0.set(account, value)
+    }
+    fn get(&self, account: &str) -> Result<Option<String>> {
+        self.0.get(account)
+    }
+    fn delete(&self, account: &str) -> Result<()> {
+        self.0.delete(account)
+    }
+}
+
+fn faulty_rig(env: &str) -> (Rig, String, Arc<Faulty>) {
+    let mut r = rig();
+    let store = Arc::new(Faulty::default());
+    r.app.store = Box::new(SharedFaulty(store.clone()));
+    std::fs::write(r.root.join("widgets/.env"), env).unwrap();
+    let found = r.app.env_discover("widgets").unwrap();
+    let handle = found["files"][0]["handle"].as_str().unwrap().to_owned();
+    r.script.answer.store(true, Ordering::SeqCst);
+    (r, handle, store)
+}
+
+#[test]
+fn a_store_that_cannot_be_read_stops_the_import_before_anything_is_asked_or_written() {
+    let (r, handle, store) = faulty_rig("A_API_KEY=sentinel-a-00000001\nB_API_KEY=sentinel-b-00000002\n");
+    store.get_fails.lock().unwrap().push("CFDS_WIDGETS__B_API_KEY".into());
+    let e = r.app.env_import("widgets", vec![sel(&handle, &["A_API_KEY".into(), "B_API_KEY".into()])]).unwrap_err();
+    assert_eq!(e.code, "secret-store-unavailable");
+    assert!(e.message.contains("nothing was imported"));
+    assert!(r.script.asked.lock().unwrap().is_empty());
+    assert!(store.inner.get("CFDS_WIDGETS__A_API_KEY").unwrap().is_none());
+}
+
+#[test]
+fn an_undo_that_cannot_be_confirmed_names_the_values_and_withholds_them_until_set_again() {
+    let (r, handle, store) = faulty_rig("A_API_KEY=sentinel-a-00000001\nB_API_KEY=sentinel-b-00000002\nC_API_KEY=sentinel-c-00000003\n");
+    store.inner.set("CFDS_WIDGETS__C_API_KEY", "earlier-c-0000004").unwrap();
+    // A is new (undo is a removal, which fails); C had a value (put back); B's write fails.
+    store.delete_fails.lock().unwrap().push("CFDS_WIDGETS__A_API_KEY".into());
+    store.set_fails.lock().unwrap().push("CFDS_WIDGETS__B_API_KEY".into());
+    let names = ["C_API_KEY".into(), "A_API_KEY".into(), "B_API_KEY".into()];
+    let e = r.app.env_import("widgets", vec![sel(&handle, &names)]).unwrap_err();
+    assert_eq!(e.code, "env-import-partial");
+    assert_eq!(e.detail["unknown"], json!(["A_API_KEY"]));
+    assert_eq!(e.detail["restored"], json!(["C_API_KEY", "B_API_KEY"]));
+    assert_eq!(e.detail["withheld"], true);
+    assert!(!e.message.contains("sentinel") && !e.detail.to_string().contains("sentinel"));
+    assert_eq!(store.inner.get("CFDS_WIDGETS__C_API_KEY").unwrap().as_deref(), Some("earlier-c-0000004"));
+    // Withheld from jobs, shown as such, across a restart (the record is a file).
+    assert_eq!(r.app.unreconciled().list().unwrap(), vec!["CFDS_WIDGETS__A_API_KEY"]);
+    assert_eq!(r.app.env_discover("widgets").unwrap()["unreconciled"], json!(["A_API_KEY"]));
+    // A deliberate retry, once the store works, imports it and ends the unknown state.
+    store.delete_fails.lock().unwrap().clear();
+    store.set_fails.lock().unwrap().clear();
+    let handle = r.app.env_discover("widgets").unwrap()["files"][0]["handle"].as_str().unwrap().to_owned();
+    r.app.env_import("widgets", vec![sel(&handle, &["A_API_KEY".into()])]).unwrap();
+    assert!(r.app.unreconciled().list().unwrap().is_empty());
+}
+
+#[test]
+fn a_write_that_does_not_read_back_is_undone() {
+    let (r, handle, store) = faulty_rig("A_API_KEY=sentinel-a-00000001\nB_API_KEY=sentinel-b-00000002\n");
+    store.lies.lock().unwrap().push("CFDS_WIDGETS__B_API_KEY".into());
+    let e = r.app.env_import("widgets", vec![sel(&handle, &["A_API_KEY".into(), "B_API_KEY".into()])]).unwrap_err();
+    assert_eq!(e.code, "secret-store-mismatch");
+    assert!(store.inner.get("CFDS_WIDGETS__A_API_KEY").unwrap().is_none());
+    assert!(store.inner.get("CFDS_WIDGETS__B_API_KEY").unwrap().is_none());
+}
+
+#[test]
+fn several_files_are_one_import_one_confirmation_and_all_or_nothing() {
+    let r = rig();
+    let checkout = r.root.join("widgets");
+    std::fs::write(checkout.join(".env"), "A_API_KEY=sentinel-a-00000001\n").unwrap();
+    std::fs::write(checkout.join(".env.local"), "B_API_KEY=sentinel-b-00000002\n").unwrap();
+    std::fs::write(checkout.join(".env.example"), "C_API_KEY=sentinel-c-00000003\n").unwrap();
+    let found = r.app.env_discover("widgets").unwrap();
+    let handle =
+        |f: &str| found["files"].as_array().unwrap().iter().find(|x| x["file"] == f).unwrap()["handle"].as_str().unwrap().to_owned();
+    let both = || vec![sel(&handle(".env"), &["A_API_KEY".into()]), sel(&handle(".env.local"), &["B_API_KEY".into()])];
+
+    // Cancelled: nothing from either file.
+    assert_eq!(r.app.env_import("widgets", both()).unwrap_err().code, "cancelled");
+    assert!(r.app.store.get("CFDS_WIDGETS__A_API_KEY").unwrap().is_none());
+    let (_, message) = r.script.asked.lock().unwrap().last().cloned().unwrap();
+    assert!(message.contains("From .env: A_API_KEY") && message.contains("From .env.local: B_API_KEY"));
+
+    // A file changed while the confirmation was open: refused, nothing stored.
+    r.script.answer.store(true, Ordering::SeqCst);
+    *r.script.during_confirm.lock().unwrap() = Some((checkout.join(".env.local"), "B_API_KEY=sentinel-b-99999999\n".into()));
+    assert_eq!(r.app.env_import("widgets", both()).unwrap_err().code, "env-changed");
+    assert!(r.app.store.get("CFDS_WIDGETS__A_API_KEY").unwrap().is_none());
+
+    // Discovered again: both values, in one import.
+    let found = r.app.env_discover("widgets").unwrap();
+    let handle =
+        |f: &str| found["files"].as_array().unwrap().iter().find(|x| x["file"] == f).unwrap()["handle"].as_str().unwrap().to_owned();
+    let done = r
+        .app
+        .env_import("widgets", vec![sel(&handle(".env"), &["A_API_KEY".into()]), sel(&handle(".env.local"), &["B_API_KEY".into()])])
+        .unwrap();
+    assert_eq!(done["files"], json!([".env", ".env.local"]));
+    assert_eq!(r.app.store.get("CFDS_WIDGETS__B_API_KEY").unwrap().as_deref(), Some("sentinel-b-99999999"));
+
+    // A template is refused here, whatever the window sends, before anything is asked.
+    let asked = r.script.asked.lock().unwrap().len();
+    assert_eq!(r.app.env_import("widgets", vec![sel(&handle(".env.example"), &["C_API_KEY".into()])]).unwrap_err().code, "env-template");
+    assert_eq!(r.script.asked.lock().unwrap().len(), asked);
+    assert!(r.app.store.get("CFDS_WIDGETS__C_API_KEY").unwrap().is_none());
+    // A handle discovery never gave, the same name from two files, and too many names.
+    assert_eq!(r.app.env_import("widgets", vec![sel("env-999", &["A_API_KEY".into()])]).unwrap_err().code, "env-unknown");
+    let twice = vec![sel(&handle(".env"), &["A_API_KEY".into()]), sel(&handle(".env.local"), &["A_API_KEY".into()])];
+    assert_eq!(r.app.env_import("widgets", twice).unwrap_err().code, "env-selection-invalid");
+    let many: Vec<String> = (0..65).map(|i| format!("K{i}_API_KEY")).collect();
+    assert_eq!(r.app.env_import("widgets", vec![sel(&handle(".env"), &many)]).unwrap_err().code, "env-selection-too-large");
+}
+
+#[test]
+fn credential_writes_never_interleave_and_a_new_entry_ends_an_unknown_state() {
+    let r = rig();
+    r.app.unreconciled().mark(&["CFDS_WIDGETS__A_API_KEY".into()]).unwrap();
+    *r.script.secret.lock().unwrap() = Some("entered-value-0001".into());
+    let started = std::time::Instant::now();
+    let (held, released) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| {
+        let app = &r.app;
+        scope.spawn(move || {
+            let _guard = app.credentials.lock().unwrap();
+            held.send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+        });
+        released.recv().unwrap();
+        r.app.secret_set("widgets", "A_API_KEY").unwrap();
+    });
+    assert!(started.elapsed() >= Duration::from_millis(250), "the entry waited for the import holding the lock");
+    assert!(r.app.unreconciled().list().unwrap().is_empty());
+}
+
+#[test]
+fn research_tools_a_weaker_test_first_mode_and_raised_limits_are_named() {
+    let before = json!({ "limits": { "maxAttempts": 2, "attemptTimeoutSeconds": 3600 }, "repositories": { "w": { "tdd": "enforce", "agentPolicy": { "mode": "enforce", "research": { "webSearch": false } } } } });
+    let after = json!({ "limits": { "maxAttempts": 3, "attemptTimeoutSeconds": 1800 }, "repositories": { "w": { "tdd": "observe", "agentPolicy": { "mode": "enforce", "research": { "webSearch": true, "webFetch": true } } } } });
+    let found = widenings(&before, &after);
+    for needle in ["web search tool", "URL reading tool", "weaker test-first mode", "limits.maxAttempts from 2 to 3"] {
+        assert!(found.iter().any(|w| w.contains(needle)), "{needle}: {found:?}");
+    }
+    assert!(!found.iter().any(|w| w.contains("attemptTimeoutSeconds")), "a shorter timeout narrows: {found:?}");
+    assert!(widenings(&after, &before).iter().all(|w| !w.contains("research") && !w.contains("web")), "{:?}", widenings(&after, &before));
 }

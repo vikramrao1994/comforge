@@ -23,6 +23,8 @@ export interface CandidateRef {
   /** The head and review the source saw; the tracker reads them again. */
   reviewedHead?: string;
   reviewCommentId?: number;
+  /** 0.7.0: `ci` for a correction of a delivered head's checks (never from a source). */
+  source?: "review" | "ci";
 }
 
 /**
@@ -86,6 +88,8 @@ export interface ReviewState {
   stale: boolean;
   /** Optional: the verified review's findings as JSON text, handed to the agent as data. */
   content?: string | null;
+  /** 0.7.0, optional: the verified reviewer's login (a follow-up budget may name its reviewers). */
+  reviewer?: string | null;
 }
 
 /**
@@ -137,6 +141,14 @@ export interface ChecksState {
   state: "none" | "pending" | "passing" | "failing";
   total: number;
   failing: number;
+  /**
+   * 0.7.0, optional: every check run and commit status of the head, as reported. With it the
+   * dispatcher classifies the head itself (`classifyChecks`); without it, only `state` is known
+   * and nothing is corrected.
+   */
+  checks?: import("./followUp.ts").CheckRead[];
+  /** 0.7.0: commit statuses were read too. False: only check runs (a verdict is then incomplete). */
+  statusesRead?: boolean;
 }
 
 /**
@@ -189,6 +201,11 @@ export interface LifecyclePort {
     specDigest: string;
     pullRequest?: number;
     reviewedHead?: string;
+    /**
+     * 0.7.0 (issue #198): the repository's configured test-first mode for a new initiative
+     * (`start --tdd`); it can only raise the committed mode. Never set for a revision.
+     */
+    tdd?: "observe" | "enforce";
   }): Promise<{ initiative: string; checkout: string }>;
   /** The governed checkout and stage the lifecycle records for an initiative. */
   status(

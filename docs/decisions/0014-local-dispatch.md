@@ -253,3 +253,35 @@ scripts (an LLM test, an AI-written commit message) cannot run without them.
   what the dispatcher keeps, which cannot catch encoded or deliberate leakage. The owner's
   mitigations are the key's own: development-only, least privilege, a provider spend limit, a short
   life.
+
+## Amendment: follow-up after delivery, within a budget the owner signs
+
+Issue #198, second revision ([report](../reports/desktop-permissions-001.md#follow-up-after-delivery),
+[guide](../guides/local-dispatch.md#follow-up-after-delivery)). Until dispatch 0.7.0 a delivered
+pull request's checks were read and reported, and started nothing; a correction was a revision
+job with its own authorization, queued only by a trusted review at the pull request's head.
+
+1. **Checks are classified, never trusted as text.** The check runs and commit statuses of the
+   exact delivered head are read and classified: pending, passing, failing (an actionable
+   failure), infrastructure (cancelled, timed out, an error status) or unknown. Skipped and
+   neutral checks never pass. A head is complete only when every required check reported and the
+   statuses were read; otherwise it is never called ready. Names and conclusions are data.
+2. **A follow-up budget is part of one approval.** An initial job's grant may carry `followUp`:
+   CI corrections, trusted reviews or both, at most 5 rounds and 10 launches, for at most 7 days,
+   optionally only for named reviewers. It is signed with the grant (locally or by a signing
+   host) and only a grant that binds its policy may carry one. A repository's `followUp` setting
+   says whether rounds may run there and authorizes nothing.
+3. **Each round has its own derived authorization.** A round is a revision job of the same pull
+   request, bound to the exact head and evidence it corrects (the CI evidence digest, or the
+   review's digest), with the root grant's agents, policy, secret scope and delivery, expiring
+   with the budget. It is counted against the budget before it is authorized, and at most one
+   round runs per head, whatever asked for it.
+4. **What stops it.** The owner's stop, a revoked or replaced root grant, an expired or spent
+   budget, a policy or secret scope other than the one approved, a moved head, a closed pull
+   request. A queued round's grant is checked again at launch against all of these.
+5. **What it never does.** Merge, approve, force-push, weaken a test or CI, add a secret or a
+   permission, act on a plain comment or on a review by a reviewer the budget does not name, or
+   treat a failure that is not the code's as one to correct.
+6. **Old grants.** A grant issued before 0.7.0 binds no policy: it launches nothing
+   (`policy-unbound`) until the job is authorized again. Its record and signature are kept.
+

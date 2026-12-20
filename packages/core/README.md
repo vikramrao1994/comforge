@@ -102,7 +102,7 @@ which CI runs under Node.js and Bun. Signing, grants, receipts, reviews and comp
 | `canonicalJson`, `keyIdFor`, `envelopeDigest`, `idempotencyKeyDigest` | The canonical encodings and digests the formats are built on |
 | `FactoryCoreError`, `LIFECYCLE_REASONS`, `GRANT_MODES`, `COMMANDS` | The error type and the vocabularies |
 
-`authorizeCommand` also checks `tdd-exception` grants (0.4.0+): an owner's approval of one exact test-first excusal, named by its action and request digest.
+`authorizeCommand` also checks `tdd-exception` grants (0.4.0+): an owner's approval of one exact test-first excusal, named by its action and request digest. From 0.6.0 it checks `publish-artifacts` grants: one exact batch of files (`context.artifacts.batch`) for the specification issue, or for an open pull request on the ticket's branch.
 
 An `allow` is never an authorization: merge, release and deploy are not actions, and a grant for one command is never valid for another. A verified marker means unaltered, not trusted. A specification digest is integrity; who published it is provenance, and `verifySpecificationProvenance` keeps the two apart because the digest is unkeyed and anyone who can open an issue can make one match their own text. Neither is an execution grant. Wire formats are frozen: a change to a digest scheme, marker format, canonical JSON, signing bytes or key id is a new scheme version.
 

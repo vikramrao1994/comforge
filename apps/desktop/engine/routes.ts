@@ -270,6 +270,20 @@ export const ROUTES = {
         hours: z.number().int().min(1).max(168).optional(),
         launches: z.number().int().min(1).max(3).optional(),
         replace: z.boolean().optional(),
+        /** CLI 0.27.0+ (issue #198, second revision): a follow-up budget for an initial job. */
+        followUp: z
+          .strictObject({
+            ci: z.boolean(),
+            reviews: z.boolean(),
+            rounds: z.number().int().min(1).max(5),
+            hours: z.number().int().min(1).max(168),
+            reviewers: z
+              .array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/))
+              .max(8)
+              .optional(),
+          })
+          .refine((f) => f.ci || f.reviews, { message: "a budget covers CI, reviews or both" })
+          .optional(),
       })
       .refine((p) => (p.expectDigest === undefined) !== (p.expectHead === undefined), {
         message: "exactly one of expectDigest (an initial job) or expectHead (a revision)",
@@ -285,6 +299,19 @@ export const ROUTES = {
         ...opt(p.hours, "--hours"),
         ...opt(p.launches, "--launches"),
         ...flag(p.replace, "--replace"),
+        ...(p.followUp
+          ? [
+              "--follow-up",
+              [p.followUp.ci ? "ci" : "", p.followUp.reviews ? "reviews" : ""]
+                .filter(Boolean)
+                .join(","),
+              "--follow-up-rounds",
+              String(p.followUp.rounds),
+              "--follow-up-hours",
+              String(p.followUp.hours),
+              ...opt(p.followUp.reviewers?.join(","), "--follow-up-reviewers"),
+            ]
+          : []),
       ],
     }),
   ),
@@ -308,6 +335,12 @@ export const ROUTES = {
     grant: p.envelope,
   })),
   cancel: route("control", z.strictObject({ jobId }), (p) => ({ args: ["cancel", p.jobId] })),
+  /** CLI 0.27.0+: stop or resume the follow-up rounds of a job's budget. */
+  followUp: route(
+    "control",
+    z.strictObject({ jobId, action: z.enum(["stop", "resume"]) }),
+    (p) => ({ args: ["follow-up", p.jobId, p.action === "stop" ? "--stop" : "--resume"] }),
+  ),
   retry: route("control", z.strictObject({ jobId }), (p) => ({
     args: ["retry", p.jobId, "--execute"],
   })),
@@ -420,8 +453,16 @@ export const ROUTES = {
   ),
   /** Where each picked file would go, its SHA-256 and the operation id; nothing is stored. */
   artifactsPlan: repositoryRoute("read", attachParams, (p) => ({ args: attachArgs(p, false) })),
-  /** Stores the files and posts the manifest; a rerun replays or reconciles, never duplicates. */
-  artifactsAttach: repositoryRoute("control", attachParams, (p) => ({ args: attachArgs(p, true) })),
+  /**
+   * Stores the files and posts the manifest; a rerun replays or reconciles, never duplicates. In
+   * an owner-grant repository (cli 0.27.0+) the owner's signed publish-artifacts grant for exactly
+   * this batch is passed as a file; the engine verifies it.
+   */
+  artifactsAttach: repositoryRoute(
+    "control",
+    attachParams.extend({ envelope: envelope.optional() }),
+    (p) => ({ args: attachArgs(p, true), ...(p.envelope ? { grant: p.envelope } : {}) }),
+  ),
   /** An issue's artifact manifests (trusted, superseded, expired, revoked); nothing is downloaded. */
   artifactsList: repositoryRoute("read", z.strictObject({ checkout, issue: issueNumber }), (p) => ({
     args: ["artifacts", "list", "--issue", String(p.issue)],

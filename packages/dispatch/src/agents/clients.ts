@@ -73,8 +73,17 @@ export const CLAUDE_PROTECTED = [
 ] as const;
 
 export function claudePolicyTools(policy: EffectivePolicy): string[] {
+  // 0.7.0 (issue #198): the research tools the repository allows, and no others.
+  const research =
+    policy.research?.enforcement === "enforced"
+      ? [
+          ...(policy.research.webSearch ? ["WebSearch"] : []),
+          ...(policy.research.webFetch ? ["WebFetch"] : []),
+        ]
+      : [];
   const rules = [
     ...CLAUDE_DEFAULT_TOOLS,
+    ...research,
     ...policy.commands.allowed.flatMap((c) => [`Bash(${c})`, `Bash(${c} *)`]),
     ...policy.mcp.servers.flatMap((s) =>
       s.tools.length > 0 ? s.tools.map((t) => `mcp__${s.id}__${t}`) : [`mcp__${s.id}`],
@@ -149,7 +158,13 @@ export const claudeCode: AgentAdapter = {
     interactive: false,
     intervention: "checkpoint",
     // `--allowedTools` with `dontAsk`, `--strict-mcp-config`, `--setting-sources project`.
-    policy: { commands: "allowlist", mcp: "strict-config", userSettings: "excludable" },
+    policy: {
+      commands: "allowlist",
+      mcp: "strict-config",
+      userSettings: "excludable",
+      // 0.7.0 (issue #198): WebSearch and WebFetch are on its allowlist, or denied.
+      research: "allowlist",
+    },
     // 0.5.0 (issue #178): its sign-in stays the subscription's; Anthropic's variables would change it.
     secrets: { clientLogin: ["^ANTHROPIC_", "^CLAUDE_"] },
   },

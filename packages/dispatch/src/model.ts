@@ -77,6 +77,12 @@ export const CandidateSchema = z
         reviewedHead: Sha40,
         reviewDigest: Sha64,
         reviewCommentId: GitHubId,
+        /**
+         * 0.7.0: what asks for this revision. `review` (absent): a trusted review; `reviewDigest`
+         * is the review's digest. `ci`: a correction of the delivered head's failing checks;
+         * `reviewDigest` is the digest of the CI evidence and `reviewCommentId` a failing check.
+         */
+        source: z.enum(["review", "ci"]).optional(),
       })
       .strict()
       .optional(),
@@ -294,6 +300,15 @@ export const REASONS = [
   "isolation-unsupported",
   "ci-passing",
   "ci-failing",
+  // 0.7.0 (issue #198, second revision): what follows a delivery.
+  "ci-infrastructure",
+  "ci-unknown",
+  "follow-up-queued",
+  "follow-up-skipped",
+  "follow-up-stopped",
+  "follow-up-resumed",
+  "follow-up-expired",
+  "follow-up-exhausted",
   // 0.1.0, delivery (added, never renamed): the agent's completion result failed its contract.
   "completion-invalid",
   // 0.3.0, remote control (added, never renamed): a payload a host prepared does not match its schema.
@@ -353,6 +368,13 @@ export const REASONS = [
   "secrets-missing",
   "secrets-refused",
   "secrets-unapproved",
+  /**
+   * 0.7.0, issue #198 (added, never renamed): the job's authorization approved an effective agent
+   * policy (commands, MCP servers, research tools, secrets, test-first mode) that has changed
+   * since; a grant naming the current policy is needed. Found before a launch is spent.
+   */
+  "policy-changed",
+  "policy-unbound",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 

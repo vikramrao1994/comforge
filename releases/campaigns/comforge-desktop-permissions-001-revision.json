@@ -1,0 +1,19 @@
+{
+  "schema": "comforge-release-campaign/v1",
+  "id": "comforge-desktop-permissions-001-revision",
+  "packages": [
+    { "package": "@comforge/core", "version": "0.6.0" },
+    { "package": "@comforge/github", "version": "0.9.0" },
+    { "package": "@comforge/dispatch", "version": "0.7.0" },
+    { "package": "@comforge/cli", "version": "0.27.0" },
+    { "package": "@comforge/mcp", "version": "0.22.0" }
+  ],
+  "hold": [
+    { "package": "@comforge/ledger", "version": "0.1.1" },
+    { "package": "@comforge/knowledge", "version": "0.1.2" },
+    { "package": "@comforge/validation", "version": "0.7.1" },
+    { "package": "@comforge/artifacts", "version": "0.2.1" }
+  ],
+  "adopt": [["@comforge/core", "@comforge/github", "@comforge/dispatch", "@comforge/cli", "@comforge/mcp"]],
+  "versionTogether": [["@comforge/core", "@comforge/github", "@comforge/dispatch", "@comforge/cli", "@comforge/mcp"]]
+}

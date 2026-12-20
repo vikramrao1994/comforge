@@ -48,20 +48,20 @@
     },
     "packages/cli": {
       "name": "@comforge/cli",
-      "version": "0.26.1",
+      "version": "0.27.0",
       "bin": {
         "comforge": "./src/cli.ts",
         "comforge-hook": "./src/hook.ts",
       },
       "dependencies": {
-        "@comforge/core": "0.5.0",
-        "@comforge/github": "0.8.0",
+        "@comforge/core": "0.6.0",
+        "@comforge/github": "0.9.0",
         "@comforge/ledger": "0.1.1",
         "zod": "^4.6.6",
       },
       "peerDependencies": {
         "@comforge/artifacts": "0.2.1",
-        "@comforge/dispatch": "0.6.0",
+        "@comforge/dispatch": "0.7.0",
         "@comforge/knowledge": "0.1.2",
         "@comforge/validation": "0.7.1",
       },
@@ -74,25 +74,25 @@
     },
     "packages/core": {
       "name": "@comforge/core",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "dependencies": {
         "zod": "^4.6.6",
       },
     },
     "packages/dispatch": {
       "name": "@comforge/dispatch",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
-        "@comforge/core": "0.5.0",
+        "@comforge/core": "0.6.0",
         "@comforge/ledger": "0.1.1",
         "zod": "^4.6.6",
       },
     },
     "packages/github": {
       "name": "@comforge/github",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "dependencies": {
-        "@comforge/core": "^0.5.0",
+        "@comforge/core": "^0.6.0",
         "zod": "^4.6.6",
       },
     },
@@ -109,21 +109,21 @@
     },
     "packages/mcp": {
       "name": "@comforge/mcp",
-      "version": "0.21.1",
+      "version": "0.22.0",
       "bin": {
         "comforge-mcp": "./src/bin.ts",
       },
       "dependencies": {
-        "@comforge/cli": "0.26.0",
-        "@comforge/core": "0.5.0",
-        "@comforge/github": "0.8.0",
+        "@comforge/cli": "0.27.0",
+        "@comforge/core": "0.6.0",
+        "@comforge/github": "0.9.0",
         "@comforge/ledger": "0.1.1",
         "@modelcontextprotocol/server": "2.5.0",
         "zod": "^4.6.6",
       },
       "peerDependencies": {
         "@comforge/artifacts": "0.2.1",
-        "@comforge/dispatch": "0.6.0",
+        "@comforge/dispatch": "0.7.0",
         "@comforge/knowledge": "0.1.2",
       },
       "optionalPeers": [

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/core",
+  "bump": "minor",
+  "summary": "Issue #198: new scoped-only command publish-artifacts. A command grant names one destination (the specification issue, or an open pull request on the ticket's branch) and the digest of one exact batch of files. Older verifiers refuse it.",
+  "breaking": null,
+  "covers": []
+}

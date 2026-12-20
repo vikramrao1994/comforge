@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-env-import"
+description = "Enables the env_import command without any pre-configured scope."
+commands.allow = ["env_import"]
+
+[[permission]]
+identifier = "deny-env-import"
+description = "Denies the env_import command without any pre-configured scope."
+commands.deny = ["env_import"]

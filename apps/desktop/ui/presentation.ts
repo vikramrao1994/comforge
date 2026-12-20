@@ -127,6 +127,21 @@ export function jobStatus(job: JobSummary): JobStatus {
     case "completed": {
       const cleanup = cleanupOf(job);
       if (cleanup === "cleaned") return status("done", "Completed and cleaned up.", null, null);
+      if (checksNeedYou(job))
+        return status(
+          "needs-you",
+          job.ci?.verdict === "failing"
+            ? `Pull request #${job.pullRequest} failed its checks: ${job.ci.actionable.join(", ") || "a check"}.`
+            : `Pull request #${job.pullRequest}: its checks did not pass (${job.ci?.verdict}).`,
+          {
+            kind: "open-pull-request",
+            label: "Open pull request",
+            number: job.pullRequest as number,
+          },
+          job.followUp && !job.followUp.stopped
+            ? "A correction runs only within your follow-up budget, when this repository allows it."
+            : "Look at the checks on GitHub. A correction needs a trusted review or your follow-up budget.",
+        );
       if (awaitingReview(job))
         return status(
           "needs-you",
@@ -170,8 +185,45 @@ export function jobStatus(job: JobSummary): JobStatus {
  * answer, a stopped job, a pull request waiting for review. The first three are also what the
  * native side may notify about (src-tauri: approval, question, blocked).
  */
-export type InboxCategory = "approval" | "question" | "blocked" | "review";
-const RANK: Record<InboxCategory, number> = { approval: 0, question: 1, blocked: 2, review: 3 };
+export type InboxCategory = "approval" | "question" | "blocked" | "checks" | "review";
+const RANK: Record<InboxCategory, number> = {
+  approval: 0,
+  question: 1,
+  blocked: 2,
+  checks: 3,
+  review: 4,
+};
+
+/**
+ * dispatch 0.7.0+: a delivered pull request whose checks did not pass, with no follow-up round
+ * of its own running for that head. A round that runs, or is queued, shows as its own job.
+ */
+export function checksNeedYou(job: JobSummary, jobs: readonly JobSummary[] = []): boolean {
+  const v = job.ci?.verdict;
+  if (job.state !== "completed" || !v || !["failing", "infrastructure", "unknown"].includes(v))
+    return false;
+  return !roundRunning(job, jobs, job.ci?.head ?? null);
+}
+
+/**
+ * A follow-up round of `job`'s budget that is not finished (queued, running, or waiting on the
+ * owner), for `head` when given. While one runs, the pull request is being corrected: it is not
+ * yet the owner's to review.
+ */
+export function roundRunning(
+  job: JobSummary,
+  jobs: readonly JobSummary[],
+  head: string | null = null,
+): boolean {
+  const root = job.followUpOf?.root ?? job.jobId;
+  return jobs.some(
+    (j) =>
+      j.jobId !== job.jobId &&
+      j.followUpOf?.root === root &&
+      (head === null || j.reviewedHead === head) &&
+      !["cancelled", "superseded", "completed"].includes(j.state),
+  );
+}
 
 export interface InboxItem {
   job: JobSummary;
@@ -181,13 +233,17 @@ export interface InboxItem {
   expiresAt: string | null;
 }
 
-export function inboxCategory(job: JobSummary): InboxCategory | null {
+export function inboxCategory(
+  job: JobSummary,
+  jobs: readonly JobSummary[] = [],
+): InboxCategory | null {
   // A pending question supersedes every other reason on the same job: one row per job.
   if (job.intervention?.state === "pending") return "question";
   if (job.state === "awaiting_authorization" || job.state === "discovered") return "approval";
   if (job.state === "blocked" || job.state === "failed" || job.state === "uncertain")
     return "blocked";
-  if (awaitingReview(job)) return "review";
+  if (checksNeedYou(job, jobs)) return "checks";
+  if (awaitingReview(job) && !roundRunning(job, jobs)) return "review";
   return null;
 }
 
@@ -199,7 +255,7 @@ export function inboxCategory(job: JobSummary): InboxCategory | null {
 export function inbox(jobs: readonly JobSummary[]): InboxItem[] {
   const out: InboxItem[] = [];
   for (const job of jobs) {
-    const category = inboxCategory(job);
+    const category = inboxCategory(job, jobs);
     if (!category) continue;
     const expiresAt =
       category === "question"

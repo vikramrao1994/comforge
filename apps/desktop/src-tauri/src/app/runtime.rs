@@ -65,7 +65,8 @@ impl App {
             }
         }
         let lock = ProfileLock::acquire(&self.profile_lock)?;
-        let secrets = secrets::runtime_env(&config["config"], self.store.as_ref())?;
+        let held = self.unreconciled().list()?;
+        let secrets = secrets::runtime_env(&config["config"], self.store.as_ref(), &held)?;
         let state_directory = config["stateDirectory"].as_str().unwrap_or_default();
         let view = self.supervisor.start(&self.info.launcher, lock, !unattended, &secrets, state_directory, &now_iso())?;
         Ok(json!({ "process": view }))

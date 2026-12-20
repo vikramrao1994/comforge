@@ -54,6 +54,7 @@ export const SCOPED_ONLY_COMMANDS = [
   "publish-specification",
   "publish-review",
   "tdd-exception",
+  "publish-artifacts",
 ] as const;
 export const COMMANDS = [...PUBLICATION_COMMANDS, ...SCOPED_ONLY_COMMANDS] as const;
 export type Command = (typeof COMMANDS)[number];

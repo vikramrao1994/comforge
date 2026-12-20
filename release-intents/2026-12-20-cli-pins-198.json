@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Pins @comforge/core 0.6.0 and @comforge/github 0.8.1, and takes @comforge/dispatch 0.7.0 as its peer.",
+  "breaking": null,
+  "covers": [
+    "0a108a7ed1462567b031a7923ef1e2b1cff3e2be"
+  ]
+}

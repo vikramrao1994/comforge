@@ -3,6 +3,7 @@
  * no credential; it names a job, a repository handle or a plan, and the native side decides.
  * Tests replace this interface with a recording fake (no privileged API is imported there).
  */
+import type { EnvDiscovery } from "./permissions.ts";
 import type {
   Bootstrap,
   ConfigRead,
@@ -56,6 +57,19 @@ export interface Bridge {
   secretSet(repositoryKey: string, name: string): Promise<{ account: string }>;
   secretStatus(accounts: string[]): Promise<Record<string, boolean>>;
   secretDelete(account: string): Promise<Json>;
+  /** The repository's standard development `.env` files: names and statuses, never a value. */
+  envDiscover(repositoryKey: string): Promise<EnvDiscovery>;
+  /**
+   * Moves the named values of one or more discovered files into the credential store, after one
+   * native confirmation: all or nothing, or an `env-import-partial` error naming what is unknown.
+   */
+  envImport(
+    repositoryKey: string,
+    selections: { handle: string; names: string[] }[],
+  ): Promise<{
+    files: string[];
+    stored: { name: string; file: string; account: string; replaced: boolean }[];
+  }>;
   openLink(
     kind: "issue" | "pull" | "docs" | "github-device",
     repository: string,
@@ -120,6 +134,8 @@ export function nativeBridge(invoke: Invoke): Bridge {
     secretSet: (repositoryKey, name) => call("secret_set", { repositoryKey, name }),
     secretStatus: (accounts) => call("secret_status", { accounts }),
     secretDelete: (account) => call("secret_delete", { account }),
+    envDiscover: (repositoryKey) => call("env_discover", { repositoryKey }),
+    envImport: (repositoryKey, selections) => call("env_import", { repositoryKey, selections }),
     openLink: (kind, repository, number) => call("open_link", { kind, repository, number }),
     notifyAttention: (jobId, category) => call("notify_attention", { jobId, category }),
     notifyTest: () => call("notify_test"),
