@@ -4,6 +4,40 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.5
+
+The workflow workspace, and the crash on "Check for updates". A developer preview, like 0.1.4.
+
+- **Fixed: checking for updates closed the application.** In 0.1.3 and 0.1.4, "Check for updates"
+  in the window ended the application: the check ran on a thread that may not wait for the
+  updater, and the release build stops on such an error. The check, the download and the
+  installation now wait on a thread of their own; signature verification, the refusal of an older
+  or unsigned package, and the rule that nothing installs while the dispatcher runs are unchanged.
+  The automatic check never crashed. If the application ever stops on an internal error again, the
+  next start says so once and shows a sanitized record (no path, repository, job or output) under
+  Settings › Advanced and in the diagnostics export.
+- **Faster.** A refresh no longer reads the configuration and the update state every four
+  seconds, and an answer that did not change does not redraw anything. Repositories are shown at
+  once from what was read before, with when it was read; a repository is checked again only after
+  a minute, or when you ask, one repository at a time, so other screens no longer wait behind it.
+- **Executions.** A job is shown as its execution: specification, authorization, agent,
+  verification, delivery, pull request checks, review and cleanup, each with its state, the exact
+  reason where it stopped, what may be done next and the record it comes from. Choose a stage to
+  read it; nothing there acts. Agent attempts (a retry, another agent) are shown as branches. A
+  delivered pull request whose checks are pending or unknown is not shown as done.
+- **Workflows.** A new screen: the lifecycle every job follows, who or what decides each stage,
+  what the repository's configuration says about it, and which jobs are at each stage now.
+- **A smaller shell.** The navigation is Overview (what needs you), Workflows, Executions,
+  Repositories and Settings; Knowledge is in the command palette (⌘K) and a repository's
+  Governance tab. The top bar shows the dispatcher's state and when the window last read it, and a
+  late heartbeat only when it is late.
+- **Settings** has four tabs (General, Notifications, Updates, Advanced) of compact rows; every
+  on/off choice is a switch, saved when you change it. Notifications are grouped into what needs
+  you and what is optional.
+- **Repositories** are compact rows with their readiness and one next step; a repository opens on
+  an overview that tells a trusted setup from a local draft. Folders, heads and detection notes are
+  under Advanced.
+
 ## 0.1.4
 
 Repository permissions, development credentials and what follows a delivery. A developer preview,

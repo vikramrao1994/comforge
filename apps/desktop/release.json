@@ -1,12 +1,12 @@
 {
   "schema": "comforge-desktop-release-intent/v1",
-  "version": "0.1.4",
-  "summary": "Repository permissions in one place, development values imported from .env files into the keychain, approvals bound to the permissions they cover, and follow-up after a pull request is delivered.",
+  "version": "0.1.5",
+  "summary": "Checking for updates no longer closes the application, the window answers faster, and a job is shown as its execution, stage by stage, in a workspace of Overview, Workflows, Executions, Repositories and Settings.",
   "changes": [
-    "Repository \u203a Permissions: values, commands, research tools, test-first, follow-up and limits in one draft and one review that lists what widens first; a save bar stays in reach.",
-    "Development values from the repository's .env files: names only in the window, one system dialog per import, read again after you confirm; a value whose state is unknown is named and withheld.",
-    "An approval records the permissions it covers: change them and the job waits for a new approval; an approval from before this version waits too.",
-    "After delivery: a pull request's checks are shown as classified, and an approval may carry a bounded budget of follow-up rounds for failed CI and trusted reviews, stoppable from the job.",
-    "The specification flow attaches files with the owner's one-time grant where the repository requires one; the approval screen shows the engine's real permitted commands."
+    "Fixed: \u201cCheck for updates\u201d in the window ended the application (0.1.3 and 0.1.4). The check, download and installation keep their signature verification and their order; a stop on an internal error now leaves a sanitized record the next start shows.",
+    "Faster: a refresh reads only what can have changed, and a repository's description is kept for a minute and read one repository at a time, so the window no longer waits behind repository checks.",
+    "A job is shown as its execution: each stage with its state, the reason where it stopped, what may be done next and the record it comes from. Retries and switched agents are branches.",
+    "Workflows: the lifecycle every job follows, what decides each stage, the repository's configured facts and which jobs are at each stage now.",
+    "Settings in four tabs of compact rows with aligned switches, saved as they change; Repositories as compact rows with one next step, and each repository opening on an overview; a quieter top bar."
   ]
 }
