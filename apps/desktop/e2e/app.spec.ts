@@ -418,6 +418,8 @@ test("the command palette is keyboard-only navigation: it opens a place and retu
   await page.keyboard.press("Escape");
   await expect(opener).toBeFocused();
   await page.keyboard.press("ControlOrMeta+k");
+  // Type only once the palette's field has focus (under load the dialog opens a frame later).
+  await expect(page.getByRole("combobox")).toBeFocused();
   await page.keyboard.type("widget 18");
   await page.keyboard.press("Enter");
   await settle(page);
