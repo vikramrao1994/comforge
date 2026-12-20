@@ -404,43 +404,9 @@ export const fixtureDigest = (f: Fixture) =>
 
 const FIXED_DATE = "2026-01-01T00:00:00+0000";
 
-/**
- * A fixture git call never waits longer than this. CI (Ubuntu, Node 24 + Bun) has seen these calls
- * hang until the test's own timeout killed them, which left an empty message: now a hang is its
- * own error, with the signal and how long it waited, well before a test's timeout.
- */
-export const GIT_TIMEOUT_MS = 45_000;
-
-/** Why a git child did not succeed, from everything spawnSync knows: never just its stderr. */
-export function gitFailure(
-  args: readonly string[],
-  r: ReturnType<typeof spawnSync>,
-  ms: number,
-): string {
-  const stderr = String(r.stderr ?? "")
-    .trim()
-    .slice(0, 400);
-  const how =
-    r.error && (r.error as NodeJS.ErrnoException).code === "ETIMEDOUT"
-      ? `timed out after ${ms} ms (killed with ${r.signal ?? "a signal"})`
-      : r.signal
-        ? `killed by ${r.signal} after ${ms} ms`
-        : r.error
-          ? `could not run: ${(r.error as NodeJS.ErrnoException).code ?? r.error.message}`
-          : `exited ${r.status}`;
-  return `git ${args.slice(0, 4).join(" ")}: ${how}${stderr ? `: ${stderr}` : ""}`;
-}
-
 export function git(cwd: string, env: ChildEnv, ...args: string[]): string {
-  const started = Date.now();
-  const r = spawnSync("git", args, {
-    cwd,
-    env,
-    encoding: "utf8",
-    timeout: GIT_TIMEOUT_MS,
-    killSignal: "SIGKILL",
-  });
-  if (r.status !== 0) throw new Error(gitFailure(args, r, Date.now() - started));
+  const r = spawnSync("git", args, { cwd, env, encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
   return r.stdout.trim();
 }
 
