@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Issue #198: artifactBatchDigest and artifactAttachGrant live in a module of their own with structural types, so a consumer without the optional @comforge/artifacts still type-checks against the declarations.",
+  "breaking": null,
+  "covers": ["8c62c28a5dc452cf532b27da0da6d6ba408d3c7b"]
+}
