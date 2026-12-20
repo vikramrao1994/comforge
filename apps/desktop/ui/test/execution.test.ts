@@ -73,8 +73,8 @@ describe("an execution", () => {
     expect(agent?.summary).toContain("not read");
     // Even when the queue no longer shows the authorization: the reason names the agent stage.
     expect(execution(job({ state: "blocked", reason: "preflight-failed" }), [], null).at).toBe("agent");
-    // No reason it names: the first stage the record does not show.
-    expect(execution(job({ ...authorized, state: "blocked", reason: "something-else", attempts: 1 }), [], null).at).toBe("verification");
+    // No reason it names: the first stage the record does not show (attempts alone are not a finished agent).
+    expect(execution(job({ ...authorized, state: "blocked", reason: "something-else", attempts: 1 }), [], null).at).toBe("agent");
   });
 
   test("an ambiguous remote write: delivery is uncertain, never published", () => {
@@ -170,7 +170,15 @@ describe("an execution", () => {
           endedAt: "2026-12-18T10:30:00.000Z",
           exit: { code: null, timedOut: true },
         },
-        { n: 2, agent: "claude-code", phase: "exited", startedAt: "2026-12-18T10:31:00.000Z", endedAt: "2026-12-18T10:40:00.000Z", exit: { code: 0 } },
+        {
+          n: 2,
+          agent: "claude-code",
+          phase: "exited",
+          startedAt: "2026-12-18T10:31:00.000Z",
+          endedAt: "2026-12-18T10:40:00.000Z",
+          exit: { code: 0 },
+          outcome: { status: "completed" },
+        },
       ],
     };
     const agent = execution(j, [], record).stages.find((s) => s.id === "agent");
@@ -233,6 +241,90 @@ describe("an execution", () => {
     const other = event(`job-${"2".repeat(32)}`, 1, { type: "authorized" });
     const s = execution(job({ ...authorized, state: "ready" }), [other], null).stages.find((x) => x.id === "authorization");
     expect(s?.source.kind).not.toBe("event");
+  });
+});
+
+describe("attempts, read against the dispatcher's schema", () => {
+  const branches = (attempts: ExecutionRecord["attempts"], state = "failed") =>
+    execution(job({ ...authorized, state, attempts: attempts?.length ?? 0 }), [], { attempts }).stages.find((s) => s.id === "agent")?.branches ?? [];
+  const at = "2026-12-18T10:01:00.000Z";
+  test("each recorded ending is its own state; a recorded end is not a success", () => {
+    const b = branches([
+      { n: 1, agent: "claude-code", started: false, phase: "exited", startedAt: at, endedAt: at },
+      { n: 2, agent: "claude-code", phase: "exited", startedAt: at, endedAt: at, exit: { code: 0 }, outcome: { status: "blocked" } },
+      { n: 3, agent: "codex", phase: "exited", startedAt: at, endedAt: at, exit: { code: 0 }, outcome: { status: "completed" } },
+      { n: 4, agent: "codex", phase: "exited", startedAt: at, endedAt: at, exit: { code: 0 } },
+      { n: 5, agent: "codex", phase: "exited", startedAt: at, endedAt: at, exit: { code: 0 }, outcome: { status: "teleported" } },
+      { n: 6, agent: "codex", phase: "exited", startedAt: at, endedAt: at, exit: { code: 2 } },
+      { n: 7, agent: "codex", phase: "exited", startedAt: at, endedAt: at, exit: { code: null, cancelled: true } },
+      { n: 8, agent: "codex", phase: "running", startedAt: at, endedAt: null },
+    ]);
+    expect(b.map((x) => [x.name, x.state, x.label.text])).toEqual([
+      ["Attempt 1", "blocked", "Not launched"],
+      ["Attempt 2", "blocked", "Agent blocked"],
+      ["Attempt 3", "done", "Finished its work"],
+      ["Attempt 4", "unknown", "Ended, no outcome"],
+      ["Attempt 5", "unknown", "Unknown"],
+      ["Attempt 6", "failed", "Failed"],
+      ["Attempt 7", "stopped", "Cancelled"],
+      // Recorded as running while the job is no longer active: unknown, never "running".
+      ["Attempt 8", "unknown", "Unknown"],
+    ]);
+  });
+
+  test("an old record without phase, exit or outcome is unknown, never done", () => {
+    expect(branches([{ n: 1, agent: "claude-code", startedAt: at }]).map((x) => x.state)).toEqual(["unknown"]);
+  });
+
+  test("a finished attempt does not make the job's checks or review done", () => {
+    const j = job({ ...authorized, state: "verifying", attempts: 1 });
+    const e = execution(j, [], { attempts: [{ n: 1, agent: "codex", phase: "exited", startedAt: at, endedAt: at, outcome: { status: "completed" } }] });
+    expect(e.stages.find((s) => s.id === "verification")?.state).toBe("current");
+    expect(e.stages.find((s) => s.id === "review")?.state).toBe("not-reached");
+  });
+});
+
+describe("the record's limits", () => {
+  const ci = (over: Partial<NonNullable<JobSummary["ci"]>>) => ({
+    state: "passing",
+    verdict: "passing" as const,
+    complete: true,
+    requiredKnown: true,
+    head: "a".repeat(40),
+    checkedAt: "2026-12-18T11:00:00.000Z",
+    actionable: [],
+    infrastructure: [],
+    ...over,
+  });
+  test("checks are never ready from a stale read or a read about another head", () => {
+    const delivered = (c: NonNullable<JobSummary["ci"]>, head = "a".repeat(40)) =>
+      execution(job({ ...authorized, state: "completed", attempts: 1, pullRequest: 5, cleanup: { state: "awaiting-merge" }, ci: c }), [], {
+        pullRequest: 5,
+        verifiedHead: head,
+        delivery: { result: "complete" },
+      });
+    expect(delivered(ci({})).stages.find((s) => s.id === "checks")?.state).toBe("done");
+    const stale = delivered(ci({ state: "stale" }));
+    expect(stale.stages.find((s) => s.id === "checks")?.state).toBe("stale");
+    expect(stale.at).toBe("checks");
+    const other = delivered(ci({}), "b".repeat(40));
+    expect(other.stages.find((s) => s.id === "checks")?.state).toBe("stale");
+    expect(other.stages.find((s) => s.id === "checks")?.summary).toContain("not the delivered head");
+  });
+
+  test("blocked before launch: the agent stage says no agent was launched; an authorization the record no longer shows is unknown", () => {
+    const e = execution(job({ state: "blocked", reason: "preflight-failed", attempts: 0, authorized: false }), [], { attempts: [] });
+    const agent = e.stages.find((s) => s.id === "agent");
+    expect(agent?.state).toBe("blocked");
+    expect(e.stages.find((s) => s.id === "authorization")?.state).toBe("unknown");
+    expect(e.stages.find((s) => s.id === "authorization")?.label.text).not.toBe("Needs you");
+  });
+
+  test("events out of order are read by sequence: the latest stop decides", () => {
+    const j = job({ ...authorized, state: "failed", reason: "verification-failed", attempts: 1 });
+    const evs = [t("verifying", "failed", 9, "verification-failed"), t("running", "failed", 4, "agent-failed")];
+    expect(execution(j, evs, null).at).toBe("verification");
+    expect(execution(j, [...evs].reverse(), null).at).toBe("verification");
   });
 });
 

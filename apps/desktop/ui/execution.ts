@@ -130,6 +130,8 @@ export interface Branch {
   detail: string;
   at: string | null;
   agent: string | null;
+  /** The runner's id as recorded (for its identity), without the version. */
+  runner: string | null;
 }
 
 export interface ExecutionStage {
@@ -165,6 +167,9 @@ export interface AttemptRecord {
   phase?: string;
   outcome?: { status?: string } | string | null;
   exit?: { code?: number | null; timedOut?: boolean; cancelled?: boolean } | null;
+  /** dispatch 0.4.0+: false when the spawn failed (nothing ran). */
+  started?: boolean;
+  failure?: unknown;
 }
 export interface ExecutionRecord extends DeliveryRecord {
   attempts?: AttemptRecord[];
@@ -193,35 +198,70 @@ export function stageOfState(state: string | undefined): StageId | null {
 const cleanupOf = (job: JobSummary): string | null =>
   typeof job.cleanup === "string" ? job.cleanup : (job.cleanup?.state ?? null);
 
+/**
+ * One recorded attempt, read against the dispatcher's own schema (`Attempt` in
+ * @comforge/dispatch): `started: false` is a spawn that never ran (no launch spent);
+ * `phase` is launching, running or exited; `exit` says how the process ended; `outcome` is the
+ * agent's own final answer (`completed` or `blocked`). A recorded end is not a success: only an
+ * outcome of `completed` says the agent finished its work, and even that is the attempt's, not
+ * the job's (verification, delivery, checks and review follow). Anything else is unknown.
+ */
 function attemptBranch(a: AttemptRecord, i: number, last: boolean, jobState: string): Branch {
   const n = a.n ?? i + 1;
   const outcome = typeof a.outcome === "string" ? a.outcome : (a.outcome?.status ?? null);
+  const active = ["running", "claimed", "preparing"].includes(jobState);
   let state: StageState;
   let detail: string;
-  if (a.phase === "launching") {
+  let text: string | null = null;
+  if (a.started === false) {
+    state = "blocked";
+    text = "Not launched";
+    detail = "The agent could not be started; no process ran and no launch was spent.";
+  } else if (a.phase === "launching") {
     state = "uncertain";
     detail = "Recorded as launching: whether the agent started is not known.";
-  } else if (
-    a.phase === "running" ||
-    (!a.endedAt && last && ["running", "claimed", "preparing"].includes(jobState))
-  ) {
-    state = "current";
-    detail = "Running now.";
+  } else if (a.phase === "running" || (!a.endedAt && !a.phase)) {
+    if (last && active) {
+      state = "current";
+      text = "Running";
+      detail = "Running now, as the dispatcher records it.";
+    } else {
+      state = "unknown";
+      detail =
+        "Recorded as running, and the job is no longer active: how it ended is not recorded.";
+    }
   } else if (a.exit?.cancelled) {
     state = "stopped";
+    text = "Cancelled";
     detail = "Cancelled.";
   } else if (a.exit?.timedOut) {
     state = "failed";
+    text = "Timed out";
     detail = "Timed out.";
-  } else if (outcome) {
-    state = ["failed", "error", "refused"].includes(outcome) ? "failed" : "done";
-    detail = `Ended: ${outcome}.`;
-  } else if (a.endedAt) {
-    state = a.exit?.code === 0 ? "done" : "failed";
+  } else if (outcome === "completed") {
+    state = "done";
+    text = "Finished its work";
     detail =
-      a.exit?.code === 0 || a.exit?.code === undefined
-        ? "Ended."
-        : `Ended with exit code ${a.exit?.code}.`;
+      "The agent reported its work complete. Verification, delivery and review are the job's next stages.";
+  } else if (outcome === "blocked") {
+    state = "blocked";
+    text = "Agent blocked";
+    detail = "The agent reported that it could not continue.";
+  } else if (outcome) {
+    state = "unknown";
+    detail = `Ended with an outcome this version does not know (${String(outcome).slice(0, 40)}).`;
+  } else if (a.failure) {
+    state = "failed";
+    text = "Failed";
+    detail = "The agent's provider refused or failed the request.";
+  } else if (a.exit && a.exit.code !== 0 && a.exit.code !== null && a.exit.code !== undefined) {
+    state = "failed";
+    text = "Failed";
+    detail = `Ended with exit code ${a.exit.code} and no outcome.`;
+  } else if (a.endedAt || a.phase === "exited") {
+    state = "unknown";
+    text = "Ended, no outcome";
+    detail = "The process ended without an outcome: whether its work is complete is not recorded.";
   } else {
     state = "unknown";
     detail = "The record does not say how it ended.";
@@ -230,10 +270,11 @@ function attemptBranch(a: AttemptRecord, i: number, last: boolean, jobState: str
     id: `attempt-${n}`,
     name: `Attempt ${n}`,
     state,
-    label: LABELS[state],
+    label: text ? { ...LABELS[state], text } : LABELS[state],
     detail,
     at: a.endedAt ?? a.startedAt ?? null,
     agent: a.agent ? `${a.agent}${a.agentVersion ? ` ${a.agentVersion}` : ""}` : null,
+    runner: a.agent ?? null,
   };
 }
 
@@ -271,6 +312,9 @@ export function execution(
   const cleanup = cleanupOf(job);
   const merged = cleanup !== null && !["awaiting-merge", "skipped"].includes(cleanup);
   const attempts = record?.attempts ?? [];
+  // Checks count only when they are about the head the record delivered.
+  const deliveredHead = record?.verifiedHead ?? record?.head ?? null;
+  const headMatches = !job.ci || !deliveredHead || job.ci.head === deliveredHead;
 
   const reached: Record<StageId, boolean> = {
     specification: true,
@@ -279,16 +323,25 @@ export function execution(
       ["ready", "claimed", "preparing", "running", "verifying", "delivering", "completed"].includes(
         job.state,
       ),
-    agent: job.attempts > 0 && !["claimed", "preparing", "running"].includes(job.state),
+    // The agent stage is behind the job only once its state moved past it (verification or
+    // later), or it stopped at a later stage: attempts alone say an agent ran, not that it finished.
+    agent: false,
     verification:
       ["delivering", "completed"].includes(job.state) ||
       // Stopped while delivering: delivery is entered only after verification passed.
       ((stopped || ended) && stopStage === "delivery"),
     delivery: delivery.state === "published" || delivery.state === "left-to-owner",
-    checks: job.ci ? job.ci.verdict === "passing" && job.ci.complete : false,
+    // Passing on the delivered head only: a stale read, or checks about another head, never are.
+    checks: job.ci
+      ? job.ci.verdict === "passing" && job.ci.complete && job.ci.state !== "stale" && headMatches
+      : false,
     review: merged,
     cleanup: cleanup === "cleaned",
   };
+
+  reached.agent =
+    ["verifying", "delivering", "completed"].includes(job.state) ||
+    ((stopped || ended) && (stopStage === "verification" || stopStage === "delivery"));
 
   // For a stop whose transition was not read: the stage its reason names, else the first stage
   // the record does not show.
@@ -348,18 +401,27 @@ export function execution(
         else if (job.reason === "authorization-expired") {
           state = "blocked";
           summary = "The authorization expired before the work could use it.";
-        } else {
+        } else if (
+          ["discovered", "awaiting_authorization"].includes(job.state) ||
+          (ended && (stopStage ?? "authorization") === "authorization")
+        ) {
           state = "waiting-you";
           summary = "Waiting for your approval. Nothing starts without it.";
+        } else {
+          // The job went on, and the queue no longer shows the authorization it went on under.
+          state = "unknown";
+          summary = "The record no longer shows the authorization this job went on under.";
         }
         if (!event && job.authorization)
           source = { kind: "queue", text: "The queue's authorization summary", at: null };
         break;
       case "agent":
         summary =
-          job.attempts > 0
-            ? `${job.attempts} attempt${job.attempts === 1 ? "" : "s"}${job.agent ? ` · ${job.agent}` : ""}.`
-            : "Not started.";
+          job.attempts === 0 && attempts.length === 0
+            ? "No agent was launched."
+            : job.attempts > 0
+              ? `${job.attempts} attempt${job.attempts === 1 ? "" : "s"}${job.agent ? ` · ${job.agent}` : ""}.`
+              : "Not started.";
         if (job.launches)
           summary += ` ${job.launches.used} of ${job.launches.authorized} launches used.`;
         if (!event && attempts.length)
@@ -395,7 +457,10 @@ export function execution(
           text: `Checks read back at head ${ci.head.slice(0, 12)}`,
           at: ci.checkedAt,
         };
-        if (ci.state === "stale") {
+        if (!headMatches) {
+          state = "stale";
+          summary = `These checks are about head ${ci.head.slice(0, 12)}, not the delivered head ${String(deliveredHead).slice(0, 12)}.`;
+        } else if (ci.state === "stale") {
           state = "stale";
           summary = "The pull request moved to another head: these checks are not about it.";
         } else if (ci.verdict === "passing") {
