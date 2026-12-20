@@ -1095,17 +1095,35 @@ mode that policy is the whole of what the agent gets:
   and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`. The agent may not edit `.claude/` or `.mcp.json`
   during the run.
 
+- **Research tools** (dispatch 0.7.0+). `"research": { "webSearch": true, "webFetch": false }`
+  gives the client its own web search tool, its URL-reading tool, or neither. Absent, the policy
+  says nothing about them, and Claude Code's enforced allowlist leaves both out, as before. This
+  is a tool permission, not a network boundary: an allowed command, a script or an MCP server can
+  still reach the network, and so can the client's own sign-in traffic. Turn research on for a
+  repository that also passes secrets only if you accept that the agent can send what it reads.
+- **Test-first mode** (dispatch 0.7.0+). `"tdd": "observe"` or `"enforce"` beside `agentPolicy`
+  (on the repository entry) makes each new initiative the dispatcher starts here ask for that
+  mode (`start --tdd`). It can only raise the repository's committed `workflow.tdd.mode`, never
+  lower it; a revision keeps its initiative's mode. Whether the agent's hooks enforce it is
+  the repository's own committed hook setup (`comforge agent install --hooks --tdd-mode`).
+
 Each client enforces what it can:
 
-| Client | Commands | MCP | User settings |
-|---|---|---|---|
-| Claude Code | enforced (its allowlist) | enforced (strict MCP configuration) | left out |
-| Codex | not enforced: its own sandbox decides | not enforced | applied |
-| OpenCode, declared adapters | not enforced | not enforced | applied |
+| Client | Commands | MCP | Research tools | User settings |
+|---|---|---|---|---|
+| Claude Code | enforced (its allowlist) | enforced (strict MCP configuration) | enforced (`WebSearch`, `WebFetch` on its allowlist, or denied) | left out |
+| Codex | not enforced: its own sandbox decides | not enforced | not enforced | applied |
+| OpenCode, declared adapters | not enforced | not enforced | not enforced | applied |
 
 A client that cannot enforce a part is refused for that repository (`policy-unenforceable`),
 before a checkout is made, unless you accept it explicitly:
-`"unenforced": { "codex": { "commands": "acknowledged", "mcp": "acknowledged" } }`.
+`"unenforced": { "codex": { "commands": "acknowledged", "mcp": "acknowledged", "research": "acknowledged" } }`.
+
+From dispatch 0.7.0 an authorization records the digest of each named agent's effective policy:
+its commands, MCP servers, research tools, secrets and test-first mode. If you change any of them
+after authorizing a job, the job is held before its launch (`policy-changed`) until you authorize
+it again under the policy in force (`authorize --replace`). A grant issued before 0.7.0 binds no
+policy and is not checked; a dispatcher before 0.7.0 refuses a grant that binds one.
 
 See what a launch would get before it runs:
 

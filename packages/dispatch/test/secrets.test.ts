@@ -679,7 +679,9 @@ describe("clients: feature-negotiated, never claimed", () => {
 
   test("a policy without secrets keeps its earlier digest", () => {
     const p = effectivePolicy(withSecrets(null), "widgets", codex);
-    const { refusals: _r, secrets: _s, digest, ...hashed } = p;
+    // 0.7.0: research and tdd are hashed only when set, like secrets.
+    const { refusals: _r, secrets: _s, research: _re, tdd: _t, digest, ...hashed } = p;
+    expect([p.research, p.tdd]).toEqual([null, null]);
     expect(digest).toBe(createHash("sha256").update(JSON.stringify(hashed)).digest("hex"));
     expect(p.secrets).toEqual({
       names: [],

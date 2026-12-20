@@ -109,6 +109,13 @@ export const AuthorizationSchema = z
       })
       .strict()
       .optional(),
+    /**
+     * 0.7.0 (issue #198), optional: the effective agent policy this grant approves, per agent it
+     * names, by digest (`policyDigest`: commands, MCP servers, research tools, secrets, test-first
+     * mode). A launch on an agent whose policy changed since is refused (`policy-changed`) and needs
+     * a new grant. Absent (every earlier grant): not checked. A dispatcher before 0.7.0 refuses it.
+     */
+    policy: z.record(AgentId, Sha64).optional(),
   })
   .strict()
   .superRefine((a, ctx) => {
@@ -121,6 +128,11 @@ export const AuthorizationSchema = z
       ctx.addIssue({ code: "custom", message: "duplicate agent" });
     if (a.secrets && new Set(a.secrets.names).size !== a.secrets.names.length)
       ctx.addIssue({ code: "custom", message: "a secret name is listed twice" });
+    if (a.policy && Object.keys(a.policy).some((agent) => !a.agents.includes(agent)))
+      ctx.addIssue({
+        code: "custom",
+        message: "a policy digest names an agent the grant does not",
+      });
     const life = Date.parse(a.expiresAt) - Date.parse(a.issuedAt);
     if (!(life > 0 && life <= MAX_AUTHORIZATION_LIFETIME_MS))
       ctx.addIssue({
@@ -300,6 +312,8 @@ export function localAuthorization(
     hours: number;
     /** 0.5.0 (issue #178): the secret scope the person authorizing saw (names and digest only). */
     secrets?: { scope: string; names: readonly string[]; verify?: readonly string[] };
+    /** 0.7.0 (issue #198): the effective policy digest per agent the person authorizing saw. */
+    policy?: Readonly<Record<string, string>>;
   },
 ): Authorization {
   const hours = Math.min(Math.max(options.hours, 1), 7 * 24);
@@ -337,6 +351,9 @@ export function localAuthorization(
               : {}),
           },
         }
+      : {}),
+    ...(options.policy && Object.keys(options.policy).length > 0
+      ? { policy: { ...options.policy } }
       : {}),
   };
   const parsed = AuthorizationSchema.safeParse(value);

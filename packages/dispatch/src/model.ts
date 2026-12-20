@@ -353,6 +353,12 @@ export const REASONS = [
   "secrets-missing",
   "secrets-refused",
   "secrets-unapproved",
+  /**
+   * 0.7.0, issue #198 (added, never renamed): the job's authorization approved an effective agent
+   * policy (commands, MCP servers, research tools, secrets, test-first mode) that has changed
+   * since; a grant naming the current policy is needed. Found before a launch is spent.
+   */
+  "policy-changed",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 

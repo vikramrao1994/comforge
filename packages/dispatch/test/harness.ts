@@ -331,7 +331,7 @@ export function lifecycle(world: World): LifecyclePort {
   return {
     async prepare(input) {
       world.calls.push(
-        `prepare:${input.kind}:${input.ticket}${input.reviewedHead ? `@${input.reviewedHead.slice(0, 4)}` : ""}`,
+        `prepare:${input.kind}:${input.ticket}${input.reviewedHead ? `@${input.reviewedHead.slice(0, 4)}` : ""}${input.tdd ? `+tdd=${input.tdd}` : ""}`,
       );
       world.lifecycle.prepare?.();
       const initiative = input.ticket;

@@ -189,6 +189,11 @@ export interface LifecyclePort {
     specDigest: string;
     pullRequest?: number;
     reviewedHead?: string;
+    /**
+     * 0.7.0 (issue #198): the repository's configured test-first mode for a new initiative
+     * (`start --tdd`); it can only raise the committed mode. Never set for a revision.
+     */
+    tdd?: "observe" | "enforce";
   }): Promise<{ initiative: string; checkout: string }>;
   /** The governed checkout and stage the lifecycle records for an initiative. */
   status(

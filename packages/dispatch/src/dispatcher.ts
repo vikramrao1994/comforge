@@ -114,6 +114,7 @@ import {
   type EffectivePolicy,
   effectivePolicy,
   entryUnder,
+  policyDigest,
   policySummary,
 } from "./policy.ts";
 import {
@@ -1438,6 +1439,38 @@ export function createDispatcher(options: DispatcherOptions) {
     return found ? secretScope(config, found[0]) : null;
   }
 
+  /** Issue #198: the repository key of a job (null: it is no longer configured). */
+  function keyOf(j: JobRecord): string | null {
+    const found = Object.entries(config.repositories).find(
+      ([, r]) => r.repositoryId === j.candidate.repositoryId,
+    );
+    return found ? found[0] : null;
+  }
+
+  /** Issue #198: the effective policy digest per agent, as an authorization binds it. */
+  function policiesFor(key: string, agents: readonly string[]): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const id of agents) {
+      const adapter = options.agents.get(id);
+      if (adapter) out[id] = policyDigest(config, key, adapter);
+    }
+    return out;
+  }
+
+  /**
+   * Issue #198: the agents whose effective policy changed since the grant approved it. A grant
+   * that binds no policy (one issued before 0.7.0) is not checked.
+   */
+  function policyChanged(j: JobRecord, approved: Readonly<Record<string, string>> | undefined) {
+    if (!approved) return [];
+    const key = keyOf(j);
+    if (key === null) return Object.keys(approved);
+    const now = policiesFor(key, Object.keys(approved));
+    return Object.entries(approved)
+      .filter(([agent, digest]) => now[agent] !== digest)
+      .map(([agent]) => agent);
+  }
+
   function liveGrant(j: JobRecord): string | null {
     const g = j.authorization;
     if (!g) return null;
@@ -1454,6 +1487,8 @@ export function createDispatcher(options: DispatcherOptions) {
     // Issue #178: a grant that does not approve the repository's current secret scope can never
     // launch, so a grant that does is no conflict with it.
     if (!scopeApproved(scopeOf(j), a.secrets)) return null;
+    // Issue #198: nor one whose approved policy changed since.
+    if (policyChanged(j, a.policy).length > 0) return null;
     if (!a.agents.some((agent) => config.agents.allowed.includes(agent))) return null;
     return a.authorizationId;
   }
@@ -1501,6 +1536,22 @@ export function createDispatcher(options: DispatcherOptions) {
           scope: scope?.digest ?? null,
           names: scope?.names.join(",") ?? null,
         },
+      );
+    }
+    // Issue #198: a grant that approved another policy than the one in force now, likewise.
+    const changed = policyChanged(job, a.policy);
+    if (changed.length > 0) {
+      await recordGrant(job.operationId, {
+        authorizationId: a.authorizationId,
+        keyId: accepted.source.kind === "signed" ? accepted.source.keyId : null,
+        via: accepted.source.kind === "local" ? "local" : accepted.source.via,
+        outcome: "refused",
+        reason: "policy-changed",
+      });
+      throw new AuthorizationRefusal(
+        "policy-changed",
+        "the authorization approved another agent policy than the one configured now",
+        { authorizationId: a.authorizationId, agents: changed.join(",") },
       );
     }
     // Refused before its nonce is spent: the same grant can still be applied by an explicit replace.
@@ -2971,6 +3022,8 @@ export function createDispatcher(options: DispatcherOptions) {
           delivery: input.delivery ?? "draft",
           now: new Date(clock()),
           hours: input.hours ?? 24,
+          // Issue #198: the effective policy configured now, per agent, by digest.
+          policy: policiesFor(entryOf(c.repository).key, agents),
           // Issue #178: the secret scope configured now, by digest and names.
           ...(scopeOf(job)
             ? {
@@ -3795,6 +3848,8 @@ export function createDispatcher(options: DispatcherOptions) {
             ...(c.revision
               ? { pullRequest: c.revision.pullRequest, reviewedHead: c.revision.reviewedHead }
               : {}),
+            // Issue #198: the repository's test-first mode, for a new initiative only.
+            ...(c.kind !== "revision" && entry.tdd ? { tdd: entry.tdd } : {}),
           });
         } catch (error) {
           if (error instanceof LifecycleError && error.kind === "refused")
@@ -3837,6 +3892,22 @@ export function createDispatcher(options: DispatcherOptions) {
       let secretValues: Record<string, string> = {};
       if (pre !== null) {
         policyAt = effectivePolicy(config, key, pre.adapter, prepared.checkout);
+        // Issue #198: the policy the grant approved for this agent is still the one in force.
+        const approvedPolicy = job.authorization?.authorization.policy;
+        if (
+          approvedPolicy?.[pre.adapter.id] !== undefined &&
+          approvedPolicy[pre.adapter.id] !== policyDigest(config, key, pre.adapter)
+        )
+          return await preflightFailed({
+            check: "policy",
+            ok: false,
+            reason: "policy-changed",
+            source: "authorization",
+            retryable: true,
+            remediation:
+              "the repository's agent policy changed after this job was authorized; review it and authorize the job again",
+            detail: { agent: pre.adapter.id },
+          });
         const under = entryUnder(pre.client, policyAt);
         const agentPath = agentEnvironment(options.env, pre.executable, under).PATH ?? "";
         const validation = ports.lifecycle.validationCommands

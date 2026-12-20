@@ -511,6 +511,8 @@ function ports(
         id: input.ticket,
         issue: input.issue,
         expectDigest: input.specDigest,
+        // dispatch 0.7.0 (issue #198): the repository's configured mode; it can only raise.
+        ...(input.tdd ? { tdd: input.tdd } : {}),
       });
       if (started.ok)
         return { initiative: started.value.initiative, checkout: started.value.checkout };
