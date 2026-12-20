@@ -2,6 +2,7 @@
 
 ## 0.7.0
 
+- Issue #198: a grant without a policy launches nothing (policy-unbound). Delivered heads' checks are classified; an owner-signed follow-up budget lets CI corrections and trusted review rounds run, one per head, each with a derived grant; follow-up stops or resumes it.
 - Issue #198: agentPolicy.research (web search, URL fetch) for clients that enforce it; repositories.<key>.tdd for new initiatives; an authorization binds each agent's policy digest, and a job whose policy changed is held (policy-changed).
 - Pins @comforge/core 0.6.0.
 
