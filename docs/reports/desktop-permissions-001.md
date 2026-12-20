@@ -58,6 +58,20 @@ limits (the engine's limits are global), and any network confinement.
 | P4 | Moving many development values into the keychain needed one prompt each, typed from the file by hand | medium | yes: `.env` discovery and import |
 | P5 | Nothing told a job to work test-first unless the repository's committed configuration did | low | yes: `repositories.<key>.tdd` |
 
+### Review of the delivered head
+
+A review of `1b63c24d` (the revision comment on #198) found the following. Each is fixed on this
+branch, with tests that fail without the fix.
+
+| # | Finding | Severity | Fixed by |
+|---|---|---|---|
+| R1 | The `.env` read checked the path's metadata, then opened the path: the object checked was not bound to the object read, and a pipe swapped in would block the open | high | each file is opened relative to the repository folder's own descriptor (`openat`, no link followed, never blocking), and the opened descriptor is checked and compared after the read; the snapshot binds the folder's identity; every file is read again after the confirmation |
+| R2 | A store read failing part-way through an import left earlier writes in place, and failures while undoing were ignored | high | every stored value is read before the first write; each write is read back; an undo is read back too; names whose state cannot be confirmed are named, recorded in a file and withheld from the runtime until imported, entered or removed again; credential writes are serialized; several files are one import with one confirmation; Select all stops at 64 |
+| R3 | A template could be imported by a direct native call with its handle | medium | the kind is decided natively from the fixed name and checked at import (`env-template`) |
+| R4 | A grant issued before dispatch 0.7.0 bound no policy and was not checked | high | such a grant launches nothing (`policy-unbound`) until the job is authorized again; signed hosts sign the digests `dispatch inspect` shows |
+| R5 | CI: the Ubuntu Node 24 + Bun job failed | — | the same benchmark fixture `git` calls hung on `main` (run 50529798891): a pre-existing intermittent fault, now bounded at 45 s with the signal and exit status in the error |
+| R6 | The save action was at the end of a long screen | low | a compact save bar stays in reach while changes are unsaved |
+
 ## What was built
 
 ### Engine packages
@@ -88,11 +102,16 @@ limits (the engine's limits are global), and any network confinement.
   expansion, no command substitution, nothing exported. The window receives names, lines and a
   status (`ok`, `empty`, `too-short`, `malformed`, `reserved`, `client-login`, `invalid-name`),
   never a value or a digest of one.
-- **`env_import(repositoryKey, handle, names)`** re-reads the file and refuses if it changed since
-  discovery (device, inode, size, time and content), refuses a file that is not this repository's
-  own checkout, confirms natively with the names (and any it replaces), and stores each value
-  under the repository's account in the credential store. A store failure part-way restores what
-  was there before. No plaintext fallback.
+- **`env_import(repositoryKey, selections)`** imports from one or more discovered files in one
+  transaction, after one native confirmation that names every value by file (and any it
+  replaces). Each file is opened relative to the repository folder's own descriptor, never
+  following a link and never blocking on a pipe; the opened descriptor must be a regular file
+  this user owns, within the bound, unchanged while read, and the folder must be the one
+  discovered. Templates are refused by their fixed name. Every file is read again after the
+  confirmation. Every stored value is read before the first write, each write is read back, and
+  a failure puts back and reads back what was there. A name whose state cannot be confirmed is
+  named (`env-import-partial`), recorded beside the preferences, and withheld from the runtime
+  until it is imported, entered or removed again. No plaintext fallback.
 - **The save confirmation** also names research tools turned on, a weaker test-first mode and
   raised limits.
 - **Attachments** pass the owner's grant only with an attachment's apply, and the confirmation
@@ -147,7 +166,10 @@ bound values change.
 One pull request carries the source, the five package versions with their release intents, the
 campaign `comforge-desktop-permissions-001` and the desktop's new code. The desktop's own release
 cannot pin packages that are not on npm yet: its lockfile is installed frozen by pull-request CI,
-and the desktop release does not wait for package publication. The owner chose the order:
+and the desktop release does not wait for package publication. The specification asked for the
+desktop release from the same merge; the owner, asked on 2026-12-20 during the implementation
+whether to build a staged release in CI or move the desktop's pins to the records pull request,
+chose the records pull request. The order is:
 
 1. This pull request merges; the package release workflow publishes core, github, dispatch, cli
    and mcp after the owner approves `comforge-release`.
@@ -166,7 +188,11 @@ Permissions screen and the approval-screen fix work with it.
 - Variable names do not prove a value is for development; the screen asks for development
   credentials with spending limits, and cannot check.
 - Codex and OpenCode cannot enforce research tools; they run only if the owner acknowledges that.
-- A grant issued before dispatch 0.7.0 binds no policy and is not checked.
+- A grant issued before dispatch 0.7.0 binds no policy: after the upgrade its job waits with
+  `policy-unbound` until it is authorized again. A host that signs grants without `policy`
+  (before MCP 0.22.0) gets the same refusal.
+- The credential store cannot promise all or nothing: an undo that cannot be read back leaves a
+  value in an unknown state, which is named and withheld rather than hidden.
 - No live publication or attachment against a real repository, and no real provider call, was
   made: every flow here ran against synthetic fixtures.
 - Notification delivery on macOS and Linux was not observed on screen in this initiative; the

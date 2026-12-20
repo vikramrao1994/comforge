@@ -212,10 +212,14 @@ repository's future jobs. Saving them authorizes no job; each job is still appro
    expects.
 2. Choose **Agent** and **Verification** per name, or **Select all eligible** (both phases, or one
    with **Verification only** and **Agent only**). Only the names found now are selected: a name
-   added to the file later is never selected for you.
-3. **Import selected…** A system dialog names the variables (and any stored value it replaces);
-   the values move into the credential store. If the file changed since it was read, nothing is
-   imported and you discover it again. The file itself is never changed.
+   added to the file later is never selected for you. One import moves at most 64 values; with
+   more, select all takes the first 64, and you import the rest after.
+3. **Import selected…** One system dialog names the variables of every file (and any stored value
+   it replaces); the values move into the credential store together. If a file changed since it
+   was read, or while the dialog was open, nothing is imported and you discover it again. The
+   files themselves are never changed. If the credential store fails part-way, every earlier
+   value is put back; a value that could not be put back is named in **Values in an unknown
+   state**, and jobs do not receive it until you import it again, enter it by name or remove it.
 4. **Agent capabilities.** Enforce the repository's policy, list the allowed commands, and allow
    the agent's **web search** and **web page** tools (dispatch 0.7.0+). A research tool is a tool
    permission, not a network boundary: an allowed command or MCP server can still reach the
@@ -227,9 +231,11 @@ repository's future jobs. Saving them authorizes no job; each job is still appro
 6. **Execution.** Attempts, the attempt timeout and how many jobs run at once apply to every
    repository the dispatcher runs.
 7. **Review and save…** The review lists what widens first; the system dialog names it again.
+   While changes are unsaved, a bar at the foot of the screen counts them and leads to the review.
 
 From dispatch 0.7.0 a job's approval records the permissions it was approved under. A job approved
-before you change them is held (`policy-changed`) until you approve it again. A profile (Standard
+before you change them is held (`policy-changed`) until you approve it again. A job approved
+before 0.7.0 recorded none, so it is held too (`policy-unbound`) until you approve it again. A profile (Standard
 development, Research, Strict test-first, Security review) only fills in named changes for you to
 review. A setting the bundled engine does not support yet is shown as such and not offered.
 
