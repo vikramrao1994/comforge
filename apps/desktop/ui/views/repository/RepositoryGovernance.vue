@@ -110,7 +110,7 @@ async function rebuild() {
     <USelect id="tdd" v-model="tdd" :items="TDD" class="w-full" />
     <UCheckbox v-if="inferred" v-model="baseConfirmed" :label="`The base branch is ${onboarding?.repository.defaultBranch} (it could not be confirmed with the remote)`" class="my-1" />
     <AppNotice>Nothing has been written or executed. Review the proposed files first.</AppNotice>
-    <UButton :disabled="store.busy !== null || (inferred && !baseConfirmed)" @click="preview('setup')">Preview changes</UButton>
+    <UButton :disabled="store.busy !== null || (inferred && !baseConfirmed)" @click="preview('setup')" icon="i-lucide-eye">Preview changes</UButton>
   </div>
 
   <div v-if="plan" class="panel">
@@ -135,7 +135,7 @@ async function rebuild() {
     </AppNotice>
     <div class="bar">
       <UButton color="neutral" variant="outline" @click="plan = null">Back</UButton>
-      <UButton :disabled="store.busy !== null || proposed.every((f) => !f.action.startsWith('Add') && !f.action.startsWith('Update') && f.action !== 'create' && f.action !== 'update')" @click="apply">Apply local changes…</UButton>
+      <UButton :disabled="store.busy !== null || proposed.every((f) => !f.action.startsWith('Add') && !f.action.startsWith('Update') && f.action !== 'create' && f.action !== 'update')" @click="apply">Apply local changes</UButton>
     </div>
   </div>
 
@@ -224,7 +224,7 @@ async function rebuild() {
       </div>
       <div class="bar">
         <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="checkIndex">Check index</UButton>
-        <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="rebuild">Rebuild…</UButton>
+        <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="rebuild" icon="i-lucide-refresh-cw">Rebuild</UButton>
       </div>
     </div>
     <p>Search this repository's decisions, reports and guides, with citations, in <UButton size="xs" color="neutral" variant="link" @click="store.go({ name: 'knowledge' })">Knowledge</UButton>.</p>

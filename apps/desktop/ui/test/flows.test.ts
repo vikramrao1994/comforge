@@ -165,7 +165,7 @@ describe("delivery and stopped jobs (smoke 002–004, synthetic)", () => {
     store.go({ name: "job", jobId: spent.jobId });
     await flushPromises();
     expect(wrapper.text()).toContain("3 of 3 launches used · none left");
-    expect(wrapper.text()).toContain("A retry that needs a launch is refused");
+    expect(wrapper.text()).toContain("A retry needing a launch is refused");
     wrapper.unmount();
   });
 
@@ -210,7 +210,7 @@ describe("writes", () => {
   test("a stale policy write keeps the draft and asks for a new preview, without an error alert", async () => {
     const bridge = fakeBridge();
     const { wrapper, store } = await open(bridge);
-    store.go({ name: "repository", repositoryKey: "widgets" });
+    store.go({ name: "repository", repositoryKey: "widgets", query: "governance" });
     await flushPromises();
     const editor = () => wrapper.get('[aria-labelledby="policy-editor"]');
     await editor().get('input[aria-label="Command 1"]').setValue("go test -race ./...");
@@ -253,10 +253,14 @@ describe("refreshes that read nothing new", () => {
     wrapper.unmount();
   });
 
-  test("the heartbeat's age is not in the live region", async () => {
+  test("the read time and the heartbeat's age are not in the live region; the dispatcher's state is", async () => {
     const { wrapper } = await open(fakeBridge());
-    expect(wrapper.get(".strip").text()).toContain("heartbeat");
-    expect(wrapper.get('.strip [aria-live="polite"]').text()).not.toContain("heartbeat");
+    expect(wrapper.get(".strip").text()).toContain("Read ");
+    const live = wrapper.get('.strip [aria-live="polite"]').text();
+    expect(live).not.toContain("Read ");
+    expect(live).not.toContain("heartbeat");
+    expect(live).toContain("Dispatcher");
+    expect(live).toContain("need");
     wrapper.unmount();
   });
 
@@ -278,7 +282,7 @@ describe("the place kept on the way back", () => {
     const { wrapper, store } = await open(bridge);
     await wrapper
       .findAll("nav button")
-      .find((b) => b.text().startsWith("Jobs"))
+      .find((b) => b.text().startsWith("Executions"))
       ?.trigger("click");
     await flushPromises();
     await button(wrapper, "All").trigger("click");
@@ -288,7 +292,7 @@ describe("the place kept on the way back", () => {
     await button(wrapper, "#7 WIDGET-7").trigger("click");
     await flushPromises();
     expect(wrapper.find("h1").text()).toBe("#7 WIDGET-7");
-    await button(wrapper, "Jobs").trigger("click");
+    await button(wrapper, "Executions").trigger("click");
     await flushPromises();
     expect(store.jobFilter).toEqual({ scope: "all", query: "WIDGET-7" });
     expect(wrapper.findAll(".job-row")).toHaveLength(1);

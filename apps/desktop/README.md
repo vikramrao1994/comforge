@@ -1,4 +1,6 @@
-# Comforge Dispatcher Desktop
+# Comforge Studio
+
+Called Comforge Dispatcher Desktop before 0.1.5. A developer preview.
 
 A desktop application for the [local dispatcher](../../docs/guides/local-dispatch.md): connect a
 repository, start listening, authorize jobs, answer an agent and follow a job to its pull
@@ -44,7 +46,7 @@ bun run dev                # the application, against the engine sources
 
 ```sh
 bun run build              # engine:build, then the installers for this machine
-bun run smoke -- "src-tauri/target/release/bundle/macos/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --launch
+bun run smoke -- "src-tauri/target/release/bundle/macos/Comforge Studio.app/Contents/MacOS/comforge-desktop" --launch
 ```
 
 The smoke test runs the built application: its self-check, three tampered copies that must be

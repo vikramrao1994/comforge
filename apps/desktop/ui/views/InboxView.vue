@@ -34,8 +34,7 @@ const state = computed(() => store.runtime?.state ?? "unknown");
 <template>
   <div class="page-head">
     <div>
-      <h1 tabindex="-1">Inbox</h1>
-      <p class="lead">Approvals, questions and stopped jobs, most urgent first.</p>
+      <h1 tabindex="-1">Overview</h1>
     </div>
     <div class="bar">
       <UButton v-if="state === 'listening'" color="neutral" variant="outline" :disabled="store.busy !== null" @click="store.run('pause', () => bridge.runtimePause(true))">Pause listening</UButton>
@@ -55,7 +54,7 @@ const state = computed(() => store.runtime?.state ?? "unknown");
     <SkeletonRows v-if="fresh === 'loading' && store.configured" :rows="2" label="Reading the queue…" />
     <div v-else-if="store.inbox.length === 0" class="rows">
       <EmptyState :title="empty.title" :body="empty.body" :icon="fresh === 'stale' ? 'i-lucide-triangle-alert' : 'i-lucide-inbox'">
-        <UButton v-if="!store.configured" @click="store.go({ name: 'setup' })">Open setup</UButton>
+        <UButton v-if="!store.configured" @click="store.go({ name: 'setup' })" icon="i-lucide-wrench">Open setup</UButton>
       </EmptyState>
     </div>
     <TransitionGroup v-else tag="div" name="list" class="rows">

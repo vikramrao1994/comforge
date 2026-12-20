@@ -108,8 +108,8 @@ async function control(action: "stop" | "resume") {
         </li>
       </ol>
       <div class="bar">
-        <UButton v-if="!budget.stopped" color="neutral" variant="outline" :disabled="store.busy !== null" @click="control('stop')">Stop follow-up rounds…</UButton>
-        <UButton v-else-if="budget.stopped.reason === 'follow-up-stopped'" color="neutral" variant="outline" :disabled="store.busy !== null" @click="control('resume')">Resume rounds…</UButton>
+        <UButton v-if="!budget.stopped" color="neutral" variant="outline" :disabled="store.busy !== null" icon="i-lucide-circle-stop" @click="control('stop')">Stop follow-up rounds</UButton>
+        <UButton v-else-if="budget.stopped.reason === 'follow-up-stopped'" color="neutral" variant="outline" :disabled="store.busy !== null" @click="control('resume')" icon="i-lucide-play">Resume rounds</UButton>
       </div>
     </template>
   </section>

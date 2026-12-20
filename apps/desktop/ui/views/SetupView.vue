@@ -152,7 +152,7 @@ async function start() {
         </div>
         <AppNotice v-if="signIn?.state === 'failed'" tone="warn">{{ signIn.remedy }}</AppNotice>
         <div class="bar">
-          <UButton :disabled="store.busy !== null || signIn?.state === 'waiting'" @click="startSignIn">Sign in with GitHub…</UButton>
+          <UButton :disabled="store.busy !== null || signIn?.state === 'waiting'" @click="startSignIn" icon="i-lucide-github">Sign in with GitHub</UButton>
           <UButton color="neutral" variant="outline" @click="checkGithub">Check again</UButton>
         </div>
       </template>
@@ -171,7 +171,7 @@ async function start() {
       </ul>
       <p v-else>Choose the folder of a repository you have cloned. Nothing in it is run or changed.</p>
       <div class="bar">
-        <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="choose">Choose a repository folder…</UButton>
+        <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="choose" icon="i-lucide-folder-plus">Choose a repository folder</UButton>
       </div>
       <AppNotice v-if="picked">
         <dl class="facts">
@@ -183,7 +183,7 @@ async function start() {
           <dd>{{ picked.branch ?? "detached" }}</dd>
         </dl>
         <div class="bar">
-          <UButton :disabled="!picked.repository || store.busy !== null" @click="addRoute">Add this repository…</UButton>
+          <UButton :disabled="!picked.repository || store.busy !== null" @click="addRoute" icon="i-lucide-folder-plus">Add this repository</UButton>
           <UButton color="neutral" variant="outline" @click="picked = null">Dismiss</UButton>
         </div>
         <small v-if="!picked.repository">Only a repository with a GitHub remote can be dispatched.</small>
@@ -198,7 +198,7 @@ async function start() {
       <label for="agent">Agent installed and signed in on this computer</label>
       <USelect id="agent" v-model="agent" :items="AGENTS" value-key="id" label-key="name" class="w-full" />
       <div class="bar">
-        <UButton color="neutral" variant="outline" :disabled="!store.configured || store.busy !== null || agent === configuredAgent" @click="saveAgent">Use this agent…</UButton>
+        <UButton color="neutral" variant="outline" :disabled="!store.configured || store.busy !== null || agent === configuredAgent" @click="saveAgent" icon="i-lucide-check">Use this agent</UButton>
       </div>
       <p v-if="agentCheck && agentCheck.status !== 'pass'">
         {{ agentCheck.detail }}<br />
@@ -220,7 +220,7 @@ async function start() {
       </ul>
       <div class="bar">
         <UButton color="neutral" variant="outline" :disabled="!store.configured || store.busy !== null" @click="readiness">Run readiness check</UButton>
-        <UButton :disabled="!doctor || failed.length > 0 || store.busy !== null || store.runtime?.state === 'listening'" @click="start">Start listening…</UButton>
+        <UButton :disabled="!doctor || failed.length > 0 || store.busy !== null || store.runtime?.state === 'listening'" @click="start">Start listening</UButton>
       </div>
       <small v-if="!doctor">Start is available once the readiness check has run without a failed check.</small>
     </div>

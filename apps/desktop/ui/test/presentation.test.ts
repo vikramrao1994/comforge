@@ -5,7 +5,9 @@
  * launch budget used up after answers, a verified head blocked by a delivery refusal, and a
  * delivery that stopped part-way with or without a pull request on record.
  */
+
 import { describe, expect, test } from "vitest";
+import { execution } from "../execution.ts";
 import {
   ageText,
   deliveryEvidence,
@@ -17,7 +19,7 @@ import {
   jobStatus,
   launchBudget,
   questionState,
-  rail,
+  readiness,
   reviewState,
   runtimeActions,
   scopeCounts,
@@ -189,18 +191,29 @@ describe("the jobs list", () => {
   });
 });
 
-describe("the lifecycle rail", () => {
-  test("the current stage is the first not recorded, only while the job is moving", () => {
-    const at = (over: Partial<JobSummary>) => rail(job(over)).find((s) => s.current)?.name ?? null;
-    expect(at({ state: "ready", authorized: true })).toBe("Agent started");
-    expect(at({ state: "running", authorized: true, attempts: 1 })).toBe("Verification passed");
-    expect(at({ state: "blocked", authorized: true, attempts: 1 })).toBeNull();
-    // While the agent runs, the rail says so; it never reads "Verification passed · now" (#196).
-    const doing = (over: Partial<JobSummary>) => rail(job(over)).find((s) => s.current)?.doing ?? null;
-    expect(doing({ state: "running", authorized: true, attempts: 1 })).toBe("Running and verifying");
-    expect(doing({ state: "delivering", authorized: true, attempts: 1 })).toBe("Delivering the pull request");
-    for (const s of rail(job({ state: "running", authorized: true, attempts: 1 }))) if (s.current) expect(s.doing).not.toMatch(/passed|published|observed/);
+describe("where an execution is", () => {
+  test("the stage a job is at is the stage of its state, only while it moves", () => {
+    const at = (over: Partial<JobSummary>) => execution(job(over), [], null).at;
+    expect(at({ state: "ready", authorized: true })).toBe("agent");
+    expect(at({ state: "running", authorized: true, attempts: 1 })).toBe("agent");
+    expect(at({ state: "verifying", authorized: true, attempts: 1 })).toBe("verification");
     expect(at({ state: "cancelled" })).toBeNull();
+    // While the agent runs, nothing after it is called recorded (#196's "Verification passed · now").
+    const stages = execution(job({ state: "running", authorized: true, attempts: 1 }), [], null).stages;
+    for (const s of stages.slice(stages.findIndex((x) => x.id === "verification"))) expect(s.state).toBe("not-reached");
+  });
+
+  test("published, merged and cleaned up are different stages", () => {
+    const of = (cleanup: string) =>
+      Object.fromEntries(
+        execution(job({ state: "completed", authorized: true, attempts: 1, pullRequest: 57, cleanup: { state: cleanup } }), [], {
+          pullRequest: 57,
+          delivery: { result: "complete" },
+        }).stages.map((s) => [s.id, s.state]),
+      );
+    expect(of("awaiting-merge")).toMatchObject({ delivery: "done", review: "waiting-you", cleanup: "not-reached" });
+    expect(of("failed")).toMatchObject({ review: "done", cleanup: "failed" });
+    expect(of("cleaned")).toMatchObject({ review: "done", cleanup: "done" });
   });
 });
 
@@ -294,5 +307,21 @@ describe("the runtime", () => {
     expect(runtimeActions("external")).toEqual([]);
     expect(runtimeActions("unknown")).toEqual([]);
     expect(runtimeActions("not-configured")).toEqual(["setup"]);
+  });
+});
+
+describe("a repository's readiness", () => {
+  test("only a verified trusted baseline is ready; a local draft and an unread repository never are", () => {
+    expect(readiness({ state: "ready-governed" }).label).toEqual({ text: "Ready", tone: "ok" });
+    for (const state of ["local-plan", "awaiting-trusted-baseline", "ready-read-only", "awaiting-owner-authorization", "uninitialized"]) {
+      const r = readiness({ state });
+      expect([state, r.label.tone]).toEqual([state, "warn"]);
+      expect(r.label.text).not.toBe("Ready");
+      expect(r.action.primary).toBe(true);
+    }
+    expect(readiness({ state: "local-plan" }).label.text).toContain("not committed");
+    expect(readiness(null).label.text).toBe("Checking…");
+    expect(readiness({ state: "ready-governed" }, "the folder is not there any more").label).toEqual({ text: "Folder unavailable", tone: "error" });
+    expect(readiness({ state: "quarantined" }).detail).toContain("does not know");
   });
 });

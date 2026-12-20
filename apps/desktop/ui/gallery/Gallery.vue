@@ -15,21 +15,48 @@ import { appearance, setAppearance } from "../appearance.ts";
 import EmptyState from "../components/EmptyState.vue";
 import IconAction from "../components/IconAction.vue";
 import FlowStepper from "../components/FlowStepper.vue";
-import LifecycleRail from "../components/LifecycleRail.vue";
+import { identity, presence } from "../agents.ts";
+import AgentAvatar from "../components/AgentAvatar.vue";
+import AgentIdentity from "../components/AgentIdentity.vue";
+import ExecutionMap from "../components/ExecutionMap.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
 import StateBanner from "../components/StateBanner.vue";
 import StatusTag from "../components/StatusTag.vue";
 import type { Label, Tone } from "../model.ts";
-import { jobStatus, rail } from "../presentation.ts";
+import { execution } from "../execution.ts";
+import { jobStatus } from "../presentation.ts";
 import { job } from "../test/fake.ts";
 
 const TONES: Tone[] = ["neutral", "info", "ok", "warn", "error"];
 const STATES = ["awaiting_authorization", "ready", "running", "verifying", "delivering", "completed", "blocked", "failed", "uncertain", "cancelled", "superseded"];
 const labels: Label[] = STATES.map((state) => jobStatus(job({ state, pullRequest: state === "completed" ? 57 : null, cleanup: state === "completed" ? { state: "awaiting-merge" } : null })).label);
-const rails = [
-  { name: "Authorized, waiting", steps: rail(job({ state: "ready", authorized: true })) },
-  { name: "Running", steps: rail(job({ state: "running", authorized: true, attempts: 1 })) },
-  { name: "Pull request open", steps: rail(job({ state: "completed", authorized: true, attempts: 1, pullRequest: 57, cleanup: { state: "awaiting-merge" } })) },
+// #201, R8: the avatar family (identity) and the observed states (each in words).
+const RUNNERS = ["claude-code", "codex", "opencode", "my-runner", null] as const;
+const AGENT_STATES = [
+  presence(job({ state: "awaiting_authorization" }), [], { configured: "claude-code" }),
+  presence(job({ state: "ready", authorized: true, agent: "codex" })),
+  presence(job({ state: "running", authorized: true, attempts: 1, agent: "codex" })),
+  presence(job({ state: "running", authorized: true, attempts: 1, agent: "claude-code", intervention: { requestId: "q", kind: "question", state: "pending", text: "Which?", expiresAt: null } as never })),
+  presence(job({ state: "blocked", reason: "preflight-failed", attempts: 0 }), [], { configured: "claude-code" }),
+  presence(job({ state: "verifying", authorized: true, attempts: 1, agent: "opencode" })),
+  presence(job({ state: "completed", authorized: true, attempts: 1, agent: "claude-code" })),
+  presence(job({ state: "failed", authorized: true, attempts: 1, agent: "codex" })),
+  presence(job({ state: "running", authorized: true, attempts: 1, agent: "codex" }), [], { stale: true }),
+  presence(job({ state: "teleporting", agent: "my-runner" })),
+];
+const runs = [
+  { name: "Awaiting approval", run: execution(job(), [], null) },
+  { name: "Verification failed", run: execution(job({ state: "failed", reason: "verification-failed", authorized: true, attempts: 1 }), [{ eventId: "g:6", jobId: job().jobId, sequence: 6, at: "2026-12-18T10:20:00.000Z", type: "transition", repository: "example/widgets", ticket: "WIDGET-42", from: "verifying", to: "failed", reasonCode: "verification-failed" }], null) },
+  {
+    name: "Retried with another agent (map)",
+    run: execution(job({ state: "running", authorized: true, attempts: 2, agent: "codex" }), [], {
+      attempts: [
+        { n: 1, agent: "claude-code", phase: "exited", startedAt: "2026-12-18T10:01:00.000Z", endedAt: "2026-12-18T10:30:00.000Z", exit: { code: null, timedOut: true } },
+        { n: 2, agent: "codex", phase: "running", startedAt: "2026-12-18T10:31:00.000Z", endedAt: null },
+      ],
+    }),
+  },
+  { name: "Pull request open, checks pending", run: execution(job({ state: "completed", authorized: true, attempts: 1, pullRequest: 57, cleanup: { state: "awaiting-merge" }, ci: { state: "pending", verdict: "pending", complete: false, requiredKnown: true, head: "c0ffee".padEnd(40, "0"), checkedAt: "2026-12-18T11:00:00.000Z", actionable: [], infrastructure: [] } }), [], { pullRequest: 57, delivery: { result: "complete" } }) },
 ];
 const feedback = useFeedback();
 const palette = ref(false);
@@ -92,21 +119,28 @@ const cycle = () => {
       </section>
 
       <section aria-labelledby="g-actions" class="panel">
-        <h2 id="g-actions">Actions: one primary per region</h2>
+        <h2 id="g-actions">Actions: an icon and a verb, one primary per region</h2>
         <div class="bar">
-          <UButton>Primary</UButton>
-          <UButton color="neutral" variant="outline">Secondary</UButton>
-          <UButton color="neutral" variant="ghost">Tertiary</UButton>
-          <UButton color="error" variant="outline">Destructive…</UButton>
-          <UButton disabled>Disabled</UButton>
+          <UButton icon="i-lucide-plus">New spec</UButton>
+          <UButton icon="i-lucide-play">Start listening</UButton>
+          <UButton icon="i-lucide-shield-check">Review approval</UButton>
+          <UButton icon="i-lucide-message-circle-question">Answer</UButton>
+          <UButton icon="i-lucide-triangle-alert">Resolve</UButton>
+          <UButton icon="i-lucide-rotate-ccw">Retry</UButton>
+          <UButton icon="i-lucide-git-pull-request">Open PR</UButton>
+          <UButton icon="i-lucide-download">Download</UButton>
         </div>
         <div class="bar">
-          <UButton size="sm">Primary, small</UButton>
-          <UButton size="sm" color="neutral" variant="outline">Secondary, small</UButton>
-          <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-git-pull-request">With a glyph</UButton>
-          <UButton size="sm" color="neutral" variant="outline" loading>Pending</UButton>
+          <UButton color="neutral" variant="outline" icon="i-lucide-pause">Pause listening</UButton>
+          <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw">Check for updates</UButton>
+          <UButton color="neutral" variant="outline" icon="i-lucide-shield-check">Review permissions</UButton>
+          <UButton color="neutral" variant="ghost" icon="i-lucide-github">GitHub</UButton>
+          <UButton color="error" variant="outline" icon="i-lucide-circle-stop">Cancel job</UButton>
+          <UButton color="error" variant="outline" icon="i-lucide-trash-2">Remove route</UButton>
+          <UButton icon="i-lucide-save" disabled>Save</UButton>
+          <UButton icon="i-lucide-upload" loading>Publish</UButton>
         </div>
-        <small>Every button is the shared chip: a pill that presses; secondary is an ink tint with a hairline. An ellipsis means a system dialog confirms before anything is recorded.</small>
+        <small>Every button is the shared chip with a leading glyph and a short verb; no label ends in an ellipsis. A button that changes something still asks in a system dialog first; the label does not have to say so. Destructive actions are red and name what they end.</small>
       </section>
 
       <section aria-labelledby="g-icons" class="panel">
@@ -136,9 +170,9 @@ const cycle = () => {
       <section aria-labelledby="g-banners">
         <h2 id="g-banners">State banners: what, why, next, one action</h2>
         <div class="grid">
-          <StateBanner tone="warn" headline="Waiting for your approval." next="Review its scope and authorize it, or leave it."><template #actions><UButton>Review approval</UButton></template></StateBanner>
-          <StateBanner tone="error" headline="Stopped before it could continue." why="A check before launch failed, so no agent was started." next="Fix what the findings name, then retry." code="preflight-failed"><template #actions><UButton>Retry…</UButton></template></StateBanner>
-          <StateBanner tone="error" headline="The outcome of the last step is unknown." why="Delivery stopped part-way and its outcome is not known." next="Reconcile the job to read back what actually happened." code="delivery-incomplete"><template #actions><UButton>Reconcile…</UButton></template></StateBanner>
+          <StateBanner tone="warn" headline="Waiting for your approval." next="Review its scope and authorize it, or leave it."><template #actions><UButton icon="i-lucide-shield-check">Review approval</UButton></template></StateBanner>
+          <StateBanner tone="error" headline="Stopped before it could continue." why="A check before launch failed, so no agent was started." next="Fix what the findings name, then retry." code="preflight-failed"><template #actions><UButton icon="i-lucide-rotate-ccw">Retry</UButton></template></StateBanner>
+          <StateBanner tone="error" headline="The outcome of the last step is unknown." why="Delivery stopped part-way and its outcome is not known." next="Reconcile the job to read back what actually happened." code="delivery-incomplete"><template #actions><UButton icon="i-lucide-list-restart">Reconcile</UButton></template></StateBanner>
           <StateBanner tone="info" headline="Answer sent. Waiting for the dispatcher to record it." why="It is not sent again." />
           <StateBanner tone="ok" headline="Completed and cleaned up." />
           <StateBanner tone="neutral" headline="This job cannot be authorized now." why="It is no longer waiting for an approval." />
@@ -151,7 +185,7 @@ const cycle = () => {
           <div class="job-row">
             <div class="who"><span class="ref">#42 WIDGET-42</span><small>example/widgets</small></div>
             <div class="what">Waiting for your approval.</div>
-            <div class="end"><StatusTag :label="{ text: 'Approval required', tone: 'warn' }" /><UButton>Review approval</UButton></div>
+            <div class="end"><StatusTag :label="{ text: 'Approval required', tone: 'warn' }" /><UButton icon="i-lucide-shield-check">Review approval</UButton></div>
           </div>
           <div class="job-row" data-selected>
             <div class="who"><span class="ref">#41 WIDGET-41</span><small>example/widgets</small></div>
@@ -166,13 +200,24 @@ const cycle = () => {
         <SkeletonRows class="mt-3" :rows="2" />
       </section>
 
+      <section aria-labelledby="g-agents" class="panel">
+        <h2 id="g-agents">Agent identity</h2>
+        <p class="muted">One silhouette; the accent is the runner's identity, the badge and the words its recorded state. Lit eyes only for observed activity. Sizes 24, 32, 44, 64.</p>
+        <div class="bar">
+          <template v-for="r in RUNNERS" :key="String(r)">
+            <AgentAvatar v-for="size in [24, 32, 44, 64] as const" :key="size" :identity="identity(r)" :size="size" :label="`${identity(r).name}, ${size} pixels`" />
+          </template>
+        </div>
+        <ul class="flow-jobs">
+          <li v-for="(p, i) in AGENT_STATES" :key="i"><AgentIdentity :presence="p" :size="32" detail /></li>
+        </ul>
+      </section>
+
       <section aria-labelledby="g-rail" class="panel">
-        <h2 id="g-rail">Lifecycle rail and evidence packets</h2>
-        <div class="grid">
-          <div v-for="r in rails" :key="r.name">
-            <h3 class="mb-2">{{ r.name }}</h3>
-            <LifecycleRail :steps="r.steps" />
-          </div>
+        <h2 id="g-rail">Execution map and evidence packets</h2>
+        <div v-for="r in runs" :key="r.name" class="group-block">
+          <h3 class="mb-2">{{ r.name }}</h3>
+          <ExecutionMap :execution="r.run" :pull-request="57" />
         </div>
         <div class="bar">
           <span class="packet" data-bound>digest <b>{{ "a".repeat(64) }}</b></span>

@@ -98,15 +98,6 @@ export function authorizationState(job: JobSummary): { state: ControlState; text
   return { state: "none", text: "The dispatcher has not received an authorization for this job" };
 }
 
-/** A lifecycle step is shown as reached only when the engine's record evidences it. */
-export interface Step {
-  /** The milestone, said only once the record shows it ("Verification passed"). */
-  name: string;
-  /** What is in progress while this is the current step ("Running and verifying"): never the outcome. */
-  doing: string;
-  reached: boolean;
-  note?: string;
-}
 /** What the checks step says beside its name: never "ready" on incomplete evidence. */
 export function checksNote(job: JobSummary): string | null {
   const ci = job.ci;
@@ -125,59 +116,6 @@ export function checksNote(job: JobSummary): string | null {
     default:
       return ci.state === "stale" ? "the pull request moved to another head" : null;
   }
-}
-
-export function lifecycle(job: JobSummary): Step[] {
-  const order = [
-    "discovered",
-    "awaiting_authorization",
-    "ready",
-    "claimed",
-    "preparing",
-    "running",
-    "verifying",
-    "delivering",
-    "completed",
-  ];
-  const at = order.indexOf(job.state);
-  const past = (state: string) => at >= 0 && at >= order.indexOf(state);
-  const cleanup = cleanupState(job);
-  const merged = cleanup !== null && !["awaiting-merge", "skipped"].includes(cleanup);
-  return [
-    { name: "Discovered", doing: "Discovering", reached: true },
-    {
-      name: "Authorization applied",
-      doing: "Waiting for authorization",
-      reached: job.authorized || past("ready"),
-    },
-    { name: "Agent started", doing: "Starting the agent", reached: job.attempts > 0 },
-    { name: "Verification passed", doing: "Running and verifying", reached: past("delivering") },
-    {
-      name: "Pull request published",
-      doing: "Delivering the pull request",
-      reached: job.pullRequest !== null && job.kind === "initial" ? past("completed") : false,
-      ...(job.kind !== "initial" ? { note: "a revision updates its existing pull request" } : {}),
-    },
-    ...(job.ci
-      ? [
-          {
-            name: "Checks passed",
-            doing: "Waiting for the pull request's checks",
-            reached:
-              job.ci.verdict === "passing" ||
-              (job.ci.verdict === null && job.ci.state === "passing"),
-            ...(checksNote(job) ? { note: checksNote(job) as string } : {}),
-          },
-        ]
-      : []),
-    { name: "Merge observed", doing: "Waiting for your review and merge", reached: merged },
-    {
-      name: "Cleanup",
-      doing: "Cleaning up",
-      reached: cleanup === "cleaned",
-      ...(cleanup && cleanup !== "cleaned" ? { note: cleanup } : {}),
-    },
-  ];
 }
 
 /** Which engine controls apply to a job now. Anything else is not offered. */
@@ -313,6 +251,28 @@ export function updateProgress(update: UpdateState | null): string {
   return `Downloaded ${mb(p.received)} of ${mb(p.total)} MB (${Math.min(100, Math.round((p.received / p.total) * 100))}%)`;
 }
 
+/** A crash record's category (native crashlog.rs) in words; an unknown one is "an internal error". */
+export function crashText(category: string | undefined): string {
+  const words: Record<string, string> = {
+    "runtime-nesting": "an internal wait on the update service (the defect fixed in 0.1.5)",
+    "option-none": "a value that was expected and missing",
+    "result-err": "an operation that failed where the program expected it not to",
+    "lock-poisoned": "shared state left inconsistent by an earlier failure",
+    "index-out-of-bounds": "an out-of-range position",
+    "arithmetic-overflow": "an arithmetic overflow",
+    allocation: "a failed memory allocation",
+  };
+  return words[category ?? ""] ?? "an internal error";
+}
+
+/** The time of day only ("13:28"), for a compact place such as the status strip. */
+export const clockTime = (iso: string | null | undefined): string => {
+  if (!iso) return "never";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+};
 export const shortTime = (iso: string | null | undefined): string => {
   if (!iso) return "never";
   const d = new Date(iso);

@@ -1,9 +1,9 @@
 {
   "name": "comforge-desktop",
   "private": true,
-  "version": "0.1.4",
+  "version": "0.1.5",
   "type": "module",
-  "description": "Comforge Dispatcher Desktop: a local-first desktop control plane for the Comforge dispatcher. Outside the package workspace (own lockfile), never published to npm.",
+  "description": "Comforge Studio (formerly Comforge Dispatcher Desktop): a local-first desktop workspace for the Comforge dispatcher. Outside the package workspace (own lockfile), never published to npm.",
   "license": "Apache-2.0",
   "engines": {
     "bun": ">=1.4.1"

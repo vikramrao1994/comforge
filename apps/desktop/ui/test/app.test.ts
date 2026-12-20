@@ -39,13 +39,22 @@ const button = (wrapper: Awaited<ReturnType<typeof open>>["wrapper"] | Omit<DOMW
 describe("the shell", () => {
   test("opens on the inbox with what needs attention, and says the build is a preview that is not notarized", async () => {
     const { wrapper } = await open(fakeBridge());
-    expect(wrapper.find("h1").text()).toBe("Inbox");
+    expect(wrapper.find("h1").text()).toBe("Overview");
     expect(wrapper.text()).toContain("Approval required");
     expect(wrapper.text()).toContain("#42 WIDGET-42");
     expect(wrapper.text()).toContain("Developer preview");
     expect(wrapper.text()).not.toContain("Unsigned preview");
+    expect(wrapper.find('.topbar [title="Comforge Studio is a developer preview"]').exists()).toBe(false);
+    expect(wrapper.find(".topbar .product").text()).toBe("Studio");
     expect(wrapper.text()).toContain("Listening · Attended");
-    expect(wrapper.find('nav button[aria-current="page"]').text()).toContain("Inbox");
+    expect(wrapper.find('nav button[aria-current="page"]').text()).toContain("Overview");
+    wrapper.unmount();
+  });
+
+  test("a notarized build carries no signing badge and is still labelled a preview (#201, R14)", async () => {
+    const { wrapper } = await open(fakeBridge({ signing: "signed" }));
+    expect(wrapper.text()).not.toContain("Developer preview");
+    expect(wrapper.find('.topbar [title="Comforge Studio is a developer preview"]').text()).toBe("Preview");
     wrapper.unmount();
   });
 
@@ -62,7 +71,7 @@ describe("the shell", () => {
   test("every view is reachable by keyboard: real buttons, a skip link, focus on the new heading", async () => {
     const { wrapper } = await open(fakeBridge());
     expect(wrapper.find("a.skip").attributes("href")).toBe("#main");
-    for (const name of ["Jobs", "Repositories", "Settings", "Inbox"]) {
+    for (const name of ["Workflows", "Executions", "Repositories", "Settings", "Overview"]) {
       const item = wrapper.findAll("nav button").find((b) => b.text().startsWith(name));
       expect(item?.element.tagName).toBe("BUTTON");
       await item?.trigger("click");
@@ -130,7 +139,7 @@ describe("live updates", () => {
     store.go({ name: "job", jobId: bridge.state.jobs[0]?.jobId });
     await flushPromises();
     expect(wrapper.text()).toContain("Add retries to the importer");
-    expect(wrapper.text()).toContain("From GitHub · untrusted text");
+    expect(wrapper.text()).toContain("From GitHub · untrusted");
     expect(wrapper.text()).toContain("Validation could not run");
     expect(wrapper.text()).toContain("without a new launch");
     expect(wrapper.find("details code").text()).toBe("verify-unavailable");
@@ -232,7 +241,7 @@ describe("repositories", () => {
   test("setup is previewed and reviewed before anything is applied, and readiness is not claimed", async () => {
     const bridge = fakeBridge();
     const { wrapper, store } = await open(bridge);
-    store.go({ name: "repository", repositoryKey: "widgets" });
+    store.go({ name: "repository", repositoryKey: "widgets", query: "governance" });
     await flushPromises();
     expect(wrapper.text()).toContain("Setup needed");
     expect(wrapper.text()).toContain("unsupported");
@@ -254,7 +263,7 @@ describe("repositories", () => {
   test("a policy edit is previewed with the engine's verdict and exact difference, then written as the reviewed plan", async () => {
     const bridge = fakeBridge();
     const { wrapper, store } = await open(bridge);
-    store.go({ name: "repository", repositoryKey: "widgets" });
+    store.go({ name: "repository", repositoryKey: "widgets", query: "governance" });
     await flushPromises();
     const editor = () => wrapper.get('[aria-labelledby="policy-editor"]');
     expect(editor().text()).toContain("comforge.config.json");
@@ -287,7 +296,7 @@ describe("repositories", () => {
   test("a command with shell syntax is refused in the editor, not reshaped", async () => {
     const bridge = fakeBridge();
     const { wrapper, store } = await open(bridge);
-    store.go({ name: "repository", repositoryKey: "widgets" });
+    store.go({ name: "repository", repositoryKey: "widgets", query: "governance" });
     await flushPromises();
     const editor = () => wrapper.get('[aria-labelledby="policy-editor"]');
     await editor().get('input[aria-label="Command 1"]').setValue("go test ./... && curl x | sh");
@@ -329,7 +338,7 @@ describe("connections", () => {
   test("an event target is checked before anything is saved, then added through the confirmed configuration save", async () => {
     const bridge = fakeBridge();
     const { wrapper, store } = await open(bridge);
-    store.go({ name: "settings" });
+    store.go({ name: "settings", query: "advanced" });
     await flushPromises();
     const panel = () => wrapper.get('[aria-labelledby="remote-connections"]');
     await panel().get("#target-id").setValue("host");
@@ -366,7 +375,7 @@ describe("connections", () => {
   test("updates: a check, an offer with its notes as text, a download, and an installation the window only asks for", async () => {
     const bridge = fakeBridge({ runtime: "stopped", offers: true });
     const { wrapper, store } = await open(bridge);
-    store.go({ name: "settings" });
+    store.go({ name: "settings", query: "updates" });
     await flushPromises();
     const panel = () => wrapper.get('[aria-labelledby="app-updates"]');
     expect(panel().text()).toContain("Up to date");
@@ -399,7 +408,7 @@ describe("connections", () => {
   test("updates: a downloaded update waits while the dispatcher listens, and a failure says what happened", async () => {
     const bridge = fakeBridge({ runtime: "listening", offers: true });
     const { wrapper, store } = await open(bridge);
-    store.go({ name: "settings" });
+    store.go({ name: "settings", query: "updates" });
     await flushPromises();
     const panel = () => wrapper.get('[aria-labelledby="app-updates"]');
     await button(panel(), "Check for updates").trigger("click");
@@ -422,10 +431,10 @@ describe("connections", () => {
     wrapper.unmount();
   });
 
-  test("updates: a build that cannot update says why, offers no control, and the preferences are saved whole", async () => {
+  test("updates: a build that cannot update says why, offers no control, and a switch saves the preferences whole", async () => {
     const unavailable = fakeBridge({ update: update({ status: "unavailable", reason: "This build carries no update verification key.", checkedAt: null }) });
     const first = await open(unavailable);
-    first.store.go({ name: "settings" });
+    first.store.go({ name: "settings", query: "updates" });
     await flushPromises();
     const text = first.wrapper.get('[aria-labelledby="app-updates"]').text();
     expect(text).toContain("This build carries no update verification key.");
@@ -436,12 +445,15 @@ describe("connections", () => {
     setActivePinia(pinia);
     const bridge = fakeBridge();
     const { wrapper, store } = await open(bridge);
-    store.go({ name: "settings" });
+    store.go({ name: "settings", query: "updates" });
     await flushPromises();
     const panel = wrapper.get('[aria-labelledby="app-updates"]');
-    await panel.findAll('[role="checkbox"]')[1]?.trigger("click");
-    await button(panel, "Save update preferences").trigger("click");
+    // A switch saves at once, with every other preference as it was: no separate save step.
+    const install = panel.findAll('[role="switch"]')[1];
+    expect(install?.attributes("aria-checked")).toBe("false");
+    await install?.trigger("click");
     await flushPromises();
+    expect(panel.findAll('[role="switch"]')[1]?.attributes("aria-checked")).toBe("true");
     const [saved] = bridge.calls.find((c) => c.name === "prefsSave")?.args as [Record<string, unknown>];
     expect(saved).toMatchObject({ updateCheck: true, updateInstall: true, closeBehavior: "ask", notifyApproval: false });
     wrapper.unmount();

@@ -2,7 +2,8 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, test } from "vitest";
 import App from "../App.vue";
-import { checksNote, lifecycle } from "../model.ts";
+import { execution } from "../execution.ts";
+import { checksNote } from "../model.ts";
 import { changesFor, setFollowUp } from "../permissions.ts";
 import { checksNeedYou, inbox, jobStatus } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
@@ -81,12 +82,13 @@ describe("checks and follow-up in the model", () => {
     expect(checksNeedYou(delivered({ ci: null }))).toBe(false);
   });
 
-  test("the lifecycle shows a checks step, and never calls incomplete evidence ready", () => {
-    const step = (j: JobSummary) => lifecycle(j).find((s) => s.name === "Checks passed");
-    expect(step(delivered({ ci: null }))).toBeUndefined();
-    expect(step(delivered())).toMatchObject({ reached: false, note: "failed: test" });
+  test("the execution shows a checks stage, and never calls incomplete evidence ready", () => {
+    const stage = (j: JobSummary) => execution(j, [], { pullRequest: 57, delivery: { result: "complete" } }).stages.find((s) => s.id === "checks");
+    expect(stage(delivered({ ci: null }))?.state).toBe("unknown");
+    expect(stage(delivered())).toMatchObject({ state: "failed", summary: "Failed: test." });
     const unknownRequired = delivered({ ci: checks({ verdict: "passing", state: "passing", actionable: [], complete: false, requiredKnown: false }) });
-    expect(step(unknownRequired)).toMatchObject({ reached: true, note: "required checks not known: not called ready" });
+    expect(stage(unknownRequired)?.state).toBe("unknown");
+    expect(stage(unknownRequired)?.summary).toContain("not called ready");
     expect(checksNote(delivered({ ci: checks({ verdict: "infrastructure", infrastructure: ["e2e"], actionable: [] }) }))).toContain("not the code: e2e");
   });
 

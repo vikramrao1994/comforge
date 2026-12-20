@@ -358,7 +358,7 @@ export function notes(candidates: readonly Candidate[], intent?: Intent): string
   const signed = candidates.filter((c) => c.signing === "signed");
   const updating = candidates.filter((c) => c.update);
   const lines = [
-    `Comforge Dispatcher Desktop ${first.version}, built from commit \`${first.commit}\`.`,
+    `Comforge Studio ${first.version} (formerly Comforge Dispatcher Desktop), built from commit \`${first.commit}\`.`,
     "",
     ...(intent ? [intent.summary, "", ...intent.changes.map((c) => `- ${c}`), ""] : []),
     unsigned.length === 0 && signed.length > 0

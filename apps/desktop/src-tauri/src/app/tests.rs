@@ -94,6 +94,7 @@ fn rig() -> Rig {
     let script = Arc::new(Script::default());
     let app = App {
         engine: EngineClient::new(launcher.clone()),
+        reads: EngineClient::new(launcher.clone()),
         info: EngineInfo { launcher, verification: "development".into(), problem: None },
         supervisor: Supervisor::new(Duration::from_secs(5)),
         workspace: Workspace::default(),
@@ -107,6 +108,7 @@ fn rig() -> Rig {
         sign_in: Default::default(),
         updates: crate::update::Updates::unavailable(env!("CARGO_PKG_VERSION"), "a test build does not update"),
         credentials: Default::default(),
+        last_crash: None,
     };
     std::fs::create_dir_all(root.join("app")).unwrap();
     std::fs::set_permissions(root.join("app"), std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -1133,4 +1135,60 @@ fn research_tools_a_weaker_test_first_mode_and_raised_limits_are_named() {
     }
     assert!(!found.iter().any(|w| w.contains("attemptTimeoutSeconds")), "a shorter timeout narrows: {found:?}");
     assert!(widenings(&after, &before).iter().all(|w| !w.contains("research") && !w.contains("web")), "{:?}", widenings(&after, &before));
+}
+
+#[test]
+fn only_reads_that_write_nothing_run_on_the_read_lane() {
+    use crate::engine::{lane, Lane, READ_LANE};
+    for m in READ_LANE {
+        assert_eq!(lane(m), Lane::Reads, "{m}");
+    }
+    // Every control, plan, apply, configuration and knowledge method stays on the authority lane,
+    // and so do the queue's own reads (they are fast and must see writes in order).
+    for m in [
+        "status",
+        "events",
+        "inspect",
+        "configRead",
+        "configSave",
+        "scanPreview",
+        "retryPlan",
+        "answerPlan",
+        "authorize",
+        "retry",
+        "recover",
+        "cancel",
+        "pause",
+        "resume",
+        "answer",
+        "setupPreview",
+        "setupApply",
+        "policyPreview",
+        "policyApply",
+        "specPublish",
+        "artifactsAttach",
+        "knowledgeSearch",
+        "knowledgeGet",
+        "knowledgeStatus",
+        "knowledgeRebuild",
+        "watch",
+    ] {
+        assert_eq!(lane(m), Lane::Authority, "{m}");
+    }
+}
+
+#[test]
+fn a_read_lane_request_starts_its_own_engine_and_leaves_the_authority_lane_alone() {
+    let r = rig();
+    assert!(!r.app.engine.connected() && !r.app.reads.connected());
+    // The dispatcher's doctor is a read lane method: only the second engine starts.
+    let _ = r.app.engine_read("doctor", json!({ "offline": true }));
+    assert!(r.app.reads.connected());
+    assert!(!r.app.engine.connected());
+    // The queue is read on the authority lane.
+    assert!(!jobs(&r.app).is_empty());
+    assert!(r.app.engine.connected());
+    // Both end together (before an update replaces the bundle, and at quit).
+    r.app.engines_shutdown();
+    assert!(!r.app.engine.connected() && !r.app.reads.connected());
 }

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { BASELINE_FEED, buildDesktop, CAPTURE_BUDGET } from "../../lib/desktop";
+import { BASELINE_FEED, buildDesktop, CAPTURE_BUDGET, productName } from "../../lib/desktop";
 
 const SITE = path.resolve(import.meta.dirname, "../..");
 const REPO = path.resolve(SITE, "../..");
@@ -306,5 +306,16 @@ describe("the desktop application as the site states it", () => {
     expect(data).toBeNull();
     expect(feed).toEqual(BASELINE_FEED);
     expect(problems).toContain("releases/desktop: no release record");
+  });
+});
+
+describe("productName", () => {
+  it("names a release as it shipped: Dispatcher Desktop before 0.1.5, Comforge Studio from 0.1.5", () => {
+    expect(productName("0.1.0")).toBe("Comforge Dispatcher Desktop");
+    expect(productName("0.1.4")).toBe("Comforge Dispatcher Desktop");
+    expect(productName("0.1.5")).toBe("Comforge Studio");
+    expect(productName("0.1.12")).toBe("Comforge Studio");
+    expect(productName("0.2.0")).toBe("Comforge Studio");
+    expect(productName("1.0.0")).toBe("Comforge Studio");
   });
 });

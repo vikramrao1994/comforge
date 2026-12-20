@@ -41,9 +41,11 @@ describe("the window's design", () => {
 
   test("the signal is paired with a heavier weight and a word for the same state", () => {
     const css = text("ui/styles.css");
-    expect(css).toMatch(/li\[data-current\] \.node \{ border-color: var\(--site-signal\)/);
-    expect(css).toMatch(/li\[data-current\] \.name \{ font-weight: 600/);
-    expect(text("ui/components/LifecycleRail.vue")).toMatch(/step\.current \? "now"/);
+    expect(css).toMatch(
+      /\.lane-item\[data-state="current"\] \.lane-node, \.lane-item\[data-state="busy"\] \.lane-node \{ border-left-color: var\(--site-signal\)/,
+    );
+    expect(css).toMatch(/\.lane-name \{[^}]*font-weight: 600/);
+    expect(text("ui/components/ExecutionMap.vue")).toMatch(/where the job is/);
   });
 
   test("nothing in the window declares keyframes or an animation: its motion is transitions on the tokens", () => {
@@ -55,10 +57,10 @@ describe("the window's design", () => {
     }
   });
 
-  test("every transition the window names is defined, by the website (state) or the window (view, list)", () => {
+  test("every transition the window names is defined, by the website (state) or the window (view, list, panel)", () => {
     const css = `${MAIN_CSS}\n${text("ui/styles.css")}`;
     const names = new Set(sources.flatMap((s) => [...s.text.matchAll(/<Transition(?:Group)?\b[^>]*\bname="([a-z-]+)"/g)].map((m) => m[1] as string)));
-    expect([...names].sort()).toEqual(["list", "state", "view"]);
+    expect([...names].sort()).toEqual(["list", "panel", "state", "view"]);
     for (const name of names) expect([name, css.includes(`.${name}-enter-active`)]).toEqual([name, true]);
   });
 

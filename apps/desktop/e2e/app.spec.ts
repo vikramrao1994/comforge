@@ -44,7 +44,7 @@ const shot = async (page: Page, name: string) => {
 
 test("renders styled under the packaged content security policy", async ({ page }) => {
   const violations = await open(page, "inbox");
-  await expect(page.locator("h1")).toHaveText("Inbox");
+  await expect(page.locator("h1")).toHaveText("Overview");
   // Styled, not a bare document: the shell is a two-column grid and the action is a filled button.
   expect(await page.locator(".frame").evaluate((el) => getComputedStyle(el).display)).toBe("grid");
   const action = page.getByRole("button", { name: "Review approval" });
@@ -108,7 +108,7 @@ test("navigation, setup and a narrow window", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Start listening/ })).toBeDisabled();
   await shot(page, "setup");
   await open(page, "inbox");
-  for (const name of ["Jobs", "Repositories", "Settings"]) {
+  for (const name of ["Workflows", "Executions", "Repositories", "Settings"]) {
     await activate(page, page.getByRole("navigation", { name: "Main" }).getByRole("button", { name }));
     await expect(page.locator("h1")).toBeFocused();
     await shot(page, name.toLowerCase());
@@ -121,7 +121,7 @@ test("navigation, setup and a narrow window", async ({ page }) => {
 for (const scheme of ["light", "dark"] as const)
   test(`no accessibility violation: repository governance, ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    await open(page, "inbox", "repository");
+    await open(page, "inbox", "governance");
     await expect(page.getByRole("heading", { name: "Policies and configuration" })).toBeVisible();
     await settle(page);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
@@ -132,7 +132,7 @@ for (const scheme of ["light", "dark"] as const)
   });
 
 test("a policy edit is reviewed from the keyboard: the engine's verdict and the exact difference come first", async ({ page }) => {
-  const violations = await open(page, "inbox", "repository");
+  const violations = await open(page, "inbox", "governance");
   const editor = page.locator('[aria-labelledby="policy-editor"]');
   await editor.getByLabel("Command 1", { exact: true }).fill("go test -race ./...");
   await activate(page, editor.getByRole("button", { name: "Use these commands" }));
@@ -151,7 +151,7 @@ test("a policy edit is reviewed from the keyboard: the engine's verdict and the 
 });
 
 test("screenshot: a policy edit under review (synthetic data)", async ({ page }) => {
-  await open(page, "inbox", "repository");
+  await open(page, "inbox", "governance");
   const editor = page.locator('[aria-labelledby="policy-editor"]');
   await editor.getByLabel("Command 1", { exact: true }).fill("go test -race ./...");
   await activate(page, editor.getByRole("button", { name: "Use these commands" }));
@@ -163,7 +163,7 @@ test("screenshot: a policy edit under review (synthetic data)", async ({ page })
 for (const scheme of ["light", "dark"] as const)
   test(`no accessibility violation: settings and remote connections, ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    const violations = await open(page, "inbox", "settings");
+    const violations = await open(page, "inbox", "advanced");
     const panel = page.locator('[aria-labelledby="remote-connections"]');
     await expect(panel).toBeVisible();
     await activate(page, panel.locator("summary", { hasText: "Add an event target" }));
@@ -191,8 +191,12 @@ for (const scheme of ["light", "dark"] as const)
   test(`a blocked job says why and what to do, with the exact code under details: ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     const violations = await open(page, "inbox", "blocked");
-    await expect(page.getByText("A check before launch failed, so no agent was started.")).toBeVisible();
-    await expect(page.getByText("Fix what the findings below name, then retry.")).toBeVisible();
+    // The banner says it; the execution's inspector repeats it for the stage it stopped at.
+    const banner = page.locator(".banner").first();
+    await expect(banner.getByText("A check before launch failed, so no agent was started.")).toBeVisible();
+    // The specific finding is the next step (the generic one is not repeated beside it).
+    await expect(banner.getByText(/validation-commands: the validation command is not permitted/)).toBeVisible();
+    await expect(page.locator(".exec-inspector")).toContainText("preflight-failed");
     await settle(page);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(results.violations.map((v) => v.id)).toEqual([]);
@@ -203,7 +207,7 @@ for (const scheme of ["light", "dark"] as const)
 for (const scheme of ["light", "dark"] as const)
   test(`updates: an offer is downloaded and installed from the keyboard, with no accessibility violation: ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    const violations = await open(page, "update", "settings");
+    const violations = await open(page, "update", "updates");
     const panel = page.locator('[aria-labelledby="app-updates"]');
     await expect(panel.getByText("Version 0.1.2 is available")).toBeVisible();
     await expect(panel.locator("pre")).toContainText("Synthetic release notes");
@@ -245,8 +249,7 @@ test("motion uses the website's tokens, and reduced motion collapses them: the s
   expect((await motion(page)).base).toBe(240);
   // The person's own choice, in Settings › Appearance, whatever the system says.
   await activate(page, page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Settings" }));
-  await activate(page, page.locator("#motion"));
-  await activate(page, page.getByRole("option", { name: "Reduce motion" }));
+  await activate(page, page.getByRole("switch", { name: "Reduce motion" }));
   expect(await motion(page)).toEqual({ fast: 0.01, base: 0.01, slow: 0.01 });
   await page.reload();
   await expect(page.locator("h1")).toBeVisible();
@@ -255,7 +258,7 @@ test("motion uses the website's tokens, and reduced motion collapses them: the s
 
 test("a new screen replaces the old one at once: never two headings, focus on the new one", async ({ page }) => {
   await open(page, "inbox");
-  for (const name of ["Jobs", "Repositories", "Settings", "Inbox"]) {
+  for (const name of ["Workflows", "Executions", "Repositories", "Settings", "Overview"]) {
     await activate(page, page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: new RegExp(`^${name}`) }));
     expect(await page.locator("h1").count()).toBe(1);
     await expect(page.locator("h1")).toBeFocused();
@@ -268,7 +271,8 @@ for (const scheme of ["light", "dark"] as const)
     await page.emulateMedia({ colorScheme: scheme });
     await open(page, "inbox");
     const nav = page.getByRole("navigation", { name: "Main" });
-    for (const name of ["Inbox", "Jobs", "Repositories", "Settings"]) await expect(nav.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
+    for (const name of ["Overview", "Workflows", "Executions", "Repositories", "Settings"])
+      await expect(nav.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
     for (const action of await page.locator(".job-row .end button").all()) {
       const box = await action.boundingBox();
       expect(box && box.x + box.width).toBeLessThanOrEqual(760);
@@ -307,18 +311,18 @@ test("smoke 004: a recorded pull request with delivery unconfirmed is never offe
 
 test("repository tabs follow the keyboard pattern: arrows move and select, one tab stop", async ({ page }) => {
   await open(page, "inbox", "repository");
-  const governance = page.getByRole("tab", { name: "Governance" });
-  await governance.focus();
+  const overview = page.getByRole("tab", { name: "Overview" });
+  await overview.focus();
   await page.keyboard.press("ArrowRight");
   const permissions = page.getByRole("tab", { name: "Permissions" });
   await expect(permissions).toBeFocused();
   await expect(permissions).toHaveAttribute("aria-selected", "true");
-  await expect(governance).toHaveAttribute("tabindex", "-1");
+  await expect(overview).toHaveAttribute("tabindex", "-1");
   await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "tab-permissions");
   await page.keyboard.press("End");
-  await expect(page.getByRole("tab", { name: "Dispatcher" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Automation" })).toBeFocused();
   await page.keyboard.press("Home");
-  await expect(governance).toBeFocused();
+  await expect(overview).toBeFocused();
 });
 
 // ── Repository permissions (#198) ───────────────────────────────────────────────────────────
@@ -345,7 +349,7 @@ test("permissions: eligible development values are selected, imported and saved 
   await page.getByRole("checkbox", { name: "Web search" }).focus();
   await page.keyboard.press("Space");
   await expect(page.getByText("Research: web search allowed")).toBeVisible();
-  await activate(page, page.getByRole("button", { name: "Review and save…" }));
+  await activate(page, page.getByRole("button", { name: "Review and save" }));
   const imports = (await calls(page)).filter((c) => c.name === "envImport").map((c) => c.args);
   expect(imports).toEqual([
     [
@@ -377,12 +381,16 @@ for (const scheme of ["light", "dark"] as const) {
   test(`workspace screens and overlays have no accessibility violation and no CSP refusal: ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     const violations = await open(page, "inbox");
-    await activate(page, page.getByRole("button", { name: "New", exact: true }));
+    await activate(page, page.getByRole("button", { name: "New spec", exact: true }));
     await settle(page);
     await expect(page.locator("h1")).toHaveText("New specification");
     expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
-    await activate(page, page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /^Knowledge/ }));
+    // Knowledge is reached from the command palette (#201), not the navigation.
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.keyboard.type("Knowledge");
+    await page.keyboard.press("Enter");
     await settle(page);
+    await expect(page.locator("h1")).toHaveText("Knowledge");
     await page.getByLabel("Search words").fill("native confirmation");
     await page.keyboard.press("Enter");
     await settle(page);
@@ -411,7 +419,11 @@ test("the command palette is keyboard-only navigation: it opens a place and retu
   await page.keyboard.press("Escape");
   await expect(opener).toBeFocused();
   await page.keyboard.press("ControlOrMeta+k");
+  // Type only once the palette's field has focus (under load the dialog opens a frame later).
+  await expect(page.getByRole("combobox")).toBeFocused();
   await page.keyboard.type("widget 18");
+  // Enter chooses the selected option: wait until the list shows the match first.
+  await expect(page.locator('[role="option"][aria-selected="true"]')).toContainText("WIDGET-18");
   await page.keyboard.press("Enter");
   await settle(page);
   await expect(page.locator("h1")).toContainText("18");
@@ -421,7 +433,7 @@ test("the command palette is keyboard-only navigation: it opens a place and retu
 
 test("a specification is reviewed and published from the keyboard; the publish is one call, after the review", async ({ page }) => {
   await open(page, "inbox");
-  await activate(page, page.getByRole("button", { name: "New", exact: true }));
+  await activate(page, page.getByRole("button", { name: "New spec", exact: true }));
   await settle(page);
   await page.locator("#spec-ticket").fill("WIDGET-57");
   await page.locator("#spec-title").fill("Retry once");
@@ -441,7 +453,7 @@ test("a specification is reviewed and published from the keyboard; the publish i
 test("the smallest window: the editor becomes tabs, nothing scrolls sideways", async ({ page }) => {
   await page.setViewportSize({ width: 760, height: 560 });
   await open(page, "inbox");
-  await activate(page, page.getByRole("button", { name: "New", exact: true }));
+  await activate(page, page.getByRole("button", { name: "New spec", exact: true }));
   await settle(page);
   await expect(page.getByRole("tab", { name: "Preview" })).toBeVisible();
   await expect(page.locator("#spec-preview-pane")).toBeHidden();
@@ -472,9 +484,138 @@ for (const scheme of ["light", "dark"] as const)
 test("follow-up: the owner stops the rounds from the keyboard; a round names the budget it runs under", async ({ page }) => {
   await open(page, "follow-up", "follow-up");
   await expect(page.getByText("1 used · 1 left")).toBeVisible();
-  await activate(page, page.getByRole("button", { name: "Stop follow-up rounds…" }));
+  await activate(page, page.getByRole("button", { name: "Stop follow-up rounds" }));
   const sent = (await calls(page)).filter((c) => c.name === "control:followUp").map((c) => c.args);
   expect(sent).toEqual([[{ jobId: `job-${"1".repeat(32)}`, action: "stop" }]]);
   await open(page, "follow-up", "follow-up-round");
   await expect(page.getByText(/Round 1 of a follow-up budget, started by failed checks/)).toBeVisible();
+});
+
+// ── #201: the workflow workspace, compact settings, repositories and the execution map ─────
+for (const scheme of ["light", "dark"] as const)
+  for (const view of ["notifications", "updates", "advanced", "workflows", "repositories", "repository", "blocked", "running"] as const)
+    test(`no accessibility violation and no CSP refusal: ${view}, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const violations = await open(page, "inbox", view);
+      await expect(page.locator("h1")).toBeVisible();
+      await settle(page);
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      expect(violations).toEqual([]);
+    });
+
+test("settings: every switch sits in the same column, inside the window, and toggles from the keyboard", async ({ page }) => {
+  await open(page, "inbox", "notifications");
+  const switches = page.getByRole("switch");
+  const boxes = await Promise.all((await switches.all()).map((s) => s.boundingBox()));
+  const rights = boxes.map((b) => Math.round((b?.x ?? 0) + (b?.width ?? 0)));
+  // Aligned: every switch ends at the same x, within a pixel.
+  expect(Math.max(...rights) - Math.min(...rights)).toBeLessThanOrEqual(1);
+  // Every row is at least 44 px tall: a comfortable hit area.
+  for (const row of await page.locator(".pref-row").all()) expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+  const first = switches.first();
+  await first.focus();
+  await page.keyboard.press("Space");
+  await expect(first).toHaveAttribute("aria-checked", "true");
+  expect((await calls(page)).filter((c) => c.name === "prefsSave")).toHaveLength(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+for (const size of [
+  { width: 1280, height: 800 },
+  { width: 1024, height: 768 },
+  { width: 800, height: 600 },
+  { width: 760, height: 560 },
+] as const)
+  test(`no horizontal overflow and no clipped control at ${size.width}×${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    for (const view of ["notifications", "repositories", "workflows", "blocked"] as const) {
+      await open(page, "inbox", view);
+      await expect(page.locator("h1")).toBeVisible();
+      await settle(page);
+      expect([view, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)]).toEqual([view, true]);
+      const main = await page.locator("main").boundingBox();
+      for (const control of await page.locator('main [role="switch"], main [role="tab"], main .flow-job, main .job-row .end button').all()) {
+        if (!(await control.isVisible())) continue;
+        const box = await control.boundingBox();
+        expect([view, box && main && box.x + box.width <= main.x + main.width + 1]).toEqual([view, true]);
+      }
+    }
+  });
+
+test("the execution map: stages are tabs over one inspector; arrows move; reading sends nothing", async ({ page }) => {
+  await open(page, "inbox", "blocked");
+  const stages = page.locator(".exec .lane");
+  const selected = stages.getByRole("tab", { selected: true });
+  await expect(selected).toBeVisible();
+  const before = await selected.textContent();
+  await selected.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(stages.getByRole("tab", { selected: true })).toBeFocused();
+  expect(await stages.getByRole("tab", { selected: true }).textContent()).not.toBe(before);
+  await expect(page.locator(".exec-inspector")).toContainText("Source");
+  expect((await calls(page)).filter((c) => c.name === "control")).toEqual([]);
+});
+
+// #201, R7: larger text. The window's sizes are rem-based, so a larger root font size is what
+// macOS text scaling and browser zoom of text do; at 125 % and 150 %, nothing scrolls sideways
+// and no control is cut off, on the screens this initiative changed.
+for (const scale of [125, 150] as const)
+  test(`text at ${scale} %: no horizontal overflow and no clipped control`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    for (const view of ["notifications", "workflows", "repositories", "blocked", "running"] as const) {
+      await open(page, "inbox", view);
+      await page.evaluate((s) => {
+        document.documentElement.style.fontSize = `${s}%`;
+      }, scale);
+      await expect(page.locator("h1")).toBeVisible();
+      await settle(page);
+      expect([view, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)]).toEqual([view, true]);
+      const main = await page.locator("main").boundingBox();
+      for (const control of await page.locator('main [role="switch"], main [role="tab"], main button').all()) {
+        if (!(await control.isVisible())) continue;
+        const box = await control.boundingBox();
+        expect([view, box && main && box.x + box.width <= main.x + main.width + 1]).toEqual([view, true]);
+      }
+    }
+  });
+
+test("agents: a blocked-before-launch job shows no lit agent, a running one a lit one, each named in words", async ({ page }) => {
+  await open(page, "inbox", "blocked");
+  const agent = page.locator(".job-meta .agent-identity");
+  // Only configured, not recorded: named as configured, a neutral face, nothing lit.
+  await expect(agent).toContainText("(configured)");
+  await expect(agent.locator(".agent-avatar")).toHaveAttribute("data-variant", "none");
+  await expect(agent.locator(".agent-avatar")).not.toHaveAttribute("data-active", /.*/);
+  // The avatar is decorative: its name is the words beside it.
+  await expect(agent.locator("svg")).toHaveAttribute("aria-hidden", "true");
+  // Running, but the record names no agent: still not attributed, still not lit.
+  await open(page, "inbox", "running");
+  await expect(page.locator(".job-meta .agent-avatar")).not.toHaveAttribute("data-active", /.*/);
+  // Nothing in the window animates forever: no running CSS animation on any avatar.
+  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.effect && (a as CSSAnimation).animationName).length)).toBe(0);
+});
+
+// #201, R12: one action system. Every visible button names its action without a trailing
+// ellipsis; the window's main actions carry a glyph; confirmation is unchanged (other tests
+// still go through the native dialogs).
+test("actions: no visible button label ends in an ellipsis, and main actions carry a glyph", async ({ page }) => {
+  for (const view of ["", "blocked", "workflows", "notifications", "updates", "repository", "approval"] as const) {
+    await open(page, "inbox", view || undefined);
+    await expect(page.locator("h1")).toBeVisible();
+    for (const b of await page.locator("main button:visible, header button:visible").all()) {
+      const text = ((await b.textContent()) ?? "").trim();
+      expect([view, text.endsWith("…")]).toEqual([view, false]);
+    }
+  }
+  await open(page, "inbox", "blocked");
+  for (const name of ["Retry", "Review permissions", "Cancel job", "on GitHub"])
+    expect([
+      name,
+      await page
+        .getByRole("button", { name: new RegExp(name) })
+        .first()
+        .locator("svg")
+        .count(),
+    ]).not.toEqual([name, 0]);
 });

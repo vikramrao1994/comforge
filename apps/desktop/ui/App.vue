@@ -20,23 +20,39 @@ import RepositoryView from "./views/RepositoryView.vue";
 import SettingsView from "./views/SettingsView.vue";
 import SetupView from "./views/SetupView.vue";
 import SpecView from "./views/SpecView.vue";
+import WorkflowsView from "./views/WorkflowsView.vue";
 
 const store = useDispatcher();
 const feedback = useFeedback();
 const palette = ref(false);
 const mac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 /** Cmd/Ctrl+K opens the palette from anywhere; it only ever navigates. */
-function onKey(event: KeyboardEvent) {
+async function onKey(event: KeyboardEvent) {
   if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
     event.preventDefault();
-    palette.value = !palette.value;
+    // Decided from the dialog itself, not the last known flag: the dialog's close event comes in a
+    // later task, so after Escape the flag can still say open while the dialog is closed. Then
+    // the flag is reset first, so setting it opens the dialog again.
+    const open = document.querySelector<HTMLDialogElement>("dialog.palette")?.open ?? false;
+    if (open) {
+      palette.value = false;
+      return;
+    }
+    if (palette.value) {
+      palette.value = false;
+      await nextTick();
+    }
+    palette.value = true;
   }
 }
 const main = ref<HTMLElement | null>(null);
+// The primary shell (#201): what needs you, the configured workflow, its executions, the
+// repositories, this computer's settings. Knowledge is reached from the palette (⌘K) and from a
+// repository's Governance tab.
 const nav: { name: RouteName; label: string; icon: string }[] = [
-  { name: "inbox", label: "Inbox", icon: "i-lucide-inbox" },
-  { name: "jobs", label: "Jobs", icon: "i-lucide-list-checks" },
-  { name: "knowledge", label: "Knowledge", icon: "i-lucide-book-open" },
+  { name: "inbox", label: "Overview", icon: "i-lucide-layout-dashboard" },
+  { name: "workflows", label: "Workflows", icon: "i-lucide-workflow" },
+  { name: "jobs", label: "Executions", icon: "i-lucide-list-checks" },
   { name: "repositories", label: "Repositories", icon: "i-lucide-folder-git-2" },
   { name: "settings", label: "Settings", icon: "i-lucide-settings" },
 ];
@@ -47,10 +63,10 @@ const section = computed<RouteName>(() => {
   if (n === "new") return "inbox";
   return n;
 });
-const views = { inbox: InboxView, jobs: JobsView, job: JobView, approval: ApprovalView, repositories: RepositoriesView, repository: RepositoryView, setup: SetupView, settings: SettingsView, new: SpecView, knowledge: KnowledgeView };
+const views = { inbox: InboxView, jobs: JobsView, job: JobView, approval: ApprovalView, repositories: RepositoriesView, repository: RepositoryView, setup: SetupView, settings: SettingsView, new: SpecView, knowledge: KnowledgeView, workflows: WorkflowsView };
 const view = computed(() => views[store.route.name]);
 const leaveAtOnce = (_el: Element, done: () => void) => done();
-const viewKey = computed(() => `${store.route.name}:${store.route.jobId ?? ""}:${store.route.repositoryKey ?? ""}:${store.route.handle ?? ""}`);
+const viewKey = computed(() => `${store.route.name}:${store.route.jobId ?? ""}:${store.route.repositoryKey ?? ""}:${store.route.handle ?? ""}:${store.route.query ?? ""}`);
 
 onMounted(async () => {
   window.addEventListener("keydown", onKey);
@@ -83,9 +99,11 @@ watch(viewKey, async (next, previous) => {
       <a class="skip" href="#main">Skip to content</a>
       <header class="topbar">
         <SiteLogo />
-        <span class="product text-muted">Dispatcher</span>
+        <span class="product text-muted">Studio</span>
+        <!-- A notarized build carries no signing badge; it is still a developer preview (#201, R14). -->
+        <UBadge v-if="store.boot && !signingLabel(store.boot.signing).badge" class="product" color="neutral" variant="outline" size="sm" title="Comforge Studio is a developer preview">Preview</UBadge>
         <UBadge v-if="store.boot && signingLabel(store.boot.signing).badge" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="signingLabel(store.boot.signing).title">{{ signingLabel(store.boot.signing).badge }}</UBadge>
-        <UButton v-if="store.update && ['available', 'downloaded'].includes(store.update.status)" color="neutral" variant="outline" size="xs" @click="store.go({ name: 'settings' })">Update {{ store.update.available?.version }}</UButton>
+        <UButton v-if="store.update && ['available', 'downloaded'].includes(store.update.status)" color="neutral" variant="outline" size="xs" @click="store.go({ name: 'settings', query: 'updates' })">Update {{ store.update.available?.version }}</UButton>
         <span class="spacer" />
         <StatusStrip />
         <div class="top-actions">
@@ -102,7 +120,7 @@ watch(viewKey, async (next, previous) => {
           >
             <span v-if="feedback.unread" class="pill nav-count" data-tone="info" aria-hidden="true">{{ feedback.unread > 99 ? "99+" : feedback.unread }}</span>
           </UButton>
-          <UButton v-if="store.configured" size="sm" icon="i-lucide-plus" @click="store.go({ name: 'new' })">New</UButton>
+          <UButton v-if="store.configured" size="sm" icon="i-lucide-plus" @click="store.go({ name: 'new' })">New spec</UButton>
         </div>
       </header>
       <div class="frame">

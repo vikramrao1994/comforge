@@ -118,6 +118,7 @@ strong { color: var(--ui-text-highlighted); }
 .list > * { padding: var(--desk-space-3) 0; border-bottom: 1px solid var(--ui-border); }
 .list > *:last-child { border-bottom: 0; }
 .tabs { display: flex; gap: var(--desk-space-1); border-bottom: 1px solid var(--ui-border); margin: var(--desk-space-4) 0; }
+.tabs [role="tab"] { box-shadow: inset 0 0 0 var(--ui-primary); transition: box-shadow var(--motion-fast) var(--motion-ease-standard); }
 .tabs [aria-selected="true"] { font-weight: 600; box-shadow: inset 0 -2px 0 var(--ui-primary); }
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--desk-space-1) var(--desk-space-5); margin: var(--desk-space-2) 0; }
 dl.facts dt { color: var(--ui-text-muted); }
@@ -136,7 +137,7 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 .section-head h2 { margin: 0; }
 
 /* ── State banner: what is happening, why, what to do. Tone is a border, a glyph and words. ── */
-.banner { display: grid; align-content: start; grid-template-columns: auto minmax(0, 1fr); gap: var(--desk-space-1) var(--desk-space-3); padding: var(--desk-space-3) var(--desk-space-4); border: 0; border-left: 3px solid; border-radius: var(--radius-group); background: var(--surface-inset); }
+.banner { transition: border-color var(--motion-base) var(--motion-ease-standard); display: grid; align-content: start; grid-template-columns: auto minmax(0, 1fr); gap: var(--desk-space-1) var(--desk-space-3); padding: var(--desk-space-3) var(--desk-space-4); border: 0; border-left: 3px solid; border-radius: var(--radius-group); background: var(--surface-inset); }
 .banner[data-tone="ok"] { border-left-color: var(--ui-success); }
 .banner[data-tone="info"] { border-left-color: var(--ui-info); }
 .banner[data-tone="warn"] { border-left-color: var(--ui-warning); }
@@ -146,18 +147,6 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 .banner .headline { font-weight: 600; color: var(--ui-text-highlighted); margin: 0; }
 .banner .why, .banner .next { margin: 0; }
 .banner .actions { grid-column: 2; display: flex; align-items: center; gap: var(--desk-space-2); flex-wrap: wrap; margin-top: var(--desk-space-2); }
-
-/* ── Lifecycle rail: the visual grammar's rail (nodes on a hairline), filled where recorded.
-   The current stage is the one live path: the signal colour, a heavier weight and its word. ── */
-.rail-steps { list-style: none; margin: 0; padding: 0; position: relative; }
-.rail-steps li { position: relative; display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: var(--desk-space-2); padding: 0 0 var(--desk-space-3); }
-.rail-steps li:not(:last-child)::before { content: ""; position: absolute; left: calc(0.625rem - 0.5px); top: 0.9rem; bottom: -0.1rem; width: 1px; background: var(--site-connector); }
-.rail-steps .node { margin: 0.3rem auto 0; width: 10px; height: 10px; border-radius: 999px; border: 1px solid var(--site-node); background: var(--ui-bg); transition: background-color var(--motion-base) var(--motion-ease-standard), border-color var(--motion-base) var(--motion-ease-standard); }
-.rail-steps li[data-reached] .node { background: var(--site-node); }
-.rail-steps li[data-current] .node { border-color: var(--site-signal); border-width: 2px; }
-.rail-steps .name { color: var(--ui-text); }
-.rail-steps li:not([data-reached]):not([data-current]) .name { color: var(--ui-text-muted); }
-.rail-steps li[data-current] .name { font-weight: 600; color: var(--ui-text-highlighted); }
 
 /* ── Event timeline: recorded events only, newest first, on a hairline ────────────────────── */
 .timeline { border-left: 1px solid var(--site-connector); margin: 0 0 0 0.3rem; padding: 0 0 0 var(--desk-space-4); list-style: none; }
@@ -188,8 +177,11 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 
 /* ── Motion: each class names one real transition (desktop-frontend.md#motion) ───────────── */
 /* A new screen: the content fades in; the old one leaves at once, so nothing waits on motion. */
-.view-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-standard); }
-.view-enter-from { opacity: 0; }
+.view-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
+.view-enter-from { opacity: 0; transform: translateY(4px); }
+/* A tab's panel, or the inspector's stage, chosen anew: it rises in; the old one leaves at once (#201, R15). */
+.panel-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
+.panel-enter-from { opacity: 0; transform: translateY(3px); }
 /* A list whose rows arrive or reorder after a recorded change; a leaving row goes at once. */
 .list-move, .list-enter-active { transition: opacity var(--motion-base) var(--motion-ease-standard), transform var(--motion-base) var(--motion-ease-standard); }
 .list-enter-from { opacity: 0; transform: translateY(-4px); }
@@ -231,6 +223,13 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 .toast-detail { margin: 2px 0 0; font-size: var(--desk-text-meta); color: var(--ui-text-toned); }
 .toast-action { padding-left: 0; }
 dialog.sheet, dialog.palette { border: 0; padding: 0; color: var(--ui-text); background: var(--desk-sheet); box-shadow: inset 0 0 0 1px var(--border-subtle), var(--shadow-card); }
+/* An overlay comes in (#201, R15): from transparent and a few pixels off, once, on open; it closes
+   at once. A starting style, not keyframes; nothing waits on it. */
+dialog.sheet[open], dialog.palette[open] { opacity: 1; transform: none; transition: opacity var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
+@starting-style {
+  dialog.palette[open] { opacity: 0; transform: translateY(-6px); }
+  dialog.sheet[open] { opacity: 0; transform: translateX(8px); }
+}
 dialog.sheet::backdrop, dialog.palette::backdrop { background: rgb(2 6 23 / 0.35); }
 dialog.sheet { margin: var(--desk-space-2) var(--desk-space-2) var(--desk-space-2) auto; height: calc(100vh - 2 * var(--desk-space-2)); max-height: none; width: min(26rem, calc(100vw - 2 * var(--desk-space-4))); border-radius: var(--radius-plate); padding: var(--desk-space-4); overflow: auto; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; }
@@ -355,3 +354,168 @@ ul.changes > li[data-widens] { color: var(--ui-text-highlighted); font-weight: 6
 .save-bar .widens {
   font-weight: 600;
 }
+
+/* ── Execution (#201): the lane's container (a size container for its narrow layout), the
+   inspector beneath it. ──────────────────────────────────────────────────────────────── */
+.exec { container-type: inline-size; display: grid; gap: var(--desk-space-3); }
+.exec-inspector { padding: var(--desk-space-4); border-radius: var(--radius-group); background: var(--surface-inset); --ui-text-muted: var(--ui-text-toned); }
+.exec-inspector p { margin: var(--desk-space-2) 0; }
+.exec-attempts { margin: 0; padding-left: var(--desk-space-5); font-size: var(--desk-text-meta); }
+
+/* ── Preferences (#201): grouped rows, each at least 44 px tall, the control aligned at the end.
+   A boolean is a switch; a small exclusive choice is a segmented radio group. ─────────────── */
+.pref-section + .pref-section { margin-top: var(--desk-space-5); }
+.pref-section > h2 { margin-bottom: var(--desk-space-1); }
+.pref-section > .eyebrow, .pref-heading { display: block; margin: 0 0 var(--desk-space-2); font-size: var(--desk-text-label); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-text-toned); }
+.pref-group { border-radius: var(--radius-group); background: var(--surface-inset); padding: 0 var(--desk-space-4); --ui-text-muted: var(--ui-text-toned); }
+.pref-group + .pref-heading { margin-top: var(--desk-space-4); }
+.pref-group > * + * { border-top: 1px solid var(--border-subtle); }
+.pref-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--desk-space-4); min-height: 2.75rem; padding: var(--desk-space-2) 0; }
+.pref-text { display: grid; gap: 1px; min-width: 0; }
+.pref-label { margin: 0; display: block; font-size: var(--desk-text-body); color: var(--ui-text-highlighted); cursor: default; }
+label.pref-label { cursor: pointer; }
+.pref-description { font-size: var(--desk-text-meta); color: var(--ui-text-toned); overflow-wrap: anywhere; }
+.pref-control { display: flex; align-items: center; justify-content: flex-end; gap: var(--desk-space-2); }
+.pref-row[data-busy] { cursor: progress; }
+.pref-note { margin: var(--desk-space-2) 0 0; font-size: var(--desk-text-meta); color: var(--ui-text-muted); }
+/* The switch: a 36 × 20 track in a 44 px row; on is the primary fill, off the accented border.
+   Its state is also its role's (aria-checked), so assistive technology reads on or off. */
+.switch { position: relative; flex: none; width: 2.25rem; height: 1.25rem; padding: 0; border-radius: 999px; border: 0; background: var(--ui-bg-accented); box-shadow: inset 0 0 0 1px var(--ui-border-accented); cursor: pointer; transition: background-color var(--motion-fast) var(--motion-ease-standard); }
+.switch[aria-checked="true"] { background: var(--ui-primary); box-shadow: none; }
+.switch:disabled { opacity: 0.55; cursor: not-allowed; }
+.switch[aria-busy="true"] { cursor: progress; }
+.switch-thumb { position: absolute; top: 2px; left: 2px; width: 1rem; height: 1rem; border-radius: 999px; background: var(--ui-bg); box-shadow: 0 1px 2px rgb(15 23 42 / 0.25); transition: transform var(--motion-fast) var(--motion-ease-standard); }
+.switch[aria-checked="true"] .switch-thumb { transform: translateX(1rem); }
+.switch:focus-visible, .choice-option:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+/* The segmented choice: options in one pill, the chosen one raised on the sheet. */
+.choice { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 999px; background: var(--ui-bg-accented); }
+.choice-option { min-height: 1.75rem; padding: 0 var(--desk-space-3); border: 0; border-radius: 999px; background: transparent; color: var(--ui-text-toned); font: inherit; font-size: var(--desk-text-meta); cursor: pointer; white-space: nowrap; }
+.choice-option[aria-checked="true"] { background: var(--desk-sheet); color: var(--ui-text-highlighted); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border-subtle); }
+.choice-option:disabled { opacity: 0.55; cursor: not-allowed; }
+@media (max-width: 820px) {
+  .pref-row { grid-template-columns: minmax(0, 1fr); }
+  .pref-control { justify-content: flex-start; }
+  .pref-row:has(.switch) { grid-template-columns: minmax(0, 1fr) auto; }
+}
+.pref-row.pref-stack { grid-template-columns: minmax(0, 1fr); }
+.pref-row.pref-stack .pref-control { justify-content: stretch; align-items: flex-end; }
+
+/* ── Workflows (#201, R5): the configured lifecycle as a compact connected lane of tabs (the
+   execution map's grammar) over one inspector; a stage with executions at it carries the signal,
+   one with a stopped execution the error tone, each with its words. ─────────────────────── */
+.workflow-pick { justify-content: flex-start; margin-top: var(--desk-space-4); flex-wrap: wrap; }
+.workflow-pick .label { margin: 0; }
+.workflow-summary { margin-left: auto; font-size: var(--desk-text-meta); }
+.flow-jobs { list-style: none; margin: var(--desk-space-2) 0; padding: 0; display: grid; gap: var(--desk-space-1); }
+.flow-job-row { display: grid; grid-template-columns: minmax(9rem, auto) minmax(0, 1fr) auto auto; align-items: center; gap: var(--desk-space-3); padding: var(--desk-space-1) 0; border-top: 1px solid var(--border-subtle); }
+.flow-job-row:first-child { border-top: 0; }
+.flow-job-row .ref { font-weight: 600; color: var(--ui-text-highlighted); overflow-wrap: anywhere; min-width: 0; }
+@media (max-width: 820px) { .flow-job-row { grid-template-columns: minmax(0, 1fr) auto; } }
+.strip .strip-label { font-size: var(--desk-text-label); color: var(--ui-text-toned); }
+
+/* Forced colours drop shadows and backgrounds: the selected stage and an off switch keep a border. */
+@media (forced-colors: active) {
+  .switch { border: 1px solid CanvasText; }
+  .switch[aria-checked="true"] .switch-thumb { background: CanvasText; }
+}
+
+/* ── Agent identity (#201, R8): one original robot silhouette; the accent is the runner's
+   identity, never its status (the badge and the words carry status). Identity tokens, both
+   themes; a runner without its own accent is "custom", none known is "none". ───────────── */
+:root {
+  --agent-claude-code: oklch(58% 0.13 45);
+  --agent-codex: oklch(50% 0.08 255);
+  --agent-opencode: oklch(55% 0.13 300);
+  --agent-custom: oklch(55% 0.08 190);
+  --agent-none: var(--ui-text-muted);
+}
+.dark {
+  --agent-claude-code: oklch(72% 0.12 50);
+  --agent-codex: oklch(72% 0.08 250);
+  --agent-opencode: oklch(72% 0.12 300);
+  --agent-custom: oklch(72% 0.08 190);
+}
+.agent-avatar { position: relative; display: inline-flex; flex: none; line-height: 0; --agent-accent: var(--agent-none); }
+.agent-avatar[data-variant="claude-code"] { --agent-accent: var(--agent-claude-code); }
+.agent-avatar[data-variant="codex"] { --agent-accent: var(--agent-codex); }
+.agent-avatar[data-variant="opencode"] { --agent-accent: var(--agent-opencode); }
+.agent-avatar[data-variant="custom"] { --agent-accent: var(--agent-custom); }
+.agent-avatar svg { overflow: visible; }
+.agent-avatar .head { fill: color-mix(in oklab, var(--agent-accent) 16%, var(--desk-sheet)); stroke: var(--agent-accent); stroke-width: 1.5; }
+.agent-avatar .ear, .agent-avatar .antenna-tip { fill: var(--agent-accent); }
+.agent-avatar .antenna, .agent-avatar .mouth { stroke: var(--agent-accent); stroke-width: 1.5; stroke-linecap: round; }
+.agent-avatar .visor { fill: color-mix(in oklab, var(--agent-accent) 55%, var(--ui-text-highlighted)); }
+.agent-avatar .eye { fill: var(--desk-sheet); opacity: 0.55; transition: opacity var(--motion-base) var(--motion-ease-standard), fill var(--motion-base) var(--motion-ease-standard); }
+/* Lit only for an observed activity (running, verifying); one transition when it changes. */
+.agent-avatar[data-active] .eye { fill: var(--site-signal); opacity: 1; }
+.agent-badge { position: absolute; right: -2px; bottom: -2px; width: 35%; height: 35%; min-width: 7px; min-height: 7px; border-radius: 999px; border: 2px solid var(--desk-sheet); background: var(--ui-border-accented); }
+.agent-badge[data-tone="ok"] { background: var(--ui-success); }
+.agent-badge[data-tone="info"] { background: var(--ui-info); }
+.agent-badge[data-tone="warn"] { background: var(--ui-warning); }
+.agent-badge[data-tone="error"] { background: var(--ui-error); }
+.agent-identity { display: inline-flex; align-items: center; gap: var(--desk-space-2); min-width: 0; }
+.agent-words { display: grid; min-width: 0; line-height: 1.25; }
+.agent-name { font-weight: 600; color: var(--ui-text-highlighted); font-size: var(--desk-text-meta); overflow-wrap: anywhere; }
+.agent-name small { font-weight: 400; color: var(--ui-text-toned); }
+.agent-state { font-size: var(--desk-text-label); color: var(--ui-text-toned); }
+.agent-identity[data-size="44"] .agent-name, .agent-identity[data-size="64"] .agent-name { font-size: var(--desk-text-body); }
+.agent-identity[data-size="44"] .agent-state, .agent-identity[data-size="64"] .agent-state { font-size: var(--desk-text-meta); }
+@media (forced-colors: active) { .agent-badge { border-color: Canvas; background: CanvasText; } }
+.exec-attempts { list-style: none; padding-left: 0; }
+.exec-attempts > li + li { margin-top: var(--desk-space-2); }
+.exec-attempt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--desk-space-2); align-items: start; }
+.exec-handoff { margin: 0 0 var(--desk-space-1) var(--desk-space-6); font-size: var(--desk-text-label); color: var(--ui-text-toned); }
+.job-agent { margin-top: var(--desk-space-2); }
+.job-disclosure { margin-top: var(--desk-space-5); }
+.agent-source { margin-left: 0.3em; }
+.job-row .who { align-items: center; }
+
+/* ── Lifecycle lane (#201, R11): equal boxes, one glyph (or the recorded agent), a short name,
+   one state; tone on the box's edge and in words, selection a ring. Wraps, then stacks. ──── */
+/* Columns from the lane's own count and its room: one row when it fits, four per row when it
+   does not (never an orphan box), one column when narrow. */
+.lane { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--desk-space-2); }
+@container (min-width: 50rem) {
+  .lane[data-count="7"] { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .lane[data-count="8"] { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+.lane-item { position: relative; min-width: 0; }
+.lane-item + .lane-item::before { content: ""; position: absolute; left: calc(-1 * var(--desk-space-2)); top: 50%; width: var(--desk-space-2); height: 1px; background: var(--site-connector); transition: background-color var(--motion-base) var(--motion-ease-standard); }
+/* The connector into the stage the job is at carries the signal: it lights when the record moves. */
+.lane-item[data-state="current"]::before, .lane-item[data-state="busy"]::before { background: var(--site-signal); }
+.lane-glyph { transition: color var(--motion-base) var(--motion-ease-standard); }
+.lane-node { transition: border-color var(--motion-base) var(--motion-ease-standard), background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); display: grid; grid-template-rows: 1.5rem auto auto; align-content: start; justify-items: start; gap: 2px; width: 100%; height: 5.25rem; padding: var(--desk-space-2) var(--desk-space-3); border-radius: var(--radius-group); border: 1px solid var(--border-subtle); border-left-width: 3px; background: var(--desk-sheet); color: var(--ui-text); font: inherit; text-align: left; cursor: pointer; }
+.lane-node:hover { background: var(--surface-row-hover); }
+.lane-node[aria-selected="true"] { box-shadow: 0 0 0 2px var(--ui-primary); }
+.lane-node:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 3px; }
+.lane-glyph { width: 1.25rem; height: 1.25rem; color: var(--ui-text-toned); }
+.lane-name { font-size: var(--desk-text-meta); font-weight: 600; color: var(--ui-text-highlighted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.lane-status { font-size: var(--desk-text-label); color: var(--ui-text-toned); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.lane-item[data-state="done"] .lane-node { border-left-color: var(--ui-success); }
+.lane-item[data-state="current"] .lane-node, .lane-item[data-state="busy"] .lane-node { border-left-color: var(--site-signal); }
+.lane-item[data-state="current"] .lane-glyph, .lane-item[data-state="busy"] .lane-glyph { color: var(--site-signal); }
+.lane-item[data-state="waiting-you"] .lane-node, .lane-item[data-state="uncertain"] .lane-node, .lane-item[data-state="stale"] .lane-node, .lane-item[data-state="unknown"] .lane-node { border-left-color: var(--ui-warning); }
+.lane-item[data-state="failed"] .lane-node, .lane-item[data-state="blocked"] .lane-node { border-left-color: var(--ui-error); }
+.lane-item[data-state="not-reached"] .lane-name, .lane-item[data-state="idle"] .lane-name { color: var(--ui-text-toned); font-weight: 500; }
+@container (max-width: 30rem) {
+  .lane { grid-template-columns: minmax(0, 1fr); }
+  .lane-item + .lane-item::before { left: var(--desk-space-4); top: calc(-1 * var(--desk-space-2)); width: 1px; height: var(--desk-space-2); }
+  .lane-node { height: auto; min-height: 2.75rem; grid-template-columns: 1.5rem minmax(0, 1fr) auto; grid-template-rows: auto; align-items: center; }
+}
+@media (forced-colors: active) { .lane-node[aria-selected="true"] { outline: 2px solid CanvasText; } }
+/* Facts: a glyph, a short label, the value; wraps into columns. */
+.fact-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: var(--desk-space-2) var(--desk-space-4); margin: var(--desk-space-3) 0; }
+.fact { display: grid; gap: 1px; min-width: 0; }
+.fact dt { display: flex; align-items: center; gap: var(--desk-space-1); font-size: var(--desk-text-label); color: var(--ui-text-toned); }
+.fact dd { margin: 0; font-size: var(--desk-text-meta); color: var(--ui-text-highlighted); overflow-wrap: anywhere; }
+.fact-glyph { width: 0.9rem; height: 0.9rem; }
+.exec-summary { margin: var(--desk-space-1) 0 0; }
+.job-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--desk-space-2) var(--desk-space-4); margin-top: var(--desk-space-2); }
+
+/* Agent expressions (#201, R15), from the recorded state only: attentive (approval, a question),
+   alarmed (a stop), working (lit eyes). One transition when the state changes; never a loop. */
+.agent-avatar .eye, .agent-avatar .mouth { transform-box: fill-box; transform-origin: center; transition: transform var(--motion-base) var(--motion-ease-standard), opacity var(--motion-base) var(--motion-ease-standard), fill var(--motion-base) var(--motion-ease-standard); }
+.agent-avatar[data-expression="attentive"] .eye { transform: translateY(-1px) scale(1.15); opacity: 1; }
+.agent-avatar[data-expression="attentive"] .mouth { transform: scaleX(0.5); }
+.agent-avatar[data-expression="alarmed"] .eye { transform: scaleY(0.45); opacity: 1; }
+.agent-avatar[data-expression="alarmed"] .mouth { transform: translateY(1px) scaleX(0.75); }

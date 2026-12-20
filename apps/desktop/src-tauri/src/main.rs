@@ -1,10 +1,11 @@
-//! Comforge Dispatcher Desktop: the native shell. It owns the window, the tray, the engine
+//! Comforge Studio (formerly Comforge Dispatcher Desktop): the native shell. It owns the window, the tray, the engine
 //! processes, the credential store and every confirmation. The window can call the commands
 //! registered at the bottom of this file and nothing else.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
 mod configfile;
+mod crashlog;
 mod engine;
 mod envfiles;
 mod error;
@@ -71,6 +72,110 @@ impl Prompts for NativePrompts {
     }
 }
 
+/// Waiting for the updater plugin's futures from synchronous code, safely from any thread.
+///
+/// The window's commands are `#[tauri::command(async)]`: their bodies run inside a task on Tauri's
+/// tokio runtime. `tauri::async_runtime::block_on` called there panics ("Cannot start a runtime
+/// from within a runtime"), and the release profile turns a panic into an abort: in 0.1.3 the
+/// window's "Check for updates" ended the application this way. `settle` never blocks on the
+/// runtime from the calling thread: the future runs to completion on a short-lived thread of its
+/// own, which is outside every runtime, and the caller waits for that thread.
+/// It lives in main.rs: this file is the Tauri runtime's one declared owner (architecture policy).
+mod settle {
+    use std::future::Future;
+    use std::sync::mpsc::{channel, Sender};
+
+    /// Runs `work` to completion and returns its output, from any thread: a plain one, a command's
+    /// task on the runtime, or the main thread. A panic inside `work` is the caller's panic (in a test build;
+    /// the release profile aborts on any panic, after the crash record is written).
+    pub fn settle<T: Send>(work: impl Future<Output = T> + Send) -> T {
+        std::thread::scope(|scope| {
+            let worker = scope.spawn(|| tauri::async_runtime::block_on(work));
+            worker.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        })
+    }
+
+    /// `settle`, with progress: `work` receives a sender, and every value it sends is handed to
+    /// `progress` on the calling thread while the work runs (the callback need not be `Send`).
+    pub fn settle_with_progress<T: Send, P: Send, F: Future<Output = T> + Send>(
+        work: impl FnOnce(Sender<P>) -> F,
+        progress: &dyn Fn(P),
+    ) -> T {
+        let (tx, rx) = channel::<P>();
+        let future = work(tx);
+        std::thread::scope(|scope| {
+            let worker = scope.spawn(move || tauri::async_runtime::block_on(future));
+            // The channel ends when the future (and its sender) is dropped, that is when the work ends.
+            for value in rx {
+                progress(value);
+            }
+            worker.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        })
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use std::cell::RefCell;
+
+        /// What a `#[tauri::command(async)]` body is: synchronous code inside a task on the runtime.
+        fn in_a_command<T: Send + 'static>(body: impl FnOnce() -> T + Send + 'static) -> std::thread::Result<T> {
+            tauri::async_runtime::block_on(async move {
+                tauri::async_runtime::spawn(async move { body() }).await.map_err(|e| {
+                    let message = e.to_string();
+                    Box::new(message) as Box<dyn std::any::Any + Send>
+                })
+            })
+        }
+
+        #[test]
+        fn blocking_on_the_runtime_inside_a_command_panics_the_way_0_1_3_did() {
+            let _held = crate::crashlog::PANICS.lock().unwrap_or_else(|e| e.into_inner());
+            // The 0.1.3 code path, reproduced: the panic that the release profile made an abort.
+            let failed = in_a_command(|| tauri::async_runtime::block_on(async { 1 })).unwrap_err();
+            let message = failed.downcast_ref::<String>().cloned().unwrap_or_default();
+            assert!(message.contains("panicked"), "{message}");
+        }
+
+        #[test]
+        fn settle_inside_a_command_returns_the_output() {
+            assert_eq!(in_a_command(|| settle(async { 41 + 1 })).unwrap(), 42);
+        }
+
+        #[test]
+        fn settle_on_a_plain_thread_returns_the_output() {
+            assert_eq!(std::thread::spawn(|| settle(async { "ok" })).join().unwrap(), "ok");
+            assert_eq!(settle(async { 7 }), 7);
+        }
+
+        #[test]
+        fn progress_reaches_the_caller_in_order_inside_a_command() {
+            let seen = in_a_command(|| {
+                let seen = RefCell::new(Vec::new());
+                let total = settle_with_progress(
+                    |tx| async move {
+                        for n in 1..=5u64 {
+                            tx.send(n).unwrap();
+                        }
+                        15u64
+                    },
+                    &|n| seen.borrow_mut().push(n),
+                );
+                (total, seen.into_inner())
+            })
+            .unwrap();
+            assert_eq!(seen, (15, vec![1, 2, 3, 4, 5]));
+        }
+
+        #[test]
+        fn a_panic_inside_the_work_is_the_callers_and_not_an_abort_of_another_thread() {
+            let _held = crate::crashlog::PANICS.lock().unwrap_or_else(|e| e.into_inner());
+            let outcome = std::panic::catch_unwind(|| settle(async { panic!("inside the work") }));
+            assert!(outcome.is_err());
+        }
+    }
+}
+
 /// The updater plugin behind `UpdateSource`: it asks the feed this build was configured with,
 /// verifies a package against the key this build was compiled with, and replaces the bundle. The
 /// offer and the verified bytes stay here; the window never holds either.
@@ -116,7 +221,8 @@ fn update_error(error: tauri_plugin_updater::Error) -> UpdateError {
 impl UpdateSource for PluginUpdates {
     fn check(&self) -> std::result::Result<Option<Offer>, UpdateError> {
         let updater = self.handle.updater_builder().timeout(Duration::from_secs(30)).build().map_err(update_error)?;
-        let found = tauri::async_runtime::block_on(updater.check()).map_err(update_error)?;
+        // Never `block_on` here: this runs inside a window command's task (see `settle` below).
+        let found = settle::settle(updater.check()).map_err(update_error)?;
         let offer =
             found.as_ref().map(|u| Offer { version: u.version.clone(), notes: u.body.clone(), published: u.date.map(|d| d.to_string()) });
         let mut held = self.offer.lock().unwrap();
@@ -131,15 +237,23 @@ impl UpdateSource for PluginUpdates {
         let Some(update) = self.offer.lock().unwrap().clone() else {
             return Err(UpdateError::new("update-not-ready", "there is no offered update to download"));
         };
-        let mut received = 0u64;
-        // `download` verifies the signature before it returns the bytes.
-        let bytes = tauri::async_runtime::block_on(update.download(
-            |chunk, total| {
-                received += chunk as u64;
-                progress(received, total);
+        // `download` verifies the signature before it returns the bytes. It runs on a thread of
+        // its own (`settle`); its progress comes back to this one.
+        let bytes = settle::settle_with_progress(
+            |tx| async move {
+                let mut received = 0u64;
+                update
+                    .download(
+                        move |chunk, total| {
+                            received += chunk as u64;
+                            let _ = tx.send((received, total));
+                        },
+                        || {},
+                    )
+                    .await
             },
-            || {},
-        ))
+            &|(received, total)| progress(received, total),
+        )
         .map_err(update_error)?;
         *self.package.lock().unwrap() = Some(bytes);
         Ok(())
@@ -180,7 +294,13 @@ fn updates(handle: &AppHandle, verification: &str, config_dir: &std::path::Path)
 /// Where a packaged build keeps its resources, relative to the executable, per platform.
 fn resource_candidates() -> Vec<PathBuf> {
     let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)) else { return vec![] };
-    vec![dir.join("../Resources"), dir.join("../lib/Comforge Dispatcher"), dir.join("../lib/comforge-desktop"), dir.clone()]
+    vec![
+        dir.join("../Resources"),
+        dir.join("../lib/Comforge Studio"),
+        dir.join("../lib/Comforge Dispatcher"),
+        dir.join("../lib/comforge-desktop"),
+        dir.clone(),
+    ]
 }
 
 /// Where the engine is. A packaged build runs the bundled runtime on the bundled, verified
@@ -270,22 +390,34 @@ fn headless_update(install: bool, mut context: tauri::Context) -> i32 {
         return refuse("update-unavailable", "the application's own directory could not be found");
     };
     let info = locate_engine(&resource_candidates(), &[]);
-    let updates = updates(&handle, &info.verification, &config_dir);
-    updates.check(&app::now_iso());
-    let mut deferred = None;
-    if install && updates.status() == update::Status::Available {
-        // The profile lock is the dispatcher's: held, or naming a runtime that is still alive,
-        // means work may be running on this bundle.
-        match profile::ProfileLock::acquire(&config_dir.join("profile.lock")) {
-            Err(held) => deferred = Some(held),
-            Ok(_lock) => {
-                updates.download();
-                if updates.begin_install(false).is_ok() {
-                    let _ = updates.install();
+    let updates = std::sync::Arc::new(updates(&handle, &info.verification, &config_dir));
+    // The window's execution context: its commands' synchronous bodies run inside a task on
+    // Tauri's runtime, where 0.1.3's update check aborted. This path runs there too, so the
+    // packaged update rehearsal exercises what the window does, not only a main-thread call.
+    let worker = updates.clone();
+    let lock_file = config_dir.join("profile.lock");
+    let task = tauri::async_runtime::spawn(async move {
+        worker.check(&app::now_iso());
+        let mut deferred = None;
+        if install && worker.status() == update::Status::Available {
+            // The profile lock is the dispatcher's: held, or naming a runtime that is still alive,
+            // means work may be running on this bundle.
+            match profile::ProfileLock::acquire(&lock_file) {
+                Err(held) => deferred = Some(held),
+                Ok(_lock) => {
+                    worker.download();
+                    if worker.begin_install(false).is_ok() {
+                        let _ = worker.install();
+                    }
                 }
             }
         }
-    }
+        deferred
+    });
+    let deferred = match tauri::async_runtime::block_on(task) {
+        Ok(deferred) => deferred,
+        Err(_) => return refuse("update-failed", "the update could not complete; the installed application was not changed"),
+    };
     let mut view = updates.view(false, (false, false));
     if let Some(held) = &deferred {
         view["problem"] = serde_json::json!({
@@ -475,7 +607,7 @@ fn quit(handle: &AppHandle) {
             }
             app.supervisor.wait_stopped(Duration::from_secs(6 * 3600));
         }
-        app.engine.shutdown();
+        app.engines_shutdown();
         app.update_on_quit();
         handle.exit(0);
     });
@@ -505,6 +637,10 @@ fn main() {
         .setup(|tauri_app| {
             let handle = tauri_app.handle().clone();
             let config_dir = handle.path().app_config_dir()?;
+            // What the last run left if it stopped on a panic; then this run's own record.
+            let crash_file = config_dir.join("last-crash.json");
+            let last_crash = crashlog::take(&crash_file);
+            crashlog::install(crash_file);
             let prefs_file = config_dir.join("preferences.json");
             let prefs: Prefs = std::fs::read_to_string(&prefs_file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
             let mut resources: Vec<PathBuf> = handle.path().resource_dir().into_iter().collect();
@@ -513,6 +649,7 @@ fn main() {
             let updates = updates(&handle, &info.verification, &config_dir);
             let state = Arc::new(App {
                 engine: EngineClient::new(info.launcher.clone()),
+                reads: EngineClient::new(info.launcher.clone()),
                 info,
                 supervisor: supervisor::Supervisor::default(),
                 workspace: plans::Workspace::default(),
@@ -526,6 +663,7 @@ fn main() {
                 sign_in: Default::default(),
                 updates,
                 credentials: Default::default(),
+                last_crash,
             });
             tauri_app.manage(state.clone());
             // Automatic checks: once shortly after the start, then at a long interval, and only
@@ -544,10 +682,10 @@ fn main() {
                 }
             });
 
-            let open = MenuItem::with_id(&handle, "open", "Open Comforge Dispatcher", true, None::<&str>)?;
+            let open = MenuItem::with_id(&handle, "open", "Open Comforge Studio", true, None::<&str>)?;
             let stop = MenuItem::with_id(&handle, "quit", "Stop after active jobs and quit", true, None::<&str>)?;
             let menu = Menu::with_items(&handle, &[&open, &stop])?;
-            let mut tray = TrayIconBuilder::with_id("main").tooltip("Comforge Dispatcher").menu(&menu).on_menu_event(|handle, event| {
+            let mut tray = TrayIconBuilder::with_id("main").tooltip("Comforge Studio").menu(&menu).on_menu_event(|handle, event| {
                 match event.id().as_ref() {
                     "open" => show(handle),
                     "quit" => quit(handle),
@@ -566,7 +704,7 @@ fn main() {
             let app = handle.state::<Arc<App>>().inner().clone();
             if !app.supervisor.is_active() {
                 // Nothing is running: closing the window ends the application.
-                app.engine.shutdown();
+                app.engines_shutdown();
                 app.update_on_quit();
                 return;
             }

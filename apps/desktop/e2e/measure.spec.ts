@@ -25,16 +25,16 @@ test("startup, bundle, navigation and idle", async ({ page, context }) => {
     };
     page.on("response", onResponse);
     await page.goto("/preview.html?scenario=inbox", { waitUntil: "commit" });
-    await expect(page.locator("h1")).toHaveText("Inbox");
+    await expect(page.locator("h1")).toHaveText(/^(Inbox|Overview)$/);
     const firstHeading = await page.evaluate(() => performance.now());
     page.off("response", onResponse);
 
     // Navigation: Jobs and back, keyboard-driven, to the new heading.
     const t0 = await page.evaluate(() => performance.now());
-    const jobs = page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /^Jobs/ });
+    const jobs = page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /^(Jobs|Executions)/ });
     await jobs.focus();
     await page.keyboard.press("Enter");
-    await expect(page.locator("h1")).toHaveText("Jobs");
+    await expect(page.locator("h1")).toHaveText(/^(Jobs|Executions)$/);
     const navigation = (await page.evaluate(() => performance.now())) - t0;
 
     // Idle: 30 s, seven refreshes of unchanged synthetic data.

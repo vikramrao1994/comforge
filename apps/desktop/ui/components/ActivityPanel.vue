@@ -10,10 +10,17 @@ import { nextTick, ref, watch } from "vue";
 import type { Activity, ActivityFilter } from "../activity.ts";
 import { useFeedback } from "../feedback.ts";
 import { shortTime } from "../model.ts";
+import { identity } from "../agents.ts";
 import { useDispatcher } from "../store.ts";
+import AgentAvatar from "./AgentAvatar.vue";
 
 const feedback = useFeedback();
 const store = useDispatcher();
+/** The recorded agent of the job an entry is about, when the queue knows it (#201, R10). */
+const agentOf = (a: Activity) => {
+  const id = a.target && "jobId" in a.target ? store.job(String(a.target.jobId))?.agent : null;
+  return id ? identity(id) : null;
+};
 const dialog = ref<HTMLDialogElement | null>(null);
 let opener: HTMLElement | null = null;
 
@@ -76,10 +83,11 @@ function open(a: Activity) {
     </div>
     <ol v-if="feedback.visible.length" class="activity-list">
       <li v-for="a in feedback.visible" :key="a.id" class="activity-row" :data-unread="!feedback.readSet.has(a.id) || undefined">
-        <UIcon :name="glyph[a.tone]" class="activity-glyph" :data-tone="a.tone" aria-hidden="true" />
+        <AgentAvatar v-if="agentOf(a)" :identity="agentOf(a)!" :size="24" :tone="a.tone" />
+        <UIcon v-else :name="glyph[a.tone]" class="activity-glyph" :data-tone="a.tone" aria-hidden="true" />
         <div class="activity-words">
           <p class="activity-title">
-            <span v-if="!feedback.readSet.has(a.id)" class="sr-only">Unread: </span>{{ a.title }}
+            <span v-if="!feedback.readSet.has(a.id)" class="sr-only">Unread: </span>{{ a.title }}<template v-if="agentOf(a)"> <small class="muted">· {{ agentOf(a)?.name }}</small></template>
             <span v-if="a.kind === 'action'" class="pill" data-tone="warn">needs you</span>
           </p>
           <p class="activity-detail"><span v-if="a.detail">{{ a.detail }} · </span><time :datetime="a.at">{{ shortTime(a.at) }}</time> · {{ a.source === "record" ? "recorded" : "this window" }}</p>

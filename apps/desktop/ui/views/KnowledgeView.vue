@@ -180,7 +180,7 @@ async function rebuild(key: string) {
   <div class="page-head">
     <div>
       <h1 tabindex="-1">Knowledge</h1>
-      <p class="lead">Search the committed decisions, reports and guides of your repositories. Read-only: nothing here changes a repository or calls a model.</p>
+      <p class="lead">Committed decisions, reports and guides. Read-only; no model is called.</p>
     </div>
   </div>
 
@@ -227,8 +227,8 @@ async function rebuild(key: string) {
             variant="outline"
             :disabled="store.busy !== null"
             @click="rebuild(key)"
-          >
-            Rebuild index…
+           icon="i-lucide-refresh-cw">
+            Rebuild index
           </UButton>
           <small v-if="sources[key]?.error" class="field-error">{{ sources[key]?.error }}</small>
         </li>

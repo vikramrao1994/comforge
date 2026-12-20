@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { productName } from "../../lib/desktop";
 /**
  * One capture of the desktop application, from the capture manifest (data/desktop-captures.json,
  * checked by scripts/sync.ts against the committed files and a release record). Two static images,
@@ -43,7 +44,7 @@ const capture = computed(() => {
     <figcaption class="mt-3 text-sm text-muted">
       <span class="text-toned">{{ caption ?? capture.shows }}</span>
       <span class="mt-1 block">
-        Comforge Dispatcher Desktop {{ captures.release.version }} · the released window over synthetic data ·
+        {{ productName(captures.release.version) }} {{ captures.release.version }} · the released window over synthetic data ·
         <a :href="capture.light" class="font-medium text-highlighted underline underline-offset-4 dark:hidden">Full size</a>
         <a :href="capture.dark" class="hidden font-medium text-highlighted underline underline-offset-4 dark:inline">Full size</a>
       </span>

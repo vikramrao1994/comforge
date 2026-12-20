@@ -207,7 +207,7 @@ pub fn prompt(repository: &str, name: &str) -> Result<Option<String>> {
     let output = Command::new("/usr/bin/osascript")
         .args([
             "-e", "on run argv",
-            "-e", "set r to display dialog (item 1 of argv) default answer \"\" with hidden answer with title \"Comforge Dispatcher\" buttons {\"Cancel\", \"Store\"} default button \"Store\" cancel button \"Cancel\"",
+            "-e", "set r to display dialog (item 1 of argv) default answer \"\" with hidden answer with title \"Comforge Studio\" buttons {\"Cancel\", \"Store\"} default button \"Store\" cancel button \"Cancel\"",
             "-e", "return text returned of r",
             "-e", "end run",
             "--", &message,
@@ -215,7 +215,7 @@ pub fn prompt(repository: &str, name: &str) -> Result<Option<String>> {
         .env_clear()
         .output();
     #[cfg(not(target_os = "macos"))]
-    let output = Command::new("zenity").args(["--password", "--title", "Comforge Dispatcher", "--text", &message]).output();
+    let output = Command::new("zenity").args(["--password", "--title", "Comforge Studio", "--text", &message]).output();
     let output = output.map_err(|_| {
         AppError::new(
             "secret-prompt-unavailable",

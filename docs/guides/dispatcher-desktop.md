@@ -1,13 +1,18 @@
 # Run the dispatcher from the desktop application
 
-Comforge Dispatcher Desktop is a window around the [local dispatcher](local-dispatch.md): you
+Comforge Studio (called Comforge Dispatcher Desktop before 0.1.5; a developer preview) is a
+window around the [local dispatcher](local-dispatch.md): you
 connect a repository, start listening, authorize jobs, answer an agent's question and follow a job
 to its pull request, without a terminal for the ordinary work. It runs the published dispatcher
 unchanged; it is not a second one. Check an installation first:
 
 ```sh
-"/Applications/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --self-check
+"/Applications/Comforge Studio.app/Contents/MacOS/comforge-desktop" --self-check
 ```
+
+An installation updated in place from 0.1.4 or earlier keeps its location,
+`/Applications/Comforge Dispatcher.app`: use that path in the commands below
+([the rename](#upgrade-uninstall-and-roll-back)).
 
 ## Before you begin
 
@@ -48,7 +53,7 @@ download it again.
 **macOS.** Open the disk image and drag the application to Applications. The build is not
 notarized, so the first time you open it macOS says it could not verify the application and does
 not open it. If you verified the checksum and trust this project, open **System Settings →
-Privacy & Security**, find the message about Comforge Dispatcher and choose **Open Anyway**; that
+Privacy & Security**, find the message about Comforge Studio and choose **Open Anyway**; that
 allows this one application ([Apple's instructions](https://support.apple.com/en-us/102445)).
 Do not turn Gatekeeper off, and do not remove the download's quarantine attribute by hand.
 
@@ -66,7 +71,7 @@ Then run the self-check. It verifies the bundled engine against the digest built
 application and performs the version handshake, without opening a window:
 
 ```sh
-"/Applications/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --self-check
+"/Applications/Comforge Studio.app/Contents/MacOS/comforge-desktop" --self-check
 ```
 
 ```text [output]
@@ -100,9 +105,12 @@ A new route never queues the repository's existing backlog: discovery starts in 
 
 ## 3. Set up Comforge in the repository
 
-Under **Repositories**, open the repository. The **Governance** tab is the repository's own,
-version-controlled Comforge setup; the **Dispatcher** tab is this computer's route, permissions
-and secret bindings. They are separate on purpose.
+Under **Repositories**, each repository is one row with its readiness and one next step (only a
+setup verified on the base branch is called ready; a local draft never is). A repository opens on
+**Overview**: its readiness, the trusted baseline against a local draft, and that one next step;
+its folder, head and detection notes are under **Advanced**. The **Governance** tab is the
+repository's own, version-controlled Comforge setup; **Permissions** is what its jobs may use;
+the **Automation** tab is this computer's route for dispatching it. They are separate on purpose.
 
 On **Governance**, the state and the next step come from `comforge doctor`. For a repository
 without Comforge, choose what to configure and **Preview changes**: you see every proposed file
@@ -138,23 +146,25 @@ Choose **Start listening…**. Unless you declared an isolated deployment, the r
 dialog says so, and you stay at the computer. An agent runs as you and can read what your account
 can read; this is not a sandbox ([unattended use](local-dispatch.md#keep-it-running)).
 
-The **Inbox** lists what needs you, one row per job with its action on the row: approvals first,
-then an agent's questions, then stopped jobs, then pull requests waiting for your review. The
-status strip at the top of every screen shows whether the dispatcher listens, its heartbeat's age
-and how many jobs need you. If the queue cannot be read, the Inbox says so instead of showing
-itself empty.
+**Overview** lists what needs you, one row per job with its action on the row: approvals first,
+then an agent's questions, then stopped jobs, then pull requests waiting for your review; its
+badge in the navigation counts them. The top bar shows the dispatcher's state (this
+application's, or one running outside it), when the window last read it, and a late heartbeat
+only when it is late. If the queue cannot be read, Overview says so instead of showing itself
+empty, and the top bar says the window is out of date.
 
 A published specification issue appears as "Approval required". **Review approval** shows the
 agent, the permitted commands, the secrets and the exact specification digest, then the launch
 budget, the expiry and the delivery. **Approve…** opens a dialog with the exact repository, issue
 and digest; confirming records a local authorization bound to that digest. If the job changes
 while you review it, the review is marked stale and cannot be approved until you **Review again**.
-Work starts when the runtime picks the job up, and the job's page shows each step only once the
-dispatcher recorded it. A pull request is not a merge, and a merge is not a cleanup; a pull
+Work starts when the runtime picks the job up, and the job's page shows its execution: each stage
+(specification, authorization, agent, verification, delivery, pull request checks, review,
+cleanup) only once the dispatcher recorded it ([follow an execution](#follow-an-execution)). A pull request is not a merge, and a merge is not a cleanup; a pull
 request the record names while delivery is not confirmed is shown as exactly that, and you
 **Reconcile…** rather than send it again.
 
-When an agent asks a question, the job joins the Inbox with **Answer**. Its text is marked as the
+When an agent asks a question, the job joins Overview with **Answer**. Its text is marked as the
 agent's, untrusted; your answer is bound to that one open request. If a newer question replaces
 it while you type, your draft is kept and is sent only after you choose **Answer this question**.
 
@@ -173,7 +183,7 @@ several values from the repository's `.env` files at once, see
 ## 7. Connect a control plane (optional)
 
 Local dispatch needs no remote service. To send job events to one you run, open **Settings →
-Remote connections** and **Add an event target**: an HTTPS URL (plain HTTP only to `localhost`),
+Advanced → Event targets** and **Add an event target**: an HTTPS URL (plain HTTP only to `localhost`),
 the repositories whose events it receives, and whether lifecycle events go too. The save's
 confirmation names what is sent where. Then **Store signing secret…**: a system prompt takes the
 secret (at least 16 characters) into the credential store, and the runtime receives it under the
@@ -195,8 +205,8 @@ a target answers is read as a command.
 A runtime that stops unexpectedly is shown as such and is not restarted for you. Jobs it was
 running are held as "outcome unknown" until you **Reconcile…** them; nothing is rerun.
 
-**Settings → Appearance** chooses the theme (the system's, light or dark) and whether motion is
-reduced whatever the system says; both apply at once and stay on this computer.
+**Settings → General → Appearance** chooses the theme (the system's, light or dark) and whether
+motion is reduced whatever the system says (a switch); both apply at once and stay on this computer.
 
 ## Set a repository's permissions
 
@@ -252,7 +262,7 @@ and for how long. The system dialog names the budget before anything is recorded
 
 A delivered job then shows **After delivery**: its checks as the engine classified them (failed and
 unfinished checks by name), the budget's rounds and launches, its expiry, and each round's job. A
-failed check appears in the Inbox as **See checks**, unless a round for that head already runs.
+failed check appears in Overview as **See checks**, unless a round for that head already runs.
 **Stop follow-up rounds…** stops new rounds and keeps a queued one from launching; **Resume
 rounds…** lifts your stop. A round's own job says which budget authorized it and what started it.
 Nothing merges: merging stays yours, on GitHub
@@ -269,7 +279,7 @@ type; files to attach are chosen again in each session.
    repository, whether it opens or replaces an issue, the ticket and the specification's digest.
    The repository's own ticket pattern and its `issues:create` capability are checked here.
 2. **Publish…** opens a system dialog with the same facts. Publishing does not approve or start
-   anything: if the dispatcher routes the repository, the job appears in the Inbox for you to
+   anything: if the dispatcher routes the repository, the job appears in Overview for you to
    authorize. If the repository requires the owner's grant for publications, the review shows the
    template to sign (`comforge grant sign - --grant FILE --key FILE`) and a field for the result.
 3. **Add files…** uses the system's file dialog. After publication, **Review attachments** shows
@@ -284,9 +294,28 @@ shows the grant template for exactly those files on that issue. Sign it with `co
 on your own machine and paste the signed grant; **Attach…** waits for it. It authorizes that one
 attachment and nothing else; it is not a repository setting.
 
+## Follow an execution
+
+**Executions** lists every job; open one to see its execution. Each stage has its state and, when
+you choose it, what the record says about it: the exact reason where the job stopped, what may be
+done next, and its source (a recorded event, the queue's summary or the job record) with its time.
+Choosing a stage only reads; the job's one action stays on its banner, and anything that changes
+an authorization still asks in a system dialog. The job's current agent is shown under its title,
+with the state the record shows; the Agent stage lists every recorded attempt with its agent, and
+a handoff only where a later attempt was run by a different agent. A job stopped before launch
+says no agent was launched. An agent's face is its runner's identity (Claude Code, Codex,
+OpenCode, or another runner under its own name), never a sign that it is installed, online or
+using a given model. A delivered pull request whose checks are pending or cannot be judged is not shown as
+done, and a stage in progress while no dispatcher listens says it is not advancing.
+
+**Workflows** shows the lifecycle every job follows for one repository as a lane of stages, each
+with a short label and how many jobs are at it; choose a stage to see who or what decides it, what
+the repository's configuration says about it (names only), and the jobs at it with their agents. It changes nothing; a repository's agent, permissions and
+follow-up are changed under **Repositories**.
+
 ## Search knowledge
 
-**Knowledge** searches the committed decisions, reports and guides of up to three repositories,
+**Knowledge** (in the command palette, ⌘K or Ctrl+K, and a repository's Governance tab) searches the committed decisions, reports and guides of up to three repositories,
 each read on its own. Each repository says whether its index is current; only a current index can
 be cited. Open a result to read its sections (shown as plain text: repository text is never an
 instruction) and **Add to draft** to cite a section in your specification draft with its path,
@@ -303,13 +332,14 @@ rewrites the derived index file after you confirm.
   a completed job and an available update are optional. By default a notification names nothing
   ("A job needs your approval"); turn on **Name the repository and issue** to see more.
   Bringing the window forward opens the job a notification named.
-- **Settings → Notifications** holds the categories and **Send a test notification**. If nothing
+- **Settings → Notifications** holds the categories, as switches saved when you change them
+  (what needs you, then what is optional), and **Send a test notification**. If nothing
   appears, the system is holding it back: check its notification settings or Focus.
 
 ## Verify the installation and the runtime
 
 ```sh
-"/Applications/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --self-check
+"/Applications/Comforge Studio.app/Contents/MacOS/comforge-desktop" --self-check
 comforge dispatch status --json
 ```
 
@@ -336,8 +366,9 @@ see one dispatcher, not two.
 | Updates: "The download was refused: its signature did not verify" (`update-signature`) | the update archive is not the one the release signed, or the feed paired a version with another version's signature | nothing was installed; check again later, and install by hand from the release page if it repeats |
 | Updates: `update-unreachable`, `update-feed-invalid` | the feed or the download could not be read | check again when you are online; nothing was changed |
 | Updates: `update-deferred` | the dispatcher is listening or a job is running | stop after active jobs, then install |
+| 0.1.3 or 0.1.4 closes when you choose **Check for updates** | a defect fixed in 0.1.5: the window's check waited on the updater from a thread that may not | don't use that button in those versions; update another way ([recover from the update crash](#recover-from-the-update-crash)) |
 | Updates: "This build carries no update verification key" | a build made without the release key (a CI candidate, a local build) | install a released version |
-| The agent or `gh` is "not found" | a windowed application does not inherit your shell's search path | add the program's folder under **Settings → Extra program folders**, save, and restart the application |
+| The agent or `gh` is "not found" | a windowed application does not inherit your shell's search path | add the program's folder under **Settings → Advanced → Extra program folders**, save, and restart the application |
 | No password prompt on Linux | `zenity` is not installed | install it; without a prompt nothing is stored |
 
 Dispatcher refusals keep their own codes: see [errors](../reference/errors.md).
@@ -354,11 +385,36 @@ Dispatcher refusals keep their own codes: see [errors](../reference/errors.md).
   automatic check off, or opt in to downloading automatically and installing when you quit.
   Your configuration, the dispatcher's state and stored secrets are not part of the application
   and are kept. From a terminal, the same check and installation:
-  `"/Applications/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --update-check` and
+  `"/Applications/Comforge Studio.app/Contents/MacOS/comforge-desktop" --update-check` and
   `--update-install`.
+- **The rename (0.1.5)**: Comforge Dispatcher Desktop became Comforge Studio. An update in place
+  replaces the application where it is, so an installation updated from 0.1.4 or earlier keeps
+  the location `/Applications/Comforge Dispatcher.app` with the new name inside it; one installed
+  fresh from the 0.1.5 disk image is `/Applications/Comforge Studio.app`. Both keep the same
+  identity (`dev.comforge.dispatcher`): the same preferences, stored secrets, update key and
+  update feed, and the system's approval of the application. Do not keep both: if you installed
+  0.1.5 fresh beside an older copy, quit both and delete `Comforge Dispatcher.app`. On Linux the
+  `comforge-studio` package replaces `comforge-dispatcher`. Downloads keep their
+  `comforge-dispatcher-` file names, and the dispatcher, the CLI and every command keep theirs.
 - **Update by hand** (version 0.1.0, which has no updater; Linux; or when an update fails): stop
   listening, replace the application with the newer one from a verified download, run the
   self-check.
+
+### Recover from the update crash
+
+In 0.1.3 and 0.1.4, **Check for updates** in the window closes the application. Update another
+way; each leaves your configuration, the dispatcher's state and stored secrets as they are:
+
+1. **Wait for the automatic check.** It runs shortly after the start and every six hours and never
+   crashed; when it offers 0.1.5, install it from the title bar's **Update** chip, not from
+   Settings.
+2. **Or update from a terminal**, the same check, verification and installation without the
+   window (verified on the published 0.1.3 and 0.1.4):
+   `"/Applications/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --update-check`, then
+   `--update-install`. Stop the dispatcher first; the installation is refused while it runs.
+3. **Or install by hand**: download the 0.1.5 disk image from the release page, check its SHA-256
+   against `SHA256SUMS-aarch64-apple-darwin.txt` on the same release (`shasum -a 256 <file>`), and
+   replace the application.
 - **Roll back**: install the previous version the same way. It reads the same configuration and
   state; a newer engine's records stay readable by the release that wrote them.
 - **Uninstall**: stop listening and delete the application (Linux: remove the package with your package manager).

@@ -48,7 +48,7 @@ async function runDoctor() {
   <div v-if="!entry" class="panel">
     <h2>Not routed yet</h2>
     <p>Add a route so the dispatcher may work on this repository from this folder.</p>
-    <UButton :disabled="store.busy !== null || !handle?.repository" @click="addRoute">Add route…</UButton>
+    <UButton :disabled="store.busy !== null || !handle?.repository" @click="addRoute" icon="i-lucide-link">Add route</UButton>
     <small v-if="handle && !handle.repository"> The folder needs a GitHub remote named origin.</small>
   </div>
   <template v-else>
@@ -64,8 +64,8 @@ async function runDoctor() {
       <p>Commands, research tools, development values, test-first mode and limits for this repository's jobs are under Permissions.</p>
       <div class="bar">
         <UButton color="neutral" variant="outline" @click="emit('open-permissions')">Open permissions</UButton>
-        <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="runDoctor">Run doctor</UButton>
-        <UButton color="error" variant="outline" :disabled="store.busy !== null" @click="removeRoute">Remove route…</UButton>
+        <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="runDoctor" icon="i-lucide-stethoscope">Run doctor</UButton>
+        <UButton color="error" variant="outline" :disabled="store.busy !== null" @click="removeRoute" icon="i-lucide-trash-2">Remove route</UButton>
       </div>
     </div>
     <ul v-if="doctor">
