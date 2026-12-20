@@ -60,11 +60,13 @@ own small actions are icon actions. Muted words on a tint take the toned step, s
 
 | Component | Owns | Contract |
 |---|---|---|
-| `StatusStrip` | the one status strip in the top bar | the listener's state and what needs the person are a polite live region; the heartbeat's age is not (it changes on every refresh) |
+| `StatusStrip` | the one status strip in the top bar | three facts kept apart (#201): the dispatcher's state (a polite live region, with what needs the person in words for assistive technology; visually that count is Overview's badge), a late heartbeat only when it is late, and when this window last read the record (never announced; "Out of date" when the last read failed) |
 | `StatusTag` | a status as a pill | glyph and words, never colour alone; keyed on its words in the shared `state` transition, so the same status keeps the same element |
 | `StateBanner` | what is happening, why, the next step, the one action | tone is a border, a glyph and words; the exact code under **Details**; `live` only when the banner's appearance is the news |
 | `JobRow` | one job in a list | its action visible at every width, named with the job for assistive technology; focus returns to it on the way back |
-| `LifecycleRail` | a job's steps on the rail | a node is filled only when the record evidences the step; the current stage carries the signal, a heavier weight and "now" |
+| `ExecutionMap` | one execution's stages beside an inspector (#201) | `execution.ts` decides every state; the stages are one ordered list (its own linear fallback; a container query stacks it) and ARIA tabs over the inspector panel; selecting a stage only reads; agent attempts are branches; the stage the job is at carries the signal and its words; ids are the instance's own |
+| `PreferenceRow` | one preference on one row (#201) | label, optional one-line description, the control aligned at the end, at least 44 px; a boolean is a `role="switch"` named by its label; it shows what the native side saved, busy while a save is in flight, never flipped first |
+| `ChoiceControl` | a small exclusive choice (#201) | a segmented radio group, one tab stop, arrows choose; two to four short options, a longer list is a select |
 | `EventTimeline` | recorded events, newest first, bounded | rows read after mount slide in once; none animate on mount |
 | `EmptyState`, `SkeletonRows` | empty, unknown and loading | an empty inbox says "nothing needs you" only after a successful read; skeletons keep the rows' geometry and never pulse |
 | `FlowStepper` | the stages of setup and of a policy edit | a stage is done only when what it needs holds now; the base branch is never claimed |
@@ -147,7 +149,9 @@ The others, in words:
 | Data | loading, fresh, stale | a failed refresh keeps what was shown and says it is old; a refresh asked for during another reads once more after it |
 | A policy edit | edit, review, written locally | a stale write (`plan-stale`, `plan-expired`, `policy-stale`) keeps the draft and asks for a new preview |
 | Setup | GitHub, repository, agent, readiness, start | each done only when its prerequisite holds now |
-| Updates | as `update.rs` reports them | the window names no feed, file or version |
+| Updates | as `update.rs` reports them | the window names no feed, file or version; read on every refresh only while Settings shows them or an operation runs, otherwise once a minute (#201) |
+| An execution | done, in progress, needs you, waiting, failed, blocked, outcome unknown, out of date, unknown, stopped here, not reached | `execution.ts`: done only when the record shows it; the stage a job stopped at is the one its stopping transition left (or its reason names, said to be inferred); checks pending or unknown are not done; a stale read shows nothing in progress |
+| Repositories | not read, read (with its time), checking, unavailable | `store.describeRepositories`: kept a minute, re-read one repository at a time; only a verified trusted baseline is "Ready" (`readiness`) |
 | A specification | edit, checking, review, publishing, published, unknown, stale | the draft is kept on this computer; publishing follows a review of the engine's dry run; unknown is settled by a fresh dry run, never by sending again |
 | Attachments | none, review, attaching, attached, unknown, failed | their own plan after the issue exists; a failure after publication says the specification is published and the files are not |
 | Feedback | toast, activity, inbox row, banner, field error | the routing table is in [desktop workspace 001](../reports/desktop-workspace-001.md#the-notification-and-state-routing); the first journal read is history only |
@@ -162,7 +166,7 @@ native confirmation for every change (decision 0015); a Vue screen is a review, 
 | `view-enter-*` | `--motion-fast`, standard | a new screen fades in; the old one is removed at once (its leave ends immediately) |
 | `state-*` (shared) | `--motion-base`, standard | a status changes in place, only when its words change |
 | `list-move`, `list-enter-*` | `--motion-base`, standard | rows arrive or reorder after a recorded change; a leaving row goes at once |
-| `.rail-steps .node` | `--motion-base`, standard | a lifecycle node fills when its step is recorded |
+| `.switch`, `.switch-thumb` | `--motion-fast`, standard | a preference switch changes, after the native side saved it |
 | `.chip` (shared) | `--motion-fast`, standard | a button presses |
 
 No keyframes, no `animation`, no loop, no timer for motion. The window's timers are data refreshes

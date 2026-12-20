@@ -190,3 +190,26 @@ decision; none changes it.
 - **The bundled engine decides what is offered.** A setting the bundled engine's version would
   refuse is shown as unavailable, never offered; it becomes available when a release raises the
   pins, as every engine change reaches the application (see Consequences).
+
+## Amendment (#201): the updater's threads, a crash record and a workflow view
+
+Issue #201 ([report](../reports/desktop-workflow-003.md)) adds no command, permission or route;
+none of it changes this decision.
+
+- **The updater never blocks on the runtime from a command.** The window's commands run inside a
+  task on Tauri's tokio runtime, where `tauri::async_runtime::block_on` panics, and the release
+  profile aborts on a panic: 0.1.3's "Check for updates" ended the application this way. Each
+  updater future (check, download) now runs to completion on a short-lived thread of its own
+  (`settle` in `main.rs`, the runtime's one owner under the architecture policy). Verification, the order of the operations and every refusal are unchanged.
+- **A stop on a panic leaves a sanitized record.** A panic hook writes `last-crash.json` in the
+  application's own configuration folder (mode 0600): the message with every path replaced, the
+  crate-relative source location, the thread's name, the version and the time; no repository,
+  job, output, path or credential. The next start reads it once, removes it and gives it to the
+  window, which says so once; the diagnostics export includes it. Nothing is sent anywhere.
+- **The window shows workflows and executions; it does not run them.** The execution map and the
+  workflow view are projections of the engine's records (`execution.ts`). No stage is drawn,
+  reordered or advanced by the window; selecting one reads; an authority change still goes
+  through point 4's native confirmation.
+- **Reads are paced to what can change.** The engine answers one request at a time, so the window
+  reads the configuration and the update state at most once a minute while idle, and a
+  repository's offline doctor at most once a minute and one repository at a time.
