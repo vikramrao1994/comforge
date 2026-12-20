@@ -142,8 +142,10 @@ describe("the desktop application as the site states it", () => {
   });
 
   it("a release that carries a feed becomes the latest and the feed; an older one never comes back", () => {
+    // The scenario's own records over the first committed one only: a release recorded later
+    // (0.1.3 carries a feed) must not change what this test is about.
     const records = {
-      ...committed(),
+      "0.1.0.json": committed()["0.1.0.json"] as string,
       "0.1.1.json": updating("0.1.1"),
       "0.1.2.json": updating("0.1.2", { feed: null }),
     };
