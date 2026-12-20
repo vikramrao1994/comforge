@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/github",
+  "bump": "patch",
+  "summary": "Requires @comforge/core ^0.6.0, the release that adds the publish-artifacts grant scope (issue #198).",
+  "breaking": null,
+  "covers": ["a94836cb06fdd1bccef5928271df8f4c2c5895a2"]
+}
