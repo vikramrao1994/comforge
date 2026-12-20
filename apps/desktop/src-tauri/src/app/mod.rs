@@ -111,7 +111,11 @@ pub struct SignIn {
 }
 
 pub struct App {
+    /// The authority lane: every control, plan, apply and the queue's own reads, in order.
     pub engine: EngineClient,
+    /// The read lane (#201, R2): a second engine process for reads that write nothing
+    /// (`engine::READ_LANE`), started when first needed, so they never hold the authority lane.
+    pub reads: EngineClient,
     pub info: EngineInfo,
     pub supervisor: Supervisor,
     pub workspace: Workspace,
@@ -172,6 +176,20 @@ impl App {
             .unwrap_or_default()
     }
 
+    /// The engine process that answers `method` (`engine::lane`).
+    pub fn client(&self, method: &str) -> &EngineClient {
+        match crate::engine::lane(method) {
+            crate::engine::Lane::Reads => &self.reads,
+            crate::engine::Lane::Authority => &self.engine,
+        }
+    }
+
+    /// Ends both engine processes (before the bundle is replaced, and when the application quits).
+    pub fn engines_shutdown(&self) {
+        self.engine.shutdown();
+        self.reads.shutdown();
+    }
+
     fn ready(&self) -> Result<()> {
         // The bundle is being replaced, or was: nothing starts an engine from it in this process.
         if matches!(self.updates.status(), crate::update::Status::Installing | crate::update::Status::Installed) {
@@ -219,7 +237,7 @@ impl App {
         }
         let timeout = if matches!(method, "doctor" | "scanPreview") { NETWORK_TIMEOUT } else { READ_TIMEOUT };
         self.ready()?;
-        Ok(self.engine.call(method, params, timeout)?.result)
+        Ok(self.client(method).call(method, params, timeout)?.result)
     }
 }
 

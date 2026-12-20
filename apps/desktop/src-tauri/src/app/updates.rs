@@ -69,7 +69,7 @@ impl App {
     fn apply_update(&self) -> Result<()> {
         // The engine process reads the bundle that is about to be replaced: it ends first, and
         // `ready` keeps every later call from starting another one.
-        self.engine.shutdown();
+        self.engines_shutdown();
         self.updates.install().map_err(|e| AppError::new(&e.code, e.message))
     }
 }

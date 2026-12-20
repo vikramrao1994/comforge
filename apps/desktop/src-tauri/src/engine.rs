@@ -44,6 +44,29 @@ pub const READ_METHODS: &[&str] = &[
     "versions",
 ];
 
+/// Which engine process answers a method (#201, R2). The engine answers its requests one after
+/// another, so a slow read (a repository's doctor, 0.5–0.8 s) held every other request behind it.
+/// Reads that write nothing anywhere run on a second engine process, the read lane; everything
+/// else (every control, plan, apply, configuration and knowledge operation, and the queue's own
+/// reads) stays on the one authority lane, in order. The read lane never receives a method that
+/// can change state, so no two changes ever run at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lane {
+    Authority,
+    Reads,
+}
+
+/// The methods the read lane answers: each only reads (files, git, GitHub), never writes.
+pub const READ_LANE: &[&str] = &["repositoryDoctor", "hooksStatus", "policyRead", "artifactsList", "reviewList", "doctor"];
+
+pub fn lane(method: &str) -> Lane {
+    if READ_LANE.contains(&method) {
+        Lane::Reads
+    } else {
+        Lane::Authority
+    }
+}
+
 /// How to start an engine process. Built by `locate`, or by a test around a fixture.
 #[derive(Debug, Clone)]
 pub struct Launcher {
@@ -303,6 +326,12 @@ impl EngineClient {
 
     pub fn shutdown(&self) {
         *self.connection.lock().unwrap() = None;
+    }
+
+    /// Whether this client has a running engine process.
+    #[cfg(test)]
+    pub fn connected(&self) -> bool {
+        self.connection.lock().unwrap().is_some()
     }
 }
 

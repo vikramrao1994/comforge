@@ -589,7 +589,7 @@ fn quit(handle: &AppHandle) {
             }
             app.supervisor.wait_stopped(Duration::from_secs(6 * 3600));
         }
-        app.engine.shutdown();
+        app.engines_shutdown();
         app.update_on_quit();
         handle.exit(0);
     });
@@ -631,6 +631,7 @@ fn main() {
             let updates = updates(&handle, &info.verification, &config_dir);
             let state = Arc::new(App {
                 engine: EngineClient::new(info.launcher.clone()),
+                reads: EngineClient::new(info.launcher.clone()),
                 info,
                 supervisor: supervisor::Supervisor::default(),
                 workspace: plans::Workspace::default(),
@@ -685,7 +686,7 @@ fn main() {
             let app = handle.state::<Arc<App>>().inner().clone();
             if !app.supervisor.is_active() {
                 // Nothing is running: closing the window ends the application.
-                app.engine.shutdown();
+                app.engines_shutdown();
                 app.update_on_quit();
                 return;
             }

@@ -85,7 +85,7 @@ impl App {
         let checkout = self.workspace.resolve(handle)?;
         params["checkout"] = json!(checkout.to_string_lossy());
         self.ready()?;
-        Ok(self.engine.call(method, params, NETWORK_TIMEOUT)?.result)
+        Ok(self.client(method).call(method, params, NETWORK_TIMEOUT)?.result)
     }
 
     fn plan_methods(kind: &str) -> Result<(&'static str, &'static str)> {
