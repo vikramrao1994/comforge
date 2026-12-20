@@ -15,7 +15,7 @@ const SOURCE_ROOT = join(PACKAGE_ROOT, "src");
 // Core 0.5.0: the publisher identity this adapter reports is the type core 0.5.0's provenance
 // contract weighs (issues #174 and #175), so earlier core lines are no longer compatible.
 const ALLOWED_PACKAGES: Record<string, string> = {
-  "@comforge/core": "^0.5.0",
+  "@comforge/core": "^0.6.0",
   zod: "^4.6.6",
 };
 const TYPE_ONLY_PACKAGES = new Set(["@comforge/core"]);
