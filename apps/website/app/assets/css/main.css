@@ -37,7 +37,7 @@
   --ui-error: var(--color-red-800);
   --ui-radius: 0.375rem;
   /* Code and terminal panels: dark in both themes (CodeCopy, PolicyExplorer, ArtifactLifecycle,
-     FlagshipWorkflow). */
+     WorkflowPlayground). */
   --site-code-bg: #0f172a;
   --site-code-fg: #e2e8f0;
   --site-code-muted: #94a3b8;

@@ -116,7 +116,7 @@ test("every capture file is served, and a narrow screen shows its content area w
     }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/desktop");
-  const figure = page.getByTestId("capture-inbox");
+  const figure = page.getByTestId("capture-workflows");
   const { frame, image } = await figure.evaluate((el) => ({
     frame: (el.querySelector(".capture-frame") as HTMLElement).getBoundingClientRect().width,
     image: (el.querySelector("img") as HTMLElement).getBoundingClientRect().width,
@@ -128,7 +128,7 @@ test("every capture file is served, and a narrow screen shows its content area w
   );
   await expect(figure.getByRole("link", { name: "Full size" })).toHaveAttribute(
     "href",
-    /inbox-(light|dark)\.webp$/,
+    /workflows-(light|dark)\.webp$/,
   );
 });
 
@@ -166,8 +166,15 @@ test("Workflows says what authorizes a job and what never does, and what stays a
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Delegate the work. Keep the decisions.",
   );
-  // Seven steps, in order, each a heading.
+  // The playground first (#203), then the lifecycle: seven steps, in order, each a heading.
   await expect(page.locator("main h2")).toHaveText([
+    "Step through recorded runs",
+    "The lifecycle, step by step",
+    "One recorded delivery, as the objects it left",
+    "What stays yours",
+    "Go deeper",
+  ]);
+  await expect(page.locator("main ol[aria-label='The workflow, step by step'] h3")).toHaveText([
     "A specification, published as an issue",
     "You authorize that exact text",
     "The dispatcher finds it and routes it",
@@ -175,8 +182,23 @@ test("Workflows says what authorizes a job and what never does, and what stays a
     "A question or a blocked job waits for you",
     "Verified on one commit, delivered as a draft pull request",
     "You review and merge",
-    "What stays yours",
   ]);
+  // Every step's anchor, and /showcase's, still lands on its content.
+  for (const id of [
+    "specification",
+    "authorization",
+    "dispatch",
+    "agent",
+    "attention",
+    "delivery",
+    "review",
+    "control",
+    "playground",
+    "policy",
+    "artifacts",
+    "case-study",
+  ])
+    await expect(page.locator(`#${id}`)).toHaveCount(1);
   const contrast = page.getByTestId("authorization-contrast");
   await expect(contrast).toContainText("An authorization signed with your owner key");
   for (const never of [
@@ -189,7 +211,7 @@ test("Workflows says what authorizes a job and what never does, and what stays a
     await expect(contrast).toContainText(never);
   // What it does not claim: no automatic merge, no isolation.
   await expect(page.locator("#agent")).toContainText(
-    "This is not isolation. The agent runs as you",
+    "This is not isolation: the agent runs as you",
   );
   await expect(page.getByTestId("workflow-control")).toContainText(
     "It never merges, approves or deploys.",
@@ -206,7 +228,7 @@ test("the header carries the five ways in, by keyboard, and marks where you are"
   await expect(nav.getByRole("link")).toHaveText([
     "Overview",
     "Workflows",
-    "Desktop",
+    "Studio",
     "Docs",
     "Benchmarks",
   ]);
@@ -218,15 +240,14 @@ test("the header carries the five ways in, by keyboard, and marks where you are"
     "aria-current",
     "page",
   );
-  await nav.getByRole("link", { name: "Desktop" }).focus();
+  await nav.getByRole("link", { name: "Studio" }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/desktop$/);
-  await expect(nav.getByRole("link", { name: "Desktop" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Studio" })).toHaveAttribute("aria-current", "page");
   // Every page the header no longer lists is still one click away, in the footer.
   const footer = page.locator("footer");
   for (const name of [
     "Integrations",
-    "Showcase",
     "Security",
     "Compare",
     "Architecture",

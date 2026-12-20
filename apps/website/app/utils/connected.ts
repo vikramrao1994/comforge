@@ -1,9 +1,10 @@
 /**
- * The connected-agents chapter's words (#165), apart from the page's: the three paths, the
- * clients with their verification and the hero's constellation. A module of its own so that only
+ * The connected-agents chapter's words (#165, #203), apart from the page's: the three paths, the
+ * clients with their verification and what agents share through the repository. A module of its own so that only
  * the components that draw them load it: the page's own chunk is preloaded on every visit, so it
  * should carry only what the page itself renders.
  */
+import { CAPABILITY_ICONS } from "./capabilities";
 import { CLIENTS } from "./homepage";
 
 /**
@@ -72,25 +73,26 @@ export const CONNECTED_CLIENTS = [
 ] as const;
 
 /**
- * The hero's constellation (#165, revisions 1 and 2): your repository at the centre, the records
- * agents work with on the inner orbit, and on the outer one the tools you already have, each a
- * live path into the same repository. Every node links to the chapter that shows it; a client's
- * name here is no claim about how far it was verified, which the linked chapter states for each.
- * Angles in degrees, 0 at three o'clock, clockwise.
+ * What agents share through the repository, and what each keeps (#203, revision 1): the roles with
+ * the runner identities that take them, the records every session and supported client reuses
+ * (each a link to the chapter that shows it recorded), and what stays per client. Planning,
+ * building and reviewing are roles, not runners; the planner and reviewer are the recorded demo's
+ * principals, the builders the runners Comforge Studio knows. No name here claims verification.
  */
-export const CONSTELLATION = {
-  records: [
-    { label: "Decisions", to: "#knowledge", angle: 206 },
-    { label: "Rules", to: "#governance", angle: 270 },
-    { label: "Evidence", to: "#workflow", angle: 340 },
-    { label: "Artifacts", to: "#artifacts", angle: 20 },
-    { label: "Pull requests", to: "#workflow", angle: 154 },
+export const SHARED = {
+  roles: [
+    { role: "Plan", who: "a planning client, over MCP", runners: ["planner"] },
+    { role: "Build", who: "the coding agent you signed in to", runners: ["claude-code", "codex", "opencode"] },
+    { role: "Review", who: "a review client, or you", runners: ["reviewer"] },
   ],
-  tools: [
-    { label: "ChatGPT", to: "#connected-agents", angle: 218 },
-    { label: "Claude Code", to: "#connected-agents", angle: 322 },
-    { label: "Codex", to: "#connected-agents", angle: 38 },
-    { label: "OpenCode", to: "#connected-agents", angle: 142 },
-    { label: "GitHub", to: "#workflow", angle: 90 },
+  reused: [
+    { label: "Decisions", detail: "searched and cited by section", to: "#knowledge", icon: CAPABILITY_ICONS.knowledge },
+    { label: "Policies", detail: "the base branch judges every change", to: "#governance", icon: "i-lucide-scale" },
+    { label: "Specifications and files", detail: "bound to a digest or a SHA-256", to: "#artifacts", icon: "i-lucide-file-check-2" },
+    { label: "Evidence", detail: "bound to the exact commit", to: "#workflow", icon: CAPABILITY_ICONS.evidence },
   ],
+  own: {
+    label: "Kept per client:",
+    detail: "its credential, grants and tools. Nothing shares a secret or passes an authorization between agents.",
+  },
 } as const;

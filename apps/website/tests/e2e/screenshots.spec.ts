@@ -14,7 +14,6 @@ const ROUTES = [
   "/integrations/claude-code",
   "/benchmarks",
   "/security",
-  "/showcase",
   "/workflows",
   "/desktop",
   "/architecture",

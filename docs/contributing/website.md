@@ -29,6 +29,8 @@ and interactive components live in `apps/website/app/`; the content adapter in
 | `docs/demos/data/`, `apps/website/lib/proofs.ts` | the homepage's recorded proof: the structured evidence each demo records beside its transcript (`comforge-demo-evidence/v1`, re-recorded in CI), validated with schemas and joins; a missing, malformed or inconsistent fact fails the build |
 | `releases/desktop/`, `apps/website/lib/desktop.ts` | the desktop application's release records, written by its release (`apps/desktop/scripts/release.ts record`): the Desktop page's versions, files, checksums, signing states and defects, and the update feed installed applications ask (`/desktop/updates/preview.json`: the newest record with a feed, otherwise a baseline that offers nothing). A record that does not hold together fails the build |
 | `apps/website/data/desktop-captures.json`, `apps/website/public/desktop/captures/`, `apps/website/scripts/capture-desktop.ts` | the desktop application's captures ([captures](#desktop-captures)) |
+| `apps/website/data/media.json`, `apps/website/public/desktop/media/`, `apps/website/scripts/studio-tour.ts`, `apps/website/lib/media.ts` | the videos and their provenance ([videos](#videos)) |
+| `docs/demos/*.md`, `apps/website/lib/scenarios.ts` | the workflow playground's scenarios: each recorded step resolved from its demo transcript at build time |
 | `apps/website/scripts/sync.ts` (`sectionText`) | the search index: a page whose prose is at most 6,000 characters whole, a longer one by section (each section's first 600 characters; a report's first 200), with every heading, keyword and diagram description |
 
 ## Check it
@@ -111,12 +113,14 @@ release:
 ```sh
 cd apps/website
 bunx playwright install webkit chromium
-bun scripts/capture-desktop.ts 0.1.0     # a version with a record in releases/desktop/
+bun scripts/capture-desktop.ts 0.1.5 --video   # a version with a record in releases/desktop/
 ```
 
-The script takes the application's sources at exactly the record's commit (`git archive`),
-installs them with their own lockfile, builds the application's own preview bundle and photographs
-the window in WebKit under the packaged content security policy, in both themes. It writes WebP
+The script takes the application's sources at exactly the record's commit (`git archive`, with
+the website's `app/` at that commit, which the window imports by path), installs them with their
+own lockfile, builds the application's own preview bundle and photographs the window in WebKit
+under the packaged content security policy, in both themes, once each screen has settled after
+its view transition. It writes WebP
 files under `public/desktop/captures/<version>/` and the manifest `data/desktop-captures.json`.
 
 - **What a capture is.** The released window over the application's synthetic test data. It is
@@ -128,6 +132,33 @@ files under `public/desktop/captures/<version>/` and the manifest `data/desktop-
   (160,000 B each, 2,000,000 B in all) fails the build.
 - **New screens** of a version that is not released yet are not captured for the site. They go to
   the pull request as artifacts.
+- **A newer release** replaces the captures: the old version's files are removed with its
+  manifest entries, so no page shows an older window as the current one (git keeps the history).
+
+## Videos
+
+A video on the site is a recording of a released window, never footage of something else and never
+a generated picture. `--video` (above) records the Studio tour (`scripts/studio-tour.ts`) from the
+same preview bundle, in WebKit, over the same synthetic data: three continuous takes (a job
+approved and followed to its pull request, an agent's question answered, a blocked job and the
+workflow lane), each state changed through the preview's fake engine the way the engine's records
+change. ffmpeg trims each take's page load, crops WebKit's margin and joins the takes into one H.264
+MP4 without sound. The script writes the video, a WebP poster, WebVTT captions generated from the
+transcript, and the manifest `data/media.json`: the release and commit, the renderer, the
+scenarios, how it was timed, every file's SHA-256 and size, the duration, the chapters, the
+transcript and what the recording does not show.
+
+- **Checked on every build** (`lib/media.ts`): a file that is not the bytes the manifest records,
+  a release without a committed record, captions that do not say what the transcript says, a
+  chapter or cue outside the video, or a file over its budget (4,000,000 B a video, 160,000 B a
+  poster, 8,000,000 B in all) fails the build. Masters are never committed: the script keeps only
+  the encoded file.
+- **Shown by `MediaPlayer`**: the browser's own player with `preload="none"`, so no video byte is
+  fetched until the reader presses play; captions on by default; no autoplay, loop or sound;
+  the release, the commit and the synthetic data said beside it; chapters as links
+  (`?chapter=<id>`, a closed list) and the transcript in a disclosure that works without
+  JavaScript.
+- **Re-recorded with each release** that changes what it shows, like the captures.
 
 ## Markdown on the site
 
@@ -201,6 +232,10 @@ workflow, including the Wrangler dry run) test it before merge.
 | Root directory | `apps/website` (an empty root also works: Wrangler finds `wrangler.jsonc` from either, and its custom build enters `apps/website` from the Git root) |
 | Build command | `bun install --frozen-lockfile && bun run generate` |
 | Deploy command | `bunx wrangler deploy` |
+
+`apps/website/public/_redirects` holds the site's permanent redirects (`/showcase` to
+`/workflows`, #203); a browser keeps a link's `#section` across them. Each also has a page that
+forwards the same way, for any other static host and for the local preview.
 
 If branch previews are wanted later, their deploy command must be `bunx wrangler preview`: with
 Cloudflare previews, `wrangler deploy` and `wrangler versions upload` on a branch fail with "The

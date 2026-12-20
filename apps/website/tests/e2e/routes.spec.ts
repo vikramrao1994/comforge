@@ -15,7 +15,6 @@ const MAIN_ROUTES = [
   "/integrations",
   "/benchmarks",
   "/security",
-  "/showcase",
   "/workflows",
   "/desktop",
   "/architecture",
@@ -83,4 +82,25 @@ test("the Cloudflare headers apply: a strict content policy, no framing, immutab
   expect((await request.get(new URL(script).pathname)).headers()["cache-control"]).toContain(
     "immutable",
   );
+});
+
+test("/showcase forwards to /workflows and keeps the section a link names", async ({ page }) => {
+  await page.goto("/showcase#policy");
+  await expect(page).toHaveURL(/\/workflows#policy$/);
+  await expect(page.locator("#policy")).toHaveCount(1);
+  await page.goto("/showcase");
+  await expect(page).toHaveURL(/\/workflows#playground$/);
+});
+
+test.describe("/showcase without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("says where everything went, links each section, and is not indexed", async ({ page }) => {
+    await page.goto("/showcase");
+    await expect(page.getByTestId("showcase-moved").getByRole("link")).toHaveCount(4);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
+    await expect(page.locator('meta[http-equiv="refresh"]')).toHaveAttribute(
+      "content",
+      "3; url=/workflows",
+    );
+  });
 });

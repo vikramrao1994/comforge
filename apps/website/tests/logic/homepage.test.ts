@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONNECTED_CLIENTS, CONSTELLATION, LANES } from "../../app/utils/connected";
+import { CONNECTED_CLIENTS, LANES, SHARED } from "../../app/utils/connected";
 import {
   CHAPTERS,
   CLIENTS,
@@ -115,9 +115,7 @@ describe("homepage content (utils/homepage.ts)", () => {
   it("qualifies no lock-in where it is said: independence and portable context, not zero cost", () => {
     expect(HERO.qualifier).toMatch(/one agent or provider/);
     expect(HERO.qualifier).toMatch(/your context lives in your repository/);
-    expect(HERO.qualifier).toMatch(
-      /Not a promise of zero migration cost or universal compatibility/,
-    );
+    expect(HERO.qualifier).toMatch(/Not zero migration cost, not universal compatibility/);
   });
   it("ties the proof to continuity without a universal claim, and adoption to portability", () => {
     expect(CHAPTERS.proof.lead).toMatch(/less repeated context and rework/);
@@ -127,14 +125,15 @@ describe("homepage content (utils/homepage.ts)", () => {
   });
   it("keeps the copy short and free of claims the evidence cannot carry", () => {
     // The page's own words, apart from the recorded evidence its visuals show (#162: 50–65%
-    // fewer words than the 2,040 measured on the base).
+    // fewer words than the 2,040 measured on the base). #203 cut what the page shows by default
+    // (the visuals' evidence moved behind disclosures), measured on the rendered page.
     expect(copy.split(/\s+/).filter(Boolean).length).toBeLessThan(330);
     for (const lead of Object.values(CHAPTERS).map((c) => ("lead" in c ? c.lead : "")))
       expect(lead.split(/\s+/).length).toBeLessThanOrEqual(30);
     for (const word of ["AI-native", "enterprise", "guarantee", "sandbox", "secure by", "100%"])
       expect(copy.toLowerCase()).not.toContain(word.toLowerCase());
     // What Comforge does not do is said where it matters.
-    expect(CHAPTERS.delivery.lead).toMatch(/never merges/);
+    expect(CHAPTERS.workflow.lead).toMatch(/never merges/);
     expect(CHAPTERS.governance.lead).toMatch(/never authorize/);
   });
 });
@@ -164,21 +163,24 @@ describe("connected agents (#165)", () => {
       lanes: ["read"],
     });
   });
-  it("maps every constellation node to a chapter anchor", () => {
-    for (const n of [...CONSTELLATION.records, ...CONSTELLATION.tools])
-      expect(n.to).toMatch(/^#[a-z-]+$/);
-    // The tools on the outer orbit are ones the integrations table covers, plus GitHub itself.
+  it("shows what agents share through the repository, each linked to its chapter, and what they never share", () => {
+    expect(SHARED.roles.map((r) => r.role)).toEqual(["Plan", "Build", "Review"]);
+    // The builders are the runners Comforge Studio knows; no client outside the integrations table.
     const names = CLIENTS.map((c) => c.name as string);
-    for (const n of CONSTELLATION.tools.filter((t) => t.label !== "GitHub")) {
-      expect(names).toContain(n.label);
-      expect(n.to).toBe("#connected-agents");
-    }
+    for (const id of SHARED.roles[1].runners)
+      expect(names.map((n) => n.toLowerCase().replace(" ", "-"))).toContain(id);
+    for (const r of SHARED.reused)
+      expect(r.to).toMatch(/^#(knowledge|governance|artifacts|workflow)$/);
+    expect(SHARED.own.detail).toMatch(
+      /Nothing shares a secret or passes an authorization between agents/,
+    );
   });
   it("says MCP in the chapter's kicker and keeps its lead within the limit", () => {
     expect(CHAPTERS.connected.kicker).toMatch(/MCP/);
     expect(CHAPTERS.connected.heading).toBe("Different agents. One engineering context.");
     expect(CHAPTERS.connected.lead).toMatch(
-      /^Plan in one application\. Build in another\. Review from anywhere, without re-entering context/,
+      /^Plan in one client, build in another, review from a third:/,
     );
+    expect(CHAPTERS.connected.lead).toMatch(/each client gets only what your host grants/);
   });
 });

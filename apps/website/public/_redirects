@@ -1,0 +1,3 @@
+# Permanent redirects for Cloudflare Workers static assets (#203). A browser keeps a link's #section
+# across them. app/pages/showcase.vue forwards the same way on any other host.
+/showcase /workflows 301

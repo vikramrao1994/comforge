@@ -34,13 +34,13 @@ const steps = [
   },
   {
     title: "Approve the exact specification",
-    text: "A published specification waits in the inbox until you approve it. The review names the agent, the commands it may run, how many launches and for how long. The approval is bound to that issue revision's digest.",
+    text: "A published specification waits in the overview until you approve it. The review names the agent, the commands it may run, how many launches and for how long. The approval is bound to that issue revision's digest.",
     captures: ["approval"],
   },
   {
     title: "Follow the job",
-    text: "A job's page shows each step once the dispatcher recorded it. An agent's question stops the job and waits for your answer; a blocked job says why and what to fix before a retry.",
-    captures: ["job-question", "blocked"],
+    text: "A job is shown as its execution: each stage once the dispatcher recorded it, and the agent with its recorded state. An agent's question stops the job and waits for your answer; a blocked job says why and what to fix.",
+    captures: ["execution", "job-question"],
   },
   {
     title: "Review the pull request",
@@ -61,7 +61,7 @@ const link = "font-medium text-highlighted underline underline-offset-4";
 
 <template>
   <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-    <p class="eyebrow">Desktop · Developer preview (alpha)</p>
+    <p class="eyebrow">Comforge Studio · Developer preview (alpha)</p>
     <h1 class="mt-3 max-w-4xl text-4xl font-bold tracking-tight text-highlighted sm:text-5xl">One place to supervise authorized engineering work.</h1>
     <p class="mt-4 max-w-3xl text-lg text-muted">
       Comforge Studio (formerly Comforge Dispatcher Desktop) is an optional window around the
@@ -69,9 +69,10 @@ const link = "font-medium text-highlighted underline underline-offset-4";
       and bundles the published dispatcher unchanged. You do not need it to use Comforge.
     </p>
     <div class="mt-6 flex flex-wrap items-center gap-3" data-testid="desktop-actions">
-      <UButton v-if="primary" :to="primary.url" external size="xl" class="min-h-11" data-testid="desktop-download">Download {{ latest.version }} for {{ primaryPlatform?.os }}</UButton>
-      <UButton to="#download" size="xl" class="min-h-11" :color="primary ? 'neutral' : 'primary'" :variant="primary ? 'outline' : 'solid'">Files and checksums</UButton>
-      <UButton :to="latest.url" external target="_blank" rel="noopener" size="xl" class="min-h-11" color="neutral" variant="outline">Release notes</UButton>
+      <UButton v-if="primary" :to="primary.url" external size="xl" class="min-h-11" icon="i-lucide-download" data-testid="desktop-download">Download {{ latest.version }} for {{ primaryPlatform?.os }}</UButton>
+      <UButton to="#download" size="xl" class="min-h-11" icon="i-lucide-file-check-2" :color="primary ? 'neutral' : 'primary'" :variant="primary ? 'outline' : 'solid'">Files and checksums</UButton>
+      <UButton to="#tour" size="xl" class="min-h-11" icon="i-lucide-play" color="neutral" variant="outline">Watch the tour</UButton>
+      <UButton :to="latest.url" external target="_blank" rel="noopener" size="xl" class="min-h-11" icon="i-lucide-scroll-text" color="neutral" variant="ghost">Release notes</UButton>
       <UButton to="/docs/guides/dispatcher-desktop" size="xl" class="min-h-11" color="neutral" variant="ghost" trailing-icon="i-lucide-arrow-right">Read the guide</UButton>
     </div>
     <UAlert
@@ -86,7 +87,12 @@ const link = "font-medium text-highlighted underline underline-offset-4";
       data-testid="desktop-withheld"
     />
 
-    <ProductCapture name="inbox" eager class="mt-10" />
+    <ProductCapture name="workflows" eager class="mt-10" />
+
+    <section id="tour" class="mt-16 scroll-mt-20" aria-labelledby="tour-title">
+      <h2 id="tour-title" class="text-2xl font-bold text-highlighted">A tour of the window</h2>
+      <MediaPlayer media="studio-tour" class="mt-6" />
+    </section>
 
     <section id="download" class="mt-16 scroll-mt-20" aria-labelledby="download-title">
       <h2 id="download-title" class="text-2xl font-bold text-highlighted">Download and verify</h2>
@@ -123,7 +129,9 @@ const link = "font-medium text-highlighted underline underline-offset-4";
           </tbody>
         </table>
       </div>
-      <ul class="mt-6 max-w-3xl space-y-2 text-sm text-muted">
+      <details class="mt-6 max-w-3xl text-sm" data-testid="desktop-signing">
+        <summary class="min-h-11 cursor-pointer py-3 font-semibold text-highlighted">Signing, checksums, warnings and the bundled engine</summary>
+      <ul class="space-y-2 text-muted">
         <li v-for="p in offered" :key="p.target"><strong class="text-highlighted">{{ p.os }}.</strong> {{ SIGNING[p.signing] }}</li>
         <li>
           <strong class="text-highlighted">Before you open a file,</strong> compare its SHA-256 with the one above. A match shows the file is the one published here. It is not Apple's verdict on it, and
@@ -141,6 +149,7 @@ const link = "font-medium text-highlighted underline underline-offset-4";
           releases with their own <NuxtLink to="/changelog" :class="link">changelog</NuxtLink>.
         </li>
       </ul>
+      </details>
     </section>
 
     <section id="walkthrough" class="mt-16 scroll-mt-20" aria-labelledby="walkthrough-title">
@@ -201,7 +210,7 @@ const link = "font-medium text-highlighted underline underline-offset-4";
     <section id="alternatives" class="mt-16 scroll-mt-20" aria-labelledby="alternatives-title">
       <h2 id="alternatives-title" class="text-2xl font-bold text-highlighted">You do not need the application</h2>
       <p class="mt-3 max-w-3xl text-muted">
-        The desktop application is one of four ways to the same services. The
+        Comforge Studio is one of four ways to the same services. The
         <NuxtLink to="/docs/guides/local-dispatch" :class="link">CLI</NuxtLink> runs the dispatcher from a terminal, the
         <NuxtLink to="/docs/getting-started/quickstart-mcp" :class="link">MCP server</NuxtLink> connects the agent client you already use, and the packages embed in your own host. <NuxtLink to="/docs/api/tool-selection" :class="link">Choosing an interface</NuxtLink>.
       </p>

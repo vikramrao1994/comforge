@@ -150,7 +150,13 @@ describe("the desktop application as the site states it", () => {
       "0.1.2.json": updating("0.1.2", { feed: null }),
     };
     const { data, feed, problems } = build({ records });
-    expect(problems).toEqual([]);
+    // The committed captures are bound to a later release this scenario leaves out (#203): that
+    // one finding is expected here, and nothing else.
+    expect(
+      problems.filter(
+        (p) => !/^data\/desktop-captures\.json: version .* is not a recorded release$/.test(p),
+      ),
+    ).toEqual([]);
     expect(data?.releases.map((r) => r.version).slice(0, 3)).toEqual(["0.1.2", "0.1.1", "0.1.0"]);
     // 0.1.2's record has no feed yet: applications keep being offered 0.1.1, never 0.1.0.
     expect(data?.updatesTo).toBe("0.1.1");

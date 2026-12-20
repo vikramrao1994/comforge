@@ -67,7 +67,7 @@ export default defineNuxtConfig({
   },
   nitro: {
     preset: "static",
-    prerender: { crawlLinks: true, failOnError: true, routes: ["/", "/sitemap.xml"] },
+    prerender: { crawlLinks: true, failOnError: true, routes: ["/", "/sitemap.xml", "/showcase"] },
   },
   routeRules: { "/**": { prerender: true } },
   typescript: { strict: true },
