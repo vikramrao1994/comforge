@@ -122,17 +122,17 @@ fn name_status(name: &str) -> Option<Status> {
 
 /// One value, as data. Unquoted: up to an unquoted ` #`, trimmed. Single quotes: literal.
 /// Double quotes: `\n`, `\"` and `\\` only. `$NAME` stays literal text in every form.
-fn parse_value(raw: &str) -> std::result::Result<String, &'static str> {
-    let raw = raw.trim();
-    if let Some(rest) = raw.strip_prefix('\'') {
+fn parse_value(text: &str) -> std::result::Result<String, &'static str> {
+    let text = text.trim();
+    if let Some(rest) = text.strip_prefix('\'') {
         let end = rest.find('\'').ok_or("an unclosed single quote")?;
         let after = rest[end + 1..].trim();
-        if !after.is_empty() && !after.starts_with('#') {
+        if !after.is_empty() && !after.starts_with("#") {
             return Err("text after a closing quote");
         }
         return Ok(rest[..end].to_owned());
     }
-    if let Some(rest) = raw.strip_prefix('"') {
+    if let Some(rest) = text.strip_prefix('"') {
         let mut out = String::new();
         let mut chars = rest.chars();
         loop {
@@ -154,14 +154,14 @@ fn parse_value(raw: &str) -> std::result::Result<String, &'static str> {
         }
         let after: String = chars.collect();
         let after = after.trim();
-        if !after.is_empty() && !after.starts_with('#') {
+        if !after.is_empty() && !after.starts_with("#") {
             return Err("text after a closing quote");
         }
         return Ok(out);
     }
-    let value = match raw.find(" #") {
-        Some(i) => &raw[..i],
-        None => raw,
+    let value = match text.find(" #") {
+        Some(i) => &text[..i],
+        None => text,
     };
     Ok(value.trim_end().to_owned())
 }
@@ -173,7 +173,7 @@ pub fn parse(text: &str) -> Vec<Entry> {
     for (i, line) in text.lines().enumerate() {
         let line_no = i + 1;
         let t = line.trim();
-        if t.is_empty() || t.starts_with('#') {
+        if t.is_empty() || t.starts_with("#") {
             continue;
         }
         let t = t.strip_prefix("export ").map(str::trim_start).unwrap_or(t);

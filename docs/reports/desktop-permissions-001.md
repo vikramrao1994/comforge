@@ -1,0 +1,173 @@
+# Desktop permissions 001: repository permissions, environment import and owner-grant attachments (issue #198)
+
+A developer who connected a repository to the dispatcher desktop still had to type every
+development credential into a prompt, could not say whether an agent may search the web, could
+not ask new jobs for test-first work, and could attach files to a specification only in operator
+mode. This initiative audited what the engine and the application actually support, then built
+the missing parts where they belong: the engine packages for what a job is allowed and how an
+approval binds it, the native shell for reading `.env` files and the credential store, and the
+window for one place to review and save a repository's permissions. Saving permissions authorizes
+no job, and nothing here widens what a job may do without a native confirmation that says so.
+
+Specification: issue #198 (digest `e0183930…`), its revision (owner-grant artifact writes, the
+graphical harness editor carried over from #196, and native feedback), confirmed in scope by the
+owner ("execute 198 and all its revisions"), and its six input artifacts (all pulled and verified
+by SHA-256). The owner chose how the desktop receives the new packages: see [Release](#release).
+
+## Baseline
+
+| What | State on 2026-12-20 | Evidence |
+|---|---|---|
+| Desktop | 0.1.2 published from `e5b09982`; 0.1.3 merged in #199 (`4384cc92`), its release run waiting for the owner's approval | `gh release list`; the desktop release run of `4384cc92` |
+| Packages | npm and the workspace agree: core 0.5.0, github 0.8.0, dispatch 0.6.0, cli 0.26.1, mcp 0.21.2, artifacts 0.2.1 | `npm view`; `packages/*/package.json` |
+| Desktop engine pins | cli 0.26.0, dispatch 0.6.0, artifacts 0.2.1, knowledge 0.1.2, validation 0.7.1 | `apps/desktop/package.json` |
+| Window | 866 673 bytes of script and style at first load (0.1.3) | [desktop-workspace-001](desktop-workspace-001.md#measurements) |
+
+## Audit
+
+### Capability table
+
+What a repository's permissions could mean, what existed, and what this initiative did. "Engine"
+is `@comforge/dispatch` unless named.
+
+| Capability | Before | Enforced by | Done here | Where |
+|---|---|---|---|---|
+| Command allowlist per repository | existed (`agentPolicy.commands`, plain prefixes) | Claude Code's allowlist; Codex and OpenCode refused unless acknowledged | reused; edited under Permissions | `config.ts` agentPolicy |
+| MCP servers, tools, schema pins | existed (`agentPolicy.mcp`, proxied or declared) | the dispatcher's MCP proxy; Claude Code's strict MCP configuration | shown read-only (counts, mode, pins); editing stays in the configuration file | `mcpProxy.ts` |
+| Development values per phase | existed (`agentPolicy.secrets`, environment, file or host provider; agent and verify phases) | engine (names, deny list, client-login conflicts, fresh read per launch) | reused; values arrive from `.env` files through the keychain | `secrets.ts:72` |
+| Values from `.env` | missing: one native prompt per value | — | native discovery and import into the credential store | `envfiles.rs:18`, `app/environment.rs:42` |
+| Web search, URL fetch | missing: denied by omission from Claude Code's allowlist, no setting | — | `agentPolicy.research`; Claude Code enforces it, others refused unless acknowledged | `config.ts:204`, `policy.ts:209`, `clients.ts:80` |
+| Network egress | not enforced anywhere (only a declared deployment is checked) | — | not built: a tool permission is not a network boundary, and the screen says so | `policy.ts:18` |
+| Test-first for dispatched jobs | missing: the committed `workflow.tdd.mode` only; the dispatcher passed no `--tdd` | — | `repositories.<key>.tdd`, passed to `start --tdd` (raise only) | `config.ts:299`, `dispatcher.ts:3852` |
+| Approval bound to policy | secrets scope only: changing commands, MCP or research after an approval changed what the approved job ran | — | an authorization binds each agent's policy digest; a changed policy holds the job (`policy-changed`) | `authorization.ts:118`, `dispatcher.ts:1464` |
+| Execution limits | global `limits` (attempts, timeout, concurrency) | engine | edited under Permissions, named as "all repositories"; raised limits named in the confirmation | `config.ts:393` |
+| Owner-grant attachments | refused: "owner-grant scopes for artifacts are not defined yet" | — | core scope `publish-artifacts`, CLI and checkout-backed MCP | `core/src/grant.ts:550`, `cli/src/commands/artifacts.ts:206` |
+| Architecture, hygiene, security, validation | existed: committed policy files, edited under Governance with the engine's verdict | trusted base | reused, linked from Permissions; no second editor | Governance tab |
+
+Unsupported, and shown as such rather than offered: a picker for an `.env` file under any other
+name (it would weaken the credential-file checks the attachment picker relies on), per-repository
+limits (the engine's limits are global), and any network confinement.
+
+### Findings
+
+| # | Finding | Severity | Fixed here |
+|---|---|---|---|
+| P1 | The approval screen read the engine's effective policy `commands` as a list. The engine returns `{ allowed, enforcement }`, so with the real engine the screen failed while showing the job's permitted commands. The window's test double used the list shape, which hid it | high | yes: the screen reads the real shape, and the double now returns what the engine returns |
+| P2 | An approval did not bind the policy it approved: commands, MCP servers or research changed after approving still applied to the approved job | high | yes: policy digests in the authorization (dispatch 0.7.0) |
+| P3 | Attaching files was impossible in an owner-grant repository, though publishing the specification was possible | medium | yes: `publish-artifacts` |
+| P4 | Moving many development values into the keychain needed one prompt each, typed from the file by hand | medium | yes: `.env` discovery and import |
+| P5 | Nothing told a job to work test-first unless the repository's committed configuration did | low | yes: `repositories.<key>.tdd` |
+
+## What was built
+
+### Engine packages
+
+- **core 0.6.0.** A scoped-only command, `publish-artifacts`. Its grant names one destination
+  (the specification issue itself, or an open pull request on the ticket's branch) and `batch`,
+  the digest of one exact set of files. An earlier verifier refuses the scope at its schema.
+- **cli 0.27.0.** `artifacts attach` in owner-grant mode: the dry run prints the batch digest and
+  the grant template; `--grant FILE --execute` verifies it against the live specification and
+  destination and spends one attempt. Retrying the same batch after an uncertain result reuses
+  that attempt (the exchange's operation id makes it a reconciliation, never a second upload).
+  Revoke and prune have no grant scope and stay operator-only. The dispatcher's lifecycle port
+  passes the repository's test-first mode to `start`.
+- **dispatch 0.7.0.** `agentPolicy.research` (`webSearch`, `webFetch`), `repositories.<key>.tdd`,
+  `policyDigest` and the authorization's `policy` map, and the reason `policy-changed`. Research
+  and test-first mode are part of a policy's digest only when set, so every earlier policy keeps
+  its digest and every earlier grant keeps working (it binds no policy and is not checked).
+- **mcp 0.22.0.** `comforge_artifacts_attach` takes the grant when the server has a checkout; a
+  checkout-free server still refuses owner-grant artifact writes.
+- **github 0.8.1** only widens its core range to `^0.6.0`.
+
+### Native shell
+
+- **`env_discover(repositoryKey)`** reads the routed checkout's `.env`, `.env.development`,
+  `.env.local`, `.env.development.local`, `.env.test` and `.env.test.local`, and lists the
+  templates `.env.example`, `.env.sample`, `.env.template` and `.env.defaults`. Each must be a
+  regular file this user owns, not a link, at most 64 KiB of UTF-8. Parsing is data only: no
+  expansion, no command substitution, nothing exported. The window receives names, lines and a
+  status (`ok`, `empty`, `too-short`, `malformed`, `reserved`, `client-login`, `invalid-name`),
+  never a value or a digest of one.
+- **`env_import(repositoryKey, handle, names)`** re-reads the file and refuses if it changed since
+  discovery (device, inode, size, time and content), refuses a file that is not this repository's
+  own checkout, confirms natively with the names (and any it replaces), and stores each value
+  under the repository's account in the credential store. A store failure part-way restores what
+  was there before. No plaintext fallback.
+- **The save confirmation** also names research tools turned on, a weaker test-first mode and
+  raised limits.
+- **Attachments** pass the owner's grant only with an attachment's apply, and the confirmation
+  says it is a one-time grant for exactly those files, not a repository setting.
+
+### Window
+
+**Repository › Permissions** holds one draft: profiles (Standard development, Research, Strict
+test-first, Security review: each a set of named changes, never a hidden grant), Environment
+(discovered names with their file and status, Agent and Verification per name, "Select all
+eligible" for both phases or one, manual entry, bound values with their phases), Agent
+capabilities (policy mode, commands, research tools, MCP servers, acknowledgements), Governance
+(the committed test-first mode and the default for new jobs), Execution (the dispatcher's
+limits), "In force now" (the engine's effective policy per agent) and one review that lists the
+widenings first. Commands and values moved here from the Dispatcher tab, so no setting has two
+homes. Settings an engine before dispatch 0.7.0 would refuse are shown as "Available after the
+next engine update" and not offered; the attachment grant is offered only with cli 0.27.0.
+
+## Evidence
+
+All synthetic (fixture names, no value anywhere): screenshots of Permissions with the bundled
+engine and with the next engine, light and dark, normal and smallest window, "select all
+eligible" and the review; attached to the pull request.
+
+## Verification
+
+- Packages: core 195, dispatch 569, cli 1 010, mcp 391 tests; `bun run validate` passes.
+- Desktop: native 73 (including discovery, import, rollback, a linked file, a changed file and
+  another repository's key), engine 62, window 147, browser tests for Permissions (no
+  accessibility violation in either theme with either engine, keyboard import and save, no
+  sideways scroll in the smallest window).
+- `release:rehearse` passes for the five packages; nothing was published.
+
+## Measurements
+
+Window (`e2e/measure.spec.ts`, Chromium, fixture, five runs, medians; same machine as
+[desktop-workspace-001](desktop-workspace-001.md#measurements)):
+
+| | 0.1.3 | this branch |
+|---|---|---|
+| Script and style loaded (first run), bytes | 866 673 | 894 449 (+3.2 %) |
+| First heading, ms | 60 | 58 |
+| Navigation, ms | 15 | 11 |
+| Idle 30 s: task time, ms / layouts / style recalculations | 26 / 3 / 14 | 56 / 3 / 14 |
+
+Discovery is bounded (ten fixed names, 64 KiB each) and runs when the screen opens or on
+"Discover again", never on a timer; the credential store is read for existence only when the
+bound values change.
+
+## Release
+
+One pull request carries the source, the five package versions with their release intents, the
+campaign `comforge-desktop-permissions-001` and the desktop's new code. The desktop's own release
+cannot pin packages that are not on npm yet: its lockfile is installed frozen by pull-request CI,
+and the desktop release does not wait for package publication. The owner chose the order:
+
+1. This pull request merges; the package release workflow publishes core, github, dispatch, cli
+   and mcp after the owner approves `comforge-release`.
+2. The records pull request records them and also raises the desktop's pins (cli 0.27.0, dispatch
+   0.7.0) and its lockfile, sets `apps/desktop/release.json` and the changelog to 0.1.4, and so
+   starts the desktop release, which the owner approves as before.
+
+Until step 2, the desktop built from this branch runs the published engine of 0.1.3 and offers
+neither research tools, nor the test-first default, nor attachment grants; `.env` import, the
+Permissions screen and the approval-screen fix work with it.
+
+## Known limitations
+
+- Same-user execution is not isolation: an agent or verification given a value can read it and
+  send it anywhere its tools reach. Research tools are a tool permission, not a network boundary.
+- Variable names do not prove a value is for development; the screen asks for development
+  credentials with spending limits, and cannot check.
+- Codex and OpenCode cannot enforce research tools; they run only if the owner acknowledges that.
+- A grant issued before dispatch 0.7.0 binds no policy and is not checked.
+- No live publication or attachment against a real repository, and no real provider call, was
+  made: every flow here ran against synthetic fixtures.
+- Notification delivery on macOS and Linux was not observed on screen in this initiative; the
+  native path is tested with a test double, as in #196.
