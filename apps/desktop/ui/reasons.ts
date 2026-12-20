@@ -136,6 +136,40 @@ const REASONS: Record<string, Reason> = {
     summary: "The repository's permissions changed after this job was approved.",
     next: "Review the permissions, then approve the job again under them.",
   },
+  "ci-infrastructure": {
+    summary:
+      "The pull request's checks failed for a reason that is not the code: cancelled, timed out or an error.",
+    next: "Re-run the checks on GitHub, or look at the CI service. Nothing is corrected automatically.",
+  },
+  "ci-unknown": {
+    summary:
+      "The pull request's checks cannot be judged: an action is required, or only skipped checks reported.",
+    next: "Look at the checks on GitHub. Skipped checks never count as passing.",
+  },
+  "follow-up-queued": {
+    summary: "A follow-up round was queued within the budget you approved.",
+    next: "Nothing to do: it runs when the dispatcher picks it up. You can stop the rounds from the job.",
+  },
+  "follow-up-skipped": {
+    summary: "No follow-up round started for this event.",
+    next: "The job's activity says why. A round needs your budget, this repository's permission and an unchanged policy.",
+  },
+  "follow-up-stopped": {
+    summary: "Follow-up rounds are stopped for this pull request.",
+    next: "Resume them from the job, or approve a correction yourself.",
+  },
+  "follow-up-resumed": {
+    summary: "Follow-up rounds may start again within the budget.",
+    next: "Nothing to do.",
+  },
+  "follow-up-expired": {
+    summary: "The follow-up budget's time ran out.",
+    next: "A further correction needs your approval.",
+  },
+  "follow-up-exhausted": {
+    summary: "The follow-up budget is spent.",
+    next: "A further correction needs your approval.",
+  },
   "policy-unbound": {
     summary: "This job was approved before approvals recorded the permissions they cover.",
     next: "Review the repository's permissions, then approve the job again. Nothing was launched.",

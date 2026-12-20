@@ -22,6 +22,8 @@ const action = computed(() => {
       return { label: "Answer", go: () => store.go({ name: "job", jobId: props.job.jobId }) };
     case "blocked":
       return { label: "Resolve", go: () => store.go({ name: "job", jobId: props.job.jobId }) };
+    case "checks":
+      return { label: "See checks", go: () => store.go({ name: "job", jobId: props.job.jobId }) };
     case "review":
       return {
         label: "Open pull request",

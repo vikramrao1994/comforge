@@ -47,6 +47,14 @@ export function jobLabel(job: JobSummary): Label {
     case "completed": {
       const cleanup = cleanupState(job);
       if (cleanup === "cleaned") return { text: "Completed · cleaned up", tone: "ok" };
+      // dispatch 0.7.0+: the delivered head's checks, when they did not pass.
+      if (job.pullRequest && job.ci?.verdict === "failing")
+        return { text: "Pull request open · checks failed", tone: "error" };
+      if (
+        job.pullRequest &&
+        (job.ci?.verdict === "infrastructure" || job.ci?.verdict === "unknown")
+      )
+        return { text: "Pull request open · checks not passed", tone: "warn" };
       if (cleanup === "awaiting-merge" || job.pullRequest)
         return { text: "Pull request open · awaiting review", tone: "neutral" };
       return { text: "Completed", tone: "ok" };
@@ -99,6 +107,26 @@ export interface Step {
   reached: boolean;
   note?: string;
 }
+/** What the checks step says beside its name: never "ready" on incomplete evidence. */
+export function checksNote(job: JobSummary): string | null {
+  const ci = job.ci;
+  if (!ci) return null;
+  switch (ci.verdict) {
+    case "passing":
+      return ci.complete ? null : "required checks not known: not called ready";
+    case "failing":
+      return `failed: ${ci.actionable.join(", ") || "a check"}`;
+    case "infrastructure":
+      return `not the code: ${ci.infrastructure.join(", ") || "a check"} (cancelled, timed out or an error)`;
+    case "unknown":
+      return "cannot be judged (an action is required, or only skipped checks)";
+    case "pending":
+      return "still running";
+    default:
+      return ci.state === "stale" ? "the pull request moved to another head" : null;
+  }
+}
+
 export function lifecycle(job: JobSummary): Step[] {
   const order = [
     "discovered",
@@ -130,6 +158,18 @@ export function lifecycle(job: JobSummary): Step[] {
       reached: job.pullRequest !== null && job.kind === "initial" ? past("completed") : false,
       ...(job.kind !== "initial" ? { note: "a revision updates its existing pull request" } : {}),
     },
+    ...(job.ci
+      ? [
+          {
+            name: "Checks passed",
+            doing: "Waiting for the pull request's checks",
+            reached:
+              job.ci.verdict === "passing" ||
+              (job.ci.verdict === null && job.ci.state === "passing"),
+            ...(checksNote(job) ? { note: checksNote(job) as string } : {}),
+          },
+        ]
+      : []),
     { name: "Merge observed", doing: "Waiting for your review and merge", reached: merged },
     {
       name: "Cleanup",

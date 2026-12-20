@@ -54,13 +54,36 @@ impl App {
                 if shown.is_none() || shown != current {
                     return Err(AppError::new("stale", "the job changed since you opened it; review it again"));
                 }
-                let message = format!(
+                let mut message = format!(
                     "{scope}\n\nAgents: {}\nLaunches: {}\nDelivery: {}\nExpires in: {} hour(s)\n\nThis authorizes only this issue revision. The dispatcher must still pick it up and apply it before work starts.",
                     params["clients"].as_array().map_or("the configured default".to_owned(), |a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")),
                     params["launches"].as_u64().unwrap_or(1),
                     params["delivery"].as_str().unwrap_or("draft"),
                     params["hours"].as_u64().unwrap_or(24),
                 );
+                // A follow-up budget is named in full: what it covers, how many rounds and for how
+                // long, and that each round is bound to its own head and stops with this grant.
+                let f = &params["followUp"];
+                if f.is_object() {
+                    let mut covers = Vec::new();
+                    if f["ci"] == true {
+                        covers.push("correcting failed CI checks");
+                    }
+                    if f["reviews"] == true {
+                        covers.push("revisions from trusted reviews");
+                    }
+                    let reviewers = f["reviewers"]
+                        .as_array()
+                        .map(|a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "))
+                        .filter(|s| !s.is_empty())
+                        .map_or(String::new(), |r| format!(" Only reviews by: {r}."));
+                    message.push_str(&format!(
+                        "\n\nAfter delivery, it also allows up to {} follow-up round(s) on the same pull request for {} hour(s): {}.{reviewers} Each round is bound to the exact head it corrects, uses this job's agents, permissions and secrets, and stops if you stop it, revoke this authorization or change the repository's permissions. Nothing is merged.",
+                        f["rounds"].as_u64().unwrap_or(1),
+                        f["hours"].as_u64().unwrap_or(24),
+                        covers.join(" and "),
+                    ));
+                }
                 ("Authorize this job", message, "Authorize")
             }
             "authorizeSigned" | "answerSigned" => (
@@ -93,6 +116,14 @@ impl App {
                     text.push_str("\n\nYou confirm that the earlier step did not take effect. Only do this if you checked.");
                 }
                 ("Recover this job", text, "Recover")
+            }
+            "followUp" => {
+                let (_, scope) = self.job_scope(&job_id)?;
+                match params["action"].as_str() {
+                    Some("stop") => ("Stop follow-up rounds", format!("{scope}\n\nNo new follow-up round starts for this pull request, and a round already queued does not launch. A running round finishes."), "Stop rounds"),
+                    Some("resume") => ("Resume follow-up rounds", format!("{scope}\n\nFollow-up rounds may start again within the budget you approved: its rounds, launches and expiry are unchanged."), "Resume"),
+                    _ => return Err(AppError::new("params-invalid", "stop or resume")),
+                }
             }
             "deliverEvents" => ("Deliver events", "Send pending events to the configured webhook targets now?".to_owned(), "Deliver"),
             _ => return Err(AppError::new("method-not-allowed", "that is not a control of this application")),

@@ -39,6 +39,7 @@ import {
   type Selection,
   selectEligible,
   setAcknowledged,
+  setFollowUp,
   setLimit,
   setPolicyMode,
   setRepositoryTdd,
@@ -48,7 +49,7 @@ import {
 } from "../../permissions.ts";
 import { tddOf } from "../../policyDraft.ts";
 import { useBridge, useDispatcher } from "../../store.ts";
-import type { DispatchConfig, RepositoryHandle } from "../../types.ts";
+import type { DispatchConfig, RepositoryHandle, FollowUpSetting } from "../../types.ts";
 
 const props = defineProps<{ handle: RepositoryHandle | null }>();
 const key = defineModel<string | null>("repositoryKey", { required: true });
@@ -268,6 +269,30 @@ function setTddDefault(value: string) {
   if (draft.value && key.value) draft.value = setRepositoryTdd(draft.value, key.value, value === "default" ? null : (value as TddDefault));
 }
 
+// ── After delivery (dispatch 0.7.0+, issue #198 second revision) ─────────────────────────
+const followUpSetting = computed(() => entry.value?.followUp ?? {});
+const CI_ITEMS = [
+  { label: "Off: nothing after delivery", value: "off" },
+  { label: "Observe: report the delivered head's checks", value: "observe" },
+  { label: "Correct: within an approved follow-up budget", value: "correct" },
+];
+const REVIEW_ITEMS = [
+  { label: "Manual: approve each revision yourself", value: "manual" },
+  { label: "From an approved follow-up budget", value: "authorized" },
+];
+function setFollowUpPart(patch: Partial<FollowUpSetting>) {
+  if (draft.value && key.value) draft.value = setFollowUp(draft.value, key.value, patch);
+}
+const requiredText = computed(() => (followUpSetting.value.requiredChecks ?? []).join(", "));
+function setRequired(raw: string) {
+  const names = raw
+    .split(",")
+    .map((n) => n.trim())
+    .filter((n) => n.length > 0 && n.length <= 200)
+    .slice(0, 32);
+  setFollowUpPart({ requiredChecks: names });
+}
+
 // ── Execution limits (the whole dispatcher) ──────────────────────────────────────────────
 function setLimitValue(field: LimitField, raw: string | number) {
   if (draft.value) draft.value = setLimit(draft.value, field, Number(raw));
@@ -454,6 +479,40 @@ async function save() {
       </template>
       <StateBanner v-else tone="neutral" headline="Test-first for new jobs: after the next engine update" :why="`It needs dispatch ${NEEDS.dispatch}. Until then the committed mode applies.`" />
       <p class="muted">Architecture, hygiene, security and validation rules are the repository's own committed files: change them under Governance, where a change is reviewed against the trusted base.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="perm-follow-up">
+      <h2 id="perm-follow-up">Follow-up automation</h2>
+      <p class="muted">What may happen after a pull request is delivered. These settings allow follow-up rounds here; they authorize nothing. Each round still needs the follow-up budget you approve with a job, and a failed check or a plain comment never grants new work by itself.</p>
+      <template v-if="dispatchReady">
+        <div class="grid">
+          <div>
+            <label for="perm-follow-ci">CI after delivery</label>
+            <USelect id="perm-follow-ci" :model-value="followUpSetting.ci ?? 'off'" :items="CI_ITEMS" class="w-full" @update:model-value="(v: string) => setFollowUpPart({ ci: v as FollowUpSetting['ci'] })" />
+          </div>
+          <div>
+            <label for="perm-follow-reviews">Trusted review revisions</label>
+            <USelect id="perm-follow-reviews" :model-value="followUpSetting.reviews ?? 'manual'" :items="REVIEW_ITEMS" class="w-full" @update:model-value="(v: string) => setFollowUpPart({ reviews: v as FollowUpSetting['reviews'] })" />
+          </div>
+        </div>
+        <template v-if="(followUpSetting.ci ?? 'off') !== 'off'">
+          <label for="perm-follow-required">Required checks</label>
+          <UInput id="perm-follow-required" class="w-full" :model-value="requiredText" placeholder="test, lint" @change="(e: Event) => setRequired((e.target as HTMLInputElement).value)" />
+          <small>Comma-separated check names. Without them, a head is never called ready: skipped checks never count as passing.</small>
+        </template>
+        <div v-if="(followUpSetting.ci ?? 'off') === 'correct' || followUpSetting.reviews === 'authorized'" class="grid">
+          <div>
+            <label for="perm-follow-rounds">Rounds offered with an approval</label>
+            <UInput id="perm-follow-rounds" type="number" :min="1" :max="5" class="w-full" :model-value="followUpSetting.rounds ?? 2" @change="(e: Event) => setFollowUpPart({ rounds: Math.min(5, Math.max(1, Number((e.target as HTMLInputElement).value) || 2)) })" />
+          </div>
+          <div>
+            <label for="perm-follow-hours">For how many hours</label>
+            <UInput id="perm-follow-hours" type="number" :min="1" :max="168" class="w-full" :model-value="followUpSetting.hours ?? 72" @change="(e: Event) => setFollowUpPart({ hours: Math.min(168, Math.max(1, Number((e.target as HTMLInputElement).value) || 72)) })" />
+          </div>
+        </div>
+        <small>A correction never disables a test, changes CI to pass, adds a secret or a permission, force-pushes or merges. Infrastructure failures (cancelled, timed out) are reported, not corrected.</small>
+      </template>
+      <StateBanner v-else tone="neutral" headline="Available after the next engine update" :why="`Follow-up automation needs dispatch ${NEEDS.dispatch}; this build bundles ${versions?.dispatch ?? 'an unknown version'}.`" />
     </section>
 
     <section class="panel" aria-labelledby="perm-execution">

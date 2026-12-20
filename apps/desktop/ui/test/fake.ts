@@ -1,7 +1,7 @@
 /** A recording stand-in for the native side: synthetic data, no privileged API. */
 import type { Bridge, Json } from "../bridge.ts";
 import type { EnvDiscovery } from "../permissions.ts";
-import type { DispatchEvent, JobSummary, RuntimeState, StatusResult, UpdateState } from "../types.ts";
+import type { DispatchEvent, FollowUpSetting, JobSummary, RuntimeState, StatusResult, UpdateState } from "../types.ts";
 
 export const DIGEST = "a".repeat(64);
 
@@ -89,6 +89,8 @@ export interface Fake extends Bridge {
     envFiles?: EnvDiscovery["files"];
     /** The bundled engine's dispatch and cli versions (feature gates). */
     engine?: { dispatch: string; cli: string };
+    /** The repository's follow-up setting (dispatch 0.7.0+). */
+    followUp?: FollowUpSetting;
   };
   count(name: string): number;
 }
@@ -109,7 +111,14 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
       ? {
           schema: "comforge-dispatch-config/v1",
           enabled: true,
-          repositories: { widgets: { repository: "example/widgets", repositoryId: 4242, checkout: "/work/widgets" } },
+          repositories: {
+            widgets: {
+              repository: "example/widgets",
+              repositoryId: 4242,
+              checkout: "/work/widgets",
+              ...(state.followUp ? { followUp: state.followUp } : {}),
+            },
+          },
           agents: { default: "claude-code", allowed: ["claude-code"] },
         }
       : null,

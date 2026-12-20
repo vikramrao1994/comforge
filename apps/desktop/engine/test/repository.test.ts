@@ -229,3 +229,32 @@ describe("specifications, artifacts, knowledge and reviews", () => {
     if (!r.ok) expect(r.error.detail.reason).not.toBe("artifacts-not-installed");
   });
 });
+
+describe("issue #198 (second revision): a follow-up budget and its stop", () => {
+  const job = `job-${"a".repeat(32)}`;
+  test("authorizeLocal passes a budget as the CLI's flags, and only a valid one", () => {
+    const parse = (p: unknown) => ROUTES.authorizeLocal.params.safeParse(p);
+    const ok = parse({ jobId: job, expectDigest: "d".repeat(64), followUp: { ci: true, reviews: true, rounds: 2, hours: 24, reviewers: ["alice"] } });
+    expect(ok.success).toBe(true);
+    const { args } = ROUTES.authorizeLocal.argv(ok.data as never);
+    expect(args.slice(args.indexOf("--follow-up"))).toEqual([
+      "--follow-up",
+      "ci,reviews",
+      "--follow-up-rounds",
+      "2",
+      "--follow-up-hours",
+      "24",
+      "--follow-up-reviewers",
+      "alice",
+    ]);
+    expect(parse({ jobId: job, expectDigest: "d".repeat(64), followUp: { ci: false, reviews: false, rounds: 1, hours: 1 } }).success).toBe(false);
+    expect(parse({ jobId: job, expectDigest: "d".repeat(64), followUp: { ci: true, reviews: false, rounds: 9, hours: 1 } }).success).toBe(false);
+    expect(parse({ jobId: job, expectDigest: "d".repeat(64), followUp: { ci: true, reviews: false, rounds: 1, hours: 1, merge: true } }).success).toBe(false);
+  });
+
+  test("followUp stops or resumes, nothing else", () => {
+    expect(ROUTES.followUp.kind).toBe("control");
+    expect(ROUTES.followUp.argv(ROUTES.followUp.params.parse({ jobId: job, action: "stop" }) as never).args).toEqual(["follow-up", job, "--stop"]);
+    expect(ROUTES.followUp.params.safeParse({ jobId: job, action: "merge" }).success).toBe(false);
+  });
+});

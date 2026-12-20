@@ -4,7 +4,7 @@
  * reads a file, a value or the network. Saving is `configSave`, which the native side validates
  * with the engine, confirms (naming what widens) and writes atomically.
  */
-import type { DispatchConfig, RepositoryEntry, SecretPass } from "./types.ts";
+import type { DispatchConfig, FollowUpSetting, RepositoryEntry, SecretPass } from "./types.ts";
 
 /** The bundled engine version from which a setting is honoured; earlier, it is shown unavailable. */
 export const NEEDS = {
@@ -291,6 +291,25 @@ export function setRepositoryTdd(
   return draft;
 }
 
+/** dispatch 0.7.0+: changes a repository's follow-up setting (absent fields: the engine's defaults). */
+export function setFollowUp(
+  config: DispatchConfig,
+  key: string,
+  patch: Partial<FollowUpSetting>,
+): DispatchConfig {
+  const draft = clone(config);
+  const entry = draft.repositories[key];
+  if (!entry) return draft;
+  const next: FollowUpSetting = { ...(entry.followUp ?? {}), ...patch };
+  for (const k of Object.keys(next) as (keyof FollowUpSetting)[])
+    if (next[k] === undefined || (Array.isArray(next[k]) && (next[k] as unknown[]).length === 0))
+      delete next[k];
+  const off = (next.ci ?? "off") === "off" && (next.reviews ?? "manual") === "manual";
+  if (off && Object.keys(next).every((k) => k === "ci" || k === "reviews")) delete entry.followUp;
+  else entry.followUp = next;
+  return draft;
+}
+
 export const LIMITS = [
   { field: "maxAttempts", label: "Attempts per job", min: 1, max: 5, fallback: 2 },
   {
@@ -408,6 +427,23 @@ export function changesFor(
   const ca = new Set(pa.commands ?? []);
   for (const c of ca) if (!cb.has(c)) out.push({ text: `Allows the command ${c}`, widens: true });
   for (const c of cb) if (!ca.has(c)) out.push({ text: `No longer allows ${c}`, widens: false });
+  const fb = b?.followUp ?? {};
+  const fa = a.followUp ?? {};
+  if ((fb.ci ?? "off") !== (fa.ci ?? "off"))
+    out.push({
+      text: `After delivery, CI: ${fb.ci ?? "off"} → ${fa.ci ?? "off"}`,
+      widens: fa.ci === "correct",
+    });
+  if ((fb.reviews ?? "manual") !== (fa.reviews ?? "manual"))
+    out.push({
+      text: `After delivery, trusted reviews: ${fb.reviews ?? "manual"} → ${fa.reviews ?? "manual"}`,
+      widens: fa.reviews === "authorized",
+    });
+  if ((fb.requiredChecks ?? []).join(",") !== (fa.requiredChecks ?? []).join(","))
+    out.push({
+      text: `Required checks: ${(fa.requiredChecks ?? []).join(", ") || "not known"}`,
+      widens: false,
+    });
   const rb = researchOf(b) ?? { webSearch: false, webFetch: false };
   const ra = researchOf(a) ?? { webSearch: false, webFetch: false };
   for (const [field, label] of [

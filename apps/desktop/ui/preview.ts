@@ -57,6 +57,89 @@ const scenarios: Record<string, () => Fake> = {
       engine: { dispatch: "0.7.0", cli: "0.27.0" },
       ownerGrants: true,
     }),
+  // Issue #198, second revision: a delivered pull request whose checks failed, a follow-up budget
+  // with one round queued, and a new job whose approval offers a budget (synthetic data only).
+  "follow-up": () => {
+    const root = id(1);
+    const round = id(2);
+    const head = "c".repeat(40);
+    return fakeBridge({
+      engine: { dispatch: "0.7.0", cli: "0.27.0" },
+      followUp: {
+        ci: "correct",
+        reviews: "authorized",
+        requiredChecks: ["test", "lint"],
+        rounds: 2,
+        hours: 72,
+      },
+      jobs: [
+        job({
+          jobId: root,
+          issue: 42,
+          ticket: "WIDGET-42",
+          state: "completed",
+          reason: null,
+          authorized: true,
+          attempts: 1,
+          pullRequest: 61,
+          nextAction: null,
+          authorization: {
+            source: "local",
+            authorizationId: "1b4e28ba-2fa1-11d2-883f-0016d3cca427",
+            delivery: "draft",
+            expiresAt: "2026-12-21T10:00:00.000Z",
+          },
+          ci: {
+            state: "failing",
+            verdict: "failing",
+            complete: true,
+            requiredKnown: true,
+            head,
+            checkedAt: "2026-12-20T10:12:00.000Z",
+            actionable: ["test"],
+            infrastructure: [],
+          },
+          followUp: {
+            ci: true,
+            reviews: true,
+            reviewers: ["reviewer-one"],
+            rounds: { used: 1, authorized: 2 },
+            launches: { reserved: 2, authorized: 4 },
+            expiresAt: "2026-12-23T10:00:00.000Z",
+            stopped: null,
+            jobs: [{ jobId: round, round: 1, trigger: "ci", head, at: "2026-12-20T10:12:05.000Z" }],
+          },
+          updatedAt: "2026-12-20T10:12:05.000Z",
+        }),
+        job({
+          jobId: round,
+          issue: 42,
+          ticket: "WIDGET-42",
+          kind: "revision",
+          state: "ready",
+          reason: null,
+          authorized: true,
+          pullRequest: 61,
+          reviewedHead: head,
+          nextAction: null,
+          authorization: {
+            source: "follow-up",
+            authorizationId: "6fa459ea-ee8a-3ca4-894e-db77e160355e",
+            delivery: "draft",
+            expiresAt: "2026-12-21T10:12:05.000Z",
+          },
+          followUpOf: { root, round: 1, trigger: "ci", evidence: ["test"] },
+          updatedAt: "2026-12-20T10:12:06.000Z",
+        }),
+        job({
+          jobId: id(3),
+          issue: 44,
+          ticket: "WIDGET-44",
+          updatedAt: "2026-12-20T09:00:00.000Z",
+        }),
+      ],
+    });
+  },
   empty: () => fakeBridge({ configured: false, jobs: [] }),
   signin: () => fakeBridge({ configured: false, jobs: [], github: false }),
   // An update is offered while nothing runs: the Updates panel in Settings.
@@ -236,6 +319,8 @@ if (view === "repository")
 if (view === "permissions")
   useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets", query: "permissions" });
 if (view === "settings") useDispatcher(pinia).go({ name: "settings" });
+if (view === "follow-up") useDispatcher(pinia).go({ name: "job", jobId: first("completed") });
+if (view === "follow-up-round") useDispatcher(pinia).go({ name: "job", jobId: first("ready") });
 if (view === "setup") useDispatcher(pinia).go({ name: "setup" });
 if (view === "blocked")
   useDispatcher(pinia).go({

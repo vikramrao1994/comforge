@@ -177,6 +177,39 @@ fn an_authorization_is_bound_to_the_revision_the_person_was_shown() {
 }
 
 #[test]
+fn a_follow_up_budget_is_named_in_full_and_its_stop_is_confirmed() {
+    let r = rig();
+    let job = jobs(&r.app)[0].clone();
+    let id = job["jobId"].as_str().unwrap();
+    let digest =
+        r.app.engine_read("inspect", json!({ "jobId": id })).unwrap()["job"]["candidate"]["specDigest"].as_str().unwrap().to_owned();
+    // Declined: nothing is sent; the dialog named the budget exactly.
+    let budget = json!({ "ci": true, "reviews": true, "rounds": 2, "hours": 24, "reviewers": ["alice"] });
+    let e = r.app.control_submit("authorizeLocal", json!({ "jobId": id, "expectDigest": digest, "followUp": budget })).unwrap_err();
+    assert_eq!(e.code, "cancelled");
+    let (_, message) = r.script.asked.lock().unwrap().last().unwrap().clone();
+    assert!(message.contains("up to 2 follow-up round(s)") && message.contains("for 24 hour(s)"), "{message}");
+    assert!(message.contains("correcting failed CI checks and revisions from trusted reviews"), "{message}");
+    assert!(message.contains("Only reviews by: alice.") && message.contains("Nothing is merged."), "{message}");
+    // Stop and resume are confirmed with their effect; anything else is refused before asking.
+    assert_eq!(r.app.control_submit("followUp", json!({ "jobId": id, "action": "stop" })).unwrap_err().code, "cancelled");
+    assert_eq!(r.script.asked.lock().unwrap().last().unwrap().0, "Stop follow-up rounds");
+    let asked = r.script.asked.lock().unwrap().len();
+    assert_eq!(r.app.control_submit("followUp", json!({ "jobId": id, "action": "merge" })).unwrap_err().code, "params-invalid");
+    assert_eq!(r.script.asked.lock().unwrap().len(), asked);
+}
+
+#[test]
+fn allowing_follow_up_rounds_is_named_as_a_widening() {
+    let before = json!({ "repositories": { "w": { "followUp": { "ci": "observe", "reviews": "manual" } } } });
+    let after = json!({ "repositories": { "w": { "followUp": { "ci": "correct", "reviews": "authorized" } } } });
+    let found = widenings(&before, &after);
+    assert!(found.iter().any(|w| w.contains("correct failed CI")), "{found:?}");
+    assert!(found.iter().any(|w| w.contains("trusted reviews' revisions")), "{found:?}");
+    assert!(widenings(&after, &before).iter().all(|w| !w.contains("follow-up")));
+}
+
+#[test]
 fn a_config_save_is_validated_confirmed_revision_checked_and_names_what_it_widens() {
     let r = rig();
     let read = r.app.engine_read("configRead", json!({})).unwrap();

@@ -450,3 +450,31 @@ test("the smallest window: the editor becomes tabs, nothing scrolls sideways", a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
 });
+
+// ── Follow-up after delivery (#198, second revision) ─────────────────────────────────────────
+for (const scheme of ["light", "dark"] as const)
+  for (const [view, heading] of [
+    ["follow-up", "After delivery"],
+    ["follow-up-round", "After delivery"],
+    ["approval", "After delivery (optional)"],
+    ["permissions", "Follow-up automation"],
+  ] as const)
+    test(`follow-up has no accessibility violation and no CSP refusal: ${view}, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const violations = await open(page, "follow-up", view);
+      await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      await settle(page);
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      expect(violations).toEqual([]);
+    });
+
+test("follow-up: the owner stops the rounds from the keyboard; a round names the budget it runs under", async ({ page }) => {
+  await open(page, "follow-up", "follow-up");
+  await expect(page.getByText("1 used · 1 left")).toBeVisible();
+  await activate(page, page.getByRole("button", { name: "Stop follow-up rounds…" }));
+  const sent = (await calls(page)).filter((c) => c.name === "control:followUp").map((c) => c.args);
+  expect(sent).toEqual([[{ jobId: `job-${"1".repeat(32)}`, action: "stop" }]]);
+  await open(page, "follow-up", "follow-up-round");
+  await expect(page.getByText(/Round 1 of a follow-up budget, started by failed checks/)).toBeVisible();
+});

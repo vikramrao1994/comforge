@@ -108,6 +108,14 @@ pub fn widenings(before: &Value, after: &Value) -> Vec<String> {
         if rank(&entry["tdd"]) < rank(&old["tdd"]) {
             out.push(format!("{key}: asks new jobs for a weaker test-first mode"));
         }
+        // Issue #198, second revision: what may follow a delivery. Each round still needs an
+        // owner's follow-up budget, but allowing rounds at all, or reviews from a budget, widens.
+        if entry["followUp"]["ci"] == "correct" && old["followUp"]["ci"] != "correct" {
+            out.push(format!("{key}: lets an approved follow-up budget correct failed CI"));
+        }
+        if entry["followUp"]["reviews"] == "authorized" && old["followUp"]["reviews"] != "authorized" {
+            out.push(format!("{key}: lets an approved follow-up budget run trusted reviews' revisions"));
+        }
     }
     for (id, client) in after["agents"]["clients"].as_object().unwrap_or(&empty) {
         let old = &before["agents"]["clients"][id];

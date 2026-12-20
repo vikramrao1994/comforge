@@ -12,6 +12,7 @@ import AppNotice from "../components/AppNotice.vue";
 import StateBanner from "../components/StateBanner.vue";
 import StatusTag from "../components/StatusTag.vue";
 import { jobLabel } from "../model.ts";
+import { atLeast, NEEDS } from "../permissions.ts";
 import { reviewState } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 
@@ -34,6 +35,36 @@ const DELIVERY = [
   { label: "None: stop with verified work", value: "none" },
   { label: "Pull request ready for review", value: "ready" },
 ];
+
+// dispatch 0.7.0 + CLI 0.27.0 (issue #198, second revision): a follow-up budget, offered only for
+// an initial job, only where the repository allows a part, and only with an engine that honours it.
+const followUpSetting = computed(() => {
+  const repository = record.value?.candidate?.repository;
+  const entry = Object.values(store.config?.config?.repositories ?? {}).find((r) => r.repository === repository);
+  return entry?.followUp ?? null;
+});
+const engineReady = computed(() => {
+  const v = store.boot?.engine?.versions;
+  return atLeast(v?.dispatch, NEEDS.dispatch) && atLeast(v?.cli, NEEDS.cli);
+});
+const canCorrect = computed(() => followUpSetting.value?.ci === "correct");
+const canReview = computed(() => followUpSetting.value?.reviews === "authorized");
+const offerFollowUp = computed(() => engineReady.value && record.value?.candidate?.kind === "initial" && (canCorrect.value || canReview.value));
+const followCi = ref(false);
+const followReviews = ref(false);
+const followRounds = ref(2);
+const followHours = ref(72);
+watch(followUpSetting, (s) => {
+  followRounds.value = s?.rounds ?? 2;
+  followHours.value = s?.hours ?? 72;
+}, { immediate: true });
+const ROUNDS = [1, 2, 3, 4, 5].map((n) => ({ label: n === 1 ? "1 round" : `${n} rounds`, value: n }));
+const FOLLOW_HOURS = [24, 72, 168].map((n) => ({ label: n === 168 ? "7 days" : `${n} hours`, value: n }));
+const followUp = computed(() =>
+  offerFollowUp.value && (followCi.value || followReviews.value)
+    ? { ci: followCi.value, reviews: followReviews.value, rounds: followRounds.value, hours: followHours.value }
+    : null,
+);
 
 const bindingOf = (r: Record<string, any> | null): string | null => {
   const c = r?.candidate;
@@ -87,7 +118,14 @@ async function approve() {
   if (!c || state.value !== "review") return;
   // The exact revision shown on this screen: the native side and the engine both check it again.
   const binding = c.kind === "revision" ? { expectHead: c.revision?.reviewedHead } : { expectDigest: c.specDigest };
-  const done = await store.control("authorizeLocal", { jobId: jobId.value, ...binding, launches: launches.value, hours: hours.value, delivery: delivery.value });
+  const done = await store.control("authorizeLocal", {
+    jobId: jobId.value,
+    ...binding,
+    launches: launches.value,
+    hours: hours.value,
+    delivery: delivery.value,
+    ...(followUp.value ? { followUp: followUp.value } : {}),
+  });
   if (done) {
     store.go({ name: "job", jobId: jobId.value });
     store.notice = "The dispatcher recorded the authorization. Work starts when the runtime picks the job up.";
@@ -157,8 +195,25 @@ async function approve() {
       <USelect id="delivery" v-model="delivery" :items="DELIVERY" class="w-full" />
     </div>
 
+    <div v-if="offerFollowUp" class="panel" role="group" aria-labelledby="after-delivery">
+      <h3 id="after-delivery">After delivery (optional)</h3>
+      <p class="muted">Let later corrective rounds on the same pull request run without asking again, within these limits. Each round is bound to the exact head it corrects, uses this job's agents, permissions and secrets, and stops if you stop it, revoke this approval or change the repository's permissions. Nothing is merged.</p>
+      <UCheckbox v-if="canCorrect" v-model="followCi" label="Correct failed CI checks (code and test failures only)" />
+      <UCheckbox v-if="canReview" v-model="followReviews" label="Run revisions that trusted reviews ask for" />
+      <div v-if="followCi || followReviews" class="grid">
+        <div>
+          <label for="follow-rounds">Rounds</label>
+          <USelect id="follow-rounds" v-model="followRounds" :items="ROUNDS" class="w-full" />
+        </div>
+        <div>
+          <label for="follow-hours">For</label>
+          <USelect id="follow-hours" v-model="followHours" :items="FOLLOW_HOURS" class="w-full" />
+        </div>
+      </div>
+    </div>
+
     <AppNotice>
-      Approval authorizes only this issue revision, for {{ launches }} launch{{ launches > 1 ? "es" : "" }} within {{ hours }} hour{{ hours > 1 ? "s" : "" }}. The dispatcher must receive and apply it before work starts. Nothing is merged: merging stays yours.
+      Approval authorizes only this issue revision, for {{ launches }} launch{{ launches > 1 ? "es" : "" }} within {{ hours }} hour{{ hours > 1 ? "s" : "" }}<template v-if="followUp">, and up to {{ followUp.rounds }} follow-up round{{ followUp.rounds > 1 ? "s" : "" }} on its pull request for {{ followUp.hours }} hours</template>. The dispatcher must receive and apply it before work starts. Nothing is merged: merging stays yours.
     </AppNotice>
     <div class="bar">
       <UButton :disabled="state !== 'review'" :loading="state === 'pending'" @click="approve">Approve {{ launches }} launch{{ launches > 1 ? "es" : "" }}…</UButton>
