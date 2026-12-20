@@ -6,7 +6,7 @@
  * is online, available or using a given model.
  */
 import { computed } from "vue";
-import { type AgentPresence, identity } from "../agents.ts";
+import { type AgentPresence, expressionOf, identity } from "../agents.ts";
 import { shortTime } from "../model.ts";
 import AgentAvatar from "./AgentAvatar.vue";
 
@@ -22,7 +22,7 @@ const face = computed(() => (props.presence.source === "recorded" ? props.presen
 
 <template>
   <span class="agent-identity" :data-size="size">
-    <AgentAvatar :identity="face" :size="size" :tone="presence.label.tone" :active="presence.source === 'recorded' && presence.active" />
+    <AgentAvatar :identity="face" :size="size" :tone="presence.label.tone" :active="presence.source === 'recorded' && presence.active" :expression="expressionOf(presence.state)" />
     <span class="agent-words">
       <span class="agent-name">{{ presence.identity.name }}<small v-if="sourceText" class="agent-source">({{ sourceText }})</small></span>
       <span v-if="showState" class="agent-state" :data-tone="presence.label.tone">{{ presence.label.text }}<template v-if="detail && presence.attempt"> · attempt {{ presence.attempt }}</template><template v-if="detail && presence.at"> · <time :datetime="presence.at">{{ shortTime(presence.at) }}</time></template></span>

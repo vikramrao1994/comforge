@@ -4,7 +4,7 @@
  * handoff only where a later attempt names another runner.
  */
 import { describe, expect, test } from "vitest";
-import { handoffs, identity, presence } from "../agents.ts";
+import { type Expression, expressionOf, handoffs, identity, presence } from "../agents.ts";
 import type { AttemptRecord } from "../execution.ts";
 import { job } from "./fake.ts";
 
@@ -99,5 +99,29 @@ describe("handoffs", () => {
     ]);
     // A missing runner id is never a handoff (nothing recorded to hand off from or to).
     expect(handoffs([attempt(1, "claude-code"), { n: 2, phase: "exited", startedAt: at }])).toEqual([]);
+  });
+});
+
+describe("expressionOf: the face follows the recorded state, nothing else (#201, R15)", () => {
+  const table: [string, Expression][] = [
+    ["approval", "attentive"],
+    ["question", "attentive"],
+    ["blocked-before-launch", "alarmed"],
+    ["blocked", "alarmed"],
+    ["failed", "alarmed"],
+    ["running", "working"],
+    ["verifying", "working"],
+    ["queued", "idle"],
+    ["preparing", "idle"],
+    ["delivering", "idle"],
+    ["completed", "idle"],
+    ["cancelled", "idle"],
+    ["uncertain", "idle"],
+    ["stale", "idle"],
+    ["unknown", "idle"],
+    ["anything-else", "idle"],
+  ];
+  test.each(table)("%s → %s", (state, expected) => {
+    expect(expressionOf(state)).toBe(expected);
   });
 });

@@ -118,6 +118,7 @@ strong { color: var(--ui-text-highlighted); }
 .list > * { padding: var(--desk-space-3) 0; border-bottom: 1px solid var(--ui-border); }
 .list > *:last-child { border-bottom: 0; }
 .tabs { display: flex; gap: var(--desk-space-1); border-bottom: 1px solid var(--ui-border); margin: var(--desk-space-4) 0; }
+.tabs [role="tab"] { box-shadow: inset 0 0 0 var(--ui-primary); transition: box-shadow var(--motion-fast) var(--motion-ease-standard); }
 .tabs [aria-selected="true"] { font-weight: 600; box-shadow: inset 0 -2px 0 var(--ui-primary); }
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--desk-space-1) var(--desk-space-5); margin: var(--desk-space-2) 0; }
 dl.facts dt { color: var(--ui-text-muted); }
@@ -136,7 +137,7 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 .section-head h2 { margin: 0; }
 
 /* ── State banner: what is happening, why, what to do. Tone is a border, a glyph and words. ── */
-.banner { display: grid; align-content: start; grid-template-columns: auto minmax(0, 1fr); gap: var(--desk-space-1) var(--desk-space-3); padding: var(--desk-space-3) var(--desk-space-4); border: 0; border-left: 3px solid; border-radius: var(--radius-group); background: var(--surface-inset); }
+.banner { transition: border-color var(--motion-base) var(--motion-ease-standard); display: grid; align-content: start; grid-template-columns: auto minmax(0, 1fr); gap: var(--desk-space-1) var(--desk-space-3); padding: var(--desk-space-3) var(--desk-space-4); border: 0; border-left: 3px solid; border-radius: var(--radius-group); background: var(--surface-inset); }
 .banner[data-tone="ok"] { border-left-color: var(--ui-success); }
 .banner[data-tone="info"] { border-left-color: var(--ui-info); }
 .banner[data-tone="warn"] { border-left-color: var(--ui-warning); }
@@ -176,8 +177,11 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 
 /* ── Motion: each class names one real transition (desktop-frontend.md#motion) ───────────── */
 /* A new screen: the content fades in; the old one leaves at once, so nothing waits on motion. */
-.view-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-standard); }
-.view-enter-from { opacity: 0; }
+.view-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
+.view-enter-from { opacity: 0; transform: translateY(4px); }
+/* A tab's panel, or the inspector's stage, chosen anew: it rises in; the old one leaves at once (#201, R15). */
+.panel-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
+.panel-enter-from { opacity: 0; transform: translateY(3px); }
 /* A list whose rows arrive or reorder after a recorded change; a leaving row goes at once. */
 .list-move, .list-enter-active { transition: opacity var(--motion-base) var(--motion-ease-standard), transform var(--motion-base) var(--motion-ease-standard); }
 .list-enter-from { opacity: 0; transform: translateY(-4px); }
@@ -219,6 +223,13 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 .toast-detail { margin: 2px 0 0; font-size: var(--desk-text-meta); color: var(--ui-text-toned); }
 .toast-action { padding-left: 0; }
 dialog.sheet, dialog.palette { border: 0; padding: 0; color: var(--ui-text); background: var(--desk-sheet); box-shadow: inset 0 0 0 1px var(--border-subtle), var(--shadow-card); }
+/* An overlay comes in (#201, R15): from transparent and a few pixels off, once, on open; it closes
+   at once. A starting style, not keyframes; nothing waits on it. */
+dialog.sheet[open], dialog.palette[open] { opacity: 1; transform: none; transition: opacity var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
+@starting-style {
+  dialog.palette[open] { opacity: 0; transform: translateY(-6px); }
+  dialog.sheet[open] { opacity: 0; transform: translateX(8px); }
+}
 dialog.sheet::backdrop, dialog.palette::backdrop { background: rgb(2 6 23 / 0.35); }
 dialog.sheet { margin: var(--desk-space-2) var(--desk-space-2) var(--desk-space-2) auto; height: calc(100vh - 2 * var(--desk-space-2)); max-height: none; width: min(26rem, calc(100vw - 2 * var(--desk-space-4))); border-radius: var(--radius-plate); padding: var(--desk-space-4); overflow: auto; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; }
@@ -469,8 +480,11 @@ label.pref-label { cursor: pointer; }
   .lane[data-count="8"] { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
 .lane-item { position: relative; min-width: 0; }
-.lane-item + .lane-item::before { content: ""; position: absolute; left: calc(-1 * var(--desk-space-2)); top: 50%; width: var(--desk-space-2); height: 1px; background: var(--site-connector); }
-.lane-node { display: grid; grid-template-rows: 1.5rem auto auto; align-content: start; justify-items: start; gap: 2px; width: 100%; height: 5.25rem; padding: var(--desk-space-2) var(--desk-space-3); border-radius: var(--radius-group); border: 1px solid var(--border-subtle); border-left-width: 3px; background: var(--desk-sheet); color: var(--ui-text); font: inherit; text-align: left; cursor: pointer; }
+.lane-item + .lane-item::before { content: ""; position: absolute; left: calc(-1 * var(--desk-space-2)); top: 50%; width: var(--desk-space-2); height: 1px; background: var(--site-connector); transition: background-color var(--motion-base) var(--motion-ease-standard); }
+/* The connector into the stage the job is at carries the signal: it lights when the record moves. */
+.lane-item[data-state="current"]::before, .lane-item[data-state="busy"]::before { background: var(--site-signal); }
+.lane-glyph { transition: color var(--motion-base) var(--motion-ease-standard); }
+.lane-node { transition: border-color var(--motion-base) var(--motion-ease-standard), background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); display: grid; grid-template-rows: 1.5rem auto auto; align-content: start; justify-items: start; gap: 2px; width: 100%; height: 5.25rem; padding: var(--desk-space-2) var(--desk-space-3); border-radius: var(--radius-group); border: 1px solid var(--border-subtle); border-left-width: 3px; background: var(--desk-sheet); color: var(--ui-text); font: inherit; text-align: left; cursor: pointer; }
 .lane-node:hover { background: var(--surface-row-hover); }
 .lane-node[aria-selected="true"] { box-shadow: 0 0 0 2px var(--ui-primary); }
 .lane-node:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 3px; }
@@ -497,3 +511,11 @@ label.pref-label { cursor: pointer; }
 .fact-glyph { width: 0.9rem; height: 0.9rem; }
 .exec-summary { margin: var(--desk-space-1) 0 0; }
 .job-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--desk-space-2) var(--desk-space-4); margin-top: var(--desk-space-2); }
+
+/* Agent expressions (#201, R15), from the recorded state only: attentive (approval, a question),
+   alarmed (a stop), working (lit eyes). One transition when the state changes; never a loop. */
+.agent-avatar .eye, .agent-avatar .mouth { transform-box: fill-box; transform-origin: center; transition: transform var(--motion-base) var(--motion-ease-standard), opacity var(--motion-base) var(--motion-ease-standard), fill var(--motion-base) var(--motion-ease-standard); }
+.agent-avatar[data-expression="attentive"] .eye { transform: translateY(-1px) scale(1.15); opacity: 1; }
+.agent-avatar[data-expression="attentive"] .mouth { transform: scaleX(0.5); }
+.agent-avatar[data-expression="alarmed"] .eye { transform: scaleY(0.45); opacity: 1; }
+.agent-avatar[data-expression="alarmed"] .mouth { transform: translateY(1px) scaleX(0.75); }

@@ -90,6 +90,8 @@ async function openTab(next: Tab) {
 const inferred = computed(() => onboarding.value?.repository.branchStatus === "inferred");
 const routed = computed(() => (key.value ? (store.config?.config?.repositories[key.value]?.repository ?? null) : null));
 const baseline = computed(() => onboarding.value?.trustedBaseline?.status ?? null);
+// A tab chosen anew: its panel rises in; the old one leaves at once (#201, R15).
+const leaveAtOnce = (_el: Element, done: () => void) => done();
 </script>
 
 <template>
@@ -124,6 +126,7 @@ const baseline = computed(() => onboarding.value?.trustedBaseline?.status ?? nul
     </UButton>
   </div>
 
+  <Transition name="panel" @leave="leaveAtOnce">
   <div v-if="tab === 'overview'" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
     <section class="pref-section" aria-labelledby="readiness-heading">
       <h2 id="readiness-heading" class="pref-heading">Readiness</h2>
@@ -182,4 +185,5 @@ const baseline = computed(() => onboarding.value?.trustedBaseline?.status ?? nul
   <div v-else id="panel-automation" role="tabpanel" aria-labelledby="tab-automation">
     <RepositoryDispatcher v-model:repository-key="key" :handle="handle" @open-permissions="openTab('permissions')" />
   </div>
+  </Transition>
 </template>

@@ -7,7 +7,7 @@
  * card, and an authority change still goes through the native confirmation.
  */
 import { computed, ref, useId, watch } from "vue";
-import { identity } from "../agents.ts";
+import { expressionOf, identity } from "../agents.ts";
 import { type Execution, type ExecutionStage, type Fact, type StageId, WORKFLOW } from "../execution.ts";
 import { shortTime } from "../model.ts";
 import AgentAvatar from "./AgentAvatar.vue";
@@ -60,6 +60,7 @@ const facts = computed<Fact[]>(() => [
   { icon: "i-lucide-file-text", label: "Source", value: stage.value.source.kind === "none" && stage.value.source.text.startsWith("inferred") ? stage.value.source.text : `${SOURCE[stage.value.source.kind]}${stage.value.source.kind === "none" ? "" : ` · ${stage.value.source.text}`}` },
   ...(stage.value.source.at ? [{ icon: "i-lucide-clock", label: "Recorded", value: shortTime(stage.value.source.at) }] : []),
 ]);
+const leaveAtOnce = (_el: Element, done: () => void) => done();
 const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delivery", "checks", "review"].includes(stage.value.id));
 </script>
 
@@ -68,6 +69,9 @@ const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delive
     <StageLane :items="items" :selected="selected" label="Stages of this execution" :id-prefix="`${uid}-stage`" :panel-id="`${uid}-inspector`" @select="select" />
 
     <section :id="`${uid}-inspector`" class="exec-inspector" role="tabpanel" :aria-labelledby="`${uid}-stage-${stage.id}`">
+      <!-- Another stage chosen: its facts rise in; the old ones leave at once. -->
+      <Transition name="panel" mode="out-in" @leave="leaveAtOnce">
+      <div :key="stage.id">
       <div class="row">
         <h3>{{ stage.name }}</h3>
         <StatusTag :label="stage.label" />
@@ -77,24 +81,26 @@ const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delive
       <FactGroup :facts="facts" />
       <template v-if="stage.id === 'agent'">
         <p v-if="!stage.branches.length" class="muted">{{ stage.historyNote }}</p>
-        <ol v-else class="exec-attempts" aria-label="Attempts">
+        <TransitionGroup v-else tag="ol" name="list" class="exec-attempts" aria-label="Attempts">
           <li v-for="(b, i) in stage.branches" :key="b.id">
             <p v-if="i > 0 && b.runner && stage.branches[i - 1]?.runner && b.runner !== stage.branches[i - 1]?.runner" class="exec-handoff">
               Handed over from {{ identity(stage.branches[i - 1]?.runner).name }} to {{ identity(b.runner).name }} (recorded)
             </p>
             <div class="exec-attempt">
-              <AgentAvatar :identity="identity(b.runner)" :size="24" :tone="b.label.tone" :active="b.state === 'current'" />
+              <AgentAvatar :identity="identity(b.runner)" :size="24" :tone="b.label.tone" :active="b.state === 'current'" :expression="expressionOf(b.state)" />
               <span>
                 <strong>{{ b.name }}</strong> · {{ identity(b.runner).name }} · {{ b.label.text }}<template v-if="b.at"> · <time :datetime="b.at">{{ shortTime(b.at) }}</time></template>
                 <br /><small>{{ b.detail }}</small>
               </span>
             </div>
           </li>
-        </ol>
+        </TransitionGroup>
       </template>
       <div v-if="canOpenPullRequest" class="bar">
         <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-git-pull-request" @click="emit('openPullRequest')">Open PR #{{ pullRequest }}</UButton>
       </div>
+      </div>
+      </Transition>
     </section>
   </div>
 </template>

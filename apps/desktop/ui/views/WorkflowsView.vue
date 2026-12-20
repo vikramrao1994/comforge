@@ -43,6 +43,7 @@ const items = computed<LaneItem[]>(() =>
   stages.value.map((s) => ({ id: s.id, short: s.short, icon: s.icon, state: s.stopped ? "failed" : s.jobs.length ? "busy" : "idle", status: count(s) })),
 );
 const open = (jobId: string) => store.go({ name: "job", jobId });
+const leaveAtOnce = (_el: Element, done: () => void) => done();
 </script>
 
 <template>
@@ -64,7 +65,8 @@ const open = (jobId: string) => store.go({ name: "job", jobId });
     <div class="exec workflow-lane">
       <StageLane :items="items" :selected="stage" label="Stages of the workflow" :id-prefix="`${uid}-wf`" :panel-id="`${uid}-wf-panel`" @select="(id) => (stage = id as StageId)" />
 
-      <section v-if="current" :id="`${uid}-wf-panel`" class="exec-inspector" role="tabpanel" :aria-labelledby="`${uid}-wf-${current.id}`">
+      <Transition name="panel" mode="out-in" @leave="leaveAtOnce">
+      <section v-if="current" :key="current.id" :id="`${uid}-wf-panel`" class="exec-inspector" role="tabpanel" :aria-labelledby="`${uid}-wf-${current.id}`">
         <div class="row">
           <h3>{{ current.name }}</h3>
           <span class="muted">{{ current.jobs.length }} execution{{ current.jobs.length === 1 ? "" : "s" }}</span>
@@ -85,6 +87,7 @@ const open = (jobId: string) => store.go({ name: "job", jobId });
           <p class="muted">The stages are the dispatcher's own. A repository's agent, permissions and follow-up change under Repositories, each confirmed in a system dialog.</p>
         </details>
       </section>
+      </Transition>
     </div>
   </template>
 </template>

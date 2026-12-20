@@ -7,7 +7,7 @@
  * `label` where nothing does). The eyes are lit only for an observed activity (running,
  * verifying), and change with one transition when the recorded state changes: nothing loops.
  */
-import type { AgentIdentity, AgentPresence } from "../agents.ts";
+import type { AgentIdentity, AgentPresence, Expression } from "../agents.ts";
 
 withDefaults(
   defineProps<{
@@ -18,13 +18,15 @@ withDefaults(
     active?: boolean;
     /** An accessible name, only where no adjacent text names the agent. */
     label?: string;
+    /** From the recorded state (`expressionOf`); none: a neutral face. */
+    expression?: Expression;
   }>(),
-  { size: 32, tone: null, active: false, label: undefined },
+  { size: 32, tone: null, active: false, label: undefined, expression: "idle" },
 );
 </script>
 
 <template>
-  <span class="agent-avatar" :data-variant="identity.variant" :data-size="size" :data-active="active || undefined">
+  <span class="agent-avatar" :data-variant="identity.variant" :data-size="size" :data-active="active || undefined" :data-expression="expression">
     <svg :width="size" :height="size" viewBox="0 0 32 32" :role="label ? 'img' : undefined" :aria-label="label" :aria-hidden="label ? undefined : 'true'" focusable="false">
       <line class="antenna" x1="16" y1="3.5" x2="16" y2="7.5" />
       <circle class="antenna-tip" cx="16" cy="3" r="1.7" />

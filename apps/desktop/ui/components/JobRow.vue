@@ -8,7 +8,7 @@ import { computed } from "vue";
 import { type InboxCategory, jobStatus } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { JobSummary } from "../types.ts";
-import { identity, presence } from "../agents.ts";
+import { expressionOf, identity, presence } from "../agents.ts";
 import AgentAvatar from "./AgentAvatar.vue";
 import StatusTag from "./StatusTag.vue";
 
@@ -54,7 +54,7 @@ const action = computed(() => {
   <div class="job-row" :data-job="job.jobId" :data-selected="selected || undefined">
     <div class="who">
       <!-- A recorded runner's face; a runner only configured is not attributed (a neutral face). -->
-      <AgentAvatar :identity="agent.source === 'recorded' ? agent.identity : identity(null)" :size="24" :tone="agent.label.tone" :active="agent.source === 'recorded' && agent.active" />
+      <AgentAvatar :identity="agent.source === 'recorded' ? agent.identity : identity(null)" :size="24" :tone="agent.label.tone" :active="agent.source === 'recorded' && agent.active" :expression="expressionOf(agent.state)" />
       <UButton variant="link" color="neutral" class="ref px-0" data-open @click="store.go({ name: 'job', jobId: job.jobId })">{{ ref_ }}</UButton>
       <small class="truncate">{{ job.repository }}<template v-if="agent.source === 'recorded'"> · {{ agent.identity.name }}</template></small>
     </div>

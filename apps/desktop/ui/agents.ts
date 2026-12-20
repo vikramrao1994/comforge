@@ -180,3 +180,16 @@ export function handoffs(
   }
   return out;
 }
+
+/**
+ * An agent's expression from its recorded state only (#201, R15): no expression is invented. A
+ * question or an approval looks up; a block or a failure is alarmed; running or verifying works.
+ * An uncertain, stale or unknown outcome is not a failure: it keeps the neutral face.
+ */
+export type Expression = "attentive" | "alarmed" | "working" | "idle";
+export function expressionOf(state: AgentState | string): Expression {
+  if (state === "question" || state === "approval" || state === "waiting-you") return "attentive";
+  if (["blocked-before-launch", "blocked", "failed"].includes(state)) return "alarmed";
+  if (state === "running" || state === "verifying" || state === "current") return "working";
+  return "idle";
+}

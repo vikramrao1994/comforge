@@ -8,7 +8,7 @@
  * (the box's tone, and its words).
  */
 import { nextTick } from "vue";
-import type { AgentIdentity } from "../agents.ts";
+import { type AgentIdentity, expressionOf } from "../agents.ts";
 import AgentAvatar from "./AgentAvatar.vue";
 
 export interface LaneItem {
@@ -55,10 +55,13 @@ async function onKey(event: KeyboardEvent) {
         :tabindex="selected === item.id ? 0 : -1"
         @click="emit('select', item.id)"
       >
-        <AgentAvatar v-if="item.agent" :identity="item.agent" :size="24" :active="item.agentActive" />
+        <AgentAvatar v-if="item.agent" :identity="item.agent" :size="24" :active="item.agentActive" :expression="expressionOf(item.state)" />
         <UIcon v-else :name="item.icon" class="lane-glyph" aria-hidden="true" />
         <span class="lane-name">{{ item.short }}</span>
-        <span class="lane-status">{{ item.status }}<span v-if="item.hint" class="sr-only">, {{ item.hint }}</span></span>
+        <!-- The words change in place, only when they change (the shared "state" transition). -->
+        <Transition name="state" mode="out-in">
+          <span :key="item.status" class="lane-status">{{ item.status }}<span v-if="item.hint" class="sr-only">, {{ item.hint }}</span></span>
+        </Transition>
       </button>
     </li>
   </ol>

@@ -70,7 +70,7 @@ like 0.1.4.
   an overview that tells a trusted setup from a local draft. Folders, heads and detection notes are
   under Advanced.
 - **Motion that follows what happened.** A stage that changes state, a newly chosen stage or tab,
-  a dialog that opens and an attempt that arrives move briefly into place (150–220 ms, no
+  a dialog that opens and an attempt that arrives move briefly into place (160–240 ms, no
   bounce); an agent's face looks up when it has a question and alarmed when it failed, only when
   the record says so. Nothing loops, and with reduced motion everything is instant.
 
