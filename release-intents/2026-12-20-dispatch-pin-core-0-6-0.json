@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "patch",
+  "summary": "Pins @comforge/core 0.6.0.",
+  "breaking": null,
+  "covers": [
+    "c23be2060929a26d2e7072ad41f253ea1c3e39e5"
+  ]
+}
