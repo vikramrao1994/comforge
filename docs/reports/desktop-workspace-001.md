@@ -20,13 +20,15 @@ and its six input artifacts (one superseded by the scope v2 artifact and withhel
 |---|---|---|
 | `main` | `e5b09982`, the merge of #195 | `git log`; the initiative's base |
 | #195 (0.1.2, the redesigned window) | merged 2026-12-19 22:54 UTC at head `d0cb1ca6` | `gh pr view 195` |
-| Published releases | 0.1.0 and 0.1.1, both pre-releases (`desktop/v0.1.0`, `desktop/v0.1.1`); 0.1.2 merged but **not published** | `gh release list` |
+| Published releases | 0.1.0, 0.1.1 and 0.1.2, pre-releases (`desktop/v0.1.0`, `v0.1.1`, `v0.1.2`); 0.1.2 was published during this work from `e5b09982` | `gh release list`; `releases/desktop/0.1.2.json` (#197) |
 | Installed on the audit machine | 0.1.0 | the bundle's `Info.plist` |
 | Pinned engine | `@comforge/cli` 0.26.0, `dispatch` 0.6.0, `knowledge` 0.1.2, `validation` 0.7.1, Bun 1.4.1 | `apps/desktop/package.json`; the handshake |
 
 The audit was of `main` at `e5b09982` (0.1.2 as merged). No in-flight difference existed: #195 was
-merged before work began. The before measurements are of a package built from that commit, not
-of the published 0.1.1.
+merged before work began. During the work, #197 recorded 0.1.1 and 0.1.2 as published, 0.1.2 from
+that same commit; this branch was rebased onto it (release records and a report only, no change to
+the application). The before measurements are of a local, unsigned build of `e5b09982`, the
+released 0.1.2's source, not of its signed release asset.
 
 ## Audit
 
@@ -233,9 +235,9 @@ changes, and toasts and history are derived from the same reads.
 
 Desktop 0.1.3 is prepared in this pull request: version, release intent and changelog. It is
 released by the existing automation from the merged commit, after its CI gate and the owner's
-approval of the protected environment, and only after 0.1.2 (#195). Nothing was published from
-this branch. At the time of writing 0.1.2 itself is not yet published; the owner releases 0.1.2
-first, then 0.1.3.
+approval of the protected environment. 0.1.2, its predecessor, is published (#197), so 0.1.3 is
+the next release; macOS installations of 0.1.1 and 0.1.2 receive it through the signed updater.
+Nothing was published from this branch.
 
 ## Known limitations
 
