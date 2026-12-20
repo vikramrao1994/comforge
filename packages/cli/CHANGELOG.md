@@ -3,6 +3,7 @@
 ## 0.27.0
 
 - Issue #198: artifacts attach in owner-grant mode. The dry run prints the batch digest and a publish-artifacts grant template; --grant FILE --execute verifies it and spends one attempt, reused by a retry of the same batch. Revoke and prune stay operator-only.
+- Issue #198: artifactBatchDigest and artifactAttachGrant live in a module of their own with structural types, so a consumer without the optional @comforge/artifacts still type-checks against the declarations.
 - Issue #198: the dispatcher's lifecycle port passes the repository's configured test-first mode to start (--tdd), which can only raise the committed mode.
 - Pins @comforge/core 0.6.0 and @comforge/github 0.8.1, and takes @comforge/dispatch 0.7.0 as its peer.
 
