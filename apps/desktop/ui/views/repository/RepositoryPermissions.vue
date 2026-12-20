@@ -62,6 +62,14 @@ const entry = computed(() => (key.value && draft.value ? (draft.value.repositori
 const savedEntry = computed(() => (key.value && saved.value ? (saved.value.repositories[key.value] ?? null) : null));
 const dirty = computed(() => changed(draft.value, saved.value));
 const changes = computed(() => (key.value ? changesFor(saved.value, draft.value, key.value) : []));
+const widenCount = computed(() => changes.value.filter((c) => c.widens).length);
+function showReview() {
+  const heading = document.getElementById("perm-review");
+  if (!heading) return;
+  heading.setAttribute("tabindex", "-1");
+  heading.scrollIntoView({ block: "start" });
+  heading.focus({ preventScroll: true });
+}
 const widened = computed(() => changes.value.some((c) => c.widens));
 const lastSave = ref<{ restartRequired: boolean } | null>(null);
 
@@ -506,5 +514,16 @@ async function save() {
         <UButton color="neutral" variant="outline" :disabled="store.busy !== null || !dirty" @click="reload">Discard changes</UButton>
       </div>
     </section>
+
+    <!-- Always in reach while there is something to save; the full list stays in the review above,
+         and the native confirmation still names every widening before anything is written. -->
+    <div v-if="dirty" class="save-bar" role="region" aria-label="Unsaved permission changes">
+      <p>
+        <strong>{{ changes.length }} unsaved change{{ changes.length === 1 ? "" : "s" }}</strong>
+        <span v-if="widenCount" class="widens"> · {{ widenCount }} widen{{ widenCount === 1 ? "s" : "" }} what may run</span>
+      </p>
+      <UButton color="neutral" variant="ghost" @click="showReview">See the changes</UButton>
+      <UButton :disabled="store.busy !== null" @click="save">Save changes…</UButton>
+    </div>
   </template>
 </template>

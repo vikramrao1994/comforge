@@ -227,6 +227,23 @@ describe("the Permissions screen", () => {
     wrapper.unmount();
   });
 
+  test("unsaved changes keep a compact save bar in reach; it points at the full review", async () => {
+    const wrapper = await openPermissions(withFiles());
+    expect(wrapper.find(".save-bar").exists()).toBe(false);
+    await button(wrapper, "Select all eligible").trigger("click");
+    await button(wrapper, "Import 2 selected").trigger("click");
+    await flushPromises();
+    const bar = wrapper.find(".save-bar");
+    expect(bar.exists()).toBe(true);
+    expect(bar.attributes("aria-label")).toBe("Unsaved permission changes");
+    // Its count is the review's own list: the exact list stays in the review section.
+    const listed = wrapper.findAll("ul.changes li").length;
+    expect(listed).toBeGreaterThan(0);
+    expect(bar.text()).toContain(`${listed} unsaved changes`);
+    expect(bar.text()).toContain("widen what may run");
+    wrapper.unmount();
+  });
+
   test("research and test-first are offered only with an engine that honours them", async () => {
     const old = await openPermissions(withFiles("0.6.0"));
     expect(old.text()).toContain("Available after the next engine update");
