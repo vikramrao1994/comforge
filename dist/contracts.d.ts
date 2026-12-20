@@ -268,6 +268,11 @@ export declare const INPUTS: {
             readers: "readers";
             writers: "writers";
         }>>;
+        grant: z.ZodOptional<z.ZodObject<{
+            grant: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+            keyId: z.ZodString;
+            signature: z.ZodString;
+        }, z.core.$strict>>;
         execute: z.ZodBoolean;
     }, z.core.$strict>;
     readonly comforge_publish_review: z.ZodObject<{

@@ -28,7 +28,7 @@ export const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.21.2";
+export const SERVER_VERSION = "0.22.0";
 /** The host's credential provider, wrapped so every value it hands out is redacted later. */
 function credentialsFor(c) {
     const provider = c.binding ? c.host.credentials?.(c.binding, c.principal) : undefined;
@@ -120,10 +120,11 @@ const GOVERNANCE_COMMAND = {
 };
 /**
  * Credentials and policy for the artifact tools. Reads use the repository's read credential.
- * A write needs the trusted configuration's `artifacts:write` capability and operator-mode
- * authorization; checkout-free, it also needs the host's governance for `publish-artifacts`
- * (its own write credential, identity and decision); with a checkout, images upload natively
- * through the GitHub CLI.
+ * A write needs the trusted configuration's `artifacts:write` capability and an authorization mode:
+ * operator, or owner-grant with a checkout (an owner-signed `publish-artifacts` grant for the exact
+ * batch, verified and spent by @comforge/cli). Checkout-free, it also needs the host's governance
+ * for `publish-artifacts` (its own write credential, identity and decision); with a checkout,
+ * images upload natively through the GitHub CLI.
  */
 async function artifactAccess(c, write) {
     const { config } = await evidence(c);
@@ -134,8 +135,8 @@ async function artifactAccess(c, write) {
         const mode = config.security.authorization?.mode;
         if (!mode)
             throw new ToolRefusal("authorization-required", "the trusted configuration sets no security.authorization");
-        if (mode !== "operator")
-            throw new ToolRefusal("authorization-required", "artifact writes are authorized in operator mode; owner-grant scopes for artifacts are not defined");
+        if (mode !== "operator" && c.remote)
+            throw new ToolRefusal("authorization-required", "owner-grant artifact writes need a checkout-backed server: the grant is verified and spent against the repository's own state");
     }
     if (c.remote) {
         const binding = c.remote;
@@ -175,11 +176,18 @@ async function artifactAccess(c, write) {
     }
     const token = readToken(c, config);
     const rt = c.rt;
+    // Also for a dry run (read access): it returns the grant template for the planned batch.
+    const ownerGrant = config.security.authorization?.mode === "owner-grant"
+        ? {
+            ownerGrant: (target, batch, options) => cli.artifactAttachGrant(rt, null, config, target, batch, options),
+        }
+        : {};
     return {
         config,
         repository,
         token,
         remote: false,
+        ...ownerGrant,
         ...(rt.fetchImpl ? { fetchImpl: rt.fetchImpl } : {}),
         runGh: async (cmd, args) => {
             const r = rt.run(cmd, args, {

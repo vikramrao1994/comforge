@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.0
+
+- Issue #198: comforge_artifacts_attach accepts an owner-signed grant in owner-grant repositories served with a checkout: the dry run returns the batch digest and grant template, execution needs the grant for that exact batch. Remote (checkout-free) servers still refuse owner-grant artifact writes.
+- Issue #198: the dispatch control signs the job's policy digests (policy) and an optional bounded follow-up budget (followUp) into an authorization; a request without policy is refused by dispatch 0.7.0 (policy-unbound).
+- Issue #198 revision: pins @comforge/github 0.9.0, the release the CLI it serves pins.
+- Pins @comforge/cli 0.27.0, @comforge/core 0.6.0 and @comforge/github 0.8.1, and takes @comforge/dispatch 0.7.0 as its peer.
+
 ## 0.21.2
 
 - Depends on @comforge/cli 0.26.1 (issue #188: verify counts only an initiative's own commits), so a consumer installs one copy of the CLI.

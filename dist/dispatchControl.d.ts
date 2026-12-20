@@ -129,6 +129,15 @@ export declare const DispatchControlRequestSchema: z.ZodUnion<readonly [z.ZodObj
         names: z.ZodArray<z.ZodString>;
         verify: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>>;
+    policy: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+    followUp: z.ZodOptional<z.ZodObject<{
+        ci: z.ZodBoolean;
+        reviews: z.ZodBoolean;
+        rounds: z.ZodNumber;
+        launches: z.ZodNumber;
+        expiresAt: z.ZodString;
+        reviewers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    }, z.core.$strict>>;
 }, z.core.$strict>, z.ZodObject<{
     action: z.ZodEnum<{
         cancel: "cancel";

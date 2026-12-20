@@ -7,6 +7,8 @@ var __rewriteRelativeImportExtension = (this && this.__rewriteRelativeImportExte
     return path;
 };
 import { createHash } from "node:crypto";
+import { artifactBatchDigest } from "@comforge/cli";
+import { withGrantFile } from "./grants.js";
 import { success, ToolRefusal } from "./results.js";
 /**
  * MCP artifact exchange: list (metadata only), content (verified bytes as native image content,
@@ -296,8 +298,29 @@ export async function attachArtifacts(d, input) {
         audience: input.audience ?? "writers",
     };
     const plan = await ex.attach({ ...attachInput, execute: false }).catch((e) => refusal(A, e));
-    if (!input.execute || plan.action !== "plan")
-        return success("comforge_artifacts_attach", `plan: ${files.length} files to ${target.kind} #${target.number}`, { executed: false, publisher: viewer, ...plan });
+    const batch = plan.action === "plan"
+        ? artifactBatchDigest(access.repository, target, { ...attachInput, native: true, audience: attachInput.audience }, plan)
+        : null;
+    if (!input.execute || plan.action !== "plan") {
+        const grant = access.ownerGrant && batch
+            ? await access.ownerGrant(target, batch, { execute: false })
+            : null;
+        return success("comforge_artifacts_attach", `plan: ${files.length} files to ${target.kind} #${target.number}`, {
+            executed: false,
+            publisher: viewer,
+            ...plan,
+            ...(batch ? { batch } : {}),
+            ...(grant ? { grantTemplate: grant.template ?? null } : {}),
+            ...(grant?.reason ? { grantUnavailable: grant.reason } : {}),
+        });
+    }
+    let authorization = { mode: "operator" };
+    if (access.ownerGrant) {
+        const own = access.ownerGrant;
+        if (input.grant === undefined)
+            throw new ToolRefusal("authorization-required", "this attachment needs grant, an owner-signed command grant scoping publish-artifacts (the dry run returns its template)");
+        authorization = (await withGrantFile(input.grant, (grantFile) => own(target, batch, { execute: true, ...(grantFile ? { grantFile } : {}) }))).authorization;
+    }
     if (access.authorize) {
         const decision = await access.authorize({
             command: "publish-artifacts",
@@ -325,5 +348,5 @@ export async function attachArtifacts(d, input) {
             throw new ToolRefusal("unauthorized", `the host refused this publication: ${decision.reason}`);
     }
     const r = await ex.attach({ ...attachInput, execute: true }).catch((e) => refusal(A, e));
-    return success("comforge_artifacts_attach", `${r.action}: ${files.length} files on ${target.kind} #${target.number}`, { executed: true, publisher: viewer, ...r });
+    return success("comforge_artifacts_attach", `${r.action}: ${files.length} files on ${target.kind} #${target.number}`, { executed: true, publisher: viewer, ...r, ...(batch ? { batch } : {}), authorization });
 }

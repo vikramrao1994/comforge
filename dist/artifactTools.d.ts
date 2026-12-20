@@ -1,5 +1,5 @@
 import type * as Artifacts from "@comforge/artifacts";
-import type { ComforgeConfig } from "@comforge/cli";
+import { type ComforgeConfig } from "@comforge/cli";
 import type { Principal } from "./contracts.ts";
 import type { RemoteGovernanceHost, RemoteHost } from "./host.ts";
 import { type ToolSuccess } from "./results.ts";
@@ -22,6 +22,18 @@ export interface ArtifactAccess {
     runGh?: Artifacts.RunCommand;
     /** Remote writes: the host's decision for this exact publication. */
     authorize?: RemoteGovernanceHost["authorize"];
+    /**
+     * Checkout-backed owner-grant repositories: the grant template for a planned batch, or the
+     * spent authorization of an owner-signed `publish-artifacts` grant for it (@comforge/cli).
+     */
+    ownerGrant?: (target: Artifacts.Target, batch: string, options: {
+        execute: boolean;
+        grantFile?: string;
+    }) => Promise<{
+        template?: Record<string, unknown> | null;
+        authorization?: unknown;
+        reason?: string;
+    }>;
     /** Host-issued expiring download links (optional). */
     download?: RemoteHost["artifactDownload"];
     remote: boolean;
@@ -61,6 +73,7 @@ export declare function attachArtifacts(d: ArtifactDeps, input: Target & {
     deletable?: boolean;
     audience?: "writers" | "readers";
     expiresAt?: string;
+    grant?: unknown;
     execute: boolean;
 }): Promise<ToolSuccess>;
 export {};

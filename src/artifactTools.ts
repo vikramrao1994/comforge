@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import type * as Artifacts from "@comforge/artifacts";
-import type { ComforgeConfig } from "@comforge/cli";
+import { artifactBatchDigest, type ComforgeConfig } from "@comforge/cli";
 import type { Principal } from "./contracts.ts";
+import { withGrantFile } from "./grants.ts";
 import type { RemoteGovernanceHost, RemoteHost } from "./host.ts";
 import { success, ToolRefusal, type ToolSuccess } from "./results.ts";
 
@@ -51,6 +52,19 @@ export interface ArtifactAccess {
   runGh?: Artifacts.RunCommand;
   /** Remote writes: the host's decision for this exact publication. */
   authorize?: RemoteGovernanceHost["authorize"];
+  /**
+   * Checkout-backed owner-grant repositories: the grant template for a planned batch, or the
+   * spent authorization of an owner-signed `publish-artifacts` grant for it (@comforge/cli).
+   */
+  ownerGrant?: (
+    target: Artifacts.Target,
+    batch: string,
+    options: { execute: boolean; grantFile?: string },
+  ) => Promise<{
+    template?: Record<string, unknown> | null;
+    authorization?: unknown;
+    reason?: string;
+  }>;
   /** Host-issued expiring download links (optional). */
   download?: RemoteHost["artifactDownload"];
   remote: boolean;
@@ -362,6 +376,7 @@ export async function attachArtifacts(
     deletable?: boolean;
     audience?: "writers" | "readers";
     expiresAt?: string;
+    grant?: unknown;
     execute: boolean;
   },
 ): Promise<ToolSuccess> {
@@ -403,12 +418,47 @@ export async function attachArtifacts(
     audience: input.audience ?? "writers",
   };
   const plan = await ex.attach({ ...attachInput, execute: false }).catch((e) => refusal(A, e));
-  if (!input.execute || plan.action !== "plan")
+  const batch =
+    plan.action === "plan"
+      ? artifactBatchDigest(
+          access.repository,
+          target,
+          { ...attachInput, native: true, audience: attachInput.audience },
+          plan,
+        )
+      : null;
+  if (!input.execute || plan.action !== "plan") {
+    const grant =
+      access.ownerGrant && batch
+        ? await access.ownerGrant(target, batch, { execute: false })
+        : null;
     return success(
       "comforge_artifacts_attach",
       `plan: ${files.length} files to ${target.kind} #${target.number}`,
-      { executed: false, publisher: viewer, ...plan },
+      {
+        executed: false,
+        publisher: viewer,
+        ...plan,
+        ...(batch ? { batch } : {}),
+        ...(grant ? { grantTemplate: grant.template ?? null } : {}),
+        ...(grant?.reason ? { grantUnavailable: grant.reason } : {}),
+      },
     );
+  }
+  let authorization: unknown = { mode: "operator" };
+  if (access.ownerGrant) {
+    const own = access.ownerGrant;
+    if (input.grant === undefined)
+      throw new ToolRefusal(
+        "authorization-required",
+        "this attachment needs grant, an owner-signed command grant scoping publish-artifacts (the dry run returns its template)",
+      );
+    authorization = (
+      await withGrantFile(input.grant, (grantFile) =>
+        own(target, batch as string, { execute: true, ...(grantFile ? { grantFile } : {}) }),
+      )
+    ).authorization;
+  }
   if (access.authorize) {
     const decision = await access.authorize({
       command: "publish-artifacts",
@@ -442,6 +492,6 @@ export async function attachArtifacts(
   return success(
     "comforge_artifacts_attach",
     `${r.action}: ${files.length} files on ${target.kind} #${target.number}`,
-    { executed: true, publisher: viewer, ...r },
+    { executed: true, publisher: viewer, ...r, ...(batch ? { batch } : {}), authorization },
   );
 }
