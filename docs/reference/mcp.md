@@ -1,6 +1,6 @@
 # MCP reference — `@comforge/mcp`
 
-Status: published (`@comforge/mcp` 0.21.2): MCP protocol 2026-07-28 and the 2025 revisions on the
+Status: published (`@comforge/mcp` 0.22.0): MCP protocol 2026-07-28 and the 2025 revisions on the
 TypeScript SDK v2 ([protocol eras](#protocol-eras)). Moving from 0.15.0:
 [upgrading to SDK v2](#upgrading-to-sdk-v2). The generated [tool inventory](inventory/mcp-tools.md)
 is authoritative for tools, profiles, launch flags and the remote read set. The
@@ -721,7 +721,7 @@ to `subscriptions/listen`.
 
 ## Dispatch control
 
-Published (mcp 0.21.1, with `@comforge/dispatch` 0.6.0 or later installed); otherwise
+Published (mcp 0.21.1, with `@comforge/dispatch` 0.7.0 or later installed); otherwise
 `createDispatchControl` returns `null`, and a broken install of that package throws. It is a
 host-composed library API, not a tool: nothing is listed or callable by default, and a model's
 tool call can neither approve nor sign.
