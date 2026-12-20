@@ -1,9 +1,5 @@
 # Changelog
 
-## 0.8.1
-
-- Requires @comforge/core ^0.6.0, the release that adds the publish-artifacts grant scope (issue #198).
-
 ## 0.8.0
 
 - **Breaking:** Issue evidence carries the author's immutable account id and type and the publishing app's id; readSpecificationIssue returns a publisher identity (publisherOf) for core's provenance check. Read from the API, never from issue text. Requires @comforge/core 0.5.0 or later (the range is now ^0.5.0), because readSpecificationIssue and publisherOf return core's PublisherIdentity. Move @comforge/core first in the same release campaign; no call signature changed.
