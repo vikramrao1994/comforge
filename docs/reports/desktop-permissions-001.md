@@ -181,6 +181,15 @@ Until step 2, the desktop built from this branch runs the published engine of 0.
 neither research tools, nor the test-first default, nor attachment grants; `.env` import, the
 Permissions screen and the approval-screen fix work with it.
 
+Step 1 is done: #200 merged as `09fbc5ec` and the release workflow published core 0.6.0, github
+0.9.0, dispatch 0.7.0, cli 0.27.0 and mcp 0.22.0. Each was read back from npm against its release
+commit and recorded in `releases/records/` (and the planning baselines) in the records pull request,
+which also carries the desktop 0.1.3 record (verified against its published assets) and desktop
+0.1.4: pins on cli 0.27.0 and dispatch 0.7.0 with npm's integrity in the lockfile, `release.json`
+and the changelog. The desktop check passed on that engine (85 native tests against the real
+pinned engine). Desktop 0.1.4 is released from the records pull request's merge, after the owner
+approves its environment.
+
 ## Follow-up after delivery
 
 The second revision of #198 asked for governed follow-up after a delivery: CI corrections and
