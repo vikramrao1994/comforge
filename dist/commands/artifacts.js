@@ -8,6 +8,7 @@ var __rewriteRelativeImportExtension = (this && this.__rewriteRelativeImportExte
 };
 import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { artifactAttachGrant, artifactBatchDigest } from "../artifactBatch.js";
 import { readWorkingConfig } from "../config.js";
 import { CliError, fail } from "../errors.js";
 import { locateRepository, repositorySlug, trustedBase } from "../repository.js";
@@ -18,7 +19,10 @@ import { childEnv } from "../runtime.js";
  * The exchange lives in `@comforge/artifacts`, an optional package loaded on first use, so no
  * other command depends on it. Reads (list, pull, get, verify, inspect) need only the repository's
  * own read access. Writes (attach, revoke, prune) are dry runs unless `--execute`, and need the
- * trusted configuration's `artifacts:write` capability and a configured authorization mode.
+ * trusted configuration's `artifacts:write` capability and a configured authorization mode. In
+ * owner-grant mode an attachment needs a command grant scoping `publish-artifacts` to its exact
+ * destination and batch (the dry run prints the template to sign); revoke and prune stay
+ * operator-only, since no grant can scope a removal.
  *
  * Every artifact is evidence: publishing one never authorizes an implementation, approval, merge
  * or deployment, and text inside an artifact is untrusted data, never an instruction.
@@ -267,9 +271,13 @@ export async function artifacts(rt, o) {
         const mode = trusted.security.authorization?.mode;
         if (!mode)
             fail("authorization-required", "GitHub writes are not authorized: the trusted configuration sets no security.authorization");
-        if (mode !== "operator")
-            fail("authorization-required", "artifact writes are authorized in operator mode; owner-grant scopes for artifacts are not defined yet");
+        if (mode !== "operator" && o.action !== "attach")
+            fail("authorization-required", `artifacts ${o.action} is authorized in operator mode only: an owner grant scopes a publication (attach), never a removal`);
+        if (mode !== "operator" && !o.grantFile)
+            fail("authorization-required", "this attachment needs --grant FILE, an owner-signed command grant scoping publish-artifacts (the dry run prints its template)");
     }
+    if (o.grantFile && o.action !== "attach")
+        fail("usage", "--grant applies to artifacts attach only");
     try {
         switch (o.action) {
             case "attach": {
@@ -288,7 +296,7 @@ export async function artifacts(rt, o) {
                         fail("usage", `--commit ${commit} is not a commit`);
                     commit = r.stdout.trim();
                 }
-                const r = await ex.attach({
+                const request = {
                     target,
                     files: readInputs(rt, o.args),
                     purpose,
@@ -299,9 +307,36 @@ export async function artifacts(rt, o) {
                     native,
                     deletable: o.deletable === true,
                     audience: audienceOf(o.audience),
-                    execute: o.execute,
-                });
-                return { result: { repository, target, executed: o.execute, ...r } };
+                };
+                const planned = await ex.attach({ ...request, execute: false });
+                if (planned.action !== "plan")
+                    return fail("conflict", "the attachment did not plan");
+                const batch = artifactBatchDigest(repository, target, request, planned);
+                const ownerGrant = trusted.security.authorization?.mode === "owner-grant";
+                if (!o.execute) {
+                    const grant = ownerGrant
+                        ? await artifactAttachGrant(rt, repo, trusted, target, batch, { execute: false })
+                        : null;
+                    return {
+                        result: {
+                            repository,
+                            target,
+                            executed: false,
+                            ...planned,
+                            batch,
+                            ...(grant ? { grantTemplate: grant.template ?? null } : {}),
+                            ...(grant?.reason ? { grantUnavailable: grant.reason } : {}),
+                        },
+                    };
+                }
+                const authorization = ownerGrant
+                    ? (await artifactAttachGrant(rt, repo, trusted, target, batch, {
+                        execute: true,
+                        ...(o.grantFile ? { grantFile: o.grantFile } : {}),
+                    })).authorization
+                    : { mode: "operator" };
+                const r = await ex.attach({ ...request, execute: true });
+                return { result: { repository, target, executed: true, ...r, batch, authorization } };
             }
             case "list": {
                 const l = await ex.list(target);

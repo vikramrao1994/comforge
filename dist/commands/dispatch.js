@@ -49,6 +49,7 @@ export const DISPATCH_ACTIONS = [
     "retry",
     "enqueue",
     "adapter",
+    "follow-up",
 ];
 /** The flags each action takes (besides `--config` and the global ones). */
 export const DISPATCH_ACTION_FLAGS = {
@@ -67,6 +68,12 @@ export const DISPATCH_ACTION_FLAGS = {
         "--hours",
         "--launches",
         "--replace",
+        // 0.27.0 (issue #198, second revision): a follow-up budget on an initial job's grant.
+        "--follow-up",
+        "--follow-up-rounds",
+        "--follow-up-launches",
+        "--follow-up-hours",
+        "--follow-up-reviewers",
         // Issue #181 (10): `authorize` records the grant when run (it has no dry run); both write
         // flags are accepted so that the same habit as run, retry and answer is not refused.
         "--execute",
@@ -93,6 +100,7 @@ export const DISPATCH_ACTION_FLAGS = {
     retry: ["--execute"],
     enqueue: ["--request"],
     adapter: ["--register", "--remove", "--execute"],
+    "follow-up": ["--stop", "--resume"],
 };
 const PACKAGE = "@comforge/dispatch";
 /** Where the agent clients read project settings (permissions, hooks, environment). */
@@ -131,6 +139,31 @@ async function load() {
             return fail("usage", `${PACKAGE} is not installed. It is optional: npm install --save-exact ${PACKAGE} (or: bun add --exact ${PACKAGE})`, { reason: "dispatch-not-installed", package: PACKAGE });
         throw error;
     }
+}
+/** The follow-up budget `authorize` asks for, from its flags; undefined without `--follow-up`. */
+function followUpOf(options) {
+    const limits = options.followUpRounds !== undefined ||
+        options.followUpLaunches !== undefined ||
+        options.followUpHours !== undefined ||
+        options.followUpReviewers !== undefined;
+    if (options.followUp === undefined) {
+        if (limits)
+            fail("usage", "the --follow-up-* limits go with --follow-up ci|reviews|ci,reviews");
+        return undefined;
+    }
+    const parts = options.followUp.split(",").filter(Boolean);
+    if (parts.length === 0 || parts.some((p) => p !== "ci" && p !== "reviews"))
+        fail("usage", "--follow-up is ci, reviews or ci,reviews");
+    return {
+        ci: parts.includes("ci"),
+        reviews: parts.includes("reviews"),
+        ...(options.followUpRounds !== undefined ? { rounds: options.followUpRounds } : {}),
+        ...(options.followUpLaunches !== undefined ? { launches: options.followUpLaunches } : {}),
+        ...(options.followUpHours !== undefined ? { hours: options.followUpHours } : {}),
+        ...(options.followUpReviewers !== undefined
+            ? { reviewers: options.followUpReviewers.split(",").filter(Boolean) }
+            : {}),
+    };
 }
 const CODE_MAP = {
     usage: "usage",
@@ -323,6 +356,10 @@ function ports(d, rt, entry) {
                 verdict: review.verdict,
                 trusted: review.integrity === "verified" && review.provenance === "trusted_author",
                 stale: review.stale === true,
+                // 0.27.0: the forge-authenticated author of a trusted review (a follow-up budget may name it).
+                reviewer: review.provenance === "trusted_author" && typeof review.author === "string"
+                    ? review.author
+                    : null,
                 // The review as the agent needs it: its findings and summary, bounded; no metadata.
                 content: (() => {
                     const { integrity: _i, provenance: _p, ...rest } = review;
@@ -386,6 +423,9 @@ function ports(d, rt, entry) {
         async checks(number) {
             const pr = await gate(() => gh().evidence.getPullRequest(number));
             const evidence = await gate(() => gh().evidence.getChecks(pr.head.sha));
+            // 0.27.0: commit statuses too (the older API some CI services use). A credential that may
+            // not read them leaves the verdict incomplete, never passing by omission.
+            const statuses = await gate(() => gh().evidence.getCommitStatuses(pr.head.sha)).catch(() => null);
             const done = evidence.checks.filter((c) => c.status === "completed");
             const failing = done.filter((c) => !["success", "neutral", "skipped"].includes(c.conclusion ?? "")).length;
             return {
@@ -400,6 +440,23 @@ function ports(d, rt, entry) {
                             : "passing",
                 total: evidence.checks.length,
                 failing,
+                checks: [
+                    ...evidence.checks.map((c) => ({
+                        id: c.id,
+                        name: c.name,
+                        source: "check-run",
+                        status: c.status,
+                        conclusion: c.conclusion,
+                    })),
+                    ...(statuses?.statuses ?? []).map((s) => ({
+                        id: s.id,
+                        name: s.context,
+                        source: "status",
+                        status: s.state,
+                        conclusion: s.state,
+                    })),
+                ],
+                statusesRead: statuses !== null,
             };
         },
     };
@@ -416,6 +473,8 @@ function ports(d, rt, entry) {
                 id: input.ticket,
                 issue: input.issue,
                 expectDigest: input.specDigest,
+                // dispatch 0.7.0 (issue #198): the repository's configured mode; it can only raise.
+                ...(input.tdd ? { tdd: input.tdd } : {}),
             });
             if (started.ok)
                 return { initiative: started.value.initiative, checkout: started.value.checkout };
@@ -1198,7 +1257,13 @@ export async function dispatch(rt, options) {
                     ...(options.hours !== undefined ? { hours: options.hours } : {}),
                     ...(options.launches !== undefined ? { maxLaunches: options.launches } : {}),
                     ...(options.replace ? { replace: true } : {}),
+                    ...(followUpOf(options) ? { followUp: followUpOf(options) } : {}),
                 });
+            }
+            case "follow-up": {
+                if (options.stop === options.resume)
+                    return fail("usage", "dispatch follow-up JOB takes --stop or --resume");
+                return dispatcher.followUp({ jobId: needJob(), action: options.stop ? "stop" : "resume" });
             }
             case "adapter":
                 return adapters(d, file, config, options);

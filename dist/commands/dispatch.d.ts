@@ -11,7 +11,7 @@ import { type CommandResult } from "./lifecycle.ts";
  * watch, retry, recover). `scan --record` and `enqueue` only queue work, which runs nothing until
  * the owner authorizes it; `authorize`, `cancel`, `pause` and `resume` are the owner's direct acts.
  */
-export declare const DISPATCH_ACTIONS: readonly ["doctor", "policy", "scan", "authorize", "answer", "run", "watch", "status", "inspect", "events", "pause", "resume", "cancel", "recover", "retry", "enqueue", "adapter"];
+export declare const DISPATCH_ACTIONS: readonly ["doctor", "policy", "scan", "authorize", "answer", "run", "watch", "status", "inspect", "events", "pause", "resume", "cancel", "recover", "retry", "enqueue", "adapter", "follow-up"];
 export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
 /** The flags each action takes (besides `--config` and the global ones). */
 export declare const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly string[]>>;
@@ -39,6 +39,16 @@ export interface DispatchOptions {
     execute?: boolean;
     /** authorize: supersede the job's live grant explicitly (dispatch 0.4.0). */
     replace?: boolean;
+    /** authorize (0.27.0): a follow-up budget: `ci`, `reviews` or `ci,reviews`, and its limits. */
+    followUp?: string;
+    followUpRounds?: number;
+    followUpLaunches?: number;
+    followUpHours?: number;
+    /** Comma-separated GitHub logins whose trusted reviews the budget may run. */
+    followUpReviewers?: string;
+    /** follow-up: stop or resume a budget's rounds. */
+    stop?: boolean;
+    resume?: boolean;
     /** run: scan (recording) before choosing the job (dispatch 0.4.0). */
     scan?: boolean;
     /** watch: an attended loop, by the operator's consent at an interactive terminal (dispatch 0.4.0). */

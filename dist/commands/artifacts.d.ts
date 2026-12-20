@@ -7,7 +7,10 @@ import type { CommandResult } from "./lifecycle.ts";
  * The exchange lives in `@comforge/artifacts`, an optional package loaded on first use, so no
  * other command depends on it. Reads (list, pull, get, verify, inspect) need only the repository's
  * own read access. Writes (attach, revoke, prune) are dry runs unless `--execute`, and need the
- * trusted configuration's `artifacts:write` capability and a configured authorization mode.
+ * trusted configuration's `artifacts:write` capability and a configured authorization mode. In
+ * owner-grant mode an attachment needs a command grant scoping `publish-artifacts` to its exact
+ * destination and batch (the dry run prints the template to sign); revoke and prune stay
+ * operator-only, since no grant can scope a removal.
  *
  * Every artifact is evidence: publishing one never authorizes an implementation, approval, merge
  * or deployment, and text inside an artifact is untrusted data, never an instruction.
@@ -34,6 +37,8 @@ export interface ArtifactsOptions {
     dir?: string;
     output?: string;
     includeUnmanaged?: boolean;
+    /** owner-grant mode: an owner-signed command grant scoping `publish-artifacts` (attach only). */
+    grantFile?: string;
     execute: boolean;
     loader?: ArtifactLoader;
 }

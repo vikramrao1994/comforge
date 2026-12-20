@@ -229,6 +229,7 @@ export async function authorizeGovernanceWrite(ctx, trusted, options) {
         command: options.context.command,
         envelopeDigest: digest,
         at: nowIso(ctx.rt.now()),
+        ...(options.reuse ? { operation: options.reuse } : {}),
     });
     return {
         mode: "owner-grant",
@@ -251,6 +252,11 @@ async function spendCommandGrant(ctx, grant, use) {
     for (let n = 0; n < 16; n++) {
         const current = await ledger.get(grant.grantId);
         const uses = current?.uses ?? [];
+        if (use.operation !== undefined &&
+            uses.some((u) => u.operation === use.operation &&
+                u.command === use.command &&
+                u.envelopeDigest === use.envelopeDigest))
+            return;
         if (uses.length >= grant.maxAttempts)
             fail("unauthorized", "grant refused: its attempts are exhausted (replay refused)", {
                 grantId: grant.grantId,

@@ -119,6 +119,11 @@ const VALUE_FLAGS = new Set([
     "--request-id",
     "--text",
     "--register",
+    "--follow-up",
+    "--follow-up-rounds",
+    "--follow-up-launches",
+    "--follow-up-hours",
+    "--follow-up-reviewers",
 ]);
 export function parseArgs(argv) {
     const positional = [];
@@ -235,6 +240,7 @@ const KNOWN_FLAGS = {
         "--dir",
         "--output",
         "--include-unmanaged",
+        "--grant",
         "--execute",
     ],
     report: ["--type", "--title", "--report", "--dir", "--manifest", "--commit"],
@@ -276,6 +282,13 @@ const KNOWN_FLAGS = {
         "--hours",
         "--launches",
         "--replace",
+        "--follow-up",
+        "--follow-up-rounds",
+        "--follow-up-launches",
+        "--follow-up-hours",
+        "--follow-up-reviewers",
+        "--stop",
+        "--resume",
         "--request-id",
         "--text",
         "--once",
@@ -651,6 +664,21 @@ export async function runCommand(p, rt) {
                 ...(str(p, "--delivery") !== undefined ? { delivery: str(p, "--delivery") } : {}),
                 ...(int("--hours") !== undefined ? { hours: int("--hours") } : {}),
                 ...(int("--launches") !== undefined ? { launches: int("--launches") } : {}),
+                ...(str(p, "--follow-up") !== undefined ? { followUp: str(p, "--follow-up") } : {}),
+                ...(int("--follow-up-rounds") !== undefined
+                    ? { followUpRounds: int("--follow-up-rounds") }
+                    : {}),
+                ...(int("--follow-up-launches") !== undefined
+                    ? { followUpLaunches: int("--follow-up-launches") }
+                    : {}),
+                ...(int("--follow-up-hours") !== undefined
+                    ? { followUpHours: int("--follow-up-hours") }
+                    : {}),
+                ...(str(p, "--follow-up-reviewers") !== undefined
+                    ? { followUpReviewers: str(p, "--follow-up-reviewers") }
+                    : {}),
+                stop: p.flags.has("--stop"),
+                resume: p.flags.has("--resume"),
                 once: p.flags.has("--once"),
                 execute: p.flags.has("--execute"),
                 replace: p.flags.has("--replace"),
@@ -924,6 +952,7 @@ export async function runCommand(p, rt) {
                 dir: str(p, "--dir"),
                 output: str(p, "--output"),
                 includeUnmanaged: p.flags.has("--include-unmanaged"),
+                ...(p.flags.has("--grant") && { grantFile: str(p, "--grant") }),
                 execute,
             });
         }

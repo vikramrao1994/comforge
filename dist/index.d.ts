@@ -2,6 +2,7 @@
  * @comforge/cli as a library: the same commands the `comforge` executable runs, with an
  * injectable runtime (working directory, environment, clock, fetch, child processes).
  */
+export { ARTIFACT_BATCH_SCHEMA, artifactAttachGrant, artifactBatchDigest, type BatchFile, type BatchTarget, } from "./artifactBatch.ts";
 export { main, parseArgs, renderHuman, runCommand } from "./cli.ts";
 export { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION, sessionAvailability, } from "./commands/agent.ts";
 export { assertCompletionLinkUnambiguous, complete, completionLinkBlock, deliver, publish, recover, withCompletionLink, } from "./commands/delivery.ts";

@@ -101,6 +101,11 @@ export declare function signGrant(protocol: GrantProtocol, grant: unknown, priva
  */
 export declare function authorizeGovernanceWrite(ctx: CommandContext, trusted: ComforgeConfig, options: {
     grantFile?: string;
+    /**
+     * The operation this use is for. A second use of the same grant for the same operation is a
+     * reconciliation of that operation (its write is idempotent), not a new attempt.
+     */
+    reuse?: string;
     context: Omit<CoreCommandContext, "revoked" | "attemptsUsed">;
 }): Promise<Authorized>;
 /**
