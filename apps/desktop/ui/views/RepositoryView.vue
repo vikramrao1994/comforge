@@ -146,7 +146,7 @@ const baseline = computed(() => onboarding.value?.trustedBaseline?.status ?? nul
             <span class="pref-description">{{ key ? "Routed: while a dispatcher listens, it takes authorized work from this repository (its state is in the top bar)." : "Not routed: no dispatcher takes work from it." }}</span>
           </div>
           <div class="pref-control">
-            <UButton size="sm" color="neutral" variant="outline" @click="openTab('automation')">{{ key ? "Automation" : "Route it…" }}</UButton>
+            <UButton size="sm" color="neutral" variant="outline" :icon="key ? 'i-lucide-workflow' : 'i-lucide-link'" @click="openTab('automation')">{{ key ? "Automation" : "Route it" }}</UButton>
           </div>
         </div>
       </div>

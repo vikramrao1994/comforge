@@ -130,7 +130,7 @@ describe("live updates", () => {
     store.go({ name: "job", jobId: bridge.state.jobs[0]?.jobId });
     await flushPromises();
     expect(wrapper.text()).toContain("Add retries to the importer");
-    expect(wrapper.text()).toContain("From GitHub · untrusted text");
+    expect(wrapper.text()).toContain("From GitHub · untrusted");
     expect(wrapper.text()).toContain("Validation could not run");
     expect(wrapper.text()).toContain("without a new launch");
     expect(wrapper.find("details code").text()).toBe("verify-unavailable");

@@ -101,9 +101,9 @@ const targetOf = (id?: string) => (delivery.value?.targets ?? []).find((t: { id?
           </div>
           <div class="bar">
             <StatusTag :label="hook.secretEnv && stored[hook.secretEnv] ? { text: 'Signing secret stored', tone: 'ok' } : hook.secretEnv ? { text: 'Secret named elsewhere', tone: 'neutral' } : { text: 'No signing secret', tone: 'warn' }" />
-            <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="storeSecret(hook.id ?? '')">{{ hook.secretEnv && stored[hook.secretEnv] ? "Replace secret…" : "Store signing secret…" }}</UButton>
+            <UButton color="neutral" variant="outline" :disabled="store.busy !== null" icon="i-lucide-key-round" @click="storeSecret(hook.id ?? '')">{{ hook.secretEnv && stored[hook.secretEnv] ? "Replace secret" : "Store signing secret" }}</UButton>
             <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="editSealing(hook)">Sealed questions</UButton>
-            <IconAction action="delete" :label="`Remove the event target ${hook.id}…`" :pending="store.busy === 'save'" :disabled="store.busy !== null && store.busy !== 'save'" @click="remove(hook.id ?? '')" />
+            <IconAction action="delete" :label="`Remove the event target ${hook.id}`" :pending="store.busy === 'save'" :disabled="store.busy !== null && store.busy !== 'save'" @click="remove(hook.id ?? '')" />
           </div>
         </div>
         <template v-if="targetOf(hook.id)">
@@ -125,8 +125,8 @@ const targetOf = (id?: string) => (delivery.value?.targets ?? []).find((t: { id?
           <UInput :id="`signing-${hook.id}`" v-model="sealing[hook.id ?? '']!.signingKeyFile" class="w-full" spellcheck="false" placeholder="an absolute path to an Ed25519 key file" />
           <small>Set a signing key only after the host pins its public key and requires it (the guide's host-first order). It must be an Ed25519 key of its own, mode 600, outside every checkout; the engine refuses anything else and sends nothing.</small>
           <div class="bar">
-            <UButton :disabled="store.busy !== null" @click="saveSealing(hook.id ?? '', true)">Validate and save…</UButton>
-            <UButton v-if="hook.interventionDetail" color="error" variant="outline" :disabled="store.busy !== null" @click="saveSealing(hook.id ?? '', false)">Stop sending questions…</UButton>
+            <UButton :disabled="store.busy !== null" @click="saveSealing(hook.id ?? '', true)" icon="i-lucide-save">Validate and save</UButton>
+            <UButton v-if="hook.interventionDetail" color="error" variant="outline" :disabled="store.busy !== null" @click="saveSealing(hook.id ?? '', false)" icon="i-lucide-ban">Stop sending questions</UButton>
             <UButton color="neutral" variant="outline" @click="delete sealing[hook.id ?? '']">Close</UButton>
           </div>
         </div>
@@ -156,12 +156,12 @@ const targetOf = (id?: string) => (delivery.value?.targets ?? []).find((t: { id?
       />
       <p v-if="routed.length === 0" class="muted">Route a repository first.</p>
       <UCheckbox v-model="form.lifecycle" label="Also send lifecycle events (verification, delivery and their refusals)" class="my-1" />
-      <UButton :disabled="store.busy !== null || !form.id || !form.url" @click="add">Validate and add…</UButton>
+      <UButton :disabled="store.busy !== null || !form.id || !form.url" @click="add" icon="i-lucide-plus">Validate and add</UButton>
     </details>
 
     <div class="bar">
       <UButton color="neutral" variant="outline" :disabled="store.busy !== null || !store.configured" @click="checkDelivery">Check delivery status</UButton>
-      <UButton color="neutral" variant="outline" :disabled="store.busy !== null || webhooks.length === 0" @click="store.control('deliverEvents', {})">Deliver pending events now…</UButton>
+      <UButton color="neutral" variant="outline" :disabled="store.busy !== null || webhooks.length === 0" @click="store.control('deliverEvents', {})" icon="i-lucide-send">Deliver pending events now</UButton>
     </div>
     <small>Delivery is retried by the running dispatcher on its own; "Deliver pending events now" sends what is pending once, and shows the targets' answers in the status.</small>
   </div>

@@ -26,7 +26,6 @@ const fresh = computed(() => freshness(store));
   <div class="page-head">
     <div>
       <h1 tabindex="-1">Executions</h1>
-      <p class="lead">Every job the dispatcher knows, newest change first. Open one to see its execution stage by stage.</p>
     </div>
   </div>
   <div class="toolbar" role="search">

@@ -303,7 +303,7 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
       </details>
 
       <div class="bar">
-        <UButton :disabled="store.busy !== null || !dirty" @click="review">Preview changes</UButton>
+        <UButton :disabled="store.busy !== null || !dirty" @click="review" icon="i-lucide-eye">Preview changes</UButton>
         <UButton color="neutral" variant="outline" :disabled="!dirty" @click="load">Discard</UButton>
       </div>
     </template>
@@ -329,7 +329,7 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
       </details>
       <div class="bar">
         <UButton color="neutral" variant="outline" @click="(preview = null), (stage = 'edit')">Back</UButton>
-        <UButton :disabled="store.busy !== null || preview.preview.unchanged" @click="write">Write file…</UButton>
+        <UButton :disabled="store.busy !== null || preview.preview.unchanged" @click="write" icon="i-lucide-save">Write file</UButton>
       </div>
       <small>Written locally only. Nothing is committed or pushed.</small>
     </div>

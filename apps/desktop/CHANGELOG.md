@@ -45,6 +45,10 @@ The workflow workspace, and the crash on "Check for updates". A developer previe
   Repositories and Settings; Knowledge is in the command palette (⌘K) and a repository's
   Governance tab. The top bar shows the dispatcher's state and when the window last read it, and a
   late heartbeat only when it is late.
+- **Fewer words, one action system.** Workflows and a job's execution are lanes of equal boxes (a
+  glyph, a short name, one state); rows and cards say a reason only where the status cannot; the
+  main screens carry 31–53 % fewer words. Every button has a glyph and a short verb, without a
+  trailing ellipsis; anything that changes something still asks in a system dialog first.
 - **Fixed: the command palette.** ⌘K right after closing the palette with Escape could leave it
   closed, or close it again before Enter chose the place.
 - **Settings** has four tabs (General, Notifications, Updates, Advanced) of compact rows; every

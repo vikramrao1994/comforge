@@ -342,10 +342,14 @@ describe("publishing a specification in the window", () => {
     await click(w, "Review attachments");
     expect(w.text()).toContain("Your signed grant for these files");
     expect(w.text()).toContain("publish-artifacts");
-    const attach = () => w.findAll("button").find((b) => b.text().includes("Attach…"));
+    const attach = () => w.findAll("button").find((b) => b.text().trim() === "Attach");
     expect(attach()?.attributes("disabled")).toBeDefined();
     await w.find("#attach-envelope").setValue('{"payload":"batch"}');
-    await click(w, "Attach…");
+    await w
+      .findAll("button")
+      .find((b) => b.text().trim() === "Attach")
+      ?.trigger("click");
+    await flushPromises();
     const applied = bridge.calls.filter((c) => c.name === "repositoryApply");
     expect(applied.at(-1)?.args).toEqual(["plan-art", "pa1", { payload: "batch" }]);
     w.unmount();

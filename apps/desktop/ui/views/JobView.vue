@@ -13,7 +13,7 @@ import AgentIdentity from "../components/AgentIdentity.vue";
 import ExecutionMap from "../components/ExecutionMap.vue";
 import StateBanner from "../components/StateBanner.vue";
 import StatusTag from "../components/StatusTag.vue";
-import { authorizationState, controlsFor, shortTime } from "../model.ts";
+import { authorizationState, clockTime, controlsFor, shortTime } from "../model.ts";
 import { type ExecutionRecord, execution } from "../execution.ts";
 import { type DeliveryRecord, deliveryEvidence, jobStatus, launchBudget, questionState } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
@@ -70,7 +70,17 @@ const agent = computed(() =>
   }),
 );
 // A refusal before launch about what the repository permits: its permissions are one click away.
+// A stopped job leads with the recorded reason itself, not a general "stopped" sentence.
+const stoppedReason = computed(() => (["blocked", "failed", "uncertain"].includes(merged.value?.state ?? "") ? (status.value?.reason?.summary ?? null) : null));
 const permissionsKey = computed(() => (merged.value?.state === "blocked" && /^preflight/.test(merged.value.reason ?? "") ? repositoryKey.value : null));
+// One glyph per kind of primary action (#201, R12): the icon and the verb say what it does.
+const ACTION_ICONS: Record<string, string> = {
+  "review-approval": "i-lucide-shield-check",
+  retry: "i-lucide-rotate-ccw",
+  reconcile: "i-lucide-list-restart",
+  "open-pull-request": "i-lucide-git-pull-request",
+  answer: "i-lucide-message-circle-question",
+};
 const run = computed(() =>
   merged.value
     ? execution(merged.value, events.value, record.value as ExecutionRecord | null, {
@@ -154,17 +164,17 @@ function primary() {
       <div>
         <StatusTag :label="status.label" />
         <h1 tabindex="-1" class="mt-1">#{{ merged.issue }} {{ merged.ticket }}</h1>
-        <p v-if="title" class="lead">{{ title }} <UBadge color="neutral" variant="outline" size="sm">From GitHub · untrusted text</UBadge></p>
-        <p class="lead">
-          {{ merged.repository }} · attempt {{ merged.attempts }} · updated <time :datetime="merged.updatedAt">{{ shortTime(merged.updatedAt) }}</time>
-        </p>
-        <!-- The agent as recorded now (#201, R10): one identity, its observed state, attempt and time. -->
-        <AgentIdentity class="job-agent" :presence="agent" :size="32" detail />
+        <p v-if="title" class="lead">{{ title }} <UBadge color="neutral" variant="outline" size="sm" title="Text from GitHub: shown, never followed">From GitHub · untrusted</UBadge></p>
+        <!-- One line (#201, R11): the agent as recorded now, the repository, the attempt. -->
+        <div class="job-meta">
+          <AgentIdentity :presence="agent" :size="32" :show-state="false" />
+          <span class="muted">{{ merged.repository }} · attempt {{ merged.attempts }}</span>
+        </div>
       </div>
       <div class="bar">
-        <IconAction action="open-external" :label="`Open issue #${merged.issue} on GitHub`" @click="open('issue', merged.issue)" />
+        <UButton color="neutral" variant="ghost" icon="i-lucide-github" :aria-label="`Open issue #${merged.issue} on GitHub`" @click="open('issue', merged.issue)">GitHub</UButton>
         <UButton v-if="merged.pullRequest" color="neutral" variant="outline" icon="i-lucide-git-pull-request" @click="open('pull', merged.pullRequest)">Pull request #{{ merged.pullRequest }}</UButton>
-        <UButton v-if="controls.includes('cancel')" color="error" variant="outline" :disabled="store.busy !== null" @click="store.control('cancel', { jobId })">Cancel job…</UButton>
+        <UButton v-if="controls.includes('cancel')" color="error" variant="outline" :disabled="store.busy !== null" @click="store.control('cancel', { jobId })" icon="i-lucide-circle-stop">Cancel job</UButton>
       </div>
     </div>
 
@@ -178,22 +188,23 @@ function primary() {
     />
     <StateBanner
       :tone="tone"
-      :headline="status.headline"
-      :why="status.reason && status.reason.summary !== status.headline ? status.reason.summary : null"
-      :next="status.next"
+      :headline="stoppedReason ?? status.headline"
+      :why="null"
+      :next="merged.preflight?.length ? null : status.next"
       :code="merged.reason ? `${merged.reason}${detail ? ` · ${detail}` : ''}` : null"
     >
       <ul v-if="merged.preflight?.length">
         <li v-for="(finding, i) in merged.preflight" :key="i">{{ finding.check }}: {{ finding.reason }}<template v-if="finding.remediation"> — {{ finding.remediation }}</template></li>
       </ul>
+      <!-- The action's consequences stay at the action (#201, R11), in one line each. -->
       <p v-if="budget && (status.action?.kind === 'retry' || status.action?.kind === 'review-approval')" class="muted">
-        Launches: {{ budget.text }}.<template v-if="record?.resumeAt === 'verify'"> A retry resumes at verification and uses no launch.</template><template v-else-if="budget.exhausted && status.action?.kind === 'retry'"> A retry that needs a launch is refused; one that resumes without a launch is not.</template>
+        Launches: {{ budget.text }}.<template v-if="record?.resumeAt === 'verify'"> Resumes at verification: no launch.</template><template v-else-if="budget.exhausted && status.action?.kind === 'retry'"> A retry needing a launch is refused.</template>
       </p>
-      <p v-if="status.action?.kind === 'retry'" class="muted">Before anything runs, a system dialog shows where the job resumes and whether it uses a launch.</p>
-      <p v-if="status.action?.kind === 'reconcile'" class="muted">Nothing is rerun: the engine reads back what actually happened first.</p>
+      <p v-if="status.action?.kind === 'retry'" class="muted">Retry confirms in a system dialog: where it resumes, whether it uses a launch.</p>
+      <p v-if="status.action?.kind === 'reconcile'" class="muted">Reads back what happened first; nothing is rerun.</p>
       <template v-if="(status.action && status.action.kind !== 'answer') || permissionsKey" #actions>
-        <UButton v-if="permissionsKey" color="neutral" variant="outline" @click="store.go({ name: 'repository', repositoryKey: permissionsKey, query: 'permissions' })">Review permissions</UButton>
-        <UButton v-if="status.action && status.action.kind !== 'answer'" :disabled="store.busy !== null" :icon="status.action.kind === 'open-pull-request' ? 'i-lucide-git-pull-request' : undefined" @click="primary">{{ status.action.label }}</UButton>
+        <UButton v-if="permissionsKey" color="neutral" variant="outline" @click="store.go({ name: 'repository', repositoryKey: permissionsKey, query: 'permissions' })" icon="i-lucide-shield-check">Review permissions</UButton>
+        <UButton v-if="status.action && status.action.kind !== 'answer'" :disabled="store.busy !== null" :icon="ACTION_ICONS[status.action.kind]" @click="primary">{{ status.action.label }}</UButton>
       </template>
     </StateBanner>
 
@@ -210,8 +221,8 @@ function primary() {
         <label for="answer">Your answer</label>
         <UTextarea id="answer" v-model="answer" class="w-full" :rows="3" maxlength="8000" placeholder="Answer this one question…" />
         <div class="bar">
-          <UButton :disabled="question !== 'open' || store.busy !== null || !answer.trim()" :loading="question === 'submitting'" @click="send">Send answer…</UButton>
-          <UButton color="error" variant="outline" :disabled="store.busy !== null" @click="store.control('cancel', { jobId })">Stop this job…</UButton>
+          <UButton :disabled="question !== 'open' || store.busy !== null || !answer.trim()" :loading="question === 'submitting'" @click="send" icon="i-lucide-send">Send answer</UButton>
+          <UButton color="error" variant="outline" :disabled="store.busy !== null" @click="store.control('cancel', { jobId })" icon="i-lucide-circle-stop">Stop this job</UButton>
         </div>
         <small>The answer is bound to this request (<code>{{ answering }}</code>) and this attempt.<template v-if="intervention?.expiresAt"> The request expires {{ shortTime(intervention.expiresAt) }}.</template></small>
       </template>
@@ -220,7 +231,7 @@ function primary() {
     <section v-if="run" aria-labelledby="execution">
       <div class="section-head">
         <h2 id="execution">Execution</h2>
-        <small>Read-only, from the dispatcher's record<template v-if="store.lastRefreshed"> · read {{ shortTime(store.lastRefreshed) }}</template></small>
+        <small v-if="store.lastRefreshed" title="When this window last read the dispatcher's record">Read {{ clockTime(store.lastRefreshed) }}</small>
       </div>
       <ExecutionMap :execution="run" :pull-request="merged.pullRequest" @open-pull-request="open('pull', merged.pullRequest)" />
     </section>

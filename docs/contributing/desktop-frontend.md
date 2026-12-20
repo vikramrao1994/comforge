@@ -52,6 +52,12 @@ What the window adds (`ui/styles.css`), each for a reason the site does not have
 | `--agent-claude-code`, `--agent-codex`, `--agent-opencode`, `--agent-custom`, `--agent-none` | one accent per runner identity, light and dark | an agent's face (#201): identity, never status; status is the badge's tone and the words |
 | `:root[data-motion="reduce"]` | every `--motion-*` at 0.01 ms | the person's own "reduce motion" (Settings › Appearance), the same collapse `main.css` applies for the system's |
 
+Actions (#201, R12): every button is the shared chip with a leading glyph from the icon registry
+and a short verb (**New spec**, **Retry**, **Open PR**, **Cancel job**); no label ends in an
+ellipsis. A button that changes something still asks in a system dialog first: the dialog, not the
+label, is the confirmation. One solid action per region; secondary actions are quiet; destructive
+ones are red and name what they end; icon-only utilities (search, bell) have a name and a tooltip.
+
 Surfaces: the canvas, one framed sheet for the screen's content, the floating top bar. Inside the
 sheet, groups are the inset tint; a group inside a group is a hairline. One primary action per
 region (a solid chip); secondary actions are quiet chips; tertiary ones have no chrome; a row's
@@ -65,7 +71,9 @@ own small actions are icon actions. Muted words on a tint take the toned step, s
 | `StatusTag` | a status as a pill | glyph and words, never colour alone; keyed on its words in the shared `state` transition, so the same status keeps the same element |
 | `StateBanner` | what is happening, why, the next step, the one action | tone is a border, a glyph and words; the exact code under **Details**; `live` only when the banner's appearance is the news |
 | `JobRow` | one job in a list | its action visible at every width, named with the job for assistive technology; focus returns to it on the way back |
-| `ExecutionMap` | one execution's stages beside an inspector (#201) | `execution.ts` decides every state; the stages are one ordered list (its own linear fallback; a container query stacks it) and ARIA tabs over the inspector panel; selecting a stage only reads; agent attempts are branches; the stage the job is at carries the signal and its words; ids are the instance's own |
+| `ExecutionMap` | one execution's stages over an inspector (#201) | `execution.ts` decides every state; a `StageLane` over the inspector's facts (reason, source, time) and, for the agent, its recorded attempts; where the job is, the job's card already says the sentence, so the inspector does not repeat it; selecting only reads; ids are the instance's own |
+| `StageLane` | a lifecycle as a lane of equal boxes (#201, R11) | each box one glyph (or the recorded agent's face), a short name and one state or count in words; tabs over the caller's panel (one tab stop; arrows, Home, End); all boxes in one row when they fit, four per row otherwise, one when narrow; selection a ring, state the box's edge and its words |
+| `FactGroup` | facts as glyph, short label and value | the value is the record's or the configuration's, never inferred from the glyph; one description list |
 | `AgentAvatar` | an agent's face (#201, R8) | one original robot silhouette in inline SVG, its accent the runner's identity token; a badge with the status tone; eyes lit only for an observed activity; decorative (`aria-hidden`) when words beside it name the agent, `label` otherwise; nothing loops |
 | `AgentIdentity` | an agent with its name and observed state | `agents.ts` decides the state from the record (`presence`); "configured" says nothing was recorded yet; never online, available or a model; a handoff only where a later attempt names another runner (`handoffs`) |
 | `PreferenceRow` | one preference on one row (#201) | label, optional one-line description, the control aligned at the end, at least 44 px; a boolean is a `role="switch"` named by its label; it shows what the native side saved, busy while a save is in flight, never flipped first |

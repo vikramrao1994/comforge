@@ -56,7 +56,7 @@ for (const size of SIZES)
 
       test("new specification: write, review, published", async ({ page }) => {
         await open(page, "scenario=inbox", theme);
-        await page.getByRole("button", { name: "New", exact: true }).click();
+        await page.getByRole("button", { name: "New spec", exact: true }).click();
         await settle(page);
         await page.locator("#spec-ticket").fill("WIDGET-57");
         await page.locator("#spec-title").fill("Retry the importer once on rate limits");

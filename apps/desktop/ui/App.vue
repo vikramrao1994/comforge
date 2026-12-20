@@ -118,7 +118,7 @@ watch(viewKey, async (next, previous) => {
           >
             <span v-if="feedback.unread" class="pill nav-count" data-tone="info" aria-hidden="true">{{ feedback.unread > 99 ? "99+" : feedback.unread }}</span>
           </UButton>
-          <UButton v-if="store.configured" size="sm" icon="i-lucide-plus" @click="store.go({ name: 'new' })">New</UButton>
+          <UButton v-if="store.configured" size="sm" icon="i-lucide-plus" @click="store.go({ name: 'new' })">New spec</UButton>
         </div>
       </header>
       <div class="frame">

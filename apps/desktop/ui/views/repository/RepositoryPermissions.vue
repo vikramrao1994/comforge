@@ -395,7 +395,7 @@ async function save() {
           </tbody>
         </table>
         <p v-if="fresh.length" class="muted">{{ fresh.length }} eligible name{{ fresh.length === 1 ? " is" : "s are" }} not bound yet. New names are never selected for you.</p>
-        <UButton :disabled="store.busy !== null || selectedCount === 0" @click="importSelected">Import {{ selectedCount || "" }} selected…</UButton>
+        <UButton :disabled="store.busy !== null || selectedCount === 0" icon="i-lucide-key-round" @click="importSelected">Import {{ selectedCount || "" }} selected</UButton>
         <AppNotice>
           The agent phase lets the agent and every program it runs read a value; verification runs the repository's code, which can read it too. A value is not hidden from the code you give it to. Import development credentials only, with spending limits where the provider offers them.
         </AppNotice>
@@ -415,7 +415,7 @@ async function save() {
             <UCheckbox v-model="phaseAgent" label="The agent" class="my-1" />
           </div>
         </div>
-        <UButton color="neutral" variant="outline" :disabled="store.busy !== null || !/^[A-Z][A-Z0-9_]*$/.test(secretName.trim()) || (!phaseAgent && !phaseVerify)" @click="addByName">Add value…</UButton>
+        <UButton color="neutral" variant="outline" :disabled="store.busy !== null || !/^[A-Z][A-Z0-9_]*$/.test(secretName.trim()) || (!phaseAgent && !phaseVerify)" @click="addByName" icon="i-lucide-plus">Add value</UButton>
       </details>
 
       <h3>Bound to this repository</h3>
@@ -430,7 +430,7 @@ async function save() {
             <UCheckbox :model-value="(b.phases ?? ['agent']).includes('agent')" label="Agent" @update:model-value="(v: boolean | 'indeterminate') => setPhase(b.name, 'agent', v === true)" />
             <UCheckbox :model-value="(b.phases ?? ['agent']).includes('verify')" label="Verification" @update:model-value="(v: boolean | 'indeterminate') => setPhase(b.name, 'verify', v === true)" />
             <StatusTag :label="b.from && stored[b.from] ? { text: 'Stored', tone: 'ok' } : { text: 'No value stored', tone: 'warn' }" />
-            <IconAction action="delete" :label="`Remove ${b.name} and its stored value…`" :pending="store.busy === 'secret'" @click="removeBinding(b.name, b.from)" />
+            <IconAction action="delete" :label="`Remove ${b.name} and its stored value`" :pending="store.busy === 'secret'" @click="removeBinding(b.name, b.from)" />
           </div>
         </div>
       </div>
@@ -572,7 +572,7 @@ async function save() {
           : 'The native confirmation names each widening. With this engine, a job approved before the change runs under the new settings: review open approvals.'"
       />
       <div class="bar">
-        <UButton :disabled="store.busy !== null || !dirty" @click="save">Review and save…</UButton>
+        <UButton :disabled="store.busy !== null || !dirty" @click="save" icon="i-lucide-save">Review and save</UButton>
         <UButton color="neutral" variant="outline" :disabled="store.busy !== null || !dirty" @click="reload">Discard changes</UButton>
       </div>
     </section>
@@ -585,7 +585,7 @@ async function save() {
         <span v-if="widenCount" class="widens"> · {{ widenCount }} widen{{ widenCount === 1 ? "s" : "" }} what may run</span>
       </p>
       <UButton color="neutral" variant="ghost" @click="showReview">See the changes</UButton>
-      <UButton :disabled="store.busy !== null" @click="save">Save changes…</UButton>
+      <UButton :disabled="store.busy !== null" @click="save" icon="i-lucide-save">Save changes</UButton>
     </div>
   </template>
 </template>

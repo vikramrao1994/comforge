@@ -51,7 +51,7 @@ async function add() {
     </div>
     <div class="bar">
       <IconAction action="refresh" label="Read every repository again" :pending="checking" @click="store.describeRepositories(true)" />
-      <UButton :disabled="store.busy !== null" icon="i-lucide-plus" @click="add">Add repository…</UButton>
+      <UButton :disabled="store.busy !== null" icon="i-lucide-plus" @click="add">Add repository</UButton>
     </div>
   </div>
   <section aria-label="Repositories">

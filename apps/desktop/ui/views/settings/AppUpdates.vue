@@ -73,8 +73,8 @@ async function setPref(key: "updateCheck" | "updateInstall", value: boolean) {
         :description="update?.available?.published ? `Published ${shortTime(update.available.published)}` : 'Asks which version is current; nothing is downloaded.'"
       >
         <UButton v-if="status === 'available'" size="sm" :disabled="store.busy !== null" @click="download">Download {{ update?.available?.version }}</UButton>
-        <UButton v-if="status === 'downloaded'" size="sm" :disabled="store.busy !== null || Boolean(update?.waiting)" @click="install">Install and restart…</UButton>
-        <UButton size="sm" color="neutral" variant="outline" :disabled="store.busy !== null || working" @click="check">Check for updates</UButton>
+        <UButton v-if="status === 'downloaded'" size="sm" :disabled="store.busy !== null || Boolean(update?.waiting)" @click="install" icon="i-lucide-power">Install and restart</UButton>
+        <UButton size="sm" color="neutral" variant="outline" :disabled="store.busy !== null || working" @click="check" icon="i-lucide-refresh-cw">Check for updates</UButton>
       </PreferenceRow>
       <template v-if="store.boot && status !== 'unavailable'">
         <PreferenceRow

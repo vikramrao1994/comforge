@@ -216,7 +216,7 @@ async function approve() {
       Approval authorizes only this issue revision, for {{ launches }} launch{{ launches > 1 ? "es" : "" }} within {{ hours }} hour{{ hours > 1 ? "s" : "" }}<template v-if="followUp">, and up to {{ followUp.rounds }} follow-up round{{ followUp.rounds > 1 ? "s" : "" }} on its pull request for {{ followUp.hours }} hours</template>. The dispatcher must receive and apply it before work starts. Nothing is merged: merging stays yours.
     </AppNotice>
     <div class="bar">
-      <UButton :disabled="state !== 'review'" :loading="state === 'pending'" @click="approve">Approve {{ launches }} launch{{ launches > 1 ? "es" : "" }}…</UButton>
+      <UButton icon="i-lucide-shield-check" :disabled="state !== 'review'" :loading="state === 'pending'" @click="approve">Approve {{ launches }} launch{{ launches > 1 ? "es" : "" }}</UButton>
       <UButton color="neutral" variant="ghost" @click="store.go({ name: 'job', jobId })">Open job</UButton>
     </div>
     <small>You confirm the exact scope in a system dialog before anything is recorded. To decline, leave the job unauthorized, or cancel it from the job page.</small>

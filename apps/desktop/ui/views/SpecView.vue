@@ -398,7 +398,7 @@ const chars = computed(() => `${draft.body.length.toLocaleString()} / 60,000`);
             <h3>Files to attach</h3>
             <small>Chosen in your system's file dialog; attached to the issue after it is published, as their own reviewed step. Credential files are refused.</small>
           </div>
-          <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-paperclip" :disabled="working" @click="addFiles">Add files…</UButton>
+          <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-paperclip" :disabled="working" @click="addFiles">Add files</UButton>
         </div>
         <ul v-if="files.length" class="file-list">
           <li v-for="f in files" :key="f.handle">
@@ -471,7 +471,7 @@ const chars = computed(() => `${draft.body.length.toLocaleString()} / 60,000`);
     <div class="bar">
       <UButton color="neutral" variant="outline" :disabled="working" @click="stage = { name: 'edit' }">Back to the draft</UButton>
       <span class="spacer" />
-      <UButton :loading="stage.name === 'publishing'" :disabled="working || (!!stage.plan.grantTemplate && !envelope.value)" @click="publish">Publish…</UButton>
+      <UButton :loading="stage.name === 'publishing'" :disabled="working || (!!stage.plan.grantTemplate && !envelope.value)" @click="publish" icon="i-lucide-upload">Publish</UButton>
     </div>
     <small class="muted">Your system asks you to confirm, with the digest, before anything is sent.</small>
   </section>
@@ -499,7 +499,7 @@ const chars = computed(() => `${draft.body.length.toLocaleString()} / 60,000`);
     <h2 id="published-title" tabindex="-1">Attach files to #{{ stage.issue }}</h2>
     <template v-if="attachStage.name === 'none' || attachStage.name === 'failed'">
       <StateBanner v-if="attachStage.name === 'failed'" tone="error" headline="The specification is published; the files were not attached" :why="attachStage.why" next="Review the attachments again: an attachment is idempotent, nothing is stored twice." />
-      <p v-if="!files.length" class="muted">No files chosen. <UButton size="xs" color="neutral" variant="link" @click="addFiles">Add files…</UButton></p>
+      <p v-if="!files.length" class="muted">No files chosen. <UButton size="xs" color="neutral" variant="link" @click="addFiles" icon="i-lucide-paperclip">Add files</UButton></p>
       <ul v-else class="file-list">
         <li v-for="f in files" :key="f.handle"><span class="file-name">{{ f.name }}</span><span class="muted">{{ bytesText(f.bytes) }}</span></li>
       </ul>
@@ -533,7 +533,7 @@ const chars = computed(() => `${draft.body.length.toLocaleString()} / 60,000`);
       <div class="bar">
         <UButton color="neutral" variant="outline" :disabled="working" @click="attachStage = { name: 'none' }">Back</UButton>
         <span class="spacer" />
-        <UButton :loading="attachStage.name === 'attaching'" :disabled="working || (attachStage.name === 'review' && !!attachStage.grantTemplate && !attachEnvelope.value)" @click="attach">Attach…</UButton>
+        <UButton :loading="attachStage.name === 'attaching'" :disabled="working || (attachStage.name === 'review' && !!attachStage.grantTemplate && !attachEnvelope.value)" @click="attach" icon="i-lucide-paperclip">Attach</UButton>
       </div>
     </template>
     <template v-else-if="attachStage.name === 'unknown'">

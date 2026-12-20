@@ -70,7 +70,7 @@ describe("an execution", () => {
     const e = execution(j, [], null);
     const agent = e.stages.find((s) => s.id === "agent");
     expect(agent?.state).toBe("blocked");
-    expect(agent?.summary).toContain("not read");
+    expect(agent?.source.text).toContain("inferred");
     // Even when the queue no longer shows the authorization: the reason names the agent stage.
     expect(execution(job({ state: "blocked", reason: "preflight-failed" }), [], null).at).toBe("agent");
     // No reason it names: the first stage the record does not show (attempts alone are not a finished agent).
@@ -316,9 +316,9 @@ describe("the record's limits", () => {
     const none = execution(job({ ...authorized, state: "blocked", reason: "preflight-failed", attempts: 0 }), [], { attempts: [] }).stages.find(
       (s) => s.id === "agent",
     );
-    expect(none?.historyNote).toContain("no agent process was launched");
+    expect(none?.historyNote).toBe("No agent launched.");
     const unread = execution(job({ ...authorized, state: "running", attempts: 1 }), [], { attempts: [] }).stages.find((s) => s.id === "agent");
-    expect(unread?.historyNote).toBe("The queue counts 1 attempt; their records were not read.");
+    expect(unread?.historyNote).toBe("1 attempt counted; records not read.");
   });
 
   test("blocked before launch: the agent stage says no agent was launched; an authorization the record no longer shows is unknown", () => {

@@ -35,6 +35,10 @@ export interface WorkflowStage {
   name: string;
   /** The stage in a few words, for the lane. */
   brief: string;
+  /** The stage's name in a lane box: one or two short words. */
+  short: string;
+  /** The stage's glyph (the bundled icon set). */
+  icon: string;
   /** What happens in this stage, in one sentence. */
   does: string;
   /** Who or what decides it: never this window. */
@@ -46,6 +50,8 @@ export interface WorkflowStage {
 export const WORKFLOW: readonly WorkflowStage[] = [
   {
     id: "specification",
+    short: "Spec",
+    icon: "i-lucide-file-text",
     brief: "GitHub issue digest",
     name: "Specification",
     does: "A published specification issue is discovered on GitHub.",
@@ -54,6 +60,8 @@ export const WORKFLOW: readonly WorkflowStage[] = [
   },
   {
     id: "authorization",
+    short: "Approval",
+    icon: "i-lucide-shield-check",
     brief: "Your exact grant",
     name: "Owner authorization",
     does: "The owner reviews the exact scope and authorizes it; a job without an applied authorization never starts.",
@@ -62,6 +70,8 @@ export const WORKFLOW: readonly WorkflowStage[] = [
   },
   {
     id: "agent",
+    short: "Agent",
+    icon: "i-lucide-bot",
     brief: "Governed checkout",
     name: "Agent",
     does: "The dispatcher prepares a checkout and launches the agent within the authorized launches.",
@@ -70,6 +80,8 @@ export const WORKFLOW: readonly WorkflowStage[] = [
   },
   {
     id: "verification",
+    short: "Validate",
+    icon: "i-lucide-check-check",
     brief: "Exact-head checks",
     name: "Verification",
     does: "The repository's own validation runs on the agent's committed work.",
@@ -78,6 +90,8 @@ export const WORKFLOW: readonly WorkflowStage[] = [
   },
   {
     id: "delivery",
+    short: "Delivery",
+    icon: "i-lucide-git-pull-request",
     brief: "Verified pull request",
     name: "Delivery",
     does: "The verified head is pushed and a pull request is opened or updated.",
@@ -86,6 +100,8 @@ export const WORKFLOW: readonly WorkflowStage[] = [
   },
   {
     id: "checks",
+    short: "CI checks",
+    icon: "i-lucide-list-checks",
     brief: "Observed on GitHub",
     name: "Pull request checks",
     does: "GitHub runs the repository's required checks on the delivered head.",
@@ -94,6 +110,8 @@ export const WORKFLOW: readonly WorkflowStage[] = [
   },
   {
     id: "review",
+    short: "Review",
+    icon: "i-lucide-user-check",
     brief: "You merge",
     name: "Human review",
     does: "You review and merge the pull request on GitHub. Nothing in this application merges.",
@@ -102,6 +120,8 @@ export const WORKFLOW: readonly WorkflowStage[] = [
   },
   {
     id: "cleanup",
+    short: "Cleanup",
+    icon: "i-lucide-archive",
     brief: "After the merge",
     name: "Cleanup",
     does: "After a merge is observed, the job's checkout and branch are removed.",
@@ -523,9 +543,13 @@ export function execution(
           job.state === "uncertain" ? "uncertain" : job.state === "blocked" ? "blocked" : "failed";
         summary = status.reason?.summary ?? status.headline;
         if (inferred)
-          summary += byReason
-            ? " (The transition that stopped it was not read; the stage is the one its reason names.)"
-            : " (The transition that stopped it was not read; this is the first stage the record does not show.)";
+          source = {
+            kind: "none",
+            text: byReason
+              ? "inferred from the reason code"
+              : "inferred: the first stage not recorded",
+            at: null,
+          };
         code = job.reason;
         next = status.next ?? (status.action ? status.action.label.replace(/…$/, "") : null);
       } else if (job.state === "ready") {
@@ -574,8 +598,8 @@ export function execution(
         ? {
             historyNote:
               job.attempts === 0
-                ? "No attempt is recorded: no agent process was launched."
-                : `The queue counts ${job.attempts} attempt${job.attempts === 1 ? "" : "s"}; their records were not read.`,
+                ? "No agent launched."
+                : `${job.attempts} attempt${job.attempts === 1 ? "" : "s"} counted; records not read.`,
           }
         : {}),
     };
@@ -591,9 +615,18 @@ export function execution(
 
 // ── The workflow of one repository: the template, its configured facts, who is where ─────────
 
+/** One configured fact: a glyph, a short label and the value the configuration holds. */
+export interface Fact {
+  icon: string;
+  label: string;
+  value: string;
+}
+
 export interface WorkflowStageView extends WorkflowStage {
   /** What this repository's configuration says about the stage (names only, never a value). */
   facts: string[];
+  /** The same facts as glyph, label and value, for the inspector's fact group. */
+  chips: Fact[];
   /** The executions at this stage now, newest change first. */
   jobs: JobSummary[];
   /** Of those, how many stopped here (blocked, failed or outcome unknown). */
@@ -673,11 +706,73 @@ export function workflowView(
     ],
     cleanup: ["After the merge is observed"],
   };
+  // A value the configuration does not set is the engine's default, and is said to be one.
+  const chips: Record<StageId, Fact[]> = {
+    specification: [{ icon: "i-lucide-file-text", label: "Source", value: "GitHub issues" }],
+    authorization: [
+      { icon: "i-lucide-shield-check", label: "Approval", value: "required for each job" },
+    ],
+    agent: [
+      { icon: "i-lucide-bot", label: "Agent", value: agent ?? "not configured" },
+      ...(config.agents?.allowed?.length
+        ? [{ icon: "i-lucide-check", label: "Allowed", value: config.agents.allowed.join(", ") }]
+        : []),
+      {
+        icon: "i-lucide-shield-check",
+        label: "Policy",
+        value: entry.agentPolicy?.mode ?? "default",
+      },
+      { icon: "i-lucide-flask-conical", label: "TDD", value: entry.tdd ?? "off (default)" },
+      {
+        icon: "i-lucide-globe",
+        label: "Research",
+        value: research.length ? research.join(", ") : "off (default)",
+      },
+    ],
+    verification: [
+      { icon: "i-lucide-check-check", label: "Validation", value: "repository's own" },
+    ],
+    delivery: [
+      {
+        icon: "i-lucide-git-pull-request",
+        label: "Delivery",
+        value: "pull request, never a merge",
+      },
+    ],
+    checks: [
+      {
+        icon: "i-lucide-list-checks",
+        label: "CI follow-up",
+        value: entry.followUp?.ci ?? "off (default)",
+      },
+      ...(entry.followUp?.requiredChecks?.length
+        ? [
+            {
+              icon: "i-lucide-check",
+              label: "Required",
+              value: entry.followUp.requiredChecks.join(", "),
+            },
+          ]
+        : []),
+    ],
+    review: [
+      {
+        icon: "i-lucide-user-check",
+        label: "Reviews",
+        value: entry.followUp?.reviews ?? "manual (default)",
+      },
+      ...(entry.followUp?.rounds
+        ? [{ icon: "i-lucide-rotate-ccw", label: "Rounds", value: String(entry.followUp.rounds) }]
+        : []),
+    ],
+    cleanup: [{ icon: "i-lucide-archive", label: "After", value: "merge observed" }],
+  };
   return WORKFLOW.map((w) => {
     const here = mine.filter((j) => stageOfJob(j, events) === w.id);
     return {
       ...w,
       facts: facts[w.id],
+      chips: chips[w.id],
       jobs: here,
       stopped: here.filter((j) => ["blocked", "failed", "uncertain"].includes(j.state)).length,
     };

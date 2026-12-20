@@ -6,24 +6,26 @@
  * is online, available or using a given model.
  */
 import { computed } from "vue";
-import type { AgentPresence } from "../agents.ts";
+import { type AgentPresence, identity } from "../agents.ts";
 import { shortTime } from "../model.ts";
 import AgentAvatar from "./AgentAvatar.vue";
 
-const props = withDefaults(defineProps<{ presence: AgentPresence; size?: 24 | 32 | 44 | 64; detail?: boolean }>(), { size: 24, detail: false });
-// Configured, not recorded: before a start that is all there is; after one, the record is silent.
-const sourceText = computed(() => {
-  if (props.presence.source !== "configured") return "";
-  return ["approval", "queued", "blocked-before-launch", "cancelled"].includes(props.presence.state) ? "configured, not started" : "configured; the record names no agent";
+const props = withDefaults(defineProps<{ presence: AgentPresence; size?: 24 | 32 | 44 | 64; detail?: boolean; showState?: boolean }>(), {
+  size: 24,
+  detail: false,
+  showState: true,
 });
+// Configured, not recorded: the runner is named as configured, and its face is not attributed.
+const sourceText = computed(() => (props.presence.source === "configured" ? "configured" : ""));
+const face = computed(() => (props.presence.source === "recorded" ? props.presence.identity : identity(null)));
 </script>
 
 <template>
   <span class="agent-identity" :data-size="size">
-    <AgentAvatar :identity="presence.identity" :size="size" :tone="presence.label.tone" :active="presence.active" />
+    <AgentAvatar :identity="face" :size="size" :tone="presence.label.tone" :active="presence.source === 'recorded' && presence.active" />
     <span class="agent-words">
       <span class="agent-name">{{ presence.identity.name }}<small v-if="sourceText" class="agent-source">({{ sourceText }})</small></span>
-      <span class="agent-state" :data-tone="presence.label.tone">{{ presence.label.text }}<template v-if="detail && presence.attempt"> · attempt {{ presence.attempt }}</template><template v-if="detail && presence.at"> · <time :datetime="presence.at">{{ shortTime(presence.at) }}</time></template></span>
+      <span v-if="showState" class="agent-state" :data-tone="presence.label.tone">{{ presence.label.text }}<template v-if="detail && presence.attempt"> · attempt {{ presence.attempt }}</template><template v-if="detail && presence.at"> · <time :datetime="presence.at">{{ shortTime(presence.at) }}</time></template></span>
     </span>
   </span>
 </template>

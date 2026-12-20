@@ -135,7 +135,7 @@ export function jobStatus(job: JobSummary): JobStatus {
             : `Pull request #${job.pullRequest}: its checks did not pass (${job.ci?.verdict}).`,
           {
             kind: "open-pull-request",
-            label: "Open pull request",
+            label: "Open PR",
             number: job.pullRequest as number,
           },
           job.followUp && !job.followUp.stopped
@@ -148,7 +148,7 @@ export function jobStatus(job: JobSummary): JobStatus {
           `Pull request #${job.pullRequest} is open for your review.`,
           {
             kind: "open-pull-request",
-            label: "Open pull request",
+            label: "Open PR",
             number: job.pullRequest as number,
           },
           "Review and merge it on GitHub; nothing here merges.",
@@ -158,15 +158,15 @@ export function jobStatus(job: JobSummary): JobStatus {
     case "blocked":
       return status("stopped", "Stopped before it could continue.", {
         kind: "retry",
-        label: "Retry…",
+        label: "Retry",
       });
     case "failed":
-      return status("stopped", "Failed.", { kind: "retry", label: "Retry…" });
+      return status("stopped", "Failed.", { kind: "retry", label: "Retry" });
     case "uncertain":
       return status(
         "stopped",
         "The outcome of the last step is unknown.",
-        { kind: "reconcile", label: "Reconcile…" },
+        { kind: "reconcile", label: "Reconcile" },
         why?.next ?? "Reconcile the job to read back what actually happened. Nothing is rerun.",
       );
     case "cancelled":

@@ -296,6 +296,48 @@ while the dialog is open is ignored, and Cmd+K decides from the dialog itself); 
 hash verified against its assets) travels in this pull request, so merging it puts 0.1.4 on the
 website and in the feed; 0.1.5 is released by the existing protected automation after the merge.
 
+## Revision (R11–R13): visual first, one action system
+
+After the second delivery (head `afd4c6a3`), the owner asked for fewer visible words on the main
+screens, a visual lifecycle, and one icon-led action system, in the same pull request. Four design
+inputs were pulled and verified.
+
+**Visible words** (`words.ts`: the words of the workspace sheet's visible text, closed disclosures
+not counted; the same synthetic data, 1280×800, light theme; before = `afd4c6a3`):
+
+| Screen | Before | After | Change |
+|---|---|---|---|
+| Overview | 92 | 47 | −49 % |
+| Workflows | 128 | 71 | −45 % |
+| Executions | 86 | 40 | −53 % |
+| A blocked job | 207 | 117 | −43 % |
+| A running job | 118 | 81 | −31 % |
+
+How: a row says the reason only where its status cannot (a stop, a question), and names a runner
+only when recorded; the lane's boxes hold a glyph, a short name and one state; the inspector keeps
+reason, source and time as facts and does not repeat the job card's sentence; a stopped job's card
+leads with the recorded reason, and the specific finding replaces the generic next step; leads
+that restated the heading went. **The exception** is the running job (−31 %): what remains is its
+header, eight short stage labels, a one-line card, the source and two disclosure titles. Nothing
+that is a reason, a warning, an authority or a consequence was removed: the retry line still says
+the system dialog shows where it resumes and whether it uses a launch.
+
+**Workflows and executions** share one `StageLane`: equal boxes, all in one row when they fit
+(1280×800), four per row otherwise (1024×768), one column when narrow; selection a ring, state the
+box's edge and its words. The Workflows inspector shows the stage's executions with their agents
+and the configured facts as a `FactGroup` (agent, allowed, policy, TDD, research, CI and review
+follow-up, who decides), each from the configuration and marked "(default)" where it is not set.
+A runner known only from the configuration has a neutral face and is labelled configured.
+
+**Actions.** Every button carries a glyph from the icon registry and a short verb; 49 labels lost
+a trailing ellipsis (none kept a label-only confirmation: the handlers and their system dialogs are
+unchanged), "Open pull request" is **Open PR**, "New" is **New spec**, GitHub is a quiet labelled
+button, cancel and remove are red with a glyph. The gallery shows the system. An e2e test fails on
+any visible button label that ends in an ellipsis and checks the glyphs of the main actions.
+
+Captures at 1280×800, 1024×768 and 800×600 in both themes, before and after, are attached to the
+pull request (synthetic data). Calls per idle minute and idle redraws are unchanged.
+
 ## Independent review
 
 Two reviewers read the change without this initiative's reasoning: one for UX and accessibility,

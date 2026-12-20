@@ -194,7 +194,8 @@ for (const scheme of ["light", "dark"] as const)
     // The banner says it; the execution's inspector repeats it for the stage it stopped at.
     const banner = page.locator(".banner").first();
     await expect(banner.getByText("A check before launch failed, so no agent was started.")).toBeVisible();
-    await expect(banner.getByText("Fix what the findings below name, then retry.")).toBeVisible();
+    // The specific finding is the next step (the generic one is not repeated beside it).
+    await expect(banner.getByText(/validation-commands: the validation command is not permitted/)).toBeVisible();
     await expect(page.locator(".exec-inspector")).toContainText("preflight-failed");
     await settle(page);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
@@ -348,7 +349,7 @@ test("permissions: eligible development values are selected, imported and saved 
   await page.getByRole("checkbox", { name: "Web search" }).focus();
   await page.keyboard.press("Space");
   await expect(page.getByText("Research: web search allowed")).toBeVisible();
-  await activate(page, page.getByRole("button", { name: "Review and save…" }));
+  await activate(page, page.getByRole("button", { name: "Review and save" }));
   const imports = (await calls(page)).filter((c) => c.name === "envImport").map((c) => c.args);
   expect(imports).toEqual([
     [
@@ -380,7 +381,7 @@ for (const scheme of ["light", "dark"] as const) {
   test(`workspace screens and overlays have no accessibility violation and no CSP refusal: ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     const violations = await open(page, "inbox");
-    await activate(page, page.getByRole("button", { name: "New", exact: true }));
+    await activate(page, page.getByRole("button", { name: "New spec", exact: true }));
     await settle(page);
     await expect(page.locator("h1")).toHaveText("New specification");
     expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
@@ -432,7 +433,7 @@ test("the command palette is keyboard-only navigation: it opens a place and retu
 
 test("a specification is reviewed and published from the keyboard; the publish is one call, after the review", async ({ page }) => {
   await open(page, "inbox");
-  await activate(page, page.getByRole("button", { name: "New", exact: true }));
+  await activate(page, page.getByRole("button", { name: "New spec", exact: true }));
   await settle(page);
   await page.locator("#spec-ticket").fill("WIDGET-57");
   await page.locator("#spec-title").fill("Retry once");
@@ -452,7 +453,7 @@ test("a specification is reviewed and published from the keyboard; the publish i
 test("the smallest window: the editor becomes tabs, nothing scrolls sideways", async ({ page }) => {
   await page.setViewportSize({ width: 760, height: 560 });
   await open(page, "inbox");
-  await activate(page, page.getByRole("button", { name: "New", exact: true }));
+  await activate(page, page.getByRole("button", { name: "New spec", exact: true }));
   await settle(page);
   await expect(page.getByRole("tab", { name: "Preview" })).toBeVisible();
   await expect(page.locator("#spec-preview-pane")).toBeHidden();
@@ -483,7 +484,7 @@ for (const scheme of ["light", "dark"] as const)
 test("follow-up: the owner stops the rounds from the keyboard; a round names the budget it runs under", async ({ page }) => {
   await open(page, "follow-up", "follow-up");
   await expect(page.getByText("1 used · 1 left")).toBeVisible();
-  await activate(page, page.getByRole("button", { name: "Stop follow-up rounds…" }));
+  await activate(page, page.getByRole("button", { name: "Stop follow-up rounds" }));
   const sent = (await calls(page)).filter((c) => c.name === "control:followUp").map((c) => c.args);
   expect(sent).toEqual([[{ jobId: `job-${"1".repeat(32)}`, action: "stop" }]]);
   await open(page, "follow-up", "follow-up-round");
@@ -544,7 +545,7 @@ for (const size of [
 
 test("the execution map: stages are tabs over one inspector; arrows move; reading sends nothing", async ({ page }) => {
   await open(page, "inbox", "blocked");
-  const stages = page.locator(".exec-stages");
+  const stages = page.locator(".exec .lane");
   const selected = stages.getByRole("tab", { selected: true });
   await expect(selected).toBeVisible();
   const before = await selected.textContent();
@@ -581,13 +582,40 @@ for (const scale of [125, 150] as const)
 
 test("agents: a blocked-before-launch job shows no lit agent, a running one a lit one, each named in words", async ({ page }) => {
   await open(page, "inbox", "blocked");
-  const agent = page.locator(".job-agent");
-  await expect(agent).toContainText("Blocked before launch");
+  const agent = page.locator(".job-meta .agent-identity");
+  // Only configured, not recorded: named as configured, a neutral face, nothing lit.
+  await expect(agent).toContainText("(configured)");
+  await expect(agent.locator(".agent-avatar")).toHaveAttribute("data-variant", "none");
   await expect(agent.locator(".agent-avatar")).not.toHaveAttribute("data-active", /.*/);
   // The avatar is decorative: its name is the words beside it.
   await expect(agent.locator("svg")).toHaveAttribute("aria-hidden", "true");
+  // Running, but the record names no agent: still not attributed, still not lit.
   await open(page, "inbox", "running");
-  await expect(page.locator(".job-agent .agent-avatar")).toHaveAttribute("data-active", "true");
+  await expect(page.locator(".job-meta .agent-avatar")).not.toHaveAttribute("data-active", /.*/);
   // Nothing in the window animates forever: no running CSS animation on any avatar.
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.effect && (a as CSSAnimation).animationName).length)).toBe(0);
+});
+
+// #201, R12: one action system. Every visible button names its action without a trailing
+// ellipsis; the window's main actions carry a glyph; confirmation is unchanged (other tests
+// still go through the native dialogs).
+test("actions: no visible button label ends in an ellipsis, and main actions carry a glyph", async ({ page }) => {
+  for (const view of ["", "blocked", "workflows", "notifications", "updates", "repository", "approval"] as const) {
+    await open(page, "inbox", view || undefined);
+    await expect(page.locator("h1")).toBeVisible();
+    for (const b of await page.locator("main button:visible, header button:visible").all()) {
+      const text = ((await b.textContent()) ?? "").trim();
+      expect([view, text.endsWith("…")]).toEqual([view, false]);
+    }
+  }
+  await open(page, "inbox", "blocked");
+  for (const name of ["Retry", "Review permissions", "Cancel job", "on GitHub"])
+    expect([
+      name,
+      await page
+        .getByRole("button", { name: new RegExp(name) })
+        .first()
+        .locator("svg")
+        .count(),
+    ]).not.toEqual([name, 0]);
 });

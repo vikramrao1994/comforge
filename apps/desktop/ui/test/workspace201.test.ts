@@ -125,33 +125,24 @@ describe("workflows and executions", () => {
     store.go({ name: "workflows" });
     await flushPromises();
     expect(wrapper.find("h1").text()).toBe("Workflows");
-    const tabs = wrapper.findAll('.flow-lane [role="tab"]');
-    expect(tabs.map((t) => t.get(".exec-name").text())).toEqual([
-      "Specification",
-      "Owner authorization",
-      "Agent",
-      "Verification",
-      "Delivery",
-      "Pull request checks",
-      "Human review",
-      "Cleanup",
-    ]);
-    // One short label per stage in the lane; the explanation is in the inspector's disclosure.
-    expect(tabs[2]?.get(".exec-state").text()).toBe("Governed checkout");
-    expect(tabs[2]?.text()).toContain("1 here");
-    expect(wrapper.text()).toContain("1 need");
+    const tabs = wrapper.findAll('.lane [role="tab"]');
+    expect(tabs.map((t) => t.get(".lane-name").text())).toEqual(["Spec", "Approval", "Agent", "Validate", "Delivery", "CI checks", "Review", "Cleanup"]);
+    // One glyph, a short name and what is at the stage: no paragraph in a box.
+    expect(tabs[2]?.get(".lane-status").text()).toBe("1 active");
+    expect(tabs[1]?.get(".lane-status").text()).toBe("1 waiting");
+    expect(wrapper.text()).toContain("need");
     // The agent stage is selected first: its execution, with the recorded agent.
     const panel = () => wrapper.get('[role="tabpanel"]');
     expect(panel().text()).toContain("#7 WIDGET-7");
     expect(panel().text()).toContain("Codex");
     expect(panel().text()).toContain("Running");
-    await wrapper.get(".flow-lane").trigger("keydown", { key: "ArrowLeft" });
+    await wrapper.get(".lane").trigger("keydown", { key: "ArrowLeft" });
     await flushPromises();
     expect(panel().text()).toContain("#42 WIDGET-42");
     expect(panel().text()).toContain("you, in a system dialog");
     await panel()
       .findAll("button")
-      .find((b) => b.text() === "Open execution")
+      .find((b) => b.text() === "Open")
       ?.trigger("click");
     await flushPromises();
     expect(wrapper.find("h1").text()).toBe("#42 WIDGET-42");
@@ -171,13 +162,13 @@ describe("workflows and executions", () => {
     store.go({ name: "job", jobId: id });
     await flushPromises();
     const selected = () => wrapper.get('[role="tab"][aria-selected="true"]');
-    expect(selected().text()).toContain("Verification");
+    expect(selected().text()).toContain("Validate");
     expect(selected().text()).toContain("Failed");
     const panel = wrapper.get('[role="tabpanel"]');
     expect(panel.text()).toContain("verification-failed");
     expect(panel.text()).toContain("Recorded event");
-    expect(wrapper.findAll('.exec-stages [role="tab"]').filter((t) => t.attributes("tabindex") === "0")).toHaveLength(1);
-    await wrapper.get(".exec-stages").trigger("keydown", { key: "ArrowLeft" });
+    expect(wrapper.findAll('.lane [role="tab"]').filter((t) => t.attributes("tabindex") === "0")).toHaveLength(1);
+    await wrapper.get(".lane").trigger("keydown", { key: "ArrowLeft" });
     await flushPromises();
     expect(selected().text()).toContain("Agent");
     // Nothing in the map acts: no control is sent by reading it.

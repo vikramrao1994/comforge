@@ -165,7 +165,7 @@ describe("delivery and stopped jobs (smoke 002–004, synthetic)", () => {
     store.go({ name: "job", jobId: spent.jobId });
     await flushPromises();
     expect(wrapper.text()).toContain("3 of 3 launches used · none left");
-    expect(wrapper.text()).toContain("A retry that needs a launch is refused");
+    expect(wrapper.text()).toContain("A retry needing a launch is refused");
     wrapper.unmount();
   });
 

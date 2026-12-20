@@ -129,7 +129,7 @@ const crash = computed(() => store.boot?.lastCrash ?? null);
   <div class="page-head">
     <div>
       <h1 tabindex="-1">Settings</h1>
-      <p class="lead">This computer's preferences for the application. A repository's own settings are under Repositories.</p>
+      <p class="lead">This computer's preferences. A repository's own are under Repositories.</p>
     </div>
   </div>
 
@@ -158,12 +158,12 @@ const crash = computed(() => store.boot?.lastCrash ?? null);
           <StatusTag :label="runtimeLabel(store.runtime)" />
           <UButton v-if="actions.includes('pause')" size="sm" color="neutral" variant="outline" :disabled="store.busy !== null" @click="store.run('pause', () => bridge.runtimePause(true))">Pause</UButton>
           <UButton v-if="actions.includes('resume')" size="sm" color="neutral" variant="outline" :disabled="store.busy !== null" @click="store.run('resume', () => bridge.runtimePause(false))">Resume</UButton>
-          <UButton v-if="actions.includes('start')" size="sm" :disabled="store.busy !== null" @click="store.run('start', () => bridge.runtimeStart())">Start listening…</UButton>
-          <UButton v-if="actions.includes('setup')" size="sm" @click="store.go({ name: 'setup' })">Open setup</UButton>
+          <UButton v-if="actions.includes('start')" size="sm" :disabled="store.busy !== null" @click="store.run('start', () => bridge.runtimeStart())">Start listening</UButton>
+          <UButton v-if="actions.includes('setup')" size="sm" @click="store.go({ name: 'setup' })" icon="i-lucide-wrench">Open setup</UButton>
         </PreferenceRow>
         <PreferenceRow v-if="actions.includes('drain') || actions.includes('cancel')" label="Stop" description="After the active jobs, or now with every running job cancelled.">
           <UButton v-if="actions.includes('drain')" size="sm" color="neutral" variant="outline" :disabled="store.busy !== null" @click="store.run('stop', () => bridge.runtimeStop('drain'))">Stop after active jobs</UButton>
-          <UButton size="sm" color="error" variant="outline" :disabled="store.busy !== null" @click="store.run('stop', () => bridge.runtimeStop('cancel'))">Stop and cancel…</UButton>
+          <UButton size="sm" color="error" variant="outline" :disabled="store.busy !== null" @click="store.run('stop', () => bridge.runtimeStop('cancel'))">Stop and cancel</UButton>
         </PreferenceRow>
         <PreferenceRow v-if="prefs" v-slot="{ labelledby }" label="When the window closes while listening">
           <ChoiceControl :model-value="prefs.closeBehavior" :items="CLOSE" :labelledby="labelledby" @update:model-value="setPref('closeBehavior', $event)" />
@@ -235,7 +235,7 @@ const crash = computed(() => store.boot?.lastCrash ?? null);
             @update:model-value="setPref('notifyWhenFocused', $event)"
           />
           <PreferenceRow label="Test" description="Shows one notification now, as your system allows it.">
-            <UButton size="sm" color="neutral" variant="outline" :disabled="store.busy !== null" @click="testNotification">Send a test notification</UButton>
+            <UButton size="sm" color="neutral" variant="outline" :disabled="store.busy !== null" @click="testNotification" icon="i-lucide-bell-ring">Send a test notification</UButton>
           </PreferenceRow>
         </div>
       </section>
@@ -255,13 +255,13 @@ const crash = computed(() => store.boot?.lastCrash ?? null);
       <h2 id="readiness-heading" class="pref-heading">Readiness and diagnostics</h2>
       <div class="pref-group">
         <PreferenceRow label="Doctor" :description="doctor ? (doctor.ok ? 'Last check: no failed check.' : 'Last check: problems found.') : 'Not checked in this session.'">
-          <UButton size="sm" color="neutral" variant="outline" :disabled="store.busy !== null || !store.configured" @click="runDoctor">Run doctor</UButton>
+          <UButton size="sm" color="neutral" variant="outline" :disabled="store.busy !== null || !store.configured" @click="runDoctor" icon="i-lucide-stethoscope">Run doctor</UButton>
         </PreferenceRow>
         <PreferenceRow label="Diagnostics" description="A redacted file for a bug report: no secret, issue text or agent output.">
-          <UButton size="sm" color="neutral" variant="outline" :disabled="store.busy !== null" @click="exportDiagnostics">Export redacted diagnostics…</UButton>
+          <UButton size="sm" color="neutral" variant="outline" :disabled="store.busy !== null" @click="exportDiagnostics" icon="i-lucide-file-down">Export redacted diagnostics</UButton>
         </PreferenceRow>
         <PreferenceRow label="Guide" description="How the application works, and what each state means.">
-          <UButton size="sm" color="neutral" variant="ghost" @click="bridge.openLink('docs', '', 0)">Open the guide</UButton>
+          <UButton size="sm" color="neutral" variant="ghost" @click="bridge.openLink('docs', '', 0)" icon="i-lucide-life-buoy">Open the guide</UButton>
         </PreferenceRow>
       </div>
       <ul v-if="doctor && !doctor.ok">
@@ -279,7 +279,7 @@ const crash = computed(() => store.boot?.lastCrash ?? null);
           </div>
           <div class="pref-control">
             <UTextarea id="extra-path" v-model="extraPath" class="w-full" :rows="2" spellcheck="false" placeholder="/opt/tools/bin" aria-describedby="extra-path-help" />
-            <UButton size="sm" color="neutral" variant="outline" :disabled="!pathChanged || saving !== null" @click="savePath">Save</UButton>
+            <UButton size="sm" color="neutral" variant="outline" :disabled="!pathChanged || saving !== null" @click="savePath" icon="i-lucide-save">Save</UButton>
           </div>
         </div>
       </div>

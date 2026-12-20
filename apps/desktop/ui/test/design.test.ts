@@ -41,8 +41,10 @@ describe("the window's design", () => {
 
   test("the signal is paired with a heavier weight and a word for the same state", () => {
     const css = text("ui/styles.css");
-    expect(css).toMatch(/\.exec-item\[data-state="current"\] \.exec-node \{ border-left-color: var\(--site-signal\)/);
-    expect(css).toMatch(/\.exec-name \{ font-weight: 600/);
+    expect(css).toMatch(
+      /\.lane-item\[data-state="current"\] \.lane-node, \.lane-item\[data-state="busy"\] \.lane-node \{ border-left-color: var\(--site-signal\)/,
+    );
+    expect(css).toMatch(/\.lane-name \{[^}]*font-weight: 600/);
     expect(text("ui/components/ExecutionMap.vue")).toMatch(/where the job is/);
   });
 

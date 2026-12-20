@@ -119,21 +119,28 @@ const cycle = () => {
       </section>
 
       <section aria-labelledby="g-actions" class="panel">
-        <h2 id="g-actions">Actions: one primary per region</h2>
+        <h2 id="g-actions">Actions: an icon and a verb, one primary per region</h2>
         <div class="bar">
-          <UButton>Primary</UButton>
-          <UButton color="neutral" variant="outline">Secondary</UButton>
-          <UButton color="neutral" variant="ghost">Tertiary</UButton>
-          <UButton color="error" variant="outline">Destructive…</UButton>
-          <UButton disabled>Disabled</UButton>
+          <UButton icon="i-lucide-plus">New spec</UButton>
+          <UButton icon="i-lucide-play">Start listening</UButton>
+          <UButton icon="i-lucide-shield-check">Review approval</UButton>
+          <UButton icon="i-lucide-message-circle-question">Answer</UButton>
+          <UButton icon="i-lucide-triangle-alert">Resolve</UButton>
+          <UButton icon="i-lucide-rotate-ccw">Retry</UButton>
+          <UButton icon="i-lucide-git-pull-request">Open PR</UButton>
+          <UButton icon="i-lucide-download">Download</UButton>
         </div>
         <div class="bar">
-          <UButton size="sm">Primary, small</UButton>
-          <UButton size="sm" color="neutral" variant="outline">Secondary, small</UButton>
-          <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-git-pull-request">With a glyph</UButton>
-          <UButton size="sm" color="neutral" variant="outline" loading>Pending</UButton>
+          <UButton color="neutral" variant="outline" icon="i-lucide-pause">Pause listening</UButton>
+          <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw">Check for updates</UButton>
+          <UButton color="neutral" variant="outline" icon="i-lucide-shield-check">Review permissions</UButton>
+          <UButton color="neutral" variant="ghost" icon="i-lucide-github">GitHub</UButton>
+          <UButton color="error" variant="outline" icon="i-lucide-circle-stop">Cancel job</UButton>
+          <UButton color="error" variant="outline" icon="i-lucide-trash-2">Remove route</UButton>
+          <UButton icon="i-lucide-save" disabled>Save</UButton>
+          <UButton icon="i-lucide-upload" loading>Publish</UButton>
         </div>
-        <small>Every button is the shared chip: a pill that presses; secondary is an ink tint with a hairline. An ellipsis means a system dialog confirms before anything is recorded.</small>
+        <small>Every button is the shared chip with a leading glyph and a short verb; no label ends in an ellipsis. A button that changes something still asks in a system dialog first; the label does not have to say so. Destructive actions are red and name what they end.</small>
       </section>
 
       <section aria-labelledby="g-icons" class="panel">
@@ -163,9 +170,9 @@ const cycle = () => {
       <section aria-labelledby="g-banners">
         <h2 id="g-banners">State banners: what, why, next, one action</h2>
         <div class="grid">
-          <StateBanner tone="warn" headline="Waiting for your approval." next="Review its scope and authorize it, or leave it."><template #actions><UButton>Review approval</UButton></template></StateBanner>
-          <StateBanner tone="error" headline="Stopped before it could continue." why="A check before launch failed, so no agent was started." next="Fix what the findings name, then retry." code="preflight-failed"><template #actions><UButton>Retry…</UButton></template></StateBanner>
-          <StateBanner tone="error" headline="The outcome of the last step is unknown." why="Delivery stopped part-way and its outcome is not known." next="Reconcile the job to read back what actually happened." code="delivery-incomplete"><template #actions><UButton>Reconcile…</UButton></template></StateBanner>
+          <StateBanner tone="warn" headline="Waiting for your approval." next="Review its scope and authorize it, or leave it."><template #actions><UButton icon="i-lucide-shield-check">Review approval</UButton></template></StateBanner>
+          <StateBanner tone="error" headline="Stopped before it could continue." why="A check before launch failed, so no agent was started." next="Fix what the findings name, then retry." code="preflight-failed"><template #actions><UButton icon="i-lucide-rotate-ccw">Retry</UButton></template></StateBanner>
+          <StateBanner tone="error" headline="The outcome of the last step is unknown." why="Delivery stopped part-way and its outcome is not known." next="Reconcile the job to read back what actually happened." code="delivery-incomplete"><template #actions><UButton icon="i-lucide-list-restart">Reconcile</UButton></template></StateBanner>
           <StateBanner tone="info" headline="Answer sent. Waiting for the dispatcher to record it." why="It is not sent again." />
           <StateBanner tone="ok" headline="Completed and cleaned up." />
           <StateBanner tone="neutral" headline="This job cannot be authorized now." why="It is no longer waiting for an approval." />
@@ -178,7 +185,7 @@ const cycle = () => {
           <div class="job-row">
             <div class="who"><span class="ref">#42 WIDGET-42</span><small>example/widgets</small></div>
             <div class="what">Waiting for your approval.</div>
-            <div class="end"><StatusTag :label="{ text: 'Approval required', tone: 'warn' }" /><UButton>Review approval</UButton></div>
+            <div class="end"><StatusTag :label="{ text: 'Approval required', tone: 'warn' }" /><UButton icon="i-lucide-shield-check">Review approval</UButton></div>
           </div>
           <div class="job-row" data-selected>
             <div class="who"><span class="ref">#41 WIDGET-41</span><small>example/widgets</small></div>

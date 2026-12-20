@@ -1,23 +1,24 @@
 <script setup lang="ts">
 /**
- * One execution as stages beside an inspector (issue #201). The stages are one ordered list, so
- * the map is its own linear fallback: assistive technology reads it in order, and a narrow window
- * stacks it. The stages are tabs (one tab stop; arrows, Home and End) and the inspector is their
- * panel: selecting a stage only shows what the record says about it. Nothing here acts: the job's
- * one primary action stays on its banner, and an authority change still goes through the native
- * confirmation. A stage's colour always comes with its words.
+ * One execution as a lane of stages over an inspector (issue #201, R6, R11). `StageLane` draws
+ * the stages as equal boxes (glyph or the recorded agent's face, short name, state in words);
+ * the inspector shows the selected stage as a few facts (reason, next step, source, time) and,
+ * for the agent, its recorded attempts. Selecting reads only: the job's one action stays on its
+ * card, and an authority change still goes through the native confirmation.
  */
-import { computed, nextTick, ref, useId, watch } from "vue";
-import type { Execution, ExecutionStage, StageId } from "../execution.ts";
-import { shortTime } from "../model.ts";
+import { computed, ref, useId, watch } from "vue";
 import { identity } from "../agents.ts";
+import { type Execution, type ExecutionStage, type Fact, type StageId, WORKFLOW } from "../execution.ts";
+import { shortTime } from "../model.ts";
 import AgentAvatar from "./AgentAvatar.vue";
+import FactGroup from "./FactGroup.vue";
+import StageLane, { type LaneItem } from "./StageLane.vue";
 import StatusTag from "./StatusTag.vue";
 
 const props = defineProps<{ execution: Execution; pullRequest?: number | null }>();
+const emit = defineEmits<{ openPullRequest: [] }>();
 // Ids of this map's own: a page may show more than one (the gallery).
 const uid = useId();
-const emit = defineEmits<{ openPullRequest: [] }>();
 
 const initial = (): StageId => props.execution.at ?? [...props.execution.stages].reverse().find((s) => s.state === "done")?.id ?? "specification";
 const selected = ref<StageId>(initial());
@@ -31,75 +32,52 @@ watch(
 );
 const stage = computed<ExecutionStage>(() => props.execution.stages.find((s) => s.id === selected.value) ?? (props.execution.stages[0] as ExecutionStage));
 const branches = computed(() => props.execution.stages.find((s) => s.id === "agent")?.branches ?? []);
+// The agent box shows the face of the latest recorded attempt's runner; none recorded, the glyph.
+const lastRunner = computed(() => [...branches.value].reverse().find((b) => b.runner)?.runner ?? null);
 
-function select(id: StageId) {
+const items = computed<LaneItem[]>(() =>
+  props.execution.stages.map((s) => {
+    const w = WORKFLOW.find((x) => x.id === s.id);
+    return {
+      id: s.id,
+      short: w?.short ?? s.name,
+      icon: w?.icon ?? "i-lucide-circle",
+      state: s.state,
+      status: s.label.text,
+      agent: s.id === "agent" && lastRunner.value ? identity(lastRunner.value) : null,
+      agentActive: s.id === "agent" && s.state === "current",
+      hint: s.id === props.execution.at ? "where the job is" : undefined,
+    };
+  }),
+);
+function select(id: string) {
   chosen = true;
-  selected.value = id;
+  selected.value = id as StageId;
 }
-async function onKey(event: KeyboardEvent) {
-  const ids = props.execution.stages.map((s) => s.id);
-  const at = ids.indexOf(selected.value);
-  const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: ids.length - 1 }[event.key];
-  if (to === undefined) return;
-  event.preventDefault();
-  select(ids[(to + ids.length) % ids.length] as StageId);
-  await nextTick();
-  document.getElementById(`${uid}-stage-${selected.value}`)?.focus();
-}
-const SOURCE = { event: "Recorded event", queue: "The queue's summary", record: "The job record", none: "Nothing recorded" } as const;
+const SOURCE = { event: "Recorded event", queue: "Queue summary", record: "Job record", none: "Nothing recorded" } as const;
+const facts = computed<Fact[]>(() => [
+  ...(stage.value.code ? [{ icon: "i-lucide-hash", label: "Reason", value: stage.value.code }] : []),
+  { icon: "i-lucide-file-text", label: "Source", value: stage.value.source.kind === "none" && stage.value.source.text.startsWith("inferred") ? stage.value.source.text : `${SOURCE[stage.value.source.kind]}${stage.value.source.kind === "none" ? "" : ` · ${stage.value.source.text}`}` },
+  ...(stage.value.source.at ? [{ icon: "i-lucide-clock", label: "Recorded", value: shortTime(stage.value.source.at) }] : []),
+]);
 const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delivery", "checks", "review"].includes(stage.value.id));
 </script>
 
 <template>
   <div class="exec" :data-layout="execution.layout">
-    <ol class="exec-stages" role="tablist" aria-label="Stages of this execution" aria-orientation="horizontal" @keydown="onKey">
-      <li v-for="(s, i) in execution.stages" :key="s.id" role="presentation" class="exec-item" :data-state="s.state" :data-at="s.id === execution.at || undefined">
-        <button
-          :id="`${uid}-stage-${s.id}`"
-          type="button"
-          role="tab"
-          class="exec-node"
-          :aria-selected="selected === s.id"
-          :aria-controls="`${uid}-inspector`"
-          :tabindex="selected === s.id ? 0 : -1"
-          @click="select(s.id)"
-        >
-          <span class="exec-step" aria-hidden="true">{{ i + 1 }}</span>
-          <span class="exec-name">{{ s.name }}</span>
-          <span class="exec-state">{{ s.label.text }}<span v-if="s.id === execution.at" class="sr-only">, where the job is</span></span>
-        </button>
-      </li>
-    </ol>
-    <!-- Drawn for the eye; assistive technology reads the attempts once, in the Agent stage's inspector. -->
-    <ul v-if="execution.layout === 'map' && branches.length" class="exec-branches" aria-hidden="true">
-      <li v-for="b in branches" :key="b.id" :data-state="b.state">
-        <span class="exec-name">{{ b.name }}</span>
-        <span class="exec-state">{{ b.label.text }}<template v-if="b.agent"> · {{ b.agent }}</template></span>
-      </li>
-    </ul>
+    <StageLane :items="items" :selected="selected" label="Stages of this execution" :id-prefix="`${uid}-stage`" :panel-id="`${uid}-inspector`" @select="select" />
 
     <section :id="`${uid}-inspector`" class="exec-inspector" role="tabpanel" :aria-labelledby="`${uid}-stage-${stage.id}`">
       <div class="row">
         <h3>{{ stage.name }}</h3>
         <StatusTag :label="stage.label" />
       </div>
-      <p>{{ stage.summary }}</p>
-      <dl class="facts">
-        <template v-if="stage.code">
-          <dt>Reason</dt>
-          <dd><code>{{ stage.code }}</code></dd>
-        </template>
-        <template v-if="stage.next">
-          <dt>Next</dt>
-          <dd>{{ stage.next }}</dd>
-        </template>
-        <dt>Source</dt>
-        <dd>{{ SOURCE[stage.source.kind] }} · {{ stage.source.text }}<template v-if="stage.source.at"> · <time :datetime="stage.source.at">{{ shortTime(stage.source.at) }}</time></template></dd>
-      </dl>
+      <!-- Where the job is, the job's card above already says it: no second sentence here. -->
+      <p v-if="stage.id !== execution.at" class="exec-summary">{{ stage.summary }}</p>
+      <FactGroup :facts="facts" />
       <template v-if="stage.id === 'agent'">
-        <h4 class="label">Attempt history</h4>
         <p v-if="!stage.branches.length" class="muted">{{ stage.historyNote }}</p>
-        <ol v-else class="exec-attempts">
+        <ol v-else class="exec-attempts" aria-label="Attempts">
           <li v-for="(b, i) in stage.branches" :key="b.id">
             <p v-if="i > 0 && b.runner && stage.branches[i - 1]?.runner && b.runner !== stage.branches[i - 1]?.runner" class="exec-handoff">
               Handed over from {{ identity(stage.branches[i - 1]?.runner).name }} to {{ identity(b.runner).name }} (recorded)
@@ -107,15 +85,15 @@ const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delive
             <div class="exec-attempt">
               <AgentAvatar :identity="identity(b.runner)" :size="24" :tone="b.label.tone" :active="b.state === 'current'" />
               <span>
-                <strong>{{ b.name }}</strong> · {{ identity(b.runner).name }}<template v-if="b.agent && b.agent !== b.runner"> ({{ b.agent.slice((b.runner ?? '').length).trim() }})</template> · {{ b.label.text }}
-                <br /><small>{{ b.detail }}<template v-if="b.at"> · <time :datetime="b.at">{{ shortTime(b.at) }}</time></template></small>
+                <strong>{{ b.name }}</strong> · {{ identity(b.runner).name }} · {{ b.label.text }}<template v-if="b.at"> · <time :datetime="b.at">{{ shortTime(b.at) }}</time></template>
+                <br /><small>{{ b.detail }}</small>
               </span>
             </div>
           </li>
         </ol>
       </template>
       <div v-if="canOpenPullRequest" class="bar">
-        <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-git-pull-request" @click="emit('openPullRequest')">Open pull request #{{ pullRequest }}</UButton>
+        <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-git-pull-request" @click="emit('openPullRequest')">Open PR #{{ pullRequest }}</UButton>
       </div>
     </section>
   </div>
