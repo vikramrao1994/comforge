@@ -99,7 +99,7 @@ export const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.21.2";
+export const SERVER_VERSION = "0.22.0";
 
 export interface CallContext {
   principal: Principal;
