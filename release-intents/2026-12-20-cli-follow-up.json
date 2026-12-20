@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "Issue #198: dispatch authorize --follow-up ci|reviews with --follow-up-rounds, -launches, -hours and -reviewers; dispatch follow-up JOB --stop|--resume; the dispatcher reads check runs with ids and commit statuses, and a trusted review's author.",
+  "breaking": null,
+  "covers": [
+    "a62ab318ec71f158fcf1fd927738e08687c1c5bd"
+  ]
+}

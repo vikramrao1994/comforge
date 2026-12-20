@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Issue #198: a grant without a policy launches nothing (policy-unbound). Delivered heads' checks are classified; an owner-signed follow-up budget lets CI corrections and trusted review rounds run, one per head, each with a derived grant; follow-up stops or resumes it.",
+  "breaking": null,
+  "covers": [
+    "902e95332703dd69245f650d86a3c957fcd09aab",
+    "a62ab318ec71f158fcf1fd927738e08687c1c5bd"
+  ]
+}
