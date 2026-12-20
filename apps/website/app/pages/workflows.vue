@@ -15,6 +15,12 @@ const { repository, commit } = useSite();
 const href = (s: string) => (s.startsWith("https://") ? s : `${repository}/blob/${commit}/${s}`);
 const link = "font-medium text-highlighted underline underline-offset-4";
 const more = "inline-flex min-h-11 items-center gap-1 font-semibold text-highlighted underline-offset-4 hover:underline";
+// The two explorers run in the browser: each is rendered when its disclosure is first opened, so
+// the page's document carries neither until a reader asks (#203).
+const opened = reactive({ policy: false, artifacts: false });
+const onToggle = (key: "policy" | "artifacts", e: Event) => {
+  if ((e.target as HTMLDetailsElement).open) opened[key] = true;
+};
 const summary = "flex min-h-11 cursor-pointer items-center gap-2 py-2 text-sm font-semibold text-highlighted";
 
 const authorizes = [
@@ -219,14 +225,16 @@ const yours = [
       <section class="mt-16 pb-16" aria-labelledby="deeper-title">
         <h2 id="deeper-title" class="text-2xl font-bold text-highlighted">Go deeper</h2>
         <div class="mt-4 border-t border-default">
-          <details id="policy" class="deep scroll-mt-20">
+          <details id="policy" class="deep scroll-mt-20" @toggle="onToggle('policy', $event)">
             <summary :class="summary" class="text-base"><UIcon :name="CAPABILITY_ICONS.security" class="size-5" aria-hidden="true" />Security explorer: what the real policy decides</summary>
             <p class="mb-4 max-w-3xl text-sm text-muted">Three outcomes: allow, deny, and insufficient evidence, which is never treated as an allow. Pick a situation.</p>
-            <LazyPolicyExplorer hydrate-on-idle class="pb-6" />
+            <LazyPolicyExplorer v-if="opened.policy" class="pb-6" />
+            <p v-else class="pb-6 text-sm text-muted">The explorer runs in your browser and needs JavaScript.</p>
           </details>
-          <details id="artifacts" class="deep scroll-mt-20">
+          <details id="artifacts" class="deep scroll-mt-20" @toggle="onToggle('artifacts', $event)">
             <summary :class="summary" class="text-base"><UIcon :name="CAPABILITY_ICONS.evidence" class="size-5" aria-hidden="true" />Artifact lifecycle: verify a file in your browser</summary>
-            <LazyArtifactLifecycle hydrate-on-idle class="pb-6" />
+            <LazyArtifactLifecycle v-if="opened.artifacts" class="pb-6" />
+            <p v-else class="pb-6 text-sm text-muted">The verification runs in your browser and needs JavaScript.</p>
           </details>
           <details id="case-study" class="deep scroll-mt-20">
             <summary :class="summary" class="text-base"><UIcon name="i-lucide-book-marked" class="size-5" aria-hidden="true" />Case study: {{ cs.title }}</summary>

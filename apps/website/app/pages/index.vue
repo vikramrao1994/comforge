@@ -55,6 +55,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
           <div class="min-w-0 max-w-[52ch]">
             <!-- The positioning, directly under the headline (#165, revision 2). -->
             <p class="text-xl font-semibold tracking-tight text-highlighted sm:text-3xl" data-testid="hero-promise">{{ HERO.promise }}</p>
+            <p class="mt-3 text-lg text-toned sm:text-xl">{{ HERO.summary }}</p>
             <div class="mt-8 flex flex-wrap gap-3">
               <UButton to="/start" size="xl" class="min-h-11" icon="i-lucide-terminal">Get started</UButton>
               <UButton to="#session" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play">Watch it work</UButton>
