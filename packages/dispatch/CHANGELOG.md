@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- Issue #198: agentPolicy.research (web search, URL fetch) for clients that enforce it; repositories.<key>.tdd for new initiatives; an authorization binds each agent's policy digest, and a job whose policy changed is held (policy-changed).
+- Pins @comforge/core 0.6.0.
+
 ## 0.6.0
 
 - Issue #181: request details signed with a dispatcher Ed25519 key that openInterventionDetail checks against pinned keys; JobSummary.intervention.head; exact and space-wildcard policy rules, doctor warns on `:*` rules; benign model and telemetry env keys allowed.
