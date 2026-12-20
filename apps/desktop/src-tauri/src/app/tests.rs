@@ -788,7 +788,7 @@ fn files_are_picked_natively_and_a_plan_names_handles_never_paths() {
         let e = r.app.repository_preview(&handle, "artifacts", json!({ "issue": 7, "purpose": "input", "files": files })).unwrap_err();
         assert!(["file-unknown", "params-invalid"].contains(&e.code.as_str()), "{}", e.code);
     }
-    // A grant is given when publishing, and only for a specification.
+    // A grant is given when publishing (a specification or an attachment), never with a preview.
     let e =
         r.app.repository_preview(&handle, "spec", json!({ "ticket": "DEMO-1", "title": "T", "body": "B", "envelope": {} })).unwrap_err();
     assert_eq!(e.code, "params-invalid");

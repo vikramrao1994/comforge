@@ -230,7 +230,11 @@ impl App {
                     choices["issue"],
                     choices["purpose"].as_str().unwrap_or("evidence"),
                     if files.is_empty() { "(the engine reports no file)".to_owned() } else { files.join("\n") },
-                ),
+                ) + if envelope.is_some() {
+                    "\n\nAuthorized by the owner's signed grant for exactly these files on this issue, once. It is not a repository setting and authorizes nothing else."
+                } else {
+                    ""
+                },
                 "Attach",
             )
         };
@@ -252,8 +256,8 @@ impl App {
         }
         self.ready()?;
         let plan = self.workspace.take(plan_id, digest)?;
-        if envelope.is_some() && plan.method != "specPublish" {
-            return Err(AppError::new("params-invalid", "only a specification's publication takes an owner's grant here"));
+        if envelope.is_some() && plan.method != "specPublish" && plan.method != "artifactsAttach" {
+            return Err(AppError::new("params-invalid", "only a specification's publication or an attachment takes an owner's grant here"));
         }
         let checkout = self.workspace.resolve(&plan.handle)?;
         let described = self.describe(&plan.handle, &checkout);

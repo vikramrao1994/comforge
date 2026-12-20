@@ -184,6 +184,15 @@ describe("specifications, artifacts, knowledge and reviews", () => {
     expect(ROUTES.artifactsList.argv({ checkout: "/r", issue: 7 } as never).args).toEqual(["artifacts", "list", "--issue", "7"]);
   });
 
+  test("an owner's grant for one attachment batch is passed as a file, only to the write", () => {
+    const p = { checkout: "/r", issue: 7, files: ["/picked/a.png"], purpose: "input" };
+    const envelope = { grant: { scope: "x" }, keyId: "0123456789abcdef", signature: "s" };
+    const write = ROUTES.artifactsAttach.argv(ROUTES.artifactsAttach.params.parse({ ...p, envelope }) as never);
+    expect(write.grant).toEqual(envelope);
+    expect(write.args).not.toContain("--grant");
+    expect(ROUTES.artifactsPlan.params.safeParse({ ...p, envelope }).success).toBe(false);
+  });
+
   test("knowledge reads are bounded and read-only: an outline, or one named section", () => {
     expect(ROUTES.knowledgeGet.argv({ checkout: "/r", path: "docs/a.md" } as never).args).toEqual(["knowledge", "get", "--path", "docs/a.md", "--outline"]);
     expect(ROUTES.knowledgeGet.argv({ checkout: "/r", path: "docs/a.md", section: "Decision" } as never).args).toEqual([

@@ -420,8 +420,16 @@ export const ROUTES = {
   ),
   /** Where each picked file would go, its SHA-256 and the operation id; nothing is stored. */
   artifactsPlan: repositoryRoute("read", attachParams, (p) => ({ args: attachArgs(p, false) })),
-  /** Stores the files and posts the manifest; a rerun replays or reconciles, never duplicates. */
-  artifactsAttach: repositoryRoute("control", attachParams, (p) => ({ args: attachArgs(p, true) })),
+  /**
+   * Stores the files and posts the manifest; a rerun replays or reconciles, never duplicates. In
+   * an owner-grant repository (cli 0.27.0+) the owner's signed publish-artifacts grant for exactly
+   * this batch is passed as a file; the engine verifies it.
+   */
+  artifactsAttach: repositoryRoute(
+    "control",
+    attachParams.extend({ envelope: envelope.optional() }),
+    (p) => ({ args: attachArgs(p, true), ...(p.envelope ? { grant: p.envelope } : {}) }),
+  ),
   /** An issue's artifact manifests (trusted, superseded, expired, revoked); nothing is downloaded. */
   artifactsList: repositoryRoute("read", z.strictObject({ checkout, issue: issueNumber }), (p) => ({
     args: ["artifacts", "list", "--issue", String(p.issue)],

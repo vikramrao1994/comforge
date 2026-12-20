@@ -387,6 +387,15 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
                     sha256: "9b2f6c1e0d4a8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d",
                     provider: "github-issue-artifact",
                   })),
+                  ...(state.ownerGrants && (state.engine?.cli ?? "0.26.0") >= "0.27.0"
+                    ? {
+                        batch: "b".repeat(64),
+                        grantTemplate: {
+                          schema: "comforge-command-grant/v1",
+                          scope: { version: 1, commands: [{ command: "publish-artifacts", batch: "b".repeat(64) }] },
+                        },
+                      }
+                    : {}),
                 },
                 plan: { planId: "plan-art", digest: "pa1" },
                 files: [],
