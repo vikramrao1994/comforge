@@ -310,6 +310,11 @@ export async function authorizeGovernanceWrite(
   trusted: ComforgeConfig,
   options: {
     grantFile?: string;
+    /**
+     * The operation this use is for. A second use of the same grant for the same operation is a
+     * reconciliation of that operation (its write is idempotent), not a new attempt.
+     */
+    reuse?: string;
     context: Omit<CoreCommandContext, "revoked" | "attemptsUsed">;
   },
 ): Promise<Authorized> {
@@ -358,6 +363,7 @@ export async function authorizeGovernanceWrite(
     command: options.context.command,
     envelopeDigest: digest,
     at: nowIso(ctx.rt.now()),
+    ...(options.reuse ? { operation: options.reuse } : {}),
   });
   return {
     mode: "owner-grant",
@@ -372,7 +378,7 @@ export async function authorizeGovernanceWrite(
 interface CommandGrantUses {
   operationId: string;
   version: number;
-  uses: { command: string; envelopeDigest: string; at: string }[];
+  uses: { command: string; envelopeDigest: string; at: string; operation?: string }[];
 }
 
 async function spendCommandGrant(
@@ -391,6 +397,16 @@ async function spendCommandGrant(
   for (let n = 0; n < 16; n++) {
     const current = await ledger.get(grant.grantId);
     const uses = current?.uses ?? [];
+    if (
+      use.operation !== undefined &&
+      uses.some(
+        (u) =>
+          u.operation === use.operation &&
+          u.command === use.command &&
+          u.envelopeDigest === use.envelopeDigest,
+      )
+    )
+      return;
     if (uses.length >= grant.maxAttempts)
       fail("unauthorized", "grant refused: its attempts are exhausted (replay refused)", {
         grantId: grant.grantId,

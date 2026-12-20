@@ -26,8 +26,10 @@ npx comforge artifacts pull --issue 42 --dir .inputs    # every current file, ve
 - **Reading** needs read access to the repository, with the credential the configuration names
   (`security.credentials`: an environment variable or `gh auth token`).
 - **Writing** needs two owner decisions in the committed configuration (step 1): the
-  `artifacts:write` capability, which is never a default, and operator authorization. An
-  owner-grant repository refuses artifact writes until a grant scope for them exists.
+  `artifacts:write` capability, which is never a default, and an authorization mode. In operator
+  mode the configured credential decides. In owner-grant mode (cli 0.27.0+, core 0.6.0+) each
+  attachment needs an owner-signed `publish-artifacts` grant for its exact batch: see
+  [owner-grant attachments](#owner-grant-attachments). Revoking and pruning stay operator-only.
 - **Images and videos** are posted as native comment attachments through the GitHub CLI (`gh`
   2.99.0 or later); `--no-native` stores them as release assets instead.
 - **Network and writes:** api.github.com and GitHub's download hosts only. `attach --execute`
@@ -250,8 +252,37 @@ as a design tool's own plugin, are possible recipes, not tested ones.
   approving, not merging. File contents, names and metadata are untrusted data for the agent
   that reads them.
 - **Remote writes go through the host.** Over remote MCP the host's `publish-artifacts`
-  authorization decides each attach, and an owner-grant repository refuses artifact writes until
-  a grant scope for them exists.
+  authorization decides each attach. An owner-grant repository's grant is verified and spent
+  against the repository's own state, so remote MCP refuses it; use the CLI or a checkout-backed
+  MCP server.
+
+## Owner-grant attachments
+
+In a repository whose `security.authorization.mode` is `owner-grant`, an attachment is authorized
+by a `command` grant that scopes `publish-artifacts` to one destination and one exact batch.
+
+1. Plan the attachment. The dry run prints the batch digest and an unsigned `grantTemplate`:
+
+   ```sh
+   npx comforge artifacts attach --issue 12 evidence.md --purpose evidence --json
+   ```
+
+2. The owner reviews the files and signs the template (`comforge grant sign`), on their own
+   machine.
+3. Run the same command with `--grant FILE --execute`.
+
+The grant binds the published specification (ticket, issue and digest) and the batch: every
+file's name, type, size, SHA-256, storage and visibility, with the purpose, commit, note,
+retention, audience and the attachment's operation id. A changed byte, an added file, another
+storage or another destination is another batch, and the grant refuses it. A grant for an issue
+names the specification issue itself; a grant for a pull request needs it open and on the
+ticket's branch, and the dry run finds its specification from the `Specification: #N` line that
+`deliver` writes.
+
+One grant is one attempt. Running the same batch again after an uncertain result reuses that
+attempt: the attachment's operation id makes the retry a reconciliation (the published comment is
+found and replayed), never a second upload. Revoking and pruning have no grant scope and stay
+operator-only. No repository default or desktop setting mints a grant.
 
 `comforge artifacts inspect` reads an archive's metadata without extracting it; it is a
 preliminary check, not a guarantee that extraction is safe. Limitations:

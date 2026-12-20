@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "Issue #198: artifacts attach in owner-grant mode. The dry run prints the batch digest and a publish-artifacts grant template; --grant FILE --execute verifies it and spends one attempt, reused by a retry of the same batch. Revoke and prune stay operator-only.",
+  "breaking": null,
+  "covers": []
+}

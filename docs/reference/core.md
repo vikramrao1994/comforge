@@ -170,8 +170,9 @@ const refused = refusal(() =>
 | `publish-specification` | a `command` grant scoping `{ command: "publish-specification", target: { kind: "new" } \| { kind: "issue", number } }` | the ticket and digest of the specification being published, and its destination (a new issue has no `issue` field) |
 | `publish-review` | a `command` grant scoping `{ command: "publish-review", pullRequest, reviewedHead, reviewDigest? }` | the reviewed ticket's specification, the open PR, its exact current head, the review's digest when named |
 | `tdd-exception` | a `command` grant scoping `{ command: "tdd-exception", action, request }` (core 0.4.0+) | the ticket's specification and base, the action (`reset`, `exception`, `accept-dirty`) and the digest of the exact TDD request |
+| `publish-artifacts` | a `command` grant scoping `{ command: "publish-artifacts", target: { kind, number }, batch }` (core 0.6.0+) | the ticket's specification, the destination (`issue`: the specification issue itself; `pull-request`: open, on the ticket's branch) and the digest of the exact batch (`context.artifacts`) |
 
-- **Never by omission.** A grant without a scope never authorizes `cleanup`, `publish-specification`, `publish-review` or `tdd-exception` (`SCOPED_ONLY_COMMANDS`). A `command` grant scopes exactly one of them, so a destructive grant is never shared with another command (`DESTRUCTIVE_COMMANDS`).
+- **Never by omission.** A grant without a scope never authorizes `cleanup`, `publish-specification`, `publish-review`, `tdd-exception` or `publish-artifacts` (`SCOPED_ONLY_COMMANDS`). A `command` grant scopes exactly one of them, so a destructive grant is never shared with another command (`DESTRUCTIVE_COMMANDS`).
 - **No widening.** `authorizeAction` refuses a grant that carries a scope; only `authorizeCommand` reads it. A 0.1 verifier refuses a scoped grant at its schema (it cannot enforce the narrowing), and a scope-less 0.1 grant verifies unchanged: its signing bytes are the same.
 - **The caller still owns state.** Revocation (`revoked`) and the attempts already spent (`attemptsUsed`) come from your ledger; spend an attempt atomically after an `allow`.
 

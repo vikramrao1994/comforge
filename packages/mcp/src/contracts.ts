@@ -415,6 +415,9 @@ export const INPUTS = {
         .enum(["writers", "readers"])
         .optional()
         .describe("Binaries: writers = push access (default), readers = repository read access"),
+      grant: GrantEnvelope.optional().describe(
+        "owner-grant mode: the owner-signed publish-artifacts grant for this exact batch (the dry run returns its template)",
+      ),
       execute: z.boolean().describe("false plans without any write"),
     })
     .strict(),

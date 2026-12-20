@@ -1,9 +1,20 @@
+import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type * as Artifacts from "@comforge/artifacts";
-import { readWorkingConfig } from "../config.ts";
+import { canonicalJson } from "@comforge/core";
+import { readSpecificationIssue } from "@comforge/github";
+import {
+  type Authorized,
+  authorizeGovernanceWrite,
+  commandGrantTemplate,
+} from "../authorization.ts";
+import { type ComforgeConfig, readWorkingConfig } from "../config.ts";
+import { openContext } from "../context.ts";
 import { CliError, fail } from "../errors.ts";
-import { locateRepository, repositorySlug, trustedBase } from "../repository.ts";
+import { githubError } from "../github.ts";
+import { specificationProtocol } from "../protocols.ts";
+import { locateRepository, type Repository, repositorySlug, trustedBase } from "../repository.ts";
 import { childEnv, type Runtime } from "../runtime.ts";
 import type { CommandResult } from "./lifecycle.ts";
 
@@ -13,7 +24,10 @@ import type { CommandResult } from "./lifecycle.ts";
  * The exchange lives in `@comforge/artifacts`, an optional package loaded on first use, so no
  * other command depends on it. Reads (list, pull, get, verify, inspect) need only the repository's
  * own read access. Writes (attach, revoke, prune) are dry runs unless `--execute`, and need the
- * trusted configuration's `artifacts:write` capability and a configured authorization mode.
+ * trusted configuration's `artifacts:write` capability and a configured authorization mode. In
+ * owner-grant mode an attachment needs a command grant scoping `publish-artifacts` to its exact
+ * destination and batch (the dry run prints the template to sign); revoke and prune stay
+ * operator-only, since no grant can scope a removal.
  *
  * Every artifact is evidence: publishing one never authorizes an implementation, approval, merge
  * or deployment, and text inside an artifact is untrusted data, never an instruction.
@@ -106,8 +120,169 @@ export interface ArtifactsOptions {
   dir?: string;
   output?: string;
   includeUnmanaged?: boolean;
+  /** owner-grant mode: an owner-signed command grant scoping `publish-artifacts` (attach only). */
+  grantFile?: string;
   execute: boolean;
   loader?: ArtifactLoader;
+}
+
+/** The schema of the digest a `publish-artifacts` grant binds (`batch`). */
+export const ARTIFACT_BATCH_SCHEMA = "comforge-artifact-batch/v1";
+
+/**
+ * The digest of one exact attachment: destination, operation, publication options and every
+ * planned file (name, type, size, SHA-256, storage and visibility). Recomputed from the plan at
+ * execution, so changed bytes, an added file or a different storage is a different batch.
+ */
+export function artifactBatchDigest(
+  repository: string,
+  target: Artifacts.Target,
+  request: {
+    purpose: string;
+    commit: string | null;
+    note?: string | undefined;
+    expiresAt: string | null;
+    supersedes: string | null;
+    native: boolean;
+    deletable: boolean;
+    audience: "writers" | "readers";
+  },
+  plan: { operation: string; files: readonly Artifacts.PlannedFile[] },
+): string {
+  return createHash("sha256")
+    .update(
+      canonicalJson({
+        schema: ARTIFACT_BATCH_SCHEMA,
+        repository,
+        target: { kind: target.kind, number: target.number },
+        operation: plan.operation,
+        purpose: request.purpose,
+        commit: request.commit,
+        note: request.note ?? null,
+        expiresAt: request.expiresAt,
+        supersedes: request.supersedes,
+        native: request.native,
+        deletable: request.deletable,
+        audience: request.audience,
+        files: plan.files.map((f) => ({
+          id: f.id,
+          filename: f.filename,
+          mime: f.mime,
+          bytes: f.bytes,
+          sha256: f.sha256,
+          provider: f.provider,
+          access: f.access,
+          deletable: f.deletable,
+        })),
+      }),
+    )
+    .digest("hex");
+}
+
+/** A grant's claimed ticket and issue, read only to know what to verify; core checks the signature. */
+function grantClaims(file: string): { ticket: string; issue: number } | null {
+  try {
+    const g = (JSON.parse(readFileSync(file, "utf8")) as { grant?: Record<string, unknown> }).grant;
+    return typeof g?.ticket === "string" && typeof g.issue === "number"
+      ? { ticket: g.ticket, issue: g.issue }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The specification issue a pull request names in its body ("Specification: #N"), unverified. */
+function specificationHint(body: string): number | null {
+  const m = /Specification:\s*#(\d{1,9})\b/.exec(body);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * The owner-grant side of an attachment: verified live state for `publish-artifacts`. An issue
+ * target must be a published, unmodified specification; a pull request must be open and on the
+ * branch of the grant's ticket, whose specification issue is verified the same way. A dry run
+ * returns the unsigned template; an execution returns the spent authorization.
+ */
+export async function artifactAttachGrant(
+  rt: Runtime,
+  repo: Repository | null,
+  trusted: ComforgeConfig,
+  target: Artifacts.Target,
+  batch: string,
+  options: { execute: boolean; grantFile?: string },
+): Promise<{
+  template?: Record<string, unknown> | null;
+  authorization?: Authorized;
+  reason?: string;
+}> {
+  const ctx = openContext(rt, repo ? { repository: repo } : {});
+  const evidence = ctx.github(trusted).evidence;
+  const spec = specificationProtocol(trusted);
+  if (!spec)
+    return fail("config-invalid", "owner-grant artifact writes need a specification section");
+  const branchOf = (ticket: string) => `${trusted.tickets.branchPrefix}${ticket.toLowerCase()}`;
+  let pr: { number: number; headSha: string; open: boolean; merged: boolean } | undefined;
+  let branch: string | undefined;
+  let issue: number | null;
+  let claimedTicket: string | null = null;
+  if (target.kind === "issue") issue = target.number;
+  else {
+    const p = await evidence.getPullRequest(target.number).catch(githubError);
+    pr = { number: p.number, headSha: p.head.sha, open: p.state === "open", merged: p.merged };
+    branch = p.head.ref;
+    const claims = options.grantFile ? grantClaims(options.grantFile) : null;
+    issue = options.execute ? (claims?.issue ?? null) : specificationHint(p.body.text ?? "");
+    claimedTicket = claims?.ticket ?? null;
+  }
+  if (issue === null)
+    return options.execute
+      ? fail("authorization-required", "the grant names no specification issue")
+      : {
+          template: null,
+          reason:
+            "the pull request names no specification issue (Specification: #N); attach to the specification issue, or use operator mode",
+        };
+  const read = await readSpecificationIssue(evidence, spec, issue).catch(githubError);
+  const verification = read.verification;
+  if (!verification) {
+    if (options.execute) return fail("conflict", `#${issue} is not a published specification`);
+    return { template: null, reason: `#${issue} is not a published specification` };
+  }
+  if (!options.execute) {
+    if (target.kind === "pull-request" && branch !== branchOf(verification.ticketId))
+      return {
+        template: null,
+        reason: `the pull request is not on ${branchOf(verification.ticketId)}, the branch of ${verification.ticketId}`,
+      };
+    return {
+      template: commandGrantTemplate(trusted, {
+        ticket: verification.ticketId,
+        issue,
+        specDigest: verification.digest,
+        scope: {
+          command: "publish-artifacts",
+          target: { kind: target.kind, number: target.number },
+          batch,
+        },
+        now: rt.now(),
+      }),
+    };
+  }
+  const authorization = await authorizeGovernanceWrite(ctx, trusted, {
+    ...(options.grantFile ? { grantFile: options.grantFile } : {}),
+    // The retry of an uncertain attachment is the same operation: it reconciles, never resends.
+    reuse: batch,
+    context: {
+      command: "publish-artifacts",
+      ticket: claimedTicket ?? verification.ticketId,
+      issue,
+      specification: verification,
+      ...(pr ? { pullRequest: pr } : {}),
+      ...(branch !== undefined ? { branch } : {}),
+      artifacts: { target: { kind: target.kind, number: target.number }, batch },
+    },
+  });
+  return { authorization };
 }
 
 const ERROR_MAP: Record<string, Parameters<typeof fail>[0]> = {
@@ -318,12 +493,19 @@ export async function artifacts(rt: Runtime, o: ArtifactsOptions): Promise<Comma
         "authorization-required",
         "GitHub writes are not authorized: the trusted configuration sets no security.authorization",
       );
-    if (mode !== "operator")
+    if (mode !== "operator" && o.action !== "attach")
       fail(
         "authorization-required",
-        "artifact writes are authorized in operator mode; owner-grant scopes for artifacts are not defined yet",
+        `artifacts ${o.action} is authorized in operator mode only: an owner grant scopes a publication (attach), never a removal`,
+      );
+    if (mode !== "operator" && !o.grantFile)
+      fail(
+        "authorization-required",
+        "this attachment needs --grant FILE, an owner-signed command grant scoping publish-artifacts (the dry run prints its template)",
       );
   }
+  if (o.grantFile && o.action !== "attach")
+    fail("usage", "--grant applies to artifacts attach only");
   try {
     switch (o.action) {
       case "attach": {
@@ -340,7 +522,7 @@ export async function artifacts(rt: Runtime, o: ArtifactsOptions): Promise<Comma
           if (r.status !== 0) fail("usage", `--commit ${commit} is not a commit`);
           commit = r.stdout.trim();
         }
-        const r = await ex.attach({
+        const request = {
           target,
           files: readInputs(rt, o.args),
           purpose,
@@ -351,9 +533,37 @@ export async function artifacts(rt: Runtime, o: ArtifactsOptions): Promise<Comma
           native,
           deletable: o.deletable === true,
           audience: audienceOf(o.audience),
-          execute: o.execute,
-        });
-        return { result: { repository, target, executed: o.execute, ...r } };
+        };
+        const planned = await ex.attach({ ...request, execute: false });
+        if (planned.action !== "plan") return fail("conflict", "the attachment did not plan");
+        const batch = artifactBatchDigest(repository, target, request, planned);
+        const ownerGrant = trusted.security.authorization?.mode === "owner-grant";
+        if (!o.execute) {
+          const grant = ownerGrant
+            ? await artifactAttachGrant(rt, repo, trusted, target, batch, { execute: false })
+            : null;
+          return {
+            result: {
+              repository,
+              target,
+              executed: false,
+              ...planned,
+              batch,
+              ...(grant ? { grantTemplate: grant.template ?? null } : {}),
+              ...(grant?.reason ? { grantUnavailable: grant.reason } : {}),
+            },
+          };
+        }
+        const authorization = ownerGrant
+          ? (
+              await artifactAttachGrant(rt, repo, trusted, target, batch, {
+                execute: true,
+                ...(o.grantFile ? { grantFile: o.grantFile } : {}),
+              })
+            ).authorization
+          : ({ mode: "operator" } as const);
+        const r = await ex.attach({ ...request, execute: true });
+        return { result: { repository, target, executed: true, ...r, batch, authorization } };
       }
       case "list": {
         const l = await ex.list(target);

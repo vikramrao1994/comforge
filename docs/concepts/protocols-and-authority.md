@@ -78,9 +78,11 @@ tool. The vocabulary is `COMMANDS`, scope version `COMMAND_SCOPE_VERSION` (1):
 | `publish-specification` | a `command` grant scoping `{ command: "publish-specification", target: { kind: "new" } \| { kind: "issue", number } }` | the ticket and digest of the specification being published, and its destination |
 | `publish-review` | a `command` grant scoping `{ command: "publish-review", pullRequest, reviewedHead, reviewDigest? }` | the reviewed ticket's specification, the open PR, its exact current head, the review's digest when named |
 | `tdd-exception` | a `command` grant scoping `{ command: "tdd-exception", action, request }` (core 0.4.0+) | the ticket's specification and base, the action and the digest of the exact TDD request |
+| `publish-artifacts` | a `command` grant scoping `{ command: "publish-artifacts", target: { kind: "issue" \| "pull-request", number }, batch }` (core 0.6.0+) | the ticket's specification, the destination (the specification issue, or an open PR on the ticket's branch) and the digest of the exact batch of files |
 
 - **Never by omission.** A grant without a scope never authorizes `cleanup`,
-  `publish-specification` or `publish-review` (`SCOPED_ONLY_COMMANDS`). A `command` grant scopes
+  `publish-specification`, `publish-review`, `tdd-exception` or `publish-artifacts`
+  (`SCOPED_ONLY_COMMANDS`). A `command` grant scopes
   exactly one of them, so a destructive grant is never shared with another command
   (`DESTRUCTIVE_COMMANDS`).
 - **No widening.** `authorizeAction` refuses a grant that carries a scope; only `authorizeCommand`

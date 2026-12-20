@@ -249,10 +249,11 @@ const GOVERNANCE_COMMAND: Partial<Record<ToolName, RemoteGovernanceCommand>> = {
 
 /**
  * Credentials and policy for the artifact tools. Reads use the repository's read credential.
- * A write needs the trusted configuration's `artifacts:write` capability and operator-mode
- * authorization; checkout-free, it also needs the host's governance for `publish-artifacts`
- * (its own write credential, identity and decision); with a checkout, images upload natively
- * through the GitHub CLI.
+ * A write needs the trusted configuration's `artifacts:write` capability and an authorization mode:
+ * operator, or owner-grant with a checkout (an owner-signed `publish-artifacts` grant for the exact
+ * batch, verified and spent by @comforge/cli). Checkout-free, it also needs the host's governance
+ * for `publish-artifacts` (its own write credential, identity and decision); with a checkout,
+ * images upload natively through the GitHub CLI.
  */
 async function artifactAccess(c: CallContext, write: boolean): Promise<ArtifactAccess> {
   const { config } = await evidence(c);
@@ -269,10 +270,10 @@ async function artifactAccess(c: CallContext, write: boolean): Promise<ArtifactA
         "authorization-required",
         "the trusted configuration sets no security.authorization",
       );
-    if (mode !== "operator")
+    if (mode !== "operator" && c.remote)
       throw new ToolRefusal(
         "authorization-required",
-        "artifact writes are authorized in operator mode; owner-grant scopes for artifacts are not defined",
+        "owner-grant artifact writes need a checkout-backed server: the grant is verified and spent against the repository's own state",
       );
   }
   if (c.remote) {
@@ -329,11 +330,23 @@ async function artifactAccess(c: CallContext, write: boolean): Promise<ArtifactA
   }
   const token = readToken(c, config);
   const rt = c.rt as Runtime;
+  // Also for a dry run (read access): it returns the grant template for the planned batch.
+  const ownerGrant =
+    config.security.authorization?.mode === "owner-grant"
+      ? {
+          ownerGrant: (
+            target: { kind: "issue" | "pull-request"; number: number },
+            batch: string,
+            options: { execute: boolean; grantFile?: string },
+          ) => cli.artifactAttachGrant(rt, null, config, target, batch, options),
+        }
+      : {};
   return {
     config,
     repository,
     token,
     remote: false,
+    ...ownerGrant,
     ...(rt.fetchImpl ? { fetchImpl: rt.fetchImpl } : {}),
     runGh: async (cmd, args) => {
       const r = rt.run(cmd, args, {

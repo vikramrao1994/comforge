@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "Issue #198: comforge_artifacts_attach accepts an owner-signed grant in owner-grant repositories served with a checkout: the dry run returns the batch digest and grant template, execution needs the grant for that exact batch. Remote (checkout-free) servers still refuse owner-grant artifact writes.",
+  "breaking": null,
+  "covers": []
+}

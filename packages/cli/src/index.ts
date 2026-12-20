@@ -12,6 +12,11 @@ export {
   sessionAvailability,
 } from "./commands/agent.ts";
 export {
+  ARTIFACT_BATCH_SCHEMA,
+  artifactAttachGrant,
+  artifactBatchDigest,
+} from "./commands/artifacts.ts";
+export {
   assertCompletionLinkUnambiguous,
   complete,
   completionLinkBlock,

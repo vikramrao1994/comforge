@@ -1023,6 +1023,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 | Export | Kind | Summary |
 |---|---|---|
+| `ARTIFACT_BATCH_SCHEMA` | constant | The schema of the digest a `publish-artifacts` grant binds (`batch`). |
 | `BRIEF_EXPANSIONS` | constant | Sections `brief` leaves out unless named in `expand`; each is one `status` call away. |
 | `BRIEF_SCHEMA` | constant | — |
 | `CLI_CAPABILITIES` | constant | Capabilities the CLI can use; each maps to exactly one @comforge/github write kind. |
@@ -1048,6 +1049,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `TRUSTED_SECTIONS` | constant | Sections a candidate revision may not change for its own publication. |
 | `advisoryReviews` | function | — |
 | `artifact` | function | — |
+| `artifactAttachGrant` | function | The owner-grant side of an attachment: verified live state for `publish-artifacts`. |
+| `artifactBatchDigest` | function | The digest of one exact attachment: destination, operation, publication options and every planned file (name, type, size, SHA-256, storage and visibility). |
 | `artifactReadable` | function | Whether `file` may be read remotely under the trusted configuration's artifact policy. |
 | `assertCompletionLinkUnambiguous` | function | Refuses a body whose completion-link block is ambiguous: a marker twice, an end before its begin, a lone marker, or blocks in two namespaces (an earlier name… |
 | `brief` | function | The resume essentials of one initiative in one read: where it is, what its checkout holds, whether the recorded validation, publication and completion are of… |

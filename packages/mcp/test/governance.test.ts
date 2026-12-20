@@ -689,6 +689,47 @@ for (const transport of ["stdio", "http"] as const) {
       await s.close();
     });
 
+    test("artifacts_attach under owner-grant: the dry run templates the exact batch, only that grant attaches it", async () => {
+      setup(
+        baseConfig({
+          review: REVIEW,
+          security: {
+            ...(ownerConfig().security as Record<string, unknown>),
+            capabilities: [...SPEC_CAPS, "artifacts:write"],
+          },
+        }),
+      );
+      const issue = world.specIssue(TICKET);
+      const s = await open(publisher());
+      const args = {
+        repository: "widgets",
+        issue,
+        files: [{ filename: "evidence.md", text: "# Evidence\n" }],
+        purpose: "evidence",
+      };
+      const dry = await s.call("comforge_artifacts_attach", { ...args, execute: false });
+      const batch = dry.body.data.batch as string;
+      expect(batch).toMatch(/^[0-9a-f]{64}$/);
+      const template = dry.body.data.grantTemplate as Record<string, unknown>;
+      expect(template).toMatchObject({
+        mode: "command",
+        ticket: TICKET,
+        issue,
+        scope: { commands: [{ command: "publish-artifacts", batch }] },
+      });
+      const none = await s.call("comforge_artifacts_attach", { ...args, execute: true });
+      expect([none.isError, none.body.code]).toEqual([true, "authorization-required"]);
+      const changed = await s.call("comforge_artifacts_attach", {
+        ...args,
+        files: [{ filename: "evidence.md", text: "# Evidence, edited\n" }],
+        execute: true,
+        grant: signGrant(template),
+      });
+      expect([changed.isError, changed.body.code]).toEqual([true, "unauthorized"]);
+      expect(changed.text).toContain("not the batch the grant names");
+      await s.close();
+    });
+
     test("a principal allowed only repository A gets the unknown-repository refusal on B for every tool", async () => {
       setup();
       const other = { ...world.binding, id: "other" };

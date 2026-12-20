@@ -259,6 +259,7 @@ Needs the optional `@comforge/artifacts` package. Writes need `artifacts:write` 
 | `artifacts attach --no-native` | stores every file as a release asset (deletable), never as an attachment or issue artifact | — |
 | `artifacts attach --deletable` | stores every file where revoking deletes the bytes (never a native attachment); implied by `--expires` | — |
 | `artifacts attach --audience writers\|readers` | release assets: `writers` (default) is the draft release, readable with push access only; `readers` is a published prerelease, readable by anyone with repository read access (created once, with its tag) | — |
+| `artifacts attach --grant FILE` | owner-grant mode (cli 0.27.0+): the owner-signed `command` grant scoping `publish-artifacts` to this destination and the batch digest the dry run printed (with its `grantTemplate`). Revoke and prune have no grant scope and stay operator-only | — |
 | `artifacts list --issue N` / `--pr N` | manifests (trusted, superseded, expired, revoked) and unmanaged attachments a person uploaded; nothing is downloaded | nothing |
 | `artifacts pull --issue N [ID...] --dir DIR` | writes verified files as `<id>-<name>`, never overwriting, creating `DIR` if needed; without ids, every current trusted artifact, and `withheld` names each one left out with its reason (untrusted, revoked, expired, superseded) | files in `DIR` |
 | `artifacts pull --include-unmanaged` | also downloads attachments without a manifest (their SHA-256 is reported, not verified) | files in `DIR` |

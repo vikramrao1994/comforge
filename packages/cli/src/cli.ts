@@ -282,6 +282,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--dir",
     "--output",
     "--include-unmanaged",
+    "--grant",
     "--execute",
   ],
   report: ["--type", "--title", "--report", "--dir", "--manifest", "--commit"],
@@ -1019,6 +1020,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         dir: str(p, "--dir"),
         output: str(p, "--output"),
         includeUnmanaged: p.flags.has("--include-unmanaged"),
+        ...(p.flags.has("--grant") && { grantFile: str(p, "--grant") }),
         execute,
       });
     }
