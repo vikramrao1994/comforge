@@ -168,7 +168,8 @@ export const useDispatcher = defineStore("dispatcher", {
           key: "last-crash",
           tone: "warn",
           title: "The last run stopped unexpectedly",
-          detail: `Version ${this.boot.lastCrash.version}. What it recorded is in Settings › Advanced and in the diagnostics export.`,
+          detail:
+            "What it recorded (a category, never a message or your data) is in Settings › Advanced.",
           action: { label: "Open", target: { name: "settings", query: "advanced" } },
         });
       await this.refresh();

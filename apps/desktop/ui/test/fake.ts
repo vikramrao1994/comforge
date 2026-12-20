@@ -92,7 +92,7 @@ export interface Fake extends Bridge {
     /** The repository's follow-up setting (dispatch 0.7.0+). */
     followUp?: FollowUpSetting;
     /** What the last run left when it stopped on a panic (native crashlog.rs). */
-    lastCrash?: { at: string; version: string; thread: string | null; message: string; location: string | null } | null;
+    lastCrash?: { at: string | null; version: string | null; category: string; location: string | null } | null;
   };
   count(name: string): number;
 }

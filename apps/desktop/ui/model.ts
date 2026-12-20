@@ -251,6 +251,20 @@ export function updateProgress(update: UpdateState | null): string {
   return `Downloaded ${mb(p.received)} of ${mb(p.total)} MB (${Math.min(100, Math.round((p.received / p.total) * 100))}%)`;
 }
 
+/** A crash record's category (native crashlog.rs) in words; an unknown one is "an internal error". */
+export function crashText(category: string | undefined): string {
+  const words: Record<string, string> = {
+    "runtime-nesting": "an internal wait on the update service (the defect fixed in 0.1.5)",
+    "option-none": "a value that was expected and missing",
+    "result-err": "an operation that failed where the program expected it not to",
+    "lock-poisoned": "shared state left inconsistent by an earlier failure",
+    "index-out-of-bounds": "an out-of-range position",
+    "arithmetic-overflow": "an arithmetic overflow",
+    allocation: "a failed memory allocation",
+  };
+  return words[category ?? ""] ?? "an internal error";
+}
+
 /** The time of day only ("13:28"), for a compact place such as the status strip. */
 export const clockTime = (iso: string | null | undefined): string => {
   if (!iso) return "never";

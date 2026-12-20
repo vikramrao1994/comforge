@@ -67,11 +67,11 @@ export interface Bootstrap {
   prefs: Prefs;
   focusJob: string | null;
   /** The sanitized record the last run left when it stopped on a panic (native crashlog.rs). */
+  /** native crashlog.rs, schema v2: allowlisted facts only, never a message. */
   lastCrash?: {
-    at: string;
-    version: string;
-    thread: string | null;
-    message: string;
+    at: string | null;
+    version: string | null;
+    category: string;
     location: string | null;
   } | null;
 }

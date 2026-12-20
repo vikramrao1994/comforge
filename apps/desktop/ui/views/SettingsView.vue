@@ -16,7 +16,7 @@ import IconAction from "../components/IconAction.vue";
 import PreferenceRow from "../components/PreferenceRow.vue";
 import StatusTag from "../components/StatusTag.vue";
 import { useFeedback } from "../feedback.ts";
-import { runtimeLabel, shortTime, signingLabel } from "../model.ts";
+import { crashText, runtimeLabel, shortTime, signingLabel } from "../model.ts";
 import { runtimeActions } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { DoctorResult, Prefs } from "../types.ts";
@@ -249,7 +249,7 @@ const crash = computed(() => store.boot?.lastCrash ?? null);
 
   <div v-else id="settings-panel-advanced" role="tabpanel" aria-labelledby="settings-tab-advanced">
     <AppNotice v-if="crash" tone="warn">
-      The last run stopped unexpectedly<template v-if="crash.at"> at {{ shortTime(crash.at) }}</template> (version {{ crash.version }}): {{ crash.message || "no message" }}<template v-if="crash.location"> · <code>{{ crash.location }}</code></template>.
+      The last run stopped unexpectedly<template v-if="crash.at"> at {{ shortTime(crash.at) }}</template><template v-if="crash.version"> (version {{ crash.version }})</template>: {{ crashText(crash.category) }}<template v-if="crash.location"> · <code>{{ crash.location }}</code></template>. Only this is recorded: no message, path or data from your repositories.
     </AppNotice>
     <section class="pref-section" aria-labelledby="readiness-heading">
       <h2 id="readiness-heading" class="pref-heading">Readiness and diagnostics</h2>

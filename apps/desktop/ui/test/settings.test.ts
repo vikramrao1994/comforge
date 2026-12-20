@@ -89,17 +89,12 @@ describe("settings", () => {
 
   test("advanced: the last run's crash is said, sanitized as the native side recorded it", async () => {
     const bridge = fakeBridge({
-      lastCrash: {
-        at: "2026-12-20T08:58:43Z",
-        version: "0.1.3",
-        thread: "tokio-runtime-worker",
-        message: "Cannot start a runtime from within a runtime.",
-        location: "tokio-1.47.1/src/runtime/context.rs:12",
-      },
+      lastCrash: { at: "2026-12-20T08:58:43Z", version: "0.1.3", category: "runtime-nesting", location: "tokio-1.47.1/src/runtime/context.rs:12" },
     });
     const wrapper = await settings(bridge, "advanced");
     expect(wrapper.text()).toContain("The last run stopped unexpectedly");
     expect(wrapper.text()).toContain("0.1.3");
+    expect(wrapper.text()).toContain("an internal wait on the update service");
     expect(wrapper.text()).toContain("tokio-1.47.1/src/runtime/context.rs:12");
     wrapper.unmount();
   });
