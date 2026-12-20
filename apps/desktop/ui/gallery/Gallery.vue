@@ -15,6 +15,9 @@ import { appearance, setAppearance } from "../appearance.ts";
 import EmptyState from "../components/EmptyState.vue";
 import IconAction from "../components/IconAction.vue";
 import FlowStepper from "../components/FlowStepper.vue";
+import { identity, presence } from "../agents.ts";
+import AgentAvatar from "../components/AgentAvatar.vue";
+import AgentIdentity from "../components/AgentIdentity.vue";
 import ExecutionMap from "../components/ExecutionMap.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
 import StateBanner from "../components/StateBanner.vue";
@@ -27,6 +30,20 @@ import { job } from "../test/fake.ts";
 const TONES: Tone[] = ["neutral", "info", "ok", "warn", "error"];
 const STATES = ["awaiting_authorization", "ready", "running", "verifying", "delivering", "completed", "blocked", "failed", "uncertain", "cancelled", "superseded"];
 const labels: Label[] = STATES.map((state) => jobStatus(job({ state, pullRequest: state === "completed" ? 57 : null, cleanup: state === "completed" ? { state: "awaiting-merge" } : null })).label);
+// #201, R8: the avatar family (identity) and the observed states (each in words).
+const RUNNERS = ["claude-code", "codex", "opencode", "my-runner", null] as const;
+const AGENT_STATES = [
+  presence(job({ state: "awaiting_authorization" }), [], { configured: "claude-code" }),
+  presence(job({ state: "ready", authorized: true, agent: "codex" })),
+  presence(job({ state: "running", authorized: true, attempts: 1, agent: "codex" })),
+  presence(job({ state: "running", authorized: true, attempts: 1, agent: "claude-code", intervention: { requestId: "q", kind: "question", state: "pending", text: "Which?", expiresAt: null } as never })),
+  presence(job({ state: "blocked", reason: "preflight-failed", attempts: 0 }), [], { configured: "claude-code" }),
+  presence(job({ state: "verifying", authorized: true, attempts: 1, agent: "opencode" })),
+  presence(job({ state: "completed", authorized: true, attempts: 1, agent: "claude-code" })),
+  presence(job({ state: "failed", authorized: true, attempts: 1, agent: "codex" })),
+  presence(job({ state: "running", authorized: true, attempts: 1, agent: "codex" }), [], { stale: true }),
+  presence(job({ state: "teleporting", agent: "my-runner" })),
+];
 const runs = [
   { name: "Awaiting approval", run: execution(job(), [], null) },
   { name: "Verification failed", run: execution(job({ state: "failed", reason: "verification-failed", authorized: true, attempts: 1 }), [{ eventId: "g:6", jobId: job().jobId, sequence: 6, at: "2026-12-18T10:20:00.000Z", type: "transition", repository: "example/widgets", ticket: "WIDGET-42", from: "verifying", to: "failed", reasonCode: "verification-failed" }], null) },
@@ -174,6 +191,19 @@ const cycle = () => {
           <div class="rows"><EmptyState title="Not known right now" body="The queue could not be read since the last successful read. This is not shown as empty." icon="i-lucide-triangle-alert" /></div>
         </div>
         <SkeletonRows class="mt-3" :rows="2" />
+      </section>
+
+      <section aria-labelledby="g-agents" class="panel">
+        <h2 id="g-agents">Agent identity</h2>
+        <p class="muted">One silhouette; the accent is the runner's identity, the badge and the words its recorded state. Lit eyes only for observed activity. Sizes 24, 32, 44, 64.</p>
+        <div class="bar">
+          <template v-for="r in RUNNERS" :key="String(r)">
+            <AgentAvatar v-for="size in [24, 32, 44, 64] as const" :key="size" :identity="identity(r)" :size="size" :label="`${identity(r).name}, ${size} pixels`" />
+          </template>
+        </div>
+        <ul class="flow-jobs">
+          <li v-for="(p, i) in AGENT_STATES" :key="i"><AgentIdentity :presence="p" :size="32" detail /></li>
+        </ul>
       </section>
 
       <section aria-labelledby="g-rail" class="panel">

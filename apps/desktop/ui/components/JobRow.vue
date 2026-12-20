@@ -8,11 +8,19 @@ import { computed } from "vue";
 import { type InboxCategory, jobStatus } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { JobSummary } from "../types.ts";
+import { presence } from "../agents.ts";
+import AgentAvatar from "./AgentAvatar.vue";
 import StatusTag from "./StatusTag.vue";
 
 const props = defineProps<{ job: JobSummary; category?: InboxCategory; selected?: boolean }>();
 const store = useDispatcher();
 const status = computed(() => jobStatus(props.job));
+// The job's agent (#201, R10): the recorded runner, else the repository's configured one.
+const agent = computed(() => {
+  const config = store.config?.config;
+  const entry = Object.values(config?.repositories ?? {}).find((r) => r.repository === props.job.repository);
+  return presence(props.job, [], { configured: entry?.agent ?? (config?.agents?.default as string | undefined) ?? null, stale: store.stale });
+});
 const ref_ = computed(() => `#${props.job.issue ?? "?"} ${props.job.ticket ?? ""}`.trim());
 const action = computed(() => {
   switch (props.category) {
@@ -38,8 +46,9 @@ const action = computed(() => {
 <template>
   <div class="job-row" :data-job="job.jobId" :data-selected="selected || undefined">
     <div class="who">
+      <AgentAvatar :identity="agent.identity" :size="24" :tone="agent.label.tone" :active="agent.active" />
       <UButton variant="link" color="neutral" class="ref px-0" data-open @click="store.go({ name: 'job', jobId: job.jobId })">{{ ref_ }}</UButton>
-      <small class="truncate">{{ job.repository }}</small>
+      <small class="truncate">{{ job.repository }} · {{ agent.identity.name }}<template v-if="agent.source === 'configured'"> (configured)</template></small>
     </div>
     <div class="what">
       {{ status.reason?.summary ?? status.headline }}<template v-if="job.pullRequest && status.action?.kind !== 'open-pull-request'"> · pull request #{{ job.pullRequest }}</template>

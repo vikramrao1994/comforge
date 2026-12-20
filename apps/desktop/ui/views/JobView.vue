@@ -8,6 +8,8 @@
 import IconAction from "../components/IconAction.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import EventTimeline from "../components/EventTimeline.vue";
+import { presence } from "../agents.ts";
+import AgentIdentity from "../components/AgentIdentity.vue";
 import ExecutionMap from "../components/ExecutionMap.vue";
 import StateBanner from "../components/StateBanner.vue";
 import StatusTag from "../components/StatusTag.vue";
@@ -57,6 +59,18 @@ const status = computed(() => (merged.value ? jobStatus(merged.value) : null));
 const controls = computed(() => (merged.value ? controlsFor(merged.value) : []));
 const events = computed(() => store.events.filter((e) => e.jobId === jobId.value));
 // The execution map: what the record shows, stage by stage (execution.ts).
+// The repository's configuration key, and its configured runner (shown only until one is recorded).
+const repositoryKey = computed(
+  () => Object.entries(store.config?.config?.repositories ?? {}).find(([, r]) => r.repository === merged.value?.repository)?.[0] ?? null,
+);
+const agent = computed(() =>
+  presence(merged.value as NonNullable<typeof merged.value>, (record.value as ExecutionRecord | null)?.attempts ?? [], {
+    configured: (repositoryKey.value && store.config?.config?.repositories[repositoryKey.value]?.agent) ?? (store.config?.config?.agents?.default as string | undefined) ?? null,
+    stale: store.stale,
+  }),
+);
+// A refusal before launch about what the repository permits: its permissions are one click away.
+const permissionsKey = computed(() => (merged.value?.state === "blocked" && /^preflight/.test(merged.value.reason ?? "") ? repositoryKey.value : null));
 const run = computed(() =>
   merged.value
     ? execution(merged.value, events.value, record.value as ExecutionRecord | null, {
@@ -142,8 +156,10 @@ function primary() {
         <h1 tabindex="-1" class="mt-1">#{{ merged.issue }} {{ merged.ticket }}</h1>
         <p v-if="title" class="lead">{{ title }} <UBadge color="neutral" variant="outline" size="sm">From GitHub · untrusted text</UBadge></p>
         <p class="lead">
-          {{ merged.repository }} · {{ merged.agent ?? "agent not started" }} · attempt {{ merged.attempts }} · updated <time :datetime="merged.updatedAt">{{ shortTime(merged.updatedAt) }}</time>
+          {{ merged.repository }} · attempt {{ merged.attempts }} · updated <time :datetime="merged.updatedAt">{{ shortTime(merged.updatedAt) }}</time>
         </p>
+        <!-- The agent as recorded now (#201, R10): one identity, its observed state, attempt and time. -->
+        <AgentIdentity class="job-agent" :presence="agent" :size="32" detail />
       </div>
       <div class="bar">
         <IconAction action="open-external" :label="`Open issue #${merged.issue} on GitHub`" @click="open('issue', merged.issue)" />
@@ -175,8 +191,9 @@ function primary() {
       </p>
       <p v-if="status.action?.kind === 'retry'" class="muted">Before anything runs, a system dialog shows where the job resumes and whether it uses a launch.</p>
       <p v-if="status.action?.kind === 'reconcile'" class="muted">Nothing is rerun: the engine reads back what actually happened first.</p>
-      <template v-if="status.action && status.action.kind !== 'answer'" #actions>
-        <UButton :disabled="store.busy !== null" :icon="status.action.kind === 'open-pull-request' ? 'i-lucide-git-pull-request' : undefined" @click="primary">{{ status.action.label }}</UButton>
+      <template v-if="(status.action && status.action.kind !== 'answer') || permissionsKey" #actions>
+        <UButton v-if="permissionsKey" color="neutral" variant="outline" @click="store.go({ name: 'repository', repositoryKey: permissionsKey, query: 'permissions' })">Review permissions</UButton>
+        <UButton v-if="status.action && status.action.kind !== 'answer'" :disabled="store.busy !== null" :icon="status.action.kind === 'open-pull-request' ? 'i-lucide-git-pull-request' : undefined" @click="primary">{{ status.action.label }}</UButton>
       </template>
     </StateBanner>
 
@@ -200,6 +217,14 @@ function primary() {
       </template>
     </section>
 
+    <section v-if="run" aria-labelledby="execution">
+      <div class="section-head">
+        <h2 id="execution">Execution</h2>
+        <small>Read-only, from the dispatcher's record<template v-if="store.lastRefreshed"> · read {{ shortTime(store.lastRefreshed) }}</template></small>
+      </div>
+      <ExecutionMap :execution="run" :pull-request="merged.pullRequest" @open-pull-request="open('pull', merged.pullRequest)" />
+    </section>
+    <JobFollowUp v-if="merged" :job="merged" />
     <section v-if="showDelivery && delivery" aria-labelledby="delivery">
       <h2 id="delivery">Delivery</h2>
       <p>{{ delivery.text }}</p>
@@ -211,25 +236,12 @@ function primary() {
       <small>A pull request is not a merge, and a merge is not a cleanup. Merging stays yours, on GitHub.</small>
     </section>
 
-    <JobFollowUp v-if="merged" :job="merged" />
-
-    <JobEvidence v-if="merged && (merged.issue || merged.pullRequest)" :job="merged" />
-
-    <section v-if="run" aria-labelledby="execution">
-      <div class="section-head">
-        <h2 id="execution">Execution</h2>
-        <small>Read-only, from the dispatcher's record<template v-if="store.lastRefreshed"> · read {{ shortTime(store.lastRefreshed) }}</template></small>
-      </div>
-      <ExecutionMap :execution="run" :pull-request="merged.pullRequest" @open-pull-request="open('pull', merged.pullRequest)" />
-    </section>
-    <section aria-labelledby="activity">
-      <h2 id="activity">Recorded events</h2>
-      <p v-if="events.length === 0" class="muted">No events read for this job yet.</p>
-      <EventTimeline v-else :events="events" />
-    </section>
-
+    <details v-if="merged && (merged.issue || merged.pullRequest)" class="job-disclosure">
+      <summary>GitHub evidence and advisory reviews</summary>
+      <JobEvidence v-if="merged && (merged.issue || merged.pullRequest)" :job="merged" />
+    </details>
     <details>
-      <summary>Execution details and sanitized output</summary>
+      <summary>Technical details and event timeline</summary>
       <dl class="facts">
         <dt>Job</dt>
         <dd><code>{{ jobId }}</code></dd>
@@ -250,6 +262,12 @@ function primary() {
         <p class="label">End of the agent's output (redacted by the engine; untrusted text)</p>
         <pre class="code-surface">{{ attempt.outputTail }}</pre>
       </template>
+      <section aria-labelledby="activity">
+        <h3 id="activity">Recorded events</h3>
+        <p v-if="events.length === 0" class="muted">No events read for this job yet.</p>
+        <EventTimeline v-else :events="events" />
+      </section>
+
     </details>
   </template>
 </template>

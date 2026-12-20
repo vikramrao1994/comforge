@@ -7,6 +7,8 @@
  * shows names, an import moves values natively into the credential store.
  */
 import { computed, onMounted, ref, watch } from "vue";
+import { identity } from "../../agents.ts";
+import AgentAvatar from "../../components/AgentAvatar.vue";
 import AppNotice from "../../components/AppNotice.vue";
 import IconAction from "../../components/IconAction.vue";
 import StateBanner from "../../components/StateBanner.vue";
@@ -459,7 +461,8 @@ async function save() {
         <summary>Clients that cannot enforce a part</summary>
         <p class="muted">Acknowledging lets that client run here although it does not enforce the part: its own settings decide instead.</p>
         <div v-for="agent in agents.filter((a) => a !== 'claude-code')" :key="agent" class="bar">
-          <strong>{{ agent }}</strong>
+          <AgentAvatar :identity="identity(agent)" :size="24" />
+          <strong>{{ identity(agent).name }}</strong>
           <UCheckbox v-for="part in (dispatchReady ? ['commands', 'mcp', 'research'] : ['commands', 'mcp']) as Part[]" :key="part" :model-value="acknowledgedOf(entry, agent)[part]" :label="`${part} not enforced`" @update:model-value="(v: boolean | 'indeterminate') => acknowledge(agent, part, v === true)" />
         </div>
         <p v-if="agents.every((a) => a === 'claude-code')" class="muted">Only Claude Code is allowed: it enforces every part.</p>

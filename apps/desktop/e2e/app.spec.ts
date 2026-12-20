@@ -551,3 +551,39 @@ test("the execution map: stages are tabs over one inspector; arrows move; readin
   await expect(page.locator(".exec-inspector")).toContainText("Source");
   expect((await calls(page)).filter((c) => c.name === "control")).toEqual([]);
 });
+
+// #201, R7: larger text. The window's sizes are rem-based, so a larger root font size is what
+// macOS text scaling and browser zoom of text do; at 125 % and 150 %, nothing scrolls sideways
+// and no control is cut off, on the screens this initiative changed.
+for (const scale of [125, 150] as const)
+  test(`text at ${scale} %: no horizontal overflow and no clipped control`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    for (const view of ["notifications", "workflows", "repositories", "blocked", "running"] as const) {
+      await open(page, "inbox", view);
+      await page.evaluate((s) => {
+        document.documentElement.style.fontSize = `${s}%`;
+      }, scale);
+      await expect(page.locator("h1")).toBeVisible();
+      await settle(page);
+      expect([view, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)]).toEqual([view, true]);
+      const main = await page.locator("main").boundingBox();
+      for (const control of await page.locator('main [role="switch"], main [role="tab"], main button').all()) {
+        if (!(await control.isVisible())) continue;
+        const box = await control.boundingBox();
+        expect([view, box && main && box.x + box.width <= main.x + main.width + 1]).toEqual([view, true]);
+      }
+    }
+  });
+
+test("agents: a blocked-before-launch job shows no lit agent, a running one a lit one, each named in words", async ({ page }) => {
+  await open(page, "inbox", "blocked");
+  const agent = page.locator(".job-agent");
+  await expect(agent).toContainText("Blocked before launch");
+  await expect(agent.locator(".agent-avatar")).not.toHaveAttribute("data-active", /.*/);
+  // The avatar is decorative: its name is the words beside it.
+  await expect(agent.locator("svg")).toHaveAttribute("aria-hidden", "true");
+  await open(page, "inbox", "running");
+  await expect(page.locator(".job-agent .agent-avatar")).toHaveAttribute("data-active", "true");
+  // Nothing in the window animates forever: no running CSS animation on any avatar.
+  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.effect && (a as CSSAnimation).animationName).length)).toBe(0);
+});

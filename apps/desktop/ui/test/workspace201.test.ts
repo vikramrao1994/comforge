@@ -117,16 +117,16 @@ describe("refreshes", () => {
 });
 
 describe("workflows and executions", () => {
-  test("the workflow lists its stages with what decides them, and its executions at their stages", async () => {
+  test("the workflow is a lane of stages over one inspector, with the executions and their agents at each stage", async () => {
     const bridge = fakeBridge({
-      jobs: [job(), job({ jobId: `job-${"2".repeat(32)}`, issue: 7, ticket: "WIDGET-7", state: "running", authorized: true, attempts: 1 })],
+      jobs: [job(), job({ jobId: `job-${"2".repeat(32)}`, issue: 7, ticket: "WIDGET-7", state: "running", authorized: true, attempts: 1, agent: "codex" })],
     });
     const { wrapper, store } = await open(bridge);
     store.go({ name: "workflows" });
     await flushPromises();
     expect(wrapper.find("h1").text()).toBe("Workflows");
-    const stages = wrapper.findAll(".flow-stage");
-    expect(stages.map((s) => s.get("h2").text())).toEqual([
+    const tabs = wrapper.findAll('.flow-lane [role="tab"]');
+    expect(tabs.map((t) => t.get(".exec-name").text())).toEqual([
       "Specification",
       "Owner authorization",
       "Agent",
@@ -136,15 +136,25 @@ describe("workflows and executions", () => {
       "Human review",
       "Cleanup",
     ]);
-    expect(stages[1]?.text()).toContain("1 here");
-    expect(stages[1]?.text()).toContain("#42 WIDGET-42");
-    expect(stages[2]?.text()).toContain("#7 WIDGET-7");
-    await stages[2]
-      ?.findAll("button")
-      .find((b) => b.text().includes("WIDGET-7"))
+    // One short label per stage in the lane; the explanation is in the inspector's disclosure.
+    expect(tabs[2]?.get(".exec-state").text()).toBe("Governed checkout");
+    expect(tabs[2]?.text()).toContain("1 here");
+    expect(wrapper.text()).toContain("1 need");
+    // The agent stage is selected first: its execution, with the recorded agent.
+    const panel = () => wrapper.get('[role="tabpanel"]');
+    expect(panel().text()).toContain("#7 WIDGET-7");
+    expect(panel().text()).toContain("Codex");
+    expect(panel().text()).toContain("Running");
+    await wrapper.get(".flow-lane").trigger("keydown", { key: "ArrowLeft" });
+    await flushPromises();
+    expect(panel().text()).toContain("#42 WIDGET-42");
+    expect(panel().text()).toContain("you, in a system dialog");
+    await panel()
+      .findAll("button")
+      .find((b) => b.text() === "Open execution")
       ?.trigger("click");
     await flushPromises();
-    expect(wrapper.find("h1").text()).toBe("#7 WIDGET-7");
+    expect(wrapper.find("h1").text()).toBe("#42 WIDGET-42");
     wrapper.unmount();
   });
 

@@ -416,26 +416,24 @@ label.pref-label { cursor: pointer; }
 .pref-row.pref-stack { grid-template-columns: minmax(0, 1fr); }
 .pref-row.pref-stack .pref-control { justify-content: stretch; align-items: flex-end; }
 
-/* ── Workflows (#201): the configured lifecycle as stage cards that wrap; a stage with
-   executions at it carries the signal hairline, one with a stopped execution the error tone. ─ */
-.workflow-pick { justify-content: flex-start; margin-top: var(--desk-space-4); }
+/* ── Workflows (#201, R5): the configured lifecycle as a compact connected lane of tabs (the
+   execution map's grammar) over one inspector; a stage with executions at it carries the signal,
+   one with a stopped execution the error tone, each with its words. ─────────────────────── */
+.workflow-pick { justify-content: flex-start; margin-top: var(--desk-space-4); flex-wrap: wrap; }
 .workflow-pick .label { margin: 0; }
-.flow { list-style: none; margin: var(--desk-space-4) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--desk-space-3); }
-.flow-stage { padding: var(--desk-space-3) var(--desk-space-4); border-radius: var(--radius-group); background: var(--surface-inset); border-left: 3px solid var(--border-subtle); --ui-text-muted: var(--ui-text-toned); }
-.flow-stage[data-busy] { border-left-color: var(--site-signal); }
-.flow-stage[data-stopped] { border-left-color: var(--ui-error); }
-.flow-head { display: flex; align-items: baseline; gap: var(--desk-space-2); }
-.flow-name { margin: 0; font-size: var(--desk-text-body); }
-.flow-count { margin-left: auto; font-size: var(--desk-text-label); color: var(--ui-text-toned); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.flow-does { margin: var(--desk-space-2) 0 var(--desk-space-1); font-size: var(--desk-text-meta); }
-.flow-decided { margin: 0 0 var(--desk-space-1); font-size: var(--desk-text-label); color: var(--ui-text-toned); }
-.label-inline { font-weight: 600; }
-.flow-facts { margin: 0; padding-left: var(--desk-space-4); font-size: var(--desk-text-label); color: var(--ui-text-toned); }
-.flow-jobs { list-style: none; margin: var(--desk-space-2) 0 0; padding: 0; display: grid; gap: 2px; }
-.flow-job { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: var(--desk-space-2); padding: var(--desk-space-1) var(--desk-space-2); min-height: 2rem; border: 0; border-radius: var(--radius-group); background: transparent; color: inherit; font: inherit; font-size: var(--desk-text-meta); cursor: pointer; text-align: left; }
-.flow-job:hover { background: var(--surface-row-hover); }
-.flow-job:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 1px; }
-.flow-job .ref { font-weight: 600; color: var(--ui-text-highlighted); overflow-wrap: anywhere; }
+.workflow-summary { margin-left: auto; font-size: var(--desk-text-meta); }
+.flow-lane .exec-node { min-height: 5.25rem; align-content: start; }
+.flow-count { margin-top: var(--desk-space-1); font-size: var(--desk-text-label); color: var(--ui-text-toned); font-variant-numeric: tabular-nums; }
+.flow-count[data-busy] { color: var(--ui-text-highlighted); font-weight: 600; }
+.flow-jobs { list-style: none; margin: var(--desk-space-2) 0; padding: 0; display: grid; gap: var(--desk-space-1); }
+.flow-job-row { display: grid; grid-template-columns: minmax(9rem, auto) minmax(0, 1fr) auto auto; align-items: center; gap: var(--desk-space-3); padding: var(--desk-space-1) 0; border-top: 1px solid var(--border-subtle); }
+.flow-job-row:first-child { border-top: 0; }
+.flow-job-row .ref { font-weight: 600; color: var(--ui-text-highlighted); overflow-wrap: anywhere; min-width: 0; }
+@container (max-width: 46rem) {
+  .flow-lane .exec-node { min-height: 2.5rem; grid-template-columns: 1.5rem minmax(0, 1fr) auto; }
+  .flow-lane .exec-state { display: none; }
+}
+@media (max-width: 820px) { .flow-job-row { grid-template-columns: minmax(0, 1fr) auto; } }
 .strip .strip-label { font-size: var(--desk-text-label); color: var(--ui-text-toned); }
 
 /* Forced colours drop shadows and backgrounds: the selected stage and an off switch keep a border. */
@@ -444,3 +442,54 @@ label.pref-label { cursor: pointer; }
   .switch { border: 1px solid CanvasText; }
   .switch[aria-checked="true"] .switch-thumb { background: CanvasText; }
 }
+
+/* ── Agent identity (#201, R8): one original robot silhouette; the accent is the runner's
+   identity, never its status (the badge and the words carry status). Identity tokens, both
+   themes; a runner without its own accent is "custom", none known is "none". ───────────── */
+:root {
+  --agent-claude-code: oklch(58% 0.13 45);
+  --agent-codex: oklch(50% 0.08 255);
+  --agent-opencode: oklch(55% 0.13 300);
+  --agent-custom: oklch(55% 0.08 190);
+  --agent-none: var(--ui-text-muted);
+}
+.dark {
+  --agent-claude-code: oklch(72% 0.12 50);
+  --agent-codex: oklch(72% 0.08 250);
+  --agent-opencode: oklch(72% 0.12 300);
+  --agent-custom: oklch(72% 0.08 190);
+}
+.agent-avatar { position: relative; display: inline-flex; flex: none; line-height: 0; --agent-accent: var(--agent-none); }
+.agent-avatar[data-variant="claude-code"] { --agent-accent: var(--agent-claude-code); }
+.agent-avatar[data-variant="codex"] { --agent-accent: var(--agent-codex); }
+.agent-avatar[data-variant="opencode"] { --agent-accent: var(--agent-opencode); }
+.agent-avatar[data-variant="custom"] { --agent-accent: var(--agent-custom); }
+.agent-avatar svg { overflow: visible; }
+.agent-avatar .head { fill: color-mix(in oklab, var(--agent-accent) 16%, var(--desk-sheet)); stroke: var(--agent-accent); stroke-width: 1.5; }
+.agent-avatar .ear, .agent-avatar .antenna-tip { fill: var(--agent-accent); }
+.agent-avatar .antenna, .agent-avatar .mouth { stroke: var(--agent-accent); stroke-width: 1.5; stroke-linecap: round; }
+.agent-avatar .visor { fill: color-mix(in oklab, var(--agent-accent) 55%, var(--ui-text-highlighted)); }
+.agent-avatar .eye { fill: var(--desk-sheet); opacity: 0.55; transition: opacity var(--motion-base) var(--motion-ease-standard), fill var(--motion-base) var(--motion-ease-standard); }
+/* Lit only for an observed activity (running, verifying); one transition when it changes. */
+.agent-avatar[data-active] .eye { fill: var(--site-signal); opacity: 1; }
+.agent-badge { position: absolute; right: -2px; bottom: -2px; width: 35%; height: 35%; min-width: 7px; min-height: 7px; border-radius: 999px; border: 2px solid var(--desk-sheet); background: var(--ui-border-accented); }
+.agent-badge[data-tone="ok"] { background: var(--ui-success); }
+.agent-badge[data-tone="info"] { background: var(--ui-info); }
+.agent-badge[data-tone="warn"] { background: var(--ui-warning); }
+.agent-badge[data-tone="error"] { background: var(--ui-error); }
+.agent-identity { display: inline-flex; align-items: center; gap: var(--desk-space-2); min-width: 0; }
+.agent-words { display: grid; min-width: 0; line-height: 1.25; }
+.agent-name { font-weight: 600; color: var(--ui-text-highlighted); font-size: var(--desk-text-meta); overflow-wrap: anywhere; }
+.agent-name small { font-weight: 400; color: var(--ui-text-toned); }
+.agent-state { font-size: var(--desk-text-label); color: var(--ui-text-toned); }
+.agent-identity[data-size="44"] .agent-name, .agent-identity[data-size="64"] .agent-name { font-size: var(--desk-text-body); }
+.agent-identity[data-size="44"] .agent-state, .agent-identity[data-size="64"] .agent-state { font-size: var(--desk-text-meta); }
+@media (forced-colors: active) { .agent-badge { border-color: Canvas; background: CanvasText; } }
+.exec-attempts { list-style: none; padding-left: 0; }
+.exec-attempts > li + li { margin-top: var(--desk-space-2); }
+.exec-attempt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--desk-space-2); align-items: start; }
+.exec-handoff { margin: 0 0 var(--desk-space-1) var(--desk-space-6); font-size: var(--desk-text-label); color: var(--ui-text-toned); }
+.job-agent { margin-top: var(--desk-space-2); }
+.job-disclosure { margin-top: var(--desk-space-5); }
+.agent-source { margin-left: 0.3em; }
+.job-row .who { align-items: center; }

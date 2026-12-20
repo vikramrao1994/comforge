@@ -33,6 +33,8 @@ export type StageId =
 export interface WorkflowStage {
   id: StageId;
   name: string;
+  /** The stage in a few words, for the lane. */
+  brief: string;
   /** What happens in this stage, in one sentence. */
   does: string;
   /** Who or what decides it: never this window. */
@@ -44,6 +46,7 @@ export interface WorkflowStage {
 export const WORKFLOW: readonly WorkflowStage[] = [
   {
     id: "specification",
+    brief: "GitHub issue digest",
     name: "Specification",
     does: "A published specification issue is discovered on GitHub.",
     decidedBy: "the dispatcher's poll of the repository, against the specification's digest",
@@ -51,6 +54,7 @@ export const WORKFLOW: readonly WorkflowStage[] = [
   },
   {
     id: "authorization",
+    brief: "Your exact grant",
     name: "Owner authorization",
     does: "The owner reviews the exact scope and authorizes it; a job without an applied authorization never starts.",
     decidedBy: "you, in a system dialog; a signed grant where the repository requires one",
@@ -58,6 +62,7 @@ export const WORKFLOW: readonly WorkflowStage[] = [
   },
   {
     id: "agent",
+    brief: "Governed checkout",
     name: "Agent",
     does: "The dispatcher prepares a checkout and launches the agent within the authorized launches.",
     decidedBy: "the dispatcher, within the authorization's launch budget",
@@ -65,6 +70,7 @@ export const WORKFLOW: readonly WorkflowStage[] = [
   },
   {
     id: "verification",
+    brief: "Exact-head checks",
     name: "Verification",
     does: "The repository's own validation runs on the agent's committed work.",
     decidedBy: "the repository's validation commands, at the exact head",
@@ -72,6 +78,7 @@ export const WORKFLOW: readonly WorkflowStage[] = [
   },
   {
     id: "delivery",
+    brief: "Verified pull request",
     name: "Delivery",
     does: "The verified head is pushed and a pull request is opened or updated.",
     decidedBy: "the dispatcher, only at the verified head",
@@ -79,6 +86,7 @@ export const WORKFLOW: readonly WorkflowStage[] = [
   },
   {
     id: "checks",
+    brief: "Observed on GitHub",
     name: "Pull request checks",
     does: "GitHub runs the repository's required checks on the delivered head.",
     decidedBy: "GitHub; read back by the dispatcher",
@@ -86,6 +94,7 @@ export const WORKFLOW: readonly WorkflowStage[] = [
   },
   {
     id: "review",
+    brief: "You merge",
     name: "Human review",
     does: "You review and merge the pull request on GitHub. Nothing in this application merges.",
     decidedBy: "you, on GitHub",
@@ -93,6 +102,7 @@ export const WORKFLOW: readonly WorkflowStage[] = [
   },
   {
     id: "cleanup",
+    brief: "After the merge",
     name: "Cleanup",
     does: "After a merge is observed, the job's checkout and branch are removed.",
     decidedBy: "the dispatcher, after the merge is observed",

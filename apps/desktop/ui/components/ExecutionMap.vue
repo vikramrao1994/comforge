@@ -10,6 +10,8 @@
 import { computed, nextTick, ref, useId, watch } from "vue";
 import type { Execution, ExecutionStage, StageId } from "../execution.ts";
 import { shortTime } from "../model.ts";
+import { identity } from "../agents.ts";
+import AgentAvatar from "./AgentAvatar.vue";
 import StatusTag from "./StatusTag.vue";
 
 const props = defineProps<{ execution: Execution; pullRequest?: number | null }>();
@@ -94,11 +96,21 @@ const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delive
         <dt>Source</dt>
         <dd>{{ SOURCE[stage.source.kind] }} · {{ stage.source.text }}<template v-if="stage.source.at"> · <time :datetime="stage.source.at">{{ shortTime(stage.source.at) }}</time></template></dd>
       </dl>
-      <template v-if="stage.branches.length">
-        <h4 class="label">Attempts</h4>
-        <ol class="exec-attempts">
-          <li v-for="b in stage.branches" :key="b.id">
-            <strong>{{ b.name }}</strong> · {{ b.label.text }}<template v-if="b.agent"> · {{ b.agent }}</template> · {{ b.detail }}<template v-if="b.at"> · <time :datetime="b.at">{{ shortTime(b.at) }}</time></template>
+      <template v-if="stage.id === 'agent'">
+        <h4 class="label">Attempt history</h4>
+        <p v-if="!stage.branches.length" class="muted">No attempt is recorded: no agent process was launched.</p>
+        <ol v-else class="exec-attempts">
+          <li v-for="(b, i) in stage.branches" :key="b.id">
+            <p v-if="i > 0 && b.runner && stage.branches[i - 1]?.runner && b.runner !== stage.branches[i - 1]?.runner" class="exec-handoff">
+              Handed over from {{ identity(stage.branches[i - 1]?.runner).name }} to {{ identity(b.runner).name }} (recorded)
+            </p>
+            <div class="exec-attempt">
+              <AgentAvatar :identity="identity(b.runner)" :size="24" :tone="b.label.tone" :active="b.state === 'current'" />
+              <span>
+                <strong>{{ b.name }}</strong> · {{ identity(b.runner).name }}<template v-if="b.agent && b.agent !== b.runner"> ({{ b.agent.slice((b.runner ?? '').length).trim() }})</template> · {{ b.label.text }}
+                <br /><small>{{ b.detail }}<template v-if="b.at"> · <time :datetime="b.at">{{ shortTime(b.at) }}</time></template></small>
+              </span>
+            </div>
           </li>
         </ol>
       </template>
