@@ -98,15 +98,6 @@ export function authorizationState(job: JobSummary): { state: ControlState; text
   return { state: "none", text: "The dispatcher has not received an authorization for this job" };
 }
 
-/** A lifecycle step is shown as reached only when the engine's record evidences it. */
-export interface Step {
-  /** The milestone, said only once the record shows it ("Verification passed"). */
-  name: string;
-  /** What is in progress while this is the current step ("Running and verifying"): never the outcome. */
-  doing: string;
-  reached: boolean;
-  note?: string;
-}
 /** What the checks step says beside its name: never "ready" on incomplete evidence. */
 export function checksNote(job: JobSummary): string | null {
   const ci = job.ci;
@@ -125,59 +116,6 @@ export function checksNote(job: JobSummary): string | null {
     default:
       return ci.state === "stale" ? "the pull request moved to another head" : null;
   }
-}
-
-export function lifecycle(job: JobSummary): Step[] {
-  const order = [
-    "discovered",
-    "awaiting_authorization",
-    "ready",
-    "claimed",
-    "preparing",
-    "running",
-    "verifying",
-    "delivering",
-    "completed",
-  ];
-  const at = order.indexOf(job.state);
-  const past = (state: string) => at >= 0 && at >= order.indexOf(state);
-  const cleanup = cleanupState(job);
-  const merged = cleanup !== null && !["awaiting-merge", "skipped"].includes(cleanup);
-  return [
-    { name: "Discovered", doing: "Discovering", reached: true },
-    {
-      name: "Authorization applied",
-      doing: "Waiting for authorization",
-      reached: job.authorized || past("ready"),
-    },
-    { name: "Agent started", doing: "Starting the agent", reached: job.attempts > 0 },
-    { name: "Verification passed", doing: "Running and verifying", reached: past("delivering") },
-    {
-      name: "Pull request published",
-      doing: "Delivering the pull request",
-      reached: job.pullRequest !== null && job.kind === "initial" ? past("completed") : false,
-      ...(job.kind !== "initial" ? { note: "a revision updates its existing pull request" } : {}),
-    },
-    ...(job.ci
-      ? [
-          {
-            name: "Checks passed",
-            doing: "Waiting for the pull request's checks",
-            reached:
-              job.ci.verdict === "passing" ||
-              (job.ci.verdict === null && job.ci.state === "passing"),
-            ...(checksNote(job) ? { note: checksNote(job) as string } : {}),
-          },
-        ]
-      : []),
-    { name: "Merge observed", doing: "Waiting for your review and merge", reached: merged },
-    {
-      name: "Cleanup",
-      doing: "Cleaning up",
-      reached: cleanup === "cleaned",
-      ...(cleanup && cleanup !== "cleaned" ? { note: cleanup } : {}),
-    },
-  ];
 }
 
 /** Which engine controls apply to a job now. Anything else is not offered. */

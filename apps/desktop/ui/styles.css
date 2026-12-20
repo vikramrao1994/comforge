@@ -147,18 +147,6 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 .banner .why, .banner .next { margin: 0; }
 .banner .actions { grid-column: 2; display: flex; align-items: center; gap: var(--desk-space-2); flex-wrap: wrap; margin-top: var(--desk-space-2); }
 
-/* ── Lifecycle rail: the visual grammar's rail (nodes on a hairline), filled where recorded.
-   The current stage is the one live path: the signal colour, a heavier weight and its word. ── */
-.rail-steps { list-style: none; margin: 0; padding: 0; position: relative; }
-.rail-steps li { position: relative; display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: var(--desk-space-2); padding: 0 0 var(--desk-space-3); }
-.rail-steps li:not(:last-child)::before { content: ""; position: absolute; left: calc(0.625rem - 0.5px); top: 0.9rem; bottom: -0.1rem; width: 1px; background: var(--site-connector); }
-.rail-steps .node { margin: 0.3rem auto 0; width: 10px; height: 10px; border-radius: 999px; border: 1px solid var(--site-node); background: var(--ui-bg); transition: background-color var(--motion-base) var(--motion-ease-standard), border-color var(--motion-base) var(--motion-ease-standard); }
-.rail-steps li[data-reached] .node { background: var(--site-node); }
-.rail-steps li[data-current] .node { border-color: var(--site-signal); border-width: 2px; }
-.rail-steps .name { color: var(--ui-text); }
-.rail-steps li:not([data-reached]):not([data-current]) .name { color: var(--ui-text-muted); }
-.rail-steps li[data-current] .name { font-weight: 600; color: var(--ui-text-highlighted); }
-
 /* ── Event timeline: recorded events only, newest first, on a hairline ────────────────────── */
 .timeline { border-left: 1px solid var(--site-connector); margin: 0 0 0 0.3rem; padding: 0 0 0 var(--desk-space-4); list-style: none; }
 .timeline li { padding: var(--desk-space-1) 0; }
@@ -354,4 +342,38 @@ ul.changes > li[data-widens] { color: var(--ui-text-highlighted); font-weight: 6
 }
 .save-bar .widens {
   font-weight: 600;
+}
+
+/* ── Execution map (#201): one execution's stages beside an inspector. One ordered list, so the
+   map is its own linear fallback; a narrow sheet stacks it. A stage's tone is a border and its
+   words, never colour alone; the stage the job is at carries the signal. ─────────────────── */
+.exec { container-type: inline-size; display: grid; gap: var(--desk-space-3); }
+.exec-stages { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--desk-space-2); }
+.exec-item { position: relative; min-width: 0; }
+.exec-item + .exec-item::before { content: ""; position: absolute; left: calc(-1 * var(--desk-space-2)); top: 1.375rem; width: var(--desk-space-2); height: 1px; background: var(--site-connector); }
+.exec-node { display: grid; gap: 2px; width: 100%; min-height: 2.75rem; text-align: left; padding: var(--desk-space-2); border-radius: var(--radius-group); border: 1px solid var(--border-subtle); border-left-width: 3px; background: var(--desk-sheet); color: var(--ui-text); font: inherit; cursor: pointer; }
+.exec-node:hover { background: var(--surface-row-hover); }
+.exec-node[aria-selected="true"] { background: var(--surface-row-current); box-shadow: inset 0 0 0 1px var(--ui-border-accented); }
+.exec-step { font-size: var(--desk-text-label); color: var(--ui-text-toned); font-variant-numeric: tabular-nums; }
+.exec-name { font-weight: 600; color: var(--ui-text-highlighted); overflow-wrap: anywhere; font-size: var(--desk-text-meta); }
+.exec-state { font-size: var(--desk-text-label); color: var(--ui-text-toned); }
+.exec-item[data-state="done"] .exec-node { border-left-color: var(--ui-success); }
+.exec-item[data-state="current"] .exec-node { border-left-color: var(--site-signal); }
+.exec-item[data-state="waiting-you"] .exec-node, .exec-item[data-state="uncertain"] .exec-node, .exec-item[data-state="stale"] .exec-node, .exec-item[data-state="unknown"] .exec-node { border-left-color: var(--ui-warning); }
+.exec-item[data-state="failed"] .exec-node, .exec-item[data-state="blocked"] .exec-node { border-left-color: var(--ui-error); }
+.exec-item[data-state="not-reached"] .exec-name { color: var(--ui-text-muted); font-weight: 500; }
+.exec-item[data-at] .exec-name { color: var(--ui-text-highlighted); }
+.exec-branches { list-style: none; margin: 0; padding: 0 0 0 var(--desk-space-4); display: flex; flex-wrap: wrap; gap: var(--desk-space-2); border-left: 1px solid var(--site-connector); }
+.exec-branches li { display: grid; gap: 2px; padding: var(--desk-space-1) var(--desk-space-2); border-radius: var(--radius-group); border: 1px solid var(--border-subtle); border-left-width: 3px; font-size: var(--desk-text-meta); }
+.exec-branches li[data-state="done"] { border-left-color: var(--ui-success); }
+.exec-branches li[data-state="current"] { border-left-color: var(--site-signal); }
+.exec-branches li[data-state="failed"] { border-left-color: var(--ui-error); }
+.exec-branches li[data-state="uncertain"], .exec-branches li[data-state="unknown"] { border-left-color: var(--ui-warning); }
+.exec-inspector { padding: var(--desk-space-4); border-radius: var(--radius-group); background: var(--surface-inset); --ui-text-muted: var(--ui-text-toned); }
+.exec-inspector p { margin: var(--desk-space-2) 0; }
+.exec-attempts { margin: 0; padding-left: var(--desk-space-5); font-size: var(--desk-text-meta); }
+@container (max-width: 46rem) {
+  .exec-stages { grid-auto-flow: row; grid-auto-columns: auto; }
+  .exec-item + .exec-item::before { left: var(--desk-space-4); top: calc(-1 * var(--desk-space-2)); width: 1px; height: var(--desk-space-2); }
+  .exec-node { grid-template-columns: 1.5rem minmax(0, 1fr) auto; align-items: baseline; min-height: 2.5rem; }
 }

@@ -1,0 +1,214 @@
+/**
+ * The execution projection as a truth table (issue #201): each fixture is a job as the dispatcher
+ * records it, and the map must say exactly what the record shows, stage by stage.
+ */
+import { describe, expect, test } from "vitest";
+import { type ExecutionRecord, execution, stageOfState, WORKFLOW } from "../execution.ts";
+import type { DispatchEvent, JobSummary } from "../types.ts";
+import { event, job } from "./fake.ts";
+
+const ID = `job-${"1".repeat(32)}`;
+const t = (from: string, to: string, sequence: number, reasonCode?: string): DispatchEvent =>
+  event(ID, sequence, { type: "transition", from, to, ...(reasonCode ? { reasonCode } : {}) });
+const states = (j: JobSummary, events: DispatchEvent[] = [], record: ExecutionRecord | null = null, context?: { listening: boolean; stale: boolean }) =>
+  Object.fromEntries(execution(j, events, record, context).stages.map((s) => [s.id, s.state]));
+const authorized = {
+  authorized: true,
+  reason: null,
+  authorization: { source: "native", authorizationId: "a1", delivery: "draft", expiresAt: "2026-12-25T00:00:00.000Z" },
+};
+
+describe("the workflow template", () => {
+  test("names every stage once, in order, and maps each job state to one stage", () => {
+    expect(WORKFLOW.map((s) => s.id)).toEqual(["specification", "authorization", "agent", "verification", "delivery", "checks", "review", "cleanup"]);
+    expect(stageOfState("running")).toBe("agent");
+    expect(stageOfState("verifying")).toBe("verification");
+    expect(stageOfState("awaiting_authorization")).toBe("authorization");
+    expect(stageOfState("blocked")).toBeNull();
+  });
+});
+
+describe("an execution", () => {
+  test("awaiting approval: the authorization needs you, nothing after it is reached", () => {
+    const s = states(job());
+    expect(s).toMatchObject({ specification: "done", authorization: "waiting-you", agent: "not-reached", delivery: "not-reached" });
+    const e = execution(job(), [], null);
+    expect(e.at).toBe("authorization");
+    expect(e.stages.find((x) => x.id === "authorization")?.next).toBeTruthy();
+    expect(e.layout).toBe("stepper");
+  });
+
+  test("running: the agent is in progress, and says so only from the record", () => {
+    const j = job({ ...authorized, state: "running", attempts: 1, agent: "claude-code" });
+    expect(states(j)).toMatchObject({ authorization: "done", agent: "current", verification: "not-reached" });
+  });
+
+  test("running while no dispatcher listens: the stage says it is not advancing", () => {
+    const j = job({ ...authorized, state: "running", attempts: 1 });
+    const agent = execution(j, [], null, { listening: false, stale: false }).stages.find((s) => s.id === "agent");
+    expect(agent?.summary).toContain("not advancing");
+  });
+
+  test("a stale read never shows a stage as in progress", () => {
+    const j = job({ ...authorized, state: "verifying", attempts: 1 });
+    expect(states(j, [], null, { listening: true, stale: true }).verification).toBe("stale");
+  });
+
+  test("failed validation: the verification stage failed, with the code, and delivery was not reached", () => {
+    const j = job({ ...authorized, state: "failed", reason: "verification-failed", attempts: 1 });
+    const e = execution(j, [t("running", "verifying", 5), t("verifying", "failed", 6, "verification-failed")], null);
+    const v = e.stages.find((s) => s.id === "verification");
+    expect(v?.state).toBe("failed");
+    expect(v?.code).toBe("verification-failed");
+    expect(v?.source.kind).toBe("event");
+    expect(e.stages.find((s) => s.id === "delivery")?.state).toBe("not-reached");
+    expect(e.at).toBe("verification");
+  });
+
+  test("a blocked job whose stopping transition was not read: the first unrecorded stage, said to be inferred", () => {
+    const j = job({ ...authorized, state: "blocked", reason: "preflight-failed", attempts: 0 });
+    const e = execution(j, [], null);
+    const agent = e.stages.find((s) => s.id === "agent");
+    expect(agent?.state).toBe("blocked");
+    expect(agent?.summary).toContain("not read");
+  });
+
+  test("an ambiguous remote write: delivery is uncertain, never published", () => {
+    const j = job({ ...authorized, state: "uncertain", reason: "delivery-incomplete", attempts: 1, pullRequest: 17 });
+    const e = execution(j, [t("delivering", "uncertain", 9, "delivery-incomplete")], { pullRequest: 17 });
+    expect(e.stages.find((s) => s.id === "delivery")?.state).toBe("uncertain");
+    expect(e.stages.find((s) => s.id === "verification")?.state).toBe("done");
+    expect(e.stages.find((s) => s.id === "review")?.state).toBe("not-reached");
+  });
+
+  test("delivered with checks pending: local completion is not GitHub's", () => {
+    const ci = {
+      state: "pending",
+      verdict: "pending" as const,
+      complete: false,
+      requiredKnown: true,
+      head: "a".repeat(40),
+      checkedAt: "2026-12-18T11:00:00.000Z",
+      actionable: [],
+      infrastructure: [],
+    };
+    const j = job({ ...authorized, state: "completed", attempts: 1, pullRequest: 17, ci });
+    const s = states(j, [], { pullRequest: 17, delivery: { result: "complete" } });
+    expect(s).toMatchObject({ delivery: "done", checks: "current", review: "waiting-you", cleanup: "not-reached" });
+  });
+
+  test("delivered, checks passed but the required ones unknown: not called done", () => {
+    const ci = {
+      state: "passing",
+      verdict: "passing" as const,
+      complete: false,
+      requiredKnown: false,
+      head: "a".repeat(40),
+      checkedAt: "2026-12-18T11:00:00.000Z",
+      actionable: [],
+      infrastructure: [],
+    };
+    const j = job({ ...authorized, state: "completed", attempts: 1, pullRequest: 17, ci });
+    expect(states(j, [], { pullRequest: 17, delivery: { result: "complete" } }).checks).not.toBe("done");
+  });
+
+  test("checks failed on the delivered head", () => {
+    const ci = {
+      state: "failing",
+      verdict: "failing" as const,
+      complete: true,
+      requiredKnown: true,
+      head: "a".repeat(40),
+      checkedAt: "2026-12-18T11:00:00.000Z",
+      actionable: ["test"],
+      infrastructure: [],
+    };
+    const j = job({ ...authorized, state: "completed", attempts: 1, pullRequest: 17, ci });
+    const checks = execution(j, [], { pullRequest: 17 }).stages.find((s) => s.id === "checks");
+    expect(checks?.state).toBe("failed");
+    expect(checks?.summary).toContain("test");
+    expect(checks?.source).toMatchObject({ kind: "queue", at: "2026-12-18T11:00:00.000Z" });
+  });
+
+  test("merged and cleaned: every stage the record shows is done, and nothing is current", () => {
+    const j = job({ ...authorized, state: "completed", attempts: 1, pullRequest: 17, cleanup: "cleaned" });
+    const e = execution(j, [], { pullRequest: 17, delivery: { result: "complete" } });
+    expect(e.at).toBeNull();
+    expect(e.stages.filter((s) => s.id !== "checks").every((s) => s.state === "done")).toBe(true);
+  });
+
+  test("a recovery after a lost launch: attempts are branches, the uncertain one says so, and the map is used", () => {
+    const j = job({ ...authorized, state: "running", attempts: 2, agent: "codex" });
+    const record: ExecutionRecord = {
+      attempts: [
+        { n: 1, agent: "claude-code", phase: "launching", startedAt: "2026-12-18T10:01:00.000Z", endedAt: null },
+        { n: 2, agent: "codex", agentVersion: "1.2.0", phase: "running", startedAt: "2026-12-18T10:05:00.000Z", endedAt: null },
+      ],
+    };
+    const e = execution(j, [], record);
+    const agent = e.stages.find((s) => s.id === "agent");
+    expect(agent?.branches.map((b) => [b.name, b.state, b.agent])).toEqual([
+      ["Attempt 1", "uncertain", "claude-code"],
+      ["Attempt 2", "current", "codex 1.2.0"],
+    ]);
+    expect(e.layout).toBe("map");
+  });
+
+  test("an attempt that timed out, then a retry that succeeded", () => {
+    const j = job({ ...authorized, state: "verifying", attempts: 2 });
+    const record: ExecutionRecord = {
+      attempts: [
+        {
+          n: 1,
+          agent: "claude-code",
+          phase: "exited",
+          startedAt: "2026-12-18T10:01:00.000Z",
+          endedAt: "2026-12-18T10:30:00.000Z",
+          exit: { code: null, timedOut: true },
+        },
+        { n: 2, agent: "claude-code", phase: "exited", startedAt: "2026-12-18T10:31:00.000Z", endedAt: "2026-12-18T10:40:00.000Z", exit: { code: 0 } },
+      ],
+    };
+    const agent = execution(j, [], record).stages.find((s) => s.id === "agent");
+    expect(agent?.state).toBe("done");
+    expect(agent?.branches.map((b) => b.state)).toEqual(["failed", "done"]);
+  });
+
+  test("a question pending: the agent stage is in progress and the job's banner holds the answer", () => {
+    const j = job({
+      ...authorized,
+      state: "running",
+      attempts: 1,
+      intervention: { requestId: "q1", kind: "question", state: "pending", text: "Which?", expiresAt: null } as JobSummary["intervention"],
+    });
+    const agent = execution(j, [], null).stages.find((s) => s.id === "agent");
+    expect(agent?.state).toBe("current");
+    expect(agent?.next).toContain("Answer");
+  });
+
+  test("cancelled while awaiting approval: it stopped at authorization; nothing after is pending", () => {
+    const j = job({ state: "cancelled", reason: null });
+    const s = states(j, [t("awaiting_authorization", "cancelled", 3)]);
+    expect(s.authorization).toBe("stopped");
+    expect(s.agent).toBe("not-reached");
+  });
+
+  test("superseded by a revision", () => {
+    const j = job({ state: "superseded", reason: null });
+    const e = execution(j, [t("awaiting_authorization", "superseded", 3)], null);
+    expect(e.stages.find((s) => s.id === "authorization")?.summary).toContain("newer revision");
+  });
+
+  test("an unknown job state is never drawn as progress", () => {
+    const j = job({ ...authorized, state: "teleporting", attempts: 1 });
+    const e = execution(j, [], null);
+    expect(e.stages.some((s) => s.state === "current")).toBe(false);
+    expect(e.at).toBeNull();
+  });
+
+  test("only this job's events are sources", () => {
+    const other = event(`job-${"2".repeat(32)}`, 1, { type: "authorized" });
+    const s = execution(job({ ...authorized, state: "ready" }), [other], null).stages.find((x) => x.id === "authorization");
+    expect(s?.source.kind).not.toBe("event");
+  });
+});

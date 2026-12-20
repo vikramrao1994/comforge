@@ -8,11 +8,12 @@
 import IconAction from "../components/IconAction.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import EventTimeline from "../components/EventTimeline.vue";
-import LifecycleRail from "../components/LifecycleRail.vue";
+import ExecutionMap from "../components/ExecutionMap.vue";
 import StateBanner from "../components/StateBanner.vue";
 import StatusTag from "../components/StatusTag.vue";
 import { authorizationState, controlsFor, shortTime } from "../model.ts";
-import { type DeliveryRecord, deliveryEvidence, jobStatus, launchBudget, questionState, rail } from "../presentation.ts";
+import { type ExecutionRecord, execution } from "../execution.ts";
+import { type DeliveryRecord, deliveryEvidence, jobStatus, launchBudget, questionState } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import JobEvidence from "./job/JobEvidence.vue";
 import JobFollowUp from "./job/JobFollowUp.vue";
@@ -55,6 +56,15 @@ const merged = computed(() => (job.value ? { ...job.value, cancelRequested: reco
 const status = computed(() => (merged.value ? jobStatus(merged.value) : null));
 const controls = computed(() => (merged.value ? controlsFor(merged.value) : []));
 const events = computed(() => store.events.filter((e) => e.jobId === jobId.value));
+// The execution map: what the record shows, stage by stage (execution.ts).
+const run = computed(() =>
+  merged.value
+    ? execution(merged.value, events.value, record.value as ExecutionRecord | null, {
+        listening: ["listening", "external", "draining"].includes(String(store.runtime?.state)),
+        stale: store.stale,
+      })
+    : null,
+);
 const attempt = computed(() => record.value?.attempts?.at(-1) ?? null);
 const uncertain = computed(() => store.uncertain[jobId.value]);
 const budget = computed(() => (merged.value ? launchBudget(merged.value) : null));
@@ -205,18 +215,18 @@ function primary() {
 
     <JobEvidence v-if="merged && (merged.issue || merged.pullRequest)" :job="merged" />
 
-    <div class="split">
-      <section aria-labelledby="lifecycle">
-        <h2 id="lifecycle">Lifecycle</h2>
-        <LifecycleRail :steps="rail(merged)" />
-        <small>A step is shown as recorded only when the dispatcher's own record shows it.</small>
-      </section>
-      <section aria-labelledby="activity">
-        <h2 id="activity">Activity</h2>
-        <p v-if="events.length === 0" class="muted">No events read for this job yet.</p>
-        <EventTimeline v-else :events="events" />
-      </section>
-    </div>
+    <section v-if="run" aria-labelledby="execution">
+      <div class="section-head">
+        <h2 id="execution">Execution</h2>
+        <small>Read-only, from the dispatcher's record<template v-if="store.lastRefreshed"> · read {{ shortTime(store.lastRefreshed) }}</template></small>
+      </div>
+      <ExecutionMap :execution="run" :pull-request="merged.pullRequest" @open-pull-request="open('pull', merged.pullRequest)" />
+    </section>
+    <section aria-labelledby="activity">
+      <h2 id="activity">Recorded events</h2>
+      <p v-if="events.length === 0" class="muted">No events read for this job yet.</p>
+      <EventTimeline v-else :events="events" />
+    </section>
 
     <details>
       <summary>Execution details and sanitized output</summary>

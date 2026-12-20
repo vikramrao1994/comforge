@@ -15,21 +15,31 @@ import { appearance, setAppearance } from "../appearance.ts";
 import EmptyState from "../components/EmptyState.vue";
 import IconAction from "../components/IconAction.vue";
 import FlowStepper from "../components/FlowStepper.vue";
-import LifecycleRail from "../components/LifecycleRail.vue";
+import ExecutionMap from "../components/ExecutionMap.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
 import StateBanner from "../components/StateBanner.vue";
 import StatusTag from "../components/StatusTag.vue";
 import type { Label, Tone } from "../model.ts";
-import { jobStatus, rail } from "../presentation.ts";
+import { execution } from "../execution.ts";
+import { jobStatus } from "../presentation.ts";
 import { job } from "../test/fake.ts";
 
 const TONES: Tone[] = ["neutral", "info", "ok", "warn", "error"];
 const STATES = ["awaiting_authorization", "ready", "running", "verifying", "delivering", "completed", "blocked", "failed", "uncertain", "cancelled", "superseded"];
 const labels: Label[] = STATES.map((state) => jobStatus(job({ state, pullRequest: state === "completed" ? 57 : null, cleanup: state === "completed" ? { state: "awaiting-merge" } : null })).label);
-const rails = [
-  { name: "Authorized, waiting", steps: rail(job({ state: "ready", authorized: true })) },
-  { name: "Running", steps: rail(job({ state: "running", authorized: true, attempts: 1 })) },
-  { name: "Pull request open", steps: rail(job({ state: "completed", authorized: true, attempts: 1, pullRequest: 57, cleanup: { state: "awaiting-merge" } })) },
+const runs = [
+  { name: "Awaiting approval", run: execution(job(), [], null) },
+  { name: "Verification failed", run: execution(job({ state: "failed", reason: "verification-failed", authorized: true, attempts: 1 }), [{ eventId: "g:6", jobId: job().jobId, sequence: 6, at: "2026-12-18T10:20:00.000Z", type: "transition", repository: "example/widgets", ticket: "WIDGET-42", from: "verifying", to: "failed", reasonCode: "verification-failed" }], null) },
+  {
+    name: "Retried with another agent (map)",
+    run: execution(job({ state: "running", authorized: true, attempts: 2, agent: "codex" }), [], {
+      attempts: [
+        { n: 1, agent: "claude-code", phase: "exited", startedAt: "2026-12-18T10:01:00.000Z", endedAt: "2026-12-18T10:30:00.000Z", exit: { code: null, timedOut: true } },
+        { n: 2, agent: "codex", phase: "running", startedAt: "2026-12-18T10:31:00.000Z", endedAt: null },
+      ],
+    }),
+  },
+  { name: "Pull request open, checks pending", run: execution(job({ state: "completed", authorized: true, attempts: 1, pullRequest: 57, cleanup: { state: "awaiting-merge" }, ci: { state: "pending", verdict: "pending", complete: false, requiredKnown: true, head: "c0ffee".padEnd(40, "0"), checkedAt: "2026-12-18T11:00:00.000Z", actionable: [], infrastructure: [] } }), [], { pullRequest: 57, delivery: { result: "complete" } }) },
 ];
 const feedback = useFeedback();
 const palette = ref(false);
@@ -167,12 +177,10 @@ const cycle = () => {
       </section>
 
       <section aria-labelledby="g-rail" class="panel">
-        <h2 id="g-rail">Lifecycle rail and evidence packets</h2>
-        <div class="grid">
-          <div v-for="r in rails" :key="r.name">
-            <h3 class="mb-2">{{ r.name }}</h3>
-            <LifecycleRail :steps="r.steps" />
-          </div>
+        <h2 id="g-rail">Execution map and evidence packets</h2>
+        <div v-for="r in runs" :key="r.name" class="group-block">
+          <h3 class="mb-2">{{ r.name }}</h3>
+          <ExecutionMap :execution="r.run" :pull-request="57" />
         </div>
         <div class="bar">
           <span class="packet" data-bound>digest <b>{{ "a".repeat(64) }}</b></span>

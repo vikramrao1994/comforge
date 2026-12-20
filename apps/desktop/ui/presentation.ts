@@ -10,7 +10,7 @@
  * opened at a binding). Local state can say "waiting for the dispatcher"; only a record can say
  * "done".
  */
-import { isActive, jobLabel, type Label, lifecycle, type Step } from "./model.ts";
+import { isActive, jobLabel, type Label } from "./model.ts";
 import { explain, type Reason } from "./reasons.ts";
 import type { Intervention, JobSummary, RuntimeState, StatusResult } from "./types.ts";
 
@@ -371,18 +371,6 @@ export const scopeCounts = (jobs: readonly JobSummary[]) => ({
 });
 
 // ── Lifecycle rail ───────────────────────────────────────────────────────────────────────
-
-export interface RailStep extends Step {
-  /** The step the job is at now: the first not reached, while the job is still moving. */
-  current: boolean;
-}
-
-export function rail(job: JobSummary): RailStep[] {
-  const steps = lifecycle(job);
-  const moving = !isFinished(job) && !["blocked", "failed", "uncertain"].includes(job.state);
-  const at = moving ? steps.findIndex((s) => !s.reached) : -1;
-  return steps.map((s, i) => ({ ...s, current: i === at }));
-}
 
 // ── Delivery evidence ────────────────────────────────────────────────────────────────────
 

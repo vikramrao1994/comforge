@@ -1,0 +1,485 @@
+/**
+ * One execution (a job) as stages, for the execution map and its inspector (issue #201). The map
+ * is a read-only projection of what the dispatcher recorded: the queue's summary of the job, the
+ * job's own events and, when read, its record (`inspect`). Pure, tested as a truth table
+ * (ui/test/execution.test.ts). It never invents progress, a percentage or a success: a stage is
+ * done only when the record shows it, the stage a job stopped at is named from the transition that
+ * stopped it, and what this window cannot know is said to be unknown.
+ *
+ * The workflow (the configured template every job follows) is `WORKFLOW` below; an execution is
+ * one job's actual path through it. Retries and follow-up rounds are real branches: an agent
+ * attempt per launch, read from the record, never drawn from a guess.
+ */
+import { isActive, type Label } from "./model.ts";
+import {
+  awaitingReview,
+  type DeliveryRecord,
+  deliveryEvidence,
+  jobStatus,
+} from "./presentation.ts";
+import type { DispatchEvent, JobSummary } from "./types.ts";
+
+export type StageId =
+  | "specification"
+  | "authorization"
+  | "agent"
+  | "verification"
+  | "delivery"
+  | "checks"
+  | "review"
+  | "cleanup";
+
+/** The configured lifecycle every job follows: what decides each stage and what authority it needs. */
+export interface WorkflowStage {
+  id: StageId;
+  name: string;
+  /** What happens in this stage, in one sentence. */
+  does: string;
+  /** Who or what decides it: never this window. */
+  decidedBy: string;
+  /** The job states in which a job is at this stage. */
+  states: readonly string[];
+}
+
+export const WORKFLOW: readonly WorkflowStage[] = [
+  {
+    id: "specification",
+    name: "Specification",
+    does: "A published specification issue is discovered on GitHub.",
+    decidedBy: "the dispatcher's poll of the repository, against the specification's digest",
+    states: ["discovered"],
+  },
+  {
+    id: "authorization",
+    name: "Owner authorization",
+    does: "The owner reviews the exact scope and authorizes it; a job without an applied authorization never starts.",
+    decidedBy: "you, in a system dialog; a signed grant where the repository requires one",
+    states: ["awaiting_authorization", "ready"],
+  },
+  {
+    id: "agent",
+    name: "Agent",
+    does: "The dispatcher prepares a checkout and launches the agent within the authorized launches.",
+    decidedBy: "the dispatcher, within the authorization's launch budget",
+    states: ["claimed", "preparing", "running"],
+  },
+  {
+    id: "verification",
+    name: "Verification",
+    does: "The repository's own validation runs on the agent's committed work.",
+    decidedBy: "the repository's validation commands, at the exact head",
+    states: ["verifying"],
+  },
+  {
+    id: "delivery",
+    name: "Delivery",
+    does: "The verified head is pushed and a pull request is opened or updated.",
+    decidedBy: "the dispatcher, only at the verified head",
+    states: ["delivering"],
+  },
+  {
+    id: "checks",
+    name: "Pull request checks",
+    does: "GitHub runs the repository's required checks on the delivered head.",
+    decidedBy: "GitHub; read back by the dispatcher",
+    states: [],
+  },
+  {
+    id: "review",
+    name: "Human review",
+    does: "You review and merge the pull request on GitHub. Nothing in this application merges.",
+    decidedBy: "you, on GitHub",
+    states: ["completed"],
+  },
+  {
+    id: "cleanup",
+    name: "Cleanup",
+    does: "After a merge is observed, the job's checkout and branch are removed.",
+    decidedBy: "the dispatcher, after the merge is observed",
+    states: [],
+  },
+];
+
+/** A stage's state in one execution. */
+export type StageState =
+  | "done"
+  | "current"
+  | "waiting-you"
+  | "pending"
+  | "failed"
+  | "blocked"
+  | "uncertain"
+  | "stale"
+  | "unknown"
+  | "stopped"
+  | "not-reached";
+
+export interface StageSource {
+  /** Where this stage's state comes from: a recorded event, the queue's summary, the job record. */
+  kind: "event" | "queue" | "record" | "none";
+  text: string;
+  at: string | null;
+}
+
+/** An agent attempt, read from the job record: one per launch. */
+export interface Branch {
+  id: string;
+  name: string;
+  state: StageState;
+  label: Label;
+  detail: string;
+  at: string | null;
+  agent: string | null;
+}
+
+export interface ExecutionStage {
+  id: StageId;
+  name: string;
+  state: StageState;
+  label: Label;
+  /** What the record says about this stage, in one sentence. */
+  summary: string;
+  /** The exact reason code, when the job stopped here. */
+  code: string | null;
+  /** What may be done next, when the job is at this stage; actions stay on the job's banner. */
+  next: string | null;
+  source: StageSource;
+  branches: Branch[];
+}
+
+export interface Execution {
+  stages: ExecutionStage[];
+  /** Where the job is (or stopped); null when it finished. */
+  at: StageId | null;
+  /** "map" draws the attempts as branches; a single straight run reads as a stepper. */
+  layout: "stepper" | "map";
+}
+
+/** What an attempt from `inspect` carries (read loosely: the record may be older or newer). */
+export interface AttemptRecord {
+  n?: number;
+  agent?: string;
+  agentVersion?: string | null;
+  startedAt?: string;
+  endedAt?: string | null;
+  phase?: string;
+  outcome?: { status?: string } | string | null;
+  exit?: { code?: number | null; timedOut?: boolean; cancelled?: boolean } | null;
+}
+export interface ExecutionRecord extends DeliveryRecord {
+  attempts?: AttemptRecord[];
+}
+
+const LABELS: Record<StageState, Label> = {
+  done: { text: "Recorded", tone: "ok" },
+  current: { text: "In progress", tone: "info" },
+  "waiting-you": { text: "Needs you", tone: "warn" },
+  pending: { text: "Waiting", tone: "neutral" },
+  failed: { text: "Failed", tone: "error" },
+  blocked: { text: "Blocked", tone: "error" },
+  uncertain: { text: "Outcome unknown", tone: "warn" },
+  stale: { text: "Out of date", tone: "warn" },
+  unknown: { text: "Unknown", tone: "warn" },
+  stopped: { text: "Stopped here", tone: "neutral" },
+  "not-reached": { text: "Not reached", tone: "neutral" },
+};
+
+/** The stage a job state belongs to. */
+export function stageOfState(state: string | undefined): StageId | null {
+  if (!state) return null;
+  return WORKFLOW.find((s) => s.states.includes(state))?.id ?? null;
+}
+
+const cleanupOf = (job: JobSummary): string | null =>
+  typeof job.cleanup === "string" ? job.cleanup : (job.cleanup?.state ?? null);
+
+function attemptBranch(a: AttemptRecord, i: number, last: boolean, jobState: string): Branch {
+  const n = a.n ?? i + 1;
+  const outcome = typeof a.outcome === "string" ? a.outcome : (a.outcome?.status ?? null);
+  let state: StageState;
+  let detail: string;
+  if (a.phase === "launching") {
+    state = "uncertain";
+    detail = "Recorded as launching: whether the agent started is not known.";
+  } else if (
+    a.phase === "running" ||
+    (!a.endedAt && last && ["running", "claimed", "preparing"].includes(jobState))
+  ) {
+    state = "current";
+    detail = "Running now.";
+  } else if (a.exit?.cancelled) {
+    state = "stopped";
+    detail = "Cancelled.";
+  } else if (a.exit?.timedOut) {
+    state = "failed";
+    detail = "Timed out.";
+  } else if (outcome) {
+    state = ["failed", "error", "refused"].includes(outcome) ? "failed" : "done";
+    detail = `Ended: ${outcome}.`;
+  } else if (a.endedAt) {
+    state = a.exit?.code === 0 ? "done" : "failed";
+    detail =
+      a.exit?.code === 0 || a.exit?.code === undefined
+        ? "Ended."
+        : `Ended with exit code ${a.exit?.code}.`;
+  } else {
+    state = "unknown";
+    detail = "The record does not say how it ended.";
+  }
+  return {
+    id: `attempt-${n}`,
+    name: `Attempt ${n}`,
+    state,
+    label: LABELS[state],
+    detail,
+    at: a.endedAt ?? a.startedAt ?? null,
+    agent: a.agent ? `${a.agent}${a.agentVersion ? ` ${a.agentVersion}` : ""}` : null,
+  };
+}
+
+/** The latest event of this job that belongs to a stage. */
+function eventFor(events: readonly DispatchEvent[], stage: StageId): DispatchEvent | null {
+  for (const e of events) {
+    // events are newest first
+    if (stage === "specification" && e.type === "discovered") return e;
+    if (stage === "authorization" && e.type === "authorized") return e;
+    if (stage === "agent" && e.type === "attempt") return e;
+    if (e.type === "transition" && stageOfState(e.to) === stage) return e;
+  }
+  return null;
+}
+
+/**
+ * The execution of one job. `listening`: whether a dispatcher is listening now (a stage in
+ * progress while none is cannot advance, and says so). `stale`: the window's last read failed.
+ */
+export function execution(
+  job: JobSummary,
+  events: readonly DispatchEvent[],
+  record: ExecutionRecord | null,
+  context: { listening: boolean; stale: boolean } = { listening: true, stale: false },
+): Execution {
+  const mine = events.filter((e) => e.jobId === job.jobId).sort((a, b) => b.sequence - a.sequence);
+  const status = jobStatus(job);
+  const stopped = ["blocked", "failed", "uncertain"].includes(job.state);
+  const ended = ["cancelled", "superseded"].includes(job.state);
+  // Where a stopped job stopped: the stage of the state it left, from the transition that stopped it.
+  const stopEvent =
+    stopped || ended ? mine.find((e) => e.type === "transition" && e.to === job.state) : undefined;
+  const stopStage: StageId | null = stopEvent ? stageOfState(stopEvent.from) : null;
+  const delivery = deliveryEvidence(job, record);
+  const cleanup = cleanupOf(job);
+  const merged = cleanup !== null && !["awaiting-merge", "skipped"].includes(cleanup);
+  const attempts = record?.attempts ?? [];
+
+  const reached: Record<StageId, boolean> = {
+    specification: true,
+    authorization:
+      job.authorized ||
+      ["ready", "claimed", "preparing", "running", "verifying", "delivering", "completed"].includes(
+        job.state,
+      ),
+    agent: job.attempts > 0 && !["claimed", "preparing", "running"].includes(job.state),
+    verification:
+      ["delivering", "completed"].includes(job.state) ||
+      (job.state === "uncertain" && stopStage === "delivery"),
+    delivery: delivery.state === "published" || delivery.state === "left-to-owner",
+    checks: job.ci ? job.ci.verdict === "passing" && job.ci.complete : false,
+    review: merged,
+    cleanup: cleanup === "cleaned",
+  };
+
+  // The first stage the record does not show, for a stop whose transition was not read.
+  const firstOpen =
+    WORKFLOW.find((s) => !reached[s.id] && (s.id !== "checks" || job.ci))?.id ?? null;
+  const inferred = (stopped || ended) && !stopStage;
+  // The stage the job is at now, while it moves.
+  let at: StageId | null = null;
+  if (job.state === "discovered" || job.state === "awaiting_authorization") at = "authorization";
+  else if (job.state === "ready" || isActive(job))
+    at = stageOfState(job.state === "ready" ? "claimed" : job.state);
+  else if (stopped) at = stopStage ?? firstOpen;
+  else if (job.state === "completed") {
+    if (merged && cleanup !== "cleaned") at = "cleanup";
+    else if (job.ci && !reached.checks && delivery.state === "published") at = "checks";
+    else if (awaitingReview(job)) at = "review";
+  }
+
+  const stages: ExecutionStage[] = WORKFLOW.filter(
+    (w) => w.id !== "checks" || job.ci || job.state === "completed",
+  ).map((w) => {
+    const event = eventFor(mine, w.id);
+    let state: StageState = reached[w.id] ? "done" : "not-reached";
+    let summary = "";
+    let code: string | null = null;
+    let next: string | null = null;
+    let source: StageSource = event
+      ? {
+          kind: "event",
+          text: `${event.type === "transition" ? `${event.from ?? "?"} → ${event.to ?? "?"}` : event.type} (event ${event.sequence})`,
+          at: event.at,
+        }
+      : { kind: "none", text: "No event read for this stage", at: null };
+
+    switch (w.id) {
+      case "specification":
+        summary = job.issue
+          ? `Issue #${job.issue}${job.ticket ? ` (${job.ticket})` : ""} in ${job.repository}.`
+          : `In ${job.repository}.`;
+        if (!event) source = { kind: "queue", text: "The queue's record of the job", at: null };
+        break;
+      case "authorization":
+        if (reached.authorization)
+          summary = job.authorization
+            ? `Applied (${job.authorization.source}); expires ${job.authorization.expiresAt}.`
+            : "Applied.";
+        else if (job.reason === "authorization-expired") {
+          state = "blocked";
+          summary = "The authorization expired before the work could use it.";
+        } else {
+          state = "waiting-you";
+          summary = "Waiting for your approval. Nothing starts without it.";
+        }
+        if (!event && job.authorization)
+          source = { kind: "queue", text: "The queue's authorization summary", at: null };
+        break;
+      case "agent":
+        summary =
+          job.attempts > 0
+            ? `${job.attempts} attempt${job.attempts === 1 ? "" : "s"}${job.agent ? ` · ${job.agent}` : ""}.`
+            : "Not started.";
+        if (job.launches)
+          summary += ` ${job.launches.used} of ${job.launches.authorized} launches used.`;
+        if (!event && attempts.length)
+          source = {
+            kind: "record",
+            text: "The job record's attempts",
+            at: attempts.at(-1)?.startedAt ?? null,
+          };
+        break;
+      case "verification":
+        summary = reached.verification
+          ? "The repository's validation passed at the verified head."
+          : "Runs after the agent commits its work.";
+        break;
+      case "delivery":
+        summary = delivery.text;
+        if (delivery.state === "recorded-unconfirmed" || delivery.state === "unknown")
+          state = "uncertain";
+        if (delivery.state === "refused-before-write") state = "blocked";
+        if (delivery.state !== "not-yet" && !event)
+          source = { kind: "record", text: "The job record's delivery", at: null };
+        break;
+      case "checks": {
+        const ci = job.ci;
+        if (!ci) {
+          summary = "No checks are recorded for the delivered head.";
+          state =
+            job.state === "completed" && delivery.state === "published" ? "unknown" : "not-reached";
+          break;
+        }
+        source = {
+          kind: "queue",
+          text: `Checks read back at head ${ci.head.slice(0, 12)}`,
+          at: ci.checkedAt,
+        };
+        if (ci.state === "stale") {
+          state = "stale";
+          summary = "The pull request moved to another head: these checks are not about it.";
+        } else if (ci.verdict === "passing") {
+          state = ci.complete ? "done" : "unknown";
+          summary = ci.complete
+            ? "Every required check passed."
+            : "Passing so far, but the required checks are not known: not called ready.";
+        } else if (ci.verdict === "failing") {
+          state = "failed";
+          summary = `Failed: ${ci.actionable.join(", ") || "a check"}.`;
+        } else if (ci.verdict === "infrastructure") {
+          state = "failed";
+          summary = `Not the code: ${ci.infrastructure.join(", ") || "a check"} was cancelled, timed out or errored.`;
+        } else if (ci.verdict === "pending") {
+          state = "pending";
+          summary = "Still running on GitHub.";
+        } else {
+          state = "unknown";
+          summary = "Cannot be judged from what was read.";
+        }
+        break;
+      }
+      case "review":
+        if (merged) summary = "The merge was observed.";
+        else if (awaitingReview(job)) {
+          state = "waiting-you";
+          summary = `Pull request #${job.pullRequest} is open for your review. Merging is yours, on GitHub.`;
+        } else
+          summary =
+            job.state === "completed" && !job.pullRequest
+              ? "No pull request to review."
+              : "After delivery.";
+        break;
+      case "cleanup":
+        summary =
+          cleanup === "cleaned"
+            ? "The checkout and branch were removed."
+            : cleanup
+              ? `Cleanup: ${cleanup}.`
+              : "After the merge is observed.";
+        if (cleanup === "failed") state = "failed";
+        break;
+    }
+
+    if (w.id === at) {
+      if (stopped) {
+        state =
+          job.state === "uncertain" ? "uncertain" : job.state === "blocked" ? "blocked" : "failed";
+        summary = status.reason?.summary ?? status.headline;
+        if (inferred)
+          summary +=
+            " (The transition that stopped it was not read; this is the first stage the record does not show.)";
+        code = job.reason;
+        next = status.next ?? (status.action ? status.action.label.replace(/…$/, "") : null);
+      } else if (state === "not-reached" || state === "pending") {
+        state = "current";
+        if (job.state === "ready") summary = "Authorized; waiting for the dispatcher to start it.";
+        else if (isActive(job)) summary = status.headline;
+        if (isActive(job) && !context.listening)
+          summary += " No dispatcher is listening now: this stage is not advancing.";
+        next = status.next;
+      } else if (state === "waiting-you") next = status.next ?? status.action?.label ?? null;
+    }
+    // Cancelled or superseded: the stage it ended at says so; nothing after it is drawn as pending.
+    if (ended && !reached[w.id] && state !== "done") {
+      if (w.id === (stopStage ?? firstOpen)) {
+        state = "stopped";
+        summary =
+          job.state === "cancelled"
+            ? "Cancelled here."
+            : "Replaced here by a newer revision of the issue.";
+      } else state = "not-reached";
+    }
+    if (context.stale && state === "current") state = "stale";
+
+    const branches =
+      w.id === "agent"
+        ? attempts.map((a, i) => attemptBranch(a, i, i === attempts.length - 1, job.state))
+        : [];
+    return {
+      id: w.id,
+      name: w.name,
+      state,
+      label: LABELS[state],
+      summary,
+      code,
+      next,
+      source,
+      branches,
+    };
+  });
+
+  const branching =
+    attempts.length > 1 ||
+    job.kind === "revision" ||
+    Boolean(job.followUpOf) ||
+    (job.followUp?.jobs.length ?? 0) > 0;
+  return { stages, at, layout: branching ? "map" : "stepper" };
+}

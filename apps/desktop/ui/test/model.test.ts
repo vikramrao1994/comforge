@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { addRepository, emptyConfig, keyFor, removeRepository, removeSecretBinding, setCommands, setSecretBinding } from "../draft.ts";
-import { authorizationState, controlsFor, gaps, jobLabel, lifecycle, mergeEvents, runtimeLabel } from "../model.ts";
+import { authorizationState, controlsFor, gaps, jobLabel, mergeEvents, runtimeLabel } from "../model.ts";
 import type { DispatchConfig, RuntimeState } from "../types.ts";
 import { event, job } from "./fake.ts";
 
@@ -10,19 +10,6 @@ describe("what a job is called", () => {
     expect(jobLabel(job({ state: "ready", authorized: true })).text).toBe("Authorized · waiting to start");
     expect(jobLabel(job({ state: "completed", pullRequest: 57, cleanup: { state: "awaiting-merge" } })).text).toBe("Pull request open · awaiting review");
     expect(jobLabel(job({ state: "completed", pullRequest: 57, cleanup: { state: "cleaned" } })).text).toBe("Completed · cleaned up");
-    const steps = (j: ReturnType<typeof job>) => Object.fromEntries(lifecycle(j).map((s) => [s.name, s.reached]));
-    const published = steps(job({ state: "completed", authorized: true, attempts: 1, pullRequest: 57, cleanup: { state: "awaiting-merge" } }));
-    expect(published["Pull request published"]).toBe(true);
-    expect(published["Merge observed"]).toBe(false);
-    expect(published.Cleanup).toBe(false);
-    const failedCleanup = steps(job({ state: "completed", authorized: true, attempts: 1, pullRequest: 57, cleanup: { state: "failed" } }));
-    expect(failedCleanup["Merge observed"]).toBe(true);
-    expect(failedCleanup.Cleanup).toBe(false);
-    // Authorized is not started; a running job has not passed verification.
-    const authorized = steps(job({ state: "ready", authorized: true }));
-    expect(authorized["Authorization applied"]).toBe(true);
-    expect(authorized["Agent started"]).toBe(false);
-    expect(steps(job({ state: "running", authorized: true, attempts: 1 }))["Verification passed"]).toBe(false);
   });
 
   test("a cancellation request is not a cancellation, and an unknown state keeps its own name", () => {
