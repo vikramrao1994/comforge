@@ -27,10 +27,22 @@ const feedback = useFeedback();
 const palette = ref(false);
 const mac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 /** Cmd/Ctrl+K opens the palette from anywhere; it only ever navigates. */
-function onKey(event: KeyboardEvent) {
+async function onKey(event: KeyboardEvent) {
   if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
     event.preventDefault();
-    palette.value = !palette.value;
+    // Decided from the dialog itself, not the last known flag: the dialog's close event comes in a
+    // later task, so after Escape the flag can still say open while the dialog is closed. Then
+    // the flag is reset first, so setting it opens the dialog again.
+    const open = document.querySelector<HTMLDialogElement>("dialog.palette")?.open ?? false;
+    if (open) {
+      palette.value = false;
+      return;
+    }
+    if (palette.value) {
+      palette.value = false;
+      await nextTick();
+    }
+    palette.value = true;
   }
 }
 const main = ref<HTMLElement | null>(null);

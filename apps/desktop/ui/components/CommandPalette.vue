@@ -40,6 +40,9 @@ watch(
   },
 );
 function closed() {
+  // A close event that arrives while the dialog is open is about an earlier close (the browser
+  // fires it in a later task: Escape, then Cmd+K at once): it must not close the reopened palette.
+  if (dialog.value?.open) return;
   emit("close");
   opener?.focus();
   opener = null;
