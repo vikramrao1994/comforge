@@ -168,6 +168,121 @@ session did not have.
 **Window, route changes** (the same fixture runs, p50 / p95 ms, three runs each on a quiet
 machine): before 28–30 / 38–58; after 26–29 / 36–51. The same; no change is claimed.
 
+## Revision (R1–R10)
+
+After the first delivery (head `27721829`), the owner's review asked for ten changes in the same
+pull request, with 0.1.4's release record and the 0.1.5 release: a packaged update rehearsal
+(R1), the engine's head-of-line blocking removed (R2), an execution that fails honest (R3), a
+crash record of allowlisted facts (R4), a visual Workflows lane (R5), the execution near the top
+(R6), accessibility and release evidence (R7), and agent identities with truthful states and
+handoffs (R8–R10). Their design inputs (two mockups, an acceptance matrix, four avatar artifacts)
+were pulled and verified by SHA-256.
+
+### R1: the update, rehearsed with packaged builds
+
+`scripts/update-rehearsal.ts` builds packaged applications with a throwaway key pair, serves an
+update feed on the build machine, and drives the installed copy through `--update-check` and
+`--update-install`. In this revision those two now run inside a task on Tauri's runtime, the
+window's own execution context, where 0.1.3 aborted; `--from` builds the installed copy from
+another source tree; a truncated download joined the cases.
+
+| Rehearsal | Installed → offered | Cases | Result |
+|---|---|---|---|
+| From 0.1.4's own source (`git archive 2905c942`) to this candidate | 0.1.4 → 0.1.5 | 14 | all pass |
+| This candidate to a next patch version (the fixed check, download and install in the window's context) | 0.1.5 → 0.1.6 | 14 | all pass |
+
+The cases, in each run: the feed offers this version (nothing to do); an older one (never a
+downgrade); a newer one (a check reports it, installs nothing); the archive changed after signing,
+cut off halfway, signed with another key, or a newer version paired with an older signature (each
+refused, nothing changed); a feed that is not a feed, unavailable, or naming no release yet
+(nothing changed); the dispatcher holding the profile (deferred); then the installation (the new
+version, its code signature intact, its engine verified), the profile's files byte for byte as
+before, and a further check with nothing to do. Update archive: 31.9 MB.
+
+Not covered by the rehearsal: the owner's real key and the public feed (only a published release
+has them), two installations started at once from two processes (one process serializes its
+operations, tested in `update.rs`), and the credential store (an update never touches it: the
+updater replaces the bundle only, and the profile check shows the configuration untouched).
+
+**A second occurrence.** At 14:33 the same day, the installed 0.1.3 aborted again with the same
+signature (`SIGABRT`, `abort()` on a `tokio-rt-worker`, binary `d435dfc4`).
+
+**Recovery for installed versions.** The terminal path (`--update-check`, `--update-install`)
+never ran inside the runtime in 0.1.3 or 0.1.4: run against the production feed from the
+published, checksum-verified 0.1.3 and 0.1.4 archives, it answers `current` and exits 0 (the feed
+names nothing newer until a record is merged). The guide's [recovery](../guides/dispatcher-desktop.md#recover-from-the-update-crash)
+gives it, the automatic check (which never crashed) and the checksum-verified disk image. The crash
+is fixed in this code and in packaged rehearsal builds; it is **not** shown fixed in the released
+production build until 0.1.5 is published and installed (see Known limitations).
+
+### R2: a read lane
+
+The window's pacing reduced how often reads queued behind a doctor; it did not remove the
+queueing. A second engine process (the read lane) now answers only reads that write nothing
+(`engine::READ_LANE`); every change, plan, apply, configuration and knowledge operation and the
+queue's own reads stay on the one authority lane, in order ([decision 0015](../decisions/0015-dispatcher-desktop.md#amendment-201-the-updaters-threads-a-crash-record-and-a-workflow-view)).
+
+Measured on this machine with the bundled engine (`lanes.ts`: seeded engine states; repository
+doctors running back to back on two real checkouts; `status` and `events` reads, 30 each, p50 /
+p95 ms):
+
+| Events | Alone | One lane, doctors running (before) | Two lanes, doctors running (after) | Doctor p50 (one / two lanes) |
+|---|---|---|---|---|
+| 0 | 0.3 / 0.4 | 190 / 373 | 0.3 / 0.6 | 177 / 186 |
+| ~100 | 4.5 / 5.9 | 193 / 365 | 5.3 / 6.9 | 176 / 207 |
+| ~1000 | 5.1 / 7.8 | 295 / 380 | 5.3 / 6.1 | 181 / 187 |
+
+The read lane is a second engine process: about 66 MiB resident when idle (three samples), started
+only when a read-lane request is first made, and ended with the authority lane.
+
+### R3: an execution that fails honest
+
+Attempts are read against `@comforge/dispatch`'s `Attempt`: `started: false` is "Not launched";
+`launching` is uncertain; `running` is "Running" only while the job is active; cancelled, timed
+out and a provider failure are their own states; the agent's own outcome decides "Finished its
+work" (`completed`) or "Agent blocked" (`blocked`); an unknown outcome, an exit without an outcome
+and an older record without phase or exit are unknown. The agent stage is done only when the job
+moved past it; checks are done only when passing, complete, not stale and about the delivered
+head; a job past authorization whose record no longer shows it is "Unknown", not "Needs you".
+Truth-table tests cover each recorded ending, an old record, stale and mismatched CI, a stop
+before launch and events out of order.
+
+### R4: the crash record
+
+The record keeps a category chosen from a fixed list by the panic's shape (never its text), the
+crate-relative location, the version and the time; no message or thread name. It is created
+exclusively with mode 0600 (a link at its name is removed, not followed), read only as a small
+regular file, once. Adversarial tests: a bare token, key=value secrets, a name, a path with
+spaces, an issue title, control characters, an injected record and a planted link.
+
+### R5, R6, R8–R10: the workspace
+
+- **Workflows** is a lane of stages (one short label and a count each) over one inspector: who
+  decides, the configured facts, the jobs and their agents, the explanation under disclosure.
+- **The job** puts its current agent, a short blocker card (with **Review permissions** for a
+  refusal before launch) and the execution map first; GitHub evidence and the technical event
+  timeline are under disclosures.
+- **Agents** (`agents.ts`, `AgentAvatar`, `AgentIdentity`): one original robot silhouette; the
+  accent is the runner's identity, the badge and the words the recorded state; eyes lit only for
+  an observed activity, with one transition on a recorded change and no loop (the window's motion
+  rule; the contract allowed a finite or slow pulse, and none was needed). Shown on Overview and
+  Executions rows, the job, the inspector's attempt history (one face per attempt, a handoff only
+  where a later attempt names another runner), Workflows, Activity and the allowed agents under
+  Permissions. Nothing says an agent is installed, online or using a model; a configured runner is
+  labelled as configured.
+
+### R7: accessibility and release
+
+Added to the e2e suite: axe (WCAG 2.1 AA) in both themes on every new screen, text at 125 % and
+150 % with no horizontal overflow and no clipped control, 800×600 and the smallest window, no lit
+agent for a job blocked before launch, no running animation, the lane's and the map's keyboard.
+**Not run**: VoiceOver on screen and macOS display scaling (they need an interactive session this
+work did not have); the e2e checks stand in and are named as such.
+
+0.1.4's release record (`releases/desktop/0.1.4.json`, byte for byte from the release, every
+hash verified against its assets) travels in this pull request, so merging it puts 0.1.4 on the
+website and in the feed; 0.1.5 is released by the existing protected automation after the merge.
+
 ## Independent review
 
 Two reviewers read the change without this initiative's reasoning: one for UX and accessibility,
@@ -213,17 +328,12 @@ waiting for approval, which is what it needs.
 
 ## Known limitations
 
-- **No packaged update was performed.** A real 0.1.4 → 0.1.5 update needs a candidate signed with
-  the owner's updater key and served by the feed; neither exists before the owner approves the
-  release. The crash's root cause is shown by its symbolicated report and reproduced by test; the
-  update itself is exercised by the scripted state machine and the plugin's own verification.
-  After release, the owner can confirm it: open 0.1.3 or 0.1.4, let the automatic check (which
-  never crashed) offer 0.1.5, install it, then choose **Check for updates** in 0.1.5.
+- **The production update is not yet observed.** The packaged rehearsal uses a throwaway key and
+  a feed on the build machine, as the owner's key and the public feed exist only for a published
+  release. After 0.1.5 is published: from 0.1.3 or 0.1.4, let the automatic check (or the terminal
+  path) install 0.1.5, then choose **Check for updates** in 0.1.5, and record the result here. Until
+  then the crash is fixed in code and in rehearsal builds, not shown fixed in production.
 - **Measurements are of one machine** (Apple M2 Pro, macOS 26.5.1), not a reference fleet; the
   spec's targets are compared where measured and not claimed where not.
-- **The engine still answers one request at a time.** A doctor still delays a read sent during
-  it; the window now sends far fewer of both. A second engine lane for slow repository reads would
-  remove the wait entirely and is left for a decision (it doubles the engine's memory).
-- **Not run**: VoiceOver on screen, 125/150 % display scaling and macOS text scaling (the e2e
-  suite covers axe in both themes, the keyboard, reduced motion and four window sizes); the
-  blind reviews are recorded in the pull request.
+- **Not run**: VoiceOver on screen and macOS display scaling; the e2e suite covers axe in both
+  themes, the keyboard, reduced motion, text at 125 and 150 % and five window sizes.

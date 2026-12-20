@@ -201,15 +201,28 @@ none of it changes this decision.
   profile aborts on a panic: 0.1.3's "Check for updates" ended the application this way. Each
   updater future (check, download) now runs to completion on a short-lived thread of its own
   (`settle` in `main.rs`, the runtime's one owner under the architecture policy). Verification, the order of the operations and every refusal are unchanged.
-- **A stop on a panic leaves a sanitized record.** A panic hook writes `last-crash.json` in the
-  application's own configuration folder (mode 0600): the message with every path replaced, the
-  crate-relative source location, the thread's name, the version and the time; no repository,
-  job, output, path or credential. The next start reads it once, removes it and gives it to the
-  window, which says so once; the diagnostics export includes it. Nothing is sent anywhere.
+- **A stop on a panic leaves a record of allowlisted facts.** A panic hook writes
+  `last-crash.json` in the application's own configuration folder: a category chosen from a fixed
+  list by matching the panic's shape (never its text), the crate-relative source location, the
+  version and the time; no message, thread name, path, repository, job, output or credential. The
+  file is created exclusively with mode 0600 (a link at its name is removed, never followed), read
+  only as a small regular file, once, then removed. The window says so once; it leaves the
+  computer only in a diagnostics export the person writes.
+- **`--update-check` and `--update-install` run where the window's commands run**: inside a task
+  on Tauri's runtime, so the packaged update rehearsal exercises the window's context. They are
+  also the recovery for 0.1.3 and 0.1.4, whose window check aborts (verified on both releases).
 - **The window shows workflows and executions; it does not run them.** The execution map and the
   workflow view are projections of the engine's records (`execution.ts`). No stage is drawn,
   reordered or advanced by the window; selecting one reads; an authority change still goes
   through point 4's native confirmation.
-- **Reads are paced to what can change.** The engine answers one request at a time, so the window
-  reads the configuration and the update state at most once a minute while idle, and a
-  repository's offline doctor at most once a minute and one repository at a time.
+- **Two engine lanes, one authority.** The engine answers one request at a time, so a slow read
+  held every request behind it. A second engine process, the read lane (`engine::READ_LANE`),
+  answers only reads that write nothing anywhere: the dispatcher's doctor, a repository's doctor,
+  hook status, policy reads, artifact and review lists. Every control, plan, apply, configuration
+  and knowledge operation and the queue's own reads stay on the one authority lane, in order, so no
+  two changes ever run at once. The read lane is the same verified engine with the same launcher
+  and environment; it starts when first needed and ends with the authority lane (before an update
+  replaces the bundle, and at quit). No bridge method and no permission is added.
+- **Reads are paced to what can change.** The window reads the configuration and the update state
+  at most once a minute while idle, and a repository's offline doctor at most once a minute and
+  one repository at a time.

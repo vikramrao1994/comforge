@@ -13,20 +13,34 @@ The workflow workspace, and the crash on "Check for updates". A developer previe
   updater, and the release build stops on such an error. The check, the download and the
   installation now wait on a thread of their own; signature verification, the refusal of an older
   or unsigned package, and the rule that nothing installs while the dispatcher runs are unchanged.
-  The automatic check never crashed. If the application ever stops on an internal error again, the
-  next start says so once and shows a sanitized record (no path, repository, job or output) under
-  Settings › Advanced and in the diagnostics export.
-- **Faster.** A refresh no longer reads the configuration and the update state every four
-  seconds, and an answer that did not change does not redraw anything. Repositories are shown at
-  once from what was read before, with when it was read; a repository is checked again only after
-  a minute, or when you ask, one repository at a time, so other screens no longer wait behind it.
-- **Executions.** A job is shown as its execution: specification, authorization, agent,
-  verification, delivery, pull request checks, review and cleanup, each with its state, the exact
-  reason where it stopped, what may be done next and the record it comes from. Choose a stage to
-  read it; nothing there acts. Agent attempts (a retry, another agent) are shown as branches. A
-  delivered pull request whose checks are pending or unknown is not shown as done.
-- **Workflows.** A new screen: the lifecycle every job follows, who or what decides each stage,
-  what the repository's configuration says about it, and which jobs are at each stage now.
+  The automatic check never crashed. Rehearsed with packaged builds, from 0.1.4's own source to
+  this version, with a throwaway key and a feed on the build machine. If the application ever
+  stops on an internal error again, the next start says so once and shows what it recorded under
+  Settings › Advanced: a category, the place in the code, the version and the time, never a
+  message, a path or anything from your repositories.
+- **On 0.1.3 or 0.1.4, don't use Check for updates.** Let the automatic check offer 0.1.5, update
+  from a terminal (`comforge-desktop --update-install`), or install the disk image by hand after
+  checking its SHA-256 ([guide](../../docs/guides/dispatcher-desktop.md#recover-from-the-update-crash)).
+- **Faster.** Reads that change nothing (a repository's check, the readiness check, policy,
+  artifact and review lists) run in a second engine process, so the queue's refresh no longer
+  waits behind them (a status read during a repository check: 190–295 ms before, about 5 ms now);
+  everything that changes something still goes through one engine, in order. A refresh no longer
+  reads the configuration and the update state every four seconds, and repositories are shown at
+  once from what was read before, checked again only after a minute or when you ask.
+- **Executions.** A job is shown as its execution, near the top of its page under a short blocker
+  card: specification, authorization, agent, verification, delivery, pull request checks, review
+  and cleanup, each with its state, the exact reason where it stopped, what may be done next and
+  the record it comes from. Choose a stage to read it; nothing there acts. Attempts are read as the
+  dispatcher records them: not launched, blocked, finished its work, failed, cancelled or unknown;
+  an ended attempt is never shown as a success, and checks about another head are never ready.
+- **Agents.** Each agent has a face (an original robot, one accent per runner: Claude Code,
+  Codex, OpenCode, or another runner under its own name) and the state the record shows, on
+  Overview, the job, Workflows and Activity. A job stopped before launch never shows a working
+  agent; a handoff is shown only when the record names another agent for a later attempt. Nothing
+  here says an agent is installed, online or using a given model, and nothing loops.
+- **Workflows.** A new screen: the lifecycle every job follows as a lane of stages, with who or
+  what decides each one, what the repository's configuration says about it, and the jobs and
+  their agents at each stage now.
 - **A smaller shell.** The navigation is Overview (what needs you), Workflows, Executions,
   Repositories and Settings; Knowledge is in the command palette (⌘K) and a repository's
   Governance tab. The top bar shows the dispatcher's state and when the window last read it, and a

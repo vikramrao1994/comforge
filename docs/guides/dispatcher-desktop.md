@@ -295,13 +295,17 @@ attachment and nothing else; it is not a repository setting.
 you choose it, what the record says about it: the exact reason where the job stopped, what may be
 done next, and its source (a recorded event, the queue's summary or the job record) with its time.
 Choosing a stage only reads; the job's one action stays on its banner, and anything that changes
-an authorization still asks in a system dialog. Agent attempts (a retry, another agent) are shown
-as branches. A delivered pull request whose checks are pending or cannot be judged is not shown as
+an authorization still asks in a system dialog. The job's current agent is shown under its title,
+with the state the record shows; the Agent stage lists every recorded attempt with its agent, and
+a handoff only where a later attempt was run by a different agent. A job stopped before launch
+says no agent was launched. An agent's face is its runner's identity (Claude Code, Codex,
+OpenCode, or another runner under its own name), never a sign that it is installed, online or
+using a given model. A delivered pull request whose checks are pending or cannot be judged is not shown as
 done, and a stage in progress while no dispatcher listens says it is not advancing.
 
-**Workflows** shows the lifecycle every job follows for one repository: what happens in each
-stage, who or what decides it, what the repository's configuration says about it (names only),
-and which jobs are at each stage now. It changes nothing; a repository's agent, permissions and
+**Workflows** shows the lifecycle every job follows for one repository as a lane of stages, each
+with a short label and how many jobs are at it; choose a stage to see who or what decides it, what
+the repository's configuration says about it (names only), and the jobs at it with their agents. It changes nothing; a repository's agent, permissions and
 follow-up are changed under **Repositories**.
 
 ## Search knowledge
@@ -357,7 +361,7 @@ see one dispatcher, not two.
 | Updates: "The download was refused: its signature did not verify" (`update-signature`) | the update archive is not the one the release signed, or the feed paired a version with another version's signature | nothing was installed; check again later, and install by hand from the release page if it repeats |
 | Updates: `update-unreachable`, `update-feed-invalid` | the feed or the download could not be read | check again when you are online; nothing was changed |
 | Updates: `update-deferred` | the dispatcher is listening or a job is running | stop after active jobs, then install |
-| 0.1.3 or 0.1.4 closes when you choose **Check for updates** | a defect fixed in 0.1.5: the window's check waited on the updater from a thread that may not | let the automatic check offer 0.1.5 (it never crashed), or install 0.1.5 from the release page; the next start of 0.1.5 shows any stop it recorded under **Settings → Advanced** |
+| 0.1.3 or 0.1.4 closes when you choose **Check for updates** | a defect fixed in 0.1.5: the window's check waited on the updater from a thread that may not | don't use that button in those versions; update another way ([recover from the update crash](#recover-from-the-update-crash)) |
 | Updates: "This build carries no update verification key" | a build made without the release key (a CI candidate, a local build) | install a released version |
 | The agent or `gh` is "not found" | a windowed application does not inherit your shell's search path | add the program's folder under **Settings → Advanced → Extra program folders**, save, and restart the application |
 | No password prompt on Linux | `zenity` is not installed | install it; without a prompt nothing is stored |
@@ -381,6 +385,22 @@ Dispatcher refusals keep their own codes: see [errors](../reference/errors.md).
 - **Update by hand** (version 0.1.0, which has no updater; Linux; or when an update fails): stop
   listening, replace the application with the newer one from a verified download, run the
   self-check.
+
+### Recover from the update crash
+
+In 0.1.3 and 0.1.4, **Check for updates** in the window closes the application. Update another
+way; each leaves your configuration, the dispatcher's state and stored secrets as they are:
+
+1. **Wait for the automatic check.** It runs shortly after the start and every six hours and never
+   crashed; when it offers 0.1.5, install it from the title bar's **Update** chip, not from
+   Settings.
+2. **Or update from a terminal**, the same check, verification and installation without the
+   window (verified on the published 0.1.3 and 0.1.4):
+   `"/Applications/Comforge Dispatcher.app/Contents/MacOS/comforge-desktop" --update-check`, then
+   `--update-install`. Stop the dispatcher first; the installation is refused while it runs.
+3. **Or install by hand**: download the 0.1.5 disk image from the release page, check its SHA-256
+   against `SHA256SUMS-aarch64-apple-darwin.txt` on the same release (`shasum -a 256 <file>`), and
+   replace the application.
 - **Roll back**: install the previous version the same way. It reads the same configuration and
   state; a newer engine's records stay readable by the release that wrote them.
 - **Uninstall**: stop listening and delete the application (Linux: remove the package with your package manager).

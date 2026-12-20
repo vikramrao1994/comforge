@@ -49,6 +49,7 @@ What the window adds (`ui/styles.css`), each for a reason the site does not have
 | `--desk-space-1…6` | 4, 8, 12, 16, 24, 32 px | dense rows: the 8 px rhythm with 4 px steps |
 | `--desk-text-title`, `-section`, `-body`, `-meta`, `-label` | 22, 16, 14, 13, 12 px | role-based sizes for a 14 px working body, not the site's reading scale |
 | `--desk-rail`, `--desk-rail-compact`, `--desk-content` | 13.5 rem, 3.75 rem, 60 rem | the navigation and the reading width |
+| `--agent-claude-code`, `--agent-codex`, `--agent-opencode`, `--agent-custom`, `--agent-none` | one accent per runner identity, light and dark | an agent's face (#201): identity, never status; status is the badge's tone and the words |
 | `:root[data-motion="reduce"]` | every `--motion-*` at 0.01 ms | the person's own "reduce motion" (Settings › Appearance), the same collapse `main.css` applies for the system's |
 
 Surfaces: the canvas, one framed sheet for the screen's content, the floating top bar. Inside the
@@ -65,6 +66,8 @@ own small actions are icon actions. Muted words on a tint take the toned step, s
 | `StateBanner` | what is happening, why, the next step, the one action | tone is a border, a glyph and words; the exact code under **Details**; `live` only when the banner's appearance is the news |
 | `JobRow` | one job in a list | its action visible at every width, named with the job for assistive technology; focus returns to it on the way back |
 | `ExecutionMap` | one execution's stages beside an inspector (#201) | `execution.ts` decides every state; the stages are one ordered list (its own linear fallback; a container query stacks it) and ARIA tabs over the inspector panel; selecting a stage only reads; agent attempts are branches; the stage the job is at carries the signal and its words; ids are the instance's own |
+| `AgentAvatar` | an agent's face (#201, R8) | one original robot silhouette in inline SVG, its accent the runner's identity token; a badge with the status tone; eyes lit only for an observed activity; decorative (`aria-hidden`) when words beside it name the agent, `label` otherwise; nothing loops |
+| `AgentIdentity` | an agent with its name and observed state | `agents.ts` decides the state from the record (`presence`); "configured" says nothing was recorded yet; never online, available or a model; a handoff only where a later attempt names another runner (`handoffs`) |
 | `PreferenceRow` | one preference on one row (#201) | label, optional one-line description, the control aligned at the end, at least 44 px; a boolean is a `role="switch"` named by its label; it shows what the native side saved, busy while a save is in flight, never flipped first |
 | `ChoiceControl` | a small exclusive choice (#201) | a segmented radio group, one tab stop, arrows choose; two to four short options, a longer list is a select |
 | `EventTimeline` | recorded events, newest first, bounded | rows read after mount slide in once; none animate on mount |
@@ -151,6 +154,7 @@ The others, in words:
 | Setup | GitHub, repository, agent, readiness, start | each done only when its prerequisite holds now |
 | Updates | as `update.rs` reports them | the window names no feed, file or version; read on every refresh only while Settings shows them or an operation runs, otherwise once a minute (#201) |
 | An execution | done, in progress, needs you, waiting, failed, blocked, outcome unknown, out of date, unknown, stopped here, not reached | `execution.ts`: done only when the record shows it; the stage a job stopped at is the one its stopping transition left (or its reason names, said to be inferred); checks pending or unknown are not done; a stale read shows nothing in progress |
+| An agent | approval, queued, preparing, running, question, blocked before launch, blocked, verifying, delivering, job completed, failed, cancelled, outcome unknown, out of date, unknown | `agents.ts`: from the job's state and its recorded attempts; a stale read lights nothing; a job blocked before launch is never a launched agent; "job completed" says nothing of checks or merge |
 | Repositories | not read, read (with its time), checking, unavailable | `store.describeRepositories`: kept a minute, re-read one repository at a time; only a verified trusted baseline is "Ready" (`readiness`) |
 | A specification | edit, checking, review, publishing, published, unknown, stale | the draft is kept on this computer; publishing follows a review of the engine's dry run; unknown is settled by a fresh dry run, never by sending again |
 | Attachments | none, review, attaching, attached, unknown, failed | their own plan after the issue exists; a failure after publication says the specification is published and the files are not |
@@ -167,6 +171,7 @@ native confirmation for every change (decision 0015); a Vue screen is a review, 
 | `state-*` (shared) | `--motion-base`, standard | a status changes in place, only when its words change |
 | `list-move`, `list-enter-*` | `--motion-base`, standard | rows arrive or reorder after a recorded change; a leaving row goes at once |
 | `.switch`, `.switch-thumb` | `--motion-fast`, standard | a preference switch changes, after the native side saved it |
+| `.agent-avatar .eye` | `--motion-base`, standard | an agent's recorded state becomes or stops being an observed activity (running, verifying); once, never a pulse |
 | `.chip` (shared) | `--motion-fast`, standard | a button presses |
 
 No keyframes, no `animation`, no loop, no timer for motion. The window's timers are data refreshes
