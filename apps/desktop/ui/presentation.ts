@@ -588,7 +588,7 @@ export function readiness(
       };
     case "ready-read-only":
       return {
-        label: { text: "Ready · a blocker remains", tone: "warn" },
+        label: { text: "Set up · a blocker remains", tone: "warn" },
         detail: "Its setup is on the base branch, and something still blocks governed work.",
         action: { label: "Review blockers", tab: "governance", primary: true },
       };

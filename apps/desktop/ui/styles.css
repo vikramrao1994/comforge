@@ -437,3 +437,10 @@ label.pref-label { cursor: pointer; }
 .flow-job:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 1px; }
 .flow-job .ref { font-weight: 600; color: var(--ui-text-highlighted); overflow-wrap: anywhere; }
 .strip .strip-label { font-size: var(--desk-text-label); color: var(--ui-text-toned); }
+
+/* Forced colours drop shadows and backgrounds: the selected stage and an off switch keep a border. */
+@media (forced-colors: active) {
+  .exec-node[aria-selected="true"] { outline: 2px solid CanvasText; }
+  .switch { border: 1px solid CanvasText; }
+  .switch[aria-checked="true"] .switch-thumb { background: CanvasText; }
+}

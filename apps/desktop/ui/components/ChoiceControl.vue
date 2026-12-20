@@ -18,21 +18,23 @@ async function onKey(event: KeyboardEvent) {
   const next = props.items[(to + props.items.length) % props.items.length];
   if (!next) return;
   emit("update:modelValue", next.value);
+  // Focus follows the option chosen, even while its save is in flight (the checked one may still
+  // be the old value until the native side answers).
   await nextTick();
-  root.value?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+  root.value?.querySelectorAll<HTMLElement>('[role="radio"]')[(to + props.items.length) % props.items.length]?.focus();
 }
 </script>
 
 <template>
   <div ref="root" class="choice" role="radiogroup" :aria-labelledby="labelledby" :aria-describedby="describedby" @keydown="onKey">
     <button
-      v-for="item in items"
+      v-for="(item, index) in items"
       :key="item.value"
       type="button"
       role="radio"
       class="choice-option"
       :aria-checked="item.value === modelValue"
-      :tabindex="item.value === modelValue ? 0 : -1"
+      :tabindex="item.value === modelValue || (index === 0 && !items.some((i) => i.value === modelValue)) ? 0 : -1"
       :disabled="disabled"
       @click="item.value !== modelValue && emit('update:modelValue', item.value)"
     >

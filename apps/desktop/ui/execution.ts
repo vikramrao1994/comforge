@@ -282,7 +282,8 @@ export function execution(
     agent: job.attempts > 0 && !["claimed", "preparing", "running"].includes(job.state),
     verification:
       ["delivering", "completed"].includes(job.state) ||
-      (job.state === "uncertain" && stopStage === "delivery"),
+      // Stopped while delivering: delivery is entered only after verification passed.
+      ((stopped || ended) && stopStage === "delivery"),
     delivery: delivery.state === "published" || delivery.state === "left-to-owner",
     checks: job.ci ? job.ci.verdict === "passing" && job.ci.complete : false,
     review: merged,
@@ -450,17 +451,24 @@ export function execution(
             : " (The transition that stopped it was not read; this is the first stage the record does not show.)";
         code = job.reason;
         next = status.next ?? (status.action ? status.action.label.replace(/…$/, "") : null);
+      } else if (job.state === "ready") {
+        // Authorized, not started: waiting, never "in progress", even with earlier attempts.
+        state = "pending";
+        summary = "Authorized; waiting for the dispatcher to start it.";
+        if (!context.listening) summary += " No dispatcher is listening now.";
+        next = status.next;
       } else if (state === "not-reached" || state === "pending") {
         state = "current";
-        if (job.state === "ready") summary = "Authorized; waiting for the dispatcher to start it.";
-        else if (isActive(job)) summary = status.headline;
+        if (isActive(job)) summary = status.headline;
         if (isActive(job) && !context.listening)
           summary += " No dispatcher is listening now: this stage is not advancing.";
         next = status.next;
       } else if (state === "waiting-you") next = status.next ?? status.action?.label ?? null;
     }
     // Cancelled or superseded: the stage it ended at says so; nothing after it is drawn as pending.
-    if (ended && !reached[w.id] && state !== "done") {
+    // The stage it ended at is marked even when the record shows the stage reached (cancelled
+    // while the agent ran: attempts exist, the agent did not finish).
+    if (ended && (w.id === (stopStage ?? firstOpen) || (!reached[w.id] && state !== "done"))) {
       if (w.id === (stopStage ?? firstOpen)) {
         state = "stopped";
         summary =

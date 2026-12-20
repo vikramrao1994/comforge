@@ -81,6 +81,12 @@ async function onTabKey(event: KeyboardEvent) {
   await nextTick();
   document.getElementById(`tab-${tab.value}`)?.focus();
 }
+/** Switches tab from a button inside a panel (which goes away with it): focus moves to the tab. */
+async function openTab(next: Tab) {
+  tab.value = next;
+  await nextTick();
+  document.getElementById(`tab-${next}`)?.focus();
+}
 const inferred = computed(() => onboarding.value?.repository.branchStatus === "inferred");
 const routed = computed(() => (key.value ? (store.config?.config?.repositories[key.value]?.repository ?? null) : null));
 const baseline = computed(() => onboarding.value?.trustedBaseline?.status ?? null);
@@ -126,21 +132,21 @@ const baseline = computed(() => onboarding.value?.trustedBaseline?.status ?? nul
           <div class="pref-text">
             <span class="pref-label">{{ ready.detail }}</span>
             <span class="pref-description">
-              Trusted baseline: {{ baseline ?? (onboarding?.state === "ready-governed" ? "verified" : "not verified") }}<template v-if="readAt"> · read {{ clockTime(new Date(readAt).toISOString()) }}</template>
+              Trusted baseline: {{ problem ? "unknown (the repository could not be read)" : !onboarding ? "not read yet" : (baseline ?? (onboarding.state === "ready-governed" ? "verified" : "not verified")) }}<template v-if="readAt"> · read {{ clockTime(new Date(readAt).toISOString()) }}</template>
             </span>
           </div>
           <div class="pref-control">
             <StatusTag :label="ready.label" />
-            <UButton v-if="ready.action.tab !== 'overview'" size="sm" :color="ready.action.primary ? 'primary' : 'neutral'" :variant="ready.action.primary ? 'solid' : 'outline'" @click="tab = ready.action.tab">{{ ready.action.label }}</UButton>
+            <UButton v-if="ready.action.tab !== 'overview'" size="sm" :color="ready.action.primary ? 'primary' : 'neutral'" :variant="ready.action.primary ? 'solid' : 'outline'" @click="openTab(ready.action.tab)">{{ ready.action.label }}</UButton>
           </div>
         </div>
         <div class="pref-row">
           <div class="pref-text">
             <span class="pref-label">Dispatch on this computer</span>
-            <span class="pref-description">{{ key ? "The dispatcher takes authorized work from this repository." : "Not routed: the dispatcher does not take work from it." }}</span>
+            <span class="pref-description">{{ key ? "Routed: while a dispatcher listens, it takes authorized work from this repository (its state is in the top bar)." : "Not routed: no dispatcher takes work from it." }}</span>
           </div>
           <div class="pref-control">
-            <UButton size="sm" color="neutral" variant="outline" @click="tab = 'automation'">{{ key ? "Automation" : "Route it…" }}</UButton>
+            <UButton size="sm" color="neutral" variant="outline" @click="openTab('automation')">{{ key ? "Automation" : "Route it…" }}</UButton>
           </div>
         </div>
       </div>
@@ -174,6 +180,6 @@ const baseline = computed(() => onboarding.value?.trustedBaseline?.status ?? nul
     <RepositoryPermissions v-model:repository-key="key" :handle="handle" />
   </div>
   <div v-else id="panel-automation" role="tabpanel" aria-labelledby="tab-automation">
-    <RepositoryDispatcher v-model:repository-key="key" :handle="handle" @open-permissions="tab = 'permissions'" />
+    <RepositoryDispatcher v-model:repository-key="key" :handle="handle" @open-permissions="openTab('permissions')" />
   </div>
 </template>

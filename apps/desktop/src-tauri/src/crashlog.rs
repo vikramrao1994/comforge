@@ -1,9 +1,12 @@
 //! What the last run left when it stopped on a panic. The release profile aborts on a panic, so
 //! without this record nothing but the operating system's crash report (stripped, with no message)
-//! says what happened. The record is small and sanitized: the panic's message without paths, the
-//! source location relative to its crate, the thread's name, the version and the time. No
-//! repository, issue, job, output, path or credential enters it. The next start reads it once,
-//! removes it, and the window says so (Settings › Advanced, and a notice).
+//! says what happened. The record is small and sanitized: the panic's message with every word that
+//! holds a path separator (a path, an `owner/repo`) or starts with `~` replaced, bounded to 300
+//! characters; the source location relative to its crate; the thread's name; the version and the
+//! time. Panic messages are this program's own text and are written to name no secret or issue
+//! text, but a message is not proven free of every identifier: the record stays on this computer
+//! and leaves it only in a diagnostics export the person chooses to write. The next start reads it
+//! once, removes it, and the window says so (Settings › Advanced, and a notice).
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -39,7 +42,7 @@ fn plain_location(location: &str) -> bool {
 pub fn sanitize(message: &str) -> String {
     let words: Vec<String> = message
         .split_whitespace()
-        .map(|w| if w.matches(['/', '\\']).count() >= 2 || w.starts_with('~') { "[path]".to_owned() } else { w.to_owned() })
+        .map(|w| if w.contains(['/', '\\']) || w.starts_with('~') { "[path]".to_owned() } else { w.to_owned() })
         .collect();
     words.join(" ").chars().filter(|c| !c.is_control()).take(MESSAGE_LIMIT).collect()
 }
@@ -93,14 +96,17 @@ fn write(file: &Path, value: &Value) {
 /// The record the last run left, read once and removed. Anything that is not a record is removed
 /// and ignored.
 pub fn take(file: &Path) -> Option<Value> {
-    let text = std::fs::read_to_string(file).ok()?;
+    // Read at most a few kilobytes, and remove the file whatever it holds: a record is said once.
+    let small = std::fs::metadata(file).map(|m| m.len() <= 8192).unwrap_or(false);
+    let text = small.then(|| std::fs::read_to_string(file).ok()).flatten();
     let _ = std::fs::remove_file(file);
+    let text = text?;
     let value: Value = serde_json::from_str(&text).ok()?;
     (value["schema"] == "comforge-desktop-crash/v1").then(|| {
         // Only the fields this module writes, sanitized again: the file is not trusted.
         record(
-            value["at"].as_str().unwrap_or("").chars().take(40).collect::<String>().as_str(),
-            value["version"].as_str().unwrap_or("").chars().take(40).collect::<String>().as_str(),
+            &sanitize(&value["at"].as_str().unwrap_or("").chars().take(40).collect::<String>()),
+            &sanitize(&value["version"].as_str().unwrap_or("").chars().take(40).collect::<String>()),
             value["thread"].as_str(),
             value["message"].as_str().unwrap_or(""),
             None,
@@ -125,9 +131,7 @@ mod tests {
     #[test]
     fn locations_are_relative_to_their_crate() {
         assert_eq!(
-            relative_location(
-                "/opt/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.47.1/src/runtime/scheduler/mod.rs"
-            ),
+            relative_location("/opt/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.47.1/src/runtime/scheduler/mod.rs"),
             "tokio-1.47.1/src/runtime/scheduler/mod.rs"
         );
         assert_eq!(relative_location("src/main.rs"), "src/main.rs");
@@ -153,13 +157,8 @@ mod tests {
     fn a_record_is_read_once_and_removed_and_a_foreign_file_is_ignored() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("last-crash.json");
-        let value = record(
-            "2026-12-20T08:58:43Z",
-            "0.1.3",
-            Some("tokio-runtime-worker"),
-            "boom at /var/x/y/z",
-            Some(("/a/b/tokio-1/src/x.rs", 7)),
-        );
+        let value =
+            record("2026-12-20T08:58:43Z", "0.1.3", Some("tokio-runtime-worker"), "boom at /var/x/y/z", Some(("/a/b/tokio-1/src/x.rs", 7)));
         write(&file, &value);
         let taken = take(&file).unwrap();
         assert_eq!(taken["version"], "0.1.3");
@@ -172,6 +171,15 @@ mod tests {
         assert!(!file.exists());
         std::fs::write(&file, r#"{"schema":"comforge-desktop-crash/v1","message":"m","location":"/var/x/src/a.rs:1"}"#).unwrap();
         assert!(take(&file).unwrap()["location"].is_null());
+        // A repository slug and a path with spaces lose every part that holds a separator.
+        assert_eq!(
+            sanitize("refused for example/widgets at /var/Jane Doe/proj"),
+            "refused for [path] at [path] Doe/proj".replace("Doe/proj", "[path]")
+        );
+        // An oversized file is not read, and is removed.
+        std::fs::write(&file, "x".repeat(10_000)).unwrap();
+        assert!(take(&file).is_none());
+        assert!(!file.exists());
         std::fs::write(&file, "not json").unwrap();
         assert!(take(&file).is_none());
     }

@@ -57,7 +57,7 @@ const open = (jobId: string) => store.go({ name: "job", jobId });
         <ul v-if="s.jobs.length" class="flow-jobs" :aria-label="`Executions at ${s.name}`">
           <li v-for="j in s.jobs.slice(0, 5)" :key="j.jobId">
             <button type="button" class="flow-job" @click="open(j.jobId)">
-              <span class="ref">#{{ j.issue }} {{ j.ticket }}</span>
+              <span class="ref">#{{ j.issue ?? "?" }} {{ j.ticket ?? "" }}</span>
               <StatusTag :label="jobStatus(j).label" />
             </button>
           </li>

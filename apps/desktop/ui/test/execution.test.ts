@@ -197,6 +197,25 @@ describe("an execution", () => {
     expect(s.agent).toBe("not-reached");
   });
 
+  test("cancelled while the agent ran: the agent stage says it stopped there, not that it finished", () => {
+    const j = job({ ...authorized, state: "cancelled", reason: null, attempts: 1 });
+    const s = states(j, [t("running", "cancelled", 7)]);
+    expect(s.agent).toBe("stopped");
+    expect(s.verification).toBe("not-reached");
+  });
+
+  test("authorized and waiting (a retry too): the agent stage is waiting, never in progress", () => {
+    expect(states(job({ ...authorized, state: "ready" })).agent).toBe("pending");
+    expect(states(job({ ...authorized, state: "ready", attempts: 1 })).agent).toBe("pending");
+  });
+
+  test("blocked while delivering: verification is recorded as passed", () => {
+    const j = job({ ...authorized, state: "blocked", reason: "delivery-refused", attempts: 1 });
+    const s = states(j, [t("delivering", "blocked", 9, "delivery-refused")]);
+    expect(s.verification).toBe("done");
+    expect(s.delivery).toBe("blocked");
+  });
+
   test("superseded by a revision", () => {
     const j = job({ state: "superseded", reason: null });
     const e = execution(j, [t("awaiting_authorization", "superseded", 3)], null);

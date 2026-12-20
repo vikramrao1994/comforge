@@ -68,7 +68,8 @@ const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delive
         </button>
       </li>
     </ol>
-    <ul v-if="execution.layout === 'map' && branches.length" class="exec-branches" aria-label="Agent attempts">
+    <!-- Drawn for the eye; assistive technology reads the attempts once, in the Agent stage's inspector. -->
+    <ul v-if="execution.layout === 'map' && branches.length" class="exec-branches" aria-hidden="true">
       <li v-for="b in branches" :key="b.id" :data-state="b.state">
         <span class="exec-name">{{ b.name }}</span>
         <span class="exec-state">{{ b.label.text }}<template v-if="b.agent"> · {{ b.agent }}</template></span>

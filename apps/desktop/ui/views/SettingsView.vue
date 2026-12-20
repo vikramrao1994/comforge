@@ -166,7 +166,7 @@ const crash = computed(() => store.boot?.lastCrash ?? null);
           <UButton size="sm" color="error" variant="outline" :disabled="store.busy !== null" @click="store.run('stop', () => bridge.runtimeStop('cancel'))">Stop and cancel…</UButton>
         </PreferenceRow>
         <PreferenceRow v-if="prefs" v-slot="{ labelledby }" label="When the window closes while listening">
-          <ChoiceControl :model-value="prefs.closeBehavior" :items="CLOSE" :labelledby="labelledby" :disabled="saving !== null" @update:model-value="setPref('closeBehavior', $event)" />
+          <ChoiceControl :model-value="prefs.closeBehavior" :items="CLOSE" :labelledby="labelledby" @update:model-value="setPref('closeBehavior', $event)" />
         </PreferenceRow>
       </div>
       <AppNotice v-if="exit?.phase === 'exited' && exit.ok === false" tone="warn">It did not start: {{ exit.error?.message ?? exit.error?.detail?.reason ?? "the engine refused" }}</AppNotice>
@@ -275,10 +275,10 @@ const crash = computed(() => store.boot?.lastCrash ?? null);
         <div class="pref-row pref-stack">
           <div class="pref-text">
             <label for="extra-path" class="pref-label">Extra program folders</label>
-            <span class="pref-description">One absolute folder per line. Searched for git, gh and the agent clients after the usual locations, from the next start.</span>
+            <span id="extra-path-help" class="pref-description">One absolute folder per line. Searched for git, gh and the agent clients after the usual locations, from the next start.</span>
           </div>
           <div class="pref-control">
-            <UTextarea id="extra-path" v-model="extraPath" class="w-full" :rows="2" spellcheck="false" placeholder="/opt/tools/bin" />
+            <UTextarea id="extra-path" v-model="extraPath" class="w-full" :rows="2" spellcheck="false" placeholder="/opt/tools/bin" aria-describedby="extra-path-help" />
             <UButton size="sm" color="neutral" variant="outline" :disabled="!pathChanged || saving !== null" @click="savePath">Save</UButton>
           </div>
         </div>

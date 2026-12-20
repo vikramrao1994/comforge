@@ -62,6 +62,10 @@ export interface RepositoryEntry {
   /** When the description was read (ms since the epoch); null: never. */
   readAt: number | null;
   checking: boolean;
+  /** The checkout the configuration routed when this was read. */
+  checkout: string;
+  /** Asked for again while a read ran: read once more after it. */
+  again: boolean;
 }
 
 /** Whether two reads say the same thing: an unchanged answer is not assigned, so nothing recomputes. */
@@ -184,9 +188,15 @@ export const useDispatcher = defineStore("dispatcher", {
     async loadConfig() {
       this.configReadAt = Date.now();
       this.configDirty = false;
-      const next = await useBridge().read<ConfigRead>("configRead");
-      if (!same(next, this.config)) this.config = next;
-      return next;
+      try {
+        const next = await useBridge().read<ConfigRead>("configRead");
+        if (!same(next, this.config)) this.config = next;
+        return next;
+      } catch (error) {
+        // Not read: the next refresh reads it again, so a write's effect is never missed.
+        this.configDirty = true;
+        throw error;
+      }
     },
     /**
      * Describes the configured repositories: what was read before is shown at once; an entry is
@@ -194,7 +204,6 @@ export const useDispatcher = defineStore("dispatcher", {
      * a time, so the engine answers the queue's refreshes between two of them.
      */
     async describeRepositories(force = false) {
-      const b = useBridge();
       const entries = Object.entries(this.config?.config?.repositories ?? {});
       for (const key of Object.keys(this.repositories))
         if (!entries.some(([k]) => k === key)) delete this.repositories[key];
@@ -207,33 +216,56 @@ export const useDispatcher = defineStore("dispatcher", {
           problem: null,
           readAt: null,
           checking: false,
+          checkout: entry.checkout,
+          again: false,
         };
         const row = this.repositories[key] as RepositoryEntry;
         row.name = entry.repository;
-        if (
-          row.checking ||
-          (!force && row.readAt !== null && Date.now() - row.readAt < REPOSITORY_FRESH_MS)
-        )
-          continue;
-        row.checking = true;
-        try {
-          row.handle = await b.repositoryOpen(key);
-          // Offline and read-only: nothing in the repository is run, installed or changed.
-          const doctor = await b.repositoryRead<{ onboarding: Onboarding }>(
-            row.handle.handle,
-            "repositoryDoctor",
-            { offline: true },
-          );
-          if (!same(doctor.onboarding, row.onboarding)) row.onboarding = doctor.onboarding;
-          row.problem = null;
-        } catch (error) {
-          row.problem = (error as { message?: string }).message ?? "could not be read";
-        } finally {
-          row.readAt = Date.now();
-          row.checking = false;
+        // The key now routes another checkout: what was read is about another folder.
+        if (row.checkout !== entry.checkout) {
+          Object.assign(row, {
+            checkout: entry.checkout,
+            handle: null,
+            onboarding: null,
+            problem: null,
+            readAt: null,
+          });
         }
+        // Asked again while a read runs (Refresh, a write): read once more after it, never in parallel.
+        if (row.checking) {
+          if (force) row.again = true;
+          continue;
+        }
+        if (!force && row.readAt !== null && Date.now() - row.readAt < REPOSITORY_FRESH_MS)
+          continue;
+        do {
+          row.again = false;
+          await this.describeOne(row, key);
+        } while (row.again);
       }
     },
+    /** One repository's offline description, with its time. */
+    async describeOne(row: RepositoryEntry, key: string) {
+      const b = useBridge();
+      row.checking = true;
+      try {
+        row.handle = await b.repositoryOpen(key);
+        // Offline and read-only: nothing in the repository is run, installed or changed.
+        const doctor = await b.repositoryRead<{ onboarding: Onboarding }>(
+          row.handle.handle,
+          "repositoryDoctor",
+          { offline: true },
+        );
+        if (!same(doctor.onboarding, row.onboarding)) row.onboarding = doctor.onboarding;
+        row.problem = null;
+      } catch (error) {
+        row.problem = (error as { message?: string }).message ?? "could not be read";
+      } finally {
+        row.readAt = Date.now();
+        row.checking = false;
+      }
+    },
+
     /**
      * One refresh: runtime, queue, then only the events after the cursor. Never overlapping: a
      * refresh asked for during another (a control's, while the timer's reads) is not dropped, it
@@ -426,9 +458,11 @@ export const useDispatcher = defineStore("dispatcher", {
         return null;
       } finally {
         this.busy = null;
-        // A write may have changed the configuration or the update state: read them again now.
+        // A write may have changed the configuration, the update state or a repository's setup:
+        // read them again now (a repository on its next description).
         this.configDirty = true;
         this.updateReadAt = 0;
+        for (const row of Object.values(this.repositories)) row.readAt = null;
         await this.refresh();
       }
     },

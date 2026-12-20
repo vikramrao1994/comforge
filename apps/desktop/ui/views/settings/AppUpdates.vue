@@ -97,7 +97,8 @@ async function setPref(key: "updateCheck" | "updateInstall", value: boolean) {
     </div>
     <AppNotice v-if="update?.notice">{{ update.notice }}</AppNotice>
     <AppNotice v-if="status === 'unavailable'">{{ update?.reason }}</AppNotice>
-    <p v-if="status === 'downloading'" role="status">{{ progress }}</p>
+    <!-- Not a live region: the figure changes every second; the status pill above announces the phase. -->
+    <p v-if="status === 'downloading'">{{ progress }}</p>
     <AppNotice v-if="update?.waiting" tone="warn">{{ update.waiting }}</AppNotice>
     <AppNotice v-if="status === 'installed'" tone="warn">The update is installed. Quit and open the application again to use it.</AppNotice>
     <AppNotice v-if="status === 'failed' && update?.problem" tone="error">
@@ -107,7 +108,7 @@ async function setPref(key: "updateCheck" | "updateInstall", value: boolean) {
     <template v-if="update?.available?.notes">
       <h3 class="mt-3">Release notes for {{ update.available.version }}</h3>
       <small>From the update feed · shown as plain text</small>
-      <pre class="notes">{{ update.available.notes }}</pre>
+      <pre class="notes" tabindex="0" :aria-label="`Release notes for ${update.available.version}`">{{ update.available.notes }}</pre>
     </template>
     <p v-if="status !== 'unavailable'" class="pref-note">A check asks comforge.dev which version is current and sends nothing about you or your repositories. An update is installed only if its signature verifies against the key built into this application. Your configuration, job ledger and stored secrets are not changed.</p>
   </section>
