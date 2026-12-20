@@ -59,9 +59,13 @@ impl App {
         // The record must show the state the category names: a window cannot make up an alert.
         type Holds = fn(&Value) -> bool;
         let (enabled, what, holds): (bool, &str, Holds) = match category {
-            "approval" => (prefs.notify_approval, "needs your approval", |j| ["awaiting_authorization", "discovered"].contains(&j["state"].as_str().unwrap_or(""))),
+            "approval" => (prefs.notify_approval, "needs your approval", |j| {
+                ["awaiting_authorization", "discovered"].contains(&j["state"].as_str().unwrap_or(""))
+            }),
             "question" => (prefs.notify_question, "is waiting for your answer", |j| j["intervention"]["state"] == "pending"),
-            "blocked" => (prefs.notify_blocked, "is blocked", |j| ["blocked", "failed", "uncertain"].contains(&j["state"].as_str().unwrap_or(""))),
+            "blocked" => {
+                (prefs.notify_blocked, "is blocked", |j| ["blocked", "failed", "uncertain"].contains(&j["state"].as_str().unwrap_or("")))
+            }
             "finished" => (prefs.notify_finished, "finished", |j| j["state"] == "completed"),
             "delivered" => (prefs.notify_delivered, "has a pull request ready for your review", |j| j["pullRequest"].is_u64()),
             _ => return Err(AppError::new("params-invalid", "an unknown notification category")),

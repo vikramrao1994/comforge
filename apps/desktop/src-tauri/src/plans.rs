@@ -65,7 +65,9 @@ pub fn checked_file(path: &Path) -> Result<(PathBuf, u64)> {
         return Err(refuse(format!("{name} is {} bytes; an attachment is 1 byte to {} MiB", meta.len(), MAX_PICKED_BYTES / 1024 / 1024)));
     }
     if looks_like_a_credential(&name) {
-        return Err(refuse(format!("{name} looks like a credential file and is never attached; redact and rename it if it really is evidence")));
+        return Err(refuse(format!(
+            "{name} looks like a credential file and is never attached; redact and rename it if it really is evidence"
+        )));
     }
     if name.len() > 200 || name.starts_with('-') || name.starts_with('.') {
         return Err(refuse(format!("{name} cannot be attached: rename it (no leading dot or dash, at most 200 characters)")));

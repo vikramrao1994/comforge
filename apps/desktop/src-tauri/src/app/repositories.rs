@@ -178,7 +178,15 @@ impl App {
     /// A specification or artifacts, published to GitHub exactly as reviewed. The dialog's facts
     /// (target, ticket, digest, create or replay, files and their SHA-256) are the engine's fresh
     /// dry run; the title is the text that is being published. A publication never authorizes.
-    fn publish(&self, method: &str, described: &Value, choices: &Value, mut params: Value, fresh: &Value, envelope: Option<Value>) -> Result<Value> {
+    fn publish(
+        &self,
+        method: &str,
+        described: &Value,
+        choices: &Value,
+        mut params: Value,
+        fresh: &Value,
+        envelope: Option<Value>,
+    ) -> Result<Value> {
         let repository = described["repository"].as_str().unwrap_or("this repository");
         if method == "specPublish" && fresh["action"] == "replayed" {
             // Already on GitHub with this exact digest: nothing to confirm, nothing is sent.
