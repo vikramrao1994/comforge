@@ -4,6 +4,36 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.4
+
+Repository permissions, development credentials and what follows a delivery. A developer preview,
+like 0.1.3. The bundled engine moves to the published `@comforge/cli` 0.27.0 and
+`@comforge/dispatch` 0.7.0, so the settings 0.1.3 showed as "available after the next engine
+update" now work.
+
+- **Repository › Permissions.** One screen for a repository's development values, the agent's
+  commands and research tools (web search, URL reading; a tool permission, not a network
+  boundary), test-first for new jobs, follow-up automation and the dispatcher's limits. One draft,
+  one review that lists what widens first, and a system dialog that names each widening. While
+  changes are unsaved, a bar at the foot of the screen counts them and leads to the review.
+- **Development values from `.env` files.** The repository's own `.env` files are read by name
+  only; selected values move into the system credential store after one system dialog naming
+  every value and file. Each file is opened inside the repository folder without following a
+  link, and read again after you confirm; a file that changed is refused. Templates such as
+  `.env.example` are never imported. If the credential store fails part-way, every earlier value
+  is put back; a value that could not be put back is named, and jobs do not receive it until you
+  set it again. At most 64 values per import.
+- **Approvals bound to permissions.** An approval records the permissions it was given under. A
+  job approved before you change them, or before this version, waits for a new approval.
+- **After delivery.** A delivered pull request's checks are shown as the engine classified them
+  (failed, not run to the end, or cannot be judged; skipped checks never pass). Where a repository
+  allows it, an approval may also give a bounded budget of follow-up rounds for failed CI and
+  trusted reviews; each round is its own job, bound to its head, and you can stop the rounds from
+  the job. A failed check appears in the Inbox. Nothing merges.
+- **Attachments with the owner's grant.** In a repository that requires the owner's grant, the
+  specification flow shows the grant template and attaches files only with that one-time grant.
+- **Fixed.** The approval screen failed on the engine's real list of permitted commands.
+
 ## 0.1.3
 
 A small engineering workspace around the dispatcher: a specification can be written, reviewed and
