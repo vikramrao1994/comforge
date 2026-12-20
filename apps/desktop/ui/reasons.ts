@@ -132,6 +132,10 @@ const REASONS: Record<string, Reason> = {
     summary: "A secret the job needs was not allowed for this phase.",
     next: "Review the secret bindings in the dispatcher settings.",
   },
+  "policy-changed": {
+    summary: "The repository's permissions changed after this job was approved.",
+    next: "Review the permissions, then approve the job again under them.",
+  },
   "secrets-unapproved": {
     summary: "The job needs a secret that is not approved.",
     next: "Approve the secret binding in the dispatcher settings if it is intended.",

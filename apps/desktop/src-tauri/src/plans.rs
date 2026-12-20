@@ -28,6 +28,8 @@ pub struct Workspace {
     /// Files the person picked in the native picker, for an artifact plan: handle → path, size.
     files: Mutex<HashMap<String, (PathBuf, u64)>>,
     plans: Mutex<HashMap<String, Plan>>,
+    /// Development `.env` files as discovered: handle → the file exactly as it was read.
+    envs: Mutex<HashMap<String, crate::envfiles::Snapshot>>,
     counter: Mutex<u64>,
 }
 
@@ -162,6 +164,25 @@ impl Workspace {
             return Err(AppError::new("file-invalid", "that file now points somewhere else; add it again"));
         }
         Ok(real)
+    }
+
+    /// Remembers a discovered `.env` file; a file discovered again replaces its earlier handle.
+    pub fn register_env(&self, snapshot: crate::envfiles::Snapshot) -> String {
+        let handle = self.next("env");
+        let mut envs = self.envs.lock().unwrap();
+        envs.retain(|_, s| s.path != snapshot.path);
+        envs.insert(handle.clone(), snapshot);
+        handle
+    }
+
+    /// The `.env` file behind a handle, as it was when discovered.
+    pub fn env(&self, handle: &str) -> Result<crate::envfiles::Snapshot> {
+        self.envs
+            .lock()
+            .unwrap()
+            .get(handle)
+            .cloned()
+            .ok_or_else(|| AppError::new("env-unknown", "that file is no longer discovered; discover the repository's files again"))
     }
 
     /// Remembers a preview the person is about to review. The digest binds its exact content.

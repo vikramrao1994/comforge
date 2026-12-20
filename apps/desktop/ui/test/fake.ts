@@ -1,5 +1,6 @@
 /** A recording stand-in for the native side: synthetic data, no privileged API. */
 import type { Bridge, Json } from "../bridge.ts";
+import type { EnvDiscovery } from "../permissions.ts";
 import type { DispatchEvent, JobSummary, RuntimeState, StatusResult, UpdateState } from "../types.ts";
 
 export const DIGEST = "a".repeat(64);
@@ -84,6 +85,10 @@ export interface Fake extends Bridge {
     attached?: string[];
     /** The knowledge index is older than the checkout. */
     staleIndex?: boolean;
+    /** The repository's discovered `.env` files (synthetic names, no values). */
+    envFiles?: EnvDiscovery["files"];
+    /** The bundled engine's dispatch and cli versions (feature gates). */
+    engine?: { dispatch: string; cli: string };
   };
   count(name: string): number;
 }
@@ -213,7 +218,10 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
     bootstrap: () =>
       record("bootstrap", [], () => ({
         desktop: "0.1.1",
-        engine: { protocol: "comforge-desktop-engine/v1", versions: { desktop: "0.1.1", cli: "0.26.0", dispatch: "0.6.0", runtime: "bun 1.4.1" } },
+        engine: {
+          protocol: "comforge-desktop-engine/v1",
+          versions: { desktop: "0.1.1", cli: state.engine?.cli ?? "0.26.0", dispatch: state.engine?.dispatch ?? "0.6.0", runtime: "bun 1.4.1" },
+        },
         engineProblem: null,
         verification: "verified",
         signing: "adhoc",
@@ -258,7 +266,21 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
               ...(state.records?.[String(params.jobId)] ?? {}),
             },
           } as never;
-        if (method === "policy") return { policies: [{ agent: "claude-code", commands: ["bun run test"], digest: "d1" }] } as never;
+        if (method === "policy")
+          return {
+            policies: [
+              {
+                agent: "claude-code",
+                mode: "enforce",
+                commands: { allowed: ["bun run test"], enforcement: "enforced" },
+                mcp: { servers: [], enforcement: "enforced" },
+                secrets: { names: [], verify: [] },
+                refusals: [],
+                launchable: true,
+                digest: "d1",
+              },
+            ],
+          } as never;
         if (method === "doctor")
           return {
             ok: true,
@@ -436,6 +458,18 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
     secretSet: (key, name) => record("secretSet", [key, name], () => ({ account: `CFDS_${key.toUpperCase()}__${name}` })),
     secretStatus: (accounts) => record("secretStatus", [accounts], () => Object.fromEntries(accounts.map((a) => [a, true]))),
     secretDelete: (account) => record("secretDelete", [account], () => ({})),
+    envDiscover: (key) =>
+      record("envDiscover", [key], () => ({
+        repository: key,
+        precedence: [".env", ".env.development", ".env.local", ".env.development.local", ".env.test", ".env.test.local"],
+        files: state.envFiles ?? [],
+        problems: [],
+      })),
+    envImport: (key, handle, names) =>
+      record("envImport", [key, handle, names], () => ({
+        file: state.envFiles?.find((f) => f.handle === handle)?.file ?? ".env",
+        stored: names.map((name) => ({ name, account: `CFDS_${key.toUpperCase()}__${name}`, replaced: false })),
+      })),
     openLink: (kind, repository, number) => record("openLink", [kind, repository, number], () => ({})),
     notifyAttention: (jobId, category) => record("notifyAttention", [jobId, category], () => ({ notified: false })),
     prefsSave: (prefs) => record("prefsSave", [prefs], () => prefs),

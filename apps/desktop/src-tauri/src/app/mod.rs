@@ -222,6 +222,7 @@ mod config;
 mod connections;
 mod controls;
 mod diagnostics;
+mod environment;
 mod repositories;
 mod runtime;
 mod updates;

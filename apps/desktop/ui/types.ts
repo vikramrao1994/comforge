@@ -206,8 +206,13 @@ export interface RepositoryEntry {
     mode?: string;
     commands?: string[];
     secrets?: { acknowledge?: string; source?: string; pass?: SecretPass[] };
+    /** dispatch 0.7.0+: the client's research tools under an enforced policy. */
+    research?: { webSearch?: boolean; webFetch?: boolean };
+    unenforced?: Record<string, Record<string, string>>;
     [key: string]: unknown;
   };
+  /** dispatch 0.7.0+: the test-first mode new jobs here ask for (raise only). */
+  tdd?: "observe" | "enforce";
   [key: string]: unknown;
 }
 
@@ -218,6 +223,7 @@ export interface DispatchConfig {
   repositories: Record<string, RepositoryEntry>;
   agents?: { default?: string; allowed?: string[]; [key: string]: unknown };
   isolation?: { deployment?: string };
+  limits?: Record<string, unknown>;
   events?: { webhooks?: Webhook[]; [key: string]: unknown };
   [key: string]: unknown;
 }

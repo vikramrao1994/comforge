@@ -7,10 +7,11 @@ import { useBridge, useDispatcher } from "../store.ts";
 import type { Onboarding, RepositoryHandle } from "../types.ts";
 import RepositoryDispatcher from "./repository/RepositoryDispatcher.vue";
 import RepositoryGovernance from "./repository/RepositoryGovernance.vue";
+import RepositoryPermissions from "./repository/RepositoryPermissions.vue";
 
 const store = useDispatcher();
 const bridge = useBridge();
-const tab = ref<"governance" | "dispatcher">("governance");
+const tab = ref<"governance" | "permissions" | "dispatcher">(store.route.query === "permissions" ? "permissions" : "governance");
 const handle = ref<RepositoryHandle | null>(null);
 const onboarding = ref<Onboarding | null>(null);
 const problem = ref<string | null>(null);
@@ -61,6 +62,7 @@ const stateLabel = computed<Label>(() => {
 });
 const TABS = [
   { value: "governance", label: "Governance" },
+  { value: "permissions", label: "Permissions" },
   { value: "dispatcher", label: "Dispatcher" },
 ] as const;
 async function onTabKey(event: KeyboardEvent) {
@@ -111,7 +113,10 @@ const routed = computed(() => (key.value ? (store.config?.config?.repositories[k
   <div v-if="tab === 'governance'" id="panel-governance" role="tabpanel" aria-labelledby="tab-governance">
     <RepositoryGovernance :handle="handle" :onboarding="onboarding" @refresh="describe" />
   </div>
+  <div v-else-if="tab === 'permissions'" id="panel-permissions" role="tabpanel" aria-labelledby="tab-permissions">
+    <RepositoryPermissions v-model:repository-key="key" :handle="handle" />
+  </div>
   <div v-else id="panel-dispatcher" role="tabpanel" aria-labelledby="tab-dispatcher">
-    <RepositoryDispatcher v-model:repository-key="key" :handle="handle" />
+    <RepositoryDispatcher v-model:repository-key="key" :handle="handle" @open-permissions="tab = 'permissions'" />
   </div>
 </template>

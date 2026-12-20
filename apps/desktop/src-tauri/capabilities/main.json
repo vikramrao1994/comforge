@@ -26,6 +26,8 @@
     "allow-secret-set",
     "allow-secret-status",
     "allow-secret-delete",
+    "allow-env-discover",
+    "allow-env-import",
     "allow-open-link",
     "allow-notify-attention",
     "allow-notify-test",

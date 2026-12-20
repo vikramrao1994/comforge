@@ -94,6 +94,20 @@ pub fn widenings(before: &Value, after: &Value) -> Vec<String> {
         if entry["cleanup"]["mode"] == "execute" && old["cleanup"]["mode"] != "execute" {
             out.push(format!("{key}: lets cleanup run without asking"));
         }
+        // Issue #198: a research tool the agent did not have, and a weaker test-first mode.
+        for (field, what) in [("webSearch", "web search"), ("webFetch", "URL reading")] {
+            if p_new["research"][field] == true && p_old["research"][field] != true {
+                out.push(format!("{key}: gives the agent its {what} tool"));
+            }
+        }
+        let rank = |v: &Value| match v.as_str() {
+            Some("enforce") => 2,
+            Some("observe") => 1,
+            _ => 0,
+        };
+        if rank(&entry["tdd"]) < rank(&old["tdd"]) {
+            out.push(format!("{key}: asks new jobs for a weaker test-first mode"));
+        }
     }
     for (id, client) in after["agents"]["clients"].as_object().unwrap_or(&empty) {
         let old = &before["agents"]["clients"][id];
@@ -106,6 +120,17 @@ pub fn widenings(before: &Value, after: &Value) -> Vec<String> {
     }
     if before["agents"]["adapters"] != after["agents"]["adapters"] && !after["agents"]["adapters"].is_null() {
         out.push("changes a declared agent adapter (the program that is launched)".into());
+    }
+    // Issue #198: a limit raised lets more run, for longer.
+    for field in ["globalConcurrent", "perRepositoryConcurrent", "maxQueued", "attemptTimeoutSeconds", "maxAttempts", "deadlineHours"] {
+        let (old, new) = (before["limits"][field].as_f64(), after["limits"][field].as_f64());
+        if let (Some(old), Some(new)) = (old, new) {
+            if new > old {
+                out.push(format!("raises limits.{field} from {old} to {new}"));
+            }
+        } else if old.is_some() && new.is_none() {
+            out.push(format!("returns limits.{field} to its default"));
+        }
     }
     out
 }

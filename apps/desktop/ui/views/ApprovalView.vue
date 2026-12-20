@@ -62,7 +62,21 @@ watch(() => job.value?.updatedAt, () => read(false));
 
 const candidate = computed(() => record.value?.candidate ?? null);
 const effective = computed(() => (policy.value?.policies ?? [])[0] ?? null);
-const commands = computed<string[]>(() => effective.value?.commands?.map((c: any) => (typeof c === "string" ? c : (c.text ?? JSON.stringify(c)))) ?? []);
+// The engine's effective policy (`dispatch policy`): `commands` is `{ allowed, enforcement }`.
+const commands = computed<string[]>(() => {
+  const c = effective.value?.commands;
+  const list: unknown = Array.isArray(c) ? c : c?.allowed;
+  return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+});
+const commandsEnforcement = computed<string | null>(() => (typeof effective.value?.commands?.enforcement === "string" ? effective.value.commands.enforcement : null));
+// dispatch 0.7.0+ (issue #198): research tools and the test-first mode new jobs ask for.
+const research = computed<string | null>(() => {
+  const r = effective.value?.research;
+  if (!r || typeof r !== "object") return null;
+  const tools = [r.webSearch === true && "web search", r.webFetch === true && "URL reading"].filter(Boolean);
+  return `${tools.length ? tools.join(", ") : "none"}${r.enforcement === "enforced" ? "" : ` (${String(r.enforcement)})`}`;
+});
+const tdd = computed<string | null>(() => (typeof effective.value?.tdd === "string" ? effective.value.tdd : null));
 const secretNames = computed<string[]>(() => (effective.value?.secrets?.names ?? effective.value?.secrets?.pass?.map((p: any) => p.name) ?? []) as string[]);
 const state = computed(() =>
   reviewState({ job: job.value, shown: bindingOf(record.value), current: bindingOf(latest.value), pending: store.busy === "authorizeLocal" }),
@@ -107,7 +121,18 @@ async function approve() {
       <dt>Agent</dt>
       <dd>{{ effective?.agent ?? "The configured default agent" }}</dd>
       <dt>Permitted commands</dt>
-      <dd>{{ commands.length ? commands.join(" · ") : "The agent client's own defaults (no command list is enforced)" }}</dd>
+      <dd>
+        {{ commands.length ? commands.join(" · ") : "The agent client's own defaults (no command list is enforced)" }}
+        <small v-if="commands.length && commandsEnforcement && commandsEnforcement !== 'enforced'"> · not enforced by this client ({{ commandsEnforcement }})</small>
+      </dd>
+      <template v-if="research">
+        <dt>Research tools</dt>
+        <dd>{{ research }}</dd>
+      </template>
+      <template v-if="tdd">
+        <dt>Test-first</dt>
+        <dd>{{ tdd }}</dd>
+      </template>
       <dt>Secrets</dt>
       <dd>{{ secretNames.length ? secretNames.join(", ") : "None" }}</dd>
       <dt>{{ candidate.revision ? "Reviewed head" : "Specification digest" }}</dt>

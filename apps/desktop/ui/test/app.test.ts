@@ -303,14 +303,15 @@ describe("repositories", () => {
     store.go({ name: "repository", repositoryKey: "widgets" });
     await flushPromises();
     await wrapper.findAll('[role="tab"]')[1]?.trigger("click");
+    await flushPromises();
     expect(wrapper.find('input[type="password"]').exists()).toBe(false);
     await wrapper.find("#secret-name").setValue("API_KEY");
-    await button(wrapper, "Add binding").trigger("click");
+    await button(wrapper, "Add value").trigger("click");
     await flushPromises();
     expect(bridge.calls.find((c) => c.name === "secretSet")?.args).toEqual(["widgets", "API_KEY"]);
     expect(wrapper.text()).toContain("API_KEY");
     expect(wrapper.text()).toContain("Stored");
-    await button(wrapper, "Validate and save").trigger("click");
+    await button(wrapper, "Review and save").trigger("click");
     await flushPromises();
     const [draft, revision] = bridge.calls.find((c) => c.name === "configSave")?.args as [
       { repositories: { widgets: { agentPolicy: { secrets: { pass: unknown[] } } } } },

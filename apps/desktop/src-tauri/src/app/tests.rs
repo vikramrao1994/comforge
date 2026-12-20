@@ -795,3 +795,122 @@ fn files_are_picked_natively_and_a_plan_names_handles_never_paths() {
     assert_eq!(r.app.repository_preview(&handle, "shell", json!({})).unwrap_err().code, "method-not-allowed");
     assert!(r.script.asked.lock().unwrap().is_empty(), "nothing was confirmed: nothing was about to be written");
 }
+
+#[test]
+fn env_discovery_names_variables_and_import_stores_only_the_selected_values() {
+    let r = rig();
+    let checkout = r.root.join("widgets");
+    std::fs::write(
+        checkout.join(".env"),
+        "OPENROUTER_API_KEY=sentinel-openrouter-0001\nGITHUB_TOKEN=ghp_sentinel_value_0002\nEMPTY_ONE=\n",
+    )
+    .unwrap();
+    std::fs::write(checkout.join(".env.example"), "OPENROUTER_API_KEY=\n").unwrap();
+    let found = r.app.env_discover("widgets").unwrap();
+    let shown = found.to_string();
+    assert!(!shown.contains("sentinel"), "discovery shows names, never values: {shown}");
+    let files = found["files"].as_array().unwrap();
+    assert_eq!(files.iter().map(|f| f["file"].as_str().unwrap()).collect::<Vec<_>>(), [".env", ".env.example"]);
+    assert_eq!(files[1]["template"], true);
+    let entries = &files[0]["entries"];
+    let status = |n: &str| entries.as_array().unwrap().iter().find(|e| e["name"] == n).unwrap()["status"].clone();
+    assert_eq!(
+        (status("OPENROUTER_API_KEY"), status("GITHUB_TOKEN"), status("EMPTY_ONE")),
+        (json!("ok"), json!("reserved"), json!("empty"))
+    );
+    let handle = files[0]["handle"].as_str().unwrap().to_owned();
+
+    // Declined: nothing stored. A reserved name is refused before anything is asked.
+    assert_eq!(r.app.env_import("widgets", &handle, vec!["OPENROUTER_API_KEY".into()]).unwrap_err().code, "cancelled");
+    assert_eq!(r.app.env_import("widgets", &handle, vec!["GITHUB_TOKEN".into()]).unwrap_err().code, "env-name-ineligible");
+    assert_eq!(r.app.secret_status(vec!["CFDS_WIDGETS__OPENROUTER_API_KEY".into()]).unwrap()["CFDS_WIDGETS__OPENROUTER_API_KEY"], false);
+
+    r.script.answer.store(true, Ordering::SeqCst);
+    let imported = r.app.env_import("widgets", &handle, vec!["OPENROUTER_API_KEY".into()]).unwrap();
+    assert!(!imported.to_string().contains("sentinel"));
+    assert_eq!(imported["stored"][0]["account"], "CFDS_WIDGETS__OPENROUTER_API_KEY");
+    assert_eq!(r.app.store.get("CFDS_WIDGETS__OPENROUTER_API_KEY").unwrap().as_deref(), Some("sentinel-openrouter-0001"));
+    let (_, message) = r.script.asked.lock().unwrap().last().cloned().unwrap();
+    assert!(message.contains("OPENROUTER_API_KEY") && !message.contains("sentinel"));
+
+    // A second import of the same name is a rotation, named in the confirmation.
+    r.app.env_import("widgets", &handle, vec!["OPENROUTER_API_KEY".into()]).unwrap();
+    assert!(r.script.asked.lock().unwrap().last().unwrap().1.contains("Replaces the stored value of: OPENROUTER_API_KEY"));
+
+    // The file changed since it was discovered: discover it again.
+    std::fs::write(checkout.join(".env"), "OPENROUTER_API_KEY=sentinel-openrouter-0003\n").unwrap();
+    assert_eq!(r.app.env_import("widgets", &handle, vec!["OPENROUTER_API_KEY".into()]).unwrap_err().code, "env-changed");
+    // Another repository key cannot take this repository's file.
+    let file = PathBuf::from(r.app.engine_read("configRead", json!({})).unwrap()["file"].as_str().unwrap());
+    let mut config: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    let other = r.root.join("other");
+    std::fs::create_dir_all(&other).unwrap();
+    assert!(Command::new("git").args(["init", "-q"]).arg(&other).status().unwrap().success());
+    config["repositories"]["other"] = json!({ "repository": "example/other", "repositoryId": 99, "checkout": other.to_string_lossy() });
+    std::fs::write(&file, serde_json::to_string_pretty(&config).unwrap()).unwrap();
+    let fresh = r.app.env_discover("widgets").unwrap();
+    let again = fresh["files"][0]["handle"].as_str().unwrap().to_owned();
+    assert_eq!(r.app.env_import("other", &again, vec!["OPENROUTER_API_KEY".into()]).unwrap_err().code, "env-repository-mismatch");
+    assert!(r.app.store.get("CFDS_OTHER__OPENROUTER_API_KEY").unwrap().is_none());
+}
+
+#[test]
+fn a_linked_env_file_is_not_followed() {
+    let r = rig();
+    let checkout = r.root.join("widgets");
+    std::fs::write(r.root.join("elsewhere.env"), "API_KEY=sentinel-linked-0004\n").unwrap();
+    std::os::unix::fs::symlink(r.root.join("elsewhere.env"), checkout.join(".env.local")).unwrap();
+    let found = r.app.env_discover("widgets").unwrap();
+    assert!(found["files"].as_array().unwrap().is_empty());
+    assert_eq!(found["problems"][0]["file"], ".env.local");
+    assert!(!found.to_string().contains("sentinel"));
+}
+
+/// A credential store that refuses one account, to prove an import is all or nothing.
+struct Refusing(MemoryStore, &'static str);
+impl SecretStore for Refusing {
+    fn set(&self, account: &str, value: &str) -> Result<()> {
+        if account == self.1 {
+            return Err(AppError::new("secret-store-unavailable", "refused for the test"));
+        }
+        self.0.set(account, value)
+    }
+    fn get(&self, account: &str) -> Result<Option<String>> {
+        self.0.get(account)
+    }
+    fn delete(&self, account: &str) -> Result<()> {
+        self.0.delete(account)
+    }
+}
+
+#[test]
+fn an_import_the_store_refuses_part_way_restores_what_was_there() {
+    let mut r = rig();
+    let store = MemoryStore::default();
+    store.set("CFDS_WIDGETS__FIRST_API_KEY", "earlier-value-0005").unwrap();
+    r.app.store = Box::new(Refusing(store, "CFDS_WIDGETS__SECOND_API_KEY"));
+    std::fs::write(
+        r.root.join("widgets/.env"),
+        "FIRST_API_KEY=sentinel-first-0006\nSECOND_API_KEY=sentinel-second-0007\nTHIRD_API_KEY=sentinel-third-0008\n",
+    )
+    .unwrap();
+    let found = r.app.env_discover("widgets").unwrap();
+    let handle = found["files"][0]["handle"].as_str().unwrap().to_owned();
+    r.script.answer.store(true, Ordering::SeqCst);
+    let names = vec!["THIRD_API_KEY".into(), "FIRST_API_KEY".into(), "SECOND_API_KEY".into()];
+    assert_eq!(r.app.env_import("widgets", &handle, names).unwrap_err().code, "secret-store-unavailable");
+    assert_eq!(r.app.store.get("CFDS_WIDGETS__FIRST_API_KEY").unwrap().as_deref(), Some("earlier-value-0005"));
+    assert!(r.app.store.get("CFDS_WIDGETS__THIRD_API_KEY").unwrap().is_none());
+}
+
+#[test]
+fn research_tools_a_weaker_test_first_mode_and_raised_limits_are_named() {
+    let before = json!({ "limits": { "maxAttempts": 2, "attemptTimeoutSeconds": 3600 }, "repositories": { "w": { "tdd": "enforce", "agentPolicy": { "mode": "enforce", "research": { "webSearch": false } } } } });
+    let after = json!({ "limits": { "maxAttempts": 3, "attemptTimeoutSeconds": 1800 }, "repositories": { "w": { "tdd": "observe", "agentPolicy": { "mode": "enforce", "research": { "webSearch": true, "webFetch": true } } } } });
+    let found = widenings(&before, &after);
+    for needle in ["web search tool", "URL reading tool", "weaker test-first mode", "limits.maxAttempts from 2 to 3"] {
+        assert!(found.iter().any(|w| w.contains(needle)), "{needle}: {found:?}");
+    }
+    assert!(!found.iter().any(|w| w.contains("attemptTimeoutSeconds")), "a shorter timeout narrows: {found:?}");
+    assert!(widenings(&after, &before).iter().all(|w| !w.contains("research") && !w.contains("web")), "{:?}", widenings(&after, &before));
+}
