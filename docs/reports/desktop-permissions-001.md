@@ -91,7 +91,7 @@ branch, with tests that fail without the fix.
   its digest and every earlier grant keeps working (it binds no policy and is not checked).
 - **mcp 0.22.0.** `comforge_artifacts_attach` takes the grant when the server has a checkout; a
   checkout-free server still refuses owner-grant artifact writes.
-- **github 0.8.1** only widens its core range to `^0.6.0`.
+- **github 0.9.0** widens its core range to `^0.6.0`, reports each check run's id and reads a commit's combined statuses (`getCommitStatuses`).
 
 ### Native shell
 
@@ -164,7 +164,7 @@ bound values change.
 ## Release
 
 One pull request carries the source, the five package versions with their release intents, the
-campaign `comforge-desktop-permissions-001` and the desktop's new code. The desktop's own release
+campaign `comforge-desktop-permissions-001-revision` (which supersedes the immutable `comforge-desktop-permissions-001` naming github 0.8.1) and the desktop's new code. The desktop's own release
 cannot pin packages that are not on npm yet: its lockfile is installed frozen by pull-request CI,
 and the desktop release does not wait for package publication. The specification asked for the
 desktop release from the same merge; the owner, asked on 2026-12-20 during the implementation

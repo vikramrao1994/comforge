@@ -176,7 +176,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgegithub-070"></a>
 
-## `@comforge/github` 0.8.1
+## `@comforge/github` 0.9.0
 
 ### `@comforge/github`
 
