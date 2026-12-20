@@ -981,6 +981,93 @@ from it. Recording it removes nothing.
 
 To clean up by hand instead: `npx comforge cleanup <PR> --execute`.
 
+## Follow up after delivery
+
+From dispatch 0.7.0 a delivered pull request can be followed: its checks are read and classified,
+and, within a budget you approve with the job, a failed check or a trusted review's request can
+start a corrective round on the same pull request without asking you again for each round.
+
+Allow it per repository. This permits rounds there; it authorizes none:
+
+```json [~/.config/comforge/dispatch.json (excerpt)]
+{
+  "repositories": {
+    "widgets": {
+      "repository": "acme/widgets",
+      "repositoryId": 4242,
+      "checkout": "/work/widgets",
+      "followUp": {
+        "ci": "correct",
+        "reviews": "authorized",
+        "requiredChecks": ["test", "lint"]
+      }
+    }
+  }
+}
+```
+
+| Setting | Values | Effect |
+|---|---|---|
+| `ci` | `off` (default), `observe`, `correct` | `observe` reads the delivered head's checks for `watchHours` (48); `correct` also lets a budget start a correction |
+| `reviews` | `manual` (default), `authorized` | `authorized` lets a budget run a trusted review's revision instead of waiting for your approval |
+| `requiredChecks` | check names | the checks that must pass; without them a head is never called ready |
+| `rounds`, `hours` | 2, 72 | what an approval offers; the budget you approve is what counts |
+
+Then approve the job with a budget:
+
+```sh
+npx comforge dispatch authorize job-… --expect-digest <hex> \
+  --follow-up ci,reviews --follow-up-rounds 2 --follow-up-hours 72 --follow-up-reviewers alice
+```
+
+What happens after the delivery:
+
+1. **The head's checks are classified.** Check runs and commit statuses of exactly the delivered
+   head: `pending`, `passing`, `failing` (a test or a build failed), `infrastructure` (cancelled,
+   timed out, an error status) or `unknown` (an action required, only skipped checks). Only
+   `failing` is corrected. `status` shows the verdict, whether it is complete, and the failing
+   names.
+2. **One round per head.** A failing head, or a trusted review by a reviewer the budget names, queues
+   a revision job of the same pull request. It is counted against the budget first, then
+   authorized from it: the same agents, policy, secrets and delivery, bound to that head and that
+   evidence, expiring with the budget. A second event for the same head starts nothing.
+3. **The round runs like any revision.** The agent gets the failing checks by name (`ci.json`, data
+   only, no logs) or the review, works in the initiative's checkout, and is verified and delivered
+   to the same pull request. Its new head is followed in turn, while the budget lasts.
+
+What stops a round, and what you see:
+
+| Situation | Outcome |
+|---|---|
+| no budget, or the budget does not cover CI or reviews | reported only (`ci-failing`, `follow-up-skipped`) |
+| cancelled, timed out, error status, action required, only skipped checks | `ci-infrastructure` or `ci-unknown`: nothing is corrected |
+| you stopped the rounds (`dispatch follow-up JOB --stop`) | no new round; a queued round does not launch (`authorization-revoked`) |
+| rounds or launches spent; budget expired | `follow-up-exhausted`, `follow-up-expired`: a further correction needs your approval |
+| root grant revoked or replaced; signed or local authorization turned off | no round, and a queued one does not launch |
+| policy or secret scope changed since you approved | `follow-up-skipped` (`policy-changed`, `secrets-unapproved`) |
+| the pull request moved to another head, closed or merged | the round's own checks refuse it (`head-moved`, `pull-request-closed`) |
+| a review by a reviewer the budget does not name, or any plain comment | nothing: the review waits for your own approval as before |
+
+Resume rounds you stopped with `dispatch follow-up JOB --resume`; it never extends an expired or
+spent budget. Nothing in a round merges, approves, force-pushes, changes CI configuration, weakens
+a test, or adds a secret or a permission. A signing host puts the budget in the grant's `followUp`
+beside its `policy` (the MCP dispatch control from 0.22.0).
+
+### Prove it on a throwaway repository
+
+The tests run every step against a fixture. To see a full cycle on GitHub, use a repository you
+can delete, a development credential with spending limits, and nothing you mind losing:
+
+1. Configure it with `followUp: { "ci": "correct", "reviews": "authorized", "requiredChecks":
+   [<your test check>] }` and a trusted reviewer in its committed `review` section.
+2. Publish a specification whose obvious implementation fails one test, approve it with
+   `--follow-up ci,reviews --follow-up-rounds 2`, and run `dispatch watch --execute --attended`.
+3. Watch `dispatch status`: the delivered job's `ci` turns `failing`, a round is queued
+   (`follow-up-queued`), runs, and its new head's checks turn `passing`.
+4. Publish a trusted review asking for a change at that head (`comforge review publish`); a second
+   round runs and delivers.
+5. Merge on GitHub yourself, then `npx comforge cleanup <PR> --execute`.
+
 ## Lifecycle events
 
 The dispatcher's events describe its jobs. The lifecycle keeps its own record of every

@@ -233,11 +233,30 @@ repository's future jobs. Saving them authorizes no job; each job is still appro
 7. **Review and save…** The review lists what widens first; the system dialog names it again.
    While changes are unsaved, a bar at the foot of the screen counts them and leads to the review.
 
+8. **Follow-up automation** (dispatch 0.7.0+). Whether a delivered pull request's checks are
+   observed or corrected, and whether trusted reviews may run from a budget, with the checks that
+   must pass. These allow follow-up rounds here; they authorize none. Allowing either is named
+   as a widening when you save.
+
 From dispatch 0.7.0 a job's approval records the permissions it was approved under. A job approved
 before you change them is held (`policy-changed`) until you approve it again. A job approved
 before 0.7.0 recorded none, so it is held too (`policy-unbound`) until you approve it again. A profile (Standard
 development, Research, Strict test-first, Security review) only fills in named changes for you to
 review. A setting the bundled engine does not support yet is shown as such and not offered.
+
+## Follow a pull request after delivery
+
+Where a repository allows it, **Review authorization** for a new job also offers **After delivery
+(optional)**: corrections of failed CI checks, revisions trusted reviews ask for, how many rounds
+and for how long. The system dialog names the budget before anything is recorded.
+
+A delivered job then shows **After delivery**: its checks as the engine classified them (failed and
+unfinished checks by name), the budget's rounds and launches, its expiry, and each round's job. A
+failed check appears in the Inbox as **See checks**, unless a round for that head already runs.
+**Stop follow-up rounds…** stops new rounds and keeps a queued one from launching; **Resume
+rounds…** lifts your stop. A round's own job says which budget authorized it and what started it.
+Nothing merges: merging stays yours, on GitHub
+([how rounds are bounded](local-dispatch.md#follow-up-after-delivery)).
 
 ## Write and publish a specification
 

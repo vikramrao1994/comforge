@@ -181,6 +181,89 @@ Until step 2, the desktop built from this branch runs the published engine of 0.
 neither research tools, nor the test-first default, nor attachment grants; `.env` import, the
 Permissions screen and the approval-screen fix work with it.
 
+## Follow-up after delivery
+
+The second revision of #198 asked for governed follow-up after a delivery: CI corrections and
+trusted review revisions, within an explicit, bounded owner authorization, with desktop controls.
+The owner chose, on 2026-12-20, to keep it in this pull request.
+
+### Audit
+
+What existed at `1b63c24d`, read from the source:
+
+- `watchChecks` read a delivered head's check runs (never commit statuses) into `none`,
+  `pending`, `passing` or `failing`, emitted `ci-passing`/`ci-failing`, and started nothing.
+  Skipped and neutral runs counted as passing; a cancelled run counted as failing.
+- A revision job came only from a trusted, verified review at the pull request's head, and each
+  needed its own authorization bound to that head and review digest.
+- Nothing after completion created a job. Cleanup after a merge, supersession within a pull
+  request's stream, revision checkouts and delivery to the same pull request already existed and
+  are reused unchanged.
+
+### What was built
+
+- **github 0.9.0.** Check runs carry their id; `getCommitStatuses(sha)` reads the combined
+  statuses of exactly one commit.
+- **Classification (dispatch).** `classifyChecks` keeps the latest report per name and decides by
+  precedence: pending, failing, infrastructure, unknown, passing. A passing head is `complete`
+  only when every `requiredChecks` name reported and the statuses were read.
+- **The budget.** `Authorization.followUp` (`FollowUpGrantSchema`) on an initial job's grant that
+  binds its policy; `repositories.<key>.followUp` (`FollowUpConfigSchema`) to allow it.
+- **Rounds.** A CI correction is a revision candidate with `source: "ci"`, its digest the digest of
+  the head and the failing checks; `resolve` re-reads it like a review. A round is counted on the
+  root job (`followUp`), then authorized with a derived grant (source `follow-up`); the round's
+  job records `followUpOf`. One ledger marker per pull request and head prevents a second round.
+- **Surfaces.** `dispatch authorize --follow-up…`, `dispatch follow-up JOB --stop|--resume`, the
+  status and inspect views, the MCP dispatch control's `followUp`, and the desktop's approval
+  opt-in, job panel, Inbox row, lifecycle step and Permissions section.
+
+### Authority
+
+| Who or what | May | Never |
+|---|---|---|
+| Repository `followUp` setting | allow rounds of a kind in that repository | authorize a round |
+| The owner's budget (in a grant) | authorize rounds of the kinds it names, within its limits | outlive its grant, widen its policy or secrets, cover other work |
+| A derived round grant | launch one revision of one head with the root's agents, policy and secrets | be accepted from outside, or launch after its budget stops |
+| A failed check, a trusted review | start a round when a budget covers it | grant anything without a budget; a plain comment never does |
+| The agent in a round | change the code in the initiative's checkout | push, merge, change CI, weaken a test, add a secret |
+
+### States of a budget
+
+| From | Event | To |
+|---|---|---|
+| no rounds | an actionable failure, or an eligible trusted review, at a new head | round counted (`follow-up-queued`), round job authorized |
+| any | the same head again | nothing |
+| any | the owner stops it | stopped (`follow-up-stopped`); a queued round refuses at launch |
+| stopped by the owner | resume | as before the stop |
+| any | rounds or launches spent; expiry; grant revoked or replaced | stopped (`follow-up-exhausted`, `follow-up-expired`, `authorization-revoked`) |
+| any | policy or secret scope changed; head moved; check not actionable | that event skipped (`follow-up-skipped`, `ci-infrastructure`, `ci-unknown`) |
+
+### Verification
+
+- Dispatch: 582 tests, of which 11 are new. They cover the classification table, the budget's
+  stops, a full CI round (queued once per head, authorized from the budget, run with `ci.json`,
+  the budget spent on the next failure), infrastructure, unknown and skipped results, owner
+  stop and resume with a queued round refused at launch, policy drift, and eligible and ineligible
+  reviewers.
+- CLI: the `--follow-up` flags, a part the repository does not allow (`policy-denied`), and stop
+  and resume. MCP: a signed budget carried into the grant exactly, and one out of bounds refused.
+  github: statuses for exactly one commit.
+- Desktop: native (the confirmation names the budget, stop and resume confirmed, widenings), engine
+  routes, 6 window tests and 18 browser tests (axe in both themes, keyboard stop), and the
+  captures in the pull request.
+
+### Not done
+
+- No real GitHub run of a full cycle. It needs a throwaway repository and a development
+  credential under the owner's separate approval; the guide's runbook says how.
+- Required checks come from the repository's `followUp.requiredChecks`, not from branch
+  protection, which the dispatcher's credential may not read. Without them nothing is called
+  ready.
+- One round per head: a CI failure and a review of the same head are not combined; the later
+  one waits for the owner.
+- Logs and annotations are not read; the agent reproduces a failure with the repository's own
+  validation.
+
 ## Known limitations
 
 - Same-user execution is not isolation: an agent or verification given a value can read it and
