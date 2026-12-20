@@ -98,7 +98,7 @@ const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delive
       </dl>
       <template v-if="stage.id === 'agent'">
         <h4 class="label">Attempt history</h4>
-        <p v-if="!stage.branches.length" class="muted">No attempt is recorded: no agent process was launched.</p>
+        <p v-if="!stage.branches.length" class="muted">{{ stage.historyNote }}</p>
         <ol v-else class="exec-attempts">
           <li v-for="(b, i) in stage.branches" :key="b.id">
             <p v-if="i > 0 && b.runner && stage.branches[i - 1]?.runner && b.runner !== stage.branches[i - 1]?.runner" class="exec-handoff">

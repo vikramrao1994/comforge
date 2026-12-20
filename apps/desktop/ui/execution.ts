@@ -157,6 +157,8 @@ export interface ExecutionStage {
   next: string | null;
   source: StageSource;
   branches: Branch[];
+  /** For the agent stage without attempt records: what the queue says instead. */
+  historyNote?: string;
 }
 
 export interface Execution {
@@ -568,6 +570,14 @@ export function execution(
       next,
       source,
       branches,
+      ...(w.id === "agent" && branches.length === 0
+        ? {
+            historyNote:
+              job.attempts === 0
+                ? "No attempt is recorded: no agent process was launched."
+                : `The queue counts ${job.attempts} attempt${job.attempts === 1 ? "" : "s"}; their records were not read.`,
+          }
+        : {}),
     };
   });
 

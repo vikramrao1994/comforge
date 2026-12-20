@@ -312,6 +312,15 @@ describe("the record's limits", () => {
     expect(other.stages.find((s) => s.id === "checks")?.summary).toContain("not the delivered head");
   });
 
+  test("without attempt records, only a queue that counts none says no process was launched", () => {
+    const none = execution(job({ ...authorized, state: "blocked", reason: "preflight-failed", attempts: 0 }), [], { attempts: [] }).stages.find(
+      (s) => s.id === "agent",
+    );
+    expect(none?.historyNote).toContain("no agent process was launched");
+    const unread = execution(job({ ...authorized, state: "running", attempts: 1 }), [], { attempts: [] }).stages.find((s) => s.id === "agent");
+    expect(unread?.historyNote).toBe("The queue counts 1 attempt; their records were not read.");
+  });
+
   test("blocked before launch: the agent stage says no agent was launched; an authorization the record no longer shows is unknown", () => {
     const e = execution(job({ state: "blocked", reason: "preflight-failed", attempts: 0, authorized: false }), [], { attempts: [] });
     const agent = e.stages.find((s) => s.id === "agent");
