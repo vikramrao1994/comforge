@@ -1,0 +1,153 @@
+{
+  "schema": "comforge-desktop-release/v1",
+  "version": "0.1.4",
+  "tag": "desktop/v0.1.4",
+  "commit": "2905c942b22bf44f09ba4e8e3ab4274643cd2332",
+  "channel": "preview",
+  "published": "2026-12-20T13:06:06+01:00",
+  "summary": "Repository permissions in one place, development values imported from .env files into the keychain, approvals bound to the permissions they cover, and follow-up after a pull request is delivered.",
+  "changes": [
+    "Repository › Permissions: values, commands, research tools, test-first, follow-up and limits in one draft and one review that lists what widens first; a save bar stays in reach.",
+    "Development values from the repository's .env files: names only in the window, one system dialog per import, read again after you confirm; a value whose state is unknown is named and withheld.",
+    "An approval records the permissions it covers: change them and the job waits for a new approval; an approval from before this version waits too.",
+    "After delivery: a pull request's checks are shown as classified, and an approval may carry a bounded budget of follow-up rounds for failed CI and trusted reviews, stoppable from the job.",
+    "The specification flow attaches files with the owner's one-time grant where the repository requires one; the approval screen shows the engine's real permitted commands."
+  ],
+  "platforms": [
+    {
+      "target": "aarch64-apple-darwin",
+      "os": "macOS (Apple silicon)",
+      "support": "supported",
+      "signing": "adhoc",
+      "label": "supported; ad-hoc signed, not notarized (macOS asks before it opens it)"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "os": "Linux (x86-64)",
+      "support": "preview",
+      "signing": "unsigned",
+      "label": "preview; no code signature (verify the checksum)"
+    }
+  ],
+  "candidates": [
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.4",
+      "commit": "2905c942b22bf44f09ba4e8e3ab4274643cd2332",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.27.0",
+          "@comforge/dispatch": "0.7.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "fcebbbec792e1ed85cfd097f84f203ed417788377b37991aaf45e13b3931f886"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.4-aarch64-apple-darwin-adhoc-preview.dmg",
+          "sha256": "db1ef238b1d68f37efdf7101749b5e27383cb22fd8eb7dcfbd3978a3b862c09c",
+          "bytes": 31072550
+        }
+      ],
+      "update": {
+        "name": "comforge-dispatcher-0.1.4-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "sha256": "de091db46c21f0ea7cda8e82eca2183c95a48d319ef0a24b0fa7f09e435c6796",
+        "bytes": 31863848,
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bkNjOXFMelVHa3FyV3pabXlURVpBNDB4UHFJaitCZExjck0xOGppcmNzdWdiYXVpOE1uY1cxVlY3UndkUU5xRHVRVmxVQm1tTVFTZUIwTy90NnVMaVE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzcwMjc2CWZpbGU6Q29tZm9yZ2UgRGlzcGF0Y2hlci5hcHAudGFyLmd6CXZlcnNpb246MC4xLjQKNjQyUkgyVnlGV1BIaXRYQTV0b3JGTzFhRmZuSGM5Ukt2TmNNbE91SGRBdkplUkFLVklOdFhZM2dsanJlalFReDdENzI5NFY2Z1RsKy84SWduRFY2RFE9PQo="
+      }
+    },
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.4",
+      "commit": "2905c942b22bf44f09ba4e8e3ab4274643cd2332",
+      "target": "x86_64-unknown-linux-gnu",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.27.0",
+          "@comforge/dispatch": "0.7.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "6017fd6b06488fc997a828a57a2c352eb9a5396bbfc4499ea791ddb10bce525d"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.4-x86_64-unknown-linux-gnu-preview.deb",
+          "sha256": "b6aeaa8ebb293246e0bea1d074b627f63e2ff1d1a4e5b521b3d4f3bede83e95a",
+          "bytes": 43879208
+        },
+        {
+          "name": "comforge-dispatcher-0.1.4-x86_64-unknown-linux-gnu-preview.AppImage",
+          "sha256": "f8df97b734da67428590193953a19c4aed0c6a5256600905b99d78efb037a2eb",
+          "bytes": 123943416
+        }
+      ]
+    }
+  ],
+  "installChecks": [
+    {
+      "schema": "comforge-desktop-install-check/v1",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "image": {
+        "name": "comforge-dispatcher-0.1.4-aarch64-apple-darwin-adhoc-preview.dmg",
+        "sha256": "db1ef238b1d68f37efdf7101749b5e27383cb22fd8eb7dcfbd3978a3b862c09c",
+        "bytes": 31072550
+      },
+      "application": {
+        "identifier": "dev.comforge.dispatcher",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 1512,
+        "infoPlistBound": true,
+        "hardenedRuntime": true
+      },
+      "runtime": {
+        "identifier": "comforge-runtime-555549444c4c440755553144a14e3ddc7a476075",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 0,
+        "infoPlistBound": false,
+        "hardenedRuntime": true
+      },
+      "selfCheck": {
+        "desktop": "0.1.4",
+        "signing": "adhoc",
+        "verification": "verified",
+        "ok": true
+      },
+      "updateArchive": {
+        "name": "comforge-dispatcher-0.1.4-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "application": {
+          "identifier": "dev.comforge.dispatcher",
+          "kind": "adhoc",
+          "team": null,
+          "sealedFiles": 1512,
+          "infoPlistBound": true,
+          "hardenedRuntime": true
+        }
+      }
+    }
+  ],
+  "feed": {
+    "version": "0.1.4",
+    "notes": "Repository permissions in one place, development values imported from .env files into the keychain, approvals bound to the permissions they cover, and follow-up after a pull request is delivered.\n- Repository › Permissions: values, commands, research tools, test-first, follow-up and limits in one draft and one review that lists what widens first; a save bar stays in reach.\n- Development values from the repository's .env files: names only in the window, one system dialog per import, read again after you confirm; a value whose state is unknown is named and withheld.\n- An approval records the permissions it covers: change them and the job waits for a new approval; an approval from before this version waits too.\n- After delivery: a pull request's checks are shown as classified, and an approval may carry a bounded budget of follow-up rounds for failed CI and trusted reviews, stoppable from the job.\n- The specification flow attaches files with the owner's one-time grant where the repository requires one; the approval screen shows the engine's real permitted commands.",
+    "pub_date": "2026-12-20T13:06:06+01:00",
+    "platforms": {
+      "darwin-aarch64": {
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bkNjOXFMelVHa3FyV3pabXlURVpBNDB4UHFJaitCZExjck0xOGppcmNzdWdiYXVpOE1uY1cxVlY3UndkUU5xRHVRVmxVQm1tTVFTZUIwTy90NnVMaVE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NzcwMjc2CWZpbGU6Q29tZm9yZ2UgRGlzcGF0Y2hlci5hcHAudGFyLmd6CXZlcnNpb246MC4xLjQKNjQyUkgyVnlGV1BIaXRYQTV0b3JGTzFhRmZuSGM5Ukt2TmNNbE91SGRBdkplUkFLVklOdFhZM2dsanJlalFReDdENzI5NFY2Z1RsKy84SWduRFY2RFE9PQo=",
+        "url": "https://github.com/vikramrao1994/comforge/releases/download/desktop/v0.1.4/comforge-dispatcher-0.1.4-aarch64-apple-darwin-adhoc-preview.app.tar.gz"
+      }
+    }
+  }
+}
