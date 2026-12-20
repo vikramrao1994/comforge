@@ -235,6 +235,12 @@ p95 ms):
 The read lane is a second engine process: about 66 MiB resident when idle (three samples), started
 only when a read-lane request is first made, and ended with the authority lane.
 
+**The window's cost after the revision** (`load.measure.test.ts`, fixture, 50 jobs, three runs):
+native calls per idle minute 47 and idle DOM changes 2, as before the revision; a route change
+34–41 ms p50 and 50–67 ms p95, against 26–29 / 36–51 before it. The difference is the agents'
+faces (one inline SVG per list row) and the longer job page; it is a cost, still under the 100 ms
+target for a cached screen, and is reported rather than hidden.
+
 ### R3: an execution that fails honest
 
 Attempts are read against `@comforge/dispatch`'s `Attempt`: `started: false` is "Not launched";
