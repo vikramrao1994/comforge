@@ -421,6 +421,8 @@ test("the command palette is keyboard-only navigation: it opens a place and retu
   // Type only once the palette's field has focus (under load the dialog opens a frame later).
   await expect(page.getByRole("combobox")).toBeFocused();
   await page.keyboard.type("widget 18");
+  // Enter chooses the selected option: wait until the list shows the match first.
+  await expect(page.locator('[role="option"][aria-selected="true"]')).toContainText("WIDGET-18");
   await page.keyboard.press("Enter");
   await settle(page);
   await expect(page.locator("h1")).toContainText("18");
