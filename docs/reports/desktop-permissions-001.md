@@ -69,7 +69,7 @@ branch, with tests that fail without the fix.
 | R2 | A store read failing part-way through an import left earlier writes in place, and failures while undoing were ignored | high | every stored value is read before the first write; each write is read back; an undo is read back too; names whose state cannot be confirmed are named, recorded in a file and withheld from the runtime until imported, entered or removed again; credential writes are serialized; several files are one import with one confirmation; Select all stops at 64 |
 | R3 | A template could be imported by a direct native call with its handle | medium | the kind is decided natively from the fixed name and checked at import (`env-template`) |
 | R4 | A grant issued before dispatch 0.7.0 bound no policy and was not checked | high | such a grant launches nothing (`policy-unbound`) until the job is authorized again; signed hosts sign the digests `dispatch inspect` shows |
-| R5 | CI: the Ubuntu Node 24 + Bun job failed | — | the same benchmark fixture `git` calls hung on `main` (run 50529798891): a pre-existing intermittent fault, now bounded at 45 s with the signal and exit status in the error |
+| R5 | CI: the Ubuntu Node 24 + Bun job failed | — | not fixed here: benchmark fixture `git` calls hung until the test timeout killed them, the same signature as `main` run 50529798891, a pre-existing intermittent fault. The fixture helper belongs to the e2e-001 evaluator, frozen by digest, so bounding it changes the published protocol; that is the owner's call, in a benchmark change of its own |
 | R6 | The save action was at the end of a long screen | low | a compact save bar stays in reach while changes are unsaved |
 
 ## What was built
