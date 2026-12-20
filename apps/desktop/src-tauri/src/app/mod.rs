@@ -127,6 +127,8 @@ pub struct App {
     pub updates: Updates,
     /// Held while credentials are written: imports, entries and removals never interleave.
     pub credentials: Mutex<()>,
+    /// The sanitized record the last run left when it stopped on a panic (crashlog.rs), if any.
+    pub last_crash: Option<Value>,
 }
 
 pub fn now_iso() -> String {
@@ -203,6 +205,7 @@ impl App {
             },
             "prefs": self.prefs(),
             "focusJob": self.focus_job.lock().unwrap().take(),
+            "lastCrash": self.last_crash,
         })
     }
 

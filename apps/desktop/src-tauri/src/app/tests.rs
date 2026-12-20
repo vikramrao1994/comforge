@@ -107,6 +107,7 @@ fn rig() -> Rig {
         sign_in: Default::default(),
         updates: crate::update::Updates::unavailable(env!("CARGO_PKG_VERSION"), "a test build does not update"),
         credentials: Default::default(),
+        last_crash: None,
     };
     std::fs::create_dir_all(root.join("app")).unwrap();
     std::fs::set_permissions(root.join("app"), std::fs::Permissions::from_mode(0o700)).unwrap();

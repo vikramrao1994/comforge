@@ -5,12 +5,14 @@
 
 mod app;
 mod configfile;
+mod crashlog;
 mod engine;
 mod envfiles;
 mod error;
 mod plans;
 mod profile;
 mod secrets;
+mod settle;
 mod supervisor;
 mod tools;
 mod update;
@@ -116,7 +118,8 @@ fn update_error(error: tauri_plugin_updater::Error) -> UpdateError {
 impl UpdateSource for PluginUpdates {
     fn check(&self) -> std::result::Result<Option<Offer>, UpdateError> {
         let updater = self.handle.updater_builder().timeout(Duration::from_secs(30)).build().map_err(update_error)?;
-        let found = tauri::async_runtime::block_on(updater.check()).map_err(update_error)?;
+        // Never `block_on` here: this runs inside a window command's task (see settle.rs).
+        let found = settle::settle(updater.check()).map_err(update_error)?;
         let offer =
             found.as_ref().map(|u| Offer { version: u.version.clone(), notes: u.body.clone(), published: u.date.map(|d| d.to_string()) });
         let mut held = self.offer.lock().unwrap();
@@ -131,15 +134,23 @@ impl UpdateSource for PluginUpdates {
         let Some(update) = self.offer.lock().unwrap().clone() else {
             return Err(UpdateError::new("update-not-ready", "there is no offered update to download"));
         };
-        let mut received = 0u64;
-        // `download` verifies the signature before it returns the bytes.
-        let bytes = tauri::async_runtime::block_on(update.download(
-            |chunk, total| {
-                received += chunk as u64;
-                progress(received, total);
+        // `download` verifies the signature before it returns the bytes. It runs on a thread of
+        // its own (settle.rs); its progress comes back to this one.
+        let bytes = settle::settle_with_progress(
+            |tx| async move {
+                let mut received = 0u64;
+                update
+                    .download(
+                        move |chunk, total| {
+                            received += chunk as u64;
+                            let _ = tx.send((received, total));
+                        },
+                        || {},
+                    )
+                    .await
             },
-            || {},
-        ))
+            &|(received, total)| progress(received, total),
+        )
         .map_err(update_error)?;
         *self.package.lock().unwrap() = Some(bytes);
         Ok(())
@@ -505,6 +516,10 @@ fn main() {
         .setup(|tauri_app| {
             let handle = tauri_app.handle().clone();
             let config_dir = handle.path().app_config_dir()?;
+            // What the last run left if it stopped on a panic; then this run's own record.
+            let crash_file = config_dir.join("last-crash.json");
+            let last_crash = crashlog::take(&crash_file);
+            crashlog::install(crash_file);
             let prefs_file = config_dir.join("preferences.json");
             let prefs: Prefs = std::fs::read_to_string(&prefs_file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
             let mut resources: Vec<PathBuf> = handle.path().resource_dir().into_iter().collect();
@@ -526,6 +541,7 @@ fn main() {
                 sign_in: Default::default(),
                 updates,
                 credentials: Default::default(),
+                last_crash,
             });
             tauri_app.manage(state.clone());
             // Automatic checks: once shortly after the start, then at a long interval, and only
