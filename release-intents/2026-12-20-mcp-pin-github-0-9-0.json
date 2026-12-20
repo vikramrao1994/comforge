@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Issue #198 revision: pins @comforge/github 0.9.0, the release the CLI it serves pins.",
+  "breaking": null,
+  "covers": [
+    "f917b9e5d6bb276a9a42c3a006aee78bf5801327"
+  ]
+}
