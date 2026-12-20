@@ -1,0 +1,151 @@
+{
+  "schema": "comforge-media/v1",
+  "media": [
+    {
+      "id": "studio-tour",
+      "title": "Comforge Studio 0.1.5: a tour",
+      "summary": "A job approved and followed to its pull request, a question answered, a blocked job, the workflow lane.",
+      "kind": "fixture-recording",
+      "statement": "The released window's interface, recorded from the release commit's own sources over the application's synthetic test data: not the packaged application on a desktop, and no real repository, account or run.",
+      "release": {
+        "version": "0.1.5",
+        "tag": "desktop/v0.1.5",
+        "commit": "7ce1a56d9449ddb16cf87ef6d58b42022ae2f754"
+      },
+      "recording": {
+        "script": "apps/website/scripts/capture-desktop.ts",
+        "renderer": "WebKit (Playwright 1.65.2), 1180×780 CSS pixels, recorded at 1062×702; H.264 (libx264, CRF 24), 30 frames a second",
+        "scenarios": [
+          "inbox",
+          "question",
+          "inbox (blocked)",
+          "inbox (workflows)"
+        ],
+        "timing": "Real time, without editing inside a take; the pauses between actions are the script's, and the three takes are joined at their chapters.",
+        "theme": "light",
+        "audio": "none"
+      },
+      "video": {
+        "file": "desktop/media/0.1.5/studio-tour.mp4",
+        "sha256": "2c8a65e34abc1e08de5a8e3bf44b00ce4427f2efd2ff693cc1aa6db3cda6d49c",
+        "bytes": 972721,
+        "mime": "video/mp4",
+        "width": 1062,
+        "height": 702,
+        "duration": 65.1
+      },
+      "poster": {
+        "file": "desktop/media/0.1.5/studio-tour-poster.webp",
+        "sha256": "ddd46013df37c81345152450d7d6c1c75f948fc30e9994883ed5721d99bff7cf",
+        "bytes": 76658,
+        "width": 2360,
+        "height": 1560
+      },
+      "captions": {
+        "file": "desktop/media/0.1.5/studio-tour.vtt",
+        "sha256": "2580124f048a415d343adae3c5414c94f00c229753a85c92653d67eac82c264f",
+        "bytes": 1114,
+        "lang": "en"
+      },
+      "chapters": [
+        {
+          "id": "overview",
+          "title": "What needs you comes first",
+          "start": 0
+        },
+        {
+          "id": "approve",
+          "title": "Approve the exact specification",
+          "start": 3.8
+        },
+        {
+          "id": "agent",
+          "title": "Follow the agent",
+          "start": 12.6
+        },
+        {
+          "id": "deliver",
+          "title": "Verified, then a pull request",
+          "start": 21.8
+        },
+        {
+          "id": "question",
+          "title": "Answer the agent",
+          "start": 36.8
+        },
+        {
+          "id": "blocked",
+          "title": "A blocked job says why",
+          "start": 46.8
+        },
+        {
+          "id": "workflows",
+          "title": "The workflow, stage by stage",
+          "start": 53.8
+        }
+      ],
+      "transcript": [
+        {
+          "start": 0,
+          "end": 3.8,
+          "text": "Overview: a job that needs approval and a blocked job come first."
+        },
+        {
+          "start": 3.8,
+          "end": 10,
+          "text": "The review shows what an approval allows: specification digest, agent, commands, launches, expiry."
+        },
+        {
+          "start": 10,
+          "end": 12.5,
+          "text": "Approve one launch. Nothing starts without it."
+        },
+        {
+          "start": 12.6,
+          "end": 17.1,
+          "text": "The job, as its execution: each stage as the dispatcher records it."
+        },
+        {
+          "start": 17.2,
+          "end": 21.7,
+          "text": "The agent runs in its own checkout; its face lights only while it works."
+        },
+        {
+          "start": 21.8,
+          "end": 30.9,
+          "text": "Verification on the exact commit, then delivery."
+        },
+        {
+          "start": 31,
+          "end": 36.7,
+          "text": "A draft pull request. Merging it is yours."
+        },
+        {
+          "start": 36.8,
+          "end": 41.3,
+          "text": "An agent's question stops the job and waits for you."
+        },
+        {
+          "start": 41.4,
+          "end": 46.8,
+          "text": "Its text is the agent's own, marked untrusted. Your answer is bound to that one request."
+        },
+        {
+          "start": 46.8,
+          "end": 53.8,
+          "text": "A check before launch failed: no agent was started, and the job says what to fix."
+        },
+        {
+          "start": 53.8,
+          "end": 62.3,
+          "text": "Workflows: every stage, who decides it, and the jobs and agents at each."
+        }
+      ],
+      "limitations": [
+        "The job's progress comes from the preview's synthetic engine, changed the way the engine's records change; no agent ran.",
+        "The version numbers in the window's footer are the synthetic data's, not this release's.",
+        "Light theme only; the window's dark theme is in the captures."
+      ]
+    }
+  ]
+}
