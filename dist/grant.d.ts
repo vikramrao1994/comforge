@@ -25,6 +25,10 @@ export declare const CLOCK_SKEW_MS: number;
  * request and the exact head that was reviewed (and optionally the review's digest); a TDD
  * exception names its action and the digest of the exact request (initiative, cycle, criterion,
  * reason and the production files it excuses), so it authorizes that request and nothing else.
+ * An artifact publication names its destination (the specification issue itself, or an open pull
+ * request on the ticket's branch) and the digest of the exact batch: every file's name, size,
+ * SHA-256, purpose and storage, with the publication's retention and audience. Changed bytes, an
+ * added file or another destination is another batch, which the grant does not authorize.
  */
 declare const CommandScopeEntrySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     command: z.ZodLiteral<"publish">;
@@ -51,6 +55,16 @@ declare const CommandScopeEntrySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     pullRequest: z.ZodNumber;
     reviewedHead: z.ZodString;
     reviewDigest: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>, z.ZodObject<{
+    command: z.ZodLiteral<"publish-artifacts">;
+    target: z.ZodObject<{
+        kind: z.ZodEnum<{
+            issue: "issue";
+            "pull-request": "pull-request";
+        }>;
+        number: z.ZodNumber;
+    }, z.core.$strict>;
+    batch: z.ZodString;
 }, z.core.$strict>, z.ZodObject<{
     command: z.ZodLiteral<"tdd-exception">;
     action: z.ZodEnum<{
@@ -131,6 +145,16 @@ declare function buildGrantSchema(grantScheme: string, ticketPattern: RegExp): z
             pullRequest: z.ZodNumber;
             reviewedHead: z.ZodString;
             reviewDigest: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>, z.ZodObject<{
+            command: z.ZodLiteral<"publish-artifacts">;
+            target: z.ZodObject<{
+                kind: z.ZodEnum<{
+                    issue: "issue";
+                    "pull-request": "pull-request";
+                }>;
+                number: z.ZodNumber;
+            }, z.core.$strict>;
+            batch: z.ZodString;
         }, z.core.$strict>, z.ZodObject<{
             command: z.ZodLiteral<"tdd-exception">;
             action: z.ZodEnum<{
@@ -233,6 +257,14 @@ export interface CommandContext {
     tddException?: {
         action: "reset" | "exception" | "accept-dirty";
         request: string;
+    };
+    /** publish-artifacts: the destination and the digest of the exact batch about to be published. */
+    artifacts?: {
+        target: {
+            kind: "issue" | "pull-request";
+            number: number;
+        };
+        batch: string;
     };
 }
 export interface CommandAuthorization {

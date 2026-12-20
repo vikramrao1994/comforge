@@ -2,6 +2,10 @@
 
 `@comforge/core`, the governance kernel of Comforge. Every release is tagged `core/vMAJOR.MINOR.PATCH` on the `releases/core` branch of the public Comforge repository and carries a `RELEASE.json` naming its source commit, the TypeScript version that compiled it, the SHA-256 of every file and of the npm tarball. Released versions are never changed; a correction is a new version.
 
+## 0.6.0
+
+- Issue #198: new scoped-only command publish-artifacts. A command grant names one destination (the specification issue, or an open pull request on the ticket's branch) and the digest of one exact batch of files. Older verifiers refuse it.
+
 ## 0.5.0
 
 - verifySpecificationProvenance weighs the forge's own account and app ids against a repository-scoped PublisherPolicySchema, bound to the repository, issue and verified digest, with closed refusal reasons and enforce/observe/disabled modes. It authorizes nothing by itself.

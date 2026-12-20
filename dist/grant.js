@@ -32,6 +32,10 @@ const Positive = z.number().int().positive();
  * request and the exact head that was reviewed (and optionally the review's digest); a TDD
  * exception names its action and the digest of the exact request (initiative, cycle, criterion,
  * reason and the production files it excuses), so it authorizes that request and nothing else.
+ * An artifact publication names its destination (the specification issue itself, or an open pull
+ * request on the ticket's branch) and the digest of the exact batch: every file's name, size,
+ * SHA-256, purpose and storage, with the publication's retention and audience. Changed bytes, an
+ * added file or another destination is another batch, which the grant does not authorize.
  */
 const CommandScopeEntrySchema = z.discriminatedUnion("command", [
     z.object({ command: z.literal("publish") }).strict(),
@@ -54,6 +58,13 @@ const CommandScopeEntrySchema = z.discriminatedUnion("command", [
         pullRequest: Positive,
         reviewedHead: Sha40,
         reviewDigest: Sha64.optional(),
+    })
+        .strict(),
+    z
+        .object({
+        command: z.literal("publish-artifacts"),
+        target: z.object({ kind: z.enum(["issue", "pull-request"]), number: Positive }).strict(),
+        batch: Sha64,
     })
         .strict(),
     z
@@ -111,7 +122,7 @@ function buildGrantSchema(grantScheme, ticketPattern) {
         if (g.mode === "command") {
             if (names.length !== 1 ||
                 !SCOPED_ONLY_COMMANDS.includes(names[0] ?? ""))
-                issue("a command grant scopes exactly one of cleanup, publish-specification, publish-review, tdd-exception");
+                issue("a command grant scopes exactly one of cleanup, publish-specification, publish-review, tdd-exception, publish-artifacts");
         }
         else if (g.mode === "publication") {
             if (names.some((n) => !PUBLICATION_COMMANDS.includes(n)))
@@ -406,6 +417,38 @@ export function createGrantProtocol(config) {
                 return deny("The TDD request is not the one the grant names", {
                     authorized: entry.request,
                     requested: t.request,
+                });
+        }
+        else if (entry.command === "publish-artifacts") {
+            verifiedSpecification(grant, context);
+            const a = context.artifacts;
+            if (!a)
+                return deny("No artifact batch was verified");
+            if (a.target.kind !== entry.target.kind || a.target.number !== entry.target.number)
+                return deny("The artifacts' destination is not the one the grant names", {
+                    authorized: entry.target,
+                    destination: a.target,
+                });
+            if (entry.target.kind === "issue") {
+                if (entry.target.number !== grant.issue)
+                    return deny("An artifact grant for an issue names the specification issue itself");
+            }
+            else {
+                const pr = context.pullRequest;
+                if (!pr || pr.number !== entry.target.number)
+                    return deny("The artifact grant names another pull request");
+                if (!pr.open)
+                    return deny("The pull request is not open");
+                if (context.branch !== branchForTicket(grant.ticket))
+                    return deny("The pull request is not on the ticket's branch", {
+                        expected: branchForTicket(grant.ticket),
+                        actual: context.branch ?? null,
+                    });
+            }
+            if (a.batch !== entry.batch)
+                return deny("The artifacts are not the batch the grant names", {
+                    authorized: entry.batch,
+                    publishing: a.batch,
                 });
         }
         else

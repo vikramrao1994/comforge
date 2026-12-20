@@ -48,6 +48,7 @@ export const SCOPED_ONLY_COMMANDS = [
     "publish-specification",
     "publish-review",
     "tdd-exception",
+    "publish-artifacts",
 ];
 export const COMMANDS = [...PUBLICATION_COMMANDS, ...SCOPED_ONLY_COMMANDS];
 /** Commands whose remote effect cannot be undone by a later write. */
