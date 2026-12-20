@@ -122,6 +122,7 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   "secrets-unapproved": "permanent",
   // 0.7.0 (issue #198): a person approves the changed policy with a new grant.
   "policy-changed": "permanent",
+  "policy-unbound": "permanent",
 };
 
 /**

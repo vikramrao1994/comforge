@@ -544,6 +544,7 @@ describe("authorization: a grant names the scope it approves; a changed scope ne
     await r1.dispatcher.authorize({
       jobId: id,
       envelope: signedAuthorization(owner as never, {
+        config: narrow,
         secrets: { scope: s1?.digest as string, names: ["OPENROUTER_API_KEY"] },
       }),
     });
@@ -562,6 +563,7 @@ describe("authorization: a grant names the scope it approves; a changed scope ne
     await r2.dispatcher.authorize({
       jobId: id,
       envelope: signedAuthorization(owner as never, {
+        config: wide,
         secrets: { scope: s2?.digest as string, names: ["EXTRA_API_KEY", "OPENROUTER_API_KEY"] },
       }),
     });
@@ -587,6 +589,7 @@ describe("authorization: a grant names the scope it approves; a changed scope ne
     await r1.dispatcher.authorize({
       jobId: id,
       envelope: signedAuthorization(owner as never, {
+        config: before,
         secrets: { scope: s1?.digest as string, names: ["OPENROUTER_API_KEY"] },
       }),
     });

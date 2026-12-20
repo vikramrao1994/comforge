@@ -31,6 +31,7 @@ import {
   type TrackerPort,
   type TrustedKey,
 } from "../src/index.ts";
+import { policyDigest } from "../src/policy.ts";
 
 /**
  * A deterministic world for the dispatcher: a fake GitHub (issues, pull requests, reviews,
@@ -832,11 +833,28 @@ export function ownerKey(world: World) {
   return { key, privateKey };
 }
 
+/**
+ * Issue #198 revision (P4): the policy digests a signing host reads from the job's inspection and
+ * signs into the grant: by default those of the harness's default configuration.
+ */
+export function policyFor(
+  agents: readonly string[] = ["claude-code"],
+  cfg: DispatchConfig = config(),
+) {
+  const out: Record<string, string> = {};
+  for (const id of agents) {
+    const adapter = BUILT_IN_AGENTS.find((a) => a.id === id);
+    if (adapter) out[id] = policyDigest(cfg, "widgets", adapter);
+  }
+  return out;
+}
+
 export function signedAuthorization(
   signer: ReturnType<typeof ownerKey>,
-  over: Partial<Authorization> = {},
+  over: Partial<Authorization> & { config?: DispatchConfig } = {},
   at = Date.parse("2026-12-15T10:00:00Z"),
 ) {
+  const { config: cfg, ...rest } = over;
   const authorization: Authorization = {
     schema: SCHEMAS.authorization,
     authorizationId: randomUUID(),
@@ -852,7 +870,8 @@ export function signedAuthorization(
     delivery: "draft",
     issuedAt: new Date(at).toISOString(),
     expiresAt: new Date(at + 24 * 3_600_000).toISOString(),
-    ...over,
+    policy: policyFor(rest.agents ?? ["claude-code"], cfg),
+    ...rest,
   };
   const signature = sign(null, signingBytes(authorization), signer.privateKey).toString(
     "base64url",

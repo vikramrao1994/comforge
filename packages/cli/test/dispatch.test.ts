@@ -798,8 +798,11 @@ async function queued(w: World, cfg: string, extra: string[] = []): Promise<stri
 
 const runOnce = (w: World, cfg: string) =>
   w.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
-const jobOf = async (w: World, cfg: string, jobId: string) =>
-  (await w.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job;
+const jobOf = async (w: World, cfg: string, jobId: string) => {
+  const { json } = await w.cli(["dispatch", "inspect", jobId, "--config", cfg]);
+  // Issue #198: the policy digests a signed grant names, from the same inspection.
+  return { ...json.job, policy: json.policy };
+};
 
 describe("comforge dispatch: recovery on a real Git fixture", () => {
   test("a commit whose ticket is not a trailer gets one corrective launch that rewords it", async () => {
@@ -1388,7 +1391,12 @@ describe("comforge dispatch: remote signed control in operator mode (0.3.0)", ()
     });
   const grantFor = async (
     signer: Awaited<ReturnType<typeof pinned>>,
-    job: { operationId: string; candidate: { ticket: string; issue: number; specDigest: string } },
+    job: {
+      operationId: string;
+      candidate: { ticket: string; issue: number; specDigest: string };
+      /** Issue #198: the policy digests the job's inspection shows, signed in by the owner. */
+      policy?: Record<string, string> | null;
+    },
     over: Record<string, unknown> = {},
   ) => {
     const { signAuthorization } = await import("@comforge/dispatch/sign");
@@ -1410,6 +1418,7 @@ describe("comforge dispatch: remote signed control in operator mode (0.3.0)", ()
         delivery: "draft",
         issuedAt: new Date(at).toISOString(),
         expiresAt: new Date(at + 3_600_000).toISOString(),
+        ...(job.policy ? { policy: job.policy } : {}),
         ...over,
       } as never,
       signer.privatePem,

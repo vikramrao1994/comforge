@@ -207,6 +207,7 @@ describe("R1: scope and approval include the phases", () => {
     await r1.dispatcher.authorize({
       jobId: id,
       envelope: signedAuthorization(owner as never, {
+        config: agentOnly,
         secrets: { scope: s1?.digest as string, names: ["OPENROUTER_API_KEY"] },
       }),
     });
@@ -226,6 +227,7 @@ describe("R1: scope and approval include the phases", () => {
     await r2.dispatcher.authorize({
       jobId: id,
       envelope: signedAuthorization(owner as never, {
+        config: both,
         secrets: {
           scope: s2?.digest as string,
           names: ["OPENROUTER_API_KEY"],

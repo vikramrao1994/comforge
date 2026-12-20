@@ -359,6 +359,7 @@ export const REASONS = [
    * since; a grant naming the current policy is needed. Found before a launch is spent.
    */
   "policy-changed",
+  "policy-unbound",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 

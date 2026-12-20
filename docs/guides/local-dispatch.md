@@ -1122,8 +1122,15 @@ before a checkout is made, unless you accept it explicitly:
 From dispatch 0.7.0 an authorization records the digest of each named agent's effective policy:
 its commands, MCP servers, research tools, secrets and test-first mode. If you change any of them
 after authorizing a job, the job is held before its launch (`policy-changed`) until you authorize
-it again under the policy in force (`authorize --replace`). A grant issued before 0.7.0 binds no
-policy and is not checked; a dispatcher before 0.7.0 refuses a grant that binds one.
+it again under the policy in force (`authorize --replace`).
+
+A grant issued before 0.7.0 binds no policy, so what it approved is not known. After the upgrade
+such a grant launches nothing: a queued, held or retried job waits with `policy-unbound` until you
+authorize it again. The old grant, its signature and the job's history are kept as they were, and
+a job already running finishes as it started. A host that signs grants (the MCP dispatch control)
+puts the digests from `dispatch inspect` (`policy`, per allowed agent) into the grant's `policy`;
+one without them is refused with a receipt. A dispatcher before 0.7.0 refuses a grant that binds
+a policy.
 
 See what a launch would get before it runs:
 

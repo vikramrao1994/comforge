@@ -175,6 +175,15 @@ export const DispatchControlRequestSchema = z.union([
         })
         .strict()
         .optional(),
+      /**
+       * 0.22.0 (issue #198): the effective agent policy the owner approves, per agent, by digest,
+       * as the dispatcher reports it for the job (`policy`). Signed into the authorization; the
+       * dispatcher (0.7.0) refuses a grant that names none (`policy-unbound`) or another one
+       * (`policy-changed`).
+       */
+      policy: z
+        .record(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/), z.string().regex(/^[0-9a-f]{64}$/))
+        .optional(),
     })
     .strict(),
   z
@@ -663,6 +672,7 @@ export async function createDispatchControl(host: DispatchControlHost) {
             delivery: r.delivery,
             ...(r.inputs ? { inputs: r.inputs } : {}),
             ...(r.secrets ? { secrets: r.secrets } : {}),
+            ...(r.policy ? { policy: r.policy } : {}),
           });
           payload = p.authorization;
           payloadDigest = p.payloadDigest;

@@ -136,6 +136,10 @@ const REASONS: Record<string, Reason> = {
     summary: "The repository's permissions changed after this job was approved.",
     next: "Review the permissions, then approve the job again under them.",
   },
+  "policy-unbound": {
+    summary: "This job was approved before approvals recorded the permissions they cover.",
+    next: "Review the repository's permissions, then approve the job again. Nothing was launched.",
+  },
   "secrets-unapproved": {
     summary: "The job needs a secret that is not approved.",
     next: "Approve the secret binding in the dispatcher settings if it is intended.",

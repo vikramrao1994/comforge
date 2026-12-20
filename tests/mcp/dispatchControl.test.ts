@@ -147,13 +147,19 @@ function world(clock?: { now: number }, over: { agentPolicy?: unknown; env?: Rec
   return { r, owner, host, approvals, written, state };
 }
 
+/** Issue #198: the policy digests each job's inspection shows, which a host signs in. */
+const policies = new Map<string, Record<string, string>>();
+
 async function job(r: ReturnType<typeof rig>): Promise<JobRecord> {
   await r.dispatcher.scan({ record: true });
   const [j] = await r.store.list();
+  const shown = ((await r.dispatcher.status()) as { jobs: { jobId: string; policy: Record<string, string> }[] }).jobs;
+  for (const v of shown) policies.set(v.jobId, v.policy);
   return j as JobRecord;
 }
 
 const authorizeRequest = (j: JobRecord) => ({
+  policy: policies.get(j.operationId),
   action: "authorize",
   issue: 12,
   jobId: j.operationId,
@@ -201,6 +207,17 @@ describe("remote dispatch control composed by a host", () => {
     });
     expect(again.publication?.replayed).toBe(true);
     expect((w.r.world.comments.get(12) ?? []).length).toBe(1);
+  });
+
+  test("issue #198: an approval that names no policy is refused by the dispatcher (policy-unbound)", async () => {
+    const w = world();
+    const c = await control(w.host);
+    const j = await job(w.r);
+    const { policy: _shown, ...withoutPolicy } = authorizeRequest(j);
+    const bare = await c.prepare(PERSON, "widgets", withoutPolicy);
+    await c.submit(PERSON, "widgets", { payload: bare.payload, payloadDigest: bare.payloadDigest });
+    const refused = await w.r.dispatcher.scan({ record: true });
+    expect(refused.controls).toEqual([expect.objectContaining({ type: "authorization", outcome: "refused", reason: "policy-unbound" })]);
   });
 
   test("a command (cancel) is signed with its issue, published there, and applied by the dispatcher", async () => {

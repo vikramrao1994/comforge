@@ -1458,9 +1458,19 @@ export function createDispatcher(options: DispatcherOptions) {
   }
 
   /**
-   * Issue #198: the agents whose effective policy changed since the grant approved it. A grant
-   * that binds no policy (one issued before 0.7.0) is not checked.
+   * Issue #198 revision (P4): the agents a grant names but approved no policy for. A grant issued
+   * before 0.7.0 binds none: what it approved is not known, so it launches nothing (fail closed)
+   * and the job needs a fresh authorization for the policy in force. Its record and signature are
+   * kept as they are; nothing rewrites them.
    */
+  function policyUnbound(
+    agents: readonly string[],
+    approved: Readonly<Record<string, string>> | undefined,
+  ) {
+    return agents.filter((agent) => approved?.[agent] === undefined);
+  }
+
+  /** Issue #198: the agents whose effective policy changed since the grant approved it. */
   function policyChanged(j: JobRecord, approved: Readonly<Record<string, string>> | undefined) {
     if (!approved) return [];
     const key = keyOf(j);
@@ -1469,6 +1479,20 @@ export function createDispatcher(options: DispatcherOptions) {
     return Object.entries(approved)
       .filter(([agent, digest]) => now[agent] !== digest)
       .map(([agent]) => agent);
+  }
+
+  /** Per agent the grant names: `approved` (the policy in force), `changed`, or `unbound`. */
+  function policyState(j: JobRecord): Record<string, "approved" | "changed" | "unbound"> {
+    const a = j.authorization?.authorization;
+    if (!a) return {};
+    const changed = policyChanged(j, a.policy);
+    const unbound = policyUnbound(a.agents, a.policy);
+    return Object.fromEntries(
+      a.agents.map((agent) => [
+        agent,
+        unbound.includes(agent) ? "unbound" : changed.includes(agent) ? "changed" : "approved",
+      ]),
+    );
   }
 
   function liveGrant(j: JobRecord): string | null {
@@ -1487,8 +1511,9 @@ export function createDispatcher(options: DispatcherOptions) {
     // Issue #178: a grant that does not approve the repository's current secret scope can never
     // launch, so a grant that does is no conflict with it.
     if (!scopeApproved(scopeOf(j), a.secrets)) return null;
-    // Issue #198: nor one whose approved policy changed since.
+    // Issue #198: nor one whose approved policy changed since, or that approved none.
     if (policyChanged(j, a.policy).length > 0) return null;
+    if (policyUnbound(a.agents, a.policy).length === a.agents.length) return null;
     if (!a.agents.some((agent) => config.agents.allowed.includes(agent))) return null;
     return a.authorizationId;
   }
@@ -1536,6 +1561,22 @@ export function createDispatcher(options: DispatcherOptions) {
           scope: scope?.digest ?? null,
           names: scope?.names.join(",") ?? null,
         },
+      );
+    }
+    // Issue #198 revision (P4): a grant that approves no policy for any agent it names. A grant
+    // that names several agents may bind only some: the unbound ones are refused at their launch.
+    if (policyUnbound(a.agents, a.policy).length === a.agents.length) {
+      await recordGrant(job.operationId, {
+        authorizationId: a.authorizationId,
+        keyId: accepted.source.kind === "signed" ? accepted.source.keyId : null,
+        via: accepted.source.kind === "local" ? "local" : accepted.source.via,
+        outcome: "refused",
+        reason: "policy-unbound",
+      });
+      throw new AuthorizationRefusal(
+        "policy-unbound",
+        "the authorization approves no agent policy: sign one that names the job's policy digests (`policy` in the job's inspection)",
+        { authorizationId: a.authorizationId },
       );
     }
     // Issue #198: a grant that approved another policy than the one in force now, likewise.
@@ -3894,7 +3935,25 @@ export function createDispatcher(options: DispatcherOptions) {
         policyAt = effectivePolicy(config, key, pre.adapter, prepared.checkout);
         // Issue #198: the policy the grant approved for this agent is still the one in force.
         const approvedPolicy = job.authorization?.authorization.policy;
+        // A changed secret scope is reported as such, by the secrets check below: it names what
+        // to approve. The policy checks speak for everything else.
+        const scopeOk = scopeApproved(scopeOf(job), job.authorization?.authorization.secrets);
+        // Issue #198 revision (P4): a grant that approved no policy for this agent (one issued
+        // before 0.7.0, or one that names only other agents) launches nothing: it cannot be known
+        // not to widen what the person approved.
+        if (scopeOk && approvedPolicy?.[pre.adapter.id] === undefined)
+          return await preflightFailed({
+            check: "policy",
+            ok: false,
+            reason: "policy-unbound",
+            source: "authorization",
+            retryable: true,
+            remediation:
+              "this job's authorization does not name the agent policy it approves (it predates dispatch 0.7.0); review the repository's permissions and authorize the job again",
+            detail: { agent: pre.adapter.id },
+          });
         if (
+          scopeOk &&
           approvedPolicy?.[pre.adapter.id] !== undefined &&
           approvedPolicy[pre.adapter.id] !== policyDigest(config, key, pre.adapter)
         )
@@ -5083,8 +5142,16 @@ export function createDispatcher(options: DispatcherOptions) {
             keyId: j.authorization.source.kind === "signed" ? j.authorization.source.keyId : null,
             delivery: j.authorization.authorization.delivery,
             expiresAt: j.authorization.authorization.expiresAt,
+            // Issue #198 revision (P4): whether it approved the policy in force now, per agent.
+            policy: policyState(j),
           }
         : null,
+      // Issue #198 revision (P4): the effective policy digest per allowed agent now: what a
+      // signing host puts in the grant's `policy`, so the owner approves exactly this policy.
+      policy: (() => {
+        const key = keyOf(j);
+        return key === null ? null : policiesFor(key, config.agents.allowed);
+      })(),
       reviewedHead: j.candidate.revision?.reviewedHead ?? null,
       checkpoint: j.checkpoint ?? null,
       notBefore: j.notBefore ?? null,
@@ -5300,7 +5367,16 @@ export function createDispatcher(options: DispatcherOptions) {
 
   async function inspect(jobId: string) {
     const job = (await store.get(jobId)) ?? fail("not-found", `no job ${jobId}`);
-    return { schema: SCHEMAS.result, job, at: now() };
+    // Issue #198 revision (P4): the policy digests a grant for this job must name, per allowed
+    // agent, and how the job's grant (if any) stands against them.
+    const key = keyOf(job);
+    return {
+      schema: SCHEMAS.result,
+      job,
+      policy: key === null ? null : policiesFor(key, config.agents.allowed),
+      policyState: policyState(job),
+      at: now(),
+    };
   }
 
   /** Events of every job after `since` (an event cursor), oldest first. */
