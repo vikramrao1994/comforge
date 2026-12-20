@@ -804,6 +804,63 @@ const jobOf = async (w: World, cfg: string, jobId: string) => {
   return { ...json.job, policy: json.policy };
 };
 
+describe("comforge dispatch: a follow-up budget (issue #198, second revision)", () => {
+  test("authorize --follow-up signs a bounded budget the repository allows; follow-up stops and resumes it", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, {
+      repositories: {
+        widgets: {
+          repository: "acme/widgets",
+          repositoryId: REPO_ID,
+          checkout: world.primary,
+          followUp: { ci: "correct" },
+        },
+      },
+    });
+    const scan = await world.cli(["dispatch", "scan", "--record", "--config", cfg]);
+    const jobId = scan.json.items[0].jobId as string;
+    const digest = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+      .candidate.specDigest;
+    const auth = (...flags: string[]) =>
+      world.cli([
+        "dispatch",
+        "authorize",
+        jobId,
+        "--expect-digest",
+        digest,
+        ...flags,
+        "--config",
+        cfg,
+      ]);
+    // Limits without the budget, an unknown part, and a part the repository does not allow.
+    expect((await auth("--follow-up-rounds", "2")).json.error).toBe("usage");
+    expect((await auth("--follow-up", "merge")).json.error).toBe("usage");
+    expect((await auth("--follow-up", "reviews")).json.error).toBe("policy-denied");
+    const ok = await auth(
+      "--follow-up",
+      "ci",
+      "--follow-up-rounds",
+      "2",
+      "--follow-up-hours",
+      "24",
+    );
+    expect([ok.code, ok.json.state]).toEqual([0, "ready"]);
+    const grant = (await world.cli(["dispatch", "inspect", jobId, "--config", cfg])).json.job
+      .authorization.authorization;
+    expect(grant.followUp).toMatchObject({ ci: true, reviews: false, rounds: 2, launches: 4 });
+
+    expect((await world.cli(["dispatch", "follow-up", jobId, "--config", cfg])).json.error).toBe(
+      "usage",
+    );
+    const stopped = await world.cli(["dispatch", "follow-up", jobId, "--stop", "--config", cfg]);
+    expect(stopped.json.followUp.stopped).toMatchObject({ reason: "follow-up-stopped" });
+    const resumed = await world.cli(["dispatch", "follow-up", jobId, "--resume", "--config", cfg]);
+    expect(resumed.json.followUp.stopped).toBeNull();
+  }, 60_000);
+});
+
 describe("comforge dispatch: recovery on a real Git fixture", () => {
   test("a commit whose ticket is not a trailer gets one corrective launch that rewords it", async () => {
     world = createWorld();

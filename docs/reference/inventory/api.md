@@ -650,6 +650,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `BUILT_IN_AGENTS` | constant | — |
 | `BUILT_IN_AGENT_IDS` | constant | The built-in clients' ids: a declared adapter never takes one. |
 | `CHECKPOINTS` | constant | Where a job durably was when it last wrote: what a restart resumes from. |
+| `CHECK_VERDICTS` | constant | — |
 | `CLAUDE_DEFAULT_TOOLS` | constant | Tools Claude Code may use without asking when the configuration lists none: file tools, and only the Git and Comforge commands a job needs. |
 | `CLEANUP_STATES` | constant | — |
 | `CLOUD_EVENTS_SPEC` | constant | — |
@@ -676,6 +677,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `EnqueueSchema` | schema | The external trigger input (`dispatch enqueue`, an n8n node, a CI step): typed identifiers only. |
 | `ExecutableRefusal` | class | — |
 | `FAILURE_CLASSES` | constant | Bounded recovery: what kind of failure a reason is, what the dispatcher may do about it by itself, and when. |
+| `FollowUpConfigSchema` | schema | 0.7.0: a repository's follow-up setting (`repositories.<key>.followUp`). |
+| `FollowUpGrantSchema` | schema | 0.7.0: the follow-up budget an owner signs into one authorization (`Authorization.followUp`). |
 | `HELD_STATES` | constant | States a job waits in: an owner command leaves them (`retry` for blocked and failed, `recover` for uncertain). |
 | `INPUTS_SCHEMA` | constant | Verified artifact handoff: the files an owner's authorization names as inputs of one job, read by the supervisor (never by the agent, which holds no GitHub c… |
 | `INPUT_EXTENSIONS` | constant | The only types an input may have: documents, data and images an agent reads. |
@@ -698,6 +701,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `MAX_COMMAND_LIFETIME_MS` | constant | A command acts soon or never: at most 24 hours. |
 | `MAX_CONTROL_ISSUES` | constant | Issues whose comments one poll reads per repository; the rest are read on the next turns. |
 | `MAX_ENVELOPES_PER_COMMENT` | constant | Envelopes read from one comment, at most (a comment is 64 KiB, an envelope up to 8 KiB). |
+| `MAX_FOLLOW_UP_LAUNCHES` | constant | — |
+| `MAX_FOLLOW_UP_ROUNDS` | constant | At most this many corrective rounds and agent launches under one follow-up budget. |
 | `MAX_INPUT_FILES` | constant | At most this many inputs per authorization. |
 | `MAX_INPUT_FILE_BYTES` | constant | Per file and in all. |
 | `MAX_INPUT_TOTAL_BYTES` | constant | — |
@@ -747,6 +752,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `backoffMs` | function | Capped exponential backoff with jitter: `base * 2^(n-1)`, at most `cap`, spread by up to `±jitter` of itself. |
 | `bindAuthorization` | function | Checks that an authorization names exactly this candidate: repository (name and id), ticket, issue, specification digest, kind, and for a revision the pull r… |
 | `canTransition` | function | — |
+| `classifyChecks` | function | The verdict of one head's checks. |
 | `claudeCode` | constant | Claude Code, headless (`-p`), signed in with the person's own Claude subscription. |
 | `claudeMcpConfig` | function | )", "Write(.claude/**)", "MultiEdit(.claude/**)", "Edit(.mcp.json)", "Write(.mcp.json)", "MultiEdit(.mcp.json)", ] as const; export function claudePolicyTool… |
 | `claudePolicyTools` | function | — |

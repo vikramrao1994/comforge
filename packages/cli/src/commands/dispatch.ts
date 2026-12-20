@@ -56,6 +56,7 @@ export const DISPATCH_ACTIONS = [
   "retry",
   "enqueue",
   "adapter",
+  "follow-up",
 ] as const;
 export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
 
@@ -76,6 +77,12 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
     "--hours",
     "--launches",
     "--replace",
+    // 0.27.0 (issue #198, second revision): a follow-up budget on an initial job's grant.
+    "--follow-up",
+    "--follow-up-rounds",
+    "--follow-up-launches",
+    "--follow-up-hours",
+    "--follow-up-reviewers",
     // Issue #181 (10): `authorize` records the grant when run (it has no dry run); both write
     // flags are accepted so that the same habit as run, retry and answer is not refused.
     "--execute",
@@ -102,6 +109,7 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
   retry: ["--execute"],
   enqueue: ["--request"],
   adapter: ["--register", "--remove", "--execute"],
+  "follow-up": ["--stop", "--resume"],
 };
 
 const PACKAGE = "@comforge/dispatch";
@@ -171,6 +179,16 @@ export interface DispatchOptions {
   execute?: boolean;
   /** authorize: supersede the job's live grant explicitly (dispatch 0.4.0). */
   replace?: boolean;
+  /** authorize (0.27.0): a follow-up budget: `ci`, `reviews` or `ci,reviews`, and its limits. */
+  followUp?: string;
+  followUpRounds?: number;
+  followUpLaunches?: number;
+  followUpHours?: number;
+  /** Comma-separated GitHub logins whose trusted reviews the budget may run. */
+  followUpReviewers?: string;
+  /** follow-up: stop or resume a budget's rounds. */
+  stop?: boolean;
+  resume?: boolean;
   /** run: scan (recording) before choosing the job (dispatch 0.4.0). */
   scan?: boolean;
   /** watch: an attended loop, by the operator's consent at an interactive terminal (dispatch 0.4.0). */
@@ -196,6 +214,32 @@ export interface DispatchOptions {
   remove?: boolean;
   /** For `enqueue` without `--request`: the request read from standard input. */
   stdin?: () => string;
+}
+
+/** The follow-up budget `authorize` asks for, from its flags; undefined without `--follow-up`. */
+function followUpOf(options: DispatchOptions) {
+  const limits =
+    options.followUpRounds !== undefined ||
+    options.followUpLaunches !== undefined ||
+    options.followUpHours !== undefined ||
+    options.followUpReviewers !== undefined;
+  if (options.followUp === undefined) {
+    if (limits) fail("usage", "the --follow-up-* limits go with --follow-up ci|reviews|ci,reviews");
+    return undefined;
+  }
+  const parts = options.followUp.split(",").filter(Boolean);
+  if (parts.length === 0 || parts.some((p) => p !== "ci" && p !== "reviews"))
+    fail("usage", "--follow-up is ci, reviews or ci,reviews");
+  return {
+    ci: parts.includes("ci"),
+    reviews: parts.includes("reviews"),
+    ...(options.followUpRounds !== undefined ? { rounds: options.followUpRounds } : {}),
+    ...(options.followUpLaunches !== undefined ? { launches: options.followUpLaunches } : {}),
+    ...(options.followUpHours !== undefined ? { hours: options.followUpHours } : {}),
+    ...(options.followUpReviewers !== undefined
+      ? { reviewers: options.followUpReviewers.split(",").filter(Boolean) }
+      : {}),
+  };
 }
 
 const CODE_MAP: Record<string, ErrorCode> = {
@@ -412,6 +456,11 @@ function ports(
         verdict: review.verdict as DispatchModule.ReviewState["verdict"],
         trusted: review.integrity === "verified" && review.provenance === "trusted_author",
         stale: review.stale === true,
+        // 0.27.0: the forge-authenticated author of a trusted review (a follow-up budget may name it).
+        reviewer:
+          review.provenance === "trusted_author" && typeof review.author === "string"
+            ? review.author
+            : null,
         // The review as the agent needs it: its findings and summary, bounded; no metadata.
         content: (() => {
           const { integrity: _i, provenance: _p, ...rest } = review;
@@ -474,6 +523,11 @@ function ports(
     async checks(number) {
       const pr = await gate(() => gh().evidence.getPullRequest(number));
       const evidence = await gate(() => gh().evidence.getChecks(pr.head.sha));
+      // 0.27.0: commit statuses too (the older API some CI services use). A credential that may
+      // not read them leaves the verdict incomplete, never passing by omission.
+      const statuses = await gate(() => gh().evidence.getCommitStatuses(pr.head.sha)).catch(
+        () => null,
+      );
       const done = evidence.checks.filter((c) => c.status === "completed");
       const failing = done.filter(
         (c) => !["success", "neutral", "skipped"].includes(c.conclusion ?? ""),
@@ -491,6 +545,23 @@ function ports(
                 : "passing",
         total: evidence.checks.length,
         failing,
+        checks: [
+          ...evidence.checks.map((c) => ({
+            id: c.id,
+            name: c.name,
+            source: "check-run" as const,
+            status: c.status,
+            conclusion: c.conclusion,
+          })),
+          ...(statuses?.statuses ?? []).map((s) => ({
+            id: s.id,
+            name: s.context,
+            source: "status" as const,
+            status: s.state,
+            conclusion: s.state,
+          })),
+        ],
+        statusesRead: statuses !== null,
       };
     },
   };
@@ -1332,7 +1403,13 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
           ...(options.hours !== undefined ? { hours: options.hours } : {}),
           ...(options.launches !== undefined ? { maxLaunches: options.launches } : {}),
           ...(options.replace ? { replace: true } : {}),
+          ...(followUpOf(options) ? { followUp: followUpOf(options) } : {}),
         });
+      }
+      case "follow-up": {
+        if (options.stop === options.resume)
+          return fail("usage", "dispatch follow-up JOB takes --stop or --resume");
+        return dispatcher.followUp({ jobId: needJob(), action: options.stop ? "stop" : "resume" });
       }
       case "adapter":
         return adapters(d, file, config, options);

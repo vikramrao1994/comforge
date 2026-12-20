@@ -220,6 +220,25 @@ describe("remote dispatch control composed by a host", () => {
     expect(refused.controls).toEqual([expect.objectContaining({ type: "authorization", outcome: "refused", reason: "policy-unbound" })]);
   });
 
+  test("issue #198: a signed follow-up budget is carried into the grant exactly as the owner approved it", async () => {
+    const w = world();
+    const c = await control(w.host);
+    const j = await job(w.r);
+    const followUp = { ci: true, reviews: false, rounds: 2, launches: 4, expiresAt: new Date(w.r.clock.now + 24 * 3_600_000).toISOString() };
+    const prepared = await c.prepare(PERSON, "widgets", { ...authorizeRequest(j), followUp });
+    expect(prepared.payload).toMatchObject({ followUp });
+    await c.submit(PERSON, "widgets", { payload: prepared.payload, payloadDigest: prepared.payloadDigest });
+    // The owner was asked about a payload that names the budget.
+    expect(JSON.stringify(w.approvals.at(-1))).toContain('"rounds":2');
+    const applied = await w.r.dispatcher.scan({ record: true });
+    expect(applied.controls).toEqual([expect.objectContaining({ type: "authorization", outcome: "applied" })]);
+    const stored = await w.r.store.get(j.operationId);
+    expect(stored?.authorization?.authorization.followUp).toEqual(followUp);
+    // A budget outside the bounds is refused before anything is signed.
+    const bad = await c.prepare(PERSON, "widgets", { ...authorizeRequest(j), followUp: { ...followUp, rounds: 9 } });
+    expect([bad.reason, bad.issues?.[0]]).toEqual(["invalid-request", expect.stringMatching(/^followUp/)]);
+  });
+
   test("a command (cancel) is signed with its issue, published there, and applied by the dispatcher", async () => {
     const w = world();
     const c = await control(w.host);

@@ -168,6 +168,11 @@ const VALUE_FLAGS = new Set([
   "--request-id",
   "--text",
   "--register",
+  "--follow-up",
+  "--follow-up-rounds",
+  "--follow-up-launches",
+  "--follow-up-hours",
+  "--follow-up-reviewers",
 ]);
 
 export function parseArgs(argv: readonly string[]): Parsed {
@@ -324,6 +329,13 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--hours",
     "--launches",
     "--replace",
+    "--follow-up",
+    "--follow-up-rounds",
+    "--follow-up-launches",
+    "--follow-up-hours",
+    "--follow-up-reviewers",
+    "--stop",
+    "--resume",
     "--request-id",
     "--text",
     "--once",
@@ -713,6 +725,21 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         ...(str(p, "--delivery") !== undefined ? { delivery: str(p, "--delivery") } : {}),
         ...(int("--hours") !== undefined ? { hours: int("--hours") } : {}),
         ...(int("--launches") !== undefined ? { launches: int("--launches") } : {}),
+        ...(str(p, "--follow-up") !== undefined ? { followUp: str(p, "--follow-up") } : {}),
+        ...(int("--follow-up-rounds") !== undefined
+          ? { followUpRounds: int("--follow-up-rounds") }
+          : {}),
+        ...(int("--follow-up-launches") !== undefined
+          ? { followUpLaunches: int("--follow-up-launches") }
+          : {}),
+        ...(int("--follow-up-hours") !== undefined
+          ? { followUpHours: int("--follow-up-hours") }
+          : {}),
+        ...(str(p, "--follow-up-reviewers") !== undefined
+          ? { followUpReviewers: str(p, "--follow-up-reviewers") }
+          : {}),
+        stop: p.flags.has("--stop"),
+        resume: p.flags.has("--resume"),
         once: p.flags.has("--once"),
         execute: p.flags.has("--execute"),
         replace: p.flags.has("--replace"),

@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 import { canonicalJson, keyIdFor } from "@comforge/core";
 import { z } from "zod";
+import { FollowUpGrantSchema, MAX_FOLLOW_UP_MS } from "./followUp.ts";
 import { InputSetSchema, inputsBelongTo } from "./inputs.ts";
 import {
   AgentId,
@@ -116,6 +117,13 @@ export const AuthorizationSchema = z
      * a new grant. Absent (every earlier grant): not checked. A dispatcher before 0.7.0 refuses it.
      */
     policy: z.record(AgentId, Sha64).optional(),
+    /**
+     * 0.7.0 (issue #198, second revision), optional: a bounded budget of later corrective rounds
+     * on the pull request this job delivers (`FollowUpGrantSchema`). Each round is authorized
+     * from it, never beyond it; a revoked grant stops every round. Only an initial job's grant,
+     * and only one that binds its policy, carries one. A dispatcher before 0.7.0 refuses it.
+     */
+    followUp: FollowUpGrantSchema.optional(),
   })
   .strict()
   .superRefine((a, ctx) => {
@@ -133,6 +141,16 @@ export const AuthorizationSchema = z
         code: "custom",
         message: "a policy digest names an agent the grant does not",
       });
+    if (a.followUp) {
+      if (a.kind !== "initial" || !a.policy)
+        ctx.addIssue({
+          code: "custom",
+          message: "a follow-up budget belongs to an initial job's grant that binds its policy",
+        });
+      const span = Date.parse(a.followUp.expiresAt) - Date.parse(a.issuedAt);
+      if (!(span > 0 && span <= MAX_FOLLOW_UP_MS))
+        ctx.addIssue({ code: "custom", message: "a follow-up budget lasts at most 7 days" });
+    }
     const life = Date.parse(a.expiresAt) - Date.parse(a.issuedAt);
     if (!(life > 0 && life <= MAX_AUTHORIZATION_LIFETIME_MS))
       ctx.addIssue({
@@ -159,7 +177,19 @@ export interface TrustedKey {
 /** How an accepted authorization is recorded on a job. */
 export type AuthorizationSource =
   | { kind: "signed"; keyId: string; envelopeDigest: string; via: "file" | "issue-comment" }
-  | { kind: "local"; approvedAt: string };
+  | { kind: "local"; approvedAt: string }
+  /**
+   * 0.7.0: a round authorized from a follow-up budget: `root` is the job whose grant carries it.
+   * Never signed by itself and never accepted from outside: the dispatcher derives it.
+   */
+  | {
+      kind: "follow-up";
+      via: "follow-up";
+      root: string;
+      parentAuthorizationId: string;
+      round: number;
+      derivedAt: string;
+    };
 
 export interface AcceptedAuthorization {
   authorization: Authorization;
@@ -314,6 +344,10 @@ export function localAuthorization(
     secrets?: { scope: string; names: readonly string[]; verify?: readonly string[] };
     /** 0.7.0 (issue #198): the effective policy digest per agent the person authorizing saw. */
     policy?: Readonly<Record<string, string>>;
+    /** 0.7.0 (issue #198, second revision): a follow-up budget the person authorizing chose. */
+    followUp?: import("./followUp.ts").FollowUpGrant;
+    /** 0.7.0: an exact expiry (a follow-up round ends with its budget), instead of `hours`. */
+    expiresAt?: Date;
   },
 ): Authorization {
   const hours = Math.min(Math.max(options.hours, 1), 7 * 24);
@@ -340,7 +374,10 @@ export function localAuthorization(
     maxLaunches: options.maxLaunches,
     delivery: options.delivery,
     issuedAt: options.now.toISOString(),
-    expiresAt: new Date(options.now.getTime() + hours * 3_600_000).toISOString(),
+    expiresAt: (
+      options.expiresAt ?? new Date(options.now.getTime() + hours * 3_600_000)
+    ).toISOString(),
+    ...(options.followUp ? { followUp: { ...options.followUp } } : {}),
     ...(options.secrets
       ? {
           secrets: {

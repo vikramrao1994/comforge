@@ -4,6 +4,7 @@ import { keyIdFor, PublisherPolicySchema } from "@comforge/core";
 import { z } from "zod";
 import { AdapterDefinitionSchema, BUILT_IN_AGENT_IDS } from "./agents/declared.ts";
 import { WebhookTargetSchema } from "./events.ts";
+import { FollowUpConfigSchema } from "./followUp.ts";
 import { AgentId, GitHubId, RepositoryName, SCHEMAS, SECRET_ENV } from "./model.ts";
 import {
   MAX_SECRETS,
@@ -297,6 +298,12 @@ export const RepositoryEntrySchema = z
      * lower it, and a revision keeps its initiative's mode. Absent: the committed mode alone.
      */
     tdd: z.enum(["observe", "enforce"]).optional(),
+    /**
+     * 0.7.0 (issue #198, second revision): what may follow a delivery here: checks observed or
+     * corrected, trusted reviews run, each only within an owner's follow-up budget. Absent:
+     * nothing follows a delivery (checks are read only as `recovery.ciWatchHours` says).
+     */
+    followUp: FollowUpConfigSchema.optional(),
     /** 0.3.0: pinned signing keys for this repository's dispatch authorizations and commands. */
     signers: SignersSchema.optional(),
     /**

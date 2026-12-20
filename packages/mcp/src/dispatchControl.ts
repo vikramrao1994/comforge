@@ -184,6 +184,25 @@ export const DispatchControlRequestSchema = z.union([
       policy: z
         .record(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/), z.string().regex(/^[0-9a-f]{64}$/))
         .optional(),
+      /**
+       * 0.22.0 (issue #198, second revision): a bounded follow-up budget for the pull request an
+       * initial job delivers (CI corrections, trusted review revisions), signed into the grant.
+       * The dispatcher (0.7.0) authorizes each later round from it and never beyond it.
+       */
+      followUp: z
+        .object({
+          ci: z.boolean(),
+          reviews: z.boolean(),
+          rounds: z.number().int().min(1).max(5),
+          launches: z.number().int().min(1).max(10),
+          expiresAt: z.string().datetime(),
+          reviewers: z
+            .array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/))
+            .max(8)
+            .optional(),
+        })
+        .strict()
+        .optional(),
     })
     .strict(),
   z
@@ -673,6 +692,7 @@ export async function createDispatchControl(host: DispatchControlHost) {
             ...(r.inputs ? { inputs: r.inputs } : {}),
             ...(r.secrets ? { secrets: r.secrets } : {}),
             ...(r.policy ? { policy: r.policy } : {}),
+            ...(r.followUp ? { followUp: r.followUp } : {}),
           });
           payload = p.authorization;
           payloadDigest = p.payloadDigest;
