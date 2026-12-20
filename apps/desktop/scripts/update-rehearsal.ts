@@ -69,7 +69,9 @@ const own = JSON.parse(saved["package.json"] as string).version as string;
 const current = from ? (JSON.parse(readFileSync(path.join(from, "package.json"), "utf8")).version as string) : own;
 const [major, minor, patch] = current.split(".").map(Number) as [number, number, number];
 const next = from ? own : `${major}.${minor}.${patch + 1}`;
-const later = `${major}.${minor}.${patch + 2}`;
+// Newer than the offered version, whatever the distance between installed and offered (from
+// 0.1.3, patch + 2 is the candidate itself, whose own signature is a genuine offer).
+const later = (([a, b, c]) => `${a}.${b}.${(c ?? 0) + 1}`)(next.split(".").map(Number));
 const older = `${major}.${minor}.${Math.max(0, patch - 1)}`;
 
 /** A key pair for this run only: the private half never leaves the temporary directory. */
@@ -99,6 +101,9 @@ const build = (signing: { private: string; public: string }, dir = root) => {
       },
     }),
   );
+  // A bundle left by an earlier build (another name, another version, another key) must never
+  // be taken for this one: the folder holds only what this build makes.
+  rmSync(bundleOf(dir), { recursive: true, force: true });
   sh("bun", ["run", "engine:build", "--", "--target", TARGET], {}, dir);
   sh(
     "bunx",
