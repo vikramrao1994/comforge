@@ -10,7 +10,8 @@ native confirmation that already guards every authority change.
 
 Specification: issue #201 (digest `ab1e64b6…`) and its
 six input artifacts (three conceptual SVG mockups, the interaction contract, the performance and
-updater matrix, the references), pulled and verified by SHA-256. No revision was posted. The
+updater matrix, the references), pulled and verified by SHA-256. The owner's revisions R1–R15 followed on the same pull request
+(below); from R14 the application is called Comforge Studio. The
 owner's two screenshots of 0.1.3 (Notifications, Repositories) were problem evidence in the
 requesting conversation and are not in this repository.
 
@@ -338,6 +339,89 @@ any visible button label that ends in an ellipsis and checks the glyphs of the m
 Captures at 1280×800, 1024×768 and 800×600 in both themes, before and after, are attached to the
 pull request (synthetic data). Calls per idle minute and idle redraws are unchanged.
 
+## Revision (R14–R15): Comforge Studio, and motion
+
+After the third delivery (head `aa71a169`), the owner asked for a product name and for motion that
+follows what happens, in the same pull request. The design brief and storyboard were pulled and
+verified.
+
+### R14: the name
+
+The application is **Comforge Studio** from 0.1.5, a developer preview; the dispatcher is the
+engine inside it and keeps its name, as do the CLI, the packages, every command, the configuration,
+the event schema, the ledger and the download file names (`comforge-dispatcher-…`). Changed: the
+window title, the top bar, the tray, notifications, the install and secret prompts, the bundle and
+Linux package name, the release workflow's titles and notes, the website's page, the guide, the
+READMEs, the changelog and the release intent. A notarized build has no signing badge, so it is
+labelled **Preview**; every other build already says "Developer preview" or "Unsigned preview".
+The website names each captured release as it shipped: its captures are still of 0.1.4, so they
+say "Comforge Dispatcher Desktop 0.1.4".
+
+**Kept, so that nothing is lost or trusted anew:** the bundle identifier `dev.comforge.dispatcher`,
+and with it the preferences, the profile lock, the stored secrets (keyed by the identifier), the
+update key and the feed. On macOS an update replaces the bundle where it is, so an installation
+updated from 0.1.3 or 0.1.4 keeps the location `/Applications/Comforge Dispatcher.app` with the new
+name inside; the disk image installs `Comforge Studio.app`. The guide says to keep one. On Linux
+the `comforge-studio` package declares that it replaces, conflicts with and provides
+`comforge-dispatcher`, so `apt` swaps them rather than installing two. The Linux package is built in
+CI, not here.
+
+**Rehearsed with packaged builds** (`update-rehearsal.ts`: a throwaway key, a feed on this machine,
+the installed copy driven through `--update-check` and `--update-install` in the runtime's own
+context). A new case checks the replaced bundle: the same path and identifier, the new name inside,
+and exactly one application in the folder.
+
+| Installed → offered | Cases | Result |
+|---|---|---|
+| 0.1.3 (its own source) → 0.1.5 | 15 | 15 pass |
+| 0.1.4 (its own source) → 0.1.5 | 15 | 15 pass |
+| 0.1.5 → 0.1.6 (this tree, the next number) | 15 | 15 pass |
+
+In each: nothing newer, an older version, a check that installs nothing, a changed, a cut-off and
+a foreign-signed archive, a newer number with another version's signature, a feed that is not a
+feed, no feed, a feed that names no release, the dispatcher running (deferred), the installation
+(the new version, an intact signature, a verified engine), the bundle replaced in place (the old
+path, the same identifier, "Comforge Studio" inside, one application), the profile byte for byte,
+and the same check again.
+
+The first run failed for reasons in the rehearsal, not the updater. A bundle from an earlier build
+(`Comforge Dispatcher.app`, 0.1.6, another throwaway key) was still in the build folder next to
+`Comforge Studio.app`, and the script took the first one it found. One case also offered the
+installed version + 2, which from 0.1.3 is the candidate itself, so it was a genuine offer. The
+script now empties the folder before each build and offers a version above the candidate.
+
+### R15: motion
+
+Motion marks a change the record made, on the website's tokens (160 ms feedback, 240 ms state):
+
+- **State and selection.** A lane box's state words cross-fade when its state changes, and its edge
+  and connector shift colour. A chosen stage's inspector, a Settings or repository tab and a new
+  screen rise 3–4 px into place; the old one leaves at once, so a quick second choice is never
+  queued behind the first.
+- **Arrivals.** A new attempt slides into the list, and the palette and the activity sheet fade
+  and rise in from their start state.
+- **Faces.** An agent's face looks up for a question or an approval and is alarmed for a block or a
+  failure, from the recorded state only (`expressionOf`, a truth table in the tests). An uncertain,
+  stale or unknown outcome keeps the neutral face, as the avatar contract asks.
+
+Nothing loops and there are no keyframes; the design test fails on either, and on a transition
+name that is not defined. With reduced motion (system or application) every duration is 0.01 ms.
+The motion spec (`DESKTOP_MOTION=<dir>`) records bursts of eight frames for each scene:
+
+- navigation to Workflows, Executions and back;
+- a job progressing through verification, delivery and a ready pull request;
+- a question, then a failure and a retry;
+- the palette and the activity sheet.
+
+Bursts and videos, before (`aa71a169` plus the rename) and after, are attached to the pull request
+(synthetic data, Chromium, 1280×800).
+
+**Cost** (`render.measure.test.ts`, the same fixtures, 15 runs each; before = `aa71a169`, p50 /
+p95 ms): first render 124 / 190 → 125 / 193; the jobs list 44 / 59 → 50 / 80; a job's page 12 / 16
+→ 15 / 20; a refresh that changes nothing 1.6 / 4.5 → 1.7 / 4.7; one changed job 9.9 / 15.8 →
+10.0 / 13.0. The rendered nodes are the same (2,161 and 2,060). An unchanged refresh starts no
+transition: the keys only change when a state or a selection does.
+
 ## Independent review
 
 Two reviewers read the change without this initiative's reasoning: one for UX and accessibility,
@@ -375,10 +459,12 @@ waiting for approval, which is what it needs.
 | Check | Result |
 |---|---|
 | `bun run test:engine` (routes, host, refusals, release scripts) | 64 pass |
-| `bun run check:types`, `bun run test:ui` | clean; 194 pass (2 on-demand measurements skipped) |
-| `bun run test:native` (`cargo test --locked`), `cargo clippy --all-targets`, `cargo fmt` | 94 pass, including the 0.1.3 crash reproduction; no warning |
-| `bun run test:e2e` (WebKit and Chromium: CSP, axe WCAG 2.1 AA in both themes on every screen including the new ones, keyboard, switch alignment and 44 px rows, no overflow at 1280×800, 1024×768, 800×600, 760×560, reduced motion) | 158 pass (captures and measurements skipped: on demand) |
+| `bun run check:types`, `bun run test:ui` | clean; 225 pass (2 on-demand measurements skipped) |
+| `bun run test:native` (`cargo test --locked`), `cargo clippy --all-targets`, `cargo fmt` | 97 pass, including the 0.1.3 crash reproduction; no warning |
+| `bun run test:e2e` (WebKit and Chromium: CSP, axe WCAG 2.1 AA in both themes on every screen including the new ones, keyboard, switch alignment and 44 px rows, no overflow at 1280×800, 1024×768, 800×600, 760×560, reduced motion) | 166 pass (captures, motion and measurements skipped: on demand) |
 | `bun test --isolate tests/release/desktopRelease.test.ts tests/ci` | 189 pass |
+| Packaged update rehearsal: 0.1.3 → 0.1.5, 0.1.4 → 0.1.5, 0.1.5 → 0.1.6 | 15 of 15 each |
+| Website: `vitest`, `tests/e2e/desktop.spec.ts` | 268 pass; 6 pass |
 | `bun run validate`, `bun run test`, pre-commit hygiene, security and architecture | pass |
 
 ## Known limitations
@@ -388,6 +474,10 @@ waiting for approval, which is what it needs.
   release. After 0.1.5 is published: from 0.1.3 or 0.1.4, let the automatic check (or the terminal
   path) install 0.1.5, then choose **Check for updates** in 0.1.5, and record the result here. Until
   then the crash is fixed in code and in rehearsal builds, not shown fixed in production.
+- **The rename on a real installation** is rehearsed, not observed: the first update from a
+  published 0.1.3 or 0.1.4 to the published 0.1.5 will be the first. The Linux package's
+  replacement of `comforge-dispatcher` is declared in its control data and built in CI; it was not
+  installed over an older package here.
 - **Measurements are of one machine** (Apple M2 Pro, macOS 26.5.1), not a reference fleet; the
   spec's targets are compared where measured and not claimed where not.
 - **Not run**: VoiceOver on screen and macOS display scaling; the e2e suite covers axe in both
