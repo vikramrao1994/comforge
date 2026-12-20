@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@comforge/core": "0.2.0",
-    "@comforge/github": "0.8.0",
+    "@comforge/github": "0.8.1",
     "zod": "^4.6.6"
   },
   "devDependencies": {
