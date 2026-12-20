@@ -1,26 +1,26 @@
 {
   "schema": "comforge-npm-pin/v1",
   "package": "@comforge/cli",
-  "version": "0.26.1",
+  "version": "0.27.0",
   "registry": "https://registry.npmjs.org",
-  "integrity": "sha512-vR26bGSR3Wfsmh3nAJ4VqnyA5Y62ylGs1tikDnf/xMtN/x3J4LLargllEnGdGEeaaOrx0rhGtg9GmqUDgUs4JA==",
+  "integrity": "sha512-OiqujGZabnl9COjHTaC1LFO15hAC5tpC4JDlx47QVFK/pDNGwvYdrsBybO/LEDEYwtQ80MWcy/wqC7ouvFJd4w==",
   "provenance": "verified",
   "gitRelease": {
     "repository": "vikramrao1994/comforge",
-    "commit": "161d6e5330755c10bedf1ca0fb9e3659078363c0",
-    "tag": "cli/v0.26.1",
-    "releaseRecordSha256": "043ae9e4a920c2f6bd928bee6c0843ab0aec5fda599075e20eca1d36c6540f44",
+    "commit": "7358f83210244a678b23e88b1f18c17c45103c50",
+    "tag": "cli/v0.27.0",
+    "releaseRecordSha256": "f49322b8d662f07135e73e8a560701060423da3f32bef4e0dab4d526253b10a2",
     "source": {
-      "commit": "de3716fdb99a10cbfb72fcd6f2c3050509763512",
-      "packageTree": "cf74168e841c24730ff8bb6fbb54533e70f544c0",
-      "exampleTree": "441f797a091097d3855de2c59b5a8485f05d27a4"
+      "commit": "09fbc5ecc6e072a6db1d55d6b41df2a323bf26f6",
+      "packageTree": "8ad8b4de0d7369074aadd025b0033f3c3efafa30",
+      "exampleTree": "2670cd25f550a902248154e48be61b34717c12a1"
     }
   },
   "manifest": {
     "transforms": [
       "remove private"
     ],
-    "sha256": "5a6bff5e1c323081e275079aa7b193481410a35acb938b0d78a8a2c9dcce6623"
+    "sha256": "d42b4e28c649948e42ea561e7f236c6cbf5e0be6739e8e3b88d7f7cc728ba3c4"
   },
   "files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -29,22 +29,24 @@
     "dist/adoption.js": "ceb52c96b965d0748268f3ea68d1e46cbb31a044fde67f09b8b782fb44a5c564",
     "dist/agentAssets.d.ts": "5b3be772e7065fd79f11ce06247548c8c3683032b37355962d45ef70aceb1c6e",
     "dist/agentAssets.js": "419fc130c617be812c9f12e199a44d8ce1b3a0326a0a84e8e98804c717b876d8",
+    "dist/artifactBatch.d.ts": "1f1d014faef33f3f796530787f8335667ae69a9556c57b1ea9781564c464752a",
+    "dist/artifactBatch.js": "643e4a8e8b9bb6fd47908dd4fc19eeaa799d71bd3b9fa792a000a9a7ba20e3fe",
     "dist/authority.d.ts": "78c04d384a13c14e1d689b157ed7e6fb8201362a547c07e56ba9cafca444f5db",
     "dist/authority.js": "ebeeb7df019839aee46cb69d05694dc56cfb3ae9e57bbe8ba7f86754beae5211",
-    "dist/authorization.d.ts": "a8d22e3943602cf3c24a3f250c1269cf227daf22fc810d81dfc513e1175eaf5e",
-    "dist/authorization.js": "97e5d870588db884a715b10fba428609b8400892c638c9a4fa753981daf99baa",
+    "dist/authorization.d.ts": "f61a06663b9b588cd2077b428331fac475d232d7dcd2994808a773e71057667b",
+    "dist/authorization.js": "9442da372eb1b994621be2fe538beacacdb97d5423ba1297fb5f9ed308cb9d5d",
     "dist/cli.d.ts": "829bc9b524074220d607062230cbe49c243921e116bbcd1abd11fe786d46e2b7",
-    "dist/cli.js": "76569802ffae7e66403974b8b511ef00b360d1c411b0b2a010372bde425ea1a9",
-    "dist/commands/agent.d.ts": "71e8afd5223aa1ff9340c7afa016d295fd7f3f784702208dd9d3d270a8698864",
-    "dist/commands/agent.js": "64ccad2e41f6b31b2814244943dcf0c4e98d05fbe564e202e1bd5bdd052d3690",
-    "dist/commands/artifacts.d.ts": "42a1f7b88a235ab6b003576579c7db506930eeabfd8efa9f89c75f54dbbe7449",
-    "dist/commands/artifacts.js": "eaafaffa1497b281472b566f6428f259aa2b19945ebb39bf5dcc1a3c8c25ac60",
+    "dist/cli.js": "4940bf909caeafecd3bf529ccb2fd9cfa35d71c3efdf8822ca2d24800db02eb6",
+    "dist/commands/agent.d.ts": "7ca0d2a2654f88eac9878131072bd6a7e35e44b0857b1857abe32e95526ddf48",
+    "dist/commands/agent.js": "224f7ac477bb760ac65d8cdf4f373981e90805dff757aab2736d7e8d26a29f82",
+    "dist/commands/artifacts.d.ts": "54b691cd59941bf191ade7d8349f50d0e4a10bed2824936c14dfed13cb1b7eb2",
+    "dist/commands/artifacts.js": "94f6f9064c4803f87ca8c1342592b0b5fd8bfc326b7cadb12b35791581450e1c",
     "dist/commands/consumer.d.ts": "bfb322f8433846144d06897ef2861dc99d1fa6698e794efa39838fa555ed516f",
     "dist/commands/consumer.js": "165099ce0c8c2d94133b1dc28952ec4f475cb7501d95e4062693df4e497a7625",
     "dist/commands/delivery.d.ts": "d9b90b2dbd7b46b12ad0e50a4835faebf4acd4c93f5c78665046521b08e06e9d",
     "dist/commands/delivery.js": "9b406a16555a78c9a0e4d2f8bccace207980a13bacad1c635dcf5094b6715d79",
-    "dist/commands/dispatch.d.ts": "1d5478cd531bf46e14b1fb0d6e822cbbb6fa1cf0185f06156b9d7eb54e33c018",
-    "dist/commands/dispatch.js": "fe27d2d54fcd9dbbb158d34f30bd3340e77bb9042aba9b50e050b8d1a20b4cdc",
+    "dist/commands/dispatch.d.ts": "a52028955ffb11e414873c4bded886b10b9706469eeb47f24fcee7c5bdaba02d",
+    "dist/commands/dispatch.js": "e3a1d7f5c294414651255fb2397ee163d71c93320dff8317b4f50bd74c2a188b",
     "dist/commands/governance.d.ts": "eb3bd45ffa26e96a896003f79e97e010625c264ac49c7b3b7fc585778ae6a56c",
     "dist/commands/governance.js": "764ea48e82a718712c0bea5841ea6ee76b0ff492a8f033875961336b8afe1d98",
     "dist/commands/grant.d.ts": "97b264c80200702a1a9d99ae532484567a0e98930716572b14859a4722e09553",
@@ -101,8 +103,8 @@
     "dist/hooks/tdd.js": "bc7692e5a7f37e9dd39ffcf6fc36aece55b767d9121be5763cf9bd0a9000ef1b",
     "dist/host.d.ts": "49070b36229324919e52c8f862a8d58c45cc5dbc5e600c8918266e6822350d6d",
     "dist/host.js": "5ba528b7b6226feac5d21f556a128e3f47f690a5c7afe72b83d55e8eebccd806",
-    "dist/index.d.ts": "73ecada2102d0363831c198107a8e207c414e60904de37c0121b2412d42e5da6",
-    "dist/index.js": "4f0dca843fc16b6746ed9b7ba89150c3c236bbeb52bffc3ed1f539be95a9c2d6",
+    "dist/index.d.ts": "39c2e6506c92cd5c2049f78e4e12d72fe0e3f04761db7387acdef349f49525b8",
+    "dist/index.js": "ecd9a43fb18a0d526ebfc39666f5d6e0036b9a987a3a70ffd3e75adf594fba38",
     "dist/intent.d.ts": "19efab711b3d173581dca7689875738750afe35bc2a6e3c00f9a74e99a6fbfe9",
     "dist/intent.js": "07ce621963814e6a412e25dda0d9fefd447eb5d94f9e13ae1fd1d638d79d99a8",
     "dist/json.d.ts": "dd58ddd4e84babe0970f96eccd5a87786c172418963ea37a9addc4cdd725a800",
@@ -138,6 +140,6 @@
     "dist/tdd/workspace.d.ts": "c51fe01981617c42834703e188f305ec71bed826199310b3e0ee5fa29091207e",
     "dist/tdd/workspace.js": "dd191a47bbab93db0384201ce2de9e72e2489c1c2346313c59ba02963609a0c9",
     "llms.txt": "f22cf245306673eee466b612e3a19ed2db3cf3f90de99556b69946712cd34aca",
-    "package.json": "5a6bff5e1c323081e275079aa7b193481410a35acb938b0d78a8a2c9dcce6623"
+    "package.json": "d42b4e28c649948e42ea561e7f236c6cbf5e0be6739e8e3b88d7f7cc728ba3c4"
   }
 }
