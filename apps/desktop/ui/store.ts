@@ -14,6 +14,8 @@ import type {
   ConfigRead,
   DispatchEvent,
   EventsPage,
+  Onboarding,
+  RepositoryHandle,
   RuntimeState,
   StatusResult,
   UpdateState,
@@ -40,6 +42,29 @@ export interface Route {
 }
 
 export const POLL_MS = 4000;
+/**
+ * The configuration and the update state change rarely and never on their own between two
+ * refreshes of the queue: the window reads them at start, after its own writes, when a screen asks,
+ * and otherwise at most this often (issue #201: every read waits behind the engine's slower ones).
+ */
+export const SLOW_READ_MS = 60_000;
+/** A repository's description (the engine's offline doctor, ~0.5 s each) is fresh this long. */
+export const REPOSITORY_FRESH_MS = 60_000;
+
+/** One configured repository as last read: kept across screens, shown at once with its age. */
+export interface RepositoryEntry {
+  key: string;
+  name: string;
+  handle: RepositoryHandle | null;
+  onboarding: Onboarding | null;
+  problem: string | null;
+  /** When the description was read (ms since the epoch); null: never. */
+  readAt: number | null;
+  checking: boolean;
+}
+
+/** Whether two reads say the same thing: an unchanged answer is not assigned, so nothing recomputes. */
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 let bridge: Bridge | null = null;
 /** Installed once at start (the native bridge) or by a test (a fake). */
@@ -67,6 +92,13 @@ export const useDispatcher = defineStore("dispatcher", {
     /** Controls whose answer never arrived: unknown until a refresh shows the job's real state. */
     uncertain: {} as Record<string, string>,
     route: { name: "inbox" } as Route,
+    /** When the configuration and the update state were last read (ms since the epoch). */
+    configReadAt: 0,
+    updateReadAt: 0,
+    /** A write may have changed the configuration: the next refresh reads it. */
+    configDirty: false,
+    /** Configured repositories as last described, by configuration key. */
+    repositories: {} as Record<string, RepositoryEntry>,
     timer: null as ReturnType<typeof setInterval> | null,
     refreshing: false,
     /** A refresh was asked for while one was reading: read once more after it, never in parallel. */
@@ -132,14 +164,65 @@ export const useDispatcher = defineStore("dispatcher", {
     /** Reads the update state. A failure keeps what was shown: updates never block the rest. */
     async refreshUpdate() {
       try {
-        this.update = await useBridge().updateState();
+        this.updateReadAt = Date.now();
+        const next = await useBridge().updateState();
+        if (!same(next, this.update)) this.update = next;
       } catch {
         // Nothing to do: the panel keeps its last state.
       }
     },
     async loadConfig() {
-      this.config = await useBridge().read<ConfigRead>("configRead");
-      return this.config;
+      this.configReadAt = Date.now();
+      this.configDirty = false;
+      const next = await useBridge().read<ConfigRead>("configRead");
+      if (!same(next, this.config)) this.config = next;
+      return next;
+    },
+    /**
+     * Describes the configured repositories: what was read before is shown at once; an entry is
+     * read again only when it is older than REPOSITORY_FRESH_MS or `force` asks, one repository at
+     * a time, so the engine answers the queue's refreshes between two of them.
+     */
+    async describeRepositories(force = false) {
+      const b = useBridge();
+      const entries = Object.entries(this.config?.config?.repositories ?? {});
+      for (const key of Object.keys(this.repositories))
+        if (!entries.some(([k]) => k === key)) delete this.repositories[key];
+      for (const [key, entry] of entries) {
+        this.repositories[key] ??= {
+          key,
+          name: entry.repository,
+          handle: null,
+          onboarding: null,
+          problem: null,
+          readAt: null,
+          checking: false,
+        };
+        const row = this.repositories[key] as RepositoryEntry;
+        row.name = entry.repository;
+        if (
+          row.checking ||
+          (!force && row.readAt !== null && Date.now() - row.readAt < REPOSITORY_FRESH_MS)
+        )
+          continue;
+        row.checking = true;
+        try {
+          row.handle = await b.repositoryOpen(key);
+          // Offline and read-only: nothing in the repository is run, installed or changed.
+          const doctor = await b.repositoryRead<{ onboarding: Onboarding }>(
+            row.handle.handle,
+            "repositoryDoctor",
+            { offline: true },
+          );
+          if (!same(doctor.onboarding, row.onboarding)) row.onboarding = doctor.onboarding;
+          row.problem = null;
+        } catch (error) {
+          row.problem = (error as { message?: string }).message ?? "could not be read";
+        } finally {
+          row.readAt = Date.now();
+          row.checking = false;
+        }
+      }
     },
     /**
      * One refresh: runtime, queue, then only the events after the cursor. Never overlapping: a
@@ -164,13 +247,21 @@ export const useDispatcher = defineStore("dispatcher", {
     async readOnce() {
       const b = useBridge();
       try {
-        void this.refreshUpdate();
-        this.runtime = await b.runtimeState();
-        this.observeRuntime(String(this.runtime.state));
-        if (this.runtime.focusJob) this.route = { name: "job", jobId: this.runtime.focusJob };
-        await this.loadConfig();
+        const now = Date.now();
+        // The update state is read with every refresh while Settings shows it or an operation runs.
+        const updateLive =
+          this.route.name === "settings" ||
+          ["checking", "downloading", "installing"].includes(this.update?.status ?? "");
+        if (updateLive || now - this.updateReadAt >= SLOW_READ_MS) void this.refreshUpdate();
+        const runtime = await b.runtimeState();
+        if (!same(runtime, this.runtime)) this.runtime = runtime;
+        this.observeRuntime(String(runtime.state));
+        if (runtime.focusJob) this.route = { name: "job", jobId: runtime.focusJob };
+        if (!this.config || this.configDirty || now - this.configReadAt >= SLOW_READ_MS)
+          await this.loadConfig();
         if (this.configured) {
-          this.status = await b.read<StatusResult>("status");
+          const status = await b.read<StatusResult>("status");
+          if (!same(status, this.status)) this.status = status;
           await this.pullEvents();
           this.settleUncertain();
           void this.announce();
@@ -325,6 +416,9 @@ export const useDispatcher = defineStore("dispatcher", {
         return null;
       } finally {
         this.busy = null;
+        // A write may have changed the configuration or the update state: read them again now.
+        this.configDirty = true;
+        this.updateReadAt = 0;
         await this.refresh();
       }
     },
