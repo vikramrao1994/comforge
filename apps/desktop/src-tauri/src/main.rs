@@ -390,8 +390,8 @@ fn env_discover(app: Shared, repository_key: String) -> Result<Value> {
     app.env_discover(&repository_key)
 }
 #[tauri::command(async)]
-fn env_import(app: Shared, repository_key: String, handle: String, names: Vec<String>) -> Result<Value> {
-    app.env_import(&repository_key, &handle, names)
+fn env_import(app: Shared, repository_key: String, selections: Vec<app::environment::Selection>) -> Result<Value> {
+    app.env_import(&repository_key, selections)
 }
 #[tauri::command(async)]
 fn open_link(app: Shared, kind: String, repository: String, number: u64) -> Result<Value> {
@@ -525,6 +525,7 @@ fn main() {
                 signing: env!("COMFORGE_DESKTOP_SIGNING").to_owned(),
                 sign_in: Default::default(),
                 updates,
+                credentials: Default::default(),
             });
             tauri_app.manage(state.clone());
             // Automatic checks: once shortly after the start, then at a long interval, and only

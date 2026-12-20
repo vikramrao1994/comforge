@@ -125,6 +125,8 @@ pub struct App {
     /// A GitHub sign-in started from the window, while it runs and once it ended.
     pub sign_in: Mutex<Option<SignIn>>,
     pub updates: Updates,
+    /// Held while credentials are written: imports, entries and removals never interleave.
+    pub credentials: Mutex<()>,
 }
 
 pub fn now_iso() -> String {
@@ -222,7 +224,7 @@ mod config;
 mod connections;
 mod controls;
 mod diagnostics;
-mod environment;
+pub mod environment;
 mod repositories;
 mod runtime;
 mod updates;

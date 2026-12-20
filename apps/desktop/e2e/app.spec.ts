@@ -340,7 +340,7 @@ test("permissions: eligible development values are selected, imported and saved 
   await open(page, "permissions-next", "permissions");
   await activate(page, page.getByRole("button", { name: /Select all eligible/ }));
   await activate(page, page.getByRole("button", { name: /Import 3 selected/ }));
-  await expect(page.getByRole("button", { name: "Dismiss: Imported 2 values from .env", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Dismiss: Imported 3 values from .env.local, .env", exact: true })).toBeVisible();
   // A checkbox toggles with Space, as the ARIA pattern says.
   await page.getByRole("checkbox", { name: "Web search" }).focus();
   await page.keyboard.press("Space");
@@ -348,8 +348,13 @@ test("permissions: eligible development values are selected, imported and saved 
   await activate(page, page.getByRole("button", { name: "Review and save…" }));
   const imports = (await calls(page)).filter((c) => c.name === "envImport").map((c) => c.args);
   expect(imports).toEqual([
-    ["widgets", "env-2", ["DATABASE_URL"]],
-    ["widgets", "env-1", ["OPENROUTER_API_KEY", "PUBLIC_APP_URL"]],
+    [
+      "widgets",
+      [
+        { handle: "env-2", names: ["DATABASE_URL"] },
+        { handle: "env-1", names: ["OPENROUTER_API_KEY", "PUBLIC_APP_URL"] },
+      ],
+    ],
   ]);
   const saved = (await calls(page)).find((c) => c.name === "configSave")?.args[0] as {
     repositories: { widgets: { agentPolicy: { research: unknown; secrets: { pass: { name: string }[] } } } };

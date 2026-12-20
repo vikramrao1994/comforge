@@ -2,6 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, test } from "vitest";
 import App from "../App.vue";
+import { useFeedback } from "../feedback.ts";
 import {
   applyProfile,
   atLeast,
@@ -113,6 +114,22 @@ describe("environment discovery", () => {
       { handle: "env-2", file: ".env.local", names: ["OPENROUTER_API_KEY"] },
     ]);
   });
+
+  test("select all stops at the import limit; the rest stay for the next import", () => {
+    const many = Array.from({ length: 70 }, (_, i) => ({
+      name: `KEY_${String(i).padStart(2, "0")}_API`,
+      file: ".env",
+      handle: "env-1",
+      status: "ok" as const,
+      sources: [".env"],
+      bound: null,
+    }));
+    const first = selectEligible(many, {}, "both");
+    expect(Object.keys(first)).toHaveLength(64);
+    expect(first.KEY_64_API).toBeUndefined();
+    // A smaller limit, with some chosen already: only up to the limit in total.
+    expect(Object.keys(selectEligible(many, { KEY_69_API: { agent: true, verify: false } }, "verify", 3))).toHaveLength(3);
+  });
 });
 
 describe("drafts and review", () => {
@@ -169,9 +186,15 @@ describe("the Permissions screen", () => {
     await button(wrapper, "Select all eligible").trigger("click");
     await button(wrapper, "Import 2 selected").trigger("click");
     await flushPromises();
+    // One import, one native confirmation, every selected file.
     expect(bridge.calls.filter((c) => c.name === "envImport").map((c) => c.args)).toEqual([
-      ["widgets", "env-1", ["DATABASE_URL"]],
-      ["widgets", "env-2", ["OPENROUTER_API_KEY"]],
+      [
+        "widgets",
+        [
+          { handle: "env-1", names: ["DATABASE_URL"] },
+          { handle: "env-2", names: ["OPENROUTER_API_KEY"] },
+        ],
+      ],
     ]);
     await button(wrapper, "Review and save").trigger("click");
     await flushPromises();
@@ -180,6 +203,27 @@ describe("the Permissions screen", () => {
       { name: "DATABASE_URL", from: "CFDS_WIDGETS__DATABASE_URL", required: true, phases: ["agent", "verify"] },
       { name: "OPENROUTER_API_KEY", from: "CFDS_WIDGETS__OPENROUTER_API_KEY", required: true, phases: ["agent", "verify"] },
     ]);
+    wrapper.unmount();
+  });
+
+  test("an import that could not be undone names the values in an unknown state and keeps them unbound", async () => {
+    const bridge = withFiles();
+    bridge.state.fail.envImport = {
+      code: "env-import-partial",
+      message: "the import failed",
+      detail: { unknown: ["DATABASE_URL"], restored: ["OPENROUTER_API_KEY"], withheld: true },
+    };
+    const wrapper = await openPermissions(bridge);
+    await button(wrapper, "Select all eligible").trigger("click");
+    await button(wrapper, "Import 2 selected").trigger("click");
+    await flushPromises();
+    const toasts = useFeedback()
+      .toasts.map((t) => `${t.title} ${t.detail}`)
+      .join("\n");
+    expect(toasts).toContain("Import failed: 1 value in an unknown state");
+    expect(toasts).toContain("DATABASE_URL: jobs do not receive it");
+    // Nothing was bound: no draft change to save.
+    expect(wrapper.text()).not.toContain("Bound · ");
     wrapper.unmount();
   });
 

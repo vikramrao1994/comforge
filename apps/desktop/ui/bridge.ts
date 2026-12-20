@@ -59,12 +59,17 @@ export interface Bridge {
   secretDelete(account: string): Promise<Json>;
   /** The repository's standard development `.env` files: names and statuses, never a value. */
   envDiscover(repositoryKey: string): Promise<EnvDiscovery>;
-  /** Moves the named values of one discovered file into the credential store (native confirm). */
+  /**
+   * Moves the named values of one or more discovered files into the credential store, after one
+   * native confirmation: all or nothing, or an `env-import-partial` error naming what is unknown.
+   */
   envImport(
     repositoryKey: string,
-    handle: string,
-    names: string[],
-  ): Promise<{ file: string; stored: { name: string; account: string; replaced: boolean }[] }>;
+    selections: { handle: string; names: string[] }[],
+  ): Promise<{
+    files: string[];
+    stored: { name: string; file: string; account: string; replaced: boolean }[];
+  }>;
   openLink(
     kind: "issue" | "pull" | "docs" | "github-device",
     repository: string,
@@ -130,8 +135,7 @@ export function nativeBridge(invoke: Invoke): Bridge {
     secretStatus: (accounts) => call("secret_status", { accounts }),
     secretDelete: (account) => call("secret_delete", { account }),
     envDiscover: (repositoryKey) => call("env_discover", { repositoryKey }),
-    envImport: (repositoryKey, handle, names) =>
-      call("env_import", { repositoryKey, handle, names }),
+    envImport: (repositoryKey, selections) => call("env_import", { repositoryKey, selections }),
     openLink: (kind, repository, number) => call("open_link", { kind, repository, number }),
     notifyAttention: (jobId, category) => call("notify_attention", { jobId, category }),
     notifyTest: () => call("notify_test"),

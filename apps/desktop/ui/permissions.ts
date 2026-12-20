@@ -52,8 +52,15 @@ export interface EnvDiscovery {
   repository: string;
   precedence: string[];
   files: EnvFile[];
-  problems: { file: string; code: string; message: string }[];
+  problems: { file: string | null; code: string; message: string }[];
+  /** Names whose stored value is not known after an import that could not be undone: withheld. */
+  unreconciled?: string[];
+  /** The most values one import moves. */
+  limit?: number;
 }
+
+/** The most values one import moves (the native layer refuses more): each is named in its confirmation. */
+export const IMPORT_LIMIT = 64;
 
 /** One variable across the discovered files: where it is taken from, and whether it can be. */
 export interface Candidate {
@@ -137,6 +144,8 @@ export interface Phases {
 }
 export type Selection = Record<string, Phases>;
 
+export const chosen = (s: Selection) => Object.entries(s).filter(([, p]) => p.agent || p.verify);
+
 /**
  * Selects every currently eligible variable for a phase (or both). Only the names discovered now:
  * a variable added to the file later is never selected by this choice.
@@ -145,9 +154,12 @@ export function selectEligible(
   list: Candidate[],
   current: Selection,
   phase: "agent" | "verify" | "both",
+  limit = IMPORT_LIMIT,
 ): Selection {
   const next: Selection = { ...current };
   for (const c of list.filter(eligible)) {
+    // One import moves at most `limit` values: the rest are left for the next import.
+    if (!next[c.name] && chosen(next).length >= limit) break;
     const was = next[c.name] ?? { agent: false, verify: false };
     next[c.name] = {
       agent: phase === "verify" ? was.agent : true,
@@ -156,8 +168,6 @@ export function selectEligible(
   }
   return next;
 }
-
-export const chosen = (s: Selection) => Object.entries(s).filter(([, p]) => p.agent || p.verify);
 
 /** The selected names, grouped by the discovered file each is imported from. */
 export function importsByFile(

@@ -25,6 +25,7 @@ import {
   chosen,
   type EnvDiscovery,
   eligible,
+  IMPORT_LIMIT,
   importsByFile,
   LIMITS,
   type LimitField,
@@ -150,35 +151,49 @@ function selectAll(phase: "agent" | "verify" | "both") {
   selection.value = selectEligible(list.value, selection.value, phase);
 }
 const selectedCount = computed(() => chosen(selection.value).length);
+const limit = computed(() => discovery.value?.limit ?? IMPORT_LIMIT);
+const overLimit = computed(() => eligibleCount.value > limit.value);
 async function importSelected() {
   if (!draft.value || !key.value || !discovery.value) return;
   const groups = importsByFile(list.value, selection.value);
-  for (const g of groups) {
-    const done = await store.run("import", () => bridge.envImport(key.value as string, g.handle, g.names));
-    if (!done) {
-      // A refused or cancelled file stops here: what was imported before stays, nothing is bound.
-      if (store.lastError?.code === "env-changed")
-        feedback.notify({ key: "env:changed", tone: "warn", title: "The file changed", detail: `${g.file} changed since it was read. Discover the files again and review the names.`, sticky: true });
-      await discover();
-      return;
-    }
-    for (const s of done.stored) {
-      const phases = selection.value[s.name] ?? { agent: false, verify: true };
-      draft.value = setSecretBinding(draft.value, key.value, {
-        name: s.name,
-        account: s.account,
-        phases: [...(phases.agent ? ["agent"] : []), ...(phases.verify ? ["verify"] : [])],
+  if (groups.length === 0) return;
+  // One confirmation, one transaction, every selected file.
+  const done = await store.run("import", () =>
+    bridge.envImport(key.value as string, groups.map((g) => ({ handle: g.handle, names: g.names }))),
+  );
+  if (!done) {
+    const error = store.lastError;
+    if (error?.code === "env-changed")
+      feedback.notify({ key: "env:changed", tone: "warn", title: "A file changed", detail: "A selected file changed since it was read. Nothing was imported. Review the names again.", sticky: true });
+    if (error?.code === "env-import-partial") {
+      const unknown = (error.detail.unknown as string[] | undefined) ?? [];
+      feedback.notify({
+        key: "env:partial",
+        tone: "error",
+        title: `Import failed: ${unknown.length} value${unknown.length === 1 ? "" : "s"} in an unknown state`,
+        detail: `${unknown.join(", ")}: jobs do not receive ${unknown.length === 1 ? "it" : "them"} until imported or entered again, or removed. Every other value was put back.`,
+        sticky: true,
       });
     }
-    feedback.notify({
-      key: `env:imported:${g.file}`,
-      tone: "ok",
-      title: `Imported ${done.stored.length} value${done.stored.length === 1 ? "" : "s"} from ${done.file}`,
-      detail: "Review the phases, then save the permissions. No job receives them before that.",
+    await discover();
+    return;
+  }
+  for (const s of done.stored) {
+    const phases = selection.value[s.name] ?? { agent: false, verify: true };
+    draft.value = setSecretBinding(draft.value, key.value, {
+      name: s.name,
+      account: s.account,
+      phases: [...(phases.agent ? ["agent"] : []), ...(phases.verify ? ["verify"] : [])],
     });
   }
+  feedback.notify({
+    key: "env:imported",
+    tone: "ok",
+    title: `Imported ${done.stored.length} value${done.stored.length === 1 ? "" : "s"} from ${done.files.join(", ")}`,
+    detail: "Review the phases, then save the permissions. No job receives them before that.",
+  });
   selection.value = {};
-  list.value = candidates(discovery.value, bindings.value);
+  await discover();
   await refreshStored();
 }
 async function removeBinding(name: string, account?: string) {
@@ -304,7 +319,10 @@ async function save() {
       </div>
       <p class="muted">Development values from this repository's <code>.env</code> files, stored in the system credential store. Only names are shown here.</p>
       <AppNotice v-if="discovery && discovery.files.length === 0">No <code>.env</code>, <code>.env.local</code> or development file in the repository's folder.</AppNotice>
-      <AppNotice v-for="p in discovery?.problems ?? []" :key="p.file" tone="warn">{{ p.message }}</AppNotice>
+      <AppNotice v-for="p in discovery?.problems ?? []" :key="p.file ?? p.code" tone="warn">{{ p.message }}</AppNotice>
+      <AppNotice v-if="discovery?.unreconciled?.length" tone="error">
+        An import could not be undone completely for <code>{{ discovery.unreconciled.join(", ") }}</code>. Jobs do not receive {{ discovery.unreconciled.length === 1 ? "it" : "them" }} until you import {{ discovery.unreconciled.length === 1 ? "it" : "them" }} again, enter {{ discovery.unreconciled.length === 1 ? "it" : "them" }} by name, or remove {{ discovery.unreconciled.length === 1 ? "it" : "them" }}.
+      </AppNotice>
       <template v-if="list.length">
         <div class="bar">
           <UButton color="neutral" variant="outline" :disabled="eligibleCount === 0" @click="selectAll('both')">Select all eligible ({{ eligibleCount }})</UButton>
@@ -312,6 +330,7 @@ async function save() {
           <UButton color="neutral" variant="ghost" :disabled="eligibleCount === 0" @click="selectAll('agent')">Agent only</UButton>
           <UButton color="neutral" variant="ghost" :disabled="selectedCount === 0" @click="selection = {}">Clear</UButton>
         </div>
+        <p v-if="overLimit" class="muted">One import moves at most {{ limit }} values. Selecting all takes the first {{ limit }}; import them, then select the rest.</p>
         <table class="table">
           <caption class="sr-only">Discovered variables</caption>
           <thead>

@@ -474,11 +474,16 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         files: state.envFiles ?? [],
         problems: [],
       })),
-    envImport: (key, handle, names) =>
-      record("envImport", [key, handle, names], () => ({
-        file: state.envFiles?.find((f) => f.handle === handle)?.file ?? ".env",
-        stored: names.map((name) => ({ name, account: `CFDS_${key.toUpperCase()}__${name}`, replaced: false })),
-      })),
+    envImport: (key, selections) =>
+      record("envImport", [key, selections], () => {
+        const fileOf = (handle: string) => state.envFiles?.find((f) => f.handle === handle)?.file ?? ".env";
+        return {
+          files: selections.map((s) => fileOf(s.handle)),
+          stored: selections.flatMap((s) =>
+            s.names.map((name) => ({ name, file: fileOf(s.handle), account: `CFDS_${key.toUpperCase()}__${name}`, replaced: false })),
+          ),
+        };
+      }),
     openLink: (kind, repository, number) => record("openLink", [kind, repository, number], () => ({})),
     notifyAttention: (jobId, category) => record("notifyAttention", [jobId, category], () => ({ notified: false })),
     prefsSave: (prefs) => record("prefsSave", [prefs], () => prefs),

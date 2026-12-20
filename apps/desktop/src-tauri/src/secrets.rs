@@ -123,14 +123,80 @@ pub fn bound_accounts(config: &Value) -> Vec<String> {
 
 /// The runtime child's extra environment. A bound secret that is not in the store is simply
 /// absent: the engine then holds the job (`secrets-missing`) instead of running without it.
-pub fn runtime_env(config: &Value, store: &dyn SecretStore) -> Result<Vec<(String, String)>> {
+/// So is one whose stored state is not known (`held`: an import that could not be undone
+/// completely), until it is entered, imported or removed again.
+pub fn runtime_env(config: &Value, store: &dyn SecretStore, held: &[String]) -> Result<Vec<(String, String)>> {
     let mut env = Vec::new();
     for account in bound_accounts(config) {
+        if held.contains(&account) {
+            continue;
+        }
         if let Some(value) = store.get(&account)? {
             env.push((account, value));
         }
     }
     Ok(env)
+}
+
+/// Accounts whose stored value is not known: an import failed and what was there before could
+/// not be put back for them. Kept in a file of their own, beside the preferences, so a restart
+/// still withholds them. A file that cannot be read withholds every account (fail closed).
+pub struct Unreconciled(pub std::path::PathBuf);
+
+impl Unreconciled {
+    pub fn list(&self) -> Result<Vec<String>> {
+        match std::fs::read_to_string(&self.0) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(_) => Err(Self::unreadable()),
+            Ok(text) => {
+                let list: Vec<String> = serde_json::from_str(&text).map_err(|_| Self::unreadable())?;
+                if list.iter().all(|a| is_account(a)) {
+                    Ok(list)
+                } else {
+                    Err(Self::unreadable())
+                }
+            }
+        }
+    }
+
+    fn unreadable() -> AppError {
+        AppError::new(
+            "credentials-unreconciled-unreadable",
+            "the record of credentials in an unknown state cannot be read; no stored credential is given to jobs until it is repaired (remove the file named in Diagnostics after checking each value)",
+        )
+    }
+
+    fn write(&self, list: &[String]) -> Result<()> {
+        let fail = |_| AppError::new("credentials-record-failed", "the record of credentials in an unknown state could not be written");
+        if list.is_empty() {
+            return match std::fs::remove_file(&self.0) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(fail(())),
+                _ => Ok(()),
+            };
+        }
+        let tmp = self.0.with_extension("tmp");
+        std::fs::write(&tmp, serde_json::to_string(list).unwrap_or_default()).map_err(|_| fail(()))?;
+        std::fs::rename(&tmp, &self.0).map_err(|_| fail(()))
+    }
+
+    pub fn mark(&self, accounts: &[String]) -> Result<()> {
+        // An unreadable record stays as it is: it already withholds every account.
+        let mut list = self.list()?;
+        for a in accounts {
+            if !list.contains(a) {
+                list.push(a.clone());
+            }
+        }
+        self.write(&list)
+    }
+
+    pub fn clear(&self, accounts: &[String]) -> Result<()> {
+        let list = self.list()?;
+        if !accounts.iter().any(|a| list.contains(a)) {
+            return Ok(());
+        }
+        self.write(&list.into_iter().filter(|a| !accounts.contains(a)).collect::<Vec<_>>())
+    }
 }
 
 /// Asks for a value in a native prompt owned by the system, not by the window. The texts are
@@ -199,7 +265,30 @@ mod tests {
             ]}}}
         }});
         assert_eq!(bound_accounts(&config), vec!["CFDS_WIDGETS__API_KEY", "CFDS_WIDGETS__MISSING"]);
-        let env = runtime_env(&config, &store).unwrap();
+        let env = runtime_env(&config, &store, &[]).unwrap();
         assert_eq!(env, vec![("CFDS_WIDGETS__API_KEY".to_owned(), "value-one-1".to_owned())]);
+        // A value whose stored state is not known is withheld: the engine then holds the job.
+        assert!(runtime_env(&config, &store, &["CFDS_WIDGETS__API_KEY".to_owned()]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_unknown_state_record_survives_and_fails_closed() {
+        let dir = tempfile::tempdir().unwrap();
+        let record = Unreconciled(dir.path().join("credentials-unreconciled.json"));
+        assert!(record.list().unwrap().is_empty());
+        record.mark(&["CFDS_W__A_KEY".into(), "CFDS_W__B_KEY".into()]).unwrap();
+        record.mark(&["CFDS_W__A_KEY".into()]).unwrap();
+        assert_eq!(Unreconciled(record.0.clone()).list().unwrap(), vec!["CFDS_W__A_KEY", "CFDS_W__B_KEY"]);
+        record.clear(&["CFDS_W__A_KEY".into()]).unwrap();
+        assert_eq!(record.list().unwrap(), vec!["CFDS_W__B_KEY"]);
+        record.clear(&["CFDS_W__B_KEY".into()]).unwrap();
+        assert!(!record.0.exists());
+        // Unreadable: every account is withheld (an error), and marking never shrinks it.
+        std::fs::write(&record.0, "not json").unwrap();
+        assert_eq!(record.list().unwrap_err().code, "credentials-unreconciled-unreadable");
+        assert!(record.mark(&["CFDS_W__C_KEY".into()]).is_err());
+        assert_eq!(std::fs::read_to_string(&record.0).unwrap(), "not json");
+        std::fs::write(&record.0, r#"["../etc"]"#).unwrap();
+        assert!(record.list().is_err());
     }
 }
