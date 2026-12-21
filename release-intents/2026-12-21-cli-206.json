@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "`dispatch readiness`, `capabilities` and `prepare`; validation commands may declare `requires`; an inconsistent completion result is redone, not resent; the heartbeat names its writer and configuration; a failed `consumer update` names its step, exit, masked output and checked rollback.",
+  "breaking": null,
+  "covers": [
+    "40d1a7758136b255f632b71140135598ad61ae76",
+    "b3a4e2f08849080f97b39d9708ac62f8895e9058"
+  ]
+}
