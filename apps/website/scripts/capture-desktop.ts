@@ -24,12 +24,16 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium, type Page, webkit } from "@playwright/test";
+import { toVtt } from "../lib/media";
+import { recordTour, TOUR_VIEWPORT } from "./studio-tour";
 
 const site = path.resolve(import.meta.dir, "..");
 const repo = path.resolve(site, "../..");
 const version = process.argv[2];
+/** `--video`: also record the Studio tour (scripts/studio-tour.ts) and write data/media.json. */
+const VIDEO = process.argv.includes("--video");
 if (!version || !/^\d+\.\d+\.\d+$/.test(version))
-  throw new Error("usage: bun scripts/capture-desktop.ts <version>");
+  throw new Error("usage: bun scripts/capture-desktop.ts <version> [--video]");
 const recordFile = path.join(repo, "releases", "desktop", `${version}.json`);
 if (!existsSync(recordFile))
   throw new Error(`there is no release record for ${version}: a capture is of a released version`);
@@ -41,7 +45,10 @@ const record = JSON.parse(readFileSync(recordFile, "utf8")) as {
 
 const VIEWPORT = { width: 1180, height: 780 };
 const SCALE = 2;
-const QUALITY = 0.82;
+/** WebP quality: legible text at a size the budget holds for every screen (0.82 until 0.1.5). */
+const QUALITY = 0.76;
+/** Longer than the window's longest view transition, so a picture is of the screen at rest. */
+const SETTLE_MS = 900;
 
 type Shot = {
   id: string;
@@ -58,14 +65,34 @@ const activate = async (page: Page, name: string | RegExp) => {
   await page.getByRole("button", { name }).first().focus();
   await page.keyboard.press("Enter");
 };
+// The screens of Comforge Studio 0.1.5 (#201: Overview, Workflows, Executions, Repositories,
+// Settings). A capture id keeps its name while the screen it shows exists, so pages need not change.
 const SHOTS: Shot[] = [
   {
     id: "inbox",
     scenario: "inbox",
-    heading: "Inbox",
-    alt: "The application's inbox: one job that needs approval and one blocked job at the top, with a running job and a delivered one in the list.",
+    heading: "Overview",
+    alt: "The overview: a job that needs approval and a blocked job first, with a running job and one that reached a pull request.",
     shows:
-      "The inbox puts what needs a person first: an approval and a blocked job, above a running job and one that reached a pull request.",
+      "The overview puts what needs a person first: an approval and a blocked job, above a running job and one that reached a pull request.",
+  },
+  {
+    id: "workflows",
+    scenario: "inbox",
+    view: "workflows",
+    heading: "Workflows",
+    alt: "The workflow of one repository as a lane of stages, from specification to cleanup, with the jobs and the agent at the agent stage.",
+    shows:
+      "The lifecycle as a lane of stages, with who decides each, the jobs at each stage and the agents running them, as the dispatcher recorded them.",
+  },
+  {
+    id: "execution",
+    scenario: "inbox",
+    view: "running",
+    heading: "WIDGET-41",
+    alt: "A running job: the agent with its recorded state, and the execution as stages from specification to cleanup, the agent stage in progress.",
+    shows:
+      "A job is shown as its execution: the agent and its recorded state, and each stage as recorded, reached or not yet reached.",
   },
   {
     id: "approval",
@@ -97,16 +124,16 @@ const SHOTS: Shot[] = [
   {
     id: "repositories",
     scenario: "inbox",
-    act: (page) => activate(page, "Repositories"),
+    view: "repositories",
     heading: "Repositories",
-    alt: "The repositories screen: the connected repository with its route and state, and the control to add another.",
+    alt: "The repositories screen: the connected repository as a compact row with its state and one next step, and the control to add another.",
     shows:
       "Each repository is a route the dispatcher may take work from. Adding one never queues its existing backlog.",
   },
   {
     id: "policy-review",
     scenario: "inbox",
-    view: "repository",
+    view: "governance",
     act: async (page) => {
       const editor = page.locator('[aria-labelledby="policy-editor"]');
       await editor.getByLabel("Command 1", { exact: true }).fill("go test -race ./...");
@@ -143,7 +170,7 @@ const SHOTS: Shot[] = [
   {
     id: "remote-connections",
     scenario: "inbox",
-    view: "settings",
+    view: "advanced",
     act: async (page) => {
       const panel = page.locator('[aria-labelledby="remote-connections"]');
       await panel.locator("summary", { hasText: "Add an event target" }).focus();
@@ -151,8 +178,8 @@ const SHOTS: Shot[] = [
       await page.locator("#target-url").waitFor();
       await panel.scrollIntoViewIfNeeded();
     },
-    heading: "Dispatcher settings",
-    alt: "Settings: the local dispatcher's state and its controls, and the remote connections panel with the form for an event target.",
+    heading: "Settings",
+    alt: "Settings, Advanced: the remote connections panel with the form for an event target.",
     shows:
       "Remote connections are optional. An event target is an HTTPS address you run, the repositories whose events it receives, and a signing secret kept in the system's credential store.",
   },
@@ -169,7 +196,10 @@ const sh = (command: string, args: string[], cwd: string) => {
 };
 
 try {
-  // The application exactly as released, with the two website files its window imports.
+  // The application exactly as released, with the website files its window imports by path (the
+  // stylesheet, the logo, the button theme, the agent's face: tooling/ci/impact.ts
+  // DESKTOP_WEBSITE_INPUTS). The website's app/ is taken whole at that commit, so a release that
+  // imports one more of its files still builds as released.
   const tar = path.join(work, "source.tar");
   sh(
     "git",
@@ -179,8 +209,8 @@ try {
       tar,
       record.commit,
       "apps/desktop",
-      "apps/website/app/assets/css/main.css",
-      "apps/website/app/components/SiteLogo.vue",
+      "apps/website/app",
+      "apps/website/scripts/check-design.ts",
     ],
     repo,
   );
@@ -240,6 +270,10 @@ try {
         );
       // Focus rings belong to a person's keyboard, not to a picture of the screen at rest.
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      // A view changes with a short transition (0.1.5 and later): the picture is of the screen at
+      // rest, after the fonts and the transition have settled.
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(SETTLE_MS);
       const png = await page.screenshot({ type: "png" });
       await context.close();
       const webp = Buffer.from(
@@ -274,6 +308,101 @@ try {
       });
       console.log(`${file} ${(webp.byteLength / 1000).toFixed(0)} kB`);
     }
+  if (VIDEO) {
+    const tour = await recordTour(photographer, base, work);
+    const media = path.join(site, "public", "desktop", "media", version);
+    rmSync(media, { recursive: true, force: true });
+    mkdirSync(media, { recursive: true });
+    const put = (name: string, bytes: Buffer) => {
+      writeFileSync(path.join(media, name), bytes);
+      return {
+        file: `desktop/media/${version}/${name}`,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+        bytes: bytes.byteLength,
+      };
+    };
+    const video = put("studio-tour.mp4", readFileSync(tour.video));
+    // The poster: the execution screen of the same release, as the tour shows it.
+    const context = await photographer.newContext({
+      viewport: TOUR_VIEWPORT,
+      deviceScaleFactor: SCALE,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+    });
+    const page = await context.newPage();
+    await page.goto(`${base}/preview.html?scenario=inbox&view=running`);
+    await page.locator("h1").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(SETTLE_MS);
+    const still = await page.screenshot({ type: "png" });
+    await context.close();
+    const posterBytes = Buffer.from(
+      await encodePage.evaluate(
+        async ({ data, quality }) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${data}`;
+          await image.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = image.naturalWidth;
+          canvas.height = image.naturalHeight;
+          (canvas.getContext("2d") as CanvasRenderingContext2D).drawImage(image, 0, 0);
+          return canvas.toDataURL("image/webp", quality).split(",")[1] as string;
+        },
+        { data: still.toString("base64"), quality: 0.7 },
+      ),
+      "base64",
+    );
+    const poster = put("studio-tour-poster.webp", posterBytes);
+    const captions = put("studio-tour.vtt", Buffer.from(toVtt(tour.cues)));
+    const manifest = {
+      schema: "comforge-media/v1",
+      media: [
+        {
+          id: "studio-tour",
+          title: `Comforge Studio ${version}: a tour`,
+          summary:
+            "A job approved and followed to its pull request, a question answered, a blocked job, the workflow lane.",
+          kind: "fixture-recording",
+          statement:
+            "The released window's interface, recorded from the release commit's own sources over the application's synthetic test data: not the packaged application on a desktop, and no real repository, account or run.",
+          release: { version: record.version, tag: record.tag, commit: record.commit },
+          recording: {
+            script: "apps/website/scripts/capture-desktop.ts",
+            renderer: `WebKit (Playwright ${playwright}), ${TOUR_VIEWPORT.width}×${TOUR_VIEWPORT.height} CSS pixels, recorded at ${tour.width}×${tour.height}; H.264 (libx264, CRF 24), 30 frames a second`,
+            scenarios: ["inbox", "question", "inbox (blocked)", "inbox (workflows)"],
+            timing:
+              "Real time, without editing inside a take; the pauses between actions are the script's, and the three takes are joined at their chapters.",
+            theme: "light",
+            audio: "none",
+          },
+          video: {
+            ...video,
+            mime: "video/mp4",
+            width: tour.width,
+            height: tour.height,
+            duration: tour.duration,
+          },
+          poster: {
+            ...poster,
+            width: TOUR_VIEWPORT.width * SCALE,
+            height: TOUR_VIEWPORT.height * SCALE,
+          },
+          captions: { ...captions, lang: "en" },
+          chapters: tour.chapters,
+          transcript: tour.cues,
+          limitations: [
+            "The job's progress comes from the preview's synthetic engine, changed the way the engine's records change; no agent ran.",
+            "The version numbers in the window's footer are the synthetic data's, not this release's.",
+            "Light theme only; the window's dark theme is in the captures.",
+          ],
+        },
+      ],
+    };
+    writeFileSync(path.join(site, "data", "media.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    console.log(
+      `studio-tour.mp4 ${(video.bytes / 1000).toFixed(0)} kB, ${tour.duration}s; poster ${(poster.bytes / 1000).toFixed(0)} kB`,
+    );
+  }
   await photographer.close();
   await encoder.close();
   server.stop(true);

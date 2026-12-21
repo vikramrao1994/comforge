@@ -1,8 +1,8 @@
 /**
  * The site's capability vocabulary: one meaning, one glyph, one size per role (#123).
  *
- * Consumers: the workflow's modules (`FlagshipWorkflow`) and the artifact demo's verify action
- * (`ArtifactLifecycle`). A glyph is never reused for an unrelated concept; a control's own
+ * Consumers: the artifact demo's verify action (`ArtifactLifecycle`) and the validation verdicts
+ * (`ValidationVerdicts`). A glyph is never reused for an unrelated concept; a control's own
  * glyph (search, copy, theme, playback) is a function, not a capability, and stays with it.
  * Icons are lucide from the locally bundled set (no runtime request), drawn in the inherited
  * text colour: no colour tile, gradient or per-feature hue.

@@ -51,8 +51,8 @@ The rest depends on the categories of the changed paths. On a pull request:
 | anything else, or a path with unusual characters | unknown | full | yes | yes | yes |
 
 The desktop application job (`desktop`) runs for a `desktop` change, for a change to one of the
-two website files the application imports (its stylesheet and its logo, `DESKTOP_WEBSITE_INPUTS`
-in `tooling/ci/impact.ts`) and for a broad change. It installs `apps/desktop`'s own lockfile, which
+website files the application imports (its stylesheet, its logo, the agent's face and identity, its
+button theme and the design checker: `DESKTOP_WEBSITE_INPUTS` in `tooling/ci/impact.ts`) and for a broad change. It installs `apps/desktop`'s own lockfile, which
 pins the published packages the application bundles, so a package change in the workspace cannot
 change its result. It has two modes, and reports which one it ran:
 

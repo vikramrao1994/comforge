@@ -3,10 +3,10 @@
  * data/benchmarks.json). `pages/index.vue` only places them; the visuals read recorded evidence
  * themselves (docs/contributing/website-frontend.md#homepage).
  *
- * The page tells one story in eight chapters (#162, #165): the claim, a recorded session, the
- * agents it connects, then what makes it work (context, rules, delivery), the measured proof and
- * the way in. Each chapter is a heading, one or two sentences and one visual; the depth is in the
- * docs it links.
+ * The page tells one story in six chapters (#203): the claim and the work itself, the agents it
+ * connects through one repository, real runs to step through, the optional Studio, the rules and
+ * what was measured, and the way in. Each chapter is a heading, one sentence and one visual; the
+ * depth is behind a disclosure or in the docs it links.
  */
 
 /**
@@ -96,18 +96,18 @@ export const HERO = {
   headline: HEADLINES.brand,
   /** The owner's positioning, as the line directly under the headline. */
   promise: HEADLINES.independence.join(" "),
+  /** The page's description (meta, social card); the line under the promise on the page. */
   summary: "Connect your existing engineering tools, carry context across agents and ship with confidence.",
-  qualifier:
-    "No lock-in to one agent or provider: your context lives in your repository. Not a promise of zero migration cost or universal compatibility.",
+  qualifier: "No lock-in to one agent or provider: your context lives in your repository. Not zero migration cost, not universal compatibility.",
   /**
-   * The hero's picture is a capture of the desktop application (#190). The application is one
-   * optional interface, a developer preview, and the caption says both, so that nobody reads the
-   * picture as a requirement or as a finished product.
+   * The hero's picture is a capture of Comforge Studio (#190, #203): one optional interface, a
+   * developer preview, and the caption says both, so nobody reads it as a requirement or as a
+   * finished product.
    */
   desktop: {
-    label: "Desktop preview",
+    label: "Studio preview",
     to: "/desktop",
-    caption: "The desktop application's inbox: what needs you comes first. Optional, local, and a developer preview; the CLI and MCP do the same work.",
+    caption: "Comforge Studio, optional and local, a developer preview. The CLI and MCP do the same work.",
   },
 };
 
@@ -117,33 +117,49 @@ export const TITLE = HERO.headline.join(" ");
 /** Each chapter's kicker, heading and lead, in page order. */
 export const CHAPTERS = {
   session: {
-    kicker: "A recorded session",
-    heading: "Don't take our word for it. Watch the work.",
-    lead: "Context found, a bad change blocked, the agent's fix, a verified pull request. Real output of the published CLI, re-recorded by CI on every change.",
+    kicker: "Watch it work",
+    heading: "The work itself, not a promise.",
+    lead: "The released Studio window, then the CLI in a session CI re-records on every change.",
+    replay: "The recorded terminal session",
   },
   connected: {
     kicker: "Connected agents · MCP",
     heading: "Different agents. One engineering context.",
-    lead: "Plan in one application. Build in another. Review from anywhere, without re-entering context: the work lives with your repository; each client gets only what your host grants.",
+    lead: "Plan in one client, build in another, review from a third: each client gets only what your host grants.",
     link: { label: "MCP reference", to: "/docs/api/mcp" },
     proof: { label: "What it saved, and where it did not", to: "#proof" },
     quickstart: { label: "MCP quickstart", to: "/docs/getting-started/quickstart-mcp" },
+    knowledge: "How a session finds what your team decided",
+    paths: "Which client takes which path, and how far it was verified",
   },
   knowledge: {
-    kicker: "Repository intelligence",
     heading: "Every session starts with what your team decided.",
-    lead: "Agents search your committed decisions and reports, then cite the one section that matters, with the path, the lines and the commit it came from.",
+    lead: "Agents search committed decisions and reports, then cite the one section that matters, with its path, lines and commit.",
     link: { label: "Find past decisions", to: "/docs/guides/find-decisions" },
+  },
+  workflow: {
+    kicker: "Interactive workflow",
+    heading: "Step through real runs.",
+    lead: "Six scenarios from recorded runs, a blocked change and an interrupted write among them. Comforge never merges: a person does.",
+    link: { label: "Every scenario, shareable", to: "/workflows#playground" },
+    ledger: "Interrupted writes settle from the ledger, never twice.",
+  },
+  studio: {
+    kicker: "Comforge Studio · developer preview",
+    heading: "An optional window on the same work.",
+    lead: "Approve the exact specification, follow each agent, answer its questions. Local, and never required.",
+    link: { label: "Download and verify", to: "/desktop#download" },
   },
   governance: {
     kicker: "Governance",
     heading: "Rules your agents can't talk their way past.",
-    lead: "Code decides every permission. Instructions guide; they never authorize. Pick an operation to see what stops it and where that holds.",
+    lead: "Code decides every permission. Instructions guide; they never authorize.",
     link: { label: "The security model", to: "/security" },
   },
   policy: {
     heading: "A policy change is reviewed before it is written.",
-    lead: "The published engine judges each edit: stricter, the same, or relaxed. Test-first evidence is an optional policy, on runners that support it.",
+    lead: "The published engine judges each edit: stricter, the same, or relaxed.",
+    caption: "A policy edit, previewed with the engine's verdict before anything is written.",
     link: { label: "Set up a repository", to: "/docs/getting-started/onboarding" },
     tdd: { label: "Test-first, and where it applies", to: "/docs/concepts/test-driven-development" },
   },
@@ -152,25 +168,18 @@ export const CHAPTERS = {
     lead: "Write a boundary once, as data. A missing fact is incomplete (exit 4), never a pass.",
     link: { label: "Enforce your architecture", to: "/docs/guides/enforce-architecture" },
   },
-  delivery: {
-    kicker: "Delivery",
-    heading: "From a specification to a pull request you can trust.",
-    lead: "Each stage leaves evidence bound to one commit. Comforge never merges: a person does.",
-    link: { label: "The workflow, stage by stage", to: "/showcase" },
-  },
   proof: {
     kicker: "Measured",
     heading: "Evidence over promises.",
-    lead: "Continuity should mean less repeated context and rework. One exploratory campaign measured it; another found no saving.",
+    lead: "One exploratory campaign measured less repeated context and rework; another found no saving.",
     link: { label: "Method, data and limits", to: "/benchmarks" },
-    negative: { label: "The end-to-end campaign that found no saving", to: "/docs/benchmarks/e2e-001-diagnosis" },
+    negative: { label: "The campaign that found no saving", to: "/docs/benchmarks/e2e-001-diagnosis" },
   },
   start: {
     kicker: "Get started",
     heading: "Your repository. Your agents. Your rules.",
     lead: "Start read-only: no GitHub credential, no configuration. Add governed changes when you choose an authorization mode.",
-    portable:
-      "Nothing is locked away: decisions are Markdown in your repository; specifications and reviews are GitHub issues and comments.",
+    portable: "Nothing is locked away: decisions are Markdown in your repository; specifications and reviews are GitHub issues and comments.",
     adopt: { label: "Adopt work already under way", to: "/docs/demos/adopt-existing-work" },
   },
 };
@@ -182,6 +191,6 @@ export const DEEPER = [
   { label: "MCP server", to: "/docs/getting-started/quickstart-mcp" },
   { label: "Recipes", to: "/docs/recipes" },
   { label: "Architecture", to: "/architecture" },
-  { label: "Case study", to: "/showcase#case-study" },
+  { label: "Case study", to: "/workflows#case-study" },
   { label: "Known limitations", to: "/docs/troubleshooting/known-limitations" },
 ];

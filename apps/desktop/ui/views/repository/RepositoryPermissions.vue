@@ -8,7 +8,7 @@
  */
 import { computed, onMounted, ref, watch } from "vue";
 import { identity } from "../../agents.ts";
-import AgentAvatar from "../../components/AgentAvatar.vue";
+import AgentAvatar from "../../../../website/app/components/AgentAvatar.vue";
 import AppNotice from "../../components/AppNotice.vue";
 import IconAction from "../../components/IconAction.vue";
 import StateBanner from "../../components/StateBanner.vue";

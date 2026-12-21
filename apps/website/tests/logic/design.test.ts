@@ -267,7 +267,7 @@ describe("icon grammar (#123)", () => {
     expect(
       checkIcons([
         registry,
-        vue('<UIcon name="i-lucide-play" />', "app/components/FlagshipWorkflow.vue"),
+        vue('<UIcon name="i-lucide-play" />', "app/components/WorkflowPlayground.vue"),
       ])[0],
     ).toMatch(/^icon-hidden/);
   });

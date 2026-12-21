@@ -3,20 +3,19 @@ const { repository, released } = useSite();
 const route = useRoute();
 const open = ref(false);
 watch(() => route.path, () => (open.value = false));
-// The header carries the five ways in (#190): what it is, how work flows, the optional desktop
-// application, the docs and the evidence. Everything else is one level down: in the footer, in
+// The header carries the five ways in (#190, #203): what it is, how work flows, the optional
+// Comforge Studio (still at /desktop), the docs and the evidence. Everything else is one level down: in the footer, in
 // the menu on a narrow screen, and linked from the page it belongs to.
 const links = [
   { label: "Overview", to: "/" },
   { label: "Workflows", to: "/workflows" },
-  { label: "Desktop", to: "/desktop" },
+  { label: "Studio", to: "/desktop" },
   { label: "Docs", to: "/docs" },
   { label: "Benchmarks", to: "/benchmarks" },
 ];
 const further = [
   { label: "Integrations", to: "/integrations" },
   { label: "Security", to: "/security" },
-  { label: "Showcase", to: "/showcase" },
   { label: "Compare", to: "/compare" },
   { label: "Architecture", to: "/architecture" },
   { label: "Changelog", to: "/changelog" },

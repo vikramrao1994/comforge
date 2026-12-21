@@ -13,11 +13,10 @@ const { repository, shortCommit, commit, site } = useSite();
         <h2 class="text-sm font-semibold">Product</h2>
         <ul class="mt-3 space-y-2 text-sm text-muted">
           <li><NuxtLink to="/workflows" class="hover:text-highlighted">Workflows</NuxtLink></li>
-          <li><NuxtLink to="/desktop" class="hover:text-highlighted">Desktop preview</NuxtLink></li>
+          <li><NuxtLink to="/desktop" class="hover:text-highlighted">Comforge Studio</NuxtLink></li>
           <li><NuxtLink to="/start" class="hover:text-highlighted">Setup prompt</NuxtLink></li>
           <li><NuxtLink to="/docs/getting-started/quickstart-cli" class="hover:text-highlighted">Quickstart</NuxtLink></li>
           <li><NuxtLink to="/integrations" class="hover:text-highlighted">Integrations</NuxtLink></li>
-          <li><NuxtLink to="/showcase" class="hover:text-highlighted">Showcase</NuxtLink></li>
         </ul>
       </nav>
       <nav aria-label="Project">

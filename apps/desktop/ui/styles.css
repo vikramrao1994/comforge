@@ -419,40 +419,10 @@ label.pref-label { cursor: pointer; }
   .switch[aria-checked="true"] .switch-thumb { background: CanvasText; }
 }
 
-/* ── Agent identity (#201, R8): one original robot silhouette; the accent is the runner's
-   identity, never its status (the badge and the words carry status). Identity tokens, both
-   themes; a runner without its own accent is "custom", none known is "none". ───────────── */
-:root {
-  --agent-claude-code: oklch(58% 0.13 45);
-  --agent-codex: oklch(50% 0.08 255);
-  --agent-opencode: oklch(55% 0.13 300);
-  --agent-custom: oklch(55% 0.08 190);
-  --agent-none: var(--ui-text-muted);
-}
-.dark {
-  --agent-claude-code: oklch(72% 0.12 50);
-  --agent-codex: oklch(72% 0.08 250);
-  --agent-opencode: oklch(72% 0.12 300);
-  --agent-custom: oklch(72% 0.08 190);
-}
-.agent-avatar { position: relative; display: inline-flex; flex: none; line-height: 0; --agent-accent: var(--agent-none); }
-.agent-avatar[data-variant="claude-code"] { --agent-accent: var(--agent-claude-code); }
-.agent-avatar[data-variant="codex"] { --agent-accent: var(--agent-codex); }
-.agent-avatar[data-variant="opencode"] { --agent-accent: var(--agent-opencode); }
-.agent-avatar[data-variant="custom"] { --agent-accent: var(--agent-custom); }
-.agent-avatar svg { overflow: visible; }
-.agent-avatar .head { fill: color-mix(in oklab, var(--agent-accent) 16%, var(--desk-sheet)); stroke: var(--agent-accent); stroke-width: 1.5; }
-.agent-avatar .ear, .agent-avatar .antenna-tip { fill: var(--agent-accent); }
-.agent-avatar .antenna, .agent-avatar .mouth { stroke: var(--agent-accent); stroke-width: 1.5; stroke-linecap: round; }
-.agent-avatar .visor { fill: color-mix(in oklab, var(--agent-accent) 55%, var(--ui-text-highlighted)); }
-.agent-avatar .eye { fill: var(--desk-sheet); opacity: 0.55; transition: opacity var(--motion-base) var(--motion-ease-standard), fill var(--motion-base) var(--motion-ease-standard); }
-/* Lit only for an observed activity (running, verifying); one transition when it changes. */
-.agent-avatar[data-active] .eye { fill: var(--site-signal); opacity: 1; }
-.agent-badge { position: absolute; right: -2px; bottom: -2px; width: 35%; height: 35%; min-width: 7px; min-height: 7px; border-radius: 999px; border: 2px solid var(--desk-sheet); background: var(--ui-border-accented); }
-.agent-badge[data-tone="ok"] { background: var(--ui-success); }
-.agent-badge[data-tone="info"] { background: var(--ui-info); }
-.agent-badge[data-tone="warn"] { background: var(--ui-warning); }
-.agent-badge[data-tone="error"] { background: var(--ui-error); }
+/* Agent identity (#201, R8): the face, its identity tokens and its expressions are the website's
+   (main.css, AgentAvatar.vue, utils/agentIdentity.ts; one source since #203); the window gives it
+   its sheet and keeps the layout around it here. */
+:root { --agent-sheet: var(--desk-sheet); }
 .agent-identity { display: inline-flex; align-items: center; gap: var(--desk-space-2); min-width: 0; }
 .agent-words { display: grid; min-width: 0; line-height: 1.25; }
 .agent-name { font-weight: 600; color: var(--ui-text-highlighted); font-size: var(--desk-text-meta); overflow-wrap: anywhere; }
@@ -460,7 +430,6 @@ label.pref-label { cursor: pointer; }
 .agent-state { font-size: var(--desk-text-label); color: var(--ui-text-toned); }
 .agent-identity[data-size="44"] .agent-name, .agent-identity[data-size="64"] .agent-name { font-size: var(--desk-text-body); }
 .agent-identity[data-size="44"] .agent-state, .agent-identity[data-size="64"] .agent-state { font-size: var(--desk-text-meta); }
-@media (forced-colors: active) { .agent-badge { border-color: Canvas; background: CanvasText; } }
 .exec-attempts { list-style: none; padding-left: 0; }
 .exec-attempts > li + li { margin-top: var(--desk-space-2); }
 .exec-attempt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--desk-space-2); align-items: start; }
@@ -512,10 +481,3 @@ label.pref-label { cursor: pointer; }
 .exec-summary { margin: var(--desk-space-1) 0 0; }
 .job-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--desk-space-2) var(--desk-space-4); margin-top: var(--desk-space-2); }
 
-/* Agent expressions (#201, R15), from the recorded state only: attentive (approval, a question),
-   alarmed (a stop), working (lit eyes). One transition when the state changes; never a loop. */
-.agent-avatar .eye, .agent-avatar .mouth { transform-box: fill-box; transform-origin: center; transition: transform var(--motion-base) var(--motion-ease-standard), opacity var(--motion-base) var(--motion-ease-standard), fill var(--motion-base) var(--motion-ease-standard); }
-.agent-avatar[data-expression="attentive"] .eye { transform: translateY(-1px) scale(1.15); opacity: 1; }
-.agent-avatar[data-expression="attentive"] .mouth { transform: scaleX(0.5); }
-.agent-avatar[data-expression="alarmed"] .eye { transform: scaleY(0.45); opacity: 1; }
-.agent-avatar[data-expression="alarmed"] .mouth { transform: translateY(1px) scaleX(0.75); }

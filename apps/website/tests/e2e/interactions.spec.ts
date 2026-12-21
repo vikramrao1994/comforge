@@ -77,7 +77,7 @@ test("the homepage's actions lead to the setup prompt and the recorded session",
   );
   await page.getByRole("link", { name: "Watch it work" }).click();
   await expect(
-    page.getByRole("heading", { name: "Don't take our word for it. Watch the work." }),
+    page.getByRole("heading", { name: "The work itself, not a promise." }),
   ).toBeInViewport();
 });
 
@@ -114,7 +114,9 @@ test("benchmark explorer switches metric and view, with a table alternative", as
 });
 
 test("policy explorer shows the decision the published core returned", async ({ page }) => {
-  await page.goto("/showcase");
+  await page.goto("/workflows#policy");
+  await page.waitForLoadState("networkidle");
+  await page.locator("#policy > summary").click();
   const explorer = page.getByTestId("policy-explorer");
   await explorer.getByText("Merge the pull request").click();
   await expect(explorer.getByTestId("policy-decision")).toHaveText("deny");
@@ -124,7 +126,9 @@ test("policy explorer shows the decision the published core returned", async ({ 
 });
 
 test("artifact lifecycle verifies the fixture and detects tampering", async ({ page }) => {
-  await page.goto("/showcase");
+  await page.goto("/workflows");
+  await page.waitForLoadState("networkidle");
+  await page.locator("#artifacts > summary").click();
   const a = page.getByTestId("artifact-lifecycle");
   await a.getByTestId("artifact-verify").click();
   await expect(

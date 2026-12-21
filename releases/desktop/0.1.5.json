@@ -1,0 +1,155 @@
+{
+  "schema": "comforge-desktop-release/v1",
+  "version": "0.1.5",
+  "tag": "desktop/v0.1.5",
+  "commit": "7ce1a56d9449ddb16cf87ef6d58b42022ae2f754",
+  "channel": "preview",
+  "published": "2026-12-20T19:47:27+01:00",
+  "summary": "Comforge Dispatcher Desktop is now Comforge Studio; checking for updates no longer closes the application, reads no longer wait behind repository checks, and a job is shown as its execution with its agents, in a workspace of Overview, Workflows, Executions, Repositories and Settings.",
+  "changes": [
+    "Renamed Comforge Studio (formerly Comforge Dispatcher Desktop), with the same identity: preferences, stored secrets, update key and feed carry over; an update in place keeps the application's location. Rehearsed from 0.1.3 and 0.1.4.",
+    "Fixed: “Check for updates” in the window ended the application (0.1.3 and 0.1.4); rehearsed with packaged builds from 0.1.4 to this version. On 0.1.3 or 0.1.4, update with the automatic check, from a terminal or by hand.",
+    "Faster: reads that change nothing run in a second engine process, so the queue no longer waits behind a repository check; everything that changes something still runs in one engine, in order.",
+    "A job is shown as its execution near the top of its page, its attempts read exactly as the dispatcher records them; agents have faces and recorded states, never availability.",
+    "Workflows: the lifecycle as a lane of stages with who decides each, the repository's configured facts and the jobs and agents at each stage.",
+    "Settings in four tabs of compact rows with aligned switches; Repositories as compact rows with one next step; a quieter top bar; a crash record of allowlisted facts only.",
+    "Short, interruptible motion for stage, tab, dialog and attempt changes and agent expressions tied to recorded states; nothing loops, and reduced motion makes it instant."
+  ],
+  "platforms": [
+    {
+      "target": "aarch64-apple-darwin",
+      "os": "macOS (Apple silicon)",
+      "support": "supported",
+      "signing": "adhoc",
+      "label": "supported; ad-hoc signed, not notarized (macOS asks before it opens it)"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "os": "Linux (x86-64)",
+      "support": "preview",
+      "signing": "unsigned",
+      "label": "preview; no code signature (verify the checksum)"
+    }
+  ],
+  "candidates": [
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.5",
+      "commit": "7ce1a56d9449ddb16cf87ef6d58b42022ae2f754",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.27.0",
+          "@comforge/dispatch": "0.7.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "92bb9f00a6848ff34b23ae8b0a0b3a745fb67199cac00db2ad47e69a7023f082"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.5-aarch64-apple-darwin-adhoc-preview.dmg",
+          "sha256": "0b7ae4412bf8ea23b2378104d7f2eef750bfb7d02671ddee126483a7cf0a1787",
+          "bytes": 31099646
+        }
+      ],
+      "update": {
+        "name": "comforge-dispatcher-0.1.5-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "sha256": "2d3f28c923578087b6f7a1fd549bbe948306a790817fb5367392143596b6387f",
+        "bytes": 31883981,
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bkxEbjdPcVdXTnB1ekZRczUvRnVPMTZUcW04dHgxRzhKbHNLWjQycVZPemFtS2RqZkhmdmZPTGpjYmxwYllGVDBUTWtMNXAxMVp4c2VCeGllR3lFWndZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Nzk2OTUzCWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuNQozbForTlZtRU1ZRWJEdWFiNFUxdDk2UVlySUY4U2ZvWC9pTDQxNGc4b0JmdC9ucXRCN3ViNVZRcmliZHlhS3ZHZWk1ZEhVYWpkTDVqMkhWYU51dmlCdz09Cg=="
+      }
+    },
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.5",
+      "commit": "7ce1a56d9449ddb16cf87ef6d58b42022ae2f754",
+      "target": "x86_64-unknown-linux-gnu",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.27.0",
+          "@comforge/dispatch": "0.7.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "029d92d93114d77d07c4fc8b0681a33d1ec51a00625a48ca0d1a8d438c342d45"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.5-x86_64-unknown-linux-gnu-preview.deb",
+          "sha256": "4080679e5289d6cf3ee6d15c9f02151aa3176fc8da58504f315aba16fad84b43",
+          "bytes": 43903456
+        },
+        {
+          "name": "comforge-dispatcher-0.1.5-x86_64-unknown-linux-gnu-preview.AppImage",
+          "sha256": "a5d86ae65efc3002ca964da70fe5425f4e922651e4e31dbf1de0b1fc68a4fc30",
+          "bytes": 123967992
+        }
+      ]
+    }
+  ],
+  "installChecks": [
+    {
+      "schema": "comforge-desktop-install-check/v1",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "image": {
+        "name": "comforge-dispatcher-0.1.5-aarch64-apple-darwin-adhoc-preview.dmg",
+        "sha256": "0b7ae4412bf8ea23b2378104d7f2eef750bfb7d02671ddee126483a7cf0a1787",
+        "bytes": 31099646
+      },
+      "application": {
+        "identifier": "dev.comforge.dispatcher",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 1512,
+        "infoPlistBound": true,
+        "hardenedRuntime": true
+      },
+      "runtime": {
+        "identifier": "comforge-runtime-555549444c4c440755553144a14e3ddc7a476075",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 0,
+        "infoPlistBound": false,
+        "hardenedRuntime": true
+      },
+      "selfCheck": {
+        "desktop": "0.1.5",
+        "signing": "adhoc",
+        "verification": "verified",
+        "ok": true
+      },
+      "updateArchive": {
+        "name": "comforge-dispatcher-0.1.5-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "application": {
+          "identifier": "dev.comforge.dispatcher",
+          "kind": "adhoc",
+          "team": null,
+          "sealedFiles": 1512,
+          "infoPlistBound": true,
+          "hardenedRuntime": true
+        }
+      }
+    }
+  ],
+  "feed": {
+    "version": "0.1.5",
+    "notes": "Comforge Dispatcher Desktop is now Comforge Studio; checking for updates no longer closes the application, reads no longer wait behind repository checks, and a job is shown as its execution with its agents, in a workspace of Overview, Workflows, Executions, Repositories and Settings.\n- Renamed Comforge Studio (formerly Comforge Dispatcher Desktop), with the same identity: preferences, stored secrets, update key and feed carry over; an update in place keeps the application's location. Rehearsed from 0.1.3 and 0.1.4.\n- Fixed: “Check for updates” in the window ended the application (0.1.3 and 0.1.4); rehearsed with packaged builds from 0.1.4 to this version. On 0.1.3 or 0.1.4, update with the automatic check, from a terminal or by hand.\n- Faster: reads that change nothing run in a second engine process, so the queue no longer waits behind a repository check; everything that changes something still runs in one engine, in order.\n- A job is shown as its execution near the top of its page, its attempts read exactly as the dispatcher records them; agents have faces and recorded states, never availability.\n- Workflows: the lifecycle as a lane of stages with who decides each, the repository's configured facts and the jobs and agents at each stage.\n- Settings in four tabs of compact rows with aligned switches; Repositories as compact rows with one next step; a quieter top bar; a crash record of allowlisted facts only.\n- Short, interruptible motion for stage, tab, dialog and attempt changes and agent expressions tied to recorded states; nothing loops, and reduced motion makes it instant.",
+    "pub_date": "2026-12-20T19:47:27+01:00",
+    "platforms": {
+      "darwin-aarch64": {
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bkxEbjdPcVdXTnB1ekZRczUvRnVPMTZUcW04dHgxRzhKbHNLWjQycVZPemFtS2RqZkhmdmZPTGpjYmxwYllGVDBUTWtMNXAxMVp4c2VCeGllR3lFWndZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Nzk2OTUzCWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuNQozbForTlZtRU1ZRWJEdWFiNFUxdDk2UVlySUY4U2ZvWC9pTDQxNGc4b0JmdC9ucXRCN3ViNVZRcmliZHlhS3ZHZWk1ZEhVYWpkTDVqMkhWYU51dmlCdz09Cg==",
+        "url": "https://github.com/vikramrao1994/comforge/releases/download/desktop/v0.1.5/comforge-dispatcher-0.1.5-aarch64-apple-darwin-adhoc-preview.app.tar.gz"
+      }
+    }
+  }
+}

@@ -52,8 +52,10 @@ import {
   THEMES,
 } from "../lib/diagrams";
 import { markdownProblems, parseMarkdown, walk as walkTree } from "../lib/markdown";
+import { buildMedia } from "../lib/media";
 import { buildProofs, type Ref } from "../lib/proofs";
 import { docRoute, type LinkContext, resolveDocLink, siteAnchor } from "../lib/routes";
+import { buildScenarios, ScenarioProblem } from "../lib/scenarios";
 import { buildSession, SessionProblem } from "../lib/session";
 import { siteUrl } from "../lib/site";
 import {
@@ -769,12 +771,12 @@ export const STATIC_PAGES = [
   {
     route: "/",
     title: "Comforge",
-    text: "Your agents write code. Comforge makes the work hold together. An open-source engineering harness for the coding agents you already use: a recorded session, repository knowledge, architecture and security rules enforced by code, governed pull requests for the exact commit that passed, measured benchmark evidence and a setup prompt.",
+    text: "Your agents write code. Comforge makes the work hold together. An open-source engineering harness for the coding agents you already use: a recorded Comforge Studio tour and terminal session, agents sharing one repository's decisions, policies, specifications, files and evidence, a workflow playground of recorded runs, architecture and security rules enforced by code, measured benchmark evidence and a setup prompt.",
   },
   {
     route: "/workflows",
     title: "Workflows",
-    text: "One piece of work from a published specification to a merged pull request: the exact digest an owner authorizes, the dispatcher that finds and routes it, the signed-in agent in a governed checkout, questions, blocked jobs and retries, verification of the exact commit, evidence, a draft pull request, and what stays a person's decision.",
+    text: "Workflow playground and one piece of work from a published specification to a merged pull request: recorded scenarios (feature delivery, policy violation, interrupted delivery, failing CI follow-up, parallel work, agent handoff) with shareable links, the exact digest an owner authorizes, the dispatcher that finds and routes it, the signed-in agent in a governed checkout, questions, blocked jobs and retries, verification of the exact commit, a draft pull request, what stays a person's decision, the security explorer, the artifact lifecycle and a case study.",
   },
   {
     route: "/desktop",
@@ -795,11 +797,6 @@ export const STATIC_PAGES = [
     route: "/security",
     title: "Security",
     text: "Security boundaries, deterministic authorization, hooks versus advisory instructions, test-first (TDD) evidence, and the policy explorer.",
-  },
-  {
-    route: "/showcase",
-    title: "Showcase",
-    text: "Deterministic simulations of the agent workflow, the security policy and the artifact lifecycle.",
   },
   {
     route: "/architecture",
@@ -1080,6 +1077,14 @@ export function generate(): {
     if (!(e instanceof ConnectedProblem)) throw e;
     problems.push(`homepage connected agents: ${e.message}`);
   }
+  // The workflow playground's scenarios (lib/scenarios.ts): each recorded step resolved from its
+  // demo transcript, which must still say what the page shows.
+  try {
+    files.set("data/scenarios.json", `${JSON.stringify(buildScenarios(read), null, 2)}\n`);
+  } catch (e) {
+    if (!(e instanceof ScenarioProblem)) throw e;
+    problems.push(`workflow playground: ${e.message}`);
+  }
   // The desktop application: release records and captures, checked against each other and against
   // the committed image files; and the update feed installed applications ask.
   const desktopDir = path.join(REPO, "releases", "desktop");
@@ -1102,6 +1107,40 @@ export function generate(): {
   problems.push(...desktop.problems.map((p) => `desktop: ${p}`));
   if (desktop.data) files.set("data/desktop.json", `${JSON.stringify(desktop.data, null, 2)}\n`);
   files.set("public/desktop/updates/preview.json", `${JSON.stringify(desktop.feed, null, 2)}\n`);
+  // The videos (lib/media.ts): each bound to a committed release record, every file checked
+  // against the manifest the capture script wrote. No manifest yet: no video on any page.
+  const mediaManifest = path.join(SITE, "data", "media.json");
+  if (existsSync(mediaManifest)) {
+    const media = buildMedia({
+      manifest: readFileSync(mediaManifest, "utf8"),
+      releases: (existsSync(desktopDir) ? readdirSync(desktopDir) : [])
+        .filter((f) => f.endsWith(".json"))
+        .map(
+          (f) =>
+            JSON.parse(readFileSync(path.join(desktopDir, f), "utf8")) as {
+              version: string;
+              tag: string;
+              commit: string;
+            },
+        ),
+      file: (relative) => {
+        const file = path.join(SITE, "public", relative);
+        if (!existsSync(file)) return null;
+        const bytes = readFileSync(file);
+        return {
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+          bytes: bytes.byteLength,
+          ...(relative.endsWith(".vtt") ? { text: bytes.toString("utf8") } : {}),
+        };
+      },
+    });
+    problems.push(...media.problems);
+    if (media.data) files.set("data/media.json", `${JSON.stringify(media.data, null, 2)}\n`);
+  } else
+    files.set(
+      "data/media.json",
+      `${JSON.stringify({ schema: "comforge-media/v1", media: [] }, null, 2)}\n`,
+    );
   files.set("data/claims.json", `${JSON.stringify(claims, null, 2)}\n`);
   if (compare.success) {
     // Comforge's own rows cite this repository: pin them to the commit the site is built from.

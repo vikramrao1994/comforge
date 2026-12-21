@@ -16,7 +16,7 @@
  *   a line marked `motion-exception:`;
  * - icon-owner: a capability's glyph (`CAPABILITY_ICONS` in app/utils/capabilities.ts) is named
  *   only there, so one glyph keeps one meaning; another use needs `icon-role: <reason>` on its line;
- * - icon-hidden: on the homepage composition (index.vue, MechanismFlow, FlagshipWorkflow, OperationGate, DeliveryTrail) every
+ * - icon-hidden: on the homepage composition (index.vue, MechanismFlow, WorkflowPlayground, OperationGate, DeliveryTrail) every
  *   UIcon is decorative and aria-hidden: a link or heading carries the name;
  * - ambient-scene: the homepage's one ambient scene stays narrow. Only its owner
  *   (AmbientField.vue) uses `--motion-ambient` or declares `ambient-` keyframes, and only the
@@ -188,10 +188,10 @@ export function checkDesign(
 /** The files that draw the visual grammar's live paths and bindings (website-frontend.md#visual-grammar). */
 export const SIGNAL_OWNERS = [
   "app/assets/css/main.css",
-  "app/components/Constellation.vue",
   "app/components/ClientPaths.vue",
   "app/components/AgentRelay.vue",
   "app/components/AgentSetup.vue",
+  "app/components/WorkflowPlayground.vue",
 ];
 /** The signal accent keeps one meaning: a live path or a binding, always with a non-colour cue. */
 export function checkSignal(
@@ -219,7 +219,7 @@ export const ICON_REGISTRY = "app/utils/capabilities.ts";
 const ICON_HIDDEN_FILES = [
   "app/pages/index.vue",
   "app/components/MechanismFlow.vue",
-  "app/components/FlagshipWorkflow.vue",
+  "app/components/WorkflowPlayground.vue",
   "app/components/OperationGate.vue",
   "app/components/DeliveryTrail.vue",
 ];

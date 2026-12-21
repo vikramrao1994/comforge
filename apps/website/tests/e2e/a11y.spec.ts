@@ -14,7 +14,6 @@ const ROUTES = [
   "/integrations",
   "/benchmarks",
   "/security",
-  "/showcase",
   "/workflows",
   "/desktop",
   "/architecture",

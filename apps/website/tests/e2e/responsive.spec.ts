@@ -20,7 +20,6 @@ test("no page scrolls horizontally", async ({ page }) => {
     "/docs/api/cli",
     "/benchmarks",
     "/compare",
-    "/showcase",
     "/security",
     "/workflows",
     "/desktop",
