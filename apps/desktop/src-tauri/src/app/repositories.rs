@@ -78,7 +78,6 @@ impl App {
             "policyRead",
             "artifactsList",
             "artifactsListPull",
-            "artifactsGet",
             "reviewList",
         ];
         if !READS.contains(&method) || !params.is_object() {
@@ -90,27 +89,33 @@ impl App {
         Ok(self.client(method).call(method, params, NETWORK_TIMEOUT)?.result)
     }
 
-    /// Issue #208: saves one artifact where the person chooses, after the native save dialog.
-    /// The bytes are the published `artifacts get` (verified against the trusted manifest by the
-    /// engine), checked again here against the digest the engine computed, and written only to
-    /// the file the person picked (0600). Nothing else is written; a cancelled dialog writes
-    /// nothing and fetches nothing.
-    pub fn artifact_save(&self, handle: &str, target: &str, number: u64, id: &str, filename: &str) -> Result<Value> {
+    /// Issue #208: fetches one artifact into the application's private directory, verified by the
+    /// engine and again here, and answers with a token for it. `request` names this transfer, so
+    /// the window can cancel exactly it. Nothing is written in the checkout or on GitHub.
+    pub fn artifact_fetch(&self, handle: &str, target: &str, number: u64, id: &str, request: &str) -> Result<Value> {
         if !matches!(target, "issue" | "pull") || number == 0 {
             return Err(AppError::new("params-invalid", "an artifact is on an issue or a pull request"));
         }
-        let id_ok = id.len() == 28 && id.starts_with("art_") && id[4..].bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
-        if !id_ok {
+        let hex = |s: &str| s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+        if !(id.len() == 28 && id.starts_with("art_") && hex(&id[4..])) {
             return Err(AppError::new("params-invalid", "not an artifact id"));
         }
+        if request.is_empty() || request.len() > 64 || !request.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+            return Err(AppError::new("params-invalid", "not a transfer request"));
+        }
         let checkout = self.workspace.resolve(handle)?;
+        self.ready()?;
+        let params = json!({ "checkout": checkout.to_string_lossy(), "target": target, "number": number, "id": id });
+        self.files.fetch(&self.info.launcher, request, params)
+    }
+
+    /// Saves a fetched file where the person chooses, after the native save dialog.
+    pub fn artifact_save(&self, token: &str, filename: &str) -> Result<Value> {
+        self.files.check(token)?;
         let Some(file) = self.prompts.save_file(&suggested_name(filename)) else {
             return Err(AppError::new("cancelled", "nothing was saved"));
         };
-        self.ready()?;
-        let params = json!({ "checkout": checkout.to_string_lossy(), "target": target, "number": number, "id": id });
-        let answer = self.client("artifactsGet").call("artifactsGet", params, NETWORK_TIMEOUT)?.result;
-        write_artifact(&file, &answer)
+        self.files.save(token, &file)
     }
 
     fn plan_methods(kind: &str) -> Result<(&'static str, &'static str)> {
@@ -416,62 +421,4 @@ pub fn suggested_name(filename: &str) -> String {
     } else {
         clean
     }
-}
-
-/// Writes the engine's answer for one artifact to the chosen file, after checking that the
-/// decoded bytes are the size and SHA-256 the engine reported. Never writes a partial answer.
-pub fn write_artifact(file: &Path, answer: &Value) -> Result<Value> {
-    let invalid = || AppError::new("artifact-unreadable", "the engine's answer did not carry the file");
-    let b64 = answer["base64"].as_str().ok_or_else(invalid)?;
-    let bytes = decode_base64(b64).ok_or_else(invalid)?;
-    let size = answer["size"].as_u64().ok_or_else(invalid)?;
-    let digest = answer["sha256"].as_str().ok_or_else(invalid)?;
-    if bytes.len() as u64 != size || crate::engine::sha256_hex(&bytes) != digest {
-        return Err(AppError::new("artifact-integrity", "the bytes are not the ones the engine verified; nothing was saved"));
-    }
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    let mut out = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(file)
-        .map_err(|e| crate::error::io("the file could not be written", e))?;
-    out.write_all(&bytes).map_err(|e| crate::error::io("the file could not be written", e))?;
-    Ok(json!({ "saved": true, "bytes": bytes.len(), "sha256": digest }))
-}
-
-/// Standard base64 (with padding), as the engine writes it; None on anything else.
-pub fn decode_base64(text: &str) -> Option<Vec<u8>> {
-    let value = |c: u8| -> Option<u32> {
-        match c {
-            b'A'..=b'Z' => Some(u32::from(c - b'A')),
-            b'a'..=b'z' => Some(u32::from(c - b'a') + 26),
-            b'0'..=b'9' => Some(u32::from(c - b'0') + 52),
-            b'+' => Some(62),
-            b'/' => Some(63),
-            _ => None,
-        }
-    };
-    let bytes = text.as_bytes();
-    if !bytes.len().is_multiple_of(4) {
-        return None;
-    }
-    let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
-    for (i, chunk) in bytes.chunks(4).enumerate() {
-        let last = i == bytes.len() / 4 - 1;
-        let pad = chunk.iter().rev().take_while(|&&c| c == b'=').count();
-        if pad > 2 || (pad > 0 && !last) {
-            return None;
-        }
-        let mut n = 0u32;
-        for &c in &chunk[..4 - pad] {
-            n = (n << 6) | value(c)?;
-        }
-        n <<= 6 * pad as u32;
-        let three = [(n >> 16) as u8, (n >> 8) as u8, n as u8];
-        out.extend_from_slice(&three[..3 - pad]);
-    }
-    Some(out)
 }

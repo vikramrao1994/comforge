@@ -108,6 +108,7 @@ fn rig() -> Rig {
         sign_in: Default::default(),
         updates: crate::update::Updates::unavailable(env!("CARGO_PKG_VERSION"), "a test build does not update"),
         credentials: Default::default(),
+        files: crate::artifactfiles::ArtifactFiles::new(&root),
         last_crash: None,
     };
     std::fs::create_dir_all(root.join("app")).unwrap();
@@ -1290,57 +1291,27 @@ fn a_read_lane_request_starts_its_own_engine_and_leaves_the_authority_lane_alone
 }
 
 #[test]
-fn an_artifact_is_saved_only_where_the_person_chose_and_only_if_its_bytes_check_out() {
-    use super::repositories::{decode_base64, suggested_name, write_artifact};
-    assert_eq!(decode_base64("aGVsbG8=").unwrap(), b"hello");
-    assert_eq!(decode_base64("aGk=").unwrap(), b"hi");
-    assert_eq!(decode_base64("").unwrap(), b"");
-    for bad in ["aGVsbG8", "aGV=bG8=", "a===", "aGVs*G8="] {
-        assert!(decode_base64(bad).is_none(), "{bad}");
+fn an_artifact_fetch_names_a_known_repository_a_real_id_and_nothing_else() {
+    let r = rig();
+    let id = "art_0123456789abcdef01234567";
+    for (target, number, id, request) in [
+        ("commit", 7, id, "r1"),
+        ("issue", 0, id, "r1"),
+        ("issue", 7, "../art", "r1"),
+        ("issue", 7, "art_0123456789ABCDEF01234567", "r1"),
+        ("issue", 7, id, ""),
+        ("issue", 7, id, "a/b"),
+    ] {
+        assert_eq!(r.app.artifact_fetch("h", target, number, id, request).unwrap_err().code, "params-invalid", "{target} {number} {id}");
     }
+    assert_eq!(r.app.artifact_fetch("not-a-handle", "issue", 7, id, "r1").unwrap_err().code, "repository-unknown");
+    // A save needs a file fetched in this session: no dialog opens for anything else.
+    *r.script.file.lock().unwrap() = Some(r.root.join("never.bin"));
+    assert_eq!(r.app.artifact_save("not-a-token", "a.png").unwrap_err().code, "artifact-released");
+    assert!(!r.root.join("never.bin").exists());
+    use super::repositories::suggested_name;
     assert_eq!(suggested_name("../../etc/passwd"), "passwd");
     assert_eq!(suggested_name(".hidden"), "hidden");
     assert_eq!(suggested_name("a\u{0}b\nc.png"), "abc.png");
     assert_eq!(suggested_name("/"), "artifact");
-    let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("out.bin");
-    let digest = crate::engine::sha256_hex(b"hello");
-    let ok = write_artifact(&file, &json!({ "base64": "aGVsbG8=", "size": 5, "sha256": digest })).unwrap();
-    assert_eq!(ok["bytes"], 5);
-    assert_eq!(std::fs::read(&file).unwrap(), b"hello");
-    assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
-    // A digest or size the bytes do not match writes nothing.
-    let other = dir.path().join("other.bin");
-    let wrong = write_artifact(&other, &json!({ "base64": "aGVsbG8=", "size": 5, "sha256": "0".repeat(64) })).unwrap_err();
-    assert_eq!(wrong.code, "artifact-integrity");
-    assert_eq!(
-        write_artifact(&other, &json!({ "base64": "aGVsbG8=", "size": 6, "sha256": digest })).unwrap_err().code,
-        "artifact-integrity"
-    );
-    assert_eq!(write_artifact(&other, &json!({ "size": 5 })).unwrap_err().code, "artifact-unreadable");
-    assert!(!other.exists());
-}
-
-#[test]
-fn an_artifact_save_with_a_bad_target_or_id_is_refused_before_any_dialog() {
-    let r = rig();
-    *r.script.file.lock().unwrap() = Some(r.root.join("never.bin"));
-    for (target, number, id) in [
-        ("commit", 7, "art_0123456789abcdef01234567"),
-        ("issue", 0, "art_0123456789abcdef01234567"),
-        ("issue", 7, "../art"),
-        ("issue", 7, "art_0123456789ABCDEF01234567"),
-    ] {
-        assert_eq!(
-            r.app.artifact_save("handle", target, number, id, "a.png").unwrap_err().code,
-            "params-invalid",
-            "{target} {number} {id}"
-        );
-    }
-    // A handle the person never picked is refused before the dialog too.
-    assert_eq!(
-        r.app.artifact_save("not-a-handle", "issue", 7, "art_0123456789abcdef01234567", "a.png").unwrap_err().code,
-        "repository-unknown"
-    );
-    assert!(!r.root.join("never.bin").exists());
 }

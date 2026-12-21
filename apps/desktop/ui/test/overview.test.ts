@@ -54,6 +54,26 @@ describe("repository cards", () => {
   });
 });
 
+describe("what a repository is about now", () => {
+  const at = (n: number) => `2026-12-18T10:0${n}:00.000Z`;
+  const jobs = [
+    job({ jobId: id(1), repository: "example/widgets", state: "running", agent: "codex", authorized: true, reason: null, updatedAt: at(1) }),
+    job({ jobId: id(2), repository: "example/widgets", state: "verifying", agent: "codex", authorized: true, reason: null, updatedAt: at(3) }),
+    job({ jobId: id(3), repository: "example/widgets", state: "awaiting_authorization", updatedAt: at(4) }),
+    job({ jobId: id(4), repository: "example/docs", state: "blocked", reason: "preflight-failed", updatedAt: at(4) }),
+    job({ jobId: id(5), repository: "example/docs", state: "awaiting_authorization", updatedAt: at(1) }),
+  ];
+  test("the newest running job, else the most urgent one that needs the person, else nothing", () => {
+    const [widgets, docs] = repositoryCards(jobs, config as never, { stale: false });
+    expect([widgets?.current?.job.jobId, widgets?.current?.kind]).toEqual([id(2), "working"]);
+    expect([docs?.current?.job.jobId, docs?.current?.kind]).toEqual([id(5), "needs-you"]);
+    expect(repositoryCards([], config as never, { stale: false })[0]?.current).toBeNull();
+  });
+  test("an out-of-date read names no running job as current", () => {
+    expect(repositoryCards(jobs, config as never, { stale: true })[0]?.current?.kind).toBe("needs-you");
+  });
+});
+
 describe("needs you, by kind", () => {
   test("groups in urgency order, each with its total and its first rows", () => {
     const jobs = [

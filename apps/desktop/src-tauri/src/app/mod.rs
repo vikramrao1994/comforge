@@ -129,6 +129,8 @@ pub struct App {
     /// A GitHub sign-in started from the window, while it runs and once it ended.
     pub sign_in: Mutex<Option<SignIn>>,
     pub updates: Updates,
+    /// Fetched artifacts (issue #208): private files, bounded, removed when released or at the end.
+    pub files: crate::artifactfiles::ArtifactFiles,
     /// Held while credentials are written: imports, entries and removals never interleave.
     pub credentials: Mutex<()>,
     /// The sanitized record the last run left when it stopped on a panic (crashlog.rs), if any.
@@ -188,6 +190,7 @@ impl App {
     pub fn engines_shutdown(&self) {
         self.engine.shutdown();
         self.reads.shutdown();
+        self.files.clear();
     }
 
     fn ready(&self) -> Result<()> {

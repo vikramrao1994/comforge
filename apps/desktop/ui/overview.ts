@@ -6,7 +6,7 @@
  * phase (presentation.ts `phaseOf`: the inbox first); a count opens Executions filtered by that repository and
  * phase. "Needs you" is grouped by kind, most urgent first, a few rows each.
  */
-import { type InboxCategory, type InboxItem, type Phase, phaseOf } from "./presentation.ts";
+import { type InboxCategory, type InboxItem, inbox, type Phase, phaseOf } from "./presentation.ts";
 import type { JobSummary } from "./types.ts";
 
 export const PHASES: Phase[] = ["needs-you", "active", "waiting", "stopped", "done", "unknown"];
@@ -29,6 +29,8 @@ export interface RepositoryCard {
   /** Runners recorded on running jobs now; empty when the last read is out of date. */
   working: string[];
   counts: Record<Phase, number>;
+  /** The job to look at first: what runs now, else what needs the person; null when neither. */
+  current: { job: JobSummary; kind: "working" | "needs-you" } | null;
   stale: boolean;
 }
 
@@ -52,6 +54,7 @@ export function repositoryCards(
     configuredAgent: r.agent ?? fallback,
     working: [],
     counts: Object.fromEntries(PHASES.map((p) => [p, 0])) as Record<Phase, number>,
+    current: null,
     stale: read.stale,
   }));
   for (const j of jobs) {
@@ -64,6 +67,7 @@ export function repositoryCards(
         configuredAgent: null,
         working: [],
         counts: Object.fromEntries(PHASES.map((p) => [p, 0])) as Record<Phase, number>,
+        current: null,
         stale: read.stale,
       };
       cards.push(card);
@@ -71,6 +75,26 @@ export function repositoryCards(
     card.counts[phaseOf(j, jobs)] += 1;
     if (!read.stale && RUNNING.has(j.state) && j.agent && !card.working.includes(j.agent))
       card.working.push(j.agent);
+  }
+  // The newest running job (never from an out-of-date read), else the inbox's most urgent one.
+  const urgent = inbox(jobs);
+  for (const card of cards) {
+    const running = read.stale
+      ? undefined
+      : jobs
+          .filter(
+            (j) =>
+              j.repository === card.repository &&
+              RUNNING.has(j.state) &&
+              phaseOf(j, jobs) === "active",
+          )
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+    const next = urgent.find((i) => i.job.repository === card.repository)?.job;
+    card.current = running
+      ? { job: running, kind: "working" }
+      : next
+        ? { job: next, kind: "needs-you" }
+        : null;
   }
   return cards;
 }

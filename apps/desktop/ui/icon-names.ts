@@ -66,6 +66,7 @@ export const ICONS = [
   "message-circle-question",
   "message-square-text",
   "minus",
+  "panel-left",
   "paperclip",
   "pause",
   "play",
@@ -95,4 +96,6 @@ export const ICONS = [
   "workflow",
   "wrench",
   "x",
+  "zoom-in",
+  "zoom-out",
 ] as const;

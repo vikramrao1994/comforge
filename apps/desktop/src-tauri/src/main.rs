@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod artifactfiles;
 mod configfile;
 mod crashlog;
 mod engine;
@@ -486,8 +487,25 @@ fn repository_read(app: Shared, handle: String, method: String, params: Value) -
     app.repository_read(&handle, &method, params)
 }
 #[tauri::command(async)]
-fn artifact_save(app: Shared, handle: String, target: String, number: u64, id: String, filename: String) -> Result<Value> {
-    app.artifact_save(&handle, &target, number, &id, &filename)
+fn artifact_fetch(app: Shared, handle: String, target: String, number: u64, id: String, request: String) -> Result<Value> {
+    app.artifact_fetch(&handle, &target, number, &id, &request)
+}
+/// One bounded part of a fetched file, as raw bytes: no base64 and no JSON around them.
+#[tauri::command(async)]
+fn artifact_read(app: Shared, token: String, offset: u64) -> Result<tauri::ipc::Response> {
+    app.files.read(&token, offset).map(tauri::ipc::Response::new)
+}
+#[tauri::command(async)]
+fn artifact_cancel(app: Shared, request: String) {
+    app.files.cancel(&request);
+}
+#[tauri::command(async)]
+fn artifact_release(app: Shared, token: String) {
+    app.files.release(&token);
+}
+#[tauri::command(async)]
+fn artifact_save(app: Shared, token: String, filename: String) -> Result<Value> {
+    app.artifact_save(&token, &filename)
 }
 #[tauri::command(async)]
 fn repository_preview(app: Shared, handle: String, kind: String, params: Value) -> Result<Value> {
@@ -667,6 +685,7 @@ fn main() {
                 sign_in: Default::default(),
                 updates,
                 credentials: Default::default(),
+                files: artifactfiles::ArtifactFiles::new(&std::env::temp_dir()),
                 last_crash,
             });
             tauri_app.manage(state.clone());
@@ -744,6 +763,10 @@ fn main() {
             repository_open,
             repository_identity,
             repository_read,
+            artifact_fetch,
+            artifact_read,
+            artifact_cancel,
+            artifact_release,
             artifact_save,
             repository_preview,
             repository_apply,

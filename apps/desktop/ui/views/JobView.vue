@@ -208,40 +208,44 @@ function primary() {
       why="Whether it took effect is unknown until the job's record changes. It was not sent again."
       next="Wait for the next refresh; if the record does not change, reconcile the job."
     />
-    <!-- While the agent's question is open, the question itself is the call to action (#208). -->
-    <StateBanner
-      v-if="!(asked && merged.intervention?.state === 'pending')"
-      :tone="tone"
-      :headline="stoppedReason ?? status.headline"
-      :why="null"
-      :next="merged.preflight?.length ? null : status.next"
-      :code="merged.reason ? `${merged.reason}${detail ? ` · ${detail}` : ''}` : null"
-    >
-      <ul v-if="merged.preflight?.length">
-        <li v-for="(finding, i) in merged.preflight" :key="i">{{ finding.check }}: {{ finding.reason }}<template v-if="finding.remediation"> — {{ finding.remediation }}</template></li>
-      </ul>
-      <!-- The action's consequences stay at the action (#201, R11), in one line each. -->
-      <p v-if="budget && (status.action?.kind === 'retry' || status.action?.kind === 'review-approval')" class="muted">
-        Launches: {{ budget.text }}.<template v-if="record?.resumeAt === 'verify'"> Resumes at verification: no launch.</template><template v-else-if="budget.exhausted && status.action?.kind === 'retry'"> A retry needing a launch is refused.</template>
-      </p>
-      <p v-if="status.action?.kind === 'retry'" class="muted">Retry confirms in a system dialog: where it resumes, whether it uses a launch.</p>
-      <p v-if="status.action?.kind === 'reconcile'" class="muted">Reads back what happened first; nothing is rerun.</p>
-      <template v-if="(status.action && status.action.kind !== 'answer') || permissionsKey" #actions>
-        <UButton v-if="permissionsKey" color="neutral" variant="outline" @click="store.go({ name: 'repository', repositoryKey: permissionsKey, query: 'permissions' })" icon="i-lucide-shield-check">Review permissions</UButton>
-        <UButton v-if="status.action && status.action.kind !== 'answer'" :disabled="store.busy !== null" :icon="ACTION_ICONS[status.action.kind]" @click="primary">{{ status.action.label }}</UButton>
-      </template>
-    </StateBanner>
-
-    <ReconcileDelivery v-if="['blocked', 'failed', 'uncertain'].includes(merged.state)" :job-id="jobId" :verified-head="record?.verifiedHead ?? null" />
-
-    <QuestionSurface v-if="asked && merged" :job="merged" :agent="agent" />
-
     <section v-if="run" aria-labelledby="execution">
       <div class="section-head">
         <h2 id="execution">Execution</h2>
         <small v-if="store.lastRefreshed" title="When this window last read the dispatcher's record">Read {{ clockTime(store.lastRefreshed) }}</small>
       </div>
-      <ExecutionMap :execution="run" :pull-request="merged.pullRequest" @open-pull-request="open('pull', merged.pullRequest)" />
+      <ExecutionMap :execution="run" :pull-request="merged.pullRequest" @open-pull-request="open('pull', merged.pullRequest)">
+        <template #now>
+          <div class="exec-now">
+          <!-- While the agent's question is open, the question itself is the call to action (#208). -->
+          <StateBanner
+            v-if="!(asked && merged.intervention?.state === 'pending')"
+            :tone="tone"
+            :headline="stoppedReason ?? status.headline"
+            :why="null"
+            :next="merged.preflight?.length ? null : status.next"
+            :code="merged.reason ? `${merged.reason}${detail ? ` · ${detail}` : ''}` : null"
+          >
+            <ul v-if="merged.preflight?.length">
+              <li v-for="(finding, i) in merged.preflight" :key="i">{{ finding.check }}: {{ finding.reason }}<template v-if="finding.remediation"> — {{ finding.remediation }}</template></li>
+            </ul>
+            <!-- The action's consequences stay at the action (#201, R11), in one line each. -->
+            <p v-if="budget && (status.action?.kind === 'retry' || status.action?.kind === 'review-approval')" class="muted">
+              Launches: {{ budget.text }}.<template v-if="record?.resumeAt === 'verify'"> Resumes at verification: no launch.</template><template v-else-if="budget.exhausted && status.action?.kind === 'retry'"> A retry needing a launch is refused.</template>
+            </p>
+            <p v-if="status.action?.kind === 'retry'" class="muted">Retry confirms in a system dialog: where it resumes, whether it uses a launch.</p>
+            <p v-if="status.action?.kind === 'reconcile'" class="muted">Reads back what happened first; nothing is rerun.</p>
+            <template v-if="(status.action && status.action.kind !== 'answer') || permissionsKey" #actions>
+              <UButton v-if="permissionsKey" color="neutral" variant="outline" @click="store.go({ name: 'repository', repositoryKey: permissionsKey, query: 'permissions' })" icon="i-lucide-shield-check">Review permissions</UButton>
+              <UButton v-if="status.action && status.action.kind !== 'answer'" :disabled="store.busy !== null" :icon="ACTION_ICONS[status.action.kind]" @click="primary">{{ status.action.label }}</UButton>
+            </template>
+          </StateBanner>
+
+          <ReconcileDelivery v-if="['blocked', 'failed', 'uncertain'].includes(merged.state)" :job-id="jobId" :verified-head="record?.verifiedHead ?? null" />
+
+          <QuestionSurface v-if="asked && merged" :job="merged" :agent="agent" />
+          </div>
+        </template>
+      </ExecutionMap>
     </section>
     <!-- Delivery, one line where it matters (#192): a pull request is not a merge. -->
     <p v-if="showDelivery && delivery" class="delivery-line">

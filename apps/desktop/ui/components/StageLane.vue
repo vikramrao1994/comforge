@@ -26,6 +26,19 @@ export interface LaneItem {
   hint?: string;
 }
 
+/** A state is told by its words and a glyph, never by colour alone (the glyphs of StatusTag). */
+const STATE_GLYPHS: Record<string, string> = {
+  done: "i-lucide-circle-check",
+  current: "i-lucide-circle-dot",
+  busy: "i-lucide-circle-dot",
+  "waiting-you": "i-lucide-triangle-alert",
+  failed: "i-lucide-circle-x",
+  blocked: "i-lucide-circle-x",
+  uncertain: "i-lucide-circle-help",
+  stale: "i-lucide-circle-help",
+  unknown: "i-lucide-circle-help",
+};
+
 const props = defineProps<{ items: LaneItem[]; selected: string; label: string; idPrefix: string; panelId: string }>();
 const emit = defineEmits<{ select: [id: string] }>();
 
@@ -60,7 +73,7 @@ async function onKey(event: KeyboardEvent) {
         <span class="lane-name">{{ item.short }}</span>
         <!-- The words change in place, only when they change (the shared "state" transition). -->
         <Transition name="state" mode="out-in">
-          <span :key="item.status" class="lane-status">{{ item.status }}<span v-if="item.hint" class="sr-only">, {{ item.hint }}</span></span>
+          <span :key="item.status" class="lane-status"><UIcon v-if="STATE_GLYPHS[item.state]" :name="STATE_GLYPHS[item.state] ?? ''" class="lane-state" aria-hidden="true" />{{ item.status }}<span v-if="item.hint" class="sr-only">, {{ item.hint }}</span></span>
         </Transition>
       </button>
     </li>

@@ -9,8 +9,8 @@ import { computed, ref } from "vue";
 import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
 import { identity } from "../agents.ts";
 import EmptyState from "../components/EmptyState.vue";
-import { CATEGORY_LABELS, inboxGroups, PHASE_LABELS, PHASES, repositoryCards } from "../overview.ts";
-import type { Phase } from "../presentation.ts";
+import { CATEGORY_LABELS, inboxGroups, PHASE_LABELS, PHASES, type RepositoryCard, repositoryCards } from "../overview.ts";
+import { jobStatus, type Phase } from "../presentation.ts";
 import JobRow from "../components/JobRow.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
 import { emptyInbox, freshness, isFinished } from "../presentation.ts";
@@ -39,6 +39,12 @@ const showCards = computed(() => cards.value.length > 0 && store.jobs.length > 0
 const GROUP = 5;
 const expanded = ref<Record<string, boolean>>({});
 const groups = computed(() => inboxGroups(store.inbox, Number.POSITIVE_INFINITY).map((g) => ({ ...g, shown: expanded.value[g.category] ? g.items : g.items.slice(0, GROUP) })));
+const presenceText = (c: RepositoryCard) => {
+  if (c.stale) return "Out of date: no one shown as working";
+  if (c.working.length) return `${c.working.map((a) => identity(a).name).join(", ")} working`;
+  if (c.counts.active) return `${c.counts.active} working · agent not recorded`;
+  return c.configuredAgent ? `${identity(c.configuredAgent).name} configured · idle` : "No agent configured";
+};
 const PROGRESS = 5;
 function filtered(repository: string, phase: Phase) {
   store.jobFilter = { scope: "all", query: "", repository, phase };
@@ -63,27 +69,29 @@ function filtered(repository: string, phase: Phase) {
 
   <section v-if="showCards" aria-labelledby="at-a-glance">
     <h2 id="at-a-glance" class="sr-only">Repositories at a glance</h2>
-    <ul class="repo-cards">
-      <li v-for="c in cards" :key="c.repository" class="repo-card" :data-stale="c.stale || undefined">
-        <div class="repo-card-head">
-          <UButton v-if="c.key" variant="link" color="neutral" class="px-0 repo-card-name" @click="store.go({ name: 'repository', repositoryKey: c.key ?? undefined })">{{ c.repository }}</UButton>
-          <span v-else class="repo-card-name">{{ c.repository }} <small class="muted">not configured</small></span>
+    <!-- One row per repository: who is recorded at work (never the configured runner), on what,
+         and how many jobs stand where. A count opens Executions on exactly those jobs. -->
+    <ul class="rows repo-rows">
+      <li v-for="c in cards" :key="c.repository" class="repo-row" :data-stale="c.stale || undefined">
+        <span class="repo-faces">
+          <AgentAvatar v-for="a in c.working.length ? c.working : [null]" :key="a ?? 'none'" :identity="identity(a)" :size="32" :active="!!a" :expression="a ? 'working' : c.counts['needs-you'] && !c.stale ? 'attentive' : 'idle'" />
+        </span>
+        <div class="repo-who">
+          <UButton v-if="c.key" variant="link" color="neutral" class="px-0 repo-name" @click="store.go({ name: 'repository', repositoryKey: c.key ?? undefined })">{{ c.repository }}</UButton>
+          <span v-else class="repo-name">{{ c.repository }} <small class="muted">not configured</small></span>
+          <small class="muted" :title="c.configuredAgent ? `Configured runner: ${identity(c.configuredAgent).name}. A configuration, not a record of activity.` : undefined">{{ presenceText(c) }}</small>
         </div>
-        <div class="repo-card-agents">
-          <span v-if="c.working.length" class="repo-card-working" :aria-label="`Working now: ${c.working.map((a) => identity(a).name).join(', ')}`">
-            <AgentAvatar v-for="a in c.working" :key="a" :identity="identity(a)" :size="24" :active="true" expression="working" />
-            <span>{{ c.working.map((a) => identity(a).name).join(", ") }} working</span>
-          </span>
-          <span v-else-if="c.stale" class="muted">Out of date: no one shown as working</span>
-          <span v-else-if="c.counts.active" class="muted">{{ c.counts.active }} job{{ c.counts.active === 1 ? "" : "s" }} working · agent not recorded</span>
-          <span v-else class="muted">No agent working</span>
-          <small v-if="c.configuredAgent" class="muted" title="The runner the configuration names; not a record of activity">Configured: {{ identity(c.configuredAgent).name }}</small>
+        <div class="repo-now">
+          <template v-if="c.current">
+            <UButton variant="link" color="neutral" class="px-0 repo-task" :aria-label="`Open #${c.current.job.issue} ${c.current.job.ticket ?? ''}`" @click="store.go({ name: 'job', jobId: c.current.job.jobId })">#{{ c.current.job.issue }} {{ c.current.job.ticket }}</UButton>
+            <small class="muted">{{ jobStatus(c.current.job).label.text }}<template v-if="c.current.job.attempts"> · attempt {{ c.current.job.attempts }}</template></small>
+          </template>
+          <small v-else class="muted">Nothing running or waiting for you</small>
         </div>
-        <div class="repo-card-counts">
+        <div class="repo-counts">
           <template v-for="p in PHASES" :key="p">
             <UButton v-if="c.counts[p]" size="xs" color="neutral" variant="ghost" class="count-chip" :data-phase="p" :aria-label="`${c.counts[p]} ${PHASE_LABELS[p].toLowerCase()} in ${c.repository}: show them`" @click="filtered(c.repository, p)"><b>{{ c.counts[p] }}</b> {{ PHASE_LABELS[p] }}</UButton>
           </template>
-          <span v-if="PHASES.every((p) => !c.counts[p])" class="muted">No jobs</span>
         </div>
       </li>
     </ul>

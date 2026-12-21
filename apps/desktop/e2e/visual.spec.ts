@@ -46,8 +46,11 @@ for (const scheme of ["light", "dark"] as const) {
     for (const [name, query, file] of [
       ["files", "scenario=artifacts&view=files", null],
       ["image viewer", "scenario=artifacts&view=files", "inbox-mockup.png"],
-      ["html viewer", "scenario=artifacts&view=files", "execution-focus-concept.html"],
+      ["mockup viewer", "scenario=artifacts&view=files", "execution-focus-concept.html"],
+      ["pdf viewer", "scenario=artifacts&view=files", "release-notes.pdf"],
+      ["video viewer", "scenario=artifacts&view=files", "tour.webm"],
       ["refused viewer", "scenario=artifacts&view=files", "lane.jpg"],
+      ["withheld viewer", "scenario=artifacts&view=files", "old-mockup.png"],
       ["question", "scenario=question&view=running", null],
       ["execution", "scenario=inbox&view=running", null],
       ["overview, large", "scenario=large", null],
@@ -58,6 +61,9 @@ for (const scheme of ["light", "dark"] as const) {
         if (file) {
           await activate(page, page.getByRole("button", { name: `Open ${file}` }));
           await settle(page);
+          // The drawer too: everything about the file is in it.
+          await activate(page, page.getByRole("button", { name: "Details and provenance" }));
+          await settle(page);
         }
         expect(await axe(page)).toEqual([]);
         expect(refused).toEqual([]);
@@ -65,46 +71,142 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("a hostile HTML mockup loads nothing and runs nothing: its outline and its source are text", async ({ page }) => {
-  const requests: string[] = [];
+/** Requests to anywhere but the preview server, and dialogs a file managed to open. */
+const watchOutside = (page: Page) => {
+  const seen = { requests: [] as string[], dialogs: 0 };
   page.on("request", (r) => {
-    if (!new URL(r.url()).host.startsWith("localhost")) requests.push(r.url());
+    const url = new URL(r.url());
+    if (!["data:", "blob:"].includes(url.protocol) && !url.host.startsWith("localhost")) seen.requests.push(r.url());
   });
-  let dialogs = 0;
   page.on("dialog", async (d) => {
-    dialogs += 1;
+    seen.dialogs += 1;
     await d.dismiss();
   });
-  await open(page, "scenario=artifacts&view=files");
-  await activate(page, page.getByRole("button", { name: "Open execution-focus-concept.html" }));
-  const viewer = page.locator("dialog.artifact-viewer");
-  await expect(viewer.getByText("Execution focus (concept)")).toBeVisible();
-  await activate(page, viewer.getByRole("radio", { name: "Source" }));
-  await expect(viewer.locator("pre")).toContainText("<script>");
-  await page.waitForTimeout(500);
-  // Studio's own glyphs are SVG; nothing of the file's becomes an element in the preview.
+  return seen;
+};
+const viewerOf = (page: Page) => page.locator("dialog.artifact-viewer");
+const openFile = async (page: Page, name: string) => {
+  await activate(page, page.getByRole("button", { name: `Open ${name}` }));
+  await expect(viewerOf(page).locator(".viewer-stage")).toHaveAttribute("aria-busy", "false", { timeout: 20_000 });
+  return viewerOf(page);
+};
+
+test("a hostile HTML mockup is drawn as a picture that runs and loads nothing; its outline and source are text", async ({ page }) => {
+  const seen = watchOutside(page);
+  const refused = await open(page, "scenario=artifacts&view=files");
+  const viewer = await openFile(page, "execution-focus-concept.html");
+  const picture = viewer.getByRole("img", { name: /drawn as a picture/ });
+  await expect(picture).toBeVisible();
+  // It really was drawn: the engine decoded it at the size asked for.
+  await expect.poll(() => picture.evaluate((el) => [(el as HTMLImageElement).complete, (el as HTMLImageElement).naturalWidth])).toEqual([true, 1280]);
+  await activate(page, viewer.getByRole("radio", { name: "Phone" }));
+  await expect.poll(() => picture.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(390);
   const stage = viewer.locator(".viewer-stage");
-  expect(await stage.locator('script, iframe, img, link, a[href], form, svg:not([class*="iconify"])').count()).toBe(0);
-  expect(requests).toEqual([]);
-  expect(dialogs).toBe(0);
+  for (const mode of ["Outline", "Source"]) {
+    await activate(page, viewer.getByRole("radio", { name: mode }));
+    expect(await stage.locator('script, iframe, img, link, a[href], form, svg:not([class*="iconify"])').count()).toBe(0);
+  }
+  await expect(stage.locator("pre")).toContainText("<script>");
+  await page.waitForTimeout(500);
+  expect(seen).toEqual({ requests: [], dialogs: 0 });
+  expect(refused).toEqual([]);
 });
 
-test("the viewer from the keyboard: open, next, zoom, close, focus back on the row", async ({ page }) => {
+test("even unsanitized, a page inside an SVG image cannot run, load or reach the window (the platform's guarantee)", async ({ page }) => {
+  const seen = watchOutside(page);
   await open(page, "scenario=artifacts&view=files");
-  const row = page.getByRole("button", { name: "Open inbox-mockup.png" });
-  await row.focus();
-  await page.keyboard.press("Enter");
-  const viewer = page.locator("dialog.artifact-viewer");
+  const outcome = await page.evaluate(async () => {
+    const w = window as unknown as { __reached?: boolean };
+    const markup = `<html xmlns="http://www.w3.org/1999/xhtml"><head><link rel="stylesheet" href="https://example.invalid/a.css"/></head><body onload="parent.__reached=true;top.__reached=true"><script>window.__reached=true;parent.__reached=true;fetch("https://example.invalid/b");alert(1)</script><img src="https://example.invalid/c.png" onerror="parent.__reached=true"/><iframe src="https://example.invalid/d"></iframe><p style="background:url(https://example.invalid/e.png)">x</p></body></html>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" onload="parent.__reached=true"><script>parent.__reached=true</script><image href="https://example.invalid/f.png" width="10" height="10"/><foreignObject width="400" height="300">${markup}</foreignObject></svg>`;
+    const img = new Image();
+    const drawn = new Promise((ok) => {
+      img.onload = () => ok("drawn");
+      img.onerror = () => ok("refused");
+    });
+    img.src = `data:image/svg+xml;base64,${btoa(svg)}`;
+    document.body.append(img);
+    const how = await drawn;
+    await new Promise((r) => setTimeout(r, 1200));
+    return { how, reached: w.__reached ?? false };
+  });
+  expect(outcome.reached).toBe(false);
+  expect(seen).toEqual({ requests: [], dialogs: 0 });
+});
+
+test("a PDF is drawn page by page; its link and its open action do nothing", async ({ page }) => {
+  const seen = watchOutside(page);
+  const refused = await open(page, "scenario=artifacts&view=files");
+  const viewer = await openFile(page, "release-notes.pdf");
+  await expect(viewer.getByText("Page 1 of 2")).toBeVisible({ timeout: 20_000 });
+  const inked = () =>
+    viewer.locator("canvas").evaluate((el) => {
+      const c = el as HTMLCanvasElement;
+      const d = c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data ?? new Uint8ClampedArray();
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if ((d[i] ?? 255) < 200) n += 1;
+      return n;
+    });
+  await expect.poll(inked).toBeGreaterThan(500);
+  await expect(viewer.locator(".pdf .sr-only")).toContainText("Release notes");
+  await page.keyboard.press("PageDown");
+  await expect(viewer.getByText("Page 2 of 2")).toBeVisible();
+  await expect(viewer.locator(".pdf .sr-only")).toContainText("Page two");
+  expect(await viewer.locator(".viewer-stage a, .viewer-stage input, .viewer-stage iframe").count()).toBe(0);
+  expect(seen).toEqual({ requests: [], dialogs: 0 });
+  expect(refused).toEqual([]);
+});
+
+test("a recording over 5 MB is read with progress, can be cancelled, and plays from memory", async ({ page }) => {
+  const refused = await open(page, "scenario=artifacts&view=files");
+  const pace = (partMs: number) =>
+    page.evaluate((ms) => Object.assign((window as unknown as { __fake: { state: object } }).__fake.state, { partMs: ms }), partMs);
+  await pace(400);
+  await activate(page, page.getByRole("button", { name: "Open full-walkthrough.webm" }));
+  const viewer = viewerOf(page);
+  await expect(viewer.getByRole("progressbar", { name: "Read" })).toBeVisible();
+  await expect(viewer.getByText(/of 8\.0 MB/)).toBeVisible();
+  await activate(page, viewer.getByRole("button", { name: "Cancel" }));
+  await expect(viewer.getByText("nothing was kept")).toBeVisible();
+  await pace(0);
+  await activate(page, viewer.getByRole("button", { name: "Read it" }));
+  const video = viewer.locator("video");
+  await expect(video).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => video.evaluate((v) => (v as HTMLVideoElement).readyState), { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
+  await video.evaluate(async (v) => {
+    (v as HTMLVideoElement).muted = true;
+    await (v as HTMLVideoElement).play();
+  });
+  await expect.poll(() => video.evaluate((v) => (v as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
+  expect(refused).toEqual([]);
+});
+
+test("the viewer from the keyboard: open, zoom, next, details, close, focus back on the row", async ({ page }) => {
+  await open(page, "scenario=artifacts&view=files");
+  const viewer = await openFile(page, "inbox-mockup.png");
   await expect(viewer.getByRole("img", { name: "inbox-mockup.png" })).toBeVisible();
+  // Fit fills the room there is; the picture is the largest thing in the dialog.
+  const share = await viewer.evaluate((d) => {
+    const c = d.querySelector(".viewer-canvas")?.getBoundingClientRect();
+    const all = d.getBoundingClientRect();
+    return c ? (c.width * c.height) / (all.width * all.height) : 0;
+  });
+  expect(share).toBeGreaterThan(0.6);
   await page.keyboard.press("+");
-  await expect(viewer.getByRole("radio", { name: "100%" })).toHaveAttribute("aria-checked", "true");
+  await expect(viewer.getByRole("button", { name: "Fit to the window" })).toHaveText("100%");
+  await page.keyboard.press("0");
+  await expect(viewer.getByRole("button", { name: "Fit to the window" })).toHaveText("Fit");
+  await page.keyboard.press("i");
+  await expect(viewer.getByRole("complementary", { name: "Details and provenance" })).toBeVisible();
+  await page.keyboard.press("i");
+  await expect(viewer.getByRole("complementary", { name: "Details and provenance" })).toHaveCount(0);
   await page.keyboard.press("ArrowRight");
   await expect(viewer.getByRole("heading", { level: 2 })).not.toHaveText("inbox-mockup.png");
   await page.keyboard.press("ArrowLeft");
   await expect(viewer.getByRole("heading", { level: 2 })).toHaveText("inbox-mockup.png");
   await page.keyboard.press("Escape");
   await expect(viewer).not.toBeVisible();
-  await expect(row).toBeFocused();
+  await expect(page.getByRole("button", { name: "Open inbox-mockup.png" })).toBeFocused();
 });
 
 test("the inspector's tabs follow the keyboard pattern and keep the tab per job", async ({ page }) => {

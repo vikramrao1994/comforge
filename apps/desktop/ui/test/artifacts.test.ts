@@ -12,8 +12,10 @@ import {
   categoryOf,
   entriesOf,
   htmlOutline,
+  htmlPicture,
   kindOf,
-  MAX_PREVIEW_BYTES,
+  MAX_SAVE_BYTES,
+  PREVIEW_BYTES,
   previewOf,
   sniff,
   trustOf,
@@ -91,8 +93,8 @@ describe("kind and preview: by declared type and name, never by running anything
     ["text/x-diff", "a.diff", "diff", "text"],
     ["text/plain", "build.log", "log", "text"],
     ["text/plain", "notes.txt", "text", "text"],
-    ["application/pdf", "a.pdf", "pdf", "none"],
-    ["video/webm", "a.webm", "video", "none"],
+    ["application/pdf", "a.pdf", "pdf", "pdf"],
+    ["video/webm", "a.webm", "video", "video"],
     ["application/zip", "a.zip", "binary", "none"],
     ["application/octet-stream", "run.sh", "binary", "none"],
   ])("%s %s → %s, previewed as %s", (mime, name, kind, preview) => {
@@ -132,6 +134,8 @@ describe("bytes: verified only when size, digest and type all match the manifest
     expect(sniff(new TextEncoder().encode("GIF89a..."))).toBe("image/gif");
     expect(sniff(new TextEncoder().encode("RIFF\0\0\0\0WEBPVP8 "))).toBe("image/webp");
     expect(sniff(new TextEncoder().encode("%PDF-1.7"))).toBe("application/pdf");
+    expect(sniff(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1]))).toBe("video/webm");
+    expect(sniff(new TextEncoder().encode("\0\0\0 ftypisom"))).toBe("video/mp4");
     expect(sniff(new TextEncoder().encode("# heading"))).toBe(null);
   });
   test("matching bytes are verified", async () => {
@@ -171,6 +175,31 @@ describe("HTML: an inert outline, never a rendering", () => {
   });
 });
 
+describe("an HTML mockup as a picture", () => {
+  const decoded = (html: string) => {
+    const address = htmlPicture(html, "desktop");
+    if (!address) return null;
+    expect(address.startsWith("data:image/svg+xml;base64,")).toBe(true);
+    return new TextDecoder().decode(Uint8Array.from(atob(address.split(",")[1] ?? ""), (c) => c.charCodeAt(0)));
+  };
+  test("keeps its markup and styles; nothing that loads, runs or links is in it", () => {
+    const svg =
+      decoded(`<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://example.invalid/r"><link rel="stylesheet" href="https://example.invalid/x.css"><base href="https://example.invalid/">
+      <style>@import "https://example.invalid/i.css"; .lane{display:grid;color:#123456} .bg{background:url(https://example.invalid/bg.png)}</style><script>steal("one")</script></head>
+      <body onload="steal()" @click="x"><div class="lane" onclick="steal()" style="background:url('https://example.invalid/s.png');margin:1px">Spec</div><a href="javascript:steal()">link</a>
+      <img src="https://example.invalid/p.png" srcset="https://example.invalid/q.png 2x" onerror="steal()"><img src="data:image/png;base64,iVBORw0KGgo=">
+      <iframe src="https://example.invalid/f"></iframe><object data="https://example.invalid/o"></object><form action="https://example.invalid/p"><button formaction="https://example.invalid/b">Go</button></form>
+      <svg><script>steal()</script><use href="https://example.invalid/u#x"></use></svg><!-- https://example.invalid/comment --></body></html>`) as string;
+    expect(svg).toContain("Spec");
+    expect(svg).toContain("color:#123456");
+    expect(svg).toContain("data:image/png;base64,iVBORw0KGgo=");
+    expect(svg).not.toMatch(/example\.invalid|steal|javascript:|<script|<iframe|<object|<link|<meta|<base|\son[a-z]+=|@click/i);
+  });
+  test("an empty document has no picture", () => {
+    expect(htmlPicture("<!doctype html><html><head></head><body></body></html>", "phone")).toBeNull();
+  });
+});
+
 describe("cache: bounded, and only what the latest listing still authorizes", () => {
   const entry = (id: string, over: Record<string, unknown> = {}) =>
     entriesOf({ artifacts: [listed(over, { id, sha256: id.slice(4).padEnd(64, "0") }) as never], unmanaged: [] }, "issue", 42)[0] as ArtifactEntry;
@@ -199,8 +228,9 @@ describe("cache: bounded, and only what the latest listing still authorizes", ()
     expect(cache.get(entry("art_bbbbbbbbbbbbbbbbbbbbbbbb"))).toBeNull();
     expect(cache.get(entry("art_cccccccccccccccccccccccc"))).toBeNull();
   });
-  test("the preview bound is below what one engine answer can carry", () => {
-    // Base64 is 4/3 of the bytes; the engine's line is 8 MiB.
-    expect(Math.ceil((MAX_PREVIEW_BYTES * 4) / 3)).toBeLessThan(8 * 1024 * 1024 - 64 * 1024);
+  test("each preview has its own bound, and none is above what the published CLI reads", () => {
+    for (const bound of Object.values(PREVIEW_BYTES)) expect(bound).toBeLessThanOrEqual(MAX_SAVE_BYTES);
+    expect(PREVIEW_BYTES.video).toBeGreaterThan(5 * 1024 * 1024);
+    expect(PREVIEW_BYTES.none).toBe(0);
   });
 });

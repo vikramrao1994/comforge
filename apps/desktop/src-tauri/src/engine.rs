@@ -57,10 +57,9 @@ pub enum Lane {
 }
 
 /// The methods the read lane answers: each only reads (files, git, GitHub), never writes.
-/// Issue #208: an artifact's listing and its verified bytes for the viewer (`artifactsGet` writes
-/// only the engine's own private temporary file, removed before it answers).
+/// An artifact's bytes are not here: they have a process of their own (artifactfiles.rs).
 pub const READ_LANE: &[&str] =
-    &["repositoryDoctor", "hooksStatus", "policyRead", "artifactsList", "artifactsListPull", "artifactsGet", "reviewList", "doctor"];
+    &["repositoryDoctor", "hooksStatus", "policyRead", "artifactsList", "artifactsListPull", "reviewList", "doctor"];
 
 pub fn lane(method: &str) -> Lane {
     if READ_LANE.contains(&method) {

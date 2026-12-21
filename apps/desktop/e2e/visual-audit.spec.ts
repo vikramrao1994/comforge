@@ -30,8 +30,14 @@ export const SCREENS = [
   { name: "evidence", query: "scenario=settings-mcp&view=follow-up" },
   { name: "artifacts", query: "scenario=artifacts&view=files" },
   { name: "viewer-image", query: "scenario=artifacts&view=files", open: /^Open inbox-mockup\.png/ },
+  { name: "viewer-details", query: "scenario=artifacts&view=files", open: /^Open inbox-mockup\.png/, press: "Details and provenance" },
   { name: "viewer-html", query: "scenario=artifacts&view=files", open: /^Open execution-focus-concept\.html/ },
+  { name: "viewer-pdf", query: "scenario=artifacts&view=files", open: /^Open release-notes\.pdf/ },
+  { name: "viewer-video", query: "scenario=artifacts&view=files", open: /^Open tour\.webm/ },
+  { name: "viewer-markdown", query: "scenario=artifacts&view=files", open: /^Open studio-visual-storyboard\.md/ },
   { name: "viewer-refused", query: "scenario=artifacts&view=files", open: /^Open lane\.jpg/ },
+  { name: "viewer-progress", query: "scenario=artifacts&view=files", open: /^Open full-walkthrough\.webm/, fake: { partMs: 1500 } },
+  { name: "viewer-revoked", query: "scenario=artifacts&view=files", open: /^Open old-mockup\.png/ },
   { name: "readiness", query: "scenario=settings-large&view=repo-readiness" },
   { name: "mcp", query: "scenario=settings-mcp&view=repo-capabilities" },
   { name: "settings", query: "scenario=inbox&view=settings" },
@@ -39,7 +45,7 @@ export const SCREENS = [
   { name: "large-executions", query: "scenario=large&view=jobs" },
   { name: "large-workflows", query: "scenario=large&view=workflows" },
   { name: "large-execution", query: "scenario=large&view=running" },
-] as { name: string; query: string; open?: RegExp }[];
+] as { name: string; query: string; open?: RegExp; press?: string; fake?: Record<string, unknown> }[];
 
 const SIZES = [
   { name: "standard", width: 1180, height: 780 },
@@ -120,7 +126,14 @@ if (DIR)
               // A build without this control (the baseline has no viewer) has no such screen.
               const control = page.getByRole("button", { name: screen.open });
               test.skip(!(await control.isVisible().catch(() => false)), "this build has no such control");
+              if (screen.fake) await page.evaluate((f) => Object.assign((window as unknown as { __fake: { state: object } }).__fake.state, f), screen.fake);
               await control.click();
+              if (screen.fake) await page.waitForTimeout(2500);
+              if (screen.press) {
+                const more = page.getByRole("button", { name: screen.press });
+                test.skip(!(await more.isVisible().catch(() => false)), "this build has no such control");
+                await more.click();
+              }
               await settle(page);
             }
             await page.screenshot({ path: `${DIR}/${screen.name}-${theme}-${size.name}.png` });

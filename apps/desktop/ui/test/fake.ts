@@ -2,7 +2,7 @@
 import type { Bridge, Json } from "../bridge.ts";
 import type { EnvDiscovery } from "../permissions.ts";
 import type { DispatchEvent, FollowUpSetting, JobSummary, RuntimeState, StatusResult, UpdateState } from "../types.ts";
-import { base64, type FixtureArtifact, sha256Hex } from "./artifactFixtures.ts";
+import { type FixtureArtifact, sha256Hex } from "./artifactFixtures.ts";
 
 export const DIGEST = "a".repeat(64);
 
@@ -80,6 +80,9 @@ export interface Fake extends Bridge {
     records?: Record<string, Json>;
     /** Issue #208: the files on the issue and the pull request, with their bytes (synthetic). */
     artifacts?: { issue: FixtureArtifact[]; pull: FixtureArtifact[]; unmanaged: Record<string, unknown>[] };
+    /** How long a download takes, and each part of it, in milliseconds (none: at once). */
+    transferMs?: number;
+    partMs?: number;
     /** More configured repositories beside `widgets`, by configuration key (issue #208's large fixture). */
     extraRepositories?: Record<string, { repository: string; repositoryId: number; checkout: string }>;
     /** The issue a specification was published as (the next dry run replays it). */
@@ -133,6 +136,8 @@ export interface Fake extends Bridge {
 export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
   const state: Fake["state"] = { jobs: [job()], events: [], runtime: "listening", configured: true, fail: {}, update: update(), offers: false, ...initial };
   const calls: Fake["calls"] = [];
+  const heldFiles = new Map<string, Uint8Array>();
+  const cancelledTransfers = new Set<string>();
   const record = <T>(name: string, args: unknown[], value: () => T): Promise<T> => {
     calls.push({ name, args });
     const failure = state.fail[name] ?? state.fail[`${name}:${String(args[0])}`];
@@ -464,25 +469,6 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         if (method === "artifactsList" && state.artifacts)
           return { artifacts: state.artifacts.issue.map((a) => a.listed), unmanaged: state.artifacts.unmanaged, invalidMarkers: 0 } as never;
         if (method === "artifactsListPull") return { artifacts: (state.artifacts?.pull ?? []).map((a) => a.listed), unmanaged: [], invalidMarkers: 0 } as never;
-        if (method === "artifactsGet") {
-          // As the published `artifacts get` does: a withdrawn, expired or untrusted file, or bytes
-          // that do not match the manifest, are refused; nothing is returned.
-          const all = [...(state.artifacts?.issue ?? []), ...(state.artifacts?.pull ?? [])];
-          const found = all.find((a) => (a.listed.manifest as { id: string }).id === params.id);
-          const l = found?.listed as { manifest: { bytes: number; sha256: string }; revoked: boolean; expired: boolean; trusted: boolean } | undefined;
-          if (!found || !l) return Promise.reject({ code: "not-found", message: `no artifact ${String(params.id)}`, detail: {} }) as never;
-          if (l.revoked || l.expired || !l.trusted)
-            return Promise.reject({ code: "conflict", message: "the artifact is withdrawn, expired or untrusted", detail: {} }) as never;
-          if (!found.bytes)
-            return Promise.reject({ code: "conflict", message: "the file is larger than the viewer reads", detail: { code: "artifact-too-large" } }) as never;
-          if (sha256Hex(found.bytes) !== l.manifest.sha256)
-            return Promise.reject({
-              code: "conflict",
-              message: "the downloaded bytes do not match the manifest's SHA-256",
-              detail: { code: "digest-mismatch" },
-            }) as never;
-          return { manifest: l.manifest, verified: true, size: found.bytes.length, sha256: sha256Hex(found.bytes), base64: base64(found.bytes) } as never;
-        }
         if (method === "artifactsList")
           return {
             artifacts: (state.attached ?? []).map((f) => ({
@@ -600,8 +586,38 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
       })),
     notifyTest: () => record("notifyTest", [], () => ({ sent: true })),
     repositoryRebuildKnowledge: (handle) => record("repositoryRebuildKnowledge", [handle], () => ({})),
-    artifactSave: (handle, target, number, id, filename) =>
-      record("artifactSave", [handle, target, number, id, filename], () => ({ saved: true, bytes: 0, sha256: "" })),
+    // As the native side and the published `artifacts get` do: a withdrawn, expired or untrusted
+    // file, or bytes that do not match the manifest, are refused and nothing is held.
+    artifactFetch: (handle, target, number, id, request) =>
+      record("artifactFetch", [handle, target, number, id, request], async () => {
+        const refuse = (code: string, message: string) => Promise.reject({ code, message, detail: {} });
+        const found = [...(state.artifacts?.issue ?? []), ...(state.artifacts?.pull ?? [])].find((a) => (a.listed.manifest as { id: string }).id === id);
+        const l = found?.listed as { manifest: { bytes: number; sha256: string }; revoked: boolean; expired: boolean; trusted: boolean } | undefined;
+        for (let waited = 0; waited < (state.transferMs ?? 0) && !cancelledTransfers.has(request); waited += 50) await new Promise((r) => setTimeout(r, 50));
+        if (cancelledTransfers.has(request)) return refuse("cancelled", "the transfer was cancelled; nothing was kept");
+        if (!found || !l) return refuse("not-found", `no artifact ${id}`);
+        if (l.revoked || l.expired || !l.trusted) return refuse("conflict", "the artifact is withdrawn, expired or untrusted");
+        if (!found.bytes || sha256Hex(found.bytes) !== l.manifest.sha256)
+          return refuse("artifact-integrity", "the downloaded bytes do not match the manifest's SHA-256");
+        const token = `token-${id}`;
+        heldFiles.set(token, found.bytes);
+        return { token, bytes: found.bytes.length, sha256: l.manifest.sha256 };
+      }) as never,
+    artifactRead: (token, offset) =>
+      record("artifactRead", [token, offset], async () => {
+        const bytes = heldFiles.get(token);
+        if (!bytes) return Promise.reject({ code: "artifact-released", message: "the file is not held any more; open it again", detail: {} });
+        if (state.partMs) await new Promise((r) => setTimeout(r, state.partMs));
+        return bytes.slice(offset, offset + 1024 * 1024).buffer;
+      }) as never,
+    artifactCancel: (request) => record("artifactCancel", [request], () => void cancelledTransfers.add(request)),
+    artifactRelease: (token) => record("artifactRelease", [token], () => void heldFiles.delete(token)),
+    artifactSave: (token, filename) =>
+      record("artifactSave", [token, filename], () => {
+        const bytes = heldFiles.get(token);
+        if (!bytes) return Promise.reject({ code: "artifact-released", message: "the file is not held any more; open it again", detail: {} }) as never;
+        return { saved: true, bytes: bytes.length, sha256: "" };
+      }),
     secretSet: (key, name) => record("secretSet", [key, name], () => ({ account: `CFDS_${key.toUpperCase()}__${name}` })),
     secretStatus: (accounts) =>
       record("secretStatus", [accounts], () =>

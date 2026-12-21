@@ -68,6 +68,9 @@ const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delive
   <div class="exec" :data-layout="execution.layout">
     <StageLane :items="items" :selected="selected" label="Stages of this execution" :id-prefix="`${uid}-stage`" :panel-id="`${uid}-inspector`" @select="select" />
 
+    <!-- What is happening and the one action, right under the stage it is about. -->
+    <slot name="now" />
+
     <section :id="`${uid}-inspector`" class="exec-inspector" role="tabpanel" :aria-labelledby="`${uid}-stage-${stage.id}`">
       <!-- Another stage chosen: its facts rise in; the old ones leave at once. -->
       <Transition name="panel" mode="out-in" @leave="leaveAtOnce">
@@ -78,7 +81,6 @@ const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delive
       </div>
       <!-- Where the job is, the job's card above already says it: no second sentence here. -->
       <p v-if="stage.id !== execution.at" class="exec-summary">{{ stage.summary }}</p>
-      <FactGroup :facts="facts" />
       <template v-if="stage.id === 'agent'">
         <p v-if="!stage.branches.length" class="muted">{{ stage.historyNote }}</p>
         <TransitionGroup v-else tag="ol" name="list" class="exec-attempts" aria-label="Attempts">
@@ -99,6 +101,10 @@ const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delive
       <div v-if="canOpenPullRequest" class="bar">
         <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-git-pull-request" @click="emit('openPullRequest')">Open PR #{{ pullRequest }}</UButton>
       </div>
+      <details class="exec-source">
+        <summary>Where this comes from</summary>
+        <FactGroup :facts="facts" />
+      </details>
       </div>
       </Transition>
     </section>

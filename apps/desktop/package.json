@@ -29,6 +29,7 @@
     "@comforge/dispatch": "0.8.0",
     "@comforge/knowledge": "0.1.2",
     "@comforge/validation": "0.7.1",
+    "pdfjs-dist": "6.5.438",
     "zod": "4.6.6"
   },
   "devDependencies": {

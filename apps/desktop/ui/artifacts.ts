@@ -1,19 +1,33 @@
 /**
- * Issue #208 R1 §1: the artifact viewer's model. Pure, and tested as truth tables
+ * Issue #208: the artifact viewer's model. Pure, and tested as truth tables
  * (ui/test/artifacts.test.ts).
  *
  * What a file is worth comes from the published `comforge artifacts list` (its manifest and the
  * listing's flags) and, once fetched, from checking the bytes against that manifest here as well
- * (size, SHA-256 and the sniffed type). Integrity is never safety: a verified HTML file is still
- * only shown as source or as an inert outline, never rendered; an SVG is shown as source; a PDF,
- * a video or an archive is not previewed. An unmanaged attachment (a file a person dropped into
- * the issue) has no manifest: it is listed, never verified, and never fetched here.
+ * (size, SHA-256 and the sniffed type). Integrity is never safety: nothing attached is ever a page
+ * of this window. An HTML mockup is drawn as an image (see `htmlPicture`), an SVG is its source, a
+ * PDF is drawn page by page on a canvas, a video plays from memory. An unmanaged attachment (a
+ * file a person dropped into the issue) has no manifest: it is listed, never verified, and never
+ * fetched here.
  */
 import type { Block, Inline } from "./markdown.ts";
 import type { Label } from "./model.ts";
 
-/** The largest file previewed in the window: base64 of it fits one engine answer (8 MiB). */
-export const MAX_PREVIEW_BYTES = 5 * 1024 * 1024;
+const MB = 1024 * 1024;
+/** The published CLI's own limit for one file: what can be saved. */
+export const MAX_SAVE_BYTES = 100 * MB;
+/** The largest file each preview draws. A larger one can still be saved, without being drawn. */
+export const PREVIEW_BYTES: Record<Preview, number> = {
+  image: 20 * MB,
+  pdf: 50 * MB,
+  video: 100 * MB,
+  markdown: 5 * MB,
+  html: 5 * MB,
+  json: 5 * MB,
+  text: 5 * MB,
+  source: 5 * MB,
+  none: 0,
+};
 /** What the window keeps of fetched files, at most (a session cache; never written to disk). */
 export const CACHE_BYTES = 24 * 1024 * 1024;
 
@@ -107,7 +121,30 @@ export type ArtifactKind =
   | "pdf"
   | "video"
   | "binary";
-export type Preview = "image" | "markdown" | "html" | "json" | "text" | "source" | "none";
+/** One glyph per kind, in the list, the gallery and the viewer. */
+export const KIND_GLYPHS: Record<ArtifactKind, string> = {
+  image: "i-lucide-image",
+  svg: "i-lucide-file-code",
+  markdown: "i-lucide-file-text",
+  html: "i-lucide-file-code",
+  json: "i-lucide-file-json",
+  diff: "i-lucide-file-diff",
+  log: "i-lucide-scroll-text",
+  text: "i-lucide-file-text",
+  pdf: "i-lucide-file",
+  video: "i-lucide-file-video",
+  binary: "i-lucide-file-archive",
+};
+export type Preview =
+  | "image"
+  | "pdf"
+  | "video"
+  | "markdown"
+  | "html"
+  | "json"
+  | "text"
+  | "source"
+  | "none";
 
 const ext = (name: string) => /\.([A-Za-z0-9]{1,8})$/.exec(name)?.[1]?.toLowerCase() ?? "";
 const RASTER = new Set(["png", "jpg", "jpeg", "gif", "webp"]);
@@ -165,6 +202,10 @@ export function previewOf(kind: ArtifactKind): Preview {
       return "html";
     case "json":
       return "json";
+    case "pdf":
+      return "pdf";
+    case "video":
+      return "video";
     case "svg":
       return "source";
     case "diff":
@@ -300,6 +341,8 @@ export function sniff(bytes: Uint8Array): string | null {
   if (ascii(0, "GIF87a") || ascii(0, "GIF89a")) return "image/gif";
   if (ascii(0, "RIFF") && ascii(8, "WEBP")) return "image/webp";
   if (ascii(0, "%PDF-")) return "application/pdf";
+  if (b(0) === 0x1a && b(1) === 0x45 && b(2) === 0xdf && b(3) === 0xa3) return "video/webm";
+  if (ascii(4, "ftyp")) return "video/mp4";
   return null;
 }
 
@@ -334,15 +377,21 @@ export async function verifyBytes(
     };
   const sniffed = sniff(bytes);
   const declared = m.mime.toLowerCase().split(";")[0]?.trim() ?? "";
-  const imageDeclared = declared.startsWith("image/") && declared !== "image/svg+xml";
-  if (
-    (sniffed && sniffed !== declared && !(sniffed === "image/jpeg" && declared === "image/jpg")) ||
-    (imageDeclared && !sniffed)
-  )
+  // The formats drawn from their bytes must be recognized; QuickTime and MP4 share a container.
+  const drawn =
+    (declared.startsWith("image/") && declared !== "image/svg+xml") ||
+    declared === "application/pdf" ||
+    declared.startsWith("video/");
+  const same =
+    sniffed === declared ||
+    (sniffed === "image/jpeg" && declared === "image/jpg") ||
+    (sniffed === "video/mp4" && declared === "video/quicktime") ||
+    (sniffed === "video/webm" && declared === "video/x-matroska");
+  if ((sniffed && !same) || (drawn && !sniffed))
     return {
       ok: false,
       code: "type-mismatch",
-      message: `declared ${declared || "no type"}, the bytes read as ${sniffed ?? "something else"}`,
+      message: `It is declared ${declared || "without a type"}, and its bytes read as ${sniffed ?? "something else"}.`,
     };
   return { ok: true, sha256 };
 }
@@ -468,6 +517,83 @@ export function htmlOutline(html: string): Block[] {
   return blocks;
 }
 
+/** The sizes an HTML mockup is drawn at: a window, a phone, and a long page. */
+export const PICTURE_SIZES = {
+  desktop: [1280, 800],
+  phone: [390, 844],
+  long: [1280, 2400],
+} as const;
+export type PictureSize = keyof typeof PICTURE_SIZES;
+
+const DATA_IMAGE = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i;
+const inertCss = (css: string) =>
+  css
+    .replace(/@import[^;]*;?/gi, "")
+    .replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gis, (all, _q, to) =>
+      DATA_IMAGE.test(String(to)) ? all : "none",
+    );
+
+/**
+ * An HTML mockup as a picture: its markup inside an SVG, given to an `<img>`. A browser renders an
+ * SVG used as an image in its secure static mode: no script runs, nothing is fetched, no link or
+ * form can be used, and the picture has no way to this window, its bridge or its origin. That is
+ * the platform's guarantee; on top of it everything that could load or run is removed first.
+ * Null when it is not a document a picture can be made of (the outline and the source remain).
+ */
+export function htmlPicture(html: string, size: PictureSize): string | null {
+  const [width, height] = PICTURE_SIZES[size];
+  try {
+    const text = html
+      .replace(
+        /<\/?(iframe|frame|frameset|object|embed|applet|link|base|meta|source|track|portal)\b[^>]*>/gi,
+        "",
+      )
+      .replace(/<script\b[\s\S]*?<\/script\s*>/gi, "");
+    const doc = new DOMParser().parseFromString(text, "text/html");
+    for (const el of [
+      ...doc.querySelectorAll(
+        "script, noscript, template, iframe, frame, object, embed, link, base, meta, video, audio, source, track, use, foreignObject, animate, set",
+      ),
+    ])
+      el.remove();
+    for (const el of [doc.documentElement, ...doc.documentElement.querySelectorAll("*")]) {
+      for (const a of [...el.attributes]) {
+        const name = a.name.toLowerCase();
+        const loads =
+          /^(src|href|srcset|poster|background|action|formaction|data|ping|cite|longdesc)$/.test(
+            name,
+          );
+        if (
+          name.startsWith("on") ||
+          name === "xmlns" ||
+          !/^[a-z_][\w.-]*$/i.test(a.name) ||
+          (loads &&
+            !(el.tagName.toUpperCase() === "IMG" && name === "src" && DATA_IMAGE.test(a.value)))
+        )
+          el.removeAttribute(a.name);
+        else if (name === "style") el.setAttribute("style", inertCss(a.value));
+      }
+      if (el.tagName.toUpperCase() === "STYLE") el.textContent = inertCss(el.textContent ?? "");
+    }
+    const clean = (node: Node) => {
+      for (const child of [...node.childNodes]) {
+        if (child.nodeType === 8) child.remove();
+        else clean(child);
+      }
+    };
+    clean(doc.documentElement);
+    if (!doc.body?.textContent?.trim() && !doc.body?.children.length) return null;
+    // XML 1.0 allows no control character but tab, line feed and carriage return.
+    const markup = [...new XMLSerializer().serializeToString(doc.documentElement)]
+      .filter((c) => c >= " " || c === "\t" || c === "\n" || c === "\r")
+      .join("");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="white"/><foreignObject width="100%" height="100%">${markup}</foreignObject></svg>`;
+    return imageAddress(new TextEncoder().encode(svg), "image/svg+xml");
+  } catch {
+    return null;
+  }
+}
+
 /** JSON as indented text, or the text as it is when it does not parse (shown, never evaluated). */
 export function jsonText(text: string): { text: string; valid: boolean } {
   try {
@@ -480,14 +606,6 @@ export function jsonText(text: string): { text: string; valid: boolean } {
 /** Text from bytes, decoded as UTF-8 with replacement: never interpreted. */
 export const decodeText = (bytes: Uint8Array) =>
   new TextDecoder("utf-8", { fatal: false }).decode(bytes);
-
-/** Base64 (the engine's answer) to bytes. */
-export function fromBase64(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
-  return out;
-}
 
 /** A data: address for a verified raster image (the window's policy allows images from data:). */
 export function imageAddress(bytes: Uint8Array, mime: string): string {
