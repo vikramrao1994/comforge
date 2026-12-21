@@ -190,6 +190,46 @@ export function useRepositoryDraftState(key: Ref<string | null>) {
     return from ? (credentials.value[from] ?? "unknown") : "unmanaged";
   }
 
+  // ── The repository's committed configuration (its declared checks, test-first mode) ────────
+  const committed = ref<Record<string, unknown> | null>(null);
+  const committedRead = ref<"idle" | "read" | "failed">("idle");
+  async function readCommitted(handle: string | null | undefined) {
+    if (!handle) return;
+    try {
+      const file = await bridge.repositoryRead<{ value?: Record<string, unknown> }>(
+        handle,
+        "policyRead",
+        { kind: "config" },
+      );
+      committed.value = file?.value ?? null;
+      committedRead.value = "read";
+    } catch {
+      committedRead.value = "failed";
+    }
+  }
+
+  // ── The engine's capabilities (cli 0.28.0+, issue #206 R3): each agent's support ────────────
+  /** Support per capability id and agent; `null` when this engine cannot say (older CLI). */
+  const capabilities = ref<Record<string, { agent: string; support: string }[]> | null>(null);
+  async function readCapabilities() {
+    const resolution = identity.value;
+    if (!resolution.ok) return;
+    try {
+      const r = await bridge.read<{
+        repositories?: {
+          repository: string;
+          capabilities: { id: string; agents: { agent: string; support: string }[] }[];
+        }[];
+      }>("capabilities", { repositoryKey: resolution.key });
+      const mine = r.repositories?.find((x) => x.repository === resolution.key);
+      capabilities.value = mine
+        ? Object.fromEntries(mine.capabilities.map((c) => [c.id, c.agents]))
+        : null;
+    } catch {
+      capabilities.value = null;
+    }
+  }
+
   // ── Save ──────────────────────────────────────────────────────────────────────────────────
   async function save(): Promise<boolean> {
     if (!draft.value) return false;
@@ -219,7 +259,7 @@ export function useRepositoryDraftState(key: Ref<string | null>) {
         : "Future jobs use it once approved. Jobs approved before keep what they were approved for; a changed policy needs a new approval.",
     });
     reload();
-    await Promise.all([readPolicy(), readCredentials()]);
+    await Promise.all([readPolicy(), readCredentials(), readCapabilities()]);
     return true;
   }
 
@@ -232,7 +272,10 @@ export function useRepositoryDraftState(key: Ref<string | null>) {
   watch(
     () => identity.value.ok,
     (ok, was) => {
-      if (ok && !was) void readPolicy();
+      if (ok && !was) {
+        void readPolicy();
+        void readCapabilities();
+      }
     },
   );
   watch(
@@ -263,6 +306,11 @@ export function useRepositoryDraftState(key: Ref<string | null>) {
     credentialsRead,
     readCredentials,
     credentialOf,
+    committed,
+    committedRead,
+    readCommitted,
+    capabilities,
+    readCapabilities,
   };
 }
 

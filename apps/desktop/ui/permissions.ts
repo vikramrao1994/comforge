@@ -450,6 +450,69 @@ export function applyProfile(config: DispatchConfig, key: string, id: ProfileId)
   return draft;
 }
 
+// ── Checks (issue #206 R3): the repository's declared checks, allowed exactly ───────────────
+
+/** A declared check as the repository's trusted configuration names it. */
+export interface DeclaredCheck {
+  name: string;
+  run: string[];
+  required: boolean;
+}
+
+/** The declared checks of a committed `comforge.config.json` (validation, then optional ones). */
+export function declaredChecks(value: Record<string, unknown> | null | undefined): DeclaredCheck[] {
+  const list = (v: unknown, required: boolean): DeclaredCheck[] =>
+    Array.isArray(v)
+      ? v.flatMap((c) =>
+          c &&
+          typeof c.name === "string" &&
+          Array.isArray(c.run) &&
+          c.run.every((w: unknown) => typeof w === "string")
+            ? [{ name: c.name, run: c.run as string[], required }]
+            : [],
+        )
+      : [];
+  const validation = (value?.validation as { commands?: unknown } | undefined)?.commands;
+  const optional = (value?.verification as { optional?: unknown } | undefined)?.optional;
+  return [...list(validation, true), ...list(optional, false)];
+}
+
+/** Which declared checks the draft allows the agent to run (each exactly, word for word). */
+export function checksAllowed(
+  entry: RepositoryEntry | null | undefined,
+  checks: readonly DeclaredCheck[],
+): DeclaredCheck[] {
+  const rules = entry?.agentPolicy?.commands ?? [];
+  if ((entry?.agentPolicy?.mode ?? "inherit") !== "enforce") return [];
+  return checks.filter((c) =>
+    rules.some((r) => {
+      const words = r.split(" ");
+      return words.length <= c.run.length && words.every((w, i) => c.run[i] === w);
+    }),
+  );
+}
+
+/**
+ * Allows (or stops allowing) exactly the declared checks: each one's own command, never a
+ * shorter prefix or a wildcard. Turning it on enforces the repository's policy, since a command
+ * list means nothing to a client running on its own settings. Other rules are kept as they are.
+ */
+export function setChecks(
+  config: DispatchConfig,
+  key: string,
+  checks: readonly DeclaredCheck[],
+  on: boolean,
+): DispatchConfig {
+  const exact = checks.map((c) => c.run.join(" "));
+  return withPolicy(config, key, (p) => {
+    const current = (p.commands ?? []) as string[];
+    if (on) {
+      p.mode = "enforce";
+      p.commands = [...current, ...exact.filter((c) => !current.includes(c))];
+    } else p.commands = current.filter((c) => !exact.includes(c));
+  });
+}
+
 // ── After merge: the lifecycle's own cleanup (dispatch 0.4.0) ───────────────────────────────
 
 /** `off`: the dispatcher does not look; otherwise the released `cleanup.mode`. */

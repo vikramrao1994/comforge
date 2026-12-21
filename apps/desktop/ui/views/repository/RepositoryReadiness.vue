@@ -14,10 +14,12 @@ import AgentAvatar from "../../../../website/app/components/AgentAvatar.vue";
 import AppNotice from "../../components/AppNotice.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import { clockTime, type Label } from "../../model.ts";
+import { type Blocker, readinessSummary, rootBlockers } from "../../blockers.ts";
+import { setChecks } from "../../permissions.ts";
 import { useRepositoryDraft } from "../../repositoryDraft.ts";
 import { useBridge, useDispatcher } from "../../store.ts";
 
-const emit = defineEmits<{ open: [tab: "environment" | "capabilities" | "automation"] }>();
+const emit = defineEmits<{ open: [tab: "environment" | "capabilities" | "automation" | "governance"] }>();
 const store = useDispatcher();
 const bridge = useBridge();
 const repo = useRepositoryDraft();
@@ -107,6 +109,41 @@ const totals = computed(() => {
 const RANK = { forbidden: 3, missing: 2, unknown: 1 } as const;
 const firstOf = (c: Check) => [...c.findings].sort((a, b) => RANK[b.status] - RANK[a.status])[0] ?? null;
 
+// ── Root blockers (issue #206 R3): one prioritized list, each with its impact and one fix ────
+const blockers = computed<Blocker[]>(() =>
+  rootBlockers({
+    readiness: state.value.status === "read" ? state.value.agents : null,
+    bindings: repo.bindings.value,
+    credentialOf: repo.credentialOf,
+    policy: repo.policy.value,
+    activation: active.value,
+    routeAgent: repo.entry.value?.agent ?? null,
+    allowedAgents: repo.saved.value?.agents?.allowed ?? ["claude-code"],
+  }),
+);
+const summary = computed(() =>
+  readinessSummary(blockers.value, state.value.status === "loading" || repo.policy.value.status === "loading", state.value.status === "read"),
+);
+const SUMMARY: Record<ReturnType<typeof readinessSummary>, Label> = {
+  checking: { text: "Checking", tone: "neutral" },
+  action: { text: "Needs action", tone: "error" },
+  manual: { text: "Manual verification", tone: "warn" },
+  unknown: { text: "Unknown", tone: "neutral" },
+  ready: { text: "Ready to attempt", tone: "ok" },
+};
+const LEVEL_ICON = { action: "i-lucide-circle-x", manual: "i-lucide-hand", unknown: "i-lucide-circle-help" } as const;
+const explained = ref<string | null>(null);
+function fix(b: Blocker) {
+  if (b.fix.kind === "tab") emit("open", b.fix.tab);
+  else if (b.fix.kind === "explain") explained.value = explained.value === b.id ? null : b.id;
+  else {
+    // The exact command a declared check runs, drafted for review: never applied by itself.
+    const d = repo.draft.value;
+    const key = repo.key.value;
+    const command = b.fix.command;
+    if (d && key) repo.draft.value = setChecks(d, key, [{ name: b.id, run: command.split(" "), required: true }], true);
+  }
+}
 const credentialAttention = computed(() => repo.bindings.value.filter((b) => repo.credentialOf(b.from) !== "present").length);
 const active = computed(() =>
   activation({ saved: repo.revision.value, runtime: store.runtime, status: store.status, lastSave: repo.lastSave.value }),
@@ -114,9 +151,36 @@ const active = computed(() =>
 </script>
 
 <template>
+  <section class="pref-section" aria-labelledby="blockers-heading">
+    <div class="section-head">
+      <h2 id="blockers-heading" class="pref-heading">What stands in the way</h2>
+      <StatusTag :label="SUMMARY[summary] as Label" />
+    </div>
+    <div class="pref-group">
+      <div v-for="b in blockers" :key="b.id" class="pref-row blocker" :data-level="b.level">
+        <UIcon :name="LEVEL_ICON[b.level]" class="size-4 blocker-icon" aria-hidden="true" />
+        <div class="pref-text">
+          <span class="pref-label">{{ b.title }}</span>
+          <span class="pref-description">{{ b.impact }}</span>
+          <span v-if="explained === b.id && b.fix.kind === 'explain'" class="pref-description blocker-how">{{ b.fix.text }}</span>
+        </div>
+        <div class="pref-control">
+          <UButton size="xs" :color="b.level === 'action' ? 'primary' : 'neutral'" :variant="b.level === 'action' ? 'solid' : 'outline'" :aria-expanded="b.fix.kind === 'explain' ? explained === b.id : undefined" @click="fix(b)">{{ b.fix.label }}</UButton>
+        </div>
+      </div>
+      <div v-if="blockers.length === 0 && summary === 'ready'" class="pref-row">
+        <div class="pref-text">
+          <span class="pref-label">Nothing known stands in the way</span>
+          <span class="pref-description">Not a promise that the checks pass: they run in the job.</span>
+        </div>
+      </div>
+    </div>
+    <p v-if="blockers.some((b) => b.fix.kind === 'allow-command')" class="pref-note">"Allow exactly this" drafts that one command; nothing is saved until you review and save.</p>
+  </section>
+
   <section class="pref-section" aria-labelledby="ready-heading">
     <div class="section-head">
-      <h2 id="ready-heading" class="pref-heading">Can a job's checks run here?</h2>
+      <h2 id="ready-heading" class="pref-heading">Checks, one by one</h2>
       <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-refresh-cw" :disabled="state.status === 'loading'" @click="read">Check again</UButton>
     </div>
 

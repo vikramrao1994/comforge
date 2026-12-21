@@ -175,25 +175,24 @@ describe("the screens", () => {
     second.wrapper.unmount();
   });
 
-  test("Automation shows the follow-up modes only with an engine that honours them", async () => {
+  test("Capabilities shows the follow-up modes only with an engine that honours them", async () => {
     const next = scenario();
     const { wrapper, store } = await open(next);
-    store.go({ name: "repository", repositoryKey: "widgets", query: "automation" });
+    store.go({ name: "repository", repositoryKey: "widgets", query: "capabilities" });
     await flushPromises();
-    expect(wrapper.text()).toContain("After delivery");
     // Released modes only, as a segmented choice named by its row.
-    const ci = wrapper.findAll('[role="radiogroup"]')[0];
-    expect(ci?.findAll('[role="radio"]').map((r) => r.text())).toEqual(["Off", "Report", "Correct"]);
+    const row = wrapper.findAll(".pref-row").find((r) => r.text().startsWith("Correct CI failures"));
+    expect(row?.findAll('[role="radio"]').map((r) => r.text())).toEqual(["Off", "Report", "Correct"]);
     expect(wrapper.text()).toContain("A correction never disables a test");
     wrapper.unmount();
 
     pinia = createPinia();
     setActivePinia(pinia);
     const old = await open(fakeBridge({ engine: { dispatch: "0.6.0", cli: "0.26.0" } }));
-    old.store.go({ name: "repository", repositoryKey: "widgets", query: "automation" });
+    old.store.go({ name: "repository", repositoryKey: "widgets", query: "capabilities" });
     await flushPromises();
-    expect(old.wrapper.text()).not.toContain("Failed checks");
-    expect(old.wrapper.text()).toContain("Follow-up automation needs dispatch 0.7.0");
+    expect(old.wrapper.text()).not.toContain("Correct CI failures");
+    expect(old.wrapper.text()).toContain("Needs dispatch 0.7.0");
     old.wrapper.unmount();
   });
 });

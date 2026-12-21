@@ -15,7 +15,7 @@ import StatusTag from "../../components/StatusTag.vue";
 import { removeSecretBinding, setSecretBinding } from "../../draft.ts";
 import { useFeedback } from "../../feedback.ts";
 import type { Label } from "../../model.ts";
-import { type Candidate, candidates, type EnvDiscovery, IMPORT_LIMIT, importsByFile, type Selection } from "../../permissions.ts";
+import { type Candidate, candidates, type EnvDiscovery, IMPORT_LIMIT, importsByFile, privileged, type Selection, STATUS_TEXT } from "../../permissions.ts";
 import { type CredentialState, useRepositoryDraft } from "../../repositoryDraft.ts";
 import { useBridge, useDispatcher } from "../../store.ts";
 import EnvImportDialog from "./EnvImportDialog.vue";
@@ -32,12 +32,16 @@ const STATE: Record<CredentialState, Label & { help: string }> = {
   unmanaged: { text: "Not stored by Studio", tone: "neutral", help: "Read from the dispatcher's own environment, not Studio's credential store: Studio cannot check it." },
   unknown: { text: "Unknown", tone: "neutral", help: "The credential store could not be asked. Check again; nothing is assumed." },
 };
-const PHASES = [
-  { value: "verify" as const, label: "Verification" },
-  { value: "agent" as const, label: "Agent" },
-  { value: "both" as const, label: "Both" },
+/** Issue #206 R3: four access modes, the first leaving the value out of every job. */
+const MODES = [
+  { value: "excluded" as const, label: "Excluded" },
+  { value: "agent" as const, label: "Agent only" },
+  { value: "verify" as const, label: "Verification only" },
+  { value: "both" as const, label: "Agent & verification" },
 ];
-type PhaseChoice = (typeof PHASES)[number]["value"];
+const PHASES = MODES.filter((m) => m.value !== "excluded") as { value: "agent" | "verify" | "both"; label: string }[];
+type PhaseChoice = "agent" | "verify" | "both";
+type Mode = PhaseChoice | "excluded";
 const phaseOf = (phases: readonly string[] | undefined): PhaseChoice => {
   const p = phases ?? ["agent"];
   return p.includes("agent") && p.includes("verify") ? "both" : p.includes("agent") ? "agent" : "verify";
@@ -49,12 +53,13 @@ const rows = computed(() =>
 );
 const attention = computed(() => rows.value.filter((r) => r.state !== "present").length);
 
-function setPhase(name: string, choice: PhaseChoice) {
+function setPhase(name: string, choice: Mode) {
   const d = repo.draft.value;
   const key = repo.key.value;
   const b = repo.bindings.value.find((x) => x.name === name);
   if (!d || !key || !b?.from) return;
-  repo.draft.value = setSecretBinding(d, key, { name, account: b.from, phases: phasesFor(choice) });
+  // Excluded: no job receives it. Its stored value stays until removed, so it can come back.
+  repo.draft.value = choice === "excluded" ? removeSecretBinding(d, key, name) : setSecretBinding(d, key, { name, account: b.from, phases: phasesFor(choice) });
 }
 async function remove(name: string, account?: string) {
   const d = repo.draft.value;
@@ -99,6 +104,37 @@ async function discover() {
   list.value = candidates(discovery.value, repo.bindings.value);
 }
 const fresh = computed(() => list.value.filter((c) => c.status === "ok" && !c.bound).length);
+
+// ── One list (issue #206 R3): bound values and discovered names, by filter, never two tables ──
+type View = "given" | "discovered" | "attention" | "all";
+const view = ref<View>("given");
+const query = ref("");
+const discoveredOnly = computed(() => list.value.filter((c) => !repo.bindings.value.some((b) => b.name === c.name)));
+const matches = (name: string) => !query.value.trim() || name.includes(query.value.trim().toUpperCase());
+const shownBound = computed(() =>
+  view.value === "discovered" ? [] : rows.value.filter((r) => matches(r.binding.name) && (view.value !== "attention" || r.state !== "present")),
+);
+const shownDiscovered = computed(() =>
+  view.value === "given" || view.value === "attention" ? [] : discoveredOnly.value.filter((c) => matches(c.name)),
+);
+const VIEWS = computed(() => [
+  { value: "given" as const, label: `Given to jobs · ${rows.value.length}` },
+  { value: "discovered" as const, label: `Discovered · ${discoveredOnly.value.length}` },
+  { value: "attention" as const, label: `Needs attention · ${attention.value}` },
+  { value: "all" as const, label: "All" },
+]);
+/** A discovered name given a mode: imported alone, through the native confirmation, then bound. */
+const confirming = ref<string | null>(null);
+async function giveDiscovered(c: Candidate, mode: Mode, confirmed = false) {
+  if (mode === "excluded" || c.status !== "ok" || !c.handle) return;
+  if (privileged(c.name) && !confirmed) {
+    confirming.value = `${c.name}:${mode}`;
+    return;
+  }
+  confirming.value = null;
+  const p = phasesFor(mode);
+  await importSelected({ [c.name]: { agent: p.includes("agent"), verify: p.includes("verify") } }, list.value);
+}
 async function importSelected(selection: Selection, from: Candidate[]) {
   const key = repo.key.value;
   if (!repo.draft.value || !key) return;
@@ -161,25 +197,46 @@ onMounted(async () => {
       An import could not be undone completely for <code>{{ discovery.unreconciled.join(", ") }}</code>: withheld from jobs until imported again, entered again or removed.
     </AppNotice>
 
+    <div class="env-toolbar">
+      <ChoiceControl v-model="view" :items="VIEWS" aria-label="Show" />
+      <label class="sr-only" for="env-filter">Search names</label>
+      <UInput id="env-filter" v-model="query" size="sm" icon="i-lucide-search" placeholder="Search names" spellcheck="false" autocomplete="off" />
+    </div>
     <div class="pref-group">
-      <div v-if="rows.length === 0" class="pref-row">
+      <div v-if="rows.length === 0 && view === 'given'" class="pref-row">
         <div class="pref-text">
           <span class="pref-label">No value is given to this repository's jobs</span>
-          <span class="pref-description">Import development values from the repository's <code>.env</code> files, or add one by name.</span>
+          <span class="pref-description">Pick names under Discovered, import several from <code>.env</code>, or add one by name.</span>
         </div>
       </div>
-      <div v-for="r in rows" :key="r.binding.name" class="pref-row env-row" :data-state="r.state">
+      <div v-for="r in shownBound" :key="r.binding.name" class="pref-row env-row" :data-state="r.state">
         <div class="pref-text">
           <span class="pref-label"><code>{{ r.binding.name }}</code></span>
           <span class="pref-description">{{ STATE[r.state].help }}</span>
         </div>
         <div class="pref-control env-controls">
-          <USelect size="xs" :model-value="r.phase" :items="PHASES" :aria-label="`Who receives ${r.binding.name}`" @update:model-value="(c: PhaseChoice) => setPhase(r.binding.name, c)" />
+          <USelect size="xs" :model-value="r.phase" :items="MODES" :aria-label="`Who receives ${r.binding.name}`" @update:model-value="(c: Mode) => setPhase(r.binding.name, c)" />
           <StatusTag :label="STATE[r.state]" />
           <UButton v-if="r.state === 'absent' || r.state === 'unreadable'" size="xs" color="neutral" variant="outline" icon="i-lucide-key-round" :disabled="store.busy !== null" @click="resolve(r.binding.name, r.phase)">Resolve</UButton>
           <IconAction action="delete" :label="`Remove ${r.binding.name}${r.binding.from?.startsWith('CFDS_') ? ' and its stored value' : ''}`" :pending="store.busy === 'secret'" @click="remove(r.binding.name, r.binding.from)" />
         </div>
       </div>
+      <div v-for="c in shownDiscovered" :key="`d:${c.name}`" class="pref-row env-row" data-state="discovered">
+        <div class="pref-text">
+          <span class="pref-label"><code class="env-code"><UIcon v-if="c.status === 'ok' && privileged(c.name)" name="i-lucide-shield-alert" class="size-3.5 env-flag" aria-hidden="true" />{{ c.name }}</code></span>
+          <span class="pref-description">{{ c.file ?? "template" }} · {{ c.status === "ok" && privileged(c.name) ? "reads as an admin or production credential: confirm on its own" : STATUS_TEXT[c.status] }}</span>
+          <span v-if="confirming?.startsWith(`${c.name}:`)" class="env-confirm-inline">
+            Include it only if it is a development value with limited reach.
+            <UButton size="xs" color="warning" @click="giveDiscovered(c, confirming.split(':')[1] as Mode, true)">Include {{ c.name }}</UButton>
+            <UButton size="xs" color="neutral" variant="outline" @click="confirming = null">Keep it out</UButton>
+          </span>
+        </div>
+        <div class="pref-control env-controls">
+          <USelect v-if="c.status === 'ok'" size="xs" model-value="excluded" :items="MODES" :aria-label="`Who receives ${c.name}`" :disabled="store.busy !== null" @update:model-value="(m: Mode) => giveDiscovered(c, m)" />
+          <StatusTag v-else :label="{ text: 'Not importable', tone: 'neutral' }" />
+        </div>
+      </div>
+      <div v-if="shownBound.length === 0 && shownDiscovered.length === 0 && (rows.length > 0 || view !== 'given')" class="pref-row pref-description">Nothing matches.</div>
     </div>
     <p class="pref-note">
       Verification runs the repository's own code, which can read its values; the agent phase also lets the agent and every program it runs read them. A value is never shown here, in logs or in exports.

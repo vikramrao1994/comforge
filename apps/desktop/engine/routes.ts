@@ -233,6 +233,10 @@ export const ROUTES = {
       args: ["readiness", ...opt(p.repositoryKey, "--repository"), ...opt(p.client, "--client")],
     }),
   ),
+  /** cli 0.28.0+ (issue #206 R3): a repository's capabilities as outcomes, by key. */
+  capabilities: route("read", z.strictObject({ repositoryKey: repositoryKey.optional() }), (p) => ({
+    args: ["capabilities", ...opt(p.repositoryKey, "--repository")],
+  })),
   status: route("read", none, () => ({ args: ["status"] })),
   inspect: route("read", z.strictObject({ jobId }), (p) => ({ args: ["inspect", p.jobId] })),
   events: route(

@@ -315,14 +315,20 @@ describe("the repository's settings (issue #206)", () => {
 
   test("research and test-first are offered only with an engine that honours them", async () => {
     const old = await openTab(withFiles("0.6.0"), "capabilities");
-    expect(old.text()).not.toContain("Web search");
+    expect(old.findAll('[role="radio"]').some((r) => r.text() === "Search")).toBe(false);
     expect(old.text()).toContain("need dispatch");
     old.unmount();
     const ready = await openTab(withFiles("0.7.0"), "capabilities");
-    expect(ready.text()).toContain("Web search");
+    expect(ready.text()).toContain("Research on the internet");
+    expect(ready.findAll('[role="radio"]').some((r) => r.text() === "Search")).toBe(true);
     ready.unmount();
+    // Test-first is one capability, in one place (not repeated under Governance).
+    const tdd = await openTab(withFiles("0.7.0"), "capabilities");
+    expect(tdd.text()).toContain("Test-first");
+    expect(tdd.findAll('[role="radio"]').map((r) => r.text())).toEqual(expect.arrayContaining(["Committed", "Observe", "Enforce"]));
+    tdd.unmount();
     const governance = await openTab(withFiles("0.7.0"), "governance");
-    expect(governance.text()).toContain("Test-first for new jobs");
+    expect(governance.text()).not.toContain("Test-first for new jobs");
     governance.unmount();
   });
 
@@ -356,7 +362,7 @@ describe("the repository's settings (issue #206)", () => {
       .find((c) => c.text().includes("Research"))
       ?.trigger("click");
     await flushPromises();
-    expect(wrapper.text()).toContain("Applying Research drafts");
+    expect(wrapper.text()).toContain("Research drafts 3 changes");
     expect(wrapper.find(".save-bar").exists()).toBe(false);
     await button(wrapper, "Draft these changes").trigger("click");
     await flushPromises();

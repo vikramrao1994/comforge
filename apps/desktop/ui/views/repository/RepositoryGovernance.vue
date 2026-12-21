@@ -3,6 +3,7 @@
  * The repository's own Comforge setup: files in the repository, previewed by the engine and
  * written only as a reviewed plan. Nothing here commits, pushes or merges.
  */
+import UpdateFailure from "../../components/UpdateFailure.vue";
 import { computed, ref } from "vue";
 import AppNotice from "../../components/AppNotice.vue";
 import StatusTag from "../../components/StatusTag.vue";
@@ -61,11 +62,17 @@ async function preview(kind: "setup" | "agent" | "packages") {
         : { packages: pins.value.trim().split(/\s+/) };
   plan.value = await store.run("preview", () => bridge.repositoryPreview(handle.value!.handle, kind, params));
 }
+const updateFailure = ref<Record<string, unknown> | null>(null);
 async function apply() {
   const p = plan.value?.plan;
   if (!p) return;
+  const kind = planKind.value;
+  updateFailure.value = null;
   const done = await store.run("apply", () => bridge.repositoryApply(p.planId, p.digest));
   plan.value = null;
+  // Issue #206 R2: a refused package update says where and why, and what the rollback did.
+  if (!done && kind === "packages" && store.lastError?.code === "validation-failed" && store.lastError.detail?.phase)
+    updateFailure.value = store.lastError.detail;
   if (done) {
     store.notice = "The files were written locally. Commit them and merge through review: the dispatcher trusts the base branch, never a local file.";
     await describe();
@@ -191,6 +198,7 @@ async function rebuild() {
 
   <PolicyEditor v-if="handle && !plan" :handle="handle.handle" />
 
+  <UpdateFailure v-if="updateFailure && !plan" :detail="updateFailure" />
   <section v-if="!plan" class="panel" aria-labelledby="packages">
     <h2 id="packages">Comforge packages</h2>
     <p class="muted">

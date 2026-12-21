@@ -546,3 +546,14 @@ dl.limits-line dd { margin: 0 0 0 calc(-1 * var(--desk-space-3)); color: var(--u
 }
 .env-code { display: inline-flex; align-items: center; gap: var(--desk-space-1); }
 .env-flag { color: var(--ui-warning); flex: none; }
+.update-output { max-height: 16rem; overflow: auto; margin: var(--desk-space-2) 0 0; padding: var(--desk-space-3); border-radius: var(--radius-group); background: var(--surface-inset); font-size: var(--desk-text-meta); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pref-row.blocker { grid-template-columns: auto minmax(0, 1fr) auto; }
+.blocker[data-level="action"] .blocker-icon { color: var(--ui-error); }
+.blocker[data-level="manual"] .blocker-icon { color: var(--ui-warning); }
+.blocker[data-level="unknown"] .blocker-icon { color: var(--ui-text-toned); }
+.blocker-how { margin-top: var(--desk-space-1); color: var(--ui-text-highlighted); }
+.pref-row.agent-support { display: flex; flex-wrap: wrap; gap: var(--desk-space-3); min-height: 0; padding: 0 0 var(--desk-space-2); border-top: 0 !important; font-size: var(--desk-text-meta); color: var(--ui-text-toned); }
+details.pref-disclosure { margin-top: var(--desk-space-3); }
+details.pref-disclosure > summary { cursor: pointer; color: var(--ui-text-toned); }
+.env-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--desk-space-2); margin-bottom: var(--desk-space-2); }
+.env-confirm-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-2); margin-top: var(--desk-space-1); font-size: var(--desk-text-meta); }

@@ -16,7 +16,6 @@ import { readiness } from "../presentation.ts";
 import { provideRepositoryDraft } from "../repositoryDraft.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { Onboarding, RepositoryHandle } from "../types.ts";
-import GovernanceDefaults from "./repository/GovernanceDefaults.vue";
 import RepositoryAutomation from "./repository/RepositoryAutomation.vue";
 import RepositoryCapabilities from "./repository/RepositoryCapabilities.vue";
 import RepositoryEnvironment from "./repository/RepositoryEnvironment.vue";
@@ -62,6 +61,7 @@ async function describe() {
 onMounted(async () => {
   repo.reload();
   void repo.readPolicy();
+  void repo.readCapabilities();
   void repo.readCredentials();
   try {
     if (key.value) handle.value = await bridge.repositoryOpen(key.value);
@@ -77,6 +77,7 @@ onMounted(async () => {
     problem.value = (error as { message?: string }).message ?? "The repository could not be opened.";
   }
   await describe();
+  await repo.readCommitted(handle.value?.handle);
 });
 
 const ready = computed(() => readiness(onboarding.value, problem.value));
@@ -272,11 +273,10 @@ const leaveAtOnce = (_el: Element, done: () => void) => done();
     <AppNotice v-else>Values belong to a routed repository. Add its route under Automation first.</AppNotice>
   </div>
   <div v-else-if="tab === 'capabilities'" id="panel-capabilities" role="tabpanel" aria-labelledby="tab-capabilities">
-    <RepositoryCapabilities v-if="repo.entry.value" />
+    <RepositoryCapabilities v-if="repo.entry.value" @open="openTab" />
     <AppNotice v-else>Capabilities belong to a routed repository. Add its route under Automation first.</AppNotice>
   </div>
   <div v-else-if="tab === 'governance'" id="panel-governance" role="tabpanel" aria-labelledby="tab-governance">
-    <GovernanceDefaults :handle="handle" />
     <RepositoryGovernance :handle="handle" :onboarding="onboarding" @refresh="describe" />
   </div>
   <div v-else id="panel-automation" role="tabpanel" aria-labelledby="tab-automation">

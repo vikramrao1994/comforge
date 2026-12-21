@@ -155,11 +155,29 @@ export function jobStatus(job: JobSummary): JobStatus {
         );
       return status("done", "Completed.", null, null);
     }
-    case "blocked":
+    case "blocked": {
+      // Issue #206 R3: the precise cause, not "blocked": a launch refused before it started names
+      // what was missing, and says that no launch was used; a changed policy needs a new approval.
+      const finding = (job.preflight ?? []).find((f) => f.remediation);
+      if (job.reason === "policy-changed" || job.reason === "policy-unbound")
+        return status(
+          "stopped",
+          "Needs a new approval: the repository's policy is not the one approved.",
+          { kind: "review-approval", label: "Review approval" },
+          "Review what is in force now and approve again; the old approval is never widened.",
+        );
+      if (job.reason === "preflight-failed" && finding?.remediation)
+        return status(
+          "stopped",
+          `Not started: ${finding.remediation.replace(/^./, (c) => c.toUpperCase())}`,
+          { kind: "retry", label: "Retry" },
+          "No launch was used. Fix it (Repository › Readiness names every blocker), then retry: the approval stays as it was.",
+        );
       return status("stopped", "Stopped before it could continue.", {
         kind: "retry",
         label: "Retry",
       });
+    }
     case "failed":
       return status("stopped", "Failed.", { kind: "retry", label: "Retry" });
     case "uncertain":
