@@ -492,6 +492,14 @@ fn the_runtime_does_not_start_while_the_readiness_check_fails_or_another_runtime
     assert_eq!(r.app.runtime_pause(false).unwrap()["paused"], false);
 }
 
+/// Our own runtime's last heartbeat right after it ended: an engine before CLI 0.28.0 says only
+/// that it is recent (not stale); 0.28.0 and later name the writer and say it stopped or exited
+/// (`stopped`, `runtime.process`), and call it stale however recent the beat. Either way it is
+/// the runtime this application ran, which is what these tests are about.
+fn our_last_heartbeat(heartbeat: &Value) -> bool {
+    heartbeat["stale"] == false || heartbeat["stopped"] == true || heartbeat["runtime"]["process"] == "exited"
+}
+
 #[test]
 fn the_real_runtime_child_starts_once_drains_and_leaves_no_duplicate() {
     let r = rig();
@@ -528,7 +536,7 @@ fn the_real_runtime_child_starts_once_drains_and_leaves_no_duplicate() {
     // Issue #206: its last heartbeat is still recent, and it is ours: stopped, not "started
     // outside this application", and a new start is not refused as another runtime's.
     let after = r.app.runtime_state();
-    assert_eq!(after["heartbeat"]["stale"], false, "the heartbeat is still fresh");
+    assert!(our_last_heartbeat(&after["heartbeat"]), "the heartbeat is ours, recent or reported ended: {}", after["heartbeat"]);
     assert_eq!(after["state"], "stopped");
     assert!(crate::profile::last_exit(&r.app.profile_lock).is_some(), "the exit is kept for the next session");
     // Without the person's consent the engine itself refuses an undeclared deployment.
@@ -563,7 +571,7 @@ fn a_killed_runtime_is_ours_crashed_not_another_runtime() {
     assert!(killed.success());
     assert!(r.app.supervisor.wait_stopped(Duration::from_secs(20)));
     let after = r.app.runtime_state();
-    assert_eq!(after["heartbeat"]["stale"], false, "its last heartbeat is still fresh");
+    assert!(our_last_heartbeat(&after["heartbeat"]), "its last heartbeat is ours, recent or reported ended: {}", after["heartbeat"]);
     assert_eq!(after["state"], "crashed");
     // The exit is recorded for the next session too; a start is not refused as someone else's.
     assert!(crate::profile::last_exit(&r.app.profile_lock).is_some());

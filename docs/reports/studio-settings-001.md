@@ -157,6 +157,9 @@ approval. Not measured: time to import on a real `.env`, and packaged startup.
   `release.json` (0.1.6) follow in the records pull request after the packages are published, as
   for #198: Studio's frozen lockfile cannot name unpublished versions. Until then Studio runs on
   CLI 0.27.0 and says so where readiness, capabilities and the configuration in use need 0.28.0.
+  Published on 21 December 2026 (`@comforge/dispatch` 0.8.0, `@comforge/cli` 0.28.0,
+  `@comforge/mcp` 0.23.0, each read back with provenance and recorded); Studio 0.1.6's pins and
+  release intent followed in issue #208's records pull request.
 - **Not reproduced on the owner's machine.** Why the owner's values read "No value stored" was not
   observed; the fix shows each value's own state, and no stored value is changed or migrated.
 - **The packaged rehearsal uses a throwaway key and a feed on the build machine**: it proves the
