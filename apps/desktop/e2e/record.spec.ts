@@ -177,3 +177,85 @@ for (const motion of ["no-preference", "reduce"] as const) {
     await page.waitForTimeout(1500);
   });
 }
+
+// ── Issue #208: the execution focus, files, the question, a reconnect ───────────────────────
+const events = (from: number, count: number) =>
+  `(() => { const f = window.__fake; const j = f.state.jobs.find((x) => x.state === "running"); for (let i = 0; i < ${count}; i += 1) f.state.events.push({ eventId: j.jobId + ":" + (${from} + i), jobId: j.jobId, sequence: ${from} + i, at: new Date(Date.now() + i * 1000).toISOString(), type: "transition", repository: j.repository, ticket: j.ticket, from: "step-" + (${from} + i), to: "step-" + (${from} + i + 1) }); })()`;
+
+for (const motion of ["no-preference", "reduce"] as const) {
+  const label = motion === "reduce" ? "reduced motion" : "motion";
+  test(`#208 the agent asks, the answer is written, kept, sent once and recorded (${label})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page, "inbox", "running");
+    const id = await page.evaluate(
+      () => (window as unknown as FakeWindow).__fake.state.jobs.find((j) => (j as unknown as { state: string }).state === "running")?.jobId,
+    );
+    await record(
+      page,
+      `(${JOB})(${JSON.stringify(id)}, { reason: "awaiting-answer", intervention: { requestId: "req-${"7".repeat(32)}", kind: "question", state: "pending", text: "Two API versions are documented. Which one should the guide describe?", expiresAt: new Date(Date.now() + 3600000).toISOString() } })`,
+    );
+    await page.locator("#answer").focus();
+    await page.keyboard.type("Version 2, the one the importer calls.", { delay: 25 });
+    await page.waitForTimeout(600);
+    await press(page, /^Overview/);
+    await page.waitForTimeout(800);
+    await press(page, /^Answer: /);
+    await page.waitForTimeout(800);
+    await page.locator("#answer").focus();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await page.waitForTimeout(1200);
+    await record(page, `(${JOB})(${JSON.stringify(id)}, { reason: null, intervention: null })`);
+    await page.waitForTimeout(1200);
+  });
+
+  test(`#208 the activity log follows new rows until the person scrolls back, then counts them (${label})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page, "inbox", "running");
+    await page.getByRole("tab", { name: /^Activity/ }).scrollIntoViewIfNeeded();
+    await record(page, events(100, 14));
+    await page.locator(".feed-scroll").focus();
+    await page.keyboard.press("Home");
+    await page.waitForTimeout(600);
+    await record(page, events(200, 3));
+    await page.waitForTimeout(800);
+    await press(page, /Jump to latest/);
+    await page.waitForTimeout(1200);
+  });
+
+  test(`#208 a job's files: filter, gallery, an image, an inert HTML mockup, a refusal (${label})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page, "artifacts", "files");
+    await page.getByRole("radio", { name: "Gallery" }).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(1200);
+    await page.getByRole("radio", { name: "List" }).focus();
+    await page.keyboard.press("Enter");
+    await press(page, /^Mockups/);
+    await press(page, "Open inbox-mockup.png");
+    await page.keyboard.press("+");
+    await page.waitForTimeout(900);
+    await page.keyboard.press("0");
+    await page.waitForTimeout(600);
+    await page.keyboard.press("ArrowLeft");
+    await page.waitForTimeout(1200);
+    await page.getByRole("radio", { name: "Source" }).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(1200);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(600);
+    await press(page, /^All /);
+    await press(page, "Open lane.jpg");
+    await page.waitForTimeout(1200);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(800);
+  });
+
+  test(`#208 offline, then reconnected: out of date said once, nothing shown as working (${label})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page, "large");
+    await record(page, `window.__fake.state.fail["read:status"] = { code: "engine-lost", message: "the engine stopped", detail: {} }`);
+    await page.waitForTimeout(1200);
+    await record(page, `window.__fake.state.fail["read:status"] = undefined`);
+    await page.waitForTimeout(1200);
+  });
+}

@@ -6,6 +6,36 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.7
+
+A visual execution workspace: a job reads as one execution with one inspector, its files open in
+the window, the agent's question is answered in place, and the overview says at a glance who is
+working where. A developer preview, like 0.1.6. Nothing gains authority: every action is the
+dispatcher's own control, confirmed natively as before.
+
+- **One inspector per job**: Activity, Checks, Evidence, Files and Details, one at a time, the tab
+  kept per job. Activity is the dispatcher's journal as a log (who acted, when, in which attempt,
+  repeats counted on one row); it follows new rows only while you are at its end, and **Jump to
+  latest** brings you back. A new row arrives with one short halo, never on the first read or after
+  a reconnect; reduced motion makes it instant.
+- **Files**: the specification issue's and the pull request's artifacts, by kind and name, as a
+  list or a gallery, each with what it is worth (trusted manifest, superseded, expired, revoked,
+  untrusted, or unmanaged and never verified). A file is read only when you open it, checked
+  against its manifest (size, SHA-256, a type its bytes do not contradict) before anything is
+  shown. Images zoom and pan; Markdown, JSON, logs and diffs are text; an HTML mockup is an inert
+  outline or its source and SVG its source: nothing is rendered as a page, run or loaded. PDFs,
+  videos and archives are saved with **Save a copy** (a system dialog, the digest checked again).
+- **Evidence by what it is worth**: verified at the exact head, not run or incomplete, failed, for
+  another head, a protected or a same-user tool record, not observed, or the agent's own report.
+  Green only for exact-head verification and protected records.
+- **The agent's question** in one surface: its words, its job, attempt, request and expiry, one
+  answer field that grows as you type, Cmd+Enter (Ctrl+Enter) to send once; the draft is kept when
+  you open another job, and a newer question never takes it without you choosing to answer it.
+- **Overview at a glance**: each repository with who is recorded working, apart from the agent its
+  configuration names, and its jobs by phase; a count opens Executions showing only those jobs.
+  What needs you is grouped by kind, a few rows each. Executions shows fifty rows at a time.
+- **Workflows**: each job at a stage has its one next action and a Files entry.
+
 ## 0.1.6
 
 Repository settings that work by their route, say what stands in the way, and describe outcomes.

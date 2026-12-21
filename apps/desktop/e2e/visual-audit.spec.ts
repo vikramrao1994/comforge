@@ -196,7 +196,8 @@ if (OUT) {
       query: "scenario=settings-mcp&view=follow-up",
       run: async (page) => {
         (await either(page, [page.getByRole("tab", { name: /^Evidence/ }), page.getByText("Tools used", { exact: true })])).click();
-        await expect(page.getByText(/search|lookup/).first()).toBeVisible();
+        // The useful result: what the tool record is worth (protected, same-user or telemetry).
+        await expect(page.getByText(/Protected record|Same-user record|Agent-writable telemetry/).first()).toBeVisible();
         return 1;
       },
     },

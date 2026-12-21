@@ -1,6 +1,6 @@
 /**
  * Issue #208 §5: the presentation contract, versioned and framework-neutral. What another
- * surface (the website, a React/KERN console) needs to show a Comforge job the way Studio does,
+ * surface (the website, a console in another framework) needs to show a Comforge job the way Studio does,
  * without Studio's components, its theme values or its security boundary: a closed visual-state
  * vocabulary derived from the dispatcher's canonical job state, the lifecycle's stage keys,
  * evidence kinds, motion roles and the agent identities (whose face and geometry stay in

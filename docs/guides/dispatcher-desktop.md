@@ -346,10 +346,45 @@ OpenCode, or another runner under its own name), never a sign that it is install
 using a given model. A delivered pull request whose checks are pending or cannot be judged is not shown as
 done, and a stage in progress while no dispatcher listens says it is not advancing.
 
+Under the stages, one inspector holds the rest of the job, one tab at a time, and keeps the tab
+you chose for each job: **Activity** (the dispatcher's journal as a log, oldest first: who acted,
+when and in which attempt, repeated events counted on one row; it follows new rows only while you
+are at its end, and **Jump to latest** brings you back), **Checks** (validation, the pull
+request, its head, the checks and cleanup, each on its own), **Evidence** (what each piece is
+worth: verified at the exact head, not run or incomplete, failed, for another head, a protected
+or a same-user tool record, not observed, or only what the agent says of itself), **Files** and
+**Details** (the job's identifiers, its authorization and the end of the agent's output).
+
+When the agent asks a question, the question is the call to action: its words (untrusted text),
+the job, attempt and request it belongs to and when it expires, and one answer field. The answer
+is kept if you open another job and come back, Cmd+Enter (Ctrl+Enter) sends it once, and a newer
+question never takes it without you choosing to answer that one.
+
+**Overview** shows each repository at a glance: who is recorded working now, kept apart from the
+agent the configuration names, and how many jobs need you, are working, waiting, stopped or done;
+a count opens **Executions** showing only those jobs. What needs you is grouped by kind, a few
+rows each.
+
 **Workflows** shows the lifecycle every job follows for one repository as a lane of stages, each
 with a short label and how many jobs are at it; choose a stage to see who or what decides it, what
 the repository's configuration says about it (names only), and the jobs at it with their agents. It changes nothing; a repository's agent, permissions and
 follow-up are changed under **Repositories**.
+
+### View a job's files
+
+**Files** lists the specification issue's and the pull request's artifacts when you open the tab
+(nothing is downloaded to list them), filtered by kind or name, as a list or a gallery. Each row
+says what the file is worth: a trusted manifest, superseded, expired, revoked, untrusted, or an
+attachment a person dropped into the issue with no manifest (never verified, never read here).
+Opening a file reads it through `comforge artifacts get`, which checks it against its manifest,
+and Studio checks the bytes again (size, SHA-256 and a type the bytes do not contradict) before it
+shows anything. Images are shown with fit and zoom; Markdown, JSON, logs and diffs as text; an
+HTML mockup as an inert outline or its source, never as a page; SVG as its source. PDFs, videos
+and archives are not previewed: **Save a copy** asks where in a system dialog, checks the digest
+again and writes only that file. Files over 5 MB are opened on GitHub. Arrow keys move between
+files, Escape closes the viewer and returns to the row you opened. A file whose listing later says
+it is revoked or expired is forgotten from memory, never shown again from it. Workflow rows have
+the same **Files** entry.
 
 ## Search knowledge
 
