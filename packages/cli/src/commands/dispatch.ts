@@ -47,6 +47,8 @@ export const DISPATCH_ACTIONS = [
   "prepare",
   "capabilities",
   "reconcile",
+  "mcp",
+  "mcp-probe",
   "scan",
   "authorize",
   "answer",
@@ -76,6 +78,8 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
   capabilities: ["--repository"],
   // 0.28.0 (issue #206 R2): a held job whose work the lifecycle shows delivered outside it.
   reconcile: ["--pr", "--expect-head", "--execute"],
+  mcp: ["--repository"],
+  "mcp-probe": ["--repository", "--server", "--client", "--scope", "--timeout"],
   // 0.28.0 (issue #206 R2): the engine-derived unsigned grant for one job, for a remote signer.
   prepare: [
     "--defer",
@@ -201,6 +205,10 @@ export interface DispatchOptions {
   requestId?: string;
   text?: string;
   client?: string;
+  /** 0.28.0 (issue #206 R4): `mcp-probe`'s server alias, and the discovered entry's scope. */
+  server?: string;
+  scope?: string;
+  timeout?: number;
   delivery?: string;
   hours?: number;
   launches?: number;
@@ -1653,6 +1661,51 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
           ...(followUpOf(options) ? { followUp: followUpOf(options) } : {}),
           ...(options.defer ? { deferrals: options.defer.split(",").filter(Boolean) } : {}),
         });
+      }
+      case "mcp":
+      case "mcp-probe": {
+        // 0.28.0 (issue #206 R4 §1): the MCP servers this account's clients hold, and the
+        // owner's own handshake with one. Discovery reads files only; nothing is launched
+        // without `mcp-probe`, which starts the one server named and stops it.
+        const d = dispatcher as unknown as {
+          mcpServers?: (o: { repository: string }) => Promise<Record<string, unknown>>;
+          mcpProbe?: (o: {
+            repository: string;
+            server: string;
+            from?: { client: string; scope: string };
+            timeoutSeconds?: number;
+          }) => Promise<Record<string, unknown>>;
+        };
+        if (typeof d.mcpServers !== "function" || typeof d.mcpProbe !== "function")
+          return fail("usage", "this @comforge/dispatch has no MCP discovery: 0.8.0 or later");
+        if (!options.repository)
+          return fail("usage", `dispatch ${options.action} needs --repository`);
+        if (options.action === "mcp")
+          return { action: "mcp", ...(await d.mcpServers({ repository: options.repository })) };
+        if (!options.server) return fail("usage", "dispatch mcp-probe needs --server ALIAS");
+        if ((options.client === undefined) !== (options.scope === undefined))
+          return fail(
+            "usage",
+            "a discovered server is named by --client and --scope together; neither names a policy server",
+          );
+        if (
+          options.client !== undefined &&
+          !["claude-code", "codex", "opencode"].includes(options.client)
+        )
+          return fail("usage", "--client claude-code|codex|opencode");
+        if (options.scope !== undefined && !["user", "local", "project"].includes(options.scope))
+          return fail("usage", "--scope user|local|project");
+        return {
+          action: "mcp-probe",
+          ...(await d.mcpProbe({
+            repository: options.repository,
+            server: options.server,
+            ...(options.client && options.scope
+              ? { from: { client: options.client, scope: options.scope } }
+              : {}),
+            ...(options.timeout !== undefined ? { timeoutSeconds: options.timeout } : {}),
+          })),
+        };
       }
       case "reconcile": {
         if (

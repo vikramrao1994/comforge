@@ -254,3 +254,56 @@ export function planReadiness(input: ReadinessInput): {
     },
   };
 }
+
+/**
+ * 0.8.0 (issue #206 R4 §1): whether each MCP server a repository's policy names can start and
+ * be held for one agent, before any authorization. Nothing is started: a handshake is the
+ * owner's own act (`mcp-probe`).
+ */
+export interface McpServerReadiness {
+  server: string;
+  /**
+   * ready: it can start and the client is held to it; missing: something it needs is absent;
+   * unsupported: this client cannot be given exactly these servers (it gets none);
+   * unverified: started as is (`declared`), so its tools and read-only claim are the operator's word.
+   */
+  status: "ready" | "missing" | "unsupported" | "unverified";
+  reasons: (
+    | "command-missing"
+    | "env-missing"
+    | "secret-env-withheld"
+    | "client-not-enforceable"
+    | "declared-unverified"
+  )[];
+  /** The variable names concerned (never values). */
+  env: string[];
+}
+
+export function mcpReadiness(input: {
+  servers: readonly { id: string; command: string; env: readonly string[]; mode: string }[];
+  enforcement: string;
+  env: Readonly<Record<string, string | undefined>>;
+  executable(file: string): boolean;
+  secretEnv: RegExp;
+}): McpServerReadiness[] {
+  return input.servers.map((s) => {
+    const reasons: McpServerReadiness["reasons"] = [];
+    const env: string[] = [];
+    if (input.enforcement !== "enforced") reasons.push("client-not-enforceable");
+    if (!input.executable(s.command)) reasons.push("command-missing");
+    const secret = s.env.filter((n) => input.secretEnv.test(n));
+    const absent = s.env.filter((n) => !input.secretEnv.test(n) && input.env[n] === undefined);
+    if (secret.length > 0) reasons.push("secret-env-withheld");
+    if (absent.length > 0) reasons.push("env-missing");
+    env.push(...secret, ...absent);
+    if (s.mode === "declared") reasons.push("declared-unverified");
+    const status = reasons.includes("client-not-enforceable")
+      ? "unsupported"
+      : reasons.some((r) => r !== "declared-unverified")
+        ? "missing"
+        : reasons.length > 0
+          ? "unverified"
+          : "ready";
+    return { server: s.id, status, reasons, env };
+  });
+}

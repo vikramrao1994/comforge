@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { EffectivePolicy } from "../src/policy.ts";
-import { clientRuleAllows, type DeclaredCheck, planReadiness } from "../src/readiness.ts";
+import {
+  clientRuleAllows,
+  type DeclaredCheck,
+  mcpReadiness,
+  planReadiness,
+} from "../src/readiness.ts";
 
 /** Programs per PATH, as a resolver sees them: nothing is run. */
 const AGENT = "/agent/bin";
@@ -162,5 +167,46 @@ describe("Claude Code's allow rules, as the client matches them", () => {
     expect(clientRuleAllows(["Bash(bun run test:e2e)"], run("bun run test:e2e"))).toBe(true);
     expect(clientRuleAllows(["Bash"], run("anything at all"))).toBe(true);
     expect(clientRuleAllows(["Read", "WebSearch"], run("bun run test"))).toBe(false);
+  });
+});
+
+describe("#206 R4: MCP servers in readiness", () => {
+  const SECRET = /(TOKEN|SECRET|KEY)$/;
+  const run = (over: Partial<Parameters<typeof mcpReadiness>[0]> = {}) =>
+    mcpReadiness({
+      servers: [
+        { id: "notes", command: "/opt/notes", env: [], mode: "proxied" },
+        { id: "docs", command: "/opt/docs", env: ["DOCS_HOME", "DOCS_TOKEN"], mode: "proxied" },
+        { id: "gone", command: "/opt/gone", env: [], mode: "proxied" },
+        { id: "raw", command: "/opt/notes", env: [], mode: "declared" },
+      ],
+      enforcement: "enforced",
+      env: {},
+      executable: (f) => f !== "/opt/gone",
+      secretEnv: SECRET,
+      ...over,
+    });
+
+  test("ready, missing (with the names), stale and declared-unverified", () => {
+    expect(run()).toEqual([
+      { server: "notes", status: "ready", reasons: [], env: [] },
+      {
+        server: "docs",
+        status: "missing",
+        reasons: ["secret-env-withheld", "env-missing"],
+        env: ["DOCS_TOKEN", "DOCS_HOME"],
+      },
+      { server: "gone", status: "missing", reasons: ["command-missing"], env: [] },
+      { server: "raw", status: "unverified", reasons: ["declared-unverified"], env: [] },
+    ]);
+  });
+
+  test("a client that cannot be held to the servers is unsupported for each", () => {
+    expect(run({ enforcement: "unenforceable" }).map((r) => r.status)).toEqual([
+      "unsupported",
+      "unsupported",
+      "unsupported",
+      "unsupported",
+    ]);
   });
 });

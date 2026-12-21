@@ -6,7 +6,9 @@ import {
   randomUUID,
 } from "node:crypto";
 import {
+  accessSync,
   closeSync,
+  existsSync,
   constants as fsConstants,
   fstatSync,
   lstatSync,
@@ -17,6 +19,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -103,6 +106,13 @@ import {
   refusalEventKey,
 } from "./lifecycle.ts";
 import {
+  type DiscoveryHost,
+  discoveredLaunch,
+  discoverMcpServers,
+  type McpClient,
+} from "./mcpDiscovery.ts";
+import { type McpProbe, probeResult } from "./mcpProbe.ts";
+import {
   ACTIVE_STATES,
   type AgentOutcome,
   type Candidate,
@@ -141,7 +151,7 @@ import {
 } from "./ports.ts";
 import { firstFailure, type PreflightFinding, resolveProgram, runPreflight } from "./preflight.ts";
 import { agentPrompt, type Continuation } from "./prompt.ts";
-import { planReadiness } from "./readiness.ts";
+import { mcpReadiness, planReadiness } from "./readiness.ts";
 import {
   backoffMs,
   type Checkpoint,
@@ -6345,11 +6355,29 @@ export function createDispatcher(options: DispatcherOptions) {
             forbiddenRoots: [],
           });
         } catch {}
+        // Issue #206 R4: the policy's MCP servers, as written (a client that cannot be held
+        // to them gets none, and says so here).
+        const declaredMcp = Object.entries(entry.agentPolicy?.mcp ?? {}).map(([sid, sv]) => ({
+          id: sid,
+          command: sv.command,
+          env: sv.env ?? [],
+          mode: sv.mode,
+        }));
         const base = {
           repository: key,
           agent: id,
           policy: p.digest,
           launchable: p.refusals.length === 0,
+          mcp:
+            entry.agentPolicy?.mode === "enforce"
+              ? mcpReadiness({
+                  servers: declaredMcp,
+                  enforcement: p.mcp.enforcement,
+                  env: options.env,
+                  executable: discoveryHost().executable,
+                  secretEnv: SECRET_ENV,
+                })
+              : [],
         };
         if (!declared) {
           out.push({ ...base, declared: "unavailable", problem, checks: [], summary: null });
@@ -6396,6 +6424,134 @@ export function createDispatcher(options: DispatcherOptions) {
       });
     }
     return { schema: SCHEMAS.result, repositories: out, at: now() };
+  }
+
+  /**
+   * 0.8.0 (issue #206 R4 §1): the MCP servers this account's agent clients are configured with,
+   * as seen from one repository, and the state of the servers its policy names. Reads files only.
+   */
+  function discoveryHost(): DiscoveryHost {
+    return {
+      home: host.home,
+      read: (file) => readRegular(file, 16 * 1_048_576),
+      exists: (file) => existsSync(file),
+      executable: (file) => {
+        try {
+          accessSync(file, fsConstants.X_OK);
+          return statSync(file).isFile();
+        } catch {
+          return false;
+        }
+      },
+      pathDirs: (options.env.PATH ?? "").split(path.delimiter).filter((d) => path.isAbsolute(d)),
+    };
+  }
+
+  function repositoryFor(repository: string): RepositoryEntry {
+    const entry = config.repositories[repository];
+    if (!entry)
+      fail("usage", `no repository ${repository} in the dispatch configuration`, { repository });
+    return entry as RepositoryEntry;
+  }
+
+  async function mcpServers(opts: { repository: string }) {
+    const entry = repositoryFor(opts.repository);
+    const agent = config.agents.default;
+    const adapter = options.agents.get(agent);
+    const policy = adapter
+      ? effectivePolicy(config, opts.repository, adapter, entry.checkout)
+      : null;
+    return {
+      schema: SCHEMAS.result,
+      repository: opts.repository,
+      discovery: discoverMcpServers(discoveryHost(), entry.checkout, policy?.mcp.servers ?? []),
+      at: now(),
+    };
+  }
+
+  /**
+   * 0.8.0 (issue #206 R4 §1): the owner's handshake with one server: a policy server by alias,
+   * or a discovered one by client, scope and alias. Run only when asked, through the proxy's
+   * executable (a fresh private directory, a minimal environment), under a deadline.
+   */
+  async function mcpProbe(opts: {
+    repository: string;
+    server: string;
+    from?: { client: McpClient; scope: "user" | "local" | "project" };
+    timeoutSeconds?: number;
+  }) {
+    const entry = repositoryFor(opts.repository);
+    let launch: { command: string; args: string[]; env: string[] } | null = null;
+    if (opts.from) {
+      const found = discoveredLaunch(discoveryHost(), entry.checkout, {
+        ...opts.from,
+        alias: opts.server,
+      });
+      // A discovered server runs with the dispatcher's base environment only: the values its
+      // client file holds are never read into a process the dispatcher starts.
+      launch = found ? { ...found, env: [] } : null;
+    } else {
+      const adapter = options.agents.get(config.agents.default);
+      const sv = adapter
+        ? effectivePolicy(config, opts.repository, adapter, entry.checkout).mcp.servers.find(
+            (x) => x.id === opts.server,
+          )
+        : undefined;
+      launch = sv
+        ? {
+            command: sv.command,
+            args: sv.args,
+            env: sv.env.filter((n) => !SECRET_ENV.test(n) && typeof options.env[n] === "string"),
+          }
+        : null;
+    }
+    if (!launch)
+      fail(
+        "usage",
+        `no stdio MCP server ${opts.server} that can be started for ${opts.repository}`,
+        {
+          repository: opts.repository,
+          server: opts.server,
+        },
+      );
+    const timeout = Math.min(30, Math.max(1, opts.timeoutSeconds ?? 10));
+    const run = launch as { command: string; args: string[]; env: string[] };
+    const env = Object.fromEntries(
+      ["PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TZ", ...run.env].flatMap((n) =>
+        typeof options.env[n] === "string" ? [[n, options.env[n] as string]] : [],
+      ),
+    );
+    const ran = await options.processes.run({
+      executable: MCP_PROXY.executable,
+      args: [
+        MCP_PROXY.script,
+        "--probe",
+        "--timeout",
+        String(timeout),
+        ...run.env.flatMap((n) => ["--env", n]),
+        "--",
+        run.command,
+        ...run.args,
+      ],
+      cwd: tmpdir(),
+      env,
+      timeoutMs: (timeout + 5) * 1000,
+      maxOutputBytes: 1_048_576,
+    });
+    let probe: McpProbe | null = null;
+    try {
+      const parsed = JSON.parse(ran.stdout.trim().split("\n").at(-1) ?? "");
+      // The proxy's own summary, from this package: kept as it printed it.
+      if (parsed?.schema === "comforge-mcp-probe/v1") probe = parsed as McpProbe;
+    } catch {}
+    return {
+      schema: SCHEMAS.result,
+      repository: opts.repository,
+      server: opts.server,
+      source: opts.from ? `${opts.from.client}:${opts.from.scope}` : "policy",
+      probe: probe ?? probeResult(undefined, undefined, ran.timedOut ? "timeout" : "exited"),
+      at: now(),
+    };
   }
 
   async function doctor(opts: { offline: boolean; repository?: string }) {
@@ -6879,6 +7035,8 @@ export function createDispatcher(options: DispatcherOptions) {
     readiness,
     prepare,
     capabilities,
+    mcpServers,
+    mcpProbe,
     reconcileDelivered,
     answer,
     followUp,

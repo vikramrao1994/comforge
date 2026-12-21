@@ -316,6 +316,51 @@ describe("issue #206 (R3): dispatch capabilities", () => {
   });
 });
 
+describe("issue #206 (R4): dispatch mcp and mcp-probe", () => {
+  test("discovery reads files only and answers by configuration key; a probe names what it starts", async () => {
+    world = createWorld();
+    withRepository(world);
+    const cfg = dispatchConfig(world);
+    const run = (...args: string[]) => world.cli(["dispatch", ...args, "--config", cfg]);
+    const found = await run("mcp", "--repository", "widgets");
+    expect(found.code).toBe(0);
+    expect(found.json).toMatchObject({
+      action: "mcp",
+      repository: "widgets",
+      discovery: { schema: "comforge-mcp-discovery/v1", policy: [] },
+    });
+    expect(Array.isArray(found.json.discovery.servers)).toBe(true);
+    expect((await run("mcp")).json.error).toBe("usage");
+    expect((await run("mcp-probe", "--repository", "widgets")).json.error).toBe("usage");
+    // A discovered server is named by client and scope together.
+    expect(
+      (await run("mcp-probe", "--repository", "widgets", "--server", "notes", "--client", "codex"))
+        .json.error,
+    ).toBe("usage");
+    expect(
+      (
+        await run(
+          "mcp-probe",
+          "--repository",
+          "widgets",
+          "--server",
+          "notes",
+          "--client",
+          "codex",
+          "--scope",
+          "global",
+        )
+      ).json.error,
+    ).toBe("usage");
+    // No such server in the policy: refused, nothing started.
+    expect(
+      (await run("mcp-probe", "--repository", "widgets", "--server", "notes")).json.error,
+    ).toBe("usage");
+    // A flag of another action is refused.
+    expect((await run("mcp", "--repository", "widgets", "--server", "x")).json.error).toBe("usage");
+  });
+});
+
 describe("issue #206 (R1): dispatch readiness", () => {
   test("the trusted base's declared checks, by configuration key, before any authorization", async () => {
     world = createWorld();

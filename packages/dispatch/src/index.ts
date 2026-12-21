@@ -366,6 +366,8 @@ export {
   type CheckReadiness,
   clientRuleAllows,
   type DeclaredCheck,
+  type McpServerReadiness,
+  mcpReadiness,
   planReadiness,
   READINESS_REASONS,
   READINESS_STATUSES,
@@ -468,6 +470,18 @@ export {
   parseInterventionDetailEvent,
   sealAnswerText,
 } from "./intervention.ts";
+export {
+  codexServers,
+  type DiscoveredMcpServer,
+  type DiscoveryHost,
+  discoveredLaunch,
+  discoverMcpServers,
+  type McpClient,
+  type McpDiscovery,
+  type PolicyServerState,
+  shownArg,
+} from "./mcpDiscovery.ts";
+export { type McpProbe, PROBE_MAX_TOOLS, type ProbedTool, probeResult } from "./mcpProbe.ts";
 // Revision 2 (R8): the host-owned MCP proxy that enforces a repository policy's tool allowlist.
 export {
   createMcpProxy,

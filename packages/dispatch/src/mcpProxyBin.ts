@@ -4,12 +4,16 @@ import { appendFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
+import { probeResult } from "./mcpProbe.ts";
 import { createMcpProxy } from "./mcpProxy.ts";
 
 /**
  * The MCP proxy's executable (issue #175, owner revision 2, R8), started by the agent's client in
  * place of a policy's MCP server:
  *   mcpProxyBin --allow tool[,tool] [--pin tool=sha256]... -- <server command> [args...]
+ *   mcpProxyBin --probe [--timeout SECONDS] [--env NAME]... -- <server command> [args...]
+ * (0.8.0, issue #206 R4: the second form is the owner's handshake: `initialize` and
+ * `tools/list` only, one JSON result on standard output, then the server is stopped.)
  * It starts the server with the same environment and filters every message (see `mcpProxy.ts`).
  * A malformed line is dropped, never forwarded.
  */
@@ -20,6 +24,8 @@ function parse(argv: readonly string[]) {
   const pins: Record<string, string> = {};
   let record: string | null = null;
   let server = "server";
+  let probe = false;
+  let timeout = 10;
   let i = 0;
   for (; i < argv.length; i++) {
     const a = argv[i] as string;
@@ -45,12 +51,17 @@ function parse(argv: readonly string[]) {
     } else if (a === "--server") {
       server = String(argv[++i] ?? "");
       if (!/^[a-z][a-z0-9-]{0,31}$/.test(server)) throw new Error("--server ALIAS");
+    } else if (a === "--probe") probe = true;
+    else if (a === "--timeout") {
+      timeout = Number(argv[++i]);
+      if (!Number.isInteger(timeout) || timeout < 1 || timeout > 30)
+        throw new Error("--timeout 1-30");
     } else throw new Error(`unknown option ${a}`);
   }
   const command = argv[i + 1];
-  if (!command || allow.length === 0)
+  if (!command || (allow.length === 0 && !probe))
     throw new Error("usage: --allow TOOLS [--pin T=SHA]... -- COMMAND [ARGS]");
-  return { allow, pins, env, record, server, command, args: argv.slice(i + 2) };
+  return { allow, pins, env, record, server, probe, timeout, command, args: argv.slice(i + 2) };
 }
 
 const opts = parse(process.argv.slice(2));
@@ -65,7 +76,8 @@ const serverEnv = Object.fromEntries(
 const cwd = mkdtempSync(path.join(tmpdir(), "comforge-mcp-"));
 const child = spawn(opts.command, opts.args, {
   cwd,
-  stdio: ["pipe", "pipe", "inherit"],
+  // A probe never relays the server's own error output: it could hold anything.
+  stdio: ["pipe", "pipe", opts.probe ? "ignore" : "inherit"],
   env: serverEnv,
 });
 child.stdin?.on("error", () => {});
@@ -76,42 +88,93 @@ for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"] as const)
   });
 const write = (stream: NodeJS.WritableStream) => (m: unknown) =>
   stream.write(`${JSON.stringify(m)}\n`);
-// Observed calls: one line each (the server alias, the tool, how it ended, how long), bounded;
-// never an argument or a result. Written by this process, which runs as the agent's user: what an
-// agent with an unrestricted shell could alter, and labelled so (issue #206 R4).
-let recorded = 0;
-const observe = opts.record
-  ? (c: { tool: string; outcome: string; ms?: number }) => {
-      if (recorded >= 2000) return;
-      recorded += 1;
-      try {
-        appendFileSync(
-          opts.record as string,
-          `${JSON.stringify({ schema: "comforge-mcp-call/v1", server: opts.server, tool: c.tool, outcome: c.outcome, ...(c.ms === undefined ? {} : { ms: c.ms }), at: new Date().toISOString() })}\n`,
-          { mode: 0o600 },
-        );
-      } catch {}
-    }
-  : undefined;
-const proxy = createMcpProxy(
-  { allow: opts.allow, pins: opts.pins },
-  {
-    toClient: write(process.stdout),
-    toServer: write(child.stdin as NodeJS.WritableStream),
-    ...(observe ? { observe } : {}),
-  },
-);
-const lines = (stream: NodeJS.ReadableStream, on: (m: unknown) => void) =>
-  createInterface({ input: stream }).on("line", (line) => {
-    // A line past 4 MiB is dropped unread.
+if (opts.probe) probe();
+else relay();
+
+function probe(): void {
+  const answers = new Map<number, unknown>();
+  let done = false;
+  const finish = (failure: "timeout" | "exited" | "protocol" | null) => {
+    if (done) return;
+    done = true;
+    process.stdout.write(
+      `${JSON.stringify(probeResult(answers.get(1), answers.get(2), failure))}\n`,
+    );
+    child.kill("SIGTERM");
+    setTimeout(() => process.exit(0), 50);
+  };
+  const timer = setTimeout(() => finish("timeout"), opts.timeout * 1000);
+  const send = write(child.stdin as NodeJS.WritableStream);
+  child.on("error", () => finish("exited"));
+  child.on("exit", () => finish("exited"));
+  createInterface({ input: child.stdout as NodeJS.ReadableStream }).on("line", (line) => {
     if (line.length > 4 * 1024 * 1024) return;
+    let m: { id?: unknown };
     try {
-      on(JSON.parse(line));
+      m = JSON.parse(line);
     } catch {
-      // Not JSON-RPC: dropped.
+      return;
+    }
+    if (m.id === 1 && !answers.has(1)) {
+      answers.set(1, m);
+      send({ jsonrpc: "2.0", method: "notifications/initialized" });
+      send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
+    } else if (m.id === 2) {
+      answers.set(2, m);
+      clearTimeout(timer);
+      finish(null);
     }
   });
-lines(process.stdin, (m) => proxy.fromClient(m));
-lines(child.stdout as NodeJS.ReadableStream, (m) => proxy.fromServer(m));
-process.stdin.on("end", () => child.stdin?.end());
-child.on("exit", (code) => process.exit(code ?? 1));
+  send({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "comforge-dispatch-probe", version: "1" },
+    },
+  });
+}
+
+function relay(): void {
+  // Observed calls: one line each (the server alias, the tool, how it ended, how long), bounded;
+  // never an argument or a result. Written by this process, which runs as the agent's user: what an
+  // agent with an unrestricted shell could alter, and labelled so (issue #206 R4).
+  let recorded = 0;
+  const observe = opts.record
+    ? (c: { tool: string; outcome: string; ms?: number }) => {
+        if (recorded >= 2000) return;
+        recorded += 1;
+        try {
+          appendFileSync(
+            opts.record as string,
+            `${JSON.stringify({ schema: "comforge-mcp-call/v1", server: opts.server, tool: c.tool, outcome: c.outcome, ...(c.ms === undefined ? {} : { ms: c.ms }), at: new Date().toISOString() })}\n`,
+            { mode: 0o600 },
+          );
+        } catch {}
+      }
+    : undefined;
+  const proxy = createMcpProxy(
+    { allow: opts.allow, pins: opts.pins },
+    {
+      toClient: write(process.stdout),
+      toServer: write(child.stdin as NodeJS.WritableStream),
+      ...(observe ? { observe } : {}),
+    },
+  );
+  const lines = (stream: NodeJS.ReadableStream, on: (m: unknown) => void) =>
+    createInterface({ input: stream }).on("line", (line) => {
+      // A line past 4 MiB is dropped unread.
+      if (line.length > 4 * 1024 * 1024) return;
+      try {
+        on(JSON.parse(line));
+      } catch {
+        // Not JSON-RPC: dropped.
+      }
+    });
+  lines(process.stdin, (m) => proxy.fromClient(m));
+  lines(child.stdout as NodeJS.ReadableStream, (m) => proxy.fromServer(m));
+  process.stdin.on("end", () => child.stdin?.end());
+  child.on("exit", (code) => process.exit(code ?? 1));
+}
