@@ -1,12 +1,12 @@
 {
   "schema": "comforge-desktop-release-intent/v1",
-  "version": "0.1.6",
-  "summary": "Repository settings that work by their route and say what stands in the way: readiness before you approve, capabilities as outcomes, MCP connections with a record of what tools were used, on the engine with CLI 0.28.0.",
+  "version": "0.1.7",
+  "summary": "A visual execution workspace: a job reads as one execution with one inspector, its files open in the window after their bytes are checked, the agent's question is answered in place, and the overview says at a glance who is working where.",
   "changes": [
-    "Fixed: a repository's effective policy and doctor failed (0.1.4, 0.1.5) for every route whose key is not its GitHub name; every value said \u201cNo value stored\u201d when the credential store refused to read one; \u201cStarted outside this application\u201d after you stopped the dispatcher.",
-    "Readiness before you approve: one list of what stands in the way (programs, commands not permitted, values, network and browser needs, a dispatcher on an earlier configuration), each with its impact and one fix; approval waits while a required check cannot run.",
-    "Capabilities as outcomes, with each agent's actual support; Environment as one list with four access modes; repository tabs Overview, Readiness, Environment, Capabilities, Governance, Automation.",
-    "MCP connections: the policy's servers with their state, Add a server from Claude Code, Codex and OpenCode (stdio or a remote Streamable HTTP server signed in by a variable's name), each tool chosen and pinned through the review.",
-    "Tools used on a job: per attempt, what the dispatcher's broker saw, and what the record is worth: protected, same-user and not tamper-resistant, or older agent-writable telemetry."
+    "One inspector per job (Activity, Checks, Evidence, Files, Details), its tab kept per job. Activity follows new rows only while you are at its end, with Jump to latest; a new row arrives with one short halo, never on the first read or after a reconnect.",
+    "Files: the issue's and the pull request's artifacts, read only when opened and checked against their manifest before anything is shown. HTML is an inert outline or its source, SVG its source; nothing runs or loads. Save a copy checks the digest again.",
+    "Evidence by what it is worth: verified at the exact head, not run or incomplete, failed, for another head, a protected or same-user tool record, not observed, or the agent's own report. Green only for exact-head verification and protected records.",
+    "The agent's question in one surface, with its job, attempt, request and expiry; the draft is kept when you open another job, and Cmd+Enter (Ctrl+Enter) sends it once.",
+    "Overview at a glance: who is recorded working in each repository, apart from its configured agent, with counts that open Executions narrowed to them; what needs you grouped by kind; Executions fifty rows at a time."
   ]
 }

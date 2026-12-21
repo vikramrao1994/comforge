@@ -131,8 +131,11 @@ the same data in the same windows.
   focus; the inspector's tabs; the log's following and **Jump to latest**; the arrival transition
   and reduced motion; no sideways scroll at 760×560 and 620×520).
 - Measurements and captures: [`evidence/studio-visual-001/`](../../evidence/studio-visual-001/README.md).
-  Screenshots (both builds, light and dark, standard and narrow) and recordings are artifacts on the
-  pull request, not committed.
+  Screenshots (both builds, light and dark, standard and narrow) and recordings are artifacts on
+  pull request #209, not committed: after (this change, both themes, 1,180×780): <https://github.com/vikramrao1994/comforge/pull/209#issuecomment-7923850098>; before (the baseline, the same
+  screens): <https://github.com/vikramrao1994/comforge/pull/209#issuecomment-7923873664>; the narrow window before and after (archives) and the eight recordings
+  (the question, the activity log, the files viewer, a reconnect; each with and without reduced
+  motion): <https://github.com/vikramrao1994/comforge/pull/209#issuecomment-7923894717>.
 
 ## Measurements
 
@@ -164,6 +167,13 @@ a warning. The narrow window measured the same way (`measure-after.json`).
 | Answer the agent's question | 2 → 2 | 402 → 402 ms |
 | See what a tool record is worth | 1 → 1 | 103 → 99 ms |
 | Open the specification's mockup | 2 → 2: its name only, before; the verified image, after | 107 → 355 ms |
+
+Packaged update rehearsal (`scripts/update-rehearsal.ts --from`, the installed copy built from
+Studio 0.1.6's source, the update this change at 0.1.7): 15 of 15 cases. An older, changed,
+truncated or wrongly signed update, a mismatched signature, an unreadable or missing feed and a
+held profile change nothing; the installation keeps the bundle's path and identifier, its signature
+and engine verify, and the profile's files are byte for byte as before
+([`update-rehearsal.json`](../../evidence/studio-visual-001/update-rehearsal.json)).
 
 Input events over 16 ms: the same count and p95 (48 ms, 40 ms) on both builds; first heading equal
 or faster (large overview 115 → 85 ms). No regression against #204's read lane or #206's

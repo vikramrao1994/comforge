@@ -15,8 +15,16 @@ Measured on one machine (Apple M2 Pro, macOS 26.5.1) on 21 December 2026, in Chr
   person needs, the median time to the useful result, and the input events over 16 ms with their
   p50 and p95 (Event Timing).
 
+- [`update-rehearsal.json`](update-rehearsal.json): `apps/desktop/scripts/update-rehearsal.ts
+  --from <the 0.1.6 source>`: the installed copy built from `main` at #210's merge (Studio 0.1.6),
+  the update this change (0.1.7), fifteen cases between the two packaged builds. The key, the feed
+  and the address were made for the run and deleted after it.
+
 Screenshots and recordings are not committed. Both builds' screens (light and dark, 1,180×780 and
 760×560, the same scenarios) and the recordings of the question, the activity log, the files and a
-reconnect are artifacts on the pull request; `comforge artifacts pull --pr <number> --dir <dir>`
-verifies each against its checksum. Every one is a synthetic fixture, labelled as such; none is a
+reconnect are artifacts on pull request #209, bound to its head `281b0293`: after (this change, both themes, 1,180×780): <https://github.com/vikramrao1994/comforge/pull/209#issuecomment-7923850098>; before (the baseline, the same
+screens): <https://github.com/vikramrao1994/comforge/pull/209#issuecomment-7923873664>; the narrow window before and after (archives) and the eight recordings
+(the question, the activity log, the files viewer, a reconnect; each with and without reduced
+motion): <https://github.com/vikramrao1994/comforge/pull/209#issuecomment-7923894717>.
+`comforge artifacts pull --pr 209 --dir <dir>` verifies each against its checksum. Every one is a synthetic fixture, labelled as such; none is a
 packaged build or a live run.
