@@ -1937,6 +1937,127 @@ describe("comforge dispatch: remote signed control in operator mode (0.3.0)", ()
     expect(JSON.stringify(prepared.json)).not.toMatch(/PRIVATE KEY|ghp_/);
   }, 60_000);
 
+  test("issue #206 R4: a local approval and a remote signed one bind the same terms and run the same", async () => {
+    // A consumer-shaped repository: an enforced policy with its checks, research, a follow-up
+    // setting, a draft delivery with a CI-correction budget. Approved once at this host and once
+    // prepared here, signed elsewhere and applied: everything the approval binds must agree.
+    const terms = [
+      "--delivery",
+      "draft",
+      "--hours",
+      "2",
+      "--launches",
+      "2",
+      "--follow-up",
+      "ci",
+      "--follow-up-rounds",
+      "2",
+      "--follow-up-hours",
+      "24",
+    ];
+    const shaped = async () => {
+      world = createWorld();
+      withRepository(world);
+      world.specIssue(TICKET);
+      const owner = await pinned();
+      const cfg = signedConfig(world, owner.key);
+      const config = JSON.parse(readFileSync(cfg, "utf8"));
+      config.repositories.widgets.agentPolicy = {
+        mode: "enforce",
+        commands: ["sh check.sh"],
+        research: { webSearch: true, webFetch: false },
+      };
+      config.repositories.widgets.followUp = { ci: "correct", requiredChecks: ["test"] };
+      writeFileSync(cfg, JSON.stringify(config));
+      const jobId = (await world.cli(["dispatch", "scan", "--record", "--config", cfg])).json
+        .items[0].jobId as string;
+      return { w: world, owner, cfg, jobId };
+    };
+    // What an approval binds, less what is unique to each (its id, its nonce) and the job id a
+    // signed grant names because it travels (a local approval is applied to its job directly).
+    const bound = (g: { authorization: Record<string, unknown> }) => {
+      const { issuedAt, expiresAt, ...rest } = g.authorization as {
+        issuedAt: string;
+        expiresAt: string;
+      };
+      const keep = Object.fromEntries(
+        Object.entries(rest).filter(([k]) => !["authorizationId", "nonce", "jobId"].includes(k)),
+      );
+      return { ...keep, hours: (Date.parse(expiresAt) - Date.parse(issuedAt)) / 3_600_000 };
+    };
+
+    const local = await shaped();
+    const localJob = await jobOf(local.w, local.cfg, local.jobId);
+    const applied = await local.w.cli([
+      "dispatch",
+      "authorize",
+      local.jobId,
+      "--expect-digest",
+      localJob.candidate.specDigest,
+      ...terms,
+      "--config",
+      local.cfg,
+    ]);
+    expect([applied.code, applied.json.state]).toEqual([0, "ready"]);
+    const localGrant = (await jobOf(local.w, local.cfg, local.jobId)).authorization;
+
+    const remote = await shaped();
+    world = remote.w;
+    const prepared = await remote.w.cli([
+      "dispatch",
+      "prepare",
+      remote.jobId,
+      ...terms,
+      "--config",
+      remote.cfg,
+    ]);
+    expect(prepared.code).toBe(0);
+    const { signAuthorization } = await import("@comforge/dispatch/sign");
+    const grant = path.join(remote.w.root, "grant.json");
+    writeFileSync(
+      grant,
+      JSON.stringify(signAuthorization(prepared.json.payload, remote.owner.privatePem)),
+    );
+    const signed = await remote.w.cli([
+      "dispatch",
+      "authorize",
+      remote.jobId,
+      "--grant",
+      grant,
+      "--config",
+      remote.cfg,
+    ]);
+    expect([signed.code, signed.json.state]).toEqual([0, "ready"]);
+    const remoteGrant = (await jobOf(remote.w, remote.cfg, remote.jobId)).authorization;
+
+    expect(localGrant.source.kind).not.toBe(remoteGrant.source.kind);
+    expect(remoteGrant.authorization.jobId).toBe(remote.jobId);
+    // The same terms, whoever signed: launches, delivery, the follow-up budget, the agents and
+    // the policy digest each agent runs under, the lifetime.
+    const l = bound(localGrant);
+    const r = bound(remoteGrant);
+    expect(Object.keys(r).sort()).toEqual(Object.keys(l).sort());
+    for (const key of Object.keys(l)) {
+      if (key === "policy") continue;
+      expect([key, r[key]]).toEqual([key, l[key]]);
+    }
+    // Each world's policy digest is bound into its own grant, as each world's job shows it.
+    expect(localGrant.authorization.policy).toEqual(
+      (await jobOf(local.w, local.cfg, local.jobId)).policy,
+    );
+    expect(remoteGrant.authorization.policy).toEqual(
+      (await jobOf(remote.w, remote.cfg, remote.jobId)).policy,
+    );
+
+    // And both run to the same end.
+    world = local.w;
+    const ranLocal = await runOnce(local.w, local.cfg);
+    world = remote.w;
+    const ranRemote = await runOnce(remote.w, remote.cfg);
+    expect(ranLocal.json.job.state).toBe(ranRemote.json.job.state);
+    expect(ranRemote.json.job.state).toBe("completed");
+  }, 90_000);
+
   test("an owner-signed grant posted on the issue is found by the poll and delivered, with operator-mode lifecycle authority", async () => {
     world = createWorld();
     withRepository(world);
