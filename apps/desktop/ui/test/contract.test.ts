@@ -4,17 +4,13 @@
  * one visual state; an out-of-date read never shows work; a pull request waiting for the person
  * is "review"; nothing in the contract is a secret, a path or a grant.
  */
-import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { presentationContract, STATES, visualState } from "../contract.ts";
 import { job } from "./fake.ts";
 
-// Read from the package root (Vitest runs there), as the design test reads its sources.
-const FIXTURE = "contract/presentation-v1.json";
-
 describe("presentation contract v1", () => {
-  test("the committed fixture is the module's output (regenerate it with `bun scripts/contract.ts`)", () => {
-    expect(JSON.parse(readFileSync(FIXTURE, "utf8"))).toEqual(JSON.parse(JSON.stringify(presentationContract())));
+  test("the committed fixture is the module's output (regenerate it with `bunx vitest run ui/test/contract.test.ts -u`)", async () => {
+    await expect(`${JSON.stringify(presentationContract(), null, 2)}\n`).toMatchFileSnapshot("../../contract/presentation-v1.json");
   });
   test.each([
     ["awaiting_authorization", {}, "waiting"],

@@ -117,7 +117,10 @@ if (DIR)
           test(screen.name, async ({ page }) => {
             await open(page, screen.query);
             if (screen.open) {
-              await page.getByRole("button", { name: screen.open }).click();
+              // A build without this control (the baseline has no viewer) has no such screen.
+              const control = page.getByRole("button", { name: screen.open });
+              test.skip(!(await control.isVisible().catch(() => false)), "this build has no such control");
+              await control.click();
               await settle(page);
             }
             await page.screenshot({ path: `${DIR}/${screen.name}-${theme}-${size.name}.png` });

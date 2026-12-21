@@ -6,8 +6,8 @@
  * evidence kinds, motion roles and the agent identities (whose face and geometry stay in
  * `apps/website/app/utils/agentIdentity.ts` and `AgentAvatar.vue`, the existing shared source).
  *
- * `contract/presentation-v1.json` is this module's output, committed and kept equal by a test
- * (ui/test/contract.test.ts): a consumer in another framework reads the JSON, never this code.
+ * `contract/presentation-v1.json` is this module's output, committed and kept equal by a file
+ * snapshot (ui/test/contract.test.ts, `-u` regenerates it): a consumer in another framework reads the JSON, never this code.
  * Labels here are Studio's English defaults; a consumer may localize them. A change that removes
  * or renames a key is a new major version.
  */
