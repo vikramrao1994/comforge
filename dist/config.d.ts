@@ -8,14 +8,40 @@ export { SECRET_ENV };
  */
 export declare const CommandRule: z.ZodString;
 /**
- * A read-only MCP server the dispatcher gives an agent in a repository's policy: launched by the
- * agent's client from this exact program and arguments (`{checkout}` is the governed checkout),
- * never from the checkout's own MCP configuration. `readOnly` is the operator's declaration, which
- * the dispatcher cannot verify: declare only a server whose tools only read (for example
- * `comforge-mcp --profile read-only`).
+ * 0.8.0 (issue #206 R5): how the dispatcher's broker authenticates to a remote server. Secrets
+ * are named, never written here: their values come from the dispatcher's environment (or the
+ * desktop application's credential store) and reach only the server's origin.
  */
+export declare const RemoteAuthSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    kind: z.ZodLiteral<"none">;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"bearer">;
+    secret: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"oauth">;
+    tokenUrl: z.ZodString;
+    clientId: z.ZodString;
+    refreshSecret: z.ZodString;
+    clientSecret: z.ZodOptional<z.ZodString>;
+    scope: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>], "kind">;
 export declare const McpServerSchema: z.ZodObject<{
-    command: z.ZodString;
+    command: z.ZodOptional<z.ZodString>;
+    url: z.ZodOptional<z.ZodString>;
+    auth: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        kind: z.ZodLiteral<"none">;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"bearer">;
+        secret: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"oauth">;
+        tokenUrl: z.ZodString;
+        clientId: z.ZodString;
+        refreshSecret: z.ZodString;
+        clientSecret: z.ZodOptional<z.ZodString>;
+        scope: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>], "kind">>;
+    allowPrivate: z.ZodOptional<z.ZodLiteral<true>>;
     args: z.ZodDefault<z.ZodArray<z.ZodString>>;
     env: z.ZodDefault<z.ZodArray<z.ZodString>>;
     tools: z.ZodDefault<z.ZodArray<z.ZodString>>;
@@ -70,7 +96,22 @@ export declare const AgentPolicySchema: z.ZodObject<{
     }>>;
     commands: z.ZodDefault<z.ZodArray<z.ZodString>>;
     mcp: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
-        command: z.ZodString;
+        command: z.ZodOptional<z.ZodString>;
+        url: z.ZodOptional<z.ZodString>;
+        auth: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            kind: z.ZodLiteral<"none">;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"bearer">;
+            secret: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"oauth">;
+            tokenUrl: z.ZodString;
+            clientId: z.ZodString;
+            refreshSecret: z.ZodString;
+            clientSecret: z.ZodOptional<z.ZodString>;
+            scope: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>], "kind">>;
+        allowPrivate: z.ZodOptional<z.ZodLiteral<true>>;
         args: z.ZodDefault<z.ZodArray<z.ZodString>>;
         env: z.ZodDefault<z.ZodArray<z.ZodString>>;
         tools: z.ZodDefault<z.ZodArray<z.ZodString>>;
@@ -111,6 +152,10 @@ export declare const AgentPolicySchema: z.ZodObject<{
         webSearch: z.ZodDefault<z.ZodBoolean>;
         webFetch: z.ZodDefault<z.ZodBoolean>;
     }, z.core.$strict>>;
+    evidence: z.ZodOptional<z.ZodEnum<{
+        protected: "protected";
+        telemetry: "telemetry";
+    }>>;
 }, z.core.$strict>;
 export type AgentPolicy = z.infer<typeof AgentPolicySchema>;
 /** An Ed25519 public key the owner pinned, by its Comforge key id. */
@@ -151,7 +196,22 @@ export declare const RepositoryEntrySchema: z.ZodObject<{
         }>>;
         commands: z.ZodDefault<z.ZodArray<z.ZodString>>;
         mcp: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
-            command: z.ZodString;
+            command: z.ZodOptional<z.ZodString>;
+            url: z.ZodOptional<z.ZodString>;
+            auth: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                kind: z.ZodLiteral<"none">;
+            }, z.core.$strict>, z.ZodObject<{
+                kind: z.ZodLiteral<"bearer">;
+                secret: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                kind: z.ZodLiteral<"oauth">;
+                tokenUrl: z.ZodString;
+                clientId: z.ZodString;
+                refreshSecret: z.ZodString;
+                clientSecret: z.ZodOptional<z.ZodString>;
+                scope: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>], "kind">>;
+            allowPrivate: z.ZodOptional<z.ZodLiteral<true>>;
             args: z.ZodDefault<z.ZodArray<z.ZodString>>;
             env: z.ZodDefault<z.ZodArray<z.ZodString>>;
             tools: z.ZodDefault<z.ZodArray<z.ZodString>>;
@@ -192,6 +252,10 @@ export declare const RepositoryEntrySchema: z.ZodObject<{
             webSearch: z.ZodDefault<z.ZodBoolean>;
             webFetch: z.ZodDefault<z.ZodBoolean>;
         }, z.core.$strict>>;
+        evidence: z.ZodOptional<z.ZodEnum<{
+            protected: "protected";
+            telemetry: "telemetry";
+        }>>;
     }, z.core.$strict>>;
     tdd: z.ZodOptional<z.ZodEnum<{
         enforce: "enforce";
@@ -211,6 +275,12 @@ export declare const RepositoryEntrySchema: z.ZodObject<{
         watchHours: z.ZodDefault<z.ZodNumber>;
         rounds: z.ZodDefault<z.ZodNumber>;
         hours: z.ZodDefault<z.ZodNumber>;
+    }, z.core.$strict>>;
+    toolEvidence: z.ZodOptional<z.ZodObject<{
+        report: z.ZodDefault<z.ZodEnum<{
+            private: "private";
+            summary: "summary";
+        }>>;
     }, z.core.$strict>>;
     signers: z.ZodOptional<z.ZodObject<{
         keys: z.ZodArray<z.ZodObject<{
@@ -340,7 +410,22 @@ export declare const DispatchConfigSchema: z.ZodObject<{
             }>>;
             commands: z.ZodDefault<z.ZodArray<z.ZodString>>;
             mcp: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
-                command: z.ZodString;
+                command: z.ZodOptional<z.ZodString>;
+                url: z.ZodOptional<z.ZodString>;
+                auth: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                    kind: z.ZodLiteral<"none">;
+                }, z.core.$strict>, z.ZodObject<{
+                    kind: z.ZodLiteral<"bearer">;
+                    secret: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    kind: z.ZodLiteral<"oauth">;
+                    tokenUrl: z.ZodString;
+                    clientId: z.ZodString;
+                    refreshSecret: z.ZodString;
+                    clientSecret: z.ZodOptional<z.ZodString>;
+                    scope: z.ZodOptional<z.ZodString>;
+                }, z.core.$strict>], "kind">>;
+                allowPrivate: z.ZodOptional<z.ZodLiteral<true>>;
                 args: z.ZodDefault<z.ZodArray<z.ZodString>>;
                 env: z.ZodDefault<z.ZodArray<z.ZodString>>;
                 tools: z.ZodDefault<z.ZodArray<z.ZodString>>;
@@ -381,6 +466,10 @@ export declare const DispatchConfigSchema: z.ZodObject<{
                 webSearch: z.ZodDefault<z.ZodBoolean>;
                 webFetch: z.ZodDefault<z.ZodBoolean>;
             }, z.core.$strict>>;
+            evidence: z.ZodOptional<z.ZodEnum<{
+                protected: "protected";
+                telemetry: "telemetry";
+            }>>;
         }, z.core.$strict>>;
         tdd: z.ZodOptional<z.ZodEnum<{
             enforce: "enforce";
@@ -400,6 +489,12 @@ export declare const DispatchConfigSchema: z.ZodObject<{
             watchHours: z.ZodDefault<z.ZodNumber>;
             rounds: z.ZodDefault<z.ZodNumber>;
             hours: z.ZodDefault<z.ZodNumber>;
+        }, z.core.$strict>>;
+        toolEvidence: z.ZodOptional<z.ZodObject<{
+            report: z.ZodDefault<z.ZodEnum<{
+                private: "private";
+                summary: "summary";
+            }>>;
         }, z.core.$strict>>;
         signers: z.ZodOptional<z.ZodObject<{
             keys: z.ZodArray<z.ZodObject<{

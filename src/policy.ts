@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { AgentAdapter } from "./agents/adapter.ts";
 import type { AgentEntry, AgentPolicy, DispatchConfig } from "./config.ts";
+import type { RemoteAuth } from "./mcpRemote.ts";
 import { clientSecretSupport, type SecretSource, secretScope } from "./secrets.ts";
 
 /**
@@ -50,15 +51,21 @@ export type Enforcement =
   | "unenforceable";
 
 export interface PolicyRefusal {
-  capability: "commands" | "mcp" | "user-settings" | "research";
-  reason: "policy-unenforceable";
+  capability: "commands" | "mcp" | "user-settings" | "research" | "evidence";
+  /** `evidence-unprotected` (0.8.0, issue #206 R5): protected evidence asked, same-user runtime. */
+  reason: "policy-unenforceable" | "evidence-unprotected";
   agent: string;
 }
 
 /** One MCP server as the client is given it: arguments with `{checkout}` filled in. */
 export interface EffectiveMcpServer {
   id: string;
+  /** A local server's program; empty for a remote one. */
   command: string;
+  /** 0.8.0 (issue #206 R5): a remote server, reached by the broker over Streamable HTTP. */
+  url?: string;
+  auth?: RemoteAuth;
+  allowPrivate?: boolean;
   args: string[];
   env: string[];
   tools: string[];
@@ -108,6 +115,8 @@ export interface EffectivePolicy {
    * raise the repository's committed mode). Null: the committed mode alone; in the digest when set.
    */
   tdd: "observe" | "enforce" | null;
+  /** 0.8.0 (issue #206 R5): the evidence the policy demands; absent: telemetry is accepted. */
+  evidence?: "telemetry" | "protected";
   /** A digest of everything above but `refusals`: recorded with each launch. */
   digest: string;
 }
@@ -149,7 +158,10 @@ export function effectivePolicy(
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([id, s]) => ({
       id,
-      command: s.command,
+      command: s.command ?? "",
+      // Remote servers carry these; a local one keeps its earlier shape (and digest).
+      ...(s.url ? { url: s.url, auth: s.auth ?? { kind: "none" as const } } : {}),
+      ...(s.allowPrivate ? { allowPrivate: true } : {}),
       args: s.args.map((a) => (a === "{checkout}" && checkout !== null ? checkout : a)),
       env: [...s.env],
       tools: [...s.tools],
@@ -212,6 +224,8 @@ export function effectivePolicy(
         ),
       };
     }
+    if (policy.evidence === "protected" && config.isolation.deployment === "attended")
+      refusals.push({ capability: "evidence", reason: "evidence-unprotected", agent: adapter.id });
     out = {
       repository: repositoryKey,
       agent: adapter.id,
@@ -240,10 +254,18 @@ export function effectivePolicy(
         ...(scope ? { secrets } : {}),
         ...(research ? { research } : {}),
         ...(tdd ? { tdd } : {}),
+        ...(policy.evidence ? { evidence: policy.evidence } : {}),
       }),
     )
     .digest("hex");
-  return { ...out, secrets, research, tdd, digest };
+  return {
+    ...out,
+    secrets,
+    research,
+    tdd,
+    ...(policy.evidence ? { evidence: policy.evidence } : {}),
+    digest,
+  };
 }
 
 /**

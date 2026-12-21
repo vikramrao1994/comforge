@@ -54,7 +54,7 @@ function continuationLines(input, ticket) {
             ? "The repository's validation could not run at that head: run it yourself before you finish."
             : "";
     const completion = k.invalidFields
-        ? `The committed work passed validation, but the completion result was refused by its contract (${k.invalidFields.length ? `fields: ${k.invalidFields.join(", ")}` : "its content"}). Give a completion in exactly the shape of the completion template named below; change the code only if it is wrong.`
+        ? `The committed work passed validation, but the completion result was refused by its contract (${k.invalidFields.length ? `fields: ${k.invalidFields.join(", ")}` : "its content"}). Give a completion in exactly the shape of the completion template named below; change the code only if it is wrong.${k.invalidFields.some((f) => f.startsWith("text.")) ? " Its text must hold no @mention outside inline code, no HTML comment, no local path, no secret-like value and no reserved marker." : ""}${k.invalidFields.includes("outcome") || k.invalidFields.includes("validation.reason") ? " The outcome must agree with the gates: a FAIL or UNAVAILABLE gate needs its reason, and a completed result has none failing (report partial or failed instead)." : ""}`
         : "";
     const trailer = k.trailerMissing
         ? `Verification refused commits whose last paragraph does not hold \`Ticket: ${ticket}\`. Reword them: for the newest, \`git commit --amend -m "<summary>" -m "Ticket: ${ticket}"\` (any other trailer in that same last paragraph).`
@@ -174,6 +174,13 @@ export function agentPrompt(candidate, options) {
         "- Do not change Comforge configuration, agent settings, hooks or credentials.",
         "- Run the repository's validation before you finish; leave the checkout clean (all work",
         "  committed).",
+        ...(options.deferred?.length
+            ? [
+                `- The owner runs these checks themselves (deferred by the approval): ${options.deferred.filter((n) => /^[a-z0-9][a-z0-9:._-]{0,63}$/.test(n)).join(", ")}.`,
+                '  Do not try to make them pass or change them. Report outcome "partial", with a limitation',
+                "  naming them and a next step for the owner to run them; the delivery is a draft.",
+            ]
+            : []),
         "- If you cannot finish (a missing permission, an unclear requirement, a failing check you",
         '  cannot fix), stop and report status "blocked" with the reason. If a person could unblock you',
         '  with a decision, add `request`: {"kind": "question" or "permission", "text": what you need,',

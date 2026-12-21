@@ -146,6 +146,11 @@ export declare const REASONS: readonly ["authorization-missing", "authorization-
  */
 "policy-unenforceable", "policy-widened", "preflight-failed", 
 /**
+ * 0.8.0 (issue #206 R5): the repository's policy demands protected evidence of MCP tool use
+ * (`agentPolicy.evidence: "protected"`) and the agent would run as the dispatcher's own user.
+ */
+"evidence-unprotected", 
+/**
  * 0.4.0, issue #175 revision (R3): the agent stopped with a question or a permission request
  * (an intervention request); the job waits for an authorized answer. The answer is data for a
  * new launch under the same grant's remaining budget, never a grant of anything.
@@ -168,7 +173,12 @@ export declare const REASONS: readonly ["authorization-missing", "authorization-
  * policy (commands, MCP servers, research tools, secrets, test-first mode) that has changed
  * since; a grant naming the current policy is needed. Found before a launch is spent.
  */
-"policy-changed", "policy-unbound"];
+"policy-changed", "policy-unbound", 
+/**
+ * 0.8.0 (issue #206 R2): the owner reconciled work delivered outside the dispatcher, on the
+ * lifecycle's own record of its publication at the job's verified head (`dispatch reconcile`).
+ */
+"reconciled-by-owner"];
 export type Reason = (typeof REASONS)[number];
 /**
  * What the agent reports at the end. Evidence only: the dispatcher never trusts it for success.

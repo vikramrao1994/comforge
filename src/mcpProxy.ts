@@ -47,6 +47,20 @@ export const toolSchemaDigest = (inputSchema: unknown): string =>
 const CLIENT_METHODS = new Set(["initialize", "ping", "tools/list", "tools/call"]);
 export const PROXY_REFUSAL = -32_001;
 
+/**
+ * 0.8.0 (issue #206 R4): what the proxy observed of one tool call: the tool, and how it ended.
+ * `refused`: the proxy refused it (never reached the server); `failed`: the server answered an
+ * error, or a result marked `isError`; `succeeded`: any other result. Never arguments or results.
+ */
+export interface ToolCallObservation {
+  tool: string;
+  outcome: "succeeded" | "failed" | "refused";
+  /** Milliseconds from the call to its answer (absent for a refusal). */
+  ms?: number;
+  /** 0.8.0 (issue #206 R5): the call's JSON-RPC id, to correlate it (never kept as is). */
+  id?: string | number | null;
+}
+
 export interface McpProxy {
   /** A message from the agent's client; forwarded or answered. */
   fromClient(message: unknown): void;
@@ -58,8 +72,17 @@ export interface McpProxy {
 
 export function createMcpProxy(
   policy: McpProxyPolicy,
-  io: { toClient(message: unknown): void; toServer(message: unknown): void },
+  io: {
+    toClient(message: unknown): void;
+    toServer(message: unknown): void;
+    /** 0.8.0: each tool call it saw, as it ended (issue #206 R4). */
+    observe?(call: ToolCallObservation): void;
+    now?(): number;
+  },
 ): McpProxy {
+  const clock = io.now ?? (() => Date.now());
+  // Calls forwarded to the server, by id, until their answer comes back.
+  const calls = new Map<string, { tool: string; at: number }>();
   const allow = new Set(policy.allow);
   const admitted = new Set<string>();
   const refused = new Map<string, string>();
@@ -108,12 +131,19 @@ export function createMcpProxy(
       }
       if (m.method === "tools/call") {
         const name = (m.params as { name?: unknown } | undefined)?.name;
-        if (typeof name !== "string" || !admitted.has(name))
+        if (typeof name !== "string" || !admitted.has(name)) {
+          io.observe?.({
+            tool: typeof name === "string" ? name.slice(0, 64) : "?",
+            outcome: "refused",
+            id: validId(m.id) ? (m.id as string | number) : null,
+          });
           return refuse(
             io.toClient,
             m.id,
             `tool ${typeof name === "string" ? name.slice(0, 64) : "?"} is not admitted`,
           );
+        }
+        calls.set(key(m.id), { tool: name, at: clock() });
       }
       io.toServer(m);
     },
@@ -131,6 +161,18 @@ export function createMcpProxy(
       }
       // A response: a valid id and exactly one of result and error.
       if (!validId(m.id) || "result" in m === "error" in m) return;
+      const call = calls.get(key(m.id));
+      if (call) {
+        calls.delete(key(m.id));
+        const failed =
+          "error" in m || (m.result as { isError?: unknown } | undefined)?.isError === true;
+        io.observe?.({
+          tool: call.tool,
+          outcome: failed ? "failed" : "succeeded",
+          ms: Math.max(0, clock() - call.at),
+          id: m.id as string | number,
+        });
+      }
       const listing = pending.get(key(m.id));
       if (!listing) {
         io.toClient(m);

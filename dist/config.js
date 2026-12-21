@@ -45,9 +45,43 @@ export const CommandRule = z
  * the dispatcher cannot verify: declare only a server whose tools only read (for example
  * `comforge-mcp --profile read-only`).
  */
+const SecretName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/, "a variable name");
+/**
+ * 0.8.0 (issue #206 R5): how the dispatcher's broker authenticates to a remote server. Secrets
+ * are named, never written here: their values come from the dispatcher's environment (or the
+ * desktop application's credential store) and reach only the server's origin.
+ */
+export const RemoteAuthSchema = z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("none") }).strict(),
+    z.object({ kind: z.literal("bearer"), secret: SecretName }).strict(),
+    z
+        .object({
+        kind: z.literal("oauth"),
+        tokenUrl: z.string().url().max(2048),
+        clientId: z.string().min(1).max(256),
+        refreshSecret: SecretName,
+        clientSecret: SecretName.optional(),
+        scope: z.string().max(512).optional(),
+    })
+        .strict(),
+]);
 export const McpServerSchema = z
     .object({
-    command: AbsolutePath,
+    /** A local server: the program the broker starts (stdio). */
+    command: AbsolutePath.optional(),
+    /**
+     * 0.8.0 (issue #206 R5): a remote server over Streamable HTTP, reached by the dispatcher's
+     * broker only (always `proxied`). HTTPS; no redirect is followed.
+     */
+    url: z
+        .string()
+        .url()
+        .max(2048)
+        .refine((u) => !/^[a-z]+:\/\/[^/]*@/i.test(u), "no credentials in a URL")
+        .optional(),
+    auth: RemoteAuthSchema.optional(),
+    /** Remote only: the owner allows a private or loopback destination (a local test server). */
+    allowPrivate: z.literal(true).optional(),
     args: z
         .array(z
         .string()
@@ -83,6 +117,15 @@ export const McpServerSchema = z
     .strict()
     .refine((s) => s.mode !== "proxied" || s.tools.length > 0, {
     message: "a proxied MCP server names the tools it may call (tools)",
+})
+    .refine((s) => (s.command === undefined) !== (s.url === undefined), {
+    message: "an MCP server is a command or a url, exactly one",
+})
+    .refine((s) => s.url === undefined || (s.mode === "proxied" && s.args.length === 0 && s.env.length === 0), {
+    message: "a remote MCP server is reached through the broker only (proxied, no args or env)",
+})
+    .refine((s) => s.url !== undefined || (s.auth === undefined && s.allowPrivate === undefined), {
+    message: "auth and allowPrivate apply to a remote server",
 });
 /**
  * 0.4.0 (issue #175 revision, R1): what an agent may do in one repository. `inherit` (the
@@ -203,6 +246,14 @@ export const AgentPolicySchema = z
     })
         .strict()
         .optional(),
+    /**
+     * 0.8.0 (issue #206 R5): what the record of the agent's MCP tool calls must be worth.
+     * `protected` refuses a launch unless the agent runs under another OS identity than the
+     * dispatcher (`isolation.deployment` `dedicated-user` or `container`), where the dispatcher's
+     * broker keeps the record out of its reach. Absent or `telemetry`: any deployment, with a
+     * same-user record labelled as not tamper-resistant.
+     */
+    evidence: z.enum(["telemetry", "protected"]).optional(),
 })
     .strict();
 /** An Ed25519 public key the owner pinned, by its Comforge key id. */
@@ -281,6 +332,15 @@ export const RepositoryEntrySchema = z
      * nothing follows a delivery (checks are read only as `recovery.ciWatchHours` says).
      */
     followUp: FollowUpConfigSchema.optional(),
+    /**
+     * 0.8.0 (issue #206 R5): whether a delivered job's completion report carries one redacted
+     * line of its MCP tool use (`summary`), or nothing (`private`, the default). The job record
+     * keeps the full evidence either way.
+     */
+    toolEvidence: z
+        .object({ report: z.enum(["private", "summary"]).default("private") })
+        .strict()
+        .optional(),
     /** 0.3.0: pinned signing keys for this repository's dispatch authorizations and commands. */
     signers: SignersSchema.optional(),
     /**

@@ -325,6 +325,24 @@ export function runPreflight(input) {
                 });
                 break;
             }
+            // 0.8.0 (issue #206 R1): the programs the check declares it runs besides its first word
+            // (Cargo behind a script): missing on the agent's PATH, the launch is refused, unspent.
+            const undeclared = (v.requires?.programs ?? []).filter((p) => !resolveProgram(p, checkout, agentPath));
+            if (undeclared.length > 0) {
+                fail({
+                    check: "validation-commands",
+                    reason: "preflight-failed",
+                    source: "dispatch-config",
+                    retryable: true,
+                    remediation: `the validation command ${v.name} needs ${undeclared.join(", ")}, which ${undeclared.length === 1 ? "is" : "are"} not on the agent's PATH: add ${undeclared.length === 1 ? "its directory" : "their directories"}`,
+                    detail: {
+                        command: v.name,
+                        problem: "required-program-unavailable",
+                        program: undeclared[0] ?? null,
+                    },
+                });
+                break;
+            }
             if (script && !fileIn(checkout, script)) {
                 fail({
                     check: "validation-commands",
@@ -369,6 +387,35 @@ export function runPreflight(input) {
     // 6. MCP servers the policy gives: a program the repository cannot have chosen.
     for (const s of policy.mcp.servers) {
         let problem = null;
+        if (s.url) {
+            // A remote server: nothing is started for it but the relay; its credential, by name, must
+            // be in the dispatcher's environment (it never reaches the agent).
+            const secret = s.auth?.kind === "bearer"
+                ? s.auth.secret
+                : s.auth?.kind === "oauth"
+                    ? s.auth.refreshSecret
+                    : null;
+            if (secret && input.dispatcherEnv && !input.dispatcherEnv.includes(secret))
+                problem = "auth-missing";
+            if (!problem && input.mcpProxy)
+                for (const file of [input.mcpProxy.executable, input.mcpProxy.script]) {
+                    const why = unsafeProgram(file, input.forbiddenRoots);
+                    if (why)
+                        problem = `proxy-${why}`;
+                }
+            if (problem) {
+                fail({
+                    check: "mcp-servers",
+                    reason: "preflight-failed",
+                    source: "repository-policy",
+                    retryable: true,
+                    remediation: `the remote MCP server ${s.id} cannot be reached as configured (${problem}): ${problem === "auth-missing" ? "set its credential in the dispatcher's environment" : "reinstall the dispatcher"}`,
+                    detail: { server: s.id, problem },
+                });
+                break;
+            }
+            continue;
+        }
         try {
             const real = realpathSync(s.command);
             const st = statSync(real);

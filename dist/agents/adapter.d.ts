@@ -75,6 +75,14 @@ export interface LaunchInput {
         executable: string;
         script: string;
     };
+    /**
+     * 0.8.0 (issue #206 R5): the attempt's MCP broker. Present, each proxied server is given to the
+     * client as a relay to it (its token only: the server's own variables stay with the broker).
+     */
+    mcpBroker?: {
+        socket: string;
+        tokens: Readonly<Record<string, string>>;
+    };
 }
 export interface Launch {
     args: string[];

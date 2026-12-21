@@ -6,7 +6,9 @@ import {
   randomUUID,
 } from "node:crypto";
 import {
+  accessSync,
   closeSync,
+  existsSync,
   constants as fsConstants,
   fstatSync,
   lstatSync,
@@ -17,6 +19,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,7 +34,8 @@ import {
   resolveExecutable,
   versionAtLeast,
 } from "./agents/adapter.ts";
-import { claudePolicyTools } from "./agents/clients.ts";
+import { CLAUDE_DEFAULT_TOOLS, claudePolicyTools } from "./agents/clients.ts";
+import { approvalOf } from "./approval.ts";
 import {
   type AcceptedAuthorization,
   type Authorization,
@@ -42,9 +46,11 @@ import {
   type DeliveryMode,
   envelopesInComment,
   localAuthorization,
+  signingBytes,
   verifyEnvelope,
 } from "./authorization.ts";
 import { type BoundaryProblem, scanCheckoutBoundary } from "./boundary.ts";
+import { capabilitiesOf } from "./capabilities.ts";
 import {
   type AgentEntry,
   AgentEntrySchema,
@@ -62,6 +68,7 @@ import {
   verifyCommand,
 } from "./control.ts";
 import { loadDetailSigner } from "./detailSigner.ts";
+import { type ProbeHost, probeEnvironment, tcpReach } from "./envProbe.ts";
 import {
   type CloudEventLike,
   type CloudEventProducer,
@@ -99,6 +106,15 @@ import {
   type LifecycleRefusalCloudEvent,
   refusalEventKey,
 } from "./lifecycle.ts";
+import { type McpBroker, startMcpBroker } from "./mcpBroker.ts";
+import {
+  type DiscoveryHost,
+  discoveredLaunch,
+  discoveredRemote,
+  discoverMcpServers,
+  type McpClient,
+} from "./mcpDiscovery.ts";
+import { type McpProbe, probeRemote, probeResult } from "./mcpProbe.ts";
 import {
   ACTIVE_STATES,
   type AgentOutcome,
@@ -119,6 +135,7 @@ import {
 } from "./model.ts";
 import {
   colonWildcardRules,
+  type EffectiveMcpServer,
   type EffectivePolicy,
   effectivePolicy,
   entryUnder,
@@ -138,6 +155,7 @@ import {
 } from "./ports.ts";
 import { firstFailure, type PreflightFinding, resolveProgram, runPreflight } from "./preflight.ts";
 import { agentPrompt, type Continuation } from "./prompt.ts";
+import { type McpServerReadiness, mcpReadiness, planReadiness, probeStage } from "./readiness.ts";
 import {
   backoffMs,
   type Checkpoint,
@@ -146,6 +164,7 @@ import {
   type RecoveryAction,
   type RecoveryState,
 } from "./recovery.ts";
+import { restartPaths } from "./reload.ts";
 import { openSeal, sealKeyId } from "./seal.ts";
 import {
   redactDeep,
@@ -174,6 +193,12 @@ import {
   transition,
   withEvent,
 } from "./store.ts";
+import {
+  brokerEvidence,
+  type ToolUseSummary,
+  toolUseLine,
+  toolUseSummary,
+} from "./toolEvidence.ts";
 
 /**
  * The dispatcher: discovery, authorization, the durable queue and the supervised run of one job
@@ -222,6 +247,21 @@ const fail = (
  * The completion result as delivered: the agent's, with what it left out filled from its own
  * outcome (`outcome`, `summary`) and the usual type. Never overrides what the agent gave.
  */
+/**
+ * 0.8.0 (issue #206 R5): the completion's summary with one redacted line of tool use appended,
+ * kept within the contract's 3000 characters; unchanged without a summary to add.
+ */
+export function withToolUse(
+  completion: Record<string, unknown>,
+  use: ToolUseSummary | null,
+): Record<string, unknown> {
+  if (!use) return completion;
+  const summary = typeof completion.summary === "string" ? completion.summary : "";
+  const room = 3000 - summary.length - 2;
+  if (room < 120) return completion;
+  return { ...completion, summary: `${summary}\n\n${toolUseLine(use, Math.min(600, room))}` };
+}
+
 export function withOutcomeDefaults(
   completion: Record<string, unknown> | undefined,
   outcome: { status: "completed" | "blocked"; summary: string },
@@ -307,6 +347,10 @@ export interface DispatcherOptions {
   random?: { uuid(): string; nonce(): string; fraction?(): number };
   /** Facts about the machine, for the isolation checks; default the real ones. */
   host?: HostFacts;
+  /** 0.8.0 (issue #206 R4): injectable for tests: what the owner's readiness probe reads. */
+  probeHost?: ProbeHost;
+  /** 0.8.0 (issue #206 R5): injectable for tests: the HTTP client and resolver of remote probes. */
+  probeRemoteIo?: { fetch?: typeof fetch; resolve?: (host: string) => Promise<string[]> };
   /** Directory for per-attempt scratch files; default the OS temp directory. */
   scratchParent?: string;
   /**
@@ -468,13 +512,16 @@ export const MCP_PROXY = (() => {
 })();
 
 export function createDispatcher(options: DispatcherOptions) {
-  const { config, store, clock } = options;
+  const { store, clock } = options;
+  // 0.8.0 (issue #206 R1): a running `watch` may take on a saved configuration between jobs,
+  // when every change is reloadable (`reload.ts`); otherwise it keeps this one until a restart.
+  let config = options.config;
   const random = options.random ?? {
     uuid: () => randomUUID(),
     nonce: () => randomBytes(16).toString("hex"),
   };
   const now = () => isoAt(clock());
-  const rc = config.recovery;
+  let rc = config.recovery;
   const fraction = () => options.random?.fraction?.() ?? Math.random();
   const host = options.host ?? systemHost(options.env);
   const portsCache = new Map<string, RepositoryPorts>();
@@ -3439,8 +3486,214 @@ export function createDispatcher(options: DispatcherOptions) {
 
   // --- authorization --------------------------------------------------------------------
 
+  /**
+   * The grant a person approves for one job, from this dispatcher's own configuration: the
+   * candidate's exact binding, the effective policy digest per agent and the secret scope as they
+   * are now, a fresh nonce and id. One builder for the local approval and for `prepare` (issue
+   * #206 R2), so a remote signer never assembles digests itself.
+   */
+  function draftGrant(
+    job: JobRecord,
+    entry: RepositoryEntry,
+    input: {
+      agents?: string[];
+      maxLaunches?: number;
+      delivery?: DeliveryMode;
+      hours?: number;
+      followUp?: {
+        ci?: boolean;
+        reviews?: boolean;
+        rounds?: number;
+        launches?: number;
+        hours?: number;
+        reviewers?: string[];
+      };
+      /** Already checked against the declared checks (`deferrable`). */
+      deferrals?: string[];
+    },
+  ): Authorization {
+    const c = job.candidate;
+    if (input.maxLaunches !== undefined && (input.maxLaunches < 1 || input.maxLaunches > 3))
+      fail("usage", "an authorization covers 1 to 3 agent launches", {
+        launches: input.maxLaunches,
+      });
+    const agents = input.agents?.length ? input.agents : [agentFor(config, entry)];
+    for (const a of agents)
+      if (!config.agents.allowed.includes(a))
+        fail("policy-denied", `agent ${a} is not allowed here`);
+    let followUpGrant: FollowUpGrant | undefined;
+    if (input.followUp) {
+      const f = input.followUp;
+      const fu = entry.followUp;
+      if (c.kind !== "initial")
+        fail("usage", "a follow-up budget belongs to an initial job's authorization");
+      if (!f.ci && !f.reviews)
+        fail("usage", "a follow-up budget covers CI corrections, reviews, or both");
+      if (f.ci && fu?.ci !== "correct")
+        fail(
+          "policy-denied",
+          "this repository does not correct CI (`followUp.ci` is not `correct`)",
+        );
+      if (f.reviews && fu?.reviews !== "authorized")
+        fail(
+          "policy-denied",
+          "this repository does not run reviews from a budget (`followUp.reviews`)",
+        );
+      const hours = Math.min(Math.max(f.hours ?? fu?.hours ?? 72, 1), 168);
+      followUpGrant = {
+        ci: f.ci === true,
+        reviews: f.reviews === true,
+        rounds: Math.min(Math.max(f.rounds ?? fu?.rounds ?? 2, 1), 5),
+        launches: Math.min(Math.max(f.launches ?? 2 * (f.rounds ?? fu?.rounds ?? 2), 1), 10),
+        expiresAt: new Date(clock() + hours * 3_600_000).toISOString(),
+        ...(f.reviewers?.length ? { reviewers: [...f.reviewers] } : {}),
+      };
+    }
+    return localAuthorization(c, {
+      ...(input.deferrals?.length ? { deferrals: input.deferrals } : {}),
+      authorizationId: random.uuid(),
+      nonce: random.nonce(),
+      ...(followUpGrant ? { followUp: followUpGrant } : {}),
+      agents,
+      maxLaunches: Math.min(input.maxLaunches ?? config.limits.maxAttempts, 3),
+      delivery: input.delivery ?? "draft",
+      now: new Date(clock()),
+      hours: input.hours ?? 24,
+      // Issue #198: the effective policy configured now, per agent, by digest.
+      policy: policiesFor(entryOf(c.repository).key, agents),
+      // Issue #178: the secret scope configured now, by digest and names.
+      ...(scopeOf(job)
+        ? {
+            secrets: {
+              scope: scopeOf(job)?.digest as string,
+              names: scopeOf(job)?.names ?? [],
+              verify: scopeOf(job)?.verifyNames ?? [],
+            },
+          }
+        : {}),
+    });
+  }
+
+  /**
+   * 0.8.0 (issue #206 R2): the exact unsigned grant for one job, derived here, with what it
+   * approves for a person to review before signing it elsewhere: each agent's effective policy
+   * (commands, MCP servers, research, test-first, value names: never a value), the follow-up
+   * limits and the readiness of the declared checks. Nothing is recorded: the signed envelope is
+   * accepted only through `authorize --grant` or a control comment, where every binding is checked
+   * again against this dispatcher's configuration at that moment (a changed policy is refused).
+   */
+  /**
+   * 0.8.0 (issue #206 R1): the checks an approval may defer: each declared `defer: "owner"` by
+   * the trusted base, and only with a draft (or no) delivery. Refused otherwise, before signing.
+   */
+  async function deferrable(
+    entry: RepositoryEntry,
+    key: string,
+    names: readonly string[] | undefined,
+    delivery: DeliveryMode | undefined,
+  ) {
+    if (!names?.length) return undefined;
+    if ((delivery ?? "draft") === "ready")
+      fail(
+        "usage",
+        "a check deferred to the owner allows a draft delivery at most (--delivery draft or none)",
+      );
+    const { lifecycle } = portsFor(key, entry);
+    const declared = lifecycle.repositoryChecks
+      ? await lifecycle.repositoryChecks().catch(() => null)
+      : null;
+    if (!declared)
+      fail("conflict", "the repository's declared checks cannot be read: nothing can be deferred");
+    for (const n of names)
+      if (!declared?.some((c) => c.name === n && c.defer === "owner"))
+        fail(
+          "policy-denied",
+          `${n} is not a check the repository lets an approval defer (defer: "owner")`,
+          {
+            deferrable: (declared ?? []).filter((c) => c.defer === "owner").map((c) => c.name),
+          },
+        );
+    return [...new Set(names)];
+  }
+
+  async function prepare(input: {
+    jobId: string;
+    deferrals?: string[];
+    agents?: string[];
+    maxLaunches?: number;
+    delivery?: DeliveryMode;
+    hours?: number;
+    followUp?: {
+      ci?: boolean;
+      reviews?: boolean;
+      rounds?: number;
+      launches?: number;
+      hours?: number;
+      reviewers?: string[];
+    };
+  }) {
+    const job =
+      (await store.get(input.jobId)) ??
+      fail("not-found", `no job ${input.jobId}`, { jobId: input.jobId });
+    if (TERMINAL_STATES.includes(job.state))
+      fail("conflict", `job ${input.jobId} is ${job.state}: there is nothing to authorize`, {
+        state: job.state,
+      });
+    const { key, entry } = entryOf(job.candidate.repository);
+    if (entry.repositoryId !== job.candidate.repositoryId)
+      fail("conflict", "the job's repository id is not the one routed under its name", {
+        repository: job.candidate.repository,
+      });
+    const deferrals = await deferrable(entry, key, input.deferrals, input.delivery);
+    // Bound to this job: a grant prepared for it is refused for any other (`bindAuthorization`).
+    const payload: Authorization = {
+      ...draftGrant(job, entry, { ...input, ...(deferrals ? { deferrals } : {}) }),
+      jobId: job.operationId,
+    };
+    const review = payload.agents.map((id) => {
+      const adapter = options.agents.get(id);
+      const p = adapter ? effectivePolicy(config, key, adapter) : null;
+      return p
+        ? {
+            agent: id,
+            digest: p.digest,
+            mode: p.mode,
+            commands: p.commands,
+            mcp: {
+              servers: p.mcp.servers.map((s) => ({ id: s.id, mode: s.mode, tools: s.tools })),
+              enforcement: p.mcp.enforcement,
+            },
+            research: p.research,
+            tdd: p.tdd,
+            values: { names: p.secrets.names, verify: p.secrets.verify },
+            launchable: p.refusals.length === 0,
+          }
+        : { agent: id, digest: null, launchable: false };
+    });
+    const checks = await readiness({ repository: key }).catch(() => null);
+    return {
+      schema: SCHEMAS.result,
+      jobId: job.operationId,
+      repositoryKey: key,
+      payload,
+      payloadDigest: createHash("sha256").update(signingBytes(payload)).digest("hex"),
+      review: {
+        policies: review,
+        followUp: payload.followUp ?? null,
+        readiness: checks
+          ? (checks.readiness as { agent: string; summary: unknown }[])
+              .filter((r) => payload.agents.includes(r.agent))
+              .map((r) => ({ agent: r.agent, summary: r.summary }))
+          : null,
+      },
+      at: now(),
+    };
+  }
+
   async function authorize(input: {
     jobId?: string;
+    /** 0.8.0 (issue #206 R1): checks the owner defers to themselves (local approval). */
+    deferrals?: string[];
     repository?: string;
     issue?: number;
     pullRequest?: number;
@@ -3526,63 +3779,15 @@ export function createDispatcher(options: DispatcherOptions) {
             expected: input.expectHead ?? null,
             actual: c.revision?.reviewedHead ?? null,
           });
-        if (input.maxLaunches !== undefined && (input.maxLaunches < 1 || input.maxLaunches > 3))
-          fail("usage", "an authorization covers 1 to 3 agent launches", {
-            launches: input.maxLaunches,
-          });
-        const agents = input.agents?.length ? input.agents : [agentFor(config, entry)];
-        for (const a of agents)
-          if (!config.agents.allowed.includes(a))
-            fail("policy-denied", `agent ${a} is not allowed here`);
-        let followUpGrant: FollowUpGrant | undefined;
-        if (input.followUp) {
-          const f = input.followUp;
-          const fu = entry.followUp;
-          if (c.kind !== "initial")
-            fail("usage", "a follow-up budget belongs to an initial job's authorization");
-          if (!f.ci && !f.reviews)
-            fail("usage", "a follow-up budget covers CI corrections, reviews, or both");
-          if (f.ci && fu?.ci !== "correct")
-            fail(
-              "policy-denied",
-              "this repository does not correct CI (`followUp.ci` is not `correct`)",
-            );
-          if (f.reviews && fu?.reviews !== "authorized")
-            fail(
-              "policy-denied",
-              "this repository does not run reviews from a budget (`followUp.reviews`)",
-            );
-          const hours = Math.min(Math.max(f.hours ?? fu?.hours ?? 72, 1), 168);
-          followUpGrant = {
-            ci: f.ci === true,
-            reviews: f.reviews === true,
-            rounds: Math.min(Math.max(f.rounds ?? fu?.rounds ?? 2, 1), 5),
-            launches: Math.min(Math.max(f.launches ?? 2 * (f.rounds ?? fu?.rounds ?? 2), 1), 10),
-            expiresAt: new Date(clock() + hours * 3_600_000).toISOString(),
-            ...(f.reviewers?.length ? { reviewers: [...f.reviewers] } : {}),
-          };
-        }
-        const authorization = localAuthorization(c, {
-          authorizationId: random.uuid(),
-          nonce: random.nonce(),
-          ...(followUpGrant ? { followUp: followUpGrant } : {}),
-          agents,
-          maxLaunches: Math.min(input.maxLaunches ?? config.limits.maxAttempts, 3),
-          delivery: input.delivery ?? "draft",
-          now: new Date(clock()),
-          hours: input.hours ?? 24,
-          // Issue #198: the effective policy configured now, per agent, by digest.
-          policy: policiesFor(entryOf(c.repository).key, agents),
-          // Issue #178: the secret scope configured now, by digest and names.
-          ...(scopeOf(job)
-            ? {
-                secrets: {
-                  scope: scopeOf(job)?.digest as string,
-                  names: scopeOf(job)?.names ?? [],
-                  verify: scopeOf(job)?.verifyNames ?? [],
-                },
-              }
-            : {}),
+        const deferrals = await deferrable(
+          entry,
+          entryOf(c.repository).key,
+          input.deferrals,
+          input.delivery,
+        );
+        const authorization = draftGrant(job, entry, {
+          ...input,
+          ...(deferrals ? { deferrals } : {}),
         });
         await store.index(job.operationId);
         job = await attach(
@@ -4272,6 +4477,8 @@ export function createDispatcher(options: DispatcherOptions) {
     }, 1000);
     cancelPoll.unref?.();
     let scratch: string | null = null;
+    // Issue #206 R5: the attempt's MCP broker, closed with the attempt.
+    let broker: McpBroker | null = null;
     let staged: string | null = null;
     try {
       // 1. What this run is: a first launch, or the next step of a recovery. Then the work and
@@ -4345,6 +4552,17 @@ export function createDispatcher(options: DispatcherOptions) {
         // part the client cannot enforce (and nobody acknowledged) stops here, before a checkout.
         const policy = effectivePolicy(config, key, checked.adapter);
         const refused = policy.refusals[0];
+        if (refused?.reason === "evidence-unprotected")
+          return await preflightFailed({
+            check: "policy",
+            ok: false,
+            reason: "evidence-unprotected",
+            source: "repository-policy",
+            retryable: true,
+            remediation:
+              "This repository's policy asks for protected evidence of MCP tool use: run the agent under another OS identity (isolation.deployment dedicated-user or container), or set agentPolicy.evidence to telemetry.",
+            detail: { capability: "evidence", agent: agentId },
+          });
         if (refused)
           return await preflightFailed({
             check: "policy",
@@ -4480,8 +4698,12 @@ export function createDispatcher(options: DispatcherOptions) {
           });
         const under = entryUnder(pre.client, policyAt);
         const agentPath = agentEnvironment(options.env, pre.executable, under).PATH ?? "";
+        const deferredNames = job.authorization?.authorization.deferrals ?? [];
         const validation = ports.lifecycle.validationCommands
-          ? await ports.lifecycle.validationCommands(prepared.initiative).catch(() => null)
+          ? await ports.lifecycle
+              .validationCommands(prepared.initiative)
+              .then((list) => list.filter((v) => !deferredNames.includes(v.name)))
+              .catch(() => null)
           : null;
         const findings = runPreflight({
           checkout: prepared.checkout,
@@ -4495,6 +4717,7 @@ export function createDispatcher(options: DispatcherOptions) {
           envFiles: boundary.envFiles,
           forbiddenRoots: [entry.checkout, prepared.checkout],
           mcpProxy: MCP_PROXY,
+          dispatcherEnv: Object.keys(options.env).filter((k) => typeof options.env[k] === "string"),
         });
         const failed = firstFailure(findings);
         if (failed) return await preflightFailed(failed);
@@ -4796,14 +5019,60 @@ export function createDispatcher(options: DispatcherOptions) {
             .filter((n) => !SECRET_ENV.test(n) && typeof options.env[n] === "string")
             .map((n) => [n, options.env[n] as string]),
         );
+        // Issue #206 R5: proxied servers are reached through the dispatcher's own broker, which
+        // starts them, filters every message and records each call; the client gets a relay.
+        const brokered =
+          policy.mcp.enforcement === "enforced"
+            ? policy.mcp.servers.filter((sv) => sv.mode === "proxied")
+            : [];
+        broker =
+          brokered.length > 0
+            ? await startMcpBroker({
+                attempt: n,
+                env: options.env,
+                now: clock,
+                servers: brokered.map((sv) =>
+                  sv.url
+                    ? {
+                        id: sv.id,
+                        tools: sv.tools,
+                        pins: sv.pins,
+                        remote: {
+                          id: sv.id,
+                          url: sv.url,
+                          auth: sv.auth ?? { kind: "none" as const },
+                          ...(sv.allowPrivate ? { allowPrivate: true } : {}),
+                        },
+                      }
+                    : {
+                        id: sv.id,
+                        tools: sv.tools,
+                        pins: sv.pins,
+                        command: sv.command,
+                        args: sv.args,
+                        env: Object.fromEntries(
+                          sv.env
+                            .filter(
+                              (v) => !SECRET_ENV.test(v) && typeof options.env[v] === "string",
+                            )
+                            .map((v) => [v, options.env[v] as string]),
+                        ),
+                      },
+                ),
+              })
+            : null;
         const launch = pre.adapter.launch({
           policy,
           mcpEnv,
           mcpProxy: MCP_PROXY,
+          ...(broker ? { mcpBroker: { socket: broker.socket, tokens: broker.tokens } } : {}),
           prompt: agentPrompt(c, {
             initiative: prepared.initiative,
             structuredOutput: pre.adapter.capabilities.structuredOutput,
             ...(continuation ? { continuation } : {}),
+            ...(job.authorization?.authorization.deferrals?.length
+              ? { deferred: job.authorization.authorization.deferrals }
+              : {}),
             inputs,
           }),
           cwd: prepared.checkout,
@@ -4918,6 +5187,25 @@ export function createDispatcher(options: DispatcherOptions) {
         const finding = ownFailure ? (pre.adapter.classifyFailure?.(result) ?? null) : null;
         const failure = finding?.kind ?? null;
         const tail = `${result.stdout}\n${result.stderr}`.trim().slice(-SUMMARY_TAIL);
+        // Issue #206 R4: tool use as the MCP proxy observed it (never what the agent reports).
+        // Issue #206 R5: what the broker carried; protected only when the agent runs under
+        // another OS identity than the dispatcher.
+        const tools = broker
+          ? brokerEvidence({
+              policy,
+              attempt: n,
+              records: broker.records(),
+              refusedSessions: broker.refusedSessions(),
+              assurance: config.isolation.deployment === "attended" ? "same-user" : "protected",
+            })
+          : // No server was brokered: each one the policy names is unobserved.
+            brokerEvidence({
+              policy,
+              attempt: n,
+              records: [],
+              refusedSessions: 0,
+              assurance: config.isolation.deployment === "attended" ? "same-user" : "protected",
+            });
         await guarded((j) =>
           withEvent(
             {
@@ -4939,6 +5227,7 @@ export function createDispatcher(options: DispatcherOptions) {
                       outputDigest: result.outputDigest,
                       outputTail: tail.length > 0 ? tail : null,
                       ...(failure ? { failure } : {}),
+                      ...(tools ? { tools } : {}),
                       // The spawn failed: nothing ran (issue #175 revision, R2).
                       ...(result.spawnError ? { started: false } : {}),
                     }
@@ -4966,6 +5255,19 @@ export function createDispatcher(options: DispatcherOptions) {
                 outcome: reported?.status ?? null,
                 failure,
                 ...(result.spawnError ? { started: false } : {}),
+                // Issue #206 R5: the attempt's tool use, as counts and short codes only.
+                ...(tools
+                  ? (() => {
+                      const t = toolUseSummary(tools);
+                      return {
+                        toolCalls: t.calls.succeeded + t.calls.failed,
+                        toolRefused: t.calls.refused,
+                        toolInterrupted: t.calls.interrupted,
+                        toolCoverage: t.coverage,
+                        toolAssurance: t.assurance,
+                      };
+                    })()
+                  : {}),
               },
             },
           ),
@@ -5124,7 +5426,12 @@ export function createDispatcher(options: DispatcherOptions) {
         const verifyValues = Object.values(verifySecrets.values);
         // Verification runs now: whatever it says, the next retry is not a resumed verification.
         await guarded((j) => ({ ...j, resumeAt: null }));
-        let verified: { status: "PASS" | "FAIL" | "UNAVAILABLE"; commit: string };
+        let verified: {
+          status: "PASS" | "FAIL" | "UNAVAILABLE";
+          commit: string;
+          deferred?: string[];
+        };
+        const deferrals = job.authorization?.authorization.deferrals ?? [];
         try {
           verified = await ports.lifecycle.verify(prepared.initiative, {
             environment: verificationEnvironment(
@@ -5134,6 +5441,7 @@ export function createDispatcher(options: DispatcherOptions) {
               verifySecrets.values,
             ),
             redact: verifyValues,
+            ...(deferrals.length ? { defer: [...deferrals] } : {}),
           });
         } catch (error) {
           verification = "UNAVAILABLE";
@@ -5150,7 +5458,15 @@ export function createDispatcher(options: DispatcherOptions) {
         }
         verification = verified.status;
         if (verified.status === "FAIL") return await move("failed", "verify-failed");
-        if (verified.status === "UNAVAILABLE") return await holdAt("verify", "verify-unavailable");
+        // 0.8.0 (issue #206 R1): unavailable only because of the checks this grant deferred to the
+        // owner: the head is verified for a draft, the checks stay not-run; anything else holds.
+        const deferredOnly =
+          verified.status === "UNAVAILABLE" &&
+          (verified.deferred?.length ?? 0) > 0 &&
+          JSON.stringify([...(verified.deferred ?? [])].sort()) ===
+            JSON.stringify([...deferrals].sort());
+        if (verified.status === "UNAVAILABLE" && !deferredOnly)
+          return await holdAt("verify", "verify-unavailable");
         if (verified.commit !== after.sha)
           return await move("blocked", "verify-failed", { problem: "head" });
         await guarded((j) => ({
@@ -5173,12 +5489,25 @@ export function createDispatcher(options: DispatcherOptions) {
       if (final) return await move("blocked", final.reason);
       if (await stopIfCancelled()) return job;
       if (abort.signal.aborted) return await move("blocked", "agent-cancelled", { at: "delivery" });
-      const draft = mode === "draft" || config.delivery.draft;
+      // 0.8.0 (issue #206 R1): checks deferred to the owner allow a draft, never more.
+      const draft =
+        mode === "draft" ||
+        config.delivery.draft ||
+        (job.authorization?.authorization.deferrals?.length ?? 0) > 0;
       const deliverInput = {
         initiative: prepared.initiative,
         title: outcome.title ?? c.ticket,
         // What the agent left out and its own outcome already says; the lifecycle sets identity.
-        result: withOutcomeDefaults(outcome.completion, outcome),
+        result: withToolUse(
+          withOutcomeDefaults(outcome.completion, outcome),
+          // Issue #206 R5: only when the repository opts in, and only this job's own record.
+          config.repositories[key]?.toolEvidence?.report === "summary"
+            ? (() => {
+                const ev = [...job.attempts].reverse().find((a) => a.tools)?.tools;
+                return ev ? toolUseSummary(ev, job.verifiedHead ?? null) : null;
+              })()
+            : null,
+        ),
         draft,
       };
       // The plan writes nothing: a refusal or a failure here leaves nothing to reconcile.
@@ -5211,6 +5540,12 @@ export function createDispatcher(options: DispatcherOptions) {
       try {
         delivered = await ports.lifecycle.deliver({ ...deliverInput, execute: true });
       } catch (error) {
+        // Issue #206: the plan passed but the write's own check refused the result (it can
+        // differ): still the agent's to redo, never a refusal retried with the same result.
+        if (error instanceof LifecycleError && error.code === "completion-invalid")
+          return await holdAt(null, "completion-invalid", {
+            fields: fieldsOf(error.detail).join(","),
+          });
         if (error instanceof LifecycleError && error.kind === "refused")
           return await holdAt("verify", "delivery-refused", { code: error.code });
         // A write may have happened: reconciled against the remote, never sent again blind.
@@ -5264,6 +5599,7 @@ export function createDispatcher(options: DispatcherOptions) {
       clearInterval(heartbeat);
       clearInterval(cancelPoll);
       outer?.removeEventListener("abort", onOuter);
+      if (broker) await broker.close().catch(() => {});
       if (scratch) rmSync(scratch, { recursive: true, force: true });
       // What the dispatcher wrote for this attempt lives for the attempt: never left for the
       // next job in the same checkout. A cleanup that fails is recorded, never thrown.
@@ -5570,6 +5906,120 @@ export function createDispatcher(options: DispatcherOptions) {
     return { jobId, executed: true, evidence, resolution, state: j.state };
   }
 
+  /**
+   * 0.8.0 (issue #206 R2): the owner reconciles a held job whose work was delivered outside the
+   * dispatcher (a person ran `comforge deliver` from the governed checkout, say). Never inferred
+   * from a pull request merely existing: the job must have a verified head, the owner names it
+   * and the pull request, the lifecycle's own record must show this initiative published as that
+   * pull request at that head, and a pull request still open must be the governed branch's at
+   * that head on GitHub. Anything unknown or different refuses; nothing is retried or launched.
+   */
+  async function reconcileDelivered(
+    jobId: string,
+    opts: { pullRequest: number; expectHead: string; execute: boolean },
+  ) {
+    const job = (await store.get(jobId)) ?? fail("not-found", `no job ${jobId}`);
+    if (!["blocked", "failed", "uncertain"].includes(job.state))
+      fail("conflict", `only a held job is reconciled; ${jobId} is ${job.state}`, {
+        state: job.state,
+      });
+    const last = job.attempts.at(-1);
+    if (last?.process && options.processes.alive(last.process))
+      fail("conflict", "the agent process still runs: end it first (dispatch recover --terminate)");
+    const verified = job.verifiedHead ?? null;
+    if (!job.initiative || verified === null)
+      fail(
+        "conflict",
+        "this job has no verified head: nothing it verified can be called delivered. Cancel it instead",
+        { verifiedHead: verified },
+      );
+    if (opts.expectHead !== verified)
+      fail("conflict", "--expect-head does not name the head this job verified", {
+        expected: opts.expectHead,
+        verifiedHead: verified,
+      });
+    const found = entryOf(job.candidate.repository);
+    const { lifecycle } = portsFor(found.key, found.entry);
+    const stage = await lifecycle.status(job.initiative as string).catch(() => null);
+    if (!stage)
+      fail("conflict", "the lifecycle's record of this initiative cannot be read", {
+        initiative: job.initiative,
+      });
+    const evidence: Record<string, unknown> = {
+      initiative: job.initiative,
+      verifiedHead: verified,
+      lifecycleStage: stage?.stage ?? null,
+      lifecyclePullRequest: stage?.pullRequest ?? null,
+      lifecyclePublishedHead: stage?.publishedHead ?? null,
+    };
+    if (stage?.stage !== "published" && stage?.stage !== "completed")
+      fail(
+        "conflict",
+        "the lifecycle records no publication of this initiative: deliver it with comforge deliver from its governed checkout, then reconcile; or cancel the job",
+        evidence,
+      );
+    if (stage?.pullRequest !== opts.pullRequest)
+      fail("conflict", "the lifecycle published this initiative as another pull request", evidence);
+    if (stage?.publishedHead && stage.publishedHead !== verified)
+      fail(
+        "conflict",
+        "the lifecycle published another head than the one this job verified",
+        evidence,
+      );
+    // A pull request still open is checked on GitHub; a merged or closed one is no longer listed,
+    // and the lifecycle's own record of the publication is the evidence.
+    if (lifecycle.remote) {
+      const remote = await lifecycle.remote(job.initiative as string).catch(() => null);
+      if (!remote)
+        fail("conflict", "GitHub could not be read: try again", {
+          ...evidence,
+          reason: "remote-unreadable",
+        });
+      evidence.remote = remote
+        ? {
+            relation: remote.relation,
+            pullRequest: remote.pullRequest?.number ?? null,
+            pullRequestHead: remote.pullRequest?.headSha ?? null,
+          }
+        : null;
+      if (remote?.relation === "diverged")
+        fail(
+          "conflict",
+          "the governed branch on GitHub has moved away from the verified head",
+          evidence,
+        );
+      if (
+        remote?.pullRequest &&
+        (remote.pullRequest.number !== opts.pullRequest || remote.pullRequest.headSha !== verified)
+      )
+        fail(
+          "conflict",
+          "the open pull request of the governed branch is not that pull request at the verified head",
+          evidence,
+        );
+    }
+    if (!opts.execute) return { jobId, executed: false, evidence, resolution: "completed" };
+    const j = await write(jobId, (cur) => {
+      if (!["blocked", "failed", "uncertain"].includes(cur.state)) return null;
+      return planned({
+        ...transition(
+          { ...cur, pullRequest: opts.pullRequest },
+          "completed",
+          now(),
+          "reconciled-by-owner",
+          { pullRequest: opts.pullRequest, head: verified as string },
+        ),
+        delivery: {
+          mode: cur.delivery?.mode ?? cur.authorization?.authorization.delivery ?? "draft",
+          result: "complete",
+        },
+        checkpoint: "delivered",
+      });
+    });
+    await store.release(jobId, { stale: true }).catch(() => {});
+    return { jobId, executed: true, evidence, resolution: "completed", state: j.state };
+  }
+
   // --- reads ----------------------------------------------------------------------------
 
   /**
@@ -5596,6 +6046,7 @@ export function createDispatcher(options: DispatcherOptions) {
           [
             "preflight-failed",
             "policy-unenforceable",
+            "evidence-unprotected",
             "policy-widened",
             "checkout-unsafe",
             "agent-unavailable",
@@ -5777,6 +6228,25 @@ export function createDispatcher(options: DispatcherOptions) {
       // 0.4.0: the cleanup after the owner's merge, beside the delivery (never instead of it).
       // 0.4.0 (revision, R5): the newest grant receipts: applied, refused or deferred, and why.
       grants: (j.grantLog ?? []).slice(-10),
+      // 0.8.0 (issue #206 R5): the latest attempt's tool use, as a portable summary.
+      toolUse: (() => {
+        const ev = [...j.attempts].reverse().find((a) => a.tools)?.tools;
+        return ev ? toolUseSummary(ev, j.verifiedHead ?? null) : null;
+      })(),
+      // 0.8.0 (issue #206 R2): where the approval stands, from the job's own records.
+      approval: approvalOf({
+        terminal: TERMINAL_STATES.includes(j.state),
+        reason: j.reason,
+        authorization: j.authorization
+          ? {
+              expiresAt: j.authorization.authorization.expiresAt,
+              launchesUsed: j.authorization.launchesUsed,
+            }
+          : null,
+        policy: j.authorization ? policyState(j) : null,
+        grants: j.grantLog ?? [],
+        now: clock(),
+      }),
       cleanup: j.cleanup
         ? {
             state: j.cleanup.state,
@@ -5975,6 +6445,359 @@ export function createDispatcher(options: DispatcherOptions) {
       }
     }
     return { schema: SCHEMAS.result, policies: out, at: now() };
+  }
+
+  /**
+   * 0.8.0 (issue #206, R1): whether each repository's declared checks can be attempted by a job
+   * of this dispatcher, per allowed agent, before any authorization: passive, from the trusted
+   * base's declarations and this configuration (`readiness.ts`). A repository whose declarations
+   * cannot be read says so (`declared: "unavailable"`); nothing is called ready from no facts.
+   */
+  /**
+   * Issue #206 R5: with the owner's `--probe`, each remote server a policy names is reached as
+   * its broker would (destination rules, credential by name, initialize and tools/list) and its
+   * stage reported. Once per server per readiness call; never a tool call.
+   */
+  const probedRemote = new Map<string, Promise<McpProbe>>();
+  async function withRemoteProbes(
+    entries: McpServerReadiness[],
+    servers: readonly EffectiveMcpServer[],
+    probe: boolean,
+  ): Promise<McpServerReadiness[]> {
+    if (!probe) return entries;
+    return Promise.all(
+      entries.map(async (e) => {
+        const sv = servers.find((x) => x.id === e.server && x.url);
+        if (!sv?.url || e.reasons.includes("auth-missing")) return e;
+        const key = JSON.stringify([sv.url, sv.auth, sv.allowPrivate]);
+        if (!probedRemote.has(key))
+          probedRemote.set(
+            key,
+            probeRemote(
+              {
+                id: sv.id,
+                url: sv.url,
+                auth: sv.auth ?? { kind: "none" },
+                ...(sv.allowPrivate ? { allowPrivate: true } : {}),
+              },
+              options.env,
+              10_000,
+              options.probeRemoteIo ?? {},
+            ),
+          );
+        const r = await (probedRemote.get(key) as Promise<McpProbe>);
+        const stage = probeStage(r.failure);
+        return {
+          ...e,
+          ...(stage === "ok" ? {} : { status: "missing" as const }),
+          probe: { stage, reason: r.failure, tools: r.tools.length, at: now() },
+        };
+      }),
+    );
+  }
+
+  async function readiness(opts: { repository?: string; agent?: string; probe?: boolean } = {}) {
+    if (opts.repository !== undefined && !config.repositories[opts.repository])
+      fail("usage", `no repository ${opts.repository} in the dispatch configuration`, {
+        repository: opts.repository,
+      });
+    // Issue #206 R4: only when the owner asks, bounded, and reported with what it found.
+    const probed = opts.probe
+      ? await probeEnvironment(
+          options.probeHost ?? {
+            home: host.home,
+            env: options.env,
+            platform: host.platform,
+            exists: (f) => existsSync(f),
+            list: (d) => {
+              try {
+                return readdirSync(d);
+              } catch {
+                return [];
+              }
+            },
+            reach: tcpReach,
+          },
+        )
+      : null;
+    const out: Record<string, unknown>[] = [];
+    for (const key of Object.keys(config.repositories).sort()) {
+      if (opts.repository !== undefined && key !== opts.repository) continue;
+      const entry = config.repositories[key] as RepositoryEntry;
+      const { lifecycle } = portsFor(key, entry);
+      let declared: Awaited<ReturnType<NonNullable<typeof lifecycle.repositoryChecks>>> | null =
+        null;
+      let problem: string | null = null;
+      if (!lifecycle.repositoryChecks) problem = "unsupported";
+      else
+        try {
+          declared = await lifecycle.repositoryChecks();
+        } catch (error) {
+          problem = error instanceof LifecycleError ? error.code : "unreadable";
+        }
+      for (const id of [...config.agents.allowed].sort()) {
+        if (opts.agent !== undefined && id !== opts.agent) continue;
+        const adapter = options.agents.get(id);
+        if (!adapter) continue;
+        const p = effectivePolicy(config, key, adapter);
+        const client = entryUnder(config.agents.clients[id] ?? AgentEntrySchema.parse({}), p);
+        let exe = "/nonexistent/agent";
+        try {
+          exe = resolveExecutable(adapter, client, {
+            pathVariable: options.env.PATH ?? "",
+            forbiddenRoots: [],
+          });
+        } catch {}
+        // Issue #206 R4: the policy's MCP servers, as written (a client that cannot be held
+        // to them gets none, and says so here).
+        const declaredMcp = Object.entries(entry.agentPolicy?.mcp ?? {}).map(([sid, sv]) => ({
+          id: sid,
+          command: sv.command ?? "",
+          env: sv.env ?? [],
+          mode: sv.mode,
+          ...(sv.url ? { url: sv.url, auth: sv.auth ?? { kind: "none" as const } } : {}),
+        }));
+        const base = {
+          repository: key,
+          agent: id,
+          policy: p.digest,
+          launchable: p.refusals.length === 0,
+          mcp:
+            entry.agentPolicy?.mode === "enforce"
+              ? await withRemoteProbes(
+                  mcpReadiness({
+                    servers: declaredMcp,
+                    enforcement: p.mcp.enforcement,
+                    env: options.env,
+                    executable: discoveryHost().executable,
+                    secretEnv: SECRET_ENV,
+                  }),
+                  p.mcp.servers,
+                  opts.probe === true,
+                )
+              : [],
+        };
+        if (!declared) {
+          out.push({ ...base, declared: "unavailable", problem, checks: [], summary: null });
+          continue;
+        }
+        const plan = planReadiness({
+          checks: declared,
+          policy: p,
+          // Under the client's own settings, Claude Code's rules the dispatcher passes it.
+          clientRules:
+            p.mode !== "enforce" && id === "claude-code"
+              ? (config.agents.clients[id]?.allowedTools ?? [...CLAUDE_DEFAULT_TOOLS])
+              : null,
+          agentPath: agentEnvironment(options.env, exe, client).PATH ?? "",
+          verificationPath: options.env.PATH ?? "",
+          verifyValues: p.secrets.verify,
+          probed,
+        });
+        out.push({ ...base, declared: "trusted-base", problem: null, ...plan });
+      }
+    }
+    return { schema: SCHEMAS.result, readiness: out, ...(probed ? { probed } : {}), at: now() };
+  }
+
+  /**
+   * 0.8.0 (issue #206 R3): each repository's capabilities as outcomes, with each allowed agent's
+   * support (`capabilities.ts`). The declared checks come from the trusted base when the
+   * lifecycle can read them; without them `run-checks` is `unknown`, never "on".
+   */
+  async function capabilities(opts: { repository?: string } = {}) {
+    if (opts.repository !== undefined && !config.repositories[opts.repository])
+      fail("usage", `no repository ${opts.repository} in the dispatch configuration`, {
+        repository: opts.repository,
+      });
+    const out: Record<string, unknown>[] = [];
+    for (const key of Object.keys(config.repositories).sort()) {
+      if (opts.repository !== undefined && key !== opts.repository) continue;
+      const { lifecycle } = portsFor(key, config.repositories[key] as RepositoryEntry);
+      const checks = lifecycle.repositoryChecks
+        ? await lifecycle.repositoryChecks().catch(() => null)
+        : null;
+      out.push({
+        repository: key,
+        capabilities: capabilitiesOf(config, key, options.agents, checks),
+      });
+    }
+    return { schema: SCHEMAS.result, repositories: out, at: now() };
+  }
+
+  /**
+   * 0.8.0 (issue #206 R4 §1): the MCP servers this account's agent clients are configured with,
+   * as seen from one repository, and the state of the servers its policy names. Reads files only.
+   */
+  function discoveryHost(): DiscoveryHost {
+    return {
+      home: host.home,
+      read: (file) => readRegular(file, 16 * 1_048_576),
+      exists: (file) => existsSync(file),
+      executable: (file) => {
+        try {
+          accessSync(file, fsConstants.X_OK);
+          return statSync(file).isFile();
+        } catch {
+          return false;
+        }
+      },
+      pathDirs: (options.env.PATH ?? "").split(path.delimiter).filter((d) => path.isAbsolute(d)),
+    };
+  }
+
+  function repositoryFor(repository: string): RepositoryEntry {
+    const entry = config.repositories[repository];
+    if (!entry)
+      fail("usage", `no repository ${repository} in the dispatch configuration`, { repository });
+    return entry as RepositoryEntry;
+  }
+
+  async function mcpServers(opts: { repository: string }) {
+    const entry = repositoryFor(opts.repository);
+    const agent = config.agents.default;
+    const adapter = options.agents.get(agent);
+    const policy = adapter
+      ? effectivePolicy(config, opts.repository, adapter, entry.checkout)
+      : null;
+    return {
+      schema: SCHEMAS.result,
+      repository: opts.repository,
+      discovery: discoverMcpServers(discoveryHost(), entry.checkout, policy?.mcp.servers ?? []),
+      at: now(),
+    };
+  }
+
+  /**
+   * 0.8.0 (issue #206 R4 §1): the owner's handshake with one server: a policy server by alias,
+   * or a discovered one by client, scope and alias. Run only when asked, through the proxy's
+   * executable (a fresh private directory, a minimal environment), under a deadline.
+   */
+  async function mcpProbe(opts: {
+    repository: string;
+    server: string;
+    from?: { client: McpClient; scope: "user" | "local" | "project" };
+    timeoutSeconds?: number;
+  }) {
+    const entry = repositoryFor(opts.repository);
+    // Issue #206 R5: a remote policy server is probed by the dispatcher itself, as its broker
+    // would reach it: the destination checked, the credential by name, no redirect.
+    if (!opts.from) {
+      const adapter = options.agents.get(config.agents.default);
+      const sv = adapter
+        ? effectivePolicy(config, opts.repository, adapter, entry.checkout).mcp.servers.find(
+            (x) => x.id === opts.server && x.url,
+          )
+        : undefined;
+      if (sv?.url)
+        return {
+          schema: SCHEMAS.result,
+          repository: opts.repository,
+          server: opts.server,
+          source: "policy",
+          probe: await probeRemote(
+            {
+              id: sv.id,
+              url: sv.url,
+              auth: sv.auth ?? { kind: "none" },
+              ...(sv.allowPrivate ? { allowPrivate: true } : {}),
+            },
+            options.env,
+            Math.min(30, Math.max(1, opts.timeoutSeconds ?? 10)) * 1000,
+          ),
+          at: now(),
+        };
+    }
+    let launch: { command: string; args: string[]; env: string[] } | null = null;
+    if (opts.from) {
+      // A discovered remote server: listed without credentials (its client's headers are never
+      // read), under the same destination rules as the broker.
+      const remoteUrl = discoveredRemote(discoveryHost(), entry.checkout, {
+        ...opts.from,
+        alias: opts.server,
+      });
+      if (remoteUrl)
+        return {
+          schema: SCHEMAS.result,
+          repository: opts.repository,
+          server: opts.server,
+          source: `${opts.from.client}:${opts.from.scope}`,
+          probe: await probeRemote(
+            { id: opts.server, url: remoteUrl, auth: { kind: "none" } },
+            {},
+            Math.min(30, Math.max(1, opts.timeoutSeconds ?? 10)) * 1000,
+          ),
+          at: now(),
+        };
+      const found = discoveredLaunch(discoveryHost(), entry.checkout, {
+        ...opts.from,
+        alias: opts.server,
+      });
+      // A discovered server runs with the dispatcher's base environment only: the values its
+      // client file holds are never read into a process the dispatcher starts.
+      launch = found ? { ...found, env: [] } : null;
+    } else {
+      const adapter = options.agents.get(config.agents.default);
+      const sv = adapter
+        ? effectivePolicy(config, opts.repository, adapter, entry.checkout).mcp.servers.find(
+            (x) => x.id === opts.server,
+          )
+        : undefined;
+      launch = sv
+        ? {
+            command: sv.command,
+            args: sv.args,
+            env: sv.env.filter((n) => !SECRET_ENV.test(n) && typeof options.env[n] === "string"),
+          }
+        : null;
+    }
+    if (!launch)
+      fail(
+        "usage",
+        `no stdio MCP server ${opts.server} that can be started for ${opts.repository}`,
+        {
+          repository: opts.repository,
+          server: opts.server,
+        },
+      );
+    const timeout = Math.min(30, Math.max(1, opts.timeoutSeconds ?? 10));
+    const run = launch as { command: string; args: string[]; env: string[] };
+    const env = Object.fromEntries(
+      ["PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TZ", ...run.env].flatMap((n) =>
+        typeof options.env[n] === "string" ? [[n, options.env[n] as string]] : [],
+      ),
+    );
+    const ran = await options.processes.run({
+      executable: MCP_PROXY.executable,
+      args: [
+        MCP_PROXY.script,
+        "--probe",
+        "--timeout",
+        String(timeout),
+        ...run.env.flatMap((n) => ["--env", n]),
+        "--",
+        run.command,
+        ...run.args,
+      ],
+      cwd: tmpdir(),
+      env,
+      timeoutMs: (timeout + 5) * 1000,
+      maxOutputBytes: 1_048_576,
+    });
+    let probe: McpProbe | null = null;
+    try {
+      const parsed = JSON.parse(ran.stdout.trim().split("\n").at(-1) ?? "");
+      // The proxy's own summary, from this package: kept as it printed it.
+      if (parsed?.schema === "comforge-mcp-probe/v1") probe = parsed as McpProbe;
+    } catch {}
+    return {
+      schema: SCHEMAS.result,
+      repository: opts.repository,
+      server: opts.server,
+      source: opts.from ? `${opts.from.client}:${opts.from.scope}` : "policy",
+      probe: probe ?? probeResult(undefined, undefined, ran.timedOut ? "timeout" : "exited"),
+      at: now(),
+    };
   }
 
   async function doctor(opts: { offline: boolean; repository?: string }) {
@@ -6305,6 +7128,13 @@ export function createDispatcher(options: DispatcherOptions) {
      * a trusted operator's convenience, not isolation from a hostile agent.
      */
     attended?: { interactive: boolean };
+    /**
+     * 0.8.0 (issue #206 R1): the configuration saved since this watch started, read at a quiet
+     * moment (no job running), or null when it has not changed. Applied only when every change
+     * is reloadable; `onReload` says which happened.
+     */
+    reload?: () => Promise<DispatchConfig | null>;
+    onReload?: (r: { applied: true } | { applied: false; restart: string[] }) => void;
   }) {
     if (!config.enabled)
       fail("policy-denied", "the dispatcher is disabled", { reason: "disabled" });
@@ -6389,6 +7219,23 @@ export function createDispatcher(options: DispatcherOptions) {
         await pulse();
         await afterCycle();
         opts.onCycle?.({ n, scanned, started, errors });
+        // Between jobs only: a running job keeps the configuration it started under.
+        if (opts.reload && running.size === 0) {
+          const next = await opts.reload().catch(() => null);
+          if (next) {
+            const restart = restartPaths(
+              config,
+              next,
+              (id) => options.agents.get(id) !== null && options.agents.get(id) !== undefined,
+            );
+            if (restart.length === 0) {
+              config = next;
+              rc = config.recovery;
+              ownerKeyCache = null;
+              opts.onReload?.({ applied: true });
+            } else opts.onReload?.({ applied: false, restart });
+          }
+        }
         if (opts.maxCycles !== undefined && n >= opts.maxCycles) break;
         const base = interval * 2 ** backoff;
         const jitter = Math.floor(Math.random() * Math.max(1000, base * 0.1));
@@ -6431,6 +7278,12 @@ export function createDispatcher(options: DispatcherOptions) {
     deliverEvents,
     doctor,
     policies,
+    readiness,
+    prepare,
+    capabilities,
+    mcpServers,
+    mcpProbe,
+    reconcileDelivered,
     answer,
     followUp,
     isolation: () => isolationReport(config, host),

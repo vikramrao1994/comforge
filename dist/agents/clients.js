@@ -74,33 +74,50 @@ export function claudePolicyTools(policy) {
     ];
     return [...new Set(rules)];
 }
+/** 0.8.0 (issue #206 R4): the scratch file the MCP proxy appends observed tool calls to. */
+/** Before 0.8.0's broker (issue #206 R4): the proxy's own record file. No longer written. */
+export const MCP_CALLS = "mcp-calls.jsonl";
 /** The `--mcp-config` file of an enforced policy: exactly its servers (possibly none). */
-export function claudeMcpConfig(policy, env = {}, proxy) {
+export function claudeMcpConfig(policy, env = {}, proxy, 
+/** 0.8.0 (issue #206 R4): the file each proxied server appends its observed calls to. */
+record, 
+/** 0.8.0 (issue #206 R5): the attempt's broker; when given, proxied servers relay to it. */
+broker) {
     const mcpServers = Object.fromEntries(policy.mcp.servers.map((s) => [
         s.id,
         {
             type: "stdio",
             // Proxied (revision 2, R8): the dispatcher's proxy starts the server and filters it.
-            ...(s.mode === "proxied"
+            ...(s.mode === "proxied" && broker?.tokens[s.id]
                 ? {
-                    command: proxy?.executable ??
-                        (() => {
-                            throw new Error("a proxied MCP server needs the dispatcher's MCP proxy");
-                        })(),
-                    args: [
-                        proxy?.script,
-                        "--allow",
-                        s.tools.join(","),
-                        // Only these variables reach the server (not the agent's whole environment).
-                        ...s.env.flatMap((n) => ["--env", n]),
-                        ...Object.entries(s.pins).flatMap(([t, d]) => ["--pin", `${t}=${d}`]),
-                        "--",
-                        s.command,
-                        ...s.args,
-                    ],
+                    command: proxy?.executable,
+                    args: [proxy?.script, "--broker", broker.socket, "--server", s.id],
                 }
-                : { command: s.command, args: s.args }),
-            env: Object.fromEntries(s.env.flatMap((n) => (typeof env[n] === "string" ? [[n, env[n]]] : []))),
+                : s.mode === "proxied"
+                    ? {
+                        command: proxy?.executable ??
+                            (() => {
+                                throw new Error("a proxied MCP server needs the dispatcher's MCP proxy");
+                            })(),
+                        args: [
+                            proxy?.script,
+                            ...(record ? ["--record", record, "--server", s.id] : []),
+                            "--allow",
+                            s.tools.join(","),
+                            // Only these variables reach the server (not the agent's whole environment).
+                            ...s.env.flatMap((n) => ["--env", n]),
+                            ...Object.entries(s.pins).flatMap(([t, d]) => ["--pin", `${t}=${d}`]),
+                            "--",
+                            s.command,
+                            ...s.args,
+                        ],
+                    }
+                    : { command: s.command, args: s.args }),
+            // Relayed: the client holds the relay's token only; the server's variables stay with
+            // the broker, in the dispatcher.
+            env: s.mode === "proxied" && broker?.tokens[s.id]
+                ? { COMFORGE_MCP_BROKER_TOKEN: broker.tokens[s.id] }
+                : Object.fromEntries(s.env.flatMap((n) => (typeof env[n] === "string" ? [[n, env[n]]] : []))),
         },
     ]));
     return `${JSON.stringify({ mcpServers }, null, 2)}\n`;
@@ -168,7 +185,9 @@ export const claudeCode = {
         const tools = enforce
             ? claudePolicyTools(enforce)
             : (input.entry.allowedTools ?? [...CLAUDE_DEFAULT_TOOLS]);
-        const mcp = enforce ? claudeMcpConfig(enforce, input.mcpEnv ?? {}, input.mcpProxy) : null;
+        const mcp = enforce
+            ? claudeMcpConfig(enforce, input.mcpEnv ?? {}, input.mcpProxy, input.mcpBroker ? undefined : `${input.scratch}/${MCP_CALLS}`, input.mcpBroker)
+            : null;
         return {
             args: [
                 "-p",

@@ -70,6 +70,9 @@ export interface PreflightInput {
     validation: readonly {
         name: string;
         run: readonly string[];
+        requires?: {
+            programs?: readonly string[];
+        };
     }[] | null;
     /** `.env*` regular files the boundary scan found (names inside the checkout). */
     envFiles: readonly string[];
@@ -80,6 +83,11 @@ export interface PreflightInput {
         executable: string;
         script: string;
     };
+    /**
+     * 0.8.0 (issue #206 R5): names set in the dispatcher's environment (values never), to check a
+     * remote MCP server's credential before a launch is spent.
+     */
+    dispatcherEnv?: readonly string[];
     /** Which of `names` the checkout tracks; null when Git cannot say. Injectable for tests. */
     tracked?: (checkout: string, names: readonly string[]) => Set<string> | null;
 }

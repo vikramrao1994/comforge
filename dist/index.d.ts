@@ -1,8 +1,10 @@
 export { type AgentAdapter, type AgentCapabilities, AgentRegistry, type AuthJudgement, agentEnvironment, COMMON_PROVIDER_PATTERNS, ExecutableRefusal, firstSemver, type Launch, type LaunchInput, OUTCOME_LINE, outcomeFromText, PROVIDER_FAILURES, type ProviderFailure, providerFailureIn, resolveExecutable, validOutcome, versionAtLeast, } from "./agents/adapter.ts";
 export { BUILT_IN_AGENTS, CLAUDE_DEFAULT_TOOLS, claudeCode, claudeMcpConfig, claudePolicyTools, codex, opencode, } from "./agents/clients.ts";
 export { ADAPTER_PLACEHOLDERS, ADAPTER_SCHEMA, type AdapterDefinition, AdapterDefinitionError, AdapterDefinitionSchema, BUILT_IN_AGENT_IDS, declaredAdapter, parseAdapterDefinition, } from "./agents/declared.ts";
+export { APPROVAL_STATES, type ApprovalState, approvalOf } from "./approval.ts";
 export { type AcceptedAuthorization, type Authorization, type AuthorizationEnvelope, AuthorizationRefusal, AuthorizationSchema, type AuthorizationSource, bindAuthorization, COMMENT_MARKER, DELIVERY_MODES, type DeliveryMode, envelopeDigestOf, envelopesInComment, MAX_AUTHORIZATION_LIFETIME_MS, MAX_LAUNCHES, signingBytes, type TrustedKey, verifyEnvelope, } from "./authorization.ts";
 export { type BoundaryProblem, type BoundaryReport, DEFAULT_MAX_ENTRIES as BOUNDARY_MAX_ENTRIES, scanCheckoutBoundary, } from "./boundary.ts";
+export { CAPABILITY_IDS, type Capability, type CapabilityId, type CapabilitySupport, capabilitiesOf, } from "./capabilities.ts";
 export { type AgentEntry, AgentEntrySchema, type AgentPolicy, AgentPolicySchema, CommandRule, ConfigError, type DispatchConfig, DispatchConfigSchema, defaultPaths, loadDispatchConfig, McpServerSchema, PinnedKeySchema, parseDispatchConfig, type RecoveryConfig, type RepositoryEntry, repositoryEntry, SECRET_ENV, type SecretsPolicy, SecretsPolicySchema, SignersSchema, stateDirectoryOf, } from "./config.ts";
 export { COMMAND_ACTIONS, COMMAND_MARKER, CONTROL_OPERATION_MARKER, type Command, type CommandAction, type CommandEnvelope, CommandSchema, commandSigningBytes, commandsInComment, controlComment, controlOperationId, controlOperationOf, type KeySource, MAX_COMMAND_LIFETIME_MS, MAX_ENVELOPES_PER_COMMENT, prepareAuthorization, prepareCommand, resolveDispatchKeys, type SigningPort, signThrough, validateEnvelope, verifyCommand, } from "./control.ts";
 export { type ControlItem, createDispatcher, DISPATCH_ERROR_CODES, DispatchError, type DispatchErrorCode, type Dispatcher, type DispatcherOptions, MAX_CONTROL_ISSUES, readRegular, type ScanItem, withOutcomeDefaults, } from "./dispatcher.ts";
@@ -19,18 +21,26 @@ export { type CandidateRef, type ChecksState, type EventSink, fixtureSource, git
 export { firstFailure, gitTracked, hookWords, PREFLIGHT_CHECKS, type PreflightCheckId, type PreflightFinding, type PreflightInput, resolveProgram, runPreflight, } from "./preflight.ts";
 export { type ExportPreparedInput, exportPrepared, MAX_PREPARED_LIFETIME_MS, PREPARED_ACTIONS, PREPARED_REFUSALS, PREPARED_SCHEMA, PREPARED_VERSION, type PreparedAction, PreparedBindingSchema, type PreparedRefusal, type PreparedRequest, PreparedRequesterSchema, PreparedRequestSchema, preparedBytes, preparedDigestOf, type RestoredPrepared, type RestorePreparedOptions, restorePrepared, } from "./prepared.ts";
 export { agentPrompt, type Continuation, ContinuationSchema } from "./prompt.ts";
+export { type CheckReadiness, clientRuleAllows, type DeclaredCheck, type McpServerReadiness, mcpReadiness, planReadiness, READINESS_REASONS, READINESS_STATUSES, type ReadinessFinding, type ReadinessReason, type ReadinessStatus, } from "./readiness.ts";
 export { backoffMs, CHECKPOINTS, type Checkpoint, FAILURE_CLASSES, type FailureClass, failureClassOf, planRecovery, RECOVERY_ACTIONS, type RecoveryAction, type RecoveryState, } from "./recovery.ts";
+export { restartPaths } from "./reload.ts";
 export { type ApprovedSecrets, type ClientSecretSupport, clientSecretSupport, MAX_SECRETS, parseEnvFile, readSecretFile, redactDeep, resolveSecrets, SECRET_SCOPE_SCHEMA, SECRETS_ACKNOWLEDGEMENT, type SecretEntry, type SecretProvider, type SecretResolution, type SecretScope, type SecretSource, scopeApproved, secretClientRefusal, secretNameProblem, secretScope, } from "./secrets.ts";
 export { type Attempt, CLEANUP_STATES, type CleanupState, type CleanupStateName, createDispatchStore, type DispatchEvent, type DispatchStore, type GrantReceipt, type InterventionRecord, type JobRecord, LeaseLost, type PendingCommand, StoreConflict, type StoredRecord, startedAttempts, } from "./store.ts";
 export type { ProcessResult, ProcessSpec, } from "./supervisor.ts";
 /** The default process port: real processes, process groups, pid and start-time identity. */
 export declare const systemProcesses: import("./ports.ts").ProcessPort;
-export declare const DISPATCH_VERSION = "0.7.0";
+export declare const DISPATCH_VERSION = "0.8.0";
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
  * (`agents.adapters`). Declared adapters are data from the trusted local configuration only.
  */
 export declare function agentRegistryFor(config: import("./config.ts").DispatchConfig): import("./agents/adapter.ts").AgentRegistry;
+export { type EnvironmentProbe, type ProbeHost, probeEnvironment, tcpReach } from "./envProbe.ts";
 export { answerBinding, DETAIL_SIGNATURE_ALG, type DetailRefusal, type DetailSignature, DetailSignatureSchema, detailEventKey, detailSigningKeyId, generateDetailSigningKeys, INTERVENTION_DETAIL_EVENT_TYPE, type InterventionDetailEvent, interventionBinding, interventionDetailEvent, openInterventionDetail, parseInterventionDetailEvent, sealAnswerText, } from "./intervention.ts";
+export { BROKER_HELLO, type BrokerRecord, type BrokerRemoteServer, type BrokerStdioServer, type McpBroker, startMcpBroker, } from "./mcpBroker.ts";
+export { codexServers, type DiscoveredMcpServer, type DiscoveryHost, discoveredLaunch, discoveredRemote, discoverMcpServers, type McpClient, type McpDiscovery, type PolicyServerState, shownArg, } from "./mcpDiscovery.ts";
+export { type McpProbe, PROBE_MAX_TOOLS, type ProbedTool, probeRemote, probeResult, } from "./mcpProbe.ts";
 export { createMcpProxy, type McpProxy, type McpProxyPolicy, PROXY_REFUSAL, toolSchemaDigest, } from "./mcpProxy.ts";
+export { checkDestination, openRemoteSession, privateAddress, type RemoteAuth, RemoteMcpError, type RemoteRefusal, type RemoteServer, type RemoteSession, } from "./mcpRemote.ts";
 export { generateSealKeys, openSeal, SEAL_ALG, SealError, type Sealed, sealKeyId } from "./seal.ts";
+export { brokerEvidence, type EvidenceAssurance, type ServerToolEvidence, TOOL_EVIDENCE_MAX_LINES, type ToolEvidence, type ToolStatus, type ToolUse, toolEvidence, toolStatus, } from "./toolEvidence.ts";

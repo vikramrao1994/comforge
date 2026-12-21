@@ -212,6 +212,8 @@ export interface LifecyclePort {
         stage: string;
         checkout: string | null;
         pullRequest: number | null;
+        /** 0.8.0 (issue #206 R2): the commit the lifecycle last published, when it says. */
+        publishedHead?: string | null;
     }>;
     /**
      * The checkout's head and cleanliness, and where a commit in it writes Git metadata: its own
@@ -243,6 +245,27 @@ export interface LifecyclePort {
     validationCommands?(initiative: string): Promise<{
         name: string;
         run: string[];
+        requires?: {
+            programs?: string[];
+        };
+    }[]>;
+    /**
+     * Optional (0.8.0, issue #206 R1): the checks the repository's trusted base declares, required
+     * (`validation.commands`) and optional (`verification.optional`), each with what it declares it
+     * needs. Read for `readiness` before any initiative exists. Absent: readiness cannot say.
+     */
+    repositoryChecks?(): Promise<{
+        name: string;
+        run: string[];
+        required: boolean;
+        requires?: {
+            programs?: string[];
+            values?: string[];
+            network?: boolean;
+            browser?: boolean;
+        };
+        /** 0.8.0: an approval may defer this check to the owner. */
+        defer?: "owner";
     }[]>;
     /**
      * Optional (issue #181 (5)): what the repository's configured verification needs beyond its
@@ -264,9 +287,13 @@ export interface LifecyclePort {
     verify(initiative: string, options?: {
         environment?: Record<string, string>;
         redact?: string[];
+        /** 0.8.0 (issue #206 R1): checks the grant defers to the owner: not run. */
+        defer?: string[];
     }): Promise<{
         status: "PASS" | "FAIL" | "UNAVAILABLE";
         commit: string;
+        /** The checks not run because they were deferred (then the status is UNAVAILABLE). */
+        deferred?: string[];
     }>;
     deliver(input: {
         initiative: string;

@@ -36,7 +36,10 @@ export function effectivePolicy(config, repositoryKey, adapter, checkout = null)
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([id, s]) => ({
         id,
-        command: s.command,
+        command: s.command ?? "",
+        // Remote servers carry these; a local one keeps its earlier shape (and digest).
+        ...(s.url ? { url: s.url, auth: s.auth ?? { kind: "none" } } : {}),
+        ...(s.allowPrivate ? { allowPrivate: true } : {}),
         args: s.args.map((a) => (a === "{checkout}" && checkout !== null ? checkout : a)),
         env: [...s.env],
         tools: [...s.tools],
@@ -89,6 +92,8 @@ export function effectivePolicy(config, repositoryKey, adapter, checkout = null)
                 enforcement: decide(enforcement.research === "allowlist", ack.research === "acknowledged", "research"),
             };
         }
+        if (policy.evidence === "protected" && config.isolation.deployment === "attended")
+            refusals.push({ capability: "evidence", reason: "evidence-unprotected", agent: adapter.id });
         out = {
             repository: repositoryKey,
             agent: adapter.id,
@@ -116,9 +121,17 @@ export function effectivePolicy(config, repositoryKey, adapter, checkout = null)
         ...(scope ? { secrets } : {}),
         ...(research ? { research } : {}),
         ...(tdd ? { tdd } : {}),
+        ...(policy.evidence ? { evidence: policy.evidence } : {}),
     }))
         .digest("hex");
-    return { ...out, secrets, research, tdd, digest };
+    return {
+        ...out,
+        secrets,
+        research,
+        tdd,
+        ...(policy.evidence ? { evidence: policy.evidence } : {}),
+        digest,
+    };
 }
 /**
  * 0.7.0 (issue #198): the digest an authorization binds for one client: the effective policy with

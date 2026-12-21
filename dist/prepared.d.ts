@@ -132,6 +132,8 @@ export declare const PreparedBindingSchema: z.ZodObject<{
         names: z.ZodArray<z.ZodString>;
         verify: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>>;
+    policy: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+    followUp: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
 }, z.core.$strict>;
 /**
  * One prepared control request, as a record any host can store. It carries the request and its
@@ -200,6 +202,8 @@ export declare const PreparedRequestSchema: z.ZodObject<{
             names: z.ZodArray<z.ZodString>;
             verify: z.ZodOptional<z.ZodArray<z.ZodString>>;
         }, z.core.$strict>>;
+        policy: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+        followUp: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>;
     authorizationId: z.ZodOptional<z.ZodString>;
     requestedBy: z.ZodObject<{

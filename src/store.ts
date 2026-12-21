@@ -20,6 +20,7 @@ import {
   TERMINAL_STATES,
 } from "./model.ts";
 import type { Checkpoint, RecoveryState } from "./recovery.ts";
+import type { ToolEvidence } from "./toolEvidence.ts";
 
 /**
  * The dispatcher's durable state, on a `@comforge/ledger` ledger (files by default): one record per
@@ -102,6 +103,11 @@ export interface Attempt {
   started?: boolean;
   /** 0.4.0: the digest of the agent policy it ran under (`effectivePolicy`). */
   policy?: string;
+  /**
+   * 0.8.0 (issue #206 R4): the MCP tool use the dispatcher's proxy observed, per server, with
+   * each server's coverage. Absent: the attempt had no MCP servers (or predates 0.8.0).
+   */
+  tools?: ToolEvidence;
 }
 
 /** Attempts that actually started (a failed spawn is not one): what the attempt limit counts. */

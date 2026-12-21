@@ -88,6 +88,7 @@ export declare const AuthorizationSchema: z.ZodObject<{
         expiresAt: z.ZodString;
         reviewers: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>>;
+    deferrals: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }, z.core.$strict>;
 export type Authorization = z.infer<typeof AuthorizationSchema>;
 export declare const EnvelopeSchema: z.ZodObject<{
@@ -183,6 +184,8 @@ export declare function localAuthorization(candidate: Candidate, options: {
     followUp?: import("./followUp.ts").FollowUpGrant;
     /** 0.7.0: an exact expiry (a follow-up round ends with its budget), instead of `hours`. */
     expiresAt?: Date;
+    /** 0.8.0 (issue #206 R1): the checks the owner defers to themselves (declared deferrable). */
+    deferrals?: readonly string[];
 }): Authorization;
 /** The marker of a signed authorization posted as an issue comment. */
 export declare const COMMENT_MARKER = "comforge-dispatch-authorization:v1";

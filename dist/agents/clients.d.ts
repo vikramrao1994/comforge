@@ -23,10 +23,20 @@ export declare const CLAUDE_DEFAULT_TOOLS: readonly ["Read", "Glob", "Grep", "Ed
  */
 export declare const CLAUDE_PROTECTED: readonly ["Edit(.claude/**)", "Write(.claude/**)", "MultiEdit(.claude/**)", "Edit(.mcp.json)", "Write(.mcp.json)", "MultiEdit(.mcp.json)"];
 export declare function claudePolicyTools(policy: EffectivePolicy): string[];
+/** 0.8.0 (issue #206 R4): the scratch file the MCP proxy appends observed tool calls to. */
+/** Before 0.8.0's broker (issue #206 R4): the proxy's own record file. No longer written. */
+export declare const MCP_CALLS = "mcp-calls.jsonl";
 /** The `--mcp-config` file of an enforced policy: exactly its servers (possibly none). */
 export declare function claudeMcpConfig(policy: EffectivePolicy, env?: Readonly<Record<string, string | undefined>>, proxy?: {
     executable: string;
     script: string;
+}, 
+/** 0.8.0 (issue #206 R4): the file each proxied server appends its observed calls to. */
+record?: string, 
+/** 0.8.0 (issue #206 R5): the attempt's broker; when given, proxied servers relay to it. */
+broker?: {
+    socket: string;
+    tokens: Readonly<Record<string, string>>;
 }): string;
 /**
  * Claude Code, headless (`-p`), signed in with the person's own Claude subscription.

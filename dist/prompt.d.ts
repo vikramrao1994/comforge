@@ -52,6 +52,7 @@ export declare const ContinuationSchema: z.ZodObject<{
         "delivery-refused": "delivery-refused";
         "delivery-unverified": "delivery-unverified";
         disabled: "disabled";
+        "evidence-unprotected": "evidence-unprotected";
         "follow-up-exhausted": "follow-up-exhausted";
         "follow-up-expired": "follow-up-expired";
         "follow-up-queued": "follow-up-queued";
@@ -83,6 +84,7 @@ export declare const ContinuationSchema: z.ZodObject<{
         "publisher-untrusted": "publisher-untrusted";
         "pull-request-closed": "pull-request-closed";
         "queue-full": "queue-full";
+        "reconciled-by-owner": "reconciled-by-owner";
         recovered: "recovered";
         "recovery-deadline": "recovery-deadline";
         "recovery-exhausted": "recovery-exhausted";
@@ -125,6 +127,8 @@ export declare function agentPrompt(candidate: Candidate, options: {
     initiative: string;
     structuredOutput: boolean;
     continuation?: Continuation;
+    /** 0.8.0 (issue #206 R1): checks the owner's approval defers to the owner, by name. */
+    deferred?: readonly string[];
     /** Files the dispatcher wrote for this launch (absolute paths): the agent reads them as data. */
     inputs?: {
         specification?: string;

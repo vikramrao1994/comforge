@@ -27,6 +27,19 @@ export interface McpProxyPolicy {
 /** The digest a pin is compared with: SHA-256 of the canonical JSON of a tool's input schema. */
 export declare const toolSchemaDigest: (inputSchema: unknown) => string;
 export declare const PROXY_REFUSAL = -32001;
+/**
+ * 0.8.0 (issue #206 R4): what the proxy observed of one tool call: the tool, and how it ended.
+ * `refused`: the proxy refused it (never reached the server); `failed`: the server answered an
+ * error, or a result marked `isError`; `succeeded`: any other result. Never arguments or results.
+ */
+export interface ToolCallObservation {
+    tool: string;
+    outcome: "succeeded" | "failed" | "refused";
+    /** Milliseconds from the call to its answer (absent for a refusal). */
+    ms?: number;
+    /** 0.8.0 (issue #206 R5): the call's JSON-RPC id, to correlate it (never kept as is). */
+    id?: string | number | null;
+}
 export interface McpProxy {
     /** A message from the agent's client; forwarded or answered. */
     fromClient(message: unknown): void;
@@ -44,4 +57,7 @@ export interface McpProxy {
 export declare function createMcpProxy(policy: McpProxyPolicy, io: {
     toClient(message: unknown): void;
     toServer(message: unknown): void;
+    /** 0.8.0: each tool call it saw, as it ended (issue #206 R4). */
+    observe?(call: ToolCallObservation): void;
+    now?(): number;
 }): McpProxy;

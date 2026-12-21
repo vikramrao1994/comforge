@@ -7,6 +7,9 @@ export const toolSchemaDigest = (inputSchema) => createHash("sha256")
 const CLIENT_METHODS = new Set(["initialize", "ping", "tools/list", "tools/call"]);
 export const PROXY_REFUSAL = -32_001;
 export function createMcpProxy(policy, io) {
+    const clock = io.now ?? (() => Date.now());
+    // Calls forwarded to the server, by id, until their answer comes back.
+    const calls = new Map();
     const allow = new Set(policy.allow);
     const admitted = new Set();
     const refused = new Map();
@@ -54,8 +57,15 @@ export function createMcpProxy(policy, io) {
             }
             if (m.method === "tools/call") {
                 const name = m.params?.name;
-                if (typeof name !== "string" || !admitted.has(name))
+                if (typeof name !== "string" || !admitted.has(name)) {
+                    io.observe?.({
+                        tool: typeof name === "string" ? name.slice(0, 64) : "?",
+                        outcome: "refused",
+                        id: validId(m.id) ? m.id : null,
+                    });
                     return refuse(io.toClient, m.id, `tool ${typeof name === "string" ? name.slice(0, 64) : "?"} is not admitted`);
+                }
+                calls.set(key(m.id), { tool: name, at: clock() });
             }
             io.toServer(m);
         },
@@ -78,6 +88,17 @@ export function createMcpProxy(policy, io) {
             // A response: a valid id and exactly one of result and error.
             if (!validId(m.id) || "result" in m === "error" in m)
                 return;
+            const call = calls.get(key(m.id));
+            if (call) {
+                calls.delete(key(m.id));
+                const failed = "error" in m || m.result?.isError === true;
+                io.observe?.({
+                    tool: call.tool,
+                    outcome: failed ? "failed" : "succeeded",
+                    ms: Math.max(0, clock() - call.at),
+                    id: m.id,
+                });
+            }
             const listing = pending.get(key(m.id));
             if (!listing) {
                 io.toClient(m);
