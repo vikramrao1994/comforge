@@ -397,15 +397,30 @@ export async function publish(ctx, options) {
     if (git(rt, checkout, ["status", "--porcelain", "--untracked-files=normal"]))
         fail("dirty-checkout", "commit or remove local changes first");
     const head = git(rt, checkout, ["rev-parse", "HEAD"]);
-    const publishDecision = evaluateLifecycleAction({
-        action: "publish",
-        evidence: {
-            head,
-            validations: record.validations.map((v) => ({ commit: v.commit, status: v.status })),
-        },
-    });
-    if (publishDecision.decision !== "allow")
-        refuse(publishDecision.reasons, "publication refused");
+    // Issue #206: the latest validation of this head ran every check but those the owner's
+    // approval deferred (declared `defer: "owner"`): not a pass, so never a ready pull request; a
+    // draft, for the owner to run them and decide. Every other case is the lifecycle gate's.
+    const latest = [...record.validations].reverse().find((v) => v.commit === head);
+    const deferredOnly = latest?.status === "UNAVAILABLE" && (latest.deferred?.length ?? 0) > 0;
+    if (deferredOnly && options.draft !== true)
+        refuse([
+            {
+                code: "validation_not_passing",
+                message: `Checks deferred to the owner were not run (${latest?.deferred?.join(", ")}): publish as a draft only`,
+                detail: { head, latest: "UNAVAILABLE", deferred: latest?.deferred ?? [] },
+            },
+        ], "publication refused");
+    if (!deferredOnly) {
+        const publishDecision = evaluateLifecycleAction({
+            action: "publish",
+            evidence: {
+                head,
+                validations: record.validations.map((v) => ({ commit: v.commit, status: v.status })),
+            },
+        });
+        if (publishDecision.decision !== "allow")
+            refuse(publishDecision.reasons, "publication refused");
+    }
     const policy = trusted.publication;
     if (policy.draftFirst && !trusted.security.capabilities.includes("pulls:ready"))
         fail("config-invalid", "publication.draftFirst needs the pulls:ready capability");

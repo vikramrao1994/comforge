@@ -112,6 +112,11 @@ export declare function verify(ctx: CommandContext, options: {
     environment?: Readonly<Record<string, string>>;
     /** Values masked in what verification keeps and returns (its reason, note and summary). */
     redact?: readonly string[];
+    /**
+     * Issue #206: checks deferred to the owner, by name; each must be declared `defer: "owner"`
+     * in the trusted configuration. They are not run; a result that would pass is UNAVAILABLE.
+     */
+    defer?: readonly string[];
 }): Promise<CommandResult>;
 /**
  * R8: after a merge, the initiative's local and (optionally) remote leftovers, resumable.

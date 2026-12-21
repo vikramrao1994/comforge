@@ -18,6 +18,8 @@ export declare const REVIEW_LIMITS: {
     readonly noteMaxChars: 1000;
 };
 export declare function reviewProtocol(config: ComforgeConfig): ReviewProtocol | null;
+/** Each secret-shaped substring replaced by `[redacted]` (the same patterns `detectSecrets` counts). */
+export declare function maskSecrets(value: string): string;
 export declare function detectSecrets(value: string): Redaction;
 export declare function completionProtocol(config: ComforgeConfig): CompletionProtocol;
 /** Comment authors GitHub reports as owning the repository; a result by anyone else is never current. */

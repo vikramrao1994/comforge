@@ -68,6 +68,12 @@ export declare const SECTION_DEFAULTS: {
         optional: {
             name: string;
             run: string[];
+            requires?: {
+                programs?: string[] | undefined;
+                values?: string[] | undefined;
+                network?: boolean | undefined;
+                browser?: boolean | undefined;
+            } | undefined;
         }[];
         security?: {
             policy: string;
@@ -77,6 +83,12 @@ export declare const SECTION_DEFAULTS: {
         checks: {
             name: string;
             run: string[];
+            requires?: {
+                programs?: string[] | undefined;
+                values?: string[] | undefined;
+                network?: boolean | undefined;
+                browser?: boolean | undefined;
+            } | undefined;
         }[];
         bodyCommand: string[] | null;
         marker: boolean;
@@ -91,6 +103,12 @@ export declare const SECTION_DEFAULTS: {
         after: {
             name: string;
             run: string[];
+            requires?: {
+                programs?: string[] | undefined;
+                values?: string[] | undefined;
+                network?: boolean | undefined;
+                browser?: boolean | undefined;
+            } | undefined;
         }[];
     };
     readonly workflow: {
@@ -149,6 +167,13 @@ export declare const ConfigSchema: z.ZodObject<{
         commands: z.ZodArray<z.ZodObject<{
             name: z.ZodString;
             run: z.ZodArray<z.ZodString>;
+            requires: z.ZodOptional<z.ZodObject<{
+                programs: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                values: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                network: z.ZodOptional<z.ZodBoolean>;
+                browser: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strict>>;
+            defer: z.ZodOptional<z.ZodLiteral<"owner">>;
         }, z.core.$strict>>;
         timeoutSeconds: z.ZodDefault<z.ZodNumber>;
     }, z.core.$strict>;
@@ -198,6 +223,12 @@ export declare const ConfigSchema: z.ZodObject<{
         optional: z.ZodDefault<z.ZodArray<z.ZodObject<{
             name: z.ZodString;
             run: z.ZodArray<z.ZodString>;
+            requires: z.ZodOptional<z.ZodObject<{
+                programs: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                values: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                network: z.ZodOptional<z.ZodBoolean>;
+                browser: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strict>>;
         }, z.core.$strict>>>;
         security: z.ZodOptional<z.ZodObject<{
             policy: z.ZodDefault<z.ZodString>;
@@ -207,6 +238,12 @@ export declare const ConfigSchema: z.ZodObject<{
         checks: z.ZodDefault<z.ZodArray<z.ZodObject<{
             name: z.ZodString;
             run: z.ZodArray<z.ZodString>;
+            requires: z.ZodOptional<z.ZodObject<{
+                programs: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                values: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                network: z.ZodOptional<z.ZodBoolean>;
+                browser: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strict>>;
         }, z.core.$strict>>>;
         bodyCommand: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
         marker: z.ZodDefault<z.ZodBoolean>;
@@ -221,6 +258,12 @@ export declare const ConfigSchema: z.ZodObject<{
         after: z.ZodDefault<z.ZodArray<z.ZodObject<{
             name: z.ZodString;
             run: z.ZodArray<z.ZodString>;
+            requires: z.ZodOptional<z.ZodObject<{
+                programs: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                values: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                network: z.ZodOptional<z.ZodBoolean>;
+                browser: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strict>>;
         }, z.core.$strict>>>;
     }, z.core.$strict>>;
     workflow: z.ZodDefault<z.ZodObject<{
@@ -367,6 +410,12 @@ export declare const trustedPart: (config: ComforgeConfig) => {
         optional: {
             name: string;
             run: string[];
+            requires?: {
+                programs?: string[] | undefined;
+                values?: string[] | undefined;
+                network?: boolean | undefined;
+                browser?: boolean | undefined;
+            } | undefined;
         }[];
         security?: {
             policy: string;
@@ -375,6 +424,12 @@ export declare const trustedPart: (config: ComforgeConfig) => {
         checks: {
             name: string;
             run: string[];
+            requires?: {
+                programs?: string[] | undefined;
+                values?: string[] | undefined;
+                network?: boolean | undefined;
+                browser?: boolean | undefined;
+            } | undefined;
         }[];
         bodyCommand: string[] | null;
         marker: boolean;
@@ -388,6 +443,12 @@ export declare const trustedPart: (config: ComforgeConfig) => {
         after: {
             name: string;
             run: string[];
+            requires?: {
+                programs?: string[] | undefined;
+                values?: string[] | undefined;
+                network?: boolean | undefined;
+                browser?: boolean | undefined;
+            } | undefined;
         }[];
     } | {
         tdd: {
@@ -484,6 +545,13 @@ export declare const trustedPart: (config: ComforgeConfig) => {
         commands: {
             name: string;
             run: string[];
+            requires?: {
+                programs?: string[] | undefined;
+                values?: string[] | undefined;
+                network?: boolean | undefined;
+                browser?: boolean | undefined;
+            } | undefined;
+            defer?: "owner" | undefined;
         }[];
         timeoutSeconds: number;
     } | null;

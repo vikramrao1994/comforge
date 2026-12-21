@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fail } from "../errors.js";
+import { maskSecrets } from "../protocols.js";
 /**
  * `comforge consumer <verify|readback|update>`: how a repository that installs Comforge
  * packages from npm proves that what it installed is exactly what was released.
@@ -391,6 +392,55 @@ const cmp = (a, b) => {
             return (x[i] ?? 0) - (y[i] ?? 0);
     return 0;
 };
+/** A consumer test that hangs is stopped, and reported as timed out, not as passing. */
+const TEST_TIMEOUT_MS = 30 * 60 * 1000;
+const OUTPUT_LIMIT = 4000;
+const SENSITIVE_FLAG = /^--?[A-Za-z0-9_-]*(token|secret|password|passwd|key|auth|credential)[A-Za-z0-9_-]*$/i;
+/** A command's words with the value of any sensitive-looking flag, and secret shapes, redacted. */
+export function redactArgv(argv) {
+    const out = [];
+    for (let i = 0; i < argv.length; i += 1) {
+        const word = argv[i];
+        const eq = word.indexOf("=");
+        if (eq > 0 && SENSITIVE_FLAG.test(word.slice(0, eq)))
+            out.push(`${word.slice(0, eq)}=[redacted]`);
+        else if (SENSITIVE_FLAG.test(word) && i + 1 < argv.length) {
+            out.push(word, "[redacted]");
+            i += 1;
+        }
+        else
+            out.push(maskSecrets(word));
+    }
+    return out;
+}
+function exitText(r) {
+    return r.timedOut ? "timed out" : r.status === null ? "stopped by a signal" : `exit ${r.status}`;
+}
+function commandCheck(argv, index, of, r) {
+    return {
+        index,
+        of,
+        command: redactArgv(argv),
+        exit: r.status,
+        signal: r.status === null && !r.timedOut ? "unknown" : null,
+        timedOut: r.timedOut,
+    };
+}
+/**
+ * The end of what the command printed, bounded and redacted: secret shapes masked, the checkout's
+ * absolute path shortened, control characters dropped. Never the environment.
+ */
+function outputOf(r, root) {
+    const text = `${r.stdout}${r.stdout && r.stderr ? "\n" : ""}${r.stderr}`
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escapes are dropped
+        .replace(/\u001b\[[0-9;]*[A-Za-z]/g, "")
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are dropped
+        .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
+        .split(root)
+        .join("<consumer>");
+    const tail = text.length > OUTPUT_LIMIT - 40 ? `…${text.slice(-(OUTPUT_LIMIT - 40))}` : text;
+    return maskSecrets(tail);
+}
 export async function updateConsumer(rt, root, o, 
 /** Tests only: see readbackPackage. */
 internal = {}) {
@@ -425,15 +475,46 @@ internal = {}) {
     const backup = mkdtempSync(path.join(tmpdir(), "comforge-consumer-backup-"));
     for (const f of files)
         copyFileSync(path.join(root, f), path.join(backup, path.basename(f)));
-    const restore = (reason, detail = {}) => {
-        for (const f of files)
-            copyFileSync(path.join(backup, path.basename(f)), path.join(root, f));
+    /**
+     * Issue #206 R2: every refusal says which phase failed and what the rollback did, checked rather
+     * than assumed: each file is compared with its saved copy after it is put back, and the frozen
+     * reinstall's own exit is reported. Restoration that cannot be confirmed says so.
+     */
+    const restore = (reason, detail = {}, phase = "unexpected") => {
+        let files_ = "restored";
+        for (const f of files) {
+            const saved = path.join(backup, path.basename(f));
+            try {
+                copyFileSync(saved, path.join(root, f));
+                if (!readFileSync(path.join(root, f)).equals(readFileSync(saved)))
+                    files_ = "unverified";
+            }
+            catch {
+                files_ = "unverified";
+            }
+        }
         for (const n of Object.keys(policy.packages))
             rmSync(path.join(root, "node_modules", ...n.split("/")), { recursive: true, force: true });
         const [cmd, ...args] = policy.install.frozen;
         const reinstall = rt.run(cmd, args, { cwd: root });
-        rmSync(backup, { recursive: true, force: true });
-        return fail("validation-failed", `${reason}; restored the previous pins${reinstall.status === 0 ? "" : " (reinstall failed: rerun the frozen install)"}`, detail);
+        // The saved copies are kept when the files could not be confirmed, for a person to compare.
+        if (files_ === "restored")
+            rmSync(backup, { recursive: true, force: true });
+        const rollback = {
+            files: files_,
+            reinstall: reinstall.status === 0 ? "ok" : "failed",
+            verified: files_ === "restored" && reinstall.status === 0,
+        };
+        const after = files_ !== "restored"
+            ? `; the previous pins could NOT be confirmed restored: compare ${files.join(", ")} with the copies kept in ${path.basename(backup)} under the system temporary folder`
+            : reinstall.status === 0
+                ? "; restored the previous pins"
+                : "; restored the previous pins (reinstall failed: rerun the frozen install)";
+        return fail("validation-failed", `${maskSecrets(reason)}${after}`, {
+            phase,
+            ...detail,
+            rollback,
+        });
     };
     try {
         let text = readFileSync(path.join(root, "package.json"), "utf8");
@@ -441,20 +522,22 @@ internal = {}) {
             const from = lock.packages[t.name]?.version ?? "";
             const re = new RegExp(`("${t.name.replace("/", "\\/")}"\\s*:\\s*)"${from.replaceAll(".", "\\.")}"`);
             if (!re.test(text))
-                return restore(`package.json does not depend on ${t.name} ${from} exactly`);
+                return restore(`package.json does not depend on ${t.name} ${from} exactly`, {}, "manifest");
             text = text.replace(re, `$1"${t.version}"`);
         }
         writeFileSync(path.join(root, "package.json"), text);
         const [cmd, ...args] = policy.install.update;
-        if (rt.run(cmd, args, { cwd: root }).status !== 0)
-            return restore("the install failed");
+        const installed = rt.run(cmd, args, { cwd: root });
+        if (installed.status !== 0)
+            return restore(`the install failed (${exitText(installed)})`, {
+                check: commandCheck(policy.install.update, 0, 1, installed),
+                output: outputOf(installed, root),
+            }, "install");
         const names = Object.keys(policy.packages);
         const copies = installedCopies(root, names);
         const nested = names.filter((n) => (copies[n]?.length ?? 0) !== 1);
         if (nested.length)
-            return restore("unexpected resolution", {
-                packages: nested.map((n) => ({ name: n, copies: copies[n]?.map((c) => c.version) })),
-            });
+            return restore("unexpected resolution", { packages: nested.map((n) => ({ name: n, copies: copies[n]?.map((c) => c.version) })) }, "resolution");
         const next = {};
         for (const n of names) {
             const installed = copies[n]?.[0]?.version;
@@ -465,20 +548,19 @@ internal = {}) {
             else {
                 const r = await readbackPackage(rt, policy, n, installed, internal);
                 if (!r.checks.every((c) => c.pass))
-                    return restore(`transitive ${n}@${installed} did not read back`, { checks: r.checks });
+                    return restore(`transitive ${n}@${installed} did not read back`, { checks: r.checks }, "readback");
                 next[n] = r.entry;
             }
         }
         writeAtomic(path.join(root, policy.record), `${JSON.stringify({ schema: CONSUMER_LOCK_SCHEMA, packages: next }, null, 2)}\n`);
         const check = verifyConsumer(root);
         if (!check.pass)
-            return restore("the installed graph does not verify", {
-                checks: check.checks.filter((c) => !c.pass),
-            });
-        for (const t of policy.tests) {
+            return restore("the installed graph does not verify", { checks: check.checks.filter((c) => !c.pass) }, "verify");
+        for (const [index, t] of policy.tests.entries()) {
             const [c, ...a] = t;
-            if (rt.run(c, a, { cwd: root }).status !== 0)
-                return restore(`the consumer tests failed: ${t.join(" ")}`);
+            const ran = rt.run(c, a, { cwd: root, timeoutMs: TEST_TIMEOUT_MS });
+            if (ran.status !== 0)
+                return restore(`the consumer tests failed: test ${index + 1} of ${policy.tests.length} (${exitText(ran)}): ${redactArgv(t).join(" ")}`, { check: commandCheck(t, index, policy.tests.length, ran), output: outputOf(ran, root) }, "tests");
         }
         rmSync(backup, { recursive: true, force: true });
         return {
@@ -494,7 +576,7 @@ internal = {}) {
     catch (e) {
         if (e.name === "CliError")
             throw e;
-        return restore(`update failed: ${e.message}`);
+        return restore(`update failed: ${e.message}`, {}, "unexpected");
     }
 }
 export async function consumer(rt, root, o) {

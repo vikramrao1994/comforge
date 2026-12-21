@@ -66,8 +66,35 @@ const LEDGER_DIR = z
     .string()
     .regex(/^[a-z0-9][a-z0-9._-]{0,63}$/, "a directory name inside the git common directory");
 const NAMESPACE = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/);
+/**
+ * Issue #206 (R1): what a validation command needs to run, declared once beside it. Read as data
+ * by a readiness check (programs resolved on a PATH, value names compared with bound names),
+ * never run. Optional with no default, so a configuration without it keeps its trusted digest.
+ */
+const REQUIREMENTS = z
+    .object({
+    /** Programs the command runs besides its first word (`cargo` behind `bun run desktop:check`). */
+    programs: z
+        .array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/, "a program name"))
+        .max(16)
+        .optional(),
+    /** Environment variable names the command reads (values are never part of a configuration). */
+    values: z
+        .array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/, "an environment variable name"))
+        .max(16)
+        .optional(),
+    /** It needs the network (not checked: a readiness check probes nothing). */
+    network: z.boolean().optional(),
+    /** It needs a browser runtime (not checked). */
+    browser: z.boolean().optional(),
+})
+    .strict();
 const NAMED_COMMAND = z
-    .object({ name: z.string().regex(/^[a-z0-9][a-z0-9:._-]{0,63}$/), run: COMMAND })
+    .object({
+    name: z.string().regex(/^[a-z0-9][a-z0-9:._-]{0,63}$/),
+    run: COMMAND,
+    requires: REQUIREMENTS.optional(),
+})
     .strict();
 const StateSection = z
     .object({
@@ -396,7 +423,17 @@ export const ConfigSchema = z
         .object({
         commands: z
             .array(z
-            .object({ name: z.string().regex(/^[a-z0-9][a-z0-9:._-]{0,63}$/), run: COMMAND })
+            .object({
+            name: z.string().regex(/^[a-z0-9][a-z0-9:._-]{0,63}$/),
+            run: COMMAND,
+            requires: REQUIREMENTS.optional(),
+            /**
+             * Issue #206: this check may be deferred to the owner by an approval that names
+             * it (`verify --defer NAME`): then it is not run, the validation is UNAVAILABLE
+             * (never PASS) and the head is published only as a draft. Absent: never deferred.
+             */
+            defer: z.literal("owner").optional(),
+        })
             .strict())
             .min(1)
             .max(20),

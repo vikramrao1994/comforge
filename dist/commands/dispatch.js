@@ -6,7 +6,9 @@ var __rewriteRelativeImportExtension = (this && this.__rewriteRelativeImportExte
     }
     return path;
 };
+import { createHash, randomBytes } from "node:crypto";
 import { closeSync, constants as fsConstants, fstatSync, fsyncSync, lstatSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeSync, } from "node:fs";
+import { hostname } from "node:os";
 import path from "node:path";
 import { GitHubAdapterError, readSpecificationIssue } from "@comforge/github";
 import { loadInitiative, openContext } from "../context.js";
@@ -34,6 +36,12 @@ import { loadSecurity } from "./security.js";
 export const DISPATCH_ACTIONS = [
     "doctor",
     "policy",
+    "readiness",
+    "prepare",
+    "capabilities",
+    "reconcile",
+    "mcp",
+    "mcp-probe",
     "scan",
     "authorize",
     "answer",
@@ -55,6 +63,27 @@ export const DISPATCH_ACTIONS = [
 export const DISPATCH_ACTION_FLAGS = {
     doctor: ["--offline", "--repository"],
     policy: ["--repository", "--client"],
+    // 0.28.0 (issue #206 R1): the declared checks' readiness, by configuration key.
+    readiness: ["--repository", "--client", "--probe"],
+    // 0.28.0 (issue #206 R3): what a job may do, as outcomes, with each agent's support.
+    capabilities: ["--repository"],
+    // 0.28.0 (issue #206 R2): a held job whose work the lifecycle shows delivered outside it.
+    reconcile: ["--pr", "--expect-head", "--execute"],
+    mcp: ["--repository"],
+    "mcp-probe": ["--repository", "--server", "--client", "--scope", "--timeout"],
+    // 0.28.0 (issue #206 R2): the engine-derived unsigned grant for one job, for a remote signer.
+    prepare: [
+        "--defer",
+        "--client",
+        "--delivery",
+        "--hours",
+        "--launches",
+        "--follow-up",
+        "--follow-up-rounds",
+        "--follow-up-launches",
+        "--follow-up-hours",
+        "--follow-up-reviewers",
+    ],
     scan: ["--record"],
     authorize: [
         "--repository",
@@ -74,6 +103,8 @@ export const DISPATCH_ACTION_FLAGS = {
         "--follow-up-launches",
         "--follow-up-hours",
         "--follow-up-reviewers",
+        // 0.28.0 (issue #206 R1): checks the owner defers to themselves.
+        "--defer",
         // Issue #181 (10): `authorize` records the grant when run (it has no dry run); both write
         // flags are accepted so that the same habit as run, retry and answer is not refused.
         "--execute",
@@ -202,6 +233,51 @@ function contractFields(detail) {
         .map((f) => (f === "(root)" ? "root" : f))
         .filter((f) => /^[A-Za-z][A-Za-z0-9_.]{0,63}$/.test(f))
         .slice(0, 10));
+}
+/**
+ * Issue #206 (R1): the fields an inconsistent or unsafe completion result must change, as bounded
+ * identifiers for the corrective launch, from the contract's own problem sentences. Never the
+ * sentences, and never the text they quote: only which part of the result to redo.
+ */
+const PROBLEM_FIELDS = [
+    [/cannot have failing gates/, ["outcome", "validation"]],
+    [/cannot have a blocker|needs a blocker/, ["blocker"]],
+    [/needs at least one limitation/, ["limitations"]],
+    [/needs at least one next step/, ["nextSteps"]],
+    [/^gate ".*" is [A-Z]+ and needs a reason$/, ["validation.reason"]],
+    [/section "/, ["sections"]],
+    [/pull request|sourceRevision|pullRequest\.reason/, ["pullRequest"]],
+    [/@mention/, ["text.mention"]],
+    [/HTML comment/, ["text.html"]],
+    [/local filesystem path/, ["text.path"]],
+    [/secret-like values/, ["text.secret"]],
+    [/reserved server marker/, ["text.marker"]],
+];
+function problemFields(detail) {
+    const problems = detail?.problems;
+    const out = new Set();
+    for (const p of Array.isArray(problems) ? problems : []) {
+        const hit = PROBLEM_FIELDS.find(([re]) => re.test(String(p)));
+        for (const f of hit?.[1] ?? ["completion"])
+            out.add(f);
+    }
+    return [...out].slice(0, 10);
+}
+/**
+ * A refusal of the agent's own completion result, by the contract: its shape (`usage`) or its
+ * consistency and content (`policy-denied`). The work is verified; the result is the agent's to
+ * redo, so the dispatcher relaunches within the approval rather than resending it as it is.
+ * Anything else the lifecycle refuses (a publication, a policy of the repository) is not this.
+ */
+function completionRefusal(error) {
+    if (!error || typeof error.message !== "string")
+        return null;
+    if (error.code === "usage" && /^the completion result/.test(error.message))
+        return contractFields(error.detail);
+    if (error.code === "policy-denied" &&
+        /^the completion result is inconsistent or unsafe/.test(error.message))
+        return problemFields(error.detail);
+    return null;
 }
 /** A lifecycle service result as the dispatcher's typed port error. */
 function unwrap(d, r) {
@@ -495,6 +571,10 @@ function ports(d, rt, entry) {
                 stage: typeof v.stage === "string" ? v.stage : "unknown",
                 checkout: typeof v.checkout === "string" ? v.checkout : null,
                 pullRequest: typeof v.lastPublication?.prNumber === "number" ? v.lastPublication.prNumber : null,
+                publishedHead: typeof v.lastPublication?.commit === "string" &&
+                    /^[0-9a-f]{40}$/.test(v.lastPublication.commit)
+                    ? v.lastPublication.commit
+                    : null,
             };
         },
         async head(checkout) {
@@ -566,7 +646,27 @@ function ports(d, rt, entry) {
         // initiative's trusted configuration, for the launch preflight to check before a launch.
         async validationCommands(initiative) {
             const { trusted } = await loadInitiative(ctx, initiative);
-            return trusted.validation.commands.map((c) => ({ name: c.name, run: [...c.run] }));
+            return trusted.validation.commands.map((c) => ({
+                name: c.name,
+                run: [...c.run],
+                // Issue #206 R1: the programs a check declares, for the launch preflight to find.
+                ...(c.requires?.programs ? { requires: { programs: [...c.requires.programs] } } : {}),
+            }));
+        },
+        // Issue #206 R1: the trusted base's declared checks, for `readiness` before any initiative.
+        async repositoryChecks() {
+            const t = trusted();
+            const of = (c, required) => ({
+                name: c.name,
+                run: [...c.run],
+                required,
+                ...(c.requires ? { requires: JSON.parse(JSON.stringify(c.requires)) } : {}),
+                ...(c.defer === "owner" ? { defer: "owner" } : {}),
+            });
+            return [
+                ...t.validation.commands.map((c) => of(c, true)),
+                ...t.verification.optional.map((c) => of(c, false)),
+            ];
         },
         // Issue #181 (5): verification's own prerequisites, in this CLI, from the trusted base.
         async verificationPrerequisites() {
@@ -618,6 +718,7 @@ function ports(d, rt, entry) {
                 id: initiative,
                 ...(options?.environment ? { environment: options.environment } : {}),
                 ...(options?.redact ? { redact: options.redact } : {}),
+                ...(options?.defer?.length ? { defer: options.defer } : {}),
             });
             // The lifecycle's trailer rule, as its own code: the agent can reword its unpublished commits.
             if (!r.ok && r.error.code === "policy-denied" && /^commits without /.test(r.error.message))
@@ -628,7 +729,13 @@ function ports(d, rt, entry) {
             if (!r.ok && r.error.code === "validation-failed")
                 return { status: "FAIL", commit: String(r.error.detail.commit ?? "") };
             const v = unwrap(d, r);
-            return { status: v.status, commit: v.commit };
+            return {
+                status: v.status,
+                commit: v.commit,
+                ...(Array.isArray(v.deferred)
+                    ? { deferred: v.deferred }
+                    : {}),
+            };
         },
         async deliver(input) {
             const record = await ctx.state.get(input.initiative);
@@ -670,12 +777,13 @@ function ports(d, rt, entry) {
                 draft: input.draft,
                 execute: input.execute,
             });
-            // A completion result that fails its contract: the work stands; the result needs redoing.
-            // Only a result that does not parse against the contract: the agent can redo its shape. A
-            // result refused as inconsistent or unsafe stays a refusal, never relaunched for.
-            if (!r.ok && r.error.code === "usage" && /^the completion result/.test(r.error.message))
+            // A completion result its contract refuses: the work stands; the result needs redoing. Its
+            // shape, and since issue #206 its consistency and content too: 0.7.0 held an inconsistent
+            // result as delivery-refused, and each retry re-sent the same bytes to the same refusal.
+            const refusedResult = r.ok ? null : completionRefusal(r.error);
+            if (!r.ok && refusedResult)
                 throw new d.LifecycleError("refused", "completion-invalid", r.error.message, {
-                    fields: contractFields(r.error.detail),
+                    fields: refusedResult,
                 });
             const v = unwrap(d, r);
             // Issue #181 (2): a delivery that stopped part-way says where and why, never only that it
@@ -685,17 +793,15 @@ function ports(d, rt, entry) {
                 const e = v.error;
                 const code = typeof e?.code === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(e.code) ? e.code : "error";
                 const stage = String(v.failedStage ?? "unknown");
-                const contract = code === "usage" &&
-                    typeof e?.message === "string" &&
-                    /^the completion result/.test(e.message);
+                const contract = completionRefusal(e);
                 return {
                     delivery: v.delivery,
                     pullRequest: v.pullRequest ?? null,
                     stopped: {
                         stage: /^[a-z][a-z_-]{0,31}$/.test(stage) ? stage : "unknown",
                         code: contract ? "completion-invalid" : code,
-                        outcome: refusalCode(code) ? "refused" : "uncertain",
-                        ...(contract ? { fields: contractFields(e?.detail) } : {}),
+                        outcome: contract || refusalCode(code) ? "refused" : "uncertain",
+                        ...(contract ? { fields: contract } : {}),
                     },
                 };
             }
@@ -939,6 +1045,70 @@ function refusalProducer(d, rt, config) {
         },
     };
 }
+/** This host, as a short digest of its name: compared, never shown. */
+function hostId() {
+    return createHash("sha256").update(hostname()).digest("hex").slice(0, 16);
+}
+function readHeartbeatRecord(file) {
+    try {
+        const r = JSON.parse(readFileSync(file, "utf8"));
+        return typeof r.at === "string" ? r : null;
+    }
+    catch {
+        return null;
+    }
+}
+/** Whether a process of this host exists: `unknown` when it cannot be asked (another user's). */
+function processState(pid) {
+    try {
+        process.kill(pid, 0);
+        return "running";
+    }
+    catch (error) {
+        const code = error.code;
+        return code === "ESRCH" ? "exited" : "unknown";
+    }
+}
+/**
+ * Issue #206 (R1): status with the heartbeat's writer. A heartbeat whose writer has exited, or
+ * a watch that stopped, is stale however recent; one from another host, or a writer that cannot
+ * be asked, keeps its age as before (`process: "unknown"`). A 0.7.0 heartbeat has no writer:
+ * `runtime: null`, and its age alone decides, as it did. The pid is checked here; a client that
+ * can also compare the process start (PID reuse) does so itself.
+ */
+function withRuntime(status, record) {
+    const heartbeat = status.heartbeat;
+    if (!heartbeat || typeof heartbeat !== "object")
+        return status;
+    const known = record && typeof record.pid === "number" && Number.isSafeInteger(record.pid) && record.pid > 0;
+    if (!record || !known)
+        return { ...status, heartbeat: { ...heartbeat, runtime: null } };
+    const sameHost = record.host === hostId();
+    const proc = sameHost ? processState(record.pid) : "unknown";
+    const stopped = typeof record.stoppedAt === "string" && Date.parse(record.stoppedAt) >= Date.parse(record.at);
+    return {
+        ...status,
+        heartbeat: {
+            ...heartbeat,
+            stale: heartbeat.stale === true || stopped || proc === "exited",
+            stopped,
+            runtime: {
+                pid: record.pid,
+                instance: typeof record.instance === "string" ? record.instance : null,
+                mode: typeof record.mode === "string" ? record.mode : null,
+                startedAt: typeof record.startedAt === "string" ? record.startedAt : null,
+                configRevision: typeof record.configRevision === "string" ? record.configRevision : null,
+                // Issue #206 R1: saved changes this watch could not take on without a restart.
+                restartRequired: Array.isArray(record.restartRequired)
+                    ? record.restartRequired.slice(0, 32)
+                    : [],
+                sameHost,
+                process: proc,
+                stoppedAt: stopped ? record.stoppedAt : null,
+            },
+        },
+    };
+}
 function uid() {
     return typeof process.getuid === "function" ? process.getuid() : undefined;
 }
@@ -946,8 +1116,25 @@ export async function dispatch(rt, options) {
     const d = await load();
     const file = options.config ?? d.defaultPaths(rt.env).config;
     let config;
+    // Issue #206: the revision (sha256 of the file's bytes, as Studio names a save) this run loaded,
+    // known only when the file read the same before and after the load.
+    const bytesOf = () => {
+        try {
+            return readFileSync(file);
+        }
+        catch {
+            return null;
+        }
+    };
+    const loadedBefore = bytesOf();
+    let configRevision = null;
     try {
         config = d.loadDispatchConfig(file, { uid: uid() });
+        const loadedAfter = bytesOf();
+        configRevision =
+            loadedBefore && loadedAfter && loadedBefore.equals(loadedAfter)
+                ? createHash("sha256").update(loadedAfter).digest("hex")
+                : null;
     }
     catch (error) {
         // `doctor` diagnoses: a missing or unsafe configuration is its first failed check.
@@ -1020,6 +1207,16 @@ export async function dispatch(rt, options) {
             });
     }
     const heartbeatFile = path.join(stateDir, "heartbeat.json");
+    // Issue #206 (R1): who writes the heartbeat. A heartbeat alone said only "someone was alive
+    // lately"; Studio took a fresh one after its own dispatcher stopped for another runtime's.
+    const writer = {
+        pid: process.pid,
+        instance: randomBytes(8).toString("hex"),
+        mode: options.action,
+        startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
+        host: hostId(),
+        configRevision,
+    };
     const lifecycle = typeof d.lifecycleCloudEvent === "function" ? lifecycleProducer(d, rt, config) : undefined;
     const refusals = typeof d.lifecycleRefusalEvent === "function" ? refusalProducer(d, rt, config) : undefined;
     const observability = {
@@ -1038,7 +1235,7 @@ export async function dispatch(rt, options) {
                 }
             },
             write(at) {
-                d.writeAtomic(stateDir, "heartbeat.json", `${JSON.stringify({ at })}\n`);
+                d.writeAtomic(stateDir, "heartbeat.json", `${JSON.stringify({ at, ...writer })}\n`);
             },
         },
     };
@@ -1074,6 +1271,22 @@ export async function dispatch(rt, options) {
                     }),
                 };
             }
+            case "readiness": {
+                // 0.28.0 (issue #206 R1): whether each declared check can be attempted, before any
+                // authorization. Read-only and passive: nothing is run, probed or installed, unless the
+                // owner asks with `--probe` (issue #206 R4): one connection to GitHub and a look for a
+                // browser runtime, bounded.
+                if (typeof dispatcher.readiness !== "function")
+                    return fail("usage", "this @comforge/dispatch has no readiness: 0.8.0 or later");
+                return {
+                    action: "readiness",
+                    ...(await dispatcher.readiness({
+                        ...(options.probe ? { probe: true } : {}),
+                        ...(options.repository ? { repository: options.repository } : {}),
+                        ...(options.client ? { agent: options.client } : {}),
+                    })),
+                };
+            }
             case "answer": {
                 // 0.4.0 (issue #175 revision, R3): the owner's answer to the agent's request. A signed
                 // envelope (--grant FILE), or local text (--text) where local authorization is allowed.
@@ -1106,7 +1319,7 @@ export async function dispatch(rt, options) {
             case "scan":
                 return dispatcher.scan({ record: options.record === true });
             case "status":
-                return dispatcher.status();
+                return withRuntime(await dispatcher.status(), readHeartbeatRecord(heartbeatFile));
             case "inspect":
                 return dispatcher.inspect(needJob());
             case "events": {
@@ -1258,7 +1471,81 @@ export async function dispatch(rt, options) {
                     ...(options.launches !== undefined ? { maxLaunches: options.launches } : {}),
                     ...(options.replace ? { replace: true } : {}),
                     ...(followUpOf(options) ? { followUp: followUpOf(options) } : {}),
+                    ...(options.defer ? { deferrals: options.defer.split(",").filter(Boolean) } : {}),
                 });
+            }
+            case "mcp":
+            case "mcp-probe": {
+                // 0.28.0 (issue #206 R4 §1): the MCP servers this account's clients hold, and the
+                // owner's own handshake with one. Discovery reads files only; nothing is launched
+                // without `mcp-probe`, which starts the one server named and stops it.
+                const d = dispatcher;
+                if (typeof d.mcpServers !== "function" || typeof d.mcpProbe !== "function")
+                    return fail("usage", "this @comforge/dispatch has no MCP discovery: 0.8.0 or later");
+                if (!options.repository)
+                    return fail("usage", `dispatch ${options.action} needs --repository`);
+                if (options.action === "mcp")
+                    return { action: "mcp", ...(await d.mcpServers({ repository: options.repository })) };
+                if (!options.server)
+                    return fail("usage", "dispatch mcp-probe needs --server ALIAS");
+                if ((options.client === undefined) !== (options.scope === undefined))
+                    return fail("usage", "a discovered server is named by --client and --scope together; neither names a policy server");
+                if (options.client !== undefined &&
+                    !["claude-code", "codex", "opencode"].includes(options.client))
+                    return fail("usage", "--client claude-code|codex|opencode");
+                if (options.scope !== undefined && !["user", "local", "project"].includes(options.scope))
+                    return fail("usage", "--scope user|local|project");
+                return {
+                    action: "mcp-probe",
+                    ...(await d.mcpProbe({
+                        repository: options.repository,
+                        server: options.server,
+                        ...(options.client && options.scope
+                            ? { from: { client: options.client, scope: options.scope } }
+                            : {}),
+                        ...(options.timeout !== undefined ? { timeoutSeconds: options.timeout } : {}),
+                    })),
+                };
+            }
+            case "reconcile": {
+                if (typeof dispatcher.reconcileDelivered !== "function")
+                    return fail("usage", "this @comforge/dispatch cannot reconcile a delivery: 0.8.0 or later");
+                if (options.pr === undefined || !options.expectHead)
+                    return fail("usage", "dispatch reconcile JOB --pr N --expect-head SHA: the pull request and the head it delivered");
+                return {
+                    action: "reconcile",
+                    ...(await dispatcher.reconcileDelivered(needJob(), {
+                        pullRequest: options.pr,
+                        expectHead: options.expectHead,
+                        execute: options.execute === true,
+                    })),
+                };
+            }
+            case "capabilities": {
+                if (typeof dispatcher.capabilities !== "function")
+                    return fail("usage", "this @comforge/dispatch has no capabilities: 0.8.0 or later");
+                return {
+                    action: "capabilities",
+                    ...(await dispatcher.capabilities(options.repository ? { repository: options.repository } : {})),
+                };
+            }
+            case "prepare": {
+                // 0.28.0 (issue #206 R2): what a remote signer signs, derived here and recorded nowhere.
+                if (typeof dispatcher.prepare !== "function")
+                    return fail("usage", "this @comforge/dispatch cannot prepare a grant: 0.8.0 or later");
+                if (options.delivery && !d.DELIVERY_MODES.includes(options.delivery))
+                    fail("usage", `--delivery is one of ${d.DELIVERY_MODES.join(", ")}`);
+                const prepared = await dispatcher.prepare({
+                    jobId: needJob(),
+                    ...(options.client ? { agents: options.client.split(",").filter(Boolean) } : {}),
+                    ...(options.delivery ? { delivery: options.delivery } : {}),
+                    ...(options.hours !== undefined ? { hours: options.hours } : {}),
+                    ...(options.launches !== undefined ? { maxLaunches: options.launches } : {}),
+                    ...(followUpOf(options) ? { followUp: followUpOf(options) } : {}),
+                    ...(options.defer ? { deferrals: options.defer.split(",").filter(Boolean) } : {}),
+                });
+                // The configuration revision the grant was prepared from: a signer can tell it is current.
+                return { action: "prepare", ...prepared, configRevision };
             }
             case "follow-up": {
                 if (options.stop === options.resume)
@@ -1290,9 +1577,30 @@ export async function dispatch(rt, options) {
                     process.on("SIGHUP", onHangup);
                 try {
                     await dispatcher.retain();
+                    // Issue #206 R1: the saved configuration, when it changed since this watch read it.
+                    let pending = null;
                     return await dispatcher.watch({
                         drain: drain.signal,
                         abort: abort.signal,
+                        reload: async () => {
+                            const bytes = bytesOf();
+                            if (!bytes)
+                                return null;
+                            const revision = createHash("sha256").update(bytes).digest("hex");
+                            if (revision === writer.configRevision || revision === pending)
+                                return null;
+                            const next = d.loadDispatchConfig(file, { uid: uid() });
+                            pending = revision;
+                            return next;
+                        },
+                        onReload: (r) => {
+                            if (r.applied) {
+                                writer.configRevision = pending;
+                                delete writer.restartRequired;
+                            }
+                            else
+                                writer.restartRequired = r.restart;
+                        },
                         ...(options.maxCycles !== undefined ? { maxCycles: options.maxCycles } : {}),
                         ...(options.attended
                             ? {
@@ -1308,6 +1616,14 @@ export async function dispatch(rt, options) {
                     process.off("SIGINT", onSignal);
                     process.off("SIGTERM", onSignal);
                     process.off("SIGHUP", onHangup);
+                    // Issue #206: a watch that ends says so, so its last heartbeat is never taken for a
+                    // runtime still listening. Only its own record, never another writer's.
+                    const last = readHeartbeatRecord(heartbeatFile);
+                    if (last && last.instance === writer.instance)
+                        try {
+                            d.writeAtomic(stateDir, "heartbeat.json", `${JSON.stringify({ ...last, stoppedAt: new Date(rt.now()).toISOString() })}\n`);
+                        }
+                        catch { }
                 }
             }
         }
@@ -1523,6 +1839,19 @@ export function renderDispatch(result) {
     const action = result.action;
     const lines = [];
     const rows = (items) => Array.isArray(items) ? items : [];
+    if (action === "readiness") {
+        for (const r of rows(result.readiness)) {
+            const summary = r.summary;
+            lines.push(`${r.repository} · ${r.agent}: ${r.declared === "trusted-base" && summary ? `${summary.ready} ready, ${summary.blocked} blocked, ${summary.unknown} unknown` : `checks not readable (${r.problem})`}`);
+            for (const c of rows(r.checks)) {
+                lines.push(`  ${String(c.status).toUpperCase().padEnd(9)} ${c.name}${c.required ? "" : " (optional)"}`);
+                for (const f of rows(c.findings))
+                    lines.push(`    ${f.phase}: ${f.reason} ${f.subject} — ${f.remedy}`);
+            }
+        }
+        lines.push("Ready means nothing known stands in the way now: not that a check passes.");
+        return lines.join("\n");
+    }
     if (action === "policy") {
         for (const p of rows(result.policies)) {
             const c = p.commands;

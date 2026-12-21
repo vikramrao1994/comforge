@@ -11,7 +11,7 @@ import { type CommandResult } from "./lifecycle.ts";
  * watch, retry, recover). `scan --record` and `enqueue` only queue work, which runs nothing until
  * the owner authorizes it; `authorize`, `cancel`, `pause` and `resume` are the owner's direct acts.
  */
-export declare const DISPATCH_ACTIONS: readonly ["doctor", "policy", "scan", "authorize", "answer", "run", "watch", "status", "inspect", "events", "pause", "resume", "cancel", "recover", "retry", "enqueue", "adapter", "follow-up"];
+export declare const DISPATCH_ACTIONS: readonly ["doctor", "policy", "readiness", "prepare", "capabilities", "reconcile", "mcp", "mcp-probe", "scan", "authorize", "answer", "run", "watch", "status", "inspect", "events", "pause", "resume", "cancel", "recover", "retry", "enqueue", "adapter", "follow-up"];
 export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
 /** The flags each action takes (besides `--config` and the global ones). */
 export declare const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly string[]>>;
@@ -27,11 +27,19 @@ export interface DispatchOptions {
     pr?: number;
     expectDigest?: string;
     expectHead?: string;
+    /** 0.28.0 (issue #206 R1): checks the owner defers to themselves (authorize, prepare). */
+    defer?: string;
     grant?: string;
     /** 0.4.0 revision: `answer`'s request id and local answer text. */
     requestId?: string;
     text?: string;
     client?: string;
+    /** readiness (0.28.0, issue #206 R4): the owner's bounded network and browser probes. */
+    probe?: boolean;
+    /** 0.28.0 (issue #206 R4): `mcp-probe`'s server alias, and the discovered entry's scope. */
+    server?: string;
+    scope?: string;
+    timeout?: number;
     delivery?: string;
     hours?: number;
     launches?: number;

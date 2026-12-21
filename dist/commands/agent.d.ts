@@ -7,7 +7,7 @@ import type { CommandResult } from "./lifecycle.ts";
  * tooling sets it in each version PR (tooling/release/packages.ts `versionConstant`), and
  * test/version.test.ts fails when it differs from package.json.
  */
-export declare const PACKAGE_VERSION = "0.27.0";
+export declare const PACKAGE_VERSION = "0.28.0";
 /** What each command does, for `--help`, `capabilities` and documentation. One table, one truth. */
 export declare const COMMANDS: readonly [{
     readonly name: "init";
@@ -113,7 +113,7 @@ export declare const COMMANDS: readonly [{
     readonly dryRunByDefault: false;
 }, {
     readonly name: "dispatch";
-    readonly usage: "dispatch <doctor|policy|scan|authorize|answer|run|watch|status|inspect|events|pause|resume|cancel|recover|retry|enqueue> [JOB] [--config FILE] [--record] [--repository OWNER/NAME] [--issue N] [--pr N] [--expect-digest HEX] [--expect-head SHA] [--grant FILE] [--client ID] [--delivery none|draft|ready] [--hours N] [--launches N] [--once] [--execute] [--max-cycles N] [--since CURSOR] [--limit N] [--terminate] [--confirm] [--offline] [--request FILE]";
+    readonly usage: "dispatch <doctor|policy|readiness|prepare|capabilities|reconcile|scan|authorize|answer|run|watch|status|inspect|events|pause|resume|cancel|recover|retry|enqueue> [JOB] [--config FILE] [--record] [--repository KEY (doctor, policy, readiness, capabilities) or OWNER/NAME (authorize, enqueue)] [--issue N] [--pr N] [--expect-digest HEX] [--expect-head SHA] [--grant FILE] [--client ID] [--delivery none|draft|ready] [--hours N] [--launches N] [--once] [--execute] [--max-cycles N] [--since CURSOR] [--limit N] [--terminate] [--confirm] [--offline] [--request FILE]";
     readonly summary: "The optional local dispatcher (@comforge/dispatch): queue owner-authorized issues and revisions, run a locally signed-in agent in the governed checkout, verify and deliver through this lifecycle. Off until its local configuration enables it; never merges.";
     readonly writes: "the local dispatch ledger; run, watch and retry (with --execute) start agents and deliver through deliver's own authorization";
     readonly dryRunByDefault: true;

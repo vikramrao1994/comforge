@@ -119,6 +119,10 @@ export declare function parseTargets(values: string[]): {
     name: string;
     version: string;
 }[];
+/** Issue #206 R2: where an update stopped, as a closed set. */
+export type UpdatePhase = "manifest" | "install" | "resolution" | "readback" | "verify" | "tests" | "unexpected";
+/** A command's words with the value of any sensitive-looking flag, and secret shapes, redacted. */
+export declare function redactArgv(argv: readonly string[]): string[];
 export declare function updateConsumer(rt: Runtime, root: string, o: {
     targets: {
         name: string;

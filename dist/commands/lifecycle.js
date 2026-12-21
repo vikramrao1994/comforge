@@ -973,6 +973,16 @@ export async function brief(ctx, options) {
 export async function verify(ctx, options) {
     const { rt } = ctx;
     const { record, trusted } = await loadInitiative(ctx, options.id);
+    const deferred = [...new Set(options.defer ?? [])];
+    for (const name of deferred) {
+        const c = trusted.validation.commands.find((x) => x.name === name);
+        if (!c || c.defer !== "owner")
+            fail("usage", `--defer ${name}: only a validation command the trusted configuration declares "defer": "owner" can be deferred`, {
+                deferrable: trusted.validation.commands
+                    .filter((x) => x.defer === "owner")
+                    .map((x) => x.name),
+            });
+    }
     const mask = maskValues(options.redact ?? []);
     const checkout = requireCheckout(record);
     const dirty = git(rt, checkout, ["status", "--porcelain", "--untracked-files=normal"]);
@@ -999,7 +1009,10 @@ export async function verify(ctx, options) {
             known: trusted.verification.optional.map((c) => c.name),
         }));
     // A host validation policy replaces the configured commands; optional ones still add.
-    const commandsToRun = [...(ctx.host.validation ?? trusted.validation.commands), ...optional];
+    const commandsToRun = [
+        ...(ctx.host.validation ?? trusted.validation.commands).filter((c) => !deferred.includes(c.name)),
+        ...optional,
+    ];
     const snapshot = trusted.verification.snapshot;
     // The TDD evidence must cover exactly this clean commit: judged before any command runs.
     const tdd = record.tdd
@@ -1147,6 +1160,11 @@ export async function verify(ctx, options) {
             rmSync(scratch, { recursive: true, force: true });
         }
     }
+    // Issue #206: a result that would pass with checks deferred to the owner is not a pass.
+    if (status === "PASS" && deferred.length > 0) {
+        status = "UNAVAILABLE";
+        reason = `owner-pending: ${deferred.join(", ")} not run (deferred by the owner's approval); publish as a draft only`;
+    }
     // Values the embedder named are never kept: masked in the reason and the summary.
     if (reason)
         reason = mask(reason);
@@ -1164,6 +1182,7 @@ export async function verify(ctx, options) {
         commands,
         snapshot,
         ...(optional.length > 0 ? { optional: optional.map((c) => c.name) } : {}),
+        ...(deferred.length > 0 ? { deferred } : {}),
         ...(trusted.verification.summary ? { summary } : {}),
         ...(reason ? { reason } : {}),
         ...(ctx.host.validation ? { policy: "host" } : {}),
