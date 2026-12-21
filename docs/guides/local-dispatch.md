@@ -1547,7 +1547,11 @@ what a check needs beside it, in `comforge.config.json`; nothing else is a sourc
 
 - `programs` are resolved on the agent's PATH and on the PATH verification runs with, never run.
 - `values` must be bound to the verification phase by their exact name.
-- `network` and `browser` are reported as `unknown`: nothing is probed.
+- `network` and `browser` are reported as `unknown` until you probe:
+  `dispatch readiness --probe` makes one connection to `api.github.com` (no request) and
+  looks for a browser runtime where verification runs, launching nothing. They then read
+  `ready`, or `missing` (`network-unreachable`, `browser-missing`). A reachable network
+  here does not prove that every host a check uses is.
 - Under the client's own settings (no enforced policy) whether the agent may run a check is
   `unknown`, never ready.
 - `--repository` takes the configuration key (`widgets`), not `owner/name`.
@@ -1583,6 +1587,68 @@ against the allowlist, word by word, and the rules that are not a check), `envir
 `review-revisions` and `merge` (locked: a person). A support of `unsupported` means a launch under
 that choice is refused; `client-settings` means the client's own settings decide. Comforge Studio
 and remote control planes show this answer; they do not compute their own.
+
+## Connect MCP servers
+
+`dispatch mcp` (CLI 0.28.0) lists the MCP servers the agent clients on this account are
+configured with, as seen from one repository, and whether its policy can hold each:
+
+```sh
+npx comforge dispatch mcp --repository widgets
+```
+
+It reads each client's own files and never merges them: Claude Code's user settings (the user
+scope and this checkout's local scope) and the checkout's project file, Codex's user
+configuration, and OpenCode's user configuration and the checkout's own. It reports the alias,
+the transport, the command, each argument only when it is plainly not a secret, variable names
+(never values) and a remote server's host. Nothing is imported, trusted or started.
+
+A server a policy can hold is a local (stdio) server of Claude Code whose command resolves. The
+others say why not:
+
+| Client | Discovered from | Can a repository policy hold it? |
+|---|---|---|
+| Claude Code | user settings (user and local scope), the checkout's project file | yes, for a stdio server whose command resolves and whose arguments are not hidden |
+| Codex | its user configuration | no: Codex cannot be given exactly a repository's servers (`client-not-enforceable`); a job there gets none |
+| OpenCode | its user configuration, the checkout's own | no, for the same reason |
+
+To see what a server offers before you allow it, list its tools:
+
+```sh
+npx comforge dispatch mcp-probe --repository widgets --server notes --client claude-code --scope project
+```
+
+The handshake starts that one server through the dispatcher's MCP proxy, in an empty private
+directory with a small base environment, asks for `initialize` and `tools/list` only, and stops
+it within ten seconds. Values the client's file holds for it are not passed. It keeps each tool's
+name, its read-only and destructive hints (the server's own word) and its schema digest, the
+value a policy `pins` entry takes. Without `--client` and `--scope` it starts the policy's server
+of that name: compare its digests with your `pins` to see a schema that changed.
+
+`mcp` also reports each policy server whose command is gone (`command-missing`: a job cannot
+start it) and each one a client defines differently under the same name (`differsFrom`). The
+policy's own entry is what a job gets. `readiness` lists the policy's servers per agent: `ready`,
+`missing` (a command gone, a variable not set or secret-looking), `unsupported` (a client that
+cannot be held to them) or `unverified` (`declared`).
+
+## See which tools a job used
+
+From dispatch 0.8.0 each attempt keeps the MCP tool calls the dispatcher's proxy carried, per
+server (`attempts[].tools` in `dispatch inspect`; **Tools used** in Studio):
+
+- `observed`: a `proxied` server under an enforced policy. Each authorized tool is used, failed,
+  refused or not used, with counts. The tool and its outcome only: never arguments or results.
+- `unobserved`: a `declared` server, or any server of a client not held to the policy. Nothing
+  sits between the agent and it, so whether a tool was used is unknown; it is never shown as not
+  used.
+
+What the agent says it used is not evidence and is not read. The proxy writes its record in the
+attempt's private directory and runs as the agent's user, so an agent with an unrestricted shell
+could alter it. The dispatcher checks each line against the policy: a line for an unknown server,
+a carried call to a tool the policy does not allow, or a malformed line is discarded and counted
+(`discarded`), never credited. For confinement that an agent cannot reach, use a
+`dedicated-user` or `container` deployment. The evidence stays in the job record: it is not
+written into the pull request.
 
 ## Reconcile work you delivered yourself
 

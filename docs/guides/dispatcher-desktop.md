@@ -227,6 +227,8 @@ job is still approved on its own.
    configuration. Then each declared check, one by one, and **Configuration in use**: whether the
    running dispatcher uses the saved configuration or needs a restart. Readiness needs the engine
    with CLI 0.28.0; with an older one the tab says so and shows what is known, never "ready".
+   When a check needs the network or a browser, **Probe network and browser** makes one
+   connection to GitHub and looks for an installed browser; nothing is launched.
 3. **Environment.** One list, by filter: **Given to jobs**, **Discovered**, **Needs attention**,
    **All**, with a search. Each name is in one of four modes: **Excluded**, **Agent only**,
    **Verification only**, **Agent & verification**. A bound value says whether the credential
@@ -252,6 +254,12 @@ job is still approved on its own.
    that cannot enforce a part are under **Command rules and client acknowledgements**. **In force
    for new approvals** shows what the engine computed from the saved configuration, read by the
    repository's configuration key; if it cannot be read, it says why.
+   **Use MCP tools** lists the policy's servers with their state (stale, different from a
+   client's own entry, a pinned schema that changed). **Add a server** opens a sheet with the
+   servers each agent client is configured with on this computer and why one cannot be held;
+   **List its tools** starts it once, after a system dialog, to list its tools. You choose
+   the tools (a destructive one is never offered), each is pinned, and the server is a
+   drafted change in the review. Needs CLI 0.28.0.
 5. **Governance.** The repository's committed policies, changed only by a reviewed commit.
 6. **Automation.** This computer's route (the configuration key, the GitHub repository and its
    id), **Run doctor**, what happens after a person merges, and the limits as they apply.
@@ -261,6 +269,10 @@ job is still approved on its own.
 **Checks you run yourself.** When a repository declares a check `"defer": "owner"` and it cannot
 run in a job here, the approval offers **I'll run it myself**: the system dialog names it, the job
 delivers a draft at most, and the check is reported not run, never passed.
+
+**Tools used.** A job's page lists, per attempt, the MCP tools the dispatcher's proxy saw it
+call: used, failed, refused or not used. A server nothing observes says **Not observed**,
+never not used. The record stays on this computer.
 
 **Delivered outside the dispatcher?** A held job's page lets you name the pull request you
 delivered from its governed checkout. Studio shows what the engine finds (the lifecycle's record

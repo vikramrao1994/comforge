@@ -558,7 +558,9 @@ fn a_killed_runtime_is_ours_crashed_not_another_runtime() {
     }
     let pid = r.app.supervisor.view().pid.expect("a running child");
     // SIGKILL: no drain, no exit line, the heartbeat file left as it was.
-    unsafe { libc::kill(pid as i32, libc::SIGKILL) };
+    // Sent from outside, as a crash or `kill -9` would be: the supervisor alone signals its child.
+    let killed = std::process::Command::new("/bin/kill").args(["-KILL", &pid.to_string()]).status().unwrap();
+    assert!(killed.success());
     assert!(r.app.supervisor.wait_stopped(Duration::from_secs(20)));
     let after = r.app.runtime_state();
     assert_eq!(after["heartbeat"]["stale"], false, "its last heartbeat is still fresh");
