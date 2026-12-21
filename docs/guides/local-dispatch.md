@@ -695,7 +695,7 @@ job as it reads it now, and accepts each nonce once.
    - `specDigest` is the specification digest `dispatch scan` and `dispatch inspect` print;
      `jobIdOf` gives the job id they print.
    - With the MCP dispatch control (`createDispatchControl`), pass the dispatcher's own grant as
-     `prepared` in an `authorize` request (@comforge/mcp 0.22.1+): it is signed unchanged once it
+     `prepared` in an `authorize` request (@comforge/mcp 0.23.0+): it is signed unchanged once it
      is checked to bind exactly the job asked for.
    - Where an approval stands is in each job of `dispatch status` (dispatch 0.8.0): `approval`
      is `pending`, `rejected` (with the reason), `deferred`, `accepted`, `picked-up`, `expired`,
