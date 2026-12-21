@@ -447,26 +447,22 @@ export const PROFILES: { id: ProfileId; title: string; description: string }[] =
   {
     id: "standard",
     title: "Standard development",
-    description:
-      "An enforced policy with your command list, no research tools, the repository's own test-first mode.",
+    description: "Your checks and nothing else, with the repository's own test-first mode.",
   },
   {
     id: "research",
     title: "Research",
-    description:
-      "Adds web search and URL reading for an agent that can enforce them (Claude Code). Not a network boundary.",
+    description: "Adds web search and page reading. A tool permission, not a network boundary.",
   },
   {
     id: "strict-tdd",
     title: "Strict test-first",
-    description:
-      "Asks every new job for test-first enforcement. Needs the repository's hooks for enforcement in the agent.",
+    description: "Every new job writes a failing test first. Needs the repository's hooks.",
   },
   {
     id: "security-review",
     title: "Security review",
-    description:
-      "No research tools and no secret given to the agent: verification keeps the secrets it has.",
+    description: "No research and no secret for the agent; verification keeps its own.",
   },
 ];
 

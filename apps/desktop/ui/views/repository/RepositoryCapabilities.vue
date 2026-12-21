@@ -236,7 +236,7 @@ const words = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "
   <section class="pref-section" aria-labelledby="cap-work">
     <h2 id="cap-work" class="pref-heading">What a job may do here</h2>
     <div class="pref-group capabilities">
-      <PreferenceRow label="Edit the code" description="In the job's own checkout, on its own branch; never the base branch.">
+      <PreferenceRow label="Edit the code" description="On the job's own branch, never the base branch.">
         <StatusTag :label="{ text: 'Always', tone: 'neutral' }" />
       </PreferenceRow>
 
@@ -251,7 +251,7 @@ const words = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "
 
       <McpConnections :supported="mcpReady" />
 
-      <PreferenceRow label="Research on the internet" description="A tool permission for the agent, not a network boundary: an allowed command can still reach the network.">
+      <PreferenceRow label="Research on the internet" description="A tool permission, not a network boundary.">
         <template #default="{ labelledby, describedby }">
           <ChoiceControl v-if="dispatchReady" :model-value="research" :items="RESEARCH" :labelledby="labelledby" :describedby="describedby" @update:model-value="setResearchMode" />
           <StatusTag v-else :label="{ text: 'Needs the next engine', tone: 'neutral' }" />
@@ -267,12 +267,12 @@ const words = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "
         </template>
       </PreferenceRow>
 
-      <PreferenceRow label="Architecture, hygiene and security" description="The repository's committed policies, from its trusted base. Changed only by a reviewed commit.">
+      <PreferenceRow label="Architecture, hygiene and security" description="Committed in the repository; changed only by a reviewed commit.">
         <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-lock" @click="emit('open', 'governance')">Required</UButton>
       </PreferenceRow>
 
       <template v-if="dispatchReady">
-        <PreferenceRow label="Correct CI failures" :description="follow.ci === 'correct' ? 'Code and test failures on the delivered head, within a budget you approve with each job.' : follow.ci === 'observe' ? 'Reports the delivered head\'s checks; changes nothing.' : 'Nothing happens after delivery.'">
+        <PreferenceRow label="Correct CI failures" :description="follow.ci === 'correct' ? 'Fixes failing checks within the budget you approve with each job.' : follow.ci === 'observe' ? 'Reports the checks; changes nothing.' : 'Nothing happens after delivery.'">
           <template #default="{ labelledby, describedby }">
             <ChoiceControl :model-value="follow.ci ?? 'off'" :items="CI" :labelledby="labelledby" :describedby="describedby" @update:model-value="(v) => change((d, key) => setFollowUp(d, key, { ci: v }))" />
           </template>
@@ -307,7 +307,7 @@ const words = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "
       </PreferenceRow>
 
       <p v-if="dispatchReady && ((follow.ci ?? 'off') !== 'off' || follow.reviews === 'authorized')" class="pref-row pref-note">
-        Each round needs the follow-up budget you approve with a job, against the head it corrects. A correction never disables a test, changes CI to pass, adds a secret or permission, force-pushes or merges; cancelled and timed-out runs are reported as infrastructure, not corrected.
+        Each round needs the budget you approve with a job. A correction never disables a test, changes CI, adds a secret or permission, force-pushes or merges.
       </p>
       <PreferenceRow label="Merge" description="Nothing here merges. A person decides, on GitHub.">
         <StatusTag :label="{ text: 'A person', tone: 'neutral' }" />
