@@ -1305,7 +1305,10 @@ fn an_artifact_is_saved_only_where_the_person_chose_and_only_if_its_bytes_check_
     let other = dir.path().join("other.bin");
     let wrong = write_artifact(&other, &json!({ "base64": "aGVsbG8=", "size": 5, "sha256": "0".repeat(64) })).unwrap_err();
     assert_eq!(wrong.code, "artifact-integrity");
-    assert_eq!(write_artifact(&other, &json!({ "base64": "aGVsbG8=", "size": 6, "sha256": digest })).unwrap_err().code, "artifact-integrity");
+    assert_eq!(
+        write_artifact(&other, &json!({ "base64": "aGVsbG8=", "size": 6, "sha256": digest })).unwrap_err().code,
+        "artifact-integrity"
+    );
     assert_eq!(write_artifact(&other, &json!({ "size": 5 })).unwrap_err().code, "artifact-unreadable");
     assert!(!other.exists());
 }
@@ -1314,10 +1317,22 @@ fn an_artifact_is_saved_only_where_the_person_chose_and_only_if_its_bytes_check_
 fn an_artifact_save_with_a_bad_target_or_id_is_refused_before_any_dialog() {
     let r = rig();
     *r.script.file.lock().unwrap() = Some(r.root.join("never.bin"));
-    for (target, number, id) in [("commit", 7, "art_0123456789abcdef01234567"), ("issue", 0, "art_0123456789abcdef01234567"), ("issue", 7, "../art"), ("issue", 7, "art_0123456789ABCDEF01234567")] {
-        assert_eq!(r.app.artifact_save("handle", target, number, id, "a.png").unwrap_err().code, "params-invalid", "{target} {number} {id}");
+    for (target, number, id) in [
+        ("commit", 7, "art_0123456789abcdef01234567"),
+        ("issue", 0, "art_0123456789abcdef01234567"),
+        ("issue", 7, "../art"),
+        ("issue", 7, "art_0123456789ABCDEF01234567"),
+    ] {
+        assert_eq!(
+            r.app.artifact_save("handle", target, number, id, "a.png").unwrap_err().code,
+            "params-invalid",
+            "{target} {number} {id}"
+        );
     }
     // A handle the person never picked is refused before the dialog too.
-    assert_eq!(r.app.artifact_save("not-a-handle", "issue", 7, "art_0123456789abcdef01234567", "a.png").unwrap_err().code, "repository-unknown");
+    assert_eq!(
+        r.app.artifact_save("not-a-handle", "issue", 7, "art_0123456789abcdef01234567", "a.png").unwrap_err().code,
+        "repository-unknown"
+    );
     assert!(!r.root.join("never.bin").exists());
 }

@@ -406,13 +406,16 @@ pub fn relaxations(preview: &Value) -> String {
     )
 }
 
-
 /// A name for the save dialog: the artifact's file name without any directory, control
 /// character or leading dot, bounded; the person can still change it.
 pub fn suggested_name(filename: &str) -> String {
     let base = filename.rsplit(['/', '\\']).next().unwrap_or("");
     let clean: String = base.chars().filter(|c| !c.is_control()).collect::<String>().trim_start_matches('.').chars().take(200).collect();
-    if clean.trim().is_empty() { "artifact".to_owned() } else { clean }
+    if clean.trim().is_empty() {
+        "artifact".to_owned()
+    } else {
+        clean
+    }
 }
 
 /// Writes the engine's answer for one artifact to the chosen file, after checking that the
@@ -452,7 +455,7 @@ pub fn decode_base64(text: &str) -> Option<Vec<u8>> {
         }
     };
     let bytes = text.as_bytes();
-    if bytes.len() % 4 != 0 {
+    if !bytes.len().is_multiple_of(4) {
         return None;
     }
     let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
