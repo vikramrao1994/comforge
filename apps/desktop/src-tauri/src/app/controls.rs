@@ -143,6 +143,27 @@ impl App {
                     _ => return Err(AppError::new("params-invalid", "stop or resume")),
                 }
             }
+            "mcpProbe" => {
+                // Issue #206 R4: the one server started is named, with what it may and may not do.
+                let server = params["server"].as_str().unwrap_or("");
+                let repository = params["repositoryKey"].as_str().unwrap_or("");
+                let origin = match (params["client"].as_str(), params["scope"].as_str()) {
+                    (Some(c), Some(s)) => format!("the {s} settings of {}", match c {
+                        "claude-code" => "Claude Code",
+                        "codex" => "Codex",
+                        "opencode" => "OpenCode",
+                        other => other,
+                    }),
+                    _ => format!("the policy of {repository}"),
+                };
+                (
+                    "List this server's tools",
+                    format!(
+                        "Start the MCP server {server}, from {origin}, once?\n\nIt runs in an empty private folder with a minimal environment, is asked only for its name and its list of tools, and is stopped within 10 seconds. No tool is called. Values its client settings hold are not passed to it."
+                    ),
+                    "Start and list tools",
+                )
+            }
             "deliverEvents" => ("Deliver events", "Send pending events to the configured webhook targets now?".to_owned(), "Deliver"),
             _ => return Err(AppError::new("method-not-allowed", "that is not a control of this application")),
         };

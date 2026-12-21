@@ -91,4 +91,31 @@ for (const size of SIZES)
         await page.getByText("Delivered outside the dispatcher?").scrollIntoViewIfNeeded();
         await shot(page, "11-reconcile-evidence", false);
       });
+
+      test("MCP connections and the tools a job used", async ({ page }) => {
+        await open(page, "settings-mcp", "repo-capabilities");
+        await page.getByText("Use MCP tools").scrollIntoViewIfNeeded();
+        await page.getByRole("button", { name: "Check tools" }).first().click();
+        await settle(page);
+        await shot(page, "12-mcp-policy-servers");
+        await page.getByRole("button", { name: "Add a server" }).click();
+        await settle(page);
+        await shot(page, "13a-mcp-discovered", false);
+        await page.getByRole("button", { name: "Choose tools" }).click();
+        await page.getByRole("button", { name: "List its tools" }).click();
+        await settle(page);
+        await page.getByRole("checkbox", { name: "search_notes" }).check();
+        await page.getByRole("checkbox", { name: "get_note" }).check();
+        await settle(page);
+        await shot(page, "13b-mcp-choose-tools", false);
+        await page.getByRole("button", { name: "Draft this server" }).click();
+        await page.locator(".save-bar").getByRole("button", { name: "Review" }).click();
+        await settle(page);
+        await shot(page, "13c-mcp-save-review", false);
+        await open(page, "settings-mcp", "follow-up");
+        await page.getByText("Tools used").click();
+        await settle(page);
+        await page.getByText("Tools used").scrollIntoViewIfNeeded();
+        await shot(page, "14-job-tools-used");
+      });
     });

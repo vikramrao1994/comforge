@@ -237,6 +237,43 @@ export const ROUTES = {
   capabilities: route("read", z.strictObject({ repositoryKey: repositoryKey.optional() }), (p) => ({
     args: ["capabilities", ...opt(p.repositoryKey, "--repository")],
   })),
+  /**
+   * cli 0.28.0+ (issue #206 R4): the MCP servers this account's agent clients are configured
+   * with, as seen from one repository. Reads files; launches nothing.
+   */
+  mcpServers: route("read", z.strictObject({ repositoryKey }), (p) => ({
+    args: ["mcp", "--repository", p.repositoryKey],
+  })),
+  /**
+   * cli 0.28.0+ (issue #206 R4): the owner's handshake with one server (a policy server, or a
+   * discovered one by client and scope). It starts a process, so it is a control: confirmed
+   * natively, naming what is started.
+   */
+  mcpProbe: route(
+    "control",
+    z
+      .strictObject({
+        repositoryKey,
+        server: z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/),
+        client: z.enum(["claude-code", "codex", "opencode"]).optional(),
+        scope: z.enum(["user", "local", "project"]).optional(),
+      })
+      .refine(
+        (p) => (p.client === undefined) === (p.scope === undefined),
+        "client and scope go together",
+      ),
+    (p) => ({
+      args: [
+        "mcp-probe",
+        "--repository",
+        p.repositoryKey,
+        "--server",
+        p.server,
+        ...opt(p.client, "--client"),
+        ...opt(p.scope, "--scope"),
+      ],
+    }),
+  ),
   status: route("read", none, () => ({ args: ["status"] })),
   inspect: route("read", z.strictObject({ jobId }), (p) => ({ args: ["inspect", p.jobId] })),
   events: route(

@@ -13,6 +13,7 @@ import { identity } from "../../agents.ts";
 import AgentAvatar from "../../../../website/app/components/AgentAvatar.vue";
 import AppNotice from "../../components/AppNotice.vue";
 import ChoiceControl from "../../components/ChoiceControl.vue";
+import McpConnections from "./McpConnections.vue";
 import PreferenceRow from "../../components/PreferenceRow.vue";
 import StateBanner from "../../components/StateBanner.vue";
 import StatusTag from "../../components/StatusTag.vue";
@@ -125,7 +126,8 @@ const values = computed(() => {
   const verify = pass.filter((s) => (s.phases ?? ["agent"]).includes("verify")).length;
   return pass.length ? `${verify} for verification, ${agent} for the agent` : "None given to this repository's jobs.";
 });
-const mcpServers = computed(() => Object.keys((entry.value?.agentPolicy?.mcp as Record<string, unknown> | undefined) ?? {}));
+// Issue #206 R4: discovery and the handshake need CLI 0.28.0 (the engine's `mcp` actions).
+const mcpReady = computed(() => atLeast(versions.value?.cli, "0.28.0"));
 const RESEARCH = [
   { value: "off" as const, label: "Off" },
   { value: "search" as const, label: "Search" },
@@ -247,9 +249,7 @@ const words = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "
         <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-key-round" @click="emit('open', 'environment')">Environment</UButton>
       </PreferenceRow>
 
-      <PreferenceRow label="Use repository MCP tools" :description="mcpServers.length ? `${mcpServers.join(', ')} · defined in your dispatch configuration` : 'None configured: an enforced policy gives the agent no MCP server.'">
-        <StatusTag :label="mcpServers.length ? { text: `${mcpServers.length} server${mcpServers.length === 1 ? '' : 's'}`, tone: 'ok' } : { text: 'None', tone: 'neutral' }" />
-      </PreferenceRow>
+      <McpConnections :supported="mcpReady" />
 
       <PreferenceRow label="Research on the internet" description="A tool permission for the agent, not a network boundary: an allowed command can still reach the network.">
         <template #default="{ labelledby, describedby }">

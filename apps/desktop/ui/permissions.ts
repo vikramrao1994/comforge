@@ -282,6 +282,50 @@ export function setResearch(
   });
 }
 
+/** Issue #206 R4: one MCP server of the policy, as the dispatch configuration writes it. */
+export interface McpPolicyServer {
+  command: string;
+  args?: string[];
+  env?: string[];
+  tools: string[];
+  readOnly: true;
+  mode?: "proxied" | "declared";
+  pins?: Record<string, string>;
+}
+
+export const mcpOf = (entry: RepositoryEntry | null | undefined): Record<string, McpPolicyServer> =>
+  (entry?.agentPolicy as { mcp?: Record<string, McpPolicyServer> } | undefined)?.mcp ?? {};
+
+/**
+ * Adds, replaces or removes one MCP server. Adding one enforces the policy: an MCP allowlist
+ * means nothing under the client's own settings.
+ */
+export function setMcpServer(
+  config: DispatchConfig,
+  key: string,
+  alias: string,
+  server: McpPolicyServer | null,
+): DispatchConfig {
+  return withPolicy(config, key, (p) => {
+    const mcp = { ...((p.mcp as Record<string, McpPolicyServer> | undefined) ?? {}) };
+    if (server === null) delete mcp[alias];
+    else {
+      mcp[alias] = {
+        command: server.command,
+        ...(server.args?.length ? { args: [...server.args] } : {}),
+        ...(server.env?.length ? { env: [...server.env] } : {}),
+        tools: [...server.tools],
+        readOnly: true,
+        ...(server.mode === "declared" ? { mode: "declared" as const } : {}),
+        ...(server.pins && Object.keys(server.pins).length ? { pins: { ...server.pins } } : {}),
+      };
+      p.mode = "enforce";
+    }
+    if (Object.keys(mcp).length === 0) delete p.mcp;
+    else p.mcp = mcp;
+  });
+}
+
 export function setPolicyMode(
   config: DispatchConfig,
   key: string,
@@ -569,6 +613,28 @@ export function changesFor(
   const ca = new Set(pa.commands ?? []);
   for (const c of ca) if (!cb.has(c)) out.push({ text: `Allows the command ${c}`, widens: true });
   for (const c of cb) if (!ca.has(c)) out.push({ text: `No longer allows ${c}`, widens: false });
+  const mb = mcpOf(b);
+  const ma = mcpOf(a);
+  for (const [alias, sv] of Object.entries(ma)) {
+    const was = mb[alias];
+    if (!was)
+      out.push({ text: `Gives the MCP server ${alias}: ${sv.tools.join(", ")}`, widens: true });
+    else {
+      for (const t of sv.tools)
+        if (!was.tools.includes(t))
+          out.push({ text: `Allows the MCP tool ${alias}.${t}`, widens: true });
+      for (const t of was.tools)
+        if (!sv.tools.includes(t))
+          out.push({ text: `No longer allows ${alias}.${t}`, widens: false });
+      if (
+        was.command !== sv.command ||
+        JSON.stringify(was.args ?? []) !== JSON.stringify(sv.args ?? [])
+      )
+        out.push({ text: `Changes how the MCP server ${alias} starts`, widens: true });
+    }
+  }
+  for (const alias of Object.keys(mb))
+    if (!ma[alias]) out.push({ text: `Removes the MCP server ${alias}`, widens: false });
   const fb = b?.followUp ?? {};
   const fa = a.followUp ?? {};
   if ((fb.ci ?? "off") !== (fa.ci ?? "off"))

@@ -48,6 +48,7 @@ export const ICONS = [
   "minus",
   "paperclip",
   "pause",
+  "plug",
   "play",
   "plus",
   "power",

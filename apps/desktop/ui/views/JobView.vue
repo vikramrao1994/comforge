@@ -15,10 +15,11 @@ import ReconcileDelivery from "./job/ReconcileDelivery.vue";
 import StateBanner from "../components/StateBanner.vue";
 import StatusTag from "../components/StatusTag.vue";
 import { authorizationState, clockTime, controlsFor, shortTime } from "../model.ts";
-import { type ExecutionRecord, execution } from "../execution.ts";
+import { type AttemptRecord, type ExecutionRecord, execution } from "../execution.ts";
 import { type DeliveryRecord, deliveryEvidence, jobStatus, launchBudget, questionState } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import JobEvidence from "./job/JobEvidence.vue";
+import ToolsUsed from "./job/ToolsUsed.vue";
 import JobFollowUp from "./job/JobFollowUp.vue";
 
 const store = useDispatcher();
@@ -91,6 +92,8 @@ const run = computed(() =>
     : null,
 );
 const attempt = computed(() => record.value?.attempts?.at(-1) ?? null);
+// Issue #206 R4: attempts that carry the proxy's observed tool use (dispatch 0.8.0+).
+const toolAttempts = computed(() => ((record.value as ExecutionRecord | null)?.attempts ?? []).filter((a: AttemptRecord & { tools?: unknown }) => a.tools));
 const uncertain = computed(() => store.uncertain[jobId.value]);
 const budget = computed(() => (merged.value ? launchBudget(merged.value) : null));
 const delivery = computed(() => (merged.value ? deliveryEvidence(merged.value, record.value) : null));
@@ -253,6 +256,10 @@ function primary() {
     <details v-if="merged && (merged.issue || merged.pullRequest)" class="job-disclosure">
       <summary>GitHub evidence and advisory reviews</summary>
       <JobEvidence v-if="merged && (merged.issue || merged.pullRequest)" :job="merged" />
+    </details>
+    <details v-if="toolAttempts.length">
+      <summary>Tools used</summary>
+      <ToolsUsed :attempts="toolAttempts" />
     </details>
     <details>
       <summary>Technical details and event timeline</summary>

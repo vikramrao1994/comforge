@@ -108,6 +108,12 @@ export interface Fake extends Bridge {
       }[];
       summary: { ready: number; blocked: number; unknown: number; optional: number } | null;
     }[];
+    /** Issue #206 R4: the repository policy's MCP servers. */
+    policyMcp?: Record<string, unknown>;
+    /** Issue #206 R4 (cli 0.28.0+): what `dispatch mcp` discovers; absent: the engine refuses it. */
+    mcp?: unknown;
+    /** Issue #206 R4: what the owner's handshake lists, per server alias. */
+    probes?: Record<string, unknown>;
     /** The credential store's state per account; absent accounts are "present". */
     secrets?: Record<string, "present" | "absent" | "unreadable" | "unmanaged">;
     /** How the build is signed, as bootstrap reports it; "adhoc" when absent. */
@@ -140,8 +146,14 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
               repositoryId: 4242,
               checkout: "/work/widgets",
               ...(state.followUp ? { followUp: state.followUp } : {}),
-              ...(state.bindings
-                ? { agentPolicy: { mode: "enforce", secrets: { acknowledge: "agent-reads-values", source: "environment", pass: state.bindings } } }
+              ...(state.bindings || state.policyMcp
+                ? {
+                    agentPolicy: {
+                      mode: "enforce",
+                      ...(state.bindings ? { secrets: { acknowledge: "agent-reads-values", source: "environment", pass: state.bindings } } : {}),
+                      ...(state.policyMcp ? { mcp: state.policyMcp } : {}),
+                    },
+                  }
                 : {}),
             },
           },
@@ -353,6 +365,12 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
                 }
               : Promise.reject({ code: "usage", message: "dispatch <doctor|policy|scan|...> [JOB]", detail: {} })
           ) as never;
+        if (method === "mcpServers")
+          return (
+            state.mcp
+              ? { action: "mcp", repository: params.repositoryKey, discovery: state.mcp }
+              : Promise.reject({ code: "usage", message: "dispatch <doctor|policy|scan|...> [JOB]", detail: {} })
+          ) as never;
         // cli 0.28.0+ answers readiness; the pinned 0.27.0 refuses the action as `usage`.
         if (method === "readiness")
           return (
@@ -378,7 +396,12 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         return { paused };
       }),
     runtimeStop: (strategy) => record("runtimeStop", [strategy], () => ({})),
-    control: (action, params) => record(`control:${action}`, [params], () => ({ result: { outcome: "applied" }, exit: 0 })),
+    control: (action, params) =>
+      record(`control:${action}`, [params], () =>
+        action === "mcpProbe"
+          ? { result: { action: "mcp-probe", probe: state.probes?.[String((params as { server?: unknown }).server)] ?? null }, exit: 0 }
+          : { result: { outcome: "applied" }, exit: 0 },
+      ),
     configSave: (draft, revision) => record("configSave", [draft, revision], () => ({ saved: true, revision: "r2" })),
     repositoryPick: () =>
       record("repositoryPick", [], () => ({

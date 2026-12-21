@@ -157,6 +157,27 @@ fn a_reconciliation_the_engine_refuses_is_never_put_to_the_person() {
     assert_eq!(jobs(&r.app).iter().find(|j| j["jobId"] == id).unwrap()["state"], "awaiting_authorization");
 }
 
+/// Issue #206 R4: the owner's MCP handshake starts a process, so it is confirmed natively first,
+/// naming the server and where it comes from; declined, nothing is started.
+#[test]
+fn an_mcp_handshake_names_what_it_starts_and_starts_nothing_when_declined() {
+    let r = rig();
+    let e = r
+        .app
+        .control_submit("mcpProbe", json!({ "repositoryKey": "widgets", "server": "notes", "client": "claude-code", "scope": "project" }))
+        .unwrap_err();
+    assert_eq!(e.code, "cancelled");
+    let (title, message) = r.script.asked.lock().unwrap().last().unwrap().clone();
+    assert_eq!(title, "List this server's tools");
+    assert!(message.contains("notes") && message.contains("the project settings of Claude Code"));
+    assert!(message.contains("No tool is called"));
+    let (_, policy) = {
+        let _ = r.app.control_submit("mcpProbe", json!({ "repositoryKey": "widgets", "server": "docs" }));
+        r.script.asked.lock().unwrap().last().unwrap().clone()
+    };
+    assert!(policy.contains("the policy of widgets"));
+}
+
 #[test]
 fn a_control_needs_the_persons_confirmation_and_shows_the_engines_scope() {
     let r = rig();

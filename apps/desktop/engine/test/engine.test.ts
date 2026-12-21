@@ -71,6 +71,8 @@ describe("protocol", () => {
       answerPlan: { jobId: `job-${"a".repeat(32)}`, requestId: `req-${"a".repeat(32)}`, text: "--execute" },
       // Issue #206 R2: the reconciliation plan reads the engine's evidence and writes nothing.
       reconcilePlan: { jobId: `job-${"a".repeat(32)}`, pullRequest: 7, expectHead: "b".repeat(40) },
+      // Issue #206 R4: discovery reads files; the handshake is a control, never a read.
+      mcpServers: { repositoryKey: "widgets" },
     };
     const checkout = "/repositories/example";
     for (const [name, route] of Object.entries(ROUTES)) {
@@ -96,7 +98,7 @@ describe("protocol", () => {
       const flags = args.filter((a, i) => a.startsWith("--") && args[i - 1] !== "--text");
       expect(flags).not.toContain("--execute");
       expect(flags).not.toContain("--record");
-      expect(["pause", "resume", "cancel", "authorize", "enqueue", "watch", "run", "adapter"]).not.toContain(args[0] as string);
+      expect(["pause", "resume", "cancel", "authorize", "enqueue", "watch", "run", "adapter", "mcp-probe"]).not.toContain(args[0] as string);
     }
   });
 

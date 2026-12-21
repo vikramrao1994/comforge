@@ -265,6 +265,163 @@ const scenarios: Record<string, () => Fake> = {
         hours: 72,
       },
     }),
+  // Issue #206 R4: MCP connections (synthetic servers, synthetic paths) and a job's tools used.
+  "settings-mcp": () => {
+    const pin = (c: string) => c.repeat(64);
+    const done = job({ state: "completed", authorized: true, attempts: 1 });
+    return fakeBridge({
+      readiness: READINESS,
+      engine: { dispatch: "0.8.0", cli: "0.28.0" },
+      jobs: [done],
+      policyMcp: {
+        docs: {
+          command: "/opt/example/bin/docs-mcp",
+          args: ["--read-only"],
+          tools: ["search", "get_page"],
+          readOnly: true,
+          pins: { search: pin("a"), get_page: pin("b") },
+        },
+        archive: { command: "/opt/example/bin/archive-mcp", tools: ["lookup"], readOnly: true },
+      },
+      mcp: {
+        servers: [
+          {
+            client: "claude-code",
+            scope: "user",
+            source: "~/.claude.json",
+            alias: "docs",
+            transport: "stdio",
+            command: "/opt/example/bin/docs-mcp",
+            resolvedCommand: null,
+            args: ["--read-only"],
+            envNames: [],
+            host: null,
+            enabled: true,
+            compatibility: { ok: true },
+            inPolicy: "docs",
+          },
+          {
+            client: "claude-code",
+            scope: "project",
+            source: "/work/widgets/.mcp.json",
+            alias: "issue-notes",
+            transport: "stdio",
+            command: "notes-mcp",
+            resolvedCommand: "/opt/example/bin/notes-mcp",
+            args: ["serve"],
+            envNames: ["NOTES_HOME"],
+            host: null,
+            enabled: true,
+            compatibility: { ok: true },
+            inPolicy: null,
+          },
+          {
+            client: "claude-code",
+            scope: "user",
+            source: "~/.claude.json",
+            alias: "tracker",
+            transport: "http",
+            command: null,
+            resolvedCommand: null,
+            args: [],
+            envNames: [],
+            host: "mcp.tracker.example",
+            enabled: true,
+            compatibility: { ok: false, reason: "not-stdio" },
+            inPolicy: null,
+          },
+          {
+            client: "claude-code",
+            scope: "local",
+            source: "~/.claude.json",
+            alias: "search-index",
+            transport: "stdio",
+            command: "search-mcp",
+            resolvedCommand: "/opt/example/bin/search-mcp",
+            args: ["--key", null],
+            envNames: [],
+            host: null,
+            enabled: true,
+            compatibility: { ok: false, reason: "hidden-arguments" },
+            inPolicy: null,
+          },
+          {
+            client: "codex",
+            scope: "user",
+            source: "~/.codex/config.toml",
+            alias: "docs",
+            transport: "stdio",
+            command: "/opt/example/bin/docs-mcp",
+            resolvedCommand: null,
+            args: [],
+            envNames: [],
+            host: null,
+            enabled: true,
+            compatibility: { ok: false, reason: "client-not-enforceable" },
+            inPolicy: null,
+          },
+        ],
+        unreadable: [],
+        policy: [
+          { alias: "docs", state: "present", differsFrom: ["codex:user"] },
+          { alias: "archive", state: "command-missing", differsFrom: [] },
+        ],
+      },
+      probes: {
+        "issue-notes": {
+          ok: true,
+          server: { name: "issue-notes", version: "0.4.1" },
+          tools: [
+            { name: "search_notes", readOnlyHint: true, destructiveHint: null, pin: pin("c") },
+            { name: "get_note", readOnlyHint: true, destructiveHint: null, pin: pin("d") },
+            { name: "delete_note", readOnlyHint: null, destructiveHint: true, pin: pin("e") },
+          ],
+          failure: null,
+          truncated: false,
+        },
+        docs: {
+          ok: true,
+          server: { name: "docs", version: "2.0.0" },
+          tools: [
+            { name: "search", readOnlyHint: true, destructiveHint: null, pin: pin("a") },
+            { name: "get_page", readOnlyHint: true, destructiveHint: null, pin: pin("f") },
+          ],
+          failure: null,
+          truncated: false,
+        },
+      },
+      records: {
+        [done.jobId]: {
+          attempts: [
+            {
+              n: 1,
+              agent: "claude-code",
+              phase: "exited",
+              startedAt: "2026-12-20T09:00:00.000Z",
+              endedAt: "2026-12-20T09:20:00.000Z",
+              tools: {
+                schema: "comforge-tool-evidence/v1",
+                servers: [
+                  {
+                    server: "docs",
+                    coverage: "observed",
+                    authorized: ["search", "get_page"],
+                    used: [
+                      { tool: "search", succeeded: 4, failed: 0, refused: 0 },
+                      { tool: "write_page", succeeded: 0, failed: 0, refused: 1 },
+                    ],
+                  },
+                  { server: "archive", coverage: "unobserved", authorized: ["lookup"], used: [] },
+                ],
+                discarded: 0,
+                truncated: false,
+              },
+            },
+          ],
+        },
+      },
+    });
+  },
   // A held job whose verified work was delivered by hand: the engine shows its evidence first.
   "settings-reconcile": () => {
     const head = "d".repeat(40);
