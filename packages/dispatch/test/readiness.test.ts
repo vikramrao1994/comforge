@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { EffectivePolicy } from "../src/policy.ts";
-import { type DeclaredCheck, planReadiness } from "../src/readiness.ts";
+import { clientRuleAllows, type DeclaredCheck, planReadiness } from "../src/readiness.ts";
 
 /** Programs per PATH, as a resolver sees them: nothing is run. */
 const AGENT = "/agent/bin";
@@ -104,7 +104,13 @@ describe("issue #206 (R1): readiness of the declared checks, before any authoriz
   });
 
   test("blockers count required checks only; unknown is never counted as ready", () => {
-    expect(plan().summary).toEqual({ ready: 1, blocked: 2, unknown: 0, optional: 1 });
+    expect(plan().summary).toEqual({
+      ready: 1,
+      blocked: 2,
+      unknown: 0,
+      optional: 1,
+      ownerPending: 0,
+    });
   });
 
   test("under the client's own settings, whether the agent may run a check is unknown, not allowed", () => {
@@ -122,5 +128,39 @@ describe("issue #206 (R1): readiness of the declared checks, before any authoriz
     const text = JSON.stringify(plan());
     expect(text).not.toContain("/agent/bin");
     expect(text).not.toContain("/usr/bin");
+  });
+
+  test("under the client's own settings, Claude Code's rules decide what is known; a missing rule stays unknown", () => {
+    const inherit = policy({
+      mode: "inherit",
+      commands: { allowed: [], enforcement: "inherited" },
+    });
+    const r = plan({
+      policy: inherit,
+      clientRules: ["Read", "Bash(bun run test:*)", "Bash(bun run desktop:check)"],
+    });
+    const by = Object.fromEntries(r.checks.map((c) => [c.name, c]));
+    expect(by.test?.status).toBe("ready");
+    expect(by.e2e?.findings.map((f) => f.reason)).toEqual([
+      "command-not-in-client-rules",
+      "browser-not-probed",
+    ]);
+    expect(by.e2e?.findings[0]?.remedy).toContain('"Bash(bun run test:e2e)"');
+    // Allowed by a rule is not a promise: the missing program still blocks it.
+    expect(by.desktop?.status).toBe("missing");
+  });
+});
+
+describe("Claude Code's allow rules, as the client matches them", () => {
+  const run = (c: string) => c.split(" ");
+  test("exact, with arguments, the legacy colon form, and never a longer word", () => {
+    expect(clientRuleAllows(["Bash(bun run test)"], run("bun run test"))).toBe(true);
+    expect(clientRuleAllows(["Bash(bun run test)"], run("bun run test --watch"))).toBe(false);
+    expect(clientRuleAllows(["Bash(bun run test *)"], run("bun run test --watch"))).toBe(true);
+    expect(clientRuleAllows(["Bash(bun run test:*)"], run("bun run test"))).toBe(true);
+    expect(clientRuleAllows(["Bash(bun run test:*)"], run("bun run test:e2e"))).toBe(false);
+    expect(clientRuleAllows(["Bash(bun run test:e2e)"], run("bun run test:e2e"))).toBe(true);
+    expect(clientRuleAllows(["Bash"], run("anything at all"))).toBe(true);
+    expect(clientRuleAllows(["Read", "WebSearch"], run("bun run test"))).toBe(false);
   });
 });

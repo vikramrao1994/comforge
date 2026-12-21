@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "An `authorize` request of the dispatch control may carry `prepared`, the grant `comforge dispatch prepare` derived: signed unchanged after a check that it binds exactly the job asked for and a policy digest for every agent.",
+  "breaking": null,
+  "covers": []
+}

@@ -637,6 +637,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ANSWER_MARKER` | constant | — |
 | `ANSWER_REFUSALS` | constant | Why an answer was not applied (closed codes). |
 | `ANSWER_SCHEMA` | constant | 0.4.0 (issue #175 revision, R3): portable human intervention, as a checkpoint and an answer. |
+| `APPROVAL_STATES` | constant | 0.8.0 (issue #206 R2): where a job's approval stands, for a person and for a remote control plane, through the status it already reads: derived from the job'… |
 | `AdapterDefinitionError` | class | — |
 | `AdapterDefinitionSchema` | schema | — |
 | `AgentEntrySchema` | schema | — |
@@ -752,6 +753,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `answerComment` | function | The issue comment a host publishes for an answer: the envelope, and nothing it says is authority. |
 | `answerSigningBytes` | function | — |
 | `answersInComment` | function | Answer envelopes in a comment body: candidates for `verifyAnswer`, nothing more. |
+| `approvalOf` | function | — |
 | `backoffMs` | function | Capped exponential backoff with jitter: `base * 2^(n-1)`, at most `cap`, spread by up to `±jitter` of itself. |
 | `bindAuthorization` | function | Checks that an authorization names exactly this candidate: repository (name and id), ticket, issue, specification digest, kind, and for a revision the pull r… |
 | `canTransition` | function | — |
@@ -761,6 +763,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `claudeMcpConfig` | function | )", "Write(.claude/**)", "MultiEdit(.claude/**)", "Edit(.mcp.json)", "Write(.mcp.json)", "MultiEdit(.mcp.json)", ] as const; export function claudePolicyTool… |
 | `claudePolicyTools` | function | — |
 | `clearStagedInputs` | function | Removes the staged input directories (and any half-staged one) under `parent`, and with `all` also the other files the dispatcher wrote there. |
+| `clientRuleAllows` | function | Whether Claude Code's allow rules allow a command, as the client matches them: `Bash` or `Bash(*)` allows any; `Bash(words)` exactly those words; `Bash(words… |
 | `clientSecretSupport` | function | — |
 | `codex` | constant | Codex CLI, headless (`codex exec`), signed in with the person's ChatGPT account. |
 | `colonWildcardRules` | function | Issue #181 (6): allow rules in the legacy `Bash(<words>:*)` form, with the rules that say what was meant. |
@@ -847,6 +850,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `resolveExecutable` | function | The real path of the client executable: the configured absolute path, or the first match on PATH. |
 | `resolveProgram` | function | Where a program word resolves: on the agent's PATH, or (with a slash) in the checkout. |
 | `resolveSecrets` | function | The launch's secrets: checked against the client, the grant and the control plane, then resolved fresh from their source. |
+| `restartPaths` | function | — |
 | `restorePrepared` | function | Reads one persisted record back as the exact request it was. |
 | `runPreflight` | function | — |
 | `safeInputName` | function | Why a name is unsafe, or null when it is one safe file name. |

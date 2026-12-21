@@ -198,6 +198,8 @@ export interface HeartbeatRuntime {
   startedAt: string | null;
   /** The configuration revision (sha256 of the file) the writer loaded; null when unknown. */
   configRevision: string | null;
+  /** cli 0.28.0+: saved changes the running watch could not take on (they need a restart). */
+  restartRequired?: string[];
   sameHost: boolean;
   process: "running" | "exited" | "unknown";
   stoppedAt: string | null;

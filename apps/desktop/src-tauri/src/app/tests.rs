@@ -142,6 +142,21 @@ fn the_window_can_read_but_cannot_reach_a_control_or_an_unlisted_method() {
     assert_eq!(r.app.control_submit("status", json!({})).unwrap_err().code, "method-not-allowed");
 }
 
+/// Issue #206 R2: marking a job delivered shows the engine's own evidence, and a refused plan
+/// (here: the pinned engine has no `reconcile`, or a job that is not held) asks nothing at all.
+#[test]
+fn a_reconciliation_the_engine_refuses_is_never_put_to_the_person() {
+    let r = rig();
+    let job = jobs(&r.app)[0].clone();
+    let id = job["jobId"].as_str().unwrap();
+    r.script.answer.store(true, Ordering::SeqCst);
+    let asked = r.script.asked.lock().unwrap().len();
+    let e = r.app.control_submit("reconcile", json!({ "jobId": id, "pullRequest": 7, "expectHead": "a".repeat(40) })).unwrap_err();
+    assert_ne!(e.code, "cancelled");
+    assert_eq!(r.script.asked.lock().unwrap().len(), asked, "no dialog for a refused plan");
+    assert_eq!(jobs(&r.app).iter().find(|j| j["jobId"] == id).unwrap()["state"], "awaiting_authorization");
+}
+
 #[test]
 fn a_control_needs_the_persons_confirmation_and_shows_the_engines_scope() {
     let r = rig();

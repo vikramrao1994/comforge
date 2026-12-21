@@ -52,6 +52,7 @@ export {
   declaredAdapter,
   parseAdapterDefinition,
 } from "./agents/declared.ts";
+export { APPROVAL_STATES, type ApprovalState, approvalOf } from "./approval.ts";
 export {
   type AcceptedAuthorization,
   type Authorization,
@@ -363,6 +364,7 @@ export {
 export { agentPrompt, type Continuation, ContinuationSchema } from "./prompt.ts";
 export {
   type CheckReadiness,
+  clientRuleAllows,
   type DeclaredCheck,
   planReadiness,
   READINESS_REASONS,
@@ -383,6 +385,7 @@ export {
   type RecoveryAction,
   type RecoveryState,
 } from "./recovery.ts";
+export { restartPaths } from "./reload.ts";
 export {
   type ApprovedSecrets,
   type ClientSecretSupport,

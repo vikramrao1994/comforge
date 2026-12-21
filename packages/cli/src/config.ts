@@ -443,6 +443,12 @@ export const ConfigSchema = z
                 name: z.string().regex(/^[a-z0-9][a-z0-9:._-]{0,63}$/),
                 run: COMMAND,
                 requires: REQUIREMENTS.optional(),
+                /**
+                 * Issue #206: this check may be deferred to the owner by an approval that names
+                 * it (`verify --defer NAME`): then it is not run, the validation is UNAVAILABLE
+                 * (never PASS) and the head is published only as a draft. Absent: never deferred.
+                 */
+                defer: z.literal("owner").optional(),
               })
               .strict(),
           )

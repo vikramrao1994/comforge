@@ -208,9 +208,13 @@ export interface LifecyclePort {
     tdd?: "observe" | "enforce";
   }): Promise<{ initiative: string; checkout: string }>;
   /** The governed checkout and stage the lifecycle records for an initiative. */
-  status(
-    initiative: string,
-  ): Promise<{ stage: string; checkout: string | null; pullRequest: number | null }>;
+  status(initiative: string): Promise<{
+    stage: string;
+    checkout: string | null;
+    pullRequest: number | null;
+    /** 0.8.0 (issue #206 R2): the commit the lifecycle last published, when it says. */
+    publishedHead?: string | null;
+  }>;
   /**
    * The checkout's head and cleanliness, and where a commit in it writes Git metadata: its own
    * Git directory and the shared object, ref and log directories (a linked worktree's live in
@@ -252,6 +256,8 @@ export interface LifecyclePort {
       run: string[];
       required: boolean;
       requires?: { programs?: string[]; values?: string[]; network?: boolean; browser?: boolean };
+      /** 0.8.0: an approval may defer this check to the owner. */
+      defer?: "owner";
     }[]
   >;
   /**
@@ -269,8 +275,18 @@ export interface LifecyclePort {
    */
   verify(
     initiative: string,
-    options?: { environment?: Record<string, string>; redact?: string[] },
-  ): Promise<{ status: "PASS" | "FAIL" | "UNAVAILABLE"; commit: string }>;
+    options?: {
+      environment?: Record<string, string>;
+      redact?: string[];
+      /** 0.8.0 (issue #206 R1): checks the grant defers to the owner: not run. */
+      defer?: string[];
+    },
+  ): Promise<{
+    status: "PASS" | "FAIL" | "UNAVAILABLE";
+    commit: string;
+    /** The checks not run because they were deferred (then the status is UNAVAILABLE). */
+    deferred?: string[];
+  }>;
   deliver(input: {
     initiative: string;
     title: string;

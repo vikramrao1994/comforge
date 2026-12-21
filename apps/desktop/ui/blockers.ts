@@ -169,6 +169,14 @@ export function rootBlockers(input: BlockerInput): Blocker[] {
             impact: `${c.name}: not checked before launch`,
             fix: { kind: "explain", label: "Why", text: f.remedy },
           });
+        else if (f.reason === "command-not-in-client-rules")
+          add({
+            id: `client-rule:${f.subject}`,
+            level: "unknown",
+            title: `${f.subject} is not in the client's rules`,
+            impact: `${c.name}: only the client's own settings could allow it`,
+            fix: { kind: "tab", tab: "capabilities", label: "Review capabilities" },
+          });
         else if (f.reason === "command-unchecked")
           add({
             id: "client-settings",

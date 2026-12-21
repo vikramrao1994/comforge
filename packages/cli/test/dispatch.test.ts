@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { clientReads, renderDispatch } from "../src/commands/dispatch.ts";
 import { openContext } from "../src/context.ts";
-import { createWorld, type World } from "./harness.ts";
+import { baseConfig, createWorld, type World } from "./harness.ts";
 
 // `comforge dispatch` over a real Git fixture: a bare remote, the primary clone, the governed
 // checkout `start` creates, a fake agent executable that commits, the real `verify`, and `deliver`
@@ -162,6 +162,84 @@ describe("issue #206: who wrote the heartbeat, and from which configuration", ()
     expect(status.heartbeat.runtime).toBeNull();
     expect(status.heartbeat.stale).toBe(false);
   });
+});
+
+describe("issue #206 (R1): a check the approval defers to the owner", () => {
+  test("declared deferrable: owner-pending in readiness; approved by name for a draft; launched; verified as not run", async () => {
+    world = createWorld({
+      config: baseConfig({
+        validation: {
+          commands: [
+            { name: "check", run: ["sh", "check.sh"] },
+            { name: "desktop", run: ["cargo-not-installed-anywhere", "test"], defer: "owner" },
+          ],
+        },
+      }),
+    });
+    withRepository(world);
+    world.specIssue(TICKET);
+    const cfg = dispatchConfig(world, {
+      repositories: {
+        widgets: {
+          repository: "acme/widgets",
+          repositoryId: REPO_ID,
+          checkout: world.primary,
+          // The deferred check is not the agent's to run: it need not be allowed.
+          agentPolicy: { mode: "enforce", commands: ["sh check.sh"] },
+        },
+      },
+    });
+    const readiness = (
+      await world.cli(["dispatch", "readiness", "--repository", "widgets", "--config", cfg])
+    ).json.readiness[0];
+    expect(readiness.checks.find((c: { name: string }) => c.name === "desktop").status).toBe(
+      "owner-pending",
+    );
+    expect(readiness.summary.blocked).toBe(0);
+    const jobId = (await world.cli(["dispatch", "scan", "--record", "--config", cfg])).json.items[0]
+      .jobId as string;
+    const digest = (await jobOf(world, cfg, jobId)).candidate.specDigest;
+    const authorize = (extra: string[]) =>
+      world.cli([
+        "dispatch",
+        "authorize",
+        jobId,
+        "--expect-digest",
+        digest,
+        ...extra,
+        "--config",
+        cfg,
+      ]);
+    // Only a declared check, and never with a ready delivery.
+    expect((await authorize(["--defer", "check"])).json.error).toBe("policy-denied");
+    expect((await authorize(["--defer", "desktop", "--delivery", "ready"])).json.error).toBe(
+      "usage",
+    );
+    expect((await authorize(["--defer", "desktop"])).json.state).toBe("ready");
+    expect(
+      (await jobOf(world, cfg, jobId)).authorization.deferrals ??
+        (await inspected(jobId)).authorization.authorization.deferrals,
+    ).toEqual(["desktop"]);
+    await runOnce(world, cfg);
+    const job = await jobOf(world, cfg, jobId);
+    // The missing program did not block the launch, and the head was verified with it not run.
+    expect(job.attempts.length).toBe(1);
+    expect(job.verifiedHead).toMatch(/^[0-9a-f]{40}$/);
+    const record = await openContext(world.rt()).state.get(TICKET);
+    expect(record?.validations.at(-1)).toMatchObject({
+      status: "UNAVAILABLE",
+      deferred: ["desktop"],
+    });
+    expect(record?.validations.at(-1)?.commands.map((c) => c.name)).toEqual(["check"]);
+    const prompt = readFileSync(path.join(world.root, "home", "last-prompt.txt"), "utf8");
+    expect(prompt).toContain(
+      "The owner runs these checks themselves (deferred by the approval): desktop",
+    );
+
+    async function inspected(id: string) {
+      return (await world.cli(["dispatch", "inspect", id, "--config", cfg])).json.job;
+    }
+  }, 60_000);
 });
 
 describe("issue #206 (R3): dispatch capabilities", () => {
@@ -1779,6 +1857,14 @@ describe("comforge dispatch: remote signed control in operator mode (0.3.0)", ()
     expect(refused.json.error).toBe("unauthorized");
     expect(refused.json.detail.reason).toBe("policy-changed");
     expect((await jobOf(world, cfg, jobId)).state).toBe("awaiting_authorization");
+    const statusOf = async () =>
+      (
+        (await world.cli(["dispatch", "status", "--config", cfg])).json.jobs as {
+          jobId: string;
+          approval: unknown;
+        }[]
+      ).find((j) => j.jobId === jobId)?.approval;
+    expect(await statusOf()).toEqual({ state: "rejected", reason: "policy-changed" });
 
     // Prepared again under the configuration in force, signed elsewhere: applied, and it runs.
     const fresh = (await world.cli(["dispatch", "prepare", jobId, "--config", cfg])).json.payload;
@@ -1794,6 +1880,7 @@ describe("comforge dispatch: remote signed control in operator mode (0.3.0)", ()
       cfg,
     ]);
     expect([applied.code, applied.json.state]).toEqual([0, "ready"]);
+    expect(await statusOf()).toEqual({ state: "accepted", reason: null });
     // A replay of the same signed grant is never applied twice.
     expect(
       (await world.cli(["dispatch", "authorize", jobId, "--grant", grant, "--config", cfg])).json

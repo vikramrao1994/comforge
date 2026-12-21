@@ -55,7 +55,9 @@ const agentId = computed<string | null>(() => {
 /** The policy read failed: what would be approved cannot be shown, so nothing is approved. */
 const policyProblem = ref<string | null>(null);
 /** cli 0.28.0+: the declared checks' readiness for this repository and agent, before approval. */
-const readiness = ref<{ blocked: number; unknown: number; names: string[] } | "unsupported" | null>(null);
+const readiness = ref<{ blocked: number; unknown: number; names: string[]; ownerPending: string[] } | "unsupported" | null>(null);
+/** Issue #206 R1: owner-pending checks the owner takes on themselves with this approval. */
+const deferrals = ref<string[]>([]);
 const engineReady = computed(() => {
   const v = store.boot?.engine?.versions;
   return atLeast(v?.dispatch, NEEDS.dispatch) && atLeast(v?.cli, NEEDS.cli);
@@ -119,7 +121,12 @@ async function readScope() {
     const mine = (r.readiness ?? []).find((a) => a.agent === agentId.value);
     const checks = mine?.checks ?? [];
     const blocking = checks.filter((c) => c.required && (c.status === "missing" || c.status === "forbidden"));
-    readiness.value = { blocked: blocking.length, unknown: checks.filter((c) => c.status === "unknown").length, names: blocking.map((c) => c.name) };
+    readiness.value = {
+      blocked: blocking.length,
+      unknown: checks.filter((c) => c.status === "unknown").length,
+      names: blocking.map((c) => c.name),
+      ownerPending: checks.filter((c) => c.status === "owner-pending").map((c) => c.name),
+    };
   } catch (error) {
     readiness.value = (error as { code?: string }).code === "usage" ? "unsupported" : null;
   }
@@ -169,7 +176,8 @@ async function approve() {
     ...binding,
     launches: launches.value,
     hours: hours.value,
-    delivery: delivery.value,
+    delivery: deferrals.value.length && delivery.value === "ready" ? "draft" : delivery.value,
+    ...(deferrals.value.length ? { deferrals: deferrals.value } : {}),
     ...(followUp.value ? { followUp: followUp.value } : {}),
   });
   if (done) {
@@ -254,6 +262,18 @@ async function approve() {
       </div>
       <label for="delivery">Delivery</label>
       <USelect id="delivery" v-model="delivery" :items="DELIVERY" class="w-full" />
+    </div>
+
+    <div v-if="readiness && readiness !== 'unsupported' && readiness.ownerPending.length" class="panel" role="group" aria-labelledby="owner-pending">
+      <h3 id="owner-pending">Checks you run yourself (optional)</h3>
+      <p class="muted">These checks cannot run in a job here, and the repository lets an approval defer them to you. Deferred, they are not run, the result is never called passing, the agent reports a partial result naming them, and delivery is a draft at most.</p>
+      <UCheckbox
+        v-for="name in readiness.ownerPending"
+        :key="name"
+        :model-value="deferrals.includes(name)"
+        :label="`I'll run ${name} myself`"
+        @update:model-value="(v: boolean | 'indeterminate') => (deferrals = v === true ? [...deferrals, name] : deferrals.filter((n) => n !== name))"
+      />
     </div>
 
     <div v-if="offerFollowUp" class="panel" role="group" aria-labelledby="after-delivery">

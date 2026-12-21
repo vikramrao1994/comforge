@@ -61,6 +61,11 @@ impl App {
                     params["delivery"].as_str().unwrap_or("draft"),
                     params["hours"].as_u64().unwrap_or(24),
                 );
+                // Issue #206 R1: checks the person takes on themselves are named: not run, never PASS.
+                if let Some(d) = params["deferrals"].as_array().filter(|d| !d.is_empty()) {
+                    let names = d.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
+                    message.push_str(&format!("\n\nYou run these checks yourself: {names}. The job does not run them, its result is never called passing, and it delivers a draft at most."));
+                }
                 // A follow-up budget is named in full: what it covers, how many rounds and for how
                 // long, and that each round is bound to its own head and stops with this grant.
                 let f = &params["followUp"];
@@ -116,6 +121,19 @@ impl App {
                     text.push_str("\n\nYou confirm that the earlier step did not take effect. Only do this if you checked.");
                 }
                 ("Recover this job", text, "Recover")
+            }
+            "reconcile" => {
+                let (_, scope) = self.job_scope(&job_id)?;
+                // The engine's own evidence first: a refusal is shown as it is, nothing is asked.
+                let plan = self.read("reconcilePlan", params.clone())?;
+                let e = &plan["evidence"];
+                let text = format!(
+                    "{scope}\n\nMark this job delivered by pull request #{} at {}…? The lifecycle records this initiative {} as that pull request at the head the job verified. Nothing is retried, launched or merged.",
+                    params["pullRequest"],
+                    &params["expectHead"].as_str().unwrap_or("")[..12.min(params["expectHead"].as_str().unwrap_or("").len())],
+                    e["lifecycleStage"].as_str().unwrap_or("published"),
+                );
+                ("Mark the job delivered", text, "Mark delivered")
             }
             "followUp" => {
                 let (_, scope) = self.job_scope(&job_id)?;

@@ -348,3 +348,112 @@ describe("issue #181 (8): the note announcing a request carries the head it was 
     expect(parseDispatchEvent(JSON.stringify(toCloudEvent(note as DispatchEvent))).ok).toBe(true);
   });
 });
+
+describe("issue #206 R2: the owner reconciles work delivered outside the dispatcher", () => {
+  const held = async () => {
+    const r = rig();
+    r.world.lifecycle.deliver = "stopped-refused";
+    await queueAndAuthorize(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const job = await only(r);
+    expect([job.state, job.verifiedHead]).toEqual(["blocked", job.head]);
+    return { r, job };
+  };
+  const publish = (r: ReturnType<typeof rig>, initiative: string, pullRequest: number) => {
+    const i = r.world.initiatives.get(initiative);
+    if (!i) throw new Error("no initiative");
+    r.world.initiatives.set(initiative, { ...i, stage: "published", pullRequest });
+  };
+
+  test("refused without the lifecycle's own record of a publication, or for another head", async () => {
+    const { r, job } = await held();
+    const head = job.verifiedHead as string;
+    expect(
+      (
+        await refusal(
+          r.dispatcher.reconcileDelivered(job.operationId, {
+            pullRequest: 7,
+            expectHead: head,
+            execute: false,
+          }),
+        )
+      ).message,
+    ).toContain("records no publication");
+    publish(r, job.initiative as string, 7);
+    expect(
+      (
+        await refusal(
+          r.dispatcher.reconcileDelivered(job.operationId, {
+            pullRequest: 7,
+            expectHead: OTHER_HEAD,
+            execute: false,
+          }),
+        )
+      ).message,
+    ).toContain("does not name the head");
+    expect(
+      (
+        await refusal(
+          r.dispatcher.reconcileDelivered(job.operationId, {
+            pullRequest: 8,
+            expectHead: head,
+            execute: false,
+          }),
+        )
+      ).message,
+    ).toContain("another pull request");
+    expect((await only(r)).state).toBe("blocked");
+  });
+
+  test("an open pull request at another head on GitHub refuses it", async () => {
+    const { r, job } = await held();
+    publish(r, job.initiative as string, 7);
+    r.world.remote = {
+      head: OTHER_HEAD,
+      relation: "diverged",
+      pullRequest: { number: 7, headSha: OTHER_HEAD },
+    };
+    const head = job.verifiedHead as string;
+    expect(
+      (
+        await refusal(
+          r.dispatcher.reconcileDelivered(job.operationId, {
+            pullRequest: 7,
+            expectHead: head,
+            execute: true,
+          }),
+        )
+      ).message,
+    ).toContain("moved away");
+  });
+
+  test("on the record, a plan first, then completed with its evidence; never retried after", async () => {
+    const { r, job } = await held();
+    publish(r, job.initiative as string, 7);
+    const head = job.verifiedHead as string;
+    const plan = await r.dispatcher.reconcileDelivered(job.operationId, {
+      pullRequest: 7,
+      expectHead: head,
+      execute: false,
+    });
+    expect(plan).toMatchObject({ executed: false, resolution: "completed" });
+    expect((await only(r)).state).toBe("blocked");
+    await r.dispatcher.reconcileDelivered(job.operationId, {
+      pullRequest: 7,
+      expectHead: head,
+      execute: true,
+    });
+    const done = await only(r);
+    expect(done).toMatchObject({
+      state: "completed",
+      reason: "reconciled-by-owner",
+      pullRequest: 7,
+      delivery: { result: "complete" },
+    });
+    expect(lastTransition(done)).toMatchObject({
+      to: "completed",
+      detail: { pullRequest: 7, head },
+    });
+    await refusal(r.dispatcher.retry(done.operationId, { execute: true } as never));
+  });
+});

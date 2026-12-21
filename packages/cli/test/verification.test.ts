@@ -200,3 +200,36 @@ describe("R5: snapshot verification", () => {
     rmSync(path.dirname(kept.json.kept), { recursive: true, force: true });
   });
 });
+
+describe("issue #206: checks deferred to the owner", () => {
+  test("only a declared check is deferred; it is not run, the result is never PASS, and only a draft publishes", async () => {
+    world = snapshotWorld(
+      {},
+      {
+        commands: [
+          cmd("unit", "exit 0"),
+          // Would fail here (no such tool): deferred, it is not run at all.
+          { ...cmd("desktop", "exit 127"), defer: "owner" },
+        ],
+      },
+    );
+    await committed(world);
+    // A check the configuration does not declare deferrable cannot be deferred.
+    expect((await world.cli(["verify", TICKET, "--defer", "unit"])).json.error).toBe("usage");
+    const r = await world.cli(["verify", TICKET, "--defer", "desktop"]);
+    expect([r.code, r.json.status]).toEqual([3, "UNAVAILABLE"]);
+    expect(r.json.deferred).toEqual(["desktop"]);
+    expect(r.json.reason).toContain("owner-pending: desktop");
+    expect(r.json.commands.map((c: { name: string }) => c.name)).toEqual(["unit"]);
+    // Not as a ready pull request: only as a draft.
+    const ready = await world.cli(["publish", TICKET, "--title", "A"]);
+    expect([ready.code, ready.json.error]).toEqual([1, "validation-failed"]);
+    expect(JSON.stringify(ready.json)).toContain("deferred");
+    const draft = await world.cli(["publish", TICKET, "--title", "A", "--draft"]);
+    expect(draft.code).toBe(0);
+    // Without --defer the same check runs, and fails: a deferral is never assumed.
+    expect((await world.cli(["verify", TICKET])).json.status).toBe("FAIL");
+    // And then nothing publishes, not even a draft.
+    expect((await world.cli(["publish", TICKET, "--title", "A", "--draft"])).code).toBe(1);
+  });
+});

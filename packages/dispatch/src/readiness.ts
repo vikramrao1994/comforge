@@ -12,7 +12,13 @@ import { resolveProgram } from "./preflight.ts";
  * way at this time", not that a check will pass, nor that a value works with its provider.
  */
 
-export const READINESS_STATUSES = ["ready", "missing", "forbidden", "unknown"] as const;
+export const READINESS_STATUSES = [
+  "ready",
+  "missing",
+  "forbidden",
+  "unknown",
+  "owner-pending",
+] as const;
 export type ReadinessStatus = (typeof READINESS_STATUSES)[number];
 
 /** A declared check, from the repository's trusted configuration (never from the candidate). */
@@ -21,6 +27,12 @@ export interface DeclaredCheck {
   run: readonly string[];
   /** `validation.commands` are required; `verification.optional` are not. */
   required: boolean;
+  /**
+   * 0.8.0: the trusted configuration lets an approval defer it to the owner. A deferrable check
+   * that cannot run here is `owner-pending`, not blocking: an approval may name it, and the job
+   * then delivers a draft at most, with the check not run.
+   */
+  defer?: "owner";
   requires?: {
     programs?: readonly string[];
     values?: readonly string[];
@@ -36,6 +48,11 @@ export const READINESS_REASONS = [
   "command-denied",
   /** The client's own settings decide (policy not enforced): not knowable here. */
   "command-unchecked",
+  /**
+   * Under the client's own settings, Claude Code's rules the dispatcher passes do not allow it:
+   * only the person's own client settings could (issue #206, R1 follow-up).
+   */
+  "command-not-in-client-rules",
   /** A declared value is not bound to the verification phase of this repository. */
   "value-unbound",
   /** Declared network need: not probed. */
@@ -68,6 +85,11 @@ export interface ReadinessInput {
   policy: EffectivePolicy;
   /** The PATH the agent will have (`agentEnvironment` under the policy). */
   agentPath: string;
+  /**
+   * Under `inherit`, the allow rules the dispatcher passes the client (Claude Code's
+   * `allowedTools`), when it passes any; null for a client whose rules are not known here.
+   */
+  clientRules?: readonly string[] | null;
   /** The PATH verification runs with (the dispatcher's own environment). */
   verificationPath: string;
   /** Names bound to this repository's verification phase (`agentPolicy.secrets.pass`). */
@@ -76,7 +98,36 @@ export interface ReadinessInput {
   resolve?: (program: string, path: string) => string | null;
 }
 
-const RANK: Record<ReadinessStatus, number> = { ready: 0, unknown: 1, missing: 2, forbidden: 3 };
+/**
+ * Whether Claude Code's allow rules allow a command, as the client matches them: `Bash` or
+ * `Bash(*)` allows any; `Bash(words)` exactly those words; `Bash(words *)` and the legacy
+ * `Bash(words:*)` those words alone or followed by arguments, never a longer word
+ * (`Bash(bun run test:*)` does not allow `bun run test:e2e`). Anything else allows nothing here.
+ */
+export function clientRuleAllows(rules: readonly string[], run: readonly string[]): boolean {
+  const command = run.join(" ");
+  return rules.some((rule) => {
+    if (rule === "Bash" || rule === "Bash(*)") return true;
+    const m = /^Bash\((.+)\)$/.exec(rule);
+    if (!m) return false;
+    const body = (m[1] as string).trim();
+    const prefix = body.endsWith(":*")
+      ? body.slice(0, -2)
+      : body.endsWith(" *")
+        ? body.slice(0, -2)
+        : null;
+    if (prefix === null) return command === body;
+    return command === prefix.trim() || command.startsWith(`${prefix.trim()} `);
+  });
+}
+
+const RANK: Record<ReadinessStatus, number> = {
+  ready: 0,
+  unknown: 1,
+  "owner-pending": 1,
+  missing: 2,
+  forbidden: 3,
+};
 const worst = (findings: readonly ReadinessFinding[]): ReadinessStatus =>
   findings.reduce<ReadinessStatus>((w, f) => (RANK[f.status] > RANK[w] ? f.status : w), "ready");
 
@@ -88,7 +139,13 @@ const programOf = (run: readonly string[]): string | null => {
 
 export function planReadiness(input: ReadinessInput): {
   checks: CheckReadiness[];
-  summary: { ready: number; blocked: number; unknown: number; optional: number };
+  summary: {
+    ready: number;
+    blocked: number;
+    unknown: number;
+    optional: number;
+    ownerPending: number;
+  };
 } {
   const resolve = input.resolve ?? ((program, p) => resolveProgram(program, "/", p));
   const enforced = input.policy.mode === "enforce";
@@ -120,7 +177,16 @@ export function planReadiness(input: ReadinessInput): {
           remedy: `Add ${program}'s folder to the agent's PATH (agentPolicy.path, or agents.clients.<agent>.path).`,
         });
     }
-    if (!enforced)
+    if (!enforced && input.clientRules) {
+      if (!clientRuleAllows(input.clientRules, check.run))
+        findings.push({
+          status: "unknown",
+          reason: "command-not-in-client-rules",
+          phase: "agent",
+          subject: check.run.join(" "),
+          remedy: `No rule the dispatcher gives the client allows it: add "Bash(${check.run.join(" ")})" to agents.clients.<agent>.allowedTools, or enforce this repository's policy.`,
+        });
+    } else if (!enforced)
       findings.push({
         status: "unknown",
         reason: "command-unchecked",
@@ -164,7 +230,17 @@ export function planReadiness(input: ReadinessInput): {
         remedy:
           "It declares a browser runtime, which is not probed: install it where verification runs.",
       });
-    out.push({ name: check.name, required: check.required, status: worst(findings), findings });
+    const status = worst(findings);
+    out.push({
+      name: check.name,
+      required: check.required,
+      // Declared deferrable and unable to run here: the owner may take it on, never "ready".
+      status:
+        check.defer === "owner" && (status === "missing" || status === "forbidden")
+          ? "owner-pending"
+          : status,
+      findings,
+    });
   }
   return {
     checks: out,
@@ -174,6 +250,7 @@ export function planReadiness(input: ReadinessInput): {
         .length,
       unknown: out.filter((c) => c.status === "unknown").length,
       optional: out.filter((c) => !c.required).length,
+      ownerPending: out.filter((c) => c.status === "owner-pending").length,
     },
   };
 }

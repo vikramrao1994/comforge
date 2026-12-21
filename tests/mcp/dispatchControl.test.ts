@@ -209,6 +209,28 @@ describe("remote dispatch control composed by a host", () => {
     expect((w.r.world.comments.get(12) ?? []).length).toBe(1);
   });
 
+  test("issue #206 R2: the dispatcher's own prepared grant is signed unchanged, and applied; one for another job is refused", async () => {
+    const w = world();
+    const c = await control(w.host);
+    const j = await job(w.r);
+    // What `comforge dispatch prepare JOB` prints, derived by the dispatcher itself.
+    const derived = (await w.r.dispatcher.prepare({ jobId: j.operationId })) as { payload: Record<string, unknown>; payloadDigest: string };
+    const { policy: _ignored, ...request } = authorizeRequest(j);
+    const prepared = await c.prepare(PERSON, "widgets", { ...request, prepared: derived.payload });
+    expect(prepared).toMatchObject({ stage: "prepared" });
+    expect(prepared.payload).toEqual(derived.payload);
+    expect(prepared.payloadDigest).toBe(derived.payloadDigest);
+    await c.submit(PERSON, "widgets", { payload: prepared.payload, payloadDigest: prepared.payloadDigest });
+    const scan = await w.r.dispatcher.scan({ record: true });
+    expect(scan.controls).toEqual([expect.objectContaining({ type: "authorization", outcome: "applied" })]);
+    // A prepared grant for another issue, or without its policy, is never signed.
+    const other = await c.prepare(PERSON, "widgets", { ...request, issue: 13, prepared: derived.payload });
+    expect(other).toMatchObject({ reason: "invalid-request" });
+    const { policy: _p, ...unbound } = derived.payload;
+    const bare = await c.prepare(PERSON, "widgets", { ...request, prepared: unbound });
+    expect(bare).toMatchObject({ reason: "invalid-request" });
+  });
+
   test("issue #198: an approval that names no policy is refused by the dispatcher (policy-unbound)", async () => {
     const w = world();
     const c = await control(w.host);

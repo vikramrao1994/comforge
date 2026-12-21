@@ -31,7 +31,8 @@ import {
   resolveExecutable,
   versionAtLeast,
 } from "./agents/adapter.ts";
-import { claudePolicyTools } from "./agents/clients.ts";
+import { CLAUDE_DEFAULT_TOOLS, claudePolicyTools } from "./agents/clients.ts";
+import { approvalOf } from "./approval.ts";
 import {
   type AcceptedAuthorization,
   type Authorization,
@@ -149,6 +150,7 @@ import {
   type RecoveryAction,
   type RecoveryState,
 } from "./recovery.ts";
+import { restartPaths } from "./reload.ts";
 import { openSeal, sealKeyId } from "./seal.ts";
 import {
   redactDeep,
@@ -471,13 +473,16 @@ export const MCP_PROXY = (() => {
 })();
 
 export function createDispatcher(options: DispatcherOptions) {
-  const { config, store, clock } = options;
+  const { store, clock } = options;
+  // 0.8.0 (issue #206 R1): a running `watch` may take on a saved configuration between jobs,
+  // when every change is reloadable (`reload.ts`); otherwise it keeps this one until a restart.
+  let config = options.config;
   const random = options.random ?? {
     uuid: () => randomUUID(),
     nonce: () => randomBytes(16).toString("hex"),
   };
   const now = () => isoAt(clock());
-  const rc = config.recovery;
+  let rc = config.recovery;
   const fraction = () => options.random?.fraction?.() ?? Math.random();
   const host = options.host ?? systemHost(options.env);
   const portsCache = new Map<string, RepositoryPorts>();
@@ -3464,6 +3469,8 @@ export function createDispatcher(options: DispatcherOptions) {
         hours?: number;
         reviewers?: string[];
       };
+      /** Already checked against the declared checks (`deferrable`). */
+      deferrals?: string[];
     },
   ): Authorization {
     const c = job.candidate;
@@ -3504,6 +3511,7 @@ export function createDispatcher(options: DispatcherOptions) {
       };
     }
     return localAuthorization(c, {
+      ...(input.deferrals?.length ? { deferrals: input.deferrals } : {}),
       authorizationId: random.uuid(),
       nonce: random.nonce(),
       ...(followUpGrant ? { followUp: followUpGrant } : {}),
@@ -3535,8 +3543,43 @@ export function createDispatcher(options: DispatcherOptions) {
    * accepted only through `authorize --grant` or a control comment, where every binding is checked
    * again against this dispatcher's configuration at that moment (a changed policy is refused).
    */
+  /**
+   * 0.8.0 (issue #206 R1): the checks an approval may defer: each declared `defer: "owner"` by
+   * the trusted base, and only with a draft (or no) delivery. Refused otherwise, before signing.
+   */
+  async function deferrable(
+    entry: RepositoryEntry,
+    key: string,
+    names: readonly string[] | undefined,
+    delivery: DeliveryMode | undefined,
+  ) {
+    if (!names?.length) return undefined;
+    if ((delivery ?? "draft") === "ready")
+      fail(
+        "usage",
+        "a check deferred to the owner allows a draft delivery at most (--delivery draft or none)",
+      );
+    const { lifecycle } = portsFor(key, entry);
+    const declared = lifecycle.repositoryChecks
+      ? await lifecycle.repositoryChecks().catch(() => null)
+      : null;
+    if (!declared)
+      fail("conflict", "the repository's declared checks cannot be read: nothing can be deferred");
+    for (const n of names)
+      if (!declared?.some((c) => c.name === n && c.defer === "owner"))
+        fail(
+          "policy-denied",
+          `${n} is not a check the repository lets an approval defer (defer: "owner")`,
+          {
+            deferrable: (declared ?? []).filter((c) => c.defer === "owner").map((c) => c.name),
+          },
+        );
+    return [...new Set(names)];
+  }
+
   async function prepare(input: {
     jobId: string;
+    deferrals?: string[];
     agents?: string[];
     maxLaunches?: number;
     delivery?: DeliveryMode;
@@ -3562,8 +3605,12 @@ export function createDispatcher(options: DispatcherOptions) {
       fail("conflict", "the job's repository id is not the one routed under its name", {
         repository: job.candidate.repository,
       });
+    const deferrals = await deferrable(entry, key, input.deferrals, input.delivery);
     // Bound to this job: a grant prepared for it is refused for any other (`bindAuthorization`).
-    const payload: Authorization = { ...draftGrant(job, entry, input), jobId: job.operationId };
+    const payload: Authorization = {
+      ...draftGrant(job, entry, { ...input, ...(deferrals ? { deferrals } : {}) }),
+      jobId: job.operationId,
+    };
     const review = payload.agents.map((id) => {
       const adapter = options.agents.get(id);
       const p = adapter ? effectivePolicy(config, key, adapter) : null;
@@ -3606,6 +3653,8 @@ export function createDispatcher(options: DispatcherOptions) {
 
   async function authorize(input: {
     jobId?: string;
+    /** 0.8.0 (issue #206 R1): checks the owner defers to themselves (local approval). */
+    deferrals?: string[];
     repository?: string;
     issue?: number;
     pullRequest?: number;
@@ -3691,7 +3740,16 @@ export function createDispatcher(options: DispatcherOptions) {
             expected: input.expectHead ?? null,
             actual: c.revision?.reviewedHead ?? null,
           });
-        const authorization = draftGrant(job, entry, input);
+        const deferrals = await deferrable(
+          entry,
+          entryOf(c.repository).key,
+          input.deferrals,
+          input.delivery,
+        );
+        const authorization = draftGrant(job, entry, {
+          ...input,
+          ...(deferrals ? { deferrals } : {}),
+        });
         await store.index(job.operationId);
         job = await attach(
           job,
@@ -4588,8 +4646,12 @@ export function createDispatcher(options: DispatcherOptions) {
           });
         const under = entryUnder(pre.client, policyAt);
         const agentPath = agentEnvironment(options.env, pre.executable, under).PATH ?? "";
+        const deferredNames = job.authorization?.authorization.deferrals ?? [];
         const validation = ports.lifecycle.validationCommands
-          ? await ports.lifecycle.validationCommands(prepared.initiative).catch(() => null)
+          ? await ports.lifecycle
+              .validationCommands(prepared.initiative)
+              .then((list) => list.filter((v) => !deferredNames.includes(v.name)))
+              .catch(() => null)
           : null;
         const findings = runPreflight({
           checkout: prepared.checkout,
@@ -4912,6 +4974,9 @@ export function createDispatcher(options: DispatcherOptions) {
             initiative: prepared.initiative,
             structuredOutput: pre.adapter.capabilities.structuredOutput,
             ...(continuation ? { continuation } : {}),
+            ...(job.authorization?.authorization.deferrals?.length
+              ? { deferred: job.authorization.authorization.deferrals }
+              : {}),
             inputs,
           }),
           cwd: prepared.checkout,
@@ -5232,7 +5297,12 @@ export function createDispatcher(options: DispatcherOptions) {
         const verifyValues = Object.values(verifySecrets.values);
         // Verification runs now: whatever it says, the next retry is not a resumed verification.
         await guarded((j) => ({ ...j, resumeAt: null }));
-        let verified: { status: "PASS" | "FAIL" | "UNAVAILABLE"; commit: string };
+        let verified: {
+          status: "PASS" | "FAIL" | "UNAVAILABLE";
+          commit: string;
+          deferred?: string[];
+        };
+        const deferrals = job.authorization?.authorization.deferrals ?? [];
         try {
           verified = await ports.lifecycle.verify(prepared.initiative, {
             environment: verificationEnvironment(
@@ -5242,6 +5312,7 @@ export function createDispatcher(options: DispatcherOptions) {
               verifySecrets.values,
             ),
             redact: verifyValues,
+            ...(deferrals.length ? { defer: [...deferrals] } : {}),
           });
         } catch (error) {
           verification = "UNAVAILABLE";
@@ -5258,7 +5329,15 @@ export function createDispatcher(options: DispatcherOptions) {
         }
         verification = verified.status;
         if (verified.status === "FAIL") return await move("failed", "verify-failed");
-        if (verified.status === "UNAVAILABLE") return await holdAt("verify", "verify-unavailable");
+        // 0.8.0 (issue #206 R1): unavailable only because of the checks this grant deferred to the
+        // owner: the head is verified for a draft, the checks stay not-run; anything else holds.
+        const deferredOnly =
+          verified.status === "UNAVAILABLE" &&
+          (verified.deferred?.length ?? 0) > 0 &&
+          JSON.stringify([...(verified.deferred ?? [])].sort()) ===
+            JSON.stringify([...deferrals].sort());
+        if (verified.status === "UNAVAILABLE" && !deferredOnly)
+          return await holdAt("verify", "verify-unavailable");
         if (verified.commit !== after.sha)
           return await move("blocked", "verify-failed", { problem: "head" });
         await guarded((j) => ({
@@ -5281,7 +5360,11 @@ export function createDispatcher(options: DispatcherOptions) {
       if (final) return await move("blocked", final.reason);
       if (await stopIfCancelled()) return job;
       if (abort.signal.aborted) return await move("blocked", "agent-cancelled", { at: "delivery" });
-      const draft = mode === "draft" || config.delivery.draft;
+      // 0.8.0 (issue #206 R1): checks deferred to the owner allow a draft, never more.
+      const draft =
+        mode === "draft" ||
+        config.delivery.draft ||
+        (job.authorization?.authorization.deferrals?.length ?? 0) > 0;
       const deliverInput = {
         initiative: prepared.initiative,
         title: outcome.title ?? c.ticket,
@@ -5684,6 +5767,120 @@ export function createDispatcher(options: DispatcherOptions) {
     return { jobId, executed: true, evidence, resolution, state: j.state };
   }
 
+  /**
+   * 0.8.0 (issue #206 R2): the owner reconciles a held job whose work was delivered outside the
+   * dispatcher (a person ran `comforge deliver` from the governed checkout, say). Never inferred
+   * from a pull request merely existing: the job must have a verified head, the owner names it
+   * and the pull request, the lifecycle's own record must show this initiative published as that
+   * pull request at that head, and a pull request still open must be the governed branch's at
+   * that head on GitHub. Anything unknown or different refuses; nothing is retried or launched.
+   */
+  async function reconcileDelivered(
+    jobId: string,
+    opts: { pullRequest: number; expectHead: string; execute: boolean },
+  ) {
+    const job = (await store.get(jobId)) ?? fail("not-found", `no job ${jobId}`);
+    if (!["blocked", "failed", "uncertain"].includes(job.state))
+      fail("conflict", `only a held job is reconciled; ${jobId} is ${job.state}`, {
+        state: job.state,
+      });
+    const last = job.attempts.at(-1);
+    if (last?.process && options.processes.alive(last.process))
+      fail("conflict", "the agent process still runs: end it first (dispatch recover --terminate)");
+    const verified = job.verifiedHead ?? null;
+    if (!job.initiative || verified === null)
+      fail(
+        "conflict",
+        "this job has no verified head: nothing it verified can be called delivered. Cancel it instead",
+        { verifiedHead: verified },
+      );
+    if (opts.expectHead !== verified)
+      fail("conflict", "--expect-head does not name the head this job verified", {
+        expected: opts.expectHead,
+        verifiedHead: verified,
+      });
+    const found = entryOf(job.candidate.repository);
+    const { lifecycle } = portsFor(found.key, found.entry);
+    const stage = await lifecycle.status(job.initiative as string).catch(() => null);
+    if (!stage)
+      fail("conflict", "the lifecycle's record of this initiative cannot be read", {
+        initiative: job.initiative,
+      });
+    const evidence: Record<string, unknown> = {
+      initiative: job.initiative,
+      verifiedHead: verified,
+      lifecycleStage: stage?.stage ?? null,
+      lifecyclePullRequest: stage?.pullRequest ?? null,
+      lifecyclePublishedHead: stage?.publishedHead ?? null,
+    };
+    if (stage?.stage !== "published" && stage?.stage !== "completed")
+      fail(
+        "conflict",
+        "the lifecycle records no publication of this initiative: deliver it with comforge deliver from its governed checkout, then reconcile; or cancel the job",
+        evidence,
+      );
+    if (stage?.pullRequest !== opts.pullRequest)
+      fail("conflict", "the lifecycle published this initiative as another pull request", evidence);
+    if (stage?.publishedHead && stage.publishedHead !== verified)
+      fail(
+        "conflict",
+        "the lifecycle published another head than the one this job verified",
+        evidence,
+      );
+    // A pull request still open is checked on GitHub; a merged or closed one is no longer listed,
+    // and the lifecycle's own record of the publication is the evidence.
+    if (lifecycle.remote) {
+      const remote = await lifecycle.remote(job.initiative as string).catch(() => null);
+      if (!remote)
+        fail("conflict", "GitHub could not be read: try again", {
+          ...evidence,
+          reason: "remote-unreadable",
+        });
+      evidence.remote = remote
+        ? {
+            relation: remote.relation,
+            pullRequest: remote.pullRequest?.number ?? null,
+            pullRequestHead: remote.pullRequest?.headSha ?? null,
+          }
+        : null;
+      if (remote?.relation === "diverged")
+        fail(
+          "conflict",
+          "the governed branch on GitHub has moved away from the verified head",
+          evidence,
+        );
+      if (
+        remote?.pullRequest &&
+        (remote.pullRequest.number !== opts.pullRequest || remote.pullRequest.headSha !== verified)
+      )
+        fail(
+          "conflict",
+          "the open pull request of the governed branch is not that pull request at the verified head",
+          evidence,
+        );
+    }
+    if (!opts.execute) return { jobId, executed: false, evidence, resolution: "completed" };
+    const j = await write(jobId, (cur) => {
+      if (!["blocked", "failed", "uncertain"].includes(cur.state)) return null;
+      return planned({
+        ...transition(
+          { ...cur, pullRequest: opts.pullRequest },
+          "completed",
+          now(),
+          "reconciled-by-owner",
+          { pullRequest: opts.pullRequest, head: verified as string },
+        ),
+        delivery: {
+          mode: cur.delivery?.mode ?? cur.authorization?.authorization.delivery ?? "draft",
+          result: "complete",
+        },
+        checkpoint: "delivered",
+      });
+    });
+    await store.release(jobId, { stale: true }).catch(() => {});
+    return { jobId, executed: true, evidence, resolution: "completed", state: j.state };
+  }
+
   // --- reads ----------------------------------------------------------------------------
 
   /**
@@ -5891,6 +6088,20 @@ export function createDispatcher(options: DispatcherOptions) {
       // 0.4.0: the cleanup after the owner's merge, beside the delivery (never instead of it).
       // 0.4.0 (revision, R5): the newest grant receipts: applied, refused or deferred, and why.
       grants: (j.grantLog ?? []).slice(-10),
+      // 0.8.0 (issue #206 R2): where the approval stands, from the job's own records.
+      approval: approvalOf({
+        terminal: TERMINAL_STATES.includes(j.state),
+        reason: j.reason,
+        authorization: j.authorization
+          ? {
+              expiresAt: j.authorization.authorization.expiresAt,
+              launchesUsed: j.authorization.launchesUsed,
+            }
+          : null,
+        policy: j.authorization ? policyState(j) : null,
+        grants: j.grantLog ?? [],
+        now: clock(),
+      }),
       cleanup: j.cleanup
         ? {
             state: j.cleanup.state,
@@ -6143,6 +6354,11 @@ export function createDispatcher(options: DispatcherOptions) {
         const plan = planReadiness({
           checks: declared,
           policy: p,
+          // Under the client's own settings, Claude Code's rules the dispatcher passes it.
+          clientRules:
+            p.mode !== "enforce" && id === "claude-code"
+              ? (config.agents.clients[id]?.allowedTools ?? [...CLAUDE_DEFAULT_TOOLS])
+              : null,
           agentPath: agentEnvironment(options.env, exe, client).PATH ?? "",
           verificationPath: options.env.PATH ?? "",
           verifyValues: p.secrets.verify,
@@ -6506,6 +6722,13 @@ export function createDispatcher(options: DispatcherOptions) {
      * a trusted operator's convenience, not isolation from a hostile agent.
      */
     attended?: { interactive: boolean };
+    /**
+     * 0.8.0 (issue #206 R1): the configuration saved since this watch started, read at a quiet
+     * moment (no job running), or null when it has not changed. Applied only when every change
+     * is reloadable; `onReload` says which happened.
+     */
+    reload?: () => Promise<DispatchConfig | null>;
+    onReload?: (r: { applied: true } | { applied: false; restart: string[] }) => void;
   }) {
     if (!config.enabled)
       fail("policy-denied", "the dispatcher is disabled", { reason: "disabled" });
@@ -6590,6 +6813,23 @@ export function createDispatcher(options: DispatcherOptions) {
         await pulse();
         await afterCycle();
         opts.onCycle?.({ n, scanned, started, errors });
+        // Between jobs only: a running job keeps the configuration it started under.
+        if (opts.reload && running.size === 0) {
+          const next = await opts.reload().catch(() => null);
+          if (next) {
+            const restart = restartPaths(
+              config,
+              next,
+              (id) => options.agents.get(id) !== null && options.agents.get(id) !== undefined,
+            );
+            if (restart.length === 0) {
+              config = next;
+              rc = config.recovery;
+              ownerKeyCache = null;
+              opts.onReload?.({ applied: true });
+            } else opts.onReload?.({ applied: false, restart });
+          }
+        }
         if (opts.maxCycles !== undefined && n >= opts.maxCycles) break;
         const base = interval * 2 ** backoff;
         const jitter = Math.floor(Math.random() * Math.max(1000, base * 0.1));
@@ -6635,6 +6875,7 @@ export function createDispatcher(options: DispatcherOptions) {
     readiness,
     prepare,
     capabilities,
+    reconcileDelivered,
     answer,
     followUp,
     isolation: () => isolationReport(config, host),

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "`reconcileDelivered()` completes a held job on the lifecycle's record of its publication at the verified head; `approval` per job; grants may defer declared checks to the owner (draft only); a running watch takes on a safe configuration between jobs; readiness matches Claude Code's rules.",
+  "breaking": null,
+  "covers": []
+}

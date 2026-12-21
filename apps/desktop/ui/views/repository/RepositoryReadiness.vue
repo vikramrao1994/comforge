@@ -257,10 +257,10 @@ const active = computed(() =>
         </div>
         <div class="pref-control"><StatusTag :label="ACTIVATION_TEXT[active.state]" /></div>
       </div>
-      <div v-if="active.state === 'restart-needed' && active.active" class="pref-row">
+      <div v-if="active.state === 'restart-needed' && (active.active || active.paths?.length)" class="pref-row">
         <div class="pref-text">
-          <span class="pref-label">Revisions</span>
-          <span class="pref-description">Running <code>{{ active.active.slice(0, 12) }}</code> · saved <code>{{ (active.saved ?? "").slice(0, 12) }}</code></span>
+          <span class="pref-label">{{ active.paths?.length ? "Needs a restart" : "Revisions" }}</span>
+          <span class="pref-description"><template v-if="active.paths?.length">{{ active.paths.join(", ") }}</template><template v-else>Running <code>{{ (active.active ?? "").slice(0, 12) }}</code> · saved <code>{{ (active.saved ?? "").slice(0, 12) }}</code></template></span>
         </div>
       </div>
     </div>

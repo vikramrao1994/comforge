@@ -268,6 +268,17 @@ export const ROUTES = {
   deliveryStatus: route("read", none, () => ({ args: ["events", "--deliver"] })),
   retryPlan: route("read", z.strictObject({ jobId }), (p) => ({ args: ["retry", p.jobId] })),
   recoverPlan: route("read", z.strictObject({ jobId }), (p) => ({ args: ["recover", p.jobId] })),
+  /**
+   * cli 0.28.0+ (issue #206 R2): whether a held job's work, delivered outside the dispatcher, can
+   * be reconciled: the engine's evidence, or its refusal. Nothing is written.
+   */
+  reconcilePlan: route(
+    "read",
+    z.strictObject({ jobId, pullRequest: issueNumber, expectHead: head }),
+    (p) => ({
+      args: ["reconcile", p.jobId, "--pr", String(p.pullRequest), "--expect-head", p.expectHead],
+    }),
+  ),
   answerPlan: route(
     "read",
     z.strictObject({ jobId, requestId, text: z.string().min(1).max(8000) }),
@@ -286,6 +297,12 @@ export const ROUTES = {
         hours: z.number().int().min(1).max(168).optional(),
         launches: z.number().int().min(1).max(3).optional(),
         replace: z.boolean().optional(),
+        /** CLI 0.28.0+ (issue #206 R1): checks the owner defers to themselves, by name. */
+        deferrals: z
+          .array(z.string().regex(/^[a-z0-9][a-z0-9:._-]{0,63}$/))
+          .min(1)
+          .max(8)
+          .optional(),
         /** CLI 0.27.0+ (issue #198, second revision): a follow-up budget for an initial job. */
         followUp: z
           .strictObject({
@@ -315,6 +332,7 @@ export const ROUTES = {
         ...opt(p.hours, "--hours"),
         ...opt(p.launches, "--launches"),
         ...flag(p.replace, "--replace"),
+        ...opt(p.deferrals?.join(","), "--defer"),
         ...(p.followUp
           ? [
               "--follow-up",
@@ -351,6 +369,22 @@ export const ROUTES = {
     grant: p.envelope,
   })),
   cancel: route("control", z.strictObject({ jobId }), (p) => ({ args: ["cancel", p.jobId] })),
+  /** cli 0.28.0+ (issue #206 R2): completes a held job on the lifecycle's record of its delivery. */
+  reconcile: route(
+    "control",
+    z.strictObject({ jobId, pullRequest: issueNumber, expectHead: head }),
+    (p) => ({
+      args: [
+        "reconcile",
+        p.jobId,
+        "--pr",
+        String(p.pullRequest),
+        "--expect-head",
+        p.expectHead,
+        "--execute",
+      ],
+    }),
+  ),
   /** CLI 0.27.0+: stop or resume the follow-up rounds of a job's budget. */
   followUp: route(
     "control",

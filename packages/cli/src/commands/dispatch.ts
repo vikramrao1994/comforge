@@ -46,6 +46,7 @@ export const DISPATCH_ACTIONS = [
   "readiness",
   "prepare",
   "capabilities",
+  "reconcile",
   "scan",
   "authorize",
   "answer",
@@ -73,8 +74,11 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
   readiness: ["--repository", "--client"],
   // 0.28.0 (issue #206 R3): what a job may do, as outcomes, with each agent's support.
   capabilities: ["--repository"],
+  // 0.28.0 (issue #206 R2): a held job whose work the lifecycle shows delivered outside it.
+  reconcile: ["--pr", "--expect-head", "--execute"],
   // 0.28.0 (issue #206 R2): the engine-derived unsigned grant for one job, for a remote signer.
   prepare: [
+    "--defer",
     "--client",
     "--delivery",
     "--hours",
@@ -104,6 +108,8 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
     "--follow-up-launches",
     "--follow-up-hours",
     "--follow-up-reviewers",
+    // 0.28.0 (issue #206 R1): checks the owner defers to themselves.
+    "--defer",
     // Issue #181 (10): `authorize` records the grant when run (it has no dry run); both write
     // flags are accepted so that the same habit as run, retry and answer is not refused.
     "--execute",
@@ -188,6 +194,8 @@ export interface DispatchOptions {
   pr?: number;
   expectDigest?: string;
   expectHead?: string;
+  /** 0.28.0 (issue #206 R1): checks the owner defers to themselves (authorize, prepare). */
+  defer?: string;
   grant?: string;
   /** 0.4.0 revision: `answer`'s request id and local answer text. */
   requestId?: string;
@@ -674,13 +682,18 @@ function ports(
       const v = unwrap(d, await services.status({ id: initiative })) as {
         stage?: unknown;
         checkout?: unknown;
-        lastPublication?: { prNumber?: unknown } | null;
+        lastPublication?: { prNumber?: unknown; commit?: unknown } | null;
       };
       return {
         stage: typeof v.stage === "string" ? v.stage : "unknown",
         checkout: typeof v.checkout === "string" ? v.checkout : null,
         pullRequest:
           typeof v.lastPublication?.prNumber === "number" ? v.lastPublication.prNumber : null,
+        publishedHead:
+          typeof v.lastPublication?.commit === "string" &&
+          /^[0-9a-f]{40}$/.test(v.lastPublication.commit)
+            ? v.lastPublication.commit
+            : null,
       };
     },
     async head(checkout) {
@@ -769,6 +782,7 @@ function ports(
         run: [...c.run],
         required,
         ...(c.requires ? { requires: JSON.parse(JSON.stringify(c.requires)) } : {}),
+        ...((c as { defer?: string }).defer === "owner" ? { defer: "owner" as const } : {}),
       });
       return [
         ...t.validation.commands.map((c) => of(c, true)),
@@ -823,6 +837,7 @@ function ports(
         id: initiative,
         ...(options?.environment ? { environment: options.environment } : {}),
         ...(options?.redact ? { redact: options.redact } : {}),
+        ...(options?.defer?.length ? { defer: options.defer } : {}),
       });
       // The lifecycle's trailer rule, as its own code: the agent can reword its unpublished commits.
       if (!r.ok && r.error.code === "policy-denied" && /^commits without /.test(r.error.message))
@@ -833,7 +848,13 @@ function ports(
       if (!r.ok && r.error.code === "validation-failed")
         return { status: "FAIL", commit: String(r.error.detail.commit ?? "") };
       const v = unwrap(d, r);
-      return { status: v.status, commit: v.commit };
+      return {
+        status: v.status,
+        commit: v.commit,
+        ...(Array.isArray((v as { deferred?: unknown }).deferred)
+          ? { deferred: (v as { deferred: string[] }).deferred }
+          : {}),
+      };
     },
     async deliver(input) {
       const record = await ctx.state.get(input.initiative);
@@ -1161,6 +1182,7 @@ function hostId(): string {
 
 interface HeartbeatRecord {
   at: string;
+  restartRequired?: string[];
   pid?: number;
   instance?: string;
   mode?: string;
@@ -1222,6 +1244,10 @@ function withRuntime(
         mode: typeof record.mode === "string" ? record.mode : null,
         startedAt: typeof record.startedAt === "string" ? record.startedAt : null,
         configRevision: typeof record.configRevision === "string" ? record.configRevision : null,
+        // Issue #206 R1: saved changes this watch could not take on without a restart.
+        restartRequired: Array.isArray(record.restartRequired)
+          ? record.restartRequired.slice(0, 32)
+          : [],
         sameHost,
         process: proc,
         stoppedAt: stopped ? record.stoppedAt : null,
@@ -1337,7 +1363,16 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
   const heartbeatFile = path.join(stateDir, "heartbeat.json");
   // Issue #206 (R1): who writes the heartbeat. A heartbeat alone said only "someone was alive
   // lately"; Studio took a fresh one after its own dispatcher stopped for another runtime's.
-  const writer = {
+  const writer: {
+    pid: number;
+    instance: string;
+    mode: string;
+    startedAt: string;
+    host: string;
+    configRevision: string | null;
+    /** The changed paths a running watch could not take on (they need a restart), or none. */
+    restartRequired?: string[];
+  } = {
     pid: process.pid,
     instance: randomBytes(8).toString("hex"),
     mode: options.action,
@@ -1616,7 +1651,37 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
           ...(options.launches !== undefined ? { maxLaunches: options.launches } : {}),
           ...(options.replace ? { replace: true } : {}),
           ...(followUpOf(options) ? { followUp: followUpOf(options) } : {}),
+          ...(options.defer ? { deferrals: options.defer.split(",").filter(Boolean) } : {}),
         });
+      }
+      case "reconcile": {
+        if (
+          typeof (dispatcher as { reconcileDelivered?: unknown }).reconcileDelivered !== "function"
+        )
+          return fail(
+            "usage",
+            "this @comforge/dispatch cannot reconcile a delivery: 0.8.0 or later",
+          );
+        if (options.pr === undefined || !options.expectHead)
+          return fail(
+            "usage",
+            "dispatch reconcile JOB --pr N --expect-head SHA: the pull request and the head it delivered",
+          );
+        return {
+          action: "reconcile",
+          ...(await (
+            dispatcher as unknown as {
+              reconcileDelivered(
+                id: string,
+                o: { pullRequest: number; expectHead: string; execute: boolean },
+              ): Promise<Record<string, unknown>>;
+            }
+          ).reconcileDelivered(needJob(), {
+            pullRequest: options.pr,
+            expectHead: options.expectHead,
+            execute: options.execute === true,
+          })),
+        };
       }
       case "capabilities": {
         if (typeof (dispatcher as { capabilities?: unknown }).capabilities !== "function")
@@ -1647,6 +1712,7 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
           ...(options.hours !== undefined ? { hours: options.hours } : {}),
           ...(options.launches !== undefined ? { maxLaunches: options.launches } : {}),
           ...(followUpOf(options) ? { followUp: followUpOf(options) } : {}),
+          ...(options.defer ? { deferrals: options.defer.split(",").filter(Boolean) } : {}),
         });
         // The configuration revision the grant was prepared from: a signer can tell it is current.
         return { action: "prepare", ...prepared, configRevision };
@@ -1679,9 +1745,26 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
         if (options.attended) process.on("SIGHUP", onHangup);
         try {
           await dispatcher.retain();
+          // Issue #206 R1: the saved configuration, when it changed since this watch read it.
+          let pending: string | null = null;
           return await dispatcher.watch({
             drain: drain.signal,
             abort: abort.signal,
+            reload: async () => {
+              const bytes = bytesOf();
+              if (!bytes) return null;
+              const revision = createHash("sha256").update(bytes).digest("hex");
+              if (revision === writer.configRevision || revision === pending) return null;
+              const next = d.loadDispatchConfig(file, { uid: uid() });
+              pending = revision;
+              return next;
+            },
+            onReload: (r) => {
+              if (r.applied) {
+                writer.configRevision = pending;
+                delete writer.restartRequired;
+              } else writer.restartRequired = r.restart;
+            },
             ...(options.maxCycles !== undefined ? { maxCycles: options.maxCycles } : {}),
             ...(options.attended
               ? {

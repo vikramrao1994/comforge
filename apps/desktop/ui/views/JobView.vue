@@ -11,6 +11,7 @@ import EventTimeline from "../components/EventTimeline.vue";
 import { presence } from "../agents.ts";
 import AgentIdentity from "../components/AgentIdentity.vue";
 import ExecutionMap from "../components/ExecutionMap.vue";
+import ReconcileDelivery from "./job/ReconcileDelivery.vue";
 import StateBanner from "../components/StateBanner.vue";
 import StatusTag from "../components/StatusTag.vue";
 import { authorizationState, clockTime, controlsFor, shortTime } from "../model.ts";
@@ -207,6 +208,8 @@ function primary() {
         <UButton v-if="status.action && status.action.kind !== 'answer'" :disabled="store.busy !== null" :icon="ACTION_ICONS[status.action.kind]" @click="primary">{{ status.action.label }}</UButton>
       </template>
     </StateBanner>
+
+    <ReconcileDelivery v-if="['blocked', 'failed', 'uncertain'].includes(merged.state)" :job-id="jobId" :verified-head="record?.verifiedHead ?? null" />
 
     <section v-if="question !== 'none'" class="panel" aria-labelledby="question">
       <h2 id="question">{{ intervention?.kind === "permission" ? "The agent asks for permission" : "The agent's question" }}</h2>

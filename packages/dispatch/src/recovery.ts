@@ -70,6 +70,7 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   "deadline-passed": "permanent",
   "cancelled-by-owner": "permanent",
   recovered: "permanent",
+  "reconciled-by-owner": "permanent",
   retried: "permanent",
   "max-attempts": "permanent",
   "not-an-initiative": "permanent",

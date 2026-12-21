@@ -12,7 +12,9 @@ export type Activation =
   /** The running dispatcher loaded exactly the saved revision. */
   | { state: "active"; revision: string }
   /** It runs an older revision: restart (drain first) to use the saved one. */
-  | { state: "restart-needed"; saved: string | null; active: string | null }
+  | { state: "restart-needed"; saved: string | null; active: string | null; paths?: string[] }
+  /** Saved since it started; it takes it on between jobs if every change allows (CLI 0.28.0+). */
+  | { state: "pending"; saved: string; active: string }
   /** Running, and the engine does not say which revision: unknown, never "active". */
   | { state: "unknown" };
 
@@ -26,11 +28,14 @@ export function activation(input: {
   lastSave: { restartRequired: boolean; revision: string | null } | null;
 }): Activation {
   if (!input.runtime || !RUNNING.has(input.runtime.state)) return { state: "not-running" };
-  const active = input.status?.heartbeat?.runtime?.configRevision ?? null;
+  const runtime = input.status?.heartbeat?.runtime ?? null;
+  const active = runtime?.configRevision ?? null;
+  if (runtime?.restartRequired?.length)
+    return { state: "restart-needed", saved: input.saved, active, paths: runtime.restartRequired };
   if (active && input.saved)
     return active === input.saved
       ? { state: "active", revision: active }
-      : { state: "restart-needed", saved: input.saved, active };
+      : { state: "pending", saved: input.saved, active };
   if (input.lastSave?.restartRequired && input.lastSave.revision === input.saved)
     return { state: "restart-needed", saved: input.saved, active: null };
   return { state: "unknown" };
@@ -54,7 +59,13 @@ export const ACTIVATION_TEXT: Record<
     text: "Restart needed",
     tone: "warn",
     detail:
-      "The running dispatcher uses an earlier configuration. Drain it, then start it again: approved jobs keep what they were approved for.",
+      "The running dispatcher uses an earlier configuration: what changed cannot be taken on while it runs. Drain it, then start it again; approved jobs keep what they were approved for.",
+  },
+  pending: {
+    text: "Applying between jobs",
+    tone: "neutral",
+    detail:
+      "Saved after the dispatcher started: it takes it on at its next moment with no job running, if every change allows; otherwise it says a restart is needed.",
   },
   unknown: {
     text: "Not reported",

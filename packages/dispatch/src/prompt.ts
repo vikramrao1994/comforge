@@ -101,6 +101,8 @@ export function agentPrompt(
     initiative: string;
     structuredOutput: boolean;
     continuation?: Continuation;
+    /** 0.8.0 (issue #206 R1): checks the owner's approval defers to the owner, by name. */
+    deferred?: readonly string[];
     /** Files the dispatcher wrote for this launch (absolute paths): the agent reads them as data. */
     inputs?: {
       specification?: string;
@@ -213,6 +215,13 @@ export function agentPrompt(
     "- Do not change Comforge configuration, agent settings, hooks or credentials.",
     "- Run the repository's validation before you finish; leave the checkout clean (all work",
     "  committed).",
+    ...(options.deferred?.length
+      ? [
+          `- The owner runs these checks themselves (deferred by the approval): ${options.deferred.filter((n) => /^[a-z0-9][a-z0-9:._-]{0,63}$/.test(n)).join(", ")}.`,
+          '  Do not try to make them pass or change them. Report outcome "partial", with a limitation',
+          "  naming them and a next step for the owner to run them; the delivery is a draft.",
+        ]
+      : []),
     "- If you cannot finish (a missing permission, an unclear requirement, a failing check you",
     '  cannot fix), stop and report status "blocked" with the reason. If a person could unblock you',
     '  with a decision, add `request`: {"kind": "question" or "permission", "text": what you need,',

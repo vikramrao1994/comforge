@@ -119,6 +119,7 @@ const VALUE_FLAGS = new Set([
   "--known",
   "--cwd",
   "--with",
+  "--defer",
   "--closes",
   "--wait",
   "--command",
@@ -252,7 +253,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   adopt: ["--issue", "--expect-digest", "--pr", "--expect-head", "--no-provision", "--execute"],
   revise: ["--reviewed-head", "--no-provision"],
   status: [],
-  verify: ["--commit", "--with", "--keep", "--grant", "--reason"],
+  verify: ["--commit", "--with", "--defer", "--keep", "--grant", "--reason"],
   publish: ["--title", "--draft", "--closes", "--execute", "--grant"],
   grant: ["--grant", "--key", "--hours", "--command"],
   complete: ["--result", "--execute", "--grant", "--template", "--outcome", "--status"],
@@ -334,6 +335,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--follow-up-launches",
     "--follow-up-hours",
     "--follow-up-reviewers",
+    "--defer",
     "--stop",
     "--resume",
     "--request-id",
@@ -718,6 +720,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
           ? { expectDigest: str(p, "--expect-digest") }
           : {}),
         ...(str(p, "--expect-head") !== undefined ? { expectHead: str(p, "--expect-head") } : {}),
+        ...(str(p, "--defer") !== undefined ? { defer: str(p, "--defer") } : {}),
         ...(str(p, "--grant") !== undefined
           ? { grant: path.resolve(rt.cwd, str(p, "--grant") as string) }
           : {}),
@@ -907,6 +910,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
           id: needOne(p, "initiative id"),
           commit: str(p, "--commit"),
           with: str(p, "--with")?.split(",").filter(Boolean),
+          defer: str(p, "--defer")?.split(",").filter(Boolean),
           keep: p.flags.has("--keep"),
           grant: str(p, "--grant"),
           reason: str(p, "--reason"),

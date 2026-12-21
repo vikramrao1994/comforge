@@ -72,7 +72,13 @@ describe("saved, active, or waiting for a restart", () => {
   });
   test("the engine's own revision decides; saved is never called active by itself", () => {
     expect(activation({ saved: "a", runtime: running, status: status("a"), lastSave: null })).toEqual({ state: "active", revision: "a" });
-    expect(activation({ saved: "b", runtime: running, status: status("a"), lastSave: null })).toEqual({ state: "restart-needed", saved: "b", active: "a" });
+    // Saved since it started: taken on between jobs when the change allows (CLI 0.28.0+).
+    expect(activation({ saved: "b", runtime: running, status: status("a"), lastSave: null })).toEqual({ state: "pending", saved: "b", active: "a" });
+    const refused = { heartbeat: { ...status("a").heartbeat, runtime: { ...status("a").heartbeat.runtime, restartRequired: ["isolation"] } } };
+    expect(activation({ saved: "b", runtime: running, status: refused as never, lastSave: null })).toMatchObject({
+      state: "restart-needed",
+      paths: ["isolation"],
+    });
     expect(activation({ saved: "b", runtime: running, status: status(null), lastSave: null })).toEqual({ state: "unknown" });
     expect(activation({ saved: "b", runtime: running, status: status(null), lastSave: { restartRequired: true, revision: "b" } })).toMatchObject({
       state: "restart-needed",
