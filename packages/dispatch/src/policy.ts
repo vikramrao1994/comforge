@@ -50,8 +50,9 @@ export type Enforcement =
   | "unenforceable";
 
 export interface PolicyRefusal {
-  capability: "commands" | "mcp" | "user-settings" | "research";
-  reason: "policy-unenforceable";
+  capability: "commands" | "mcp" | "user-settings" | "research" | "evidence";
+  /** `evidence-unprotected` (0.8.0, issue #206 R5): protected evidence asked, same-user runtime. */
+  reason: "policy-unenforceable" | "evidence-unprotected";
   agent: string;
 }
 
@@ -108,6 +109,8 @@ export interface EffectivePolicy {
    * raise the repository's committed mode). Null: the committed mode alone; in the digest when set.
    */
   tdd: "observe" | "enforce" | null;
+  /** 0.8.0 (issue #206 R5): the evidence the policy demands; absent: telemetry is accepted. */
+  evidence?: "telemetry" | "protected";
   /** A digest of everything above but `refusals`: recorded with each launch. */
   digest: string;
 }
@@ -212,6 +215,8 @@ export function effectivePolicy(
         ),
       };
     }
+    if (policy.evidence === "protected" && config.isolation.deployment === "attended")
+      refusals.push({ capability: "evidence", reason: "evidence-unprotected", agent: adapter.id });
     out = {
       repository: repositoryKey,
       agent: adapter.id,
@@ -240,10 +245,18 @@ export function effectivePolicy(
         ...(scope ? { secrets } : {}),
         ...(research ? { research } : {}),
         ...(tdd ? { tdd } : {}),
+        ...(policy.evidence ? { evidence: policy.evidence } : {}),
       }),
     )
     .digest("hex");
-  return { ...out, secrets, research, tdd, digest };
+  return {
+    ...out,
+    secrets,
+    research,
+    tdd,
+    ...(policy.evidence ? { evidence: policy.evidence } : {}),
+    digest,
+  };
 }
 
 /**

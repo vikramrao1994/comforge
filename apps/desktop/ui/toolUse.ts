@@ -21,6 +21,8 @@ export interface ServerRows {
 }
 
 export interface ToolUseView {
+  /** What the record is worth (dispatch 0.8.0, R5): never shown as more than it is. */
+  assurance: Label & { why: string };
   servers: ServerRows[];
   /** Lines in the record that did not match the policy: shown, never counted. */
   discarded: number;
@@ -91,11 +93,30 @@ export function toolUseOf(tools: unknown): ToolUseView | null {
     return [
       {
         server: s.server,
-        coverage: { text: "Observed", tone: "ok" },
-        why: "Recorded by the dispatcher's MCP proxy, which carried every call. The record is checked against the policy; arguments and results are never kept.",
+        coverage: { text: "Mediated", tone: "ok" },
+        why: "Each call went through the dispatcher's MCP broker, which recorded it. Calls made around the broker are not seen. Arguments and results are never kept.",
         tools: rows,
       },
     ];
   });
-  return { servers, discarded: n(t.discarded), truncated: t.truncated === true };
+  const a = (t as { assurance?: unknown }).assurance;
+  const assurance: ToolUseView["assurance"] =
+    a === "protected"
+      ? {
+          text: "Protected record",
+          tone: "ok",
+          why: "The agent ran under another OS identity: it could not reach the dispatcher that kept this record.",
+        }
+      : a === "same-user"
+        ? {
+            text: "Same-user record · not tamper-resistant",
+            tone: "warn",
+            why: "The agent ran as the dispatcher's own user. No file could be forged, but an agent with an unrestricted shell could still interfere with the dispatcher. Use a dedicated user or a container for a protected record.",
+          }
+        : {
+            text: "Agent-writable telemetry",
+            tone: "warn",
+            why: "Recorded in a file the agent's user could write (before dispatch 0.8.0's broker): telemetry, not evidence.",
+          };
+  return { assurance, servers, discarded: n(t.discarded), truncated: t.truncated === true };
 }

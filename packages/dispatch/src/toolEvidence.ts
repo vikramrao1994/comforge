@@ -19,6 +19,8 @@ export interface ToolUse {
   failed: number;
   /** Refused by the proxy: not on the allowlist, destructive or a changed pinned schema. */
   refused: number;
+  /** 0.8.0 (R5): forwarded, and the session ended before an answer came back. */
+  interrupted?: number;
 }
 
 export interface ServerToolEvidence {
@@ -31,8 +33,27 @@ export interface ServerToolEvidence {
   used: ToolUse[];
 }
 
+/**
+ * How the record was made, and what it is worth (issue #206 R5):
+ * - `protected`: the dispatcher's broker mediated each call, and the agent runs under another OS
+ *   identity (a `dedicated-user` or `container` deployment): it cannot reach the record.
+ * - `same-user`: the broker mediated each call, but the agent runs as the dispatcher's own user:
+ *   no file to forge, yet an agent with an unrestricted shell could tamper with the process.
+ *   Not tamper-resistant.
+ * - `agent-writable`: a record file the agent's user can write (before the broker): telemetry.
+ */
+export type EvidenceAssurance = "protected" | "same-user" | "agent-writable";
+
 export interface ToolEvidence {
   schema: "comforge-tool-evidence/v1";
+  /** 0.8.0 (R5): absent on a record from before the broker: read as `agent-writable`. */
+  method?: "broker" | "proxy-file";
+  assurance?: EvidenceAssurance;
+  /** The attempt and the policy digest the calls were made under. */
+  attempt?: number;
+  policy?: string;
+  /** Broker sessions refused (a wrong token, an unknown server). */
+  refusedSessions?: number;
   servers: ServerToolEvidence[];
   /** Record lines that did not match the policy or the format, and were not counted. */
   discarded: number;
@@ -90,6 +111,8 @@ export function toolEvidence(
   }
   return {
     schema: "comforge-tool-evidence/v1",
+    method: "proxy-file",
+    assurance: "agent-writable",
     servers: servers.map((s) => {
       const tools = observed.get(s.id);
       return {
@@ -114,4 +137,63 @@ export function toolStatus(server: ServerToolEvidence, tool: string): ToolStatus
   if (use.succeeded > 0) return "succeeded";
   if (use.failed > 0) return "failed";
   return "denied";
+}
+
+/**
+ * 0.8.0 (issue #206 R5): the evidence of one attempt from its broker's records. Every record is
+ * a call the broker carried or refused; only the policy's own servers and tools are counted.
+ */
+export function brokerEvidence(input: {
+  policy: Pick<EffectivePolicy, "mcp" | "digest">;
+  attempt: number;
+  records: readonly {
+    attempt: number;
+    server: string;
+    tool: string;
+    outcome: "succeeded" | "failed" | "refused" | "interrupted";
+  }[];
+  assurance: "protected" | "same-user";
+  refusedSessions: number;
+  truncated?: boolean;
+}): ToolEvidence | null {
+  const servers = input.policy.mcp.servers;
+  if (servers.length === 0) return null;
+  const enforced = input.policy.mcp.enforcement === "enforced";
+  const used = new Map<string, Map<string, ToolUse>>();
+  let discarded = 0;
+  for (const r of input.records) {
+    const server = servers.find((s) => s.id === r.server);
+    // A record of another attempt, or of a server this policy does not hold, is not this one's.
+    if (r.attempt !== input.attempt || !server || !NAME.test(r.tool)) {
+      discarded += 1;
+      continue;
+    }
+    const tools = used.get(r.server) ?? new Map<string, ToolUse>();
+    const u = tools.get(r.tool) ?? { tool: r.tool, succeeded: 0, failed: 0, refused: 0 };
+    if (r.outcome === "interrupted") u.interrupted = (u.interrupted ?? 0) + 1;
+    else u[r.outcome] += 1;
+    tools.set(r.tool, u);
+    used.set(r.server, tools);
+  }
+  return {
+    schema: "comforge-tool-evidence/v1",
+    method: "broker",
+    assurance: input.assurance,
+    attempt: input.attempt,
+    policy: input.policy.digest,
+    refusedSessions: input.refusedSessions,
+    servers: servers.map((s) => {
+      const brokered = enforced && s.mode === "proxied";
+      return {
+        server: s.id,
+        coverage: brokered ? ("observed" as const) : ("unobserved" as const),
+        authorized: [...s.tools],
+        used: brokered
+          ? [...(used.get(s.id)?.values() ?? [])].sort((a, b) => a.tool.localeCompare(b.tool))
+          : [],
+      };
+    }),
+    discarded,
+    truncated: input.truncated === true,
+  };
 }

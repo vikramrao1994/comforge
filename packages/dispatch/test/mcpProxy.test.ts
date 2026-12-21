@@ -125,9 +125,9 @@ describe("#206 R4: the proxy observes each tool call it carried, and only those"
     p.fromServer({ jsonrpc: "2.0", id: 4, result: { isError: true, content: [] } });
     p.fromClient({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "search" } });
     expect(seen).toEqual([
-      { tool: "write_note", outcome: "refused" },
-      { tool: "search", outcome: "succeeded", ms: 40 },
-      { tool: "search", outcome: "failed", ms: 0 },
+      { tool: "write_note", outcome: "refused", id: 2 },
+      { tool: "search", outcome: "succeeded", ms: 40, id: 3 },
+      { tool: "search", outcome: "failed", ms: 0, id: 4 },
     ]);
   });
 

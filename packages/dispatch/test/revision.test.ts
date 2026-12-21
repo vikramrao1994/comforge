@@ -521,23 +521,18 @@ describe("R1: a repository's enforced agent policy is the whole policy", () => {
     const k = cfgJson.mcpServers.knowledge;
     expect(k.command).toBe(process.execPath);
     expect(k.args[0]).toMatch(/mcpProxyBin\.(ts|js)$/);
-    // Issue #206 R4: observed calls go to this attempt's own scratch, under the server's alias.
-    expect(k.args.slice(1, 5)).toEqual([
-      "--record",
-      expect.stringMatching(/comforge-dispatch-[^/]+\/mcp-calls\.jsonl$/),
+    // Issue #206 R5: the client gets a relay to the attempt's broker, which starts the server
+    // with its allowlist and pins (test/mcpBroker.test.ts): the client's config names neither
+    // the server's command nor its arguments, tools or pins, and holds only the relay's token.
+    expect(k.args.slice(1)).toEqual([
+      "--broker",
+      expect.stringMatching(/mcp\.sock$/),
       "--server",
       "knowledge",
     ]);
-    expect(k.args.slice(5)).toEqual([
-      "--allow",
-      "search,get",
-      "--pin",
-      `search=${pin}`,
-      "--",
-      "/bin/cat",
-      "--repository",
-      checkoutOf(r),
-    ]);
+    expect(Object.keys(k.env)).toEqual(["COMFORGE_MCP_BROKER_TOKEN"]);
+    expect(JSON.stringify(k)).not.toContain("/bin/cat");
+    expect(JSON.stringify(k)).not.toContain(pin);
     // A proxied server without a tool list is refused by the schema; declared is shown as such.
     expect(() =>
       config({

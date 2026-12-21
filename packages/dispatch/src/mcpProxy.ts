@@ -57,6 +57,8 @@ export interface ToolCallObservation {
   outcome: "succeeded" | "failed" | "refused";
   /** Milliseconds from the call to its answer (absent for a refusal). */
   ms?: number;
+  /** 0.8.0 (issue #206 R5): the call's JSON-RPC id, to correlate it (never kept as is). */
+  id?: string | number | null;
 }
 
 export interface McpProxy {
@@ -133,6 +135,7 @@ export function createMcpProxy(
           io.observe?.({
             tool: typeof name === "string" ? name.slice(0, 64) : "?",
             outcome: "refused",
+            id: validId(m.id) ? (m.id as string | number) : null,
           });
           return refuse(
             io.toClient,
@@ -167,6 +170,7 @@ export function createMcpProxy(
           tool: call.tool,
           outcome: failed ? "failed" : "succeeded",
           ms: Math.max(0, clock() - call.at),
+          id: m.id as string | number,
         });
       }
       const listing = pending.get(key(m.id));

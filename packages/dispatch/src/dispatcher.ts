@@ -34,7 +34,7 @@ import {
   resolveExecutable,
   versionAtLeast,
 } from "./agents/adapter.ts";
-import { CLAUDE_DEFAULT_TOOLS, claudePolicyTools, MCP_CALLS } from "./agents/clients.ts";
+import { CLAUDE_DEFAULT_TOOLS, claudePolicyTools } from "./agents/clients.ts";
 import { approvalOf } from "./approval.ts";
 import {
   type AcceptedAuthorization,
@@ -106,6 +106,7 @@ import {
   type LifecycleRefusalCloudEvent,
   refusalEventKey,
 } from "./lifecycle.ts";
+import { type McpBroker, startMcpBroker } from "./mcpBroker.ts";
 import {
   type DiscoveryHost,
   discoveredLaunch,
@@ -190,7 +191,7 @@ import {
   transition,
   withEvent,
 } from "./store.ts";
-import { toolEvidence } from "./toolEvidence.ts";
+import { brokerEvidence } from "./toolEvidence.ts";
 
 /**
  * The dispatcher: discovery, authorization, the durable queue and the supervised run of one job
@@ -4452,6 +4453,8 @@ export function createDispatcher(options: DispatcherOptions) {
     }, 1000);
     cancelPoll.unref?.();
     let scratch: string | null = null;
+    // Issue #206 R5: the attempt's MCP broker, closed with the attempt.
+    let broker: McpBroker | null = null;
     let staged: string | null = null;
     try {
       // 1. What this run is: a first launch, or the next step of a recovery. Then the work and
@@ -4525,6 +4528,17 @@ export function createDispatcher(options: DispatcherOptions) {
         // part the client cannot enforce (and nobody acknowledged) stops here, before a checkout.
         const policy = effectivePolicy(config, key, checked.adapter);
         const refused = policy.refusals[0];
+        if (refused?.reason === "evidence-unprotected")
+          return await preflightFailed({
+            check: "policy",
+            ok: false,
+            reason: "evidence-unprotected",
+            source: "repository-policy",
+            retryable: true,
+            remediation:
+              "This repository's policy asks for protected evidence of MCP tool use: run the agent under another OS identity (isolation.deployment dedicated-user or container), or set agentPolicy.evidence to telemetry.",
+            detail: { capability: "evidence", agent: agentId },
+          });
         if (refused)
           return await preflightFailed({
             check: "policy",
@@ -4980,10 +4994,37 @@ export function createDispatcher(options: DispatcherOptions) {
             .filter((n) => !SECRET_ENV.test(n) && typeof options.env[n] === "string")
             .map((n) => [n, options.env[n] as string]),
         );
+        // Issue #206 R5: proxied servers are reached through the dispatcher's own broker, which
+        // starts them, filters every message and records each call; the client gets a relay.
+        const brokered =
+          policy.mcp.enforcement === "enforced"
+            ? policy.mcp.servers.filter((sv) => sv.mode === "proxied")
+            : [];
+        broker =
+          brokered.length > 0
+            ? await startMcpBroker({
+                attempt: n,
+                env: options.env,
+                now: clock,
+                servers: brokered.map((sv) => ({
+                  id: sv.id,
+                  tools: sv.tools,
+                  pins: sv.pins,
+                  command: sv.command,
+                  args: sv.args,
+                  env: Object.fromEntries(
+                    sv.env
+                      .filter((v) => !SECRET_ENV.test(v) && typeof options.env[v] === "string")
+                      .map((v) => [v, options.env[v] as string]),
+                  ),
+                })),
+              })
+            : null;
         const launch = pre.adapter.launch({
           policy,
           mcpEnv,
           mcpProxy: MCP_PROXY,
+          ...(broker ? { mcpBroker: { socket: broker.socket, tokens: broker.tokens } } : {}),
           prompt: agentPrompt(c, {
             initiative: prepared.initiative,
             structuredOutput: pre.adapter.capabilities.structuredOutput,
@@ -5106,7 +5147,24 @@ export function createDispatcher(options: DispatcherOptions) {
         const failure = finding?.kind ?? null;
         const tail = `${result.stdout}\n${result.stderr}`.trim().slice(-SUMMARY_TAIL);
         // Issue #206 R4: tool use as the MCP proxy observed it (never what the agent reports).
-        const tools = toolEvidence(policy, readRegular(path.join(dir, MCP_CALLS), 1_048_576));
+        // Issue #206 R5: what the broker carried; protected only when the agent runs under
+        // another OS identity than the dispatcher.
+        const tools = broker
+          ? brokerEvidence({
+              policy,
+              attempt: n,
+              records: broker.records(),
+              refusedSessions: broker.refusedSessions(),
+              assurance: config.isolation.deployment === "attended" ? "same-user" : "protected",
+            })
+          : // No server was brokered: each one the policy names is unobserved.
+            brokerEvidence({
+              policy,
+              attempt: n,
+              records: [],
+              refusedSessions: 0,
+              assurance: config.isolation.deployment === "attended" ? "same-user" : "protected",
+            });
         await guarded((j) =>
           withEvent(
             {
@@ -5478,6 +5536,7 @@ export function createDispatcher(options: DispatcherOptions) {
       clearInterval(heartbeat);
       clearInterval(cancelPoll);
       outer?.removeEventListener("abort", onOuter);
+      if (broker) await broker.close().catch(() => {});
       if (scratch) rmSync(scratch, { recursive: true, force: true });
       // What the dispatcher wrote for this attempt lives for the attempt: never left for the
       // next job in the same checkout. A cleanup that fails is recorded, never thrown.
@@ -5924,6 +5983,7 @@ export function createDispatcher(options: DispatcherOptions) {
           [
             "preflight-failed",
             "policy-unenforceable",
+            "evidence-unprotected",
             "policy-widened",
             "checkout-unsafe",
             "agent-unavailable",

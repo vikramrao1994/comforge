@@ -124,6 +124,10 @@ describe("#206 R4: tools used", () => {
     expect(v?.servers[1]?.coverage.text).toBe("Not observed");
     expect(v?.servers[1]?.tools[0]?.label.text).toBe("Unknown");
     expect(v?.discarded).toBe(2);
+    // A record without its method is from before the broker: telemetry, never evidence.
+    expect(v?.assurance.text).toBe("Agent-writable telemetry");
+    expect(toolUseOf({ schema: "comforge-tool-evidence/v1", servers: [], assurance: "same-user" })?.assurance.text).toMatch(/not tamper-resistant/);
+    expect(toolUseOf({ schema: "comforge-tool-evidence/v1", servers: [], assurance: "protected" })?.assurance.tone).toBe("ok");
   });
   test("an attempt without the record shows nothing", () => {
     expect(toolUseOf(undefined)).toBeNull();

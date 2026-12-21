@@ -351,6 +351,11 @@ export const REASONS = [
   "policy-widened",
   "preflight-failed",
   /**
+   * 0.8.0 (issue #206 R5): the repository's policy demands protected evidence of MCP tool use
+   * (`agentPolicy.evidence: "protected"`) and the agent would run as the dispatcher's own user.
+   */
+  "evidence-unprotected",
+  /**
    * 0.4.0, issue #175 revision (R3): the agent stopped with a question or a permission request
    * (an intervention request); the job waits for an authorized answer. The answer is data for a
    * new launch under the same grant's remaining budget, never a grant of anything.

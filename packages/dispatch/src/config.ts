@@ -222,6 +222,14 @@ export const AgentPolicySchema = z
       })
       .strict()
       .optional(),
+    /**
+     * 0.8.0 (issue #206 R5): what the record of the agent's MCP tool calls must be worth.
+     * `protected` refuses a launch unless the agent runs under another OS identity than the
+     * dispatcher (`isolation.deployment` `dedicated-user` or `container`), where the dispatcher's
+     * broker keeps the record out of its reach. Absent or `telemetry`: any deployment, with a
+     * same-user record labelled as not tamper-resistant.
+     */
+    evidence: z.enum(["telemetry", "protected"]).optional(),
   })
   .strict();
 export type AgentPolicy = z.infer<typeof AgentPolicySchema>;

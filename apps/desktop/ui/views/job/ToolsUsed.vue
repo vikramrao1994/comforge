@@ -22,6 +22,10 @@ const views = computed(() =>
   <p v-if="views.length === 0" class="muted">No tool use was recorded for this job: it had no MCP server, or it ran before dispatch 0.8.0.</p>
   <section v-for="v in views" :key="v.n" class="tools-attempt" :aria-label="`Attempt ${v.n}`">
     <h4 v-if="views.length > 1">Attempt {{ v.n }}</h4>
+    <div class="tools-head">
+      <StatusTag :label="v.view.assurance" />
+    </div>
+    <p class="muted">{{ v.view.assurance.why }} A tool call that succeeded says nothing about whether its answer was right.</p>
     <div v-for="s in v.view.servers" :key="s.server" class="tools-server">
       <div class="tools-head">
         <strong>{{ s.server }}</strong>
