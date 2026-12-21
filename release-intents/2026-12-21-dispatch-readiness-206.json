@@ -1,8 +1,0 @@
-{
-  "schema": "comforge-release-intent/v1",
-  "package": "@comforge/dispatch",
-  "bump": "minor",
-  "summary": "Readiness: `readiness()` and `planReadiness` say whether each declared check can be attempted (PATH, allowlist, value names; network and browser unknown). The preflight refuses a declared program missing from the agent's PATH. A result refused on delivery is `completion-invalid`.",
-  "breaking": null,
-  "covers": []
-}

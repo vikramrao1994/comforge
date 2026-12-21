@@ -1,8 +1,0 @@
-{
-  "schema": "comforge-release-intent/v1",
-  "package": "@comforge/cli",
-  "bump": "minor",
-  "summary": "`dispatch readiness`; validation commands may declare `requires`. An inconsistent or unsafe completion result is `completion-invalid` with the fields to redo, never resent as is. The heartbeat names its writer and configuration revision; `status` never calls a stopped or exited writer fresh.",
-  "breaking": null,
-  "covers": []
-}

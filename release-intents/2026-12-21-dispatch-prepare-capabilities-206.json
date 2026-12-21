@@ -1,8 +1,0 @@
-{
-  "schema": "comforge-release-intent/v1",
-  "package": "@comforge/dispatch",
-  "bump": "minor",
-  "summary": "`prepare()` derives the exact unsigned grant for one job (binding, jobId, policy digest per agent, secret scope, nonce, expiry) and what it approves, recording nothing. Prepared records bind `policy` and `followUp`. `capabilities()` describes a repository's outcomes with each agent's support.",
-  "breaking": null,
-  "covers": []
-}

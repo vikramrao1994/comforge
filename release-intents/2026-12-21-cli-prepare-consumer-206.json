@@ -1,8 +1,0 @@
-{
-  "schema": "comforge-release-intent/v1",
-  "package": "@comforge/cli",
-  "bump": "minor",
-  "summary": "`dispatch prepare JOB` prints the engine-derived grant a remote owner signs; `dispatch capabilities` reads a repository's capabilities. A failed `consumer update` names its phase, redacted command, exit or timeout, bounded masked output and checked rollback.",
-  "breaking": null,
-  "covers": []
-}
