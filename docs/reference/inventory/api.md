@@ -649,6 +649,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `BOUNDARY_MAX_ENTRIES` | constant | — |
 | `BUILT_IN_AGENTS` | constant | — |
 | `BUILT_IN_AGENT_IDS` | constant | The built-in clients' ids: a declared adapter never takes one. |
+| `CAPABILITY_IDS` | constant | 0.8.0 (issue #206 R3): what a job of this dispatcher may do in one repository, as outcomes a person chooses (edit code, run the checks, use values, research…… |
 | `CHECKPOINTS` | constant | Where a job durably was when it last wrote: what a restart resumes from. |
 | `CHECK_VERDICTS` | constant | — |
 | `CLAUDE_DEFAULT_TOOLS` | constant | Tools Claude Code may use without asking when the configuration lists none: file tools, and only the Git and Comforge commands a job needs. |
@@ -728,6 +729,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `PreparedBindingSchema` | schema | What a record states about the work, independently of the payload it carries. |
 | `PreparedRequestSchema` | schema | One prepared control request, as a record any host can store. |
 | `PreparedRequesterSchema` | schema | The authenticated requester and the admission context observed when the request was prepared. |
+| `READINESS_REASONS` | constant | — |
+| `READINESS_STATUSES` | constant | 0.8.0 (issue #206, R1): whether a repository's declared checks can be *attempted* by a job of this dispatcher, before anyone authorizes it. |
 | `REASONS` | constant | Stable reason codes on a job, an event or a refusal. |
 | `RECOVERY_ACTIONS` | constant | What the next automatic step is: - `launch`: start an agent again in the same checkout, with a continuation prompt (the work so far stays: nothing is reset, … |
 | `REQUEST_TTL_MS` | constant | How long a request waits for its answer, and the longest an answer envelope may live. |
@@ -752,6 +755,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `backoffMs` | function | Capped exponential backoff with jitter: `base * 2^(n-1)`, at most `cap`, spread by up to `±jitter` of itself. |
 | `bindAuthorization` | function | Checks that an authorization names exactly this candidate: repository (name and id), ticket, issue, specification digest, kind, and for a revision the pull r… |
 | `canTransition` | function | — |
+| `capabilitiesOf` | function | — |
 | `classifyChecks` | function | The verdict of one head's checks. |
 | `claudeCode` | constant | Claude Code, headless (`-p`), signed in with the person's own Claude subscription. |
 | `claudeMcpConfig` | function | )", "Write(.claude/**)", "MultiEdit(.claude/**)", "Edit(.mcp.json)", "Write(.mcp.json)", "MultiEdit(.mcp.json)", ] as const; export function claudePolicyTool… |
@@ -822,6 +826,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `parseInterventionDetailEvent` | function | A detail event as the contract allows it (shape, subject, source, id); never opened here. |
 | `parseLifecycleEvent` | function | A lifecycle event as the published contract allows it, or the first field that is not. |
 | `parseLifecycleRefusalEvent` | function | A refusal event as the contract allows it; the id is recomputed from the data. |
+| `planReadiness` | function | — |
 | `planRecovery` | function | The plan after a failure. |
 | `policySummary` | function | A short, identifier-only view for events and `doctor` (no paths, no arguments). |
 | `prepareAnswer` | function | A host prepares an answer: validated, with the exact bytes its signer signs. |

@@ -6,6 +6,36 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.6
+
+Repository settings that work by their route, say what stands in the way, and describe outcomes.
+A developer preview, like 0.1.5. Readiness, capabilities and the configuration in use need the
+engine with CLI 0.28.0, which this version bundles.
+
+- **Fixed: a repository's effective policy and doctor failed** (0.1.4, 0.1.5) for every route
+  whose key is not its GitHub name, which is onboarding's default: the window asked the engine by
+  name, and the engine looks routes up by key. "In force now" said "save a configuration first"
+  and Run doctor failed. Nothing in the configuration changes.
+- **Fixed: every value said "No value stored"** when the credential store refused to read one of
+  them. Each value now says Available, Missing value, Unreadable or Unknown, with Resolve for a
+  missing or unreadable one. Stored values are not touched.
+- **Fixed: "Started outside this application" after you stopped the dispatcher**, for up to 15
+  minutes. The application's own last heartbeat is never another runtime's, also after a restart
+  of the application; a heartbeat that cannot be checked from here says so.
+- **Readiness**, before you approve: one list of what stands in the way (missing programs,
+  commands not permitted, values missing or not given to verification, network and browser needs,
+  a dispatcher running an earlier configuration), each with its impact and one fix. Approval shows
+  it and waits while a required check cannot run.
+- **Capabilities as outcomes**: edit the code, run the repository's checks (each one allowed
+  exactly), values, MCP tools, research, test-first, governance, CI corrections, review revisions
+  and merge, with each agent's actual support; command rules one level down.
+- **Environment**: one list with filters and four access modes (Excluded, Agent only, Verification
+  only, Agent & verification); import one name or several, never a privileged-looking one in bulk.
+- Repository tabs: Overview, Readiness, Environment, Capabilities, Governance, Automation. Limits
+  for every repository moved to Settings › Dispatcher, in hours and minutes.
+- A refused package update names the step that failed, its exit and output, and whether the
+  rollback was verified.
+
 ## 0.1.5
 
 The workflow workspace, the crash on "Check for updates", and a new name. A developer preview,

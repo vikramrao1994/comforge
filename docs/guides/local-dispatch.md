@@ -283,6 +283,10 @@ repairs what it can observe completely, inside the launches you already authoriz
 - a usage limit, a lost sign-in or an outage rests that agent; the job waits, or with
   `"switchAgents": true` continues on the next agent its authorization names (`authorize
   --client claude-code,codex`);
+- a completion result its contract refuses (its shape, or from dispatch 0.8.0 its consistency and
+  content: completed with a failing gate, a gate without its reason, an @mention outside code) is
+  `completion-invalid`: one launch is spent to redo the result, and the agent is told only which
+  fields to change. The same result is never sent again as it was;
 - a delivery whose outcome is unknown is read back first: the branch and pull request on GitHub
   must be the job's own at the head that passed `verify`. Then the lifecycle's own delivery resumes
   where it stopped. A branch someone moved, or a write that stays unknown, is left for you.
@@ -340,6 +344,13 @@ system, and you are the one who read its arguments.
 `dispatch watch --execute` repeats scan and run in the foreground; it has no daemon and no network
 listener. Press Ctrl-C once to let running jobs finish, twice to cancel them; a cancelled job stays
 retriable.
+
+From CLI 0.28.0 the heartbeat names its writer: `dispatch status --json` reports
+`heartbeat.runtime` (process id, a per-run instance, `run` or `watch`, a digest of the host, and
+the revision of the configuration it loaded). A writer that has exited, or a `watch` that stopped,
+is stale however recent its last beat; one on another host keeps its age as before
+(`process: "unknown"`). Compare `configRevision` with the SHA-256 of your configuration file: a
+difference means the running dispatcher still uses an earlier one, until it restarts.
 
 `watch` runs without you, so it is refused until the configuration declares where it runs:
 `"isolation": { "deployment": "dedicated-user" }` or `"container"`. An agent with a shell runs as
@@ -662,6 +673,9 @@ job as it reads it now, and accepts each nonce once.
      issuedAt: new Date().toISOString(),
      expiresAt: new Date(Date.now() + 24 * 3_600_000).toISOString(),
      inputs: [inputFromManifest(briefManifest, { required: true })],
+     // dispatch 0.7.0+: each named agent's effective policy digest, from `dispatch prepare JOB`
+     // (or `policy` in `dispatch inspect JOB`). Without it the grant is refused (`policy-unbound`).
+     policy: { "claude-code": inspected.policy["claude-code"] },
    });
    // Show the owner `authorization` and `payloadDigest`; on approval, sign through your port.
    const envelope = await signThrough(authorization, signingPort, signerPublicKeyPem);
@@ -672,6 +686,15 @@ job as it reads it now, and accepts each nonce once.
 
    - `specDigest` is the specification digest `dispatch scan` and `dispatch inspect` print;
      `jobIdOf` gives the job id they print.
+   - Rather than assembling the grant yourself, let the dispatcher derive it (CLI 0.28.0):
+     `npx comforge dispatch prepare JOB [--client ID] [--hours N] [--launches N] [--delivery MODE]`
+     prints `payload` (the exact unsigned grant: the job's binding and id, each agent's policy
+     digest, the secret scope by names, a fresh nonce and expiry), its `payloadDigest`, `review`
+     (each agent's commands, MCP servers, research tools, test-first mode and value names, the
+     follow-up budget and the declared checks' readiness) and the `configRevision` it came from.
+     Show `review` to the owner, sign `payload` unchanged, and post or apply the envelope. It
+     records nothing: a grant prepared before the repository's policy changes is refused
+     (`policy-changed`); prepare it again.
    - `payloadDigest` is the SHA-256 of the exact bytes that are signed: what the owner approves.
      The envelope's `envelopeDigest` (what `validateEnvelope` returns) is another hash: the
      dispatcher's replay identity of the whole envelope.
@@ -1454,7 +1477,8 @@ Before a launch is spent, in the checkout and with the PATH and policy the agent
 - the policy can be enforced (or is acknowledged);
 - each program in `requires` is on the agent's PATH;
 - each project hook's program is on the agent's PATH (a hook that cannot run denies every call);
-- each of the repository's validation commands is present and, under an enforced policy, allowed;
+- each of the repository's validation commands is present and, under an enforced policy, allowed,
+  and each program it declares in `requires.programs` is on the agent's PATH (CLI 0.28.0);
 - each allowed command's program exists;
 - each MCP server's program is a regular executable, outside any checkout, not writable by others;
 - no `.env` file was provisioned into the checkout (a committed one is the repository's own; one
@@ -1470,6 +1494,59 @@ A failure blocks the job with its check, a sentence saying what to fix and where
 it as `nextAction: fix-then-retry`), and spends no launch. Fix it and `dispatch retry JOB`: the same
 authorization runs. A spawn that fails (the executable vanished) is not a launch either. These are
 passive checks: nothing from the repository is run to perform them.
+
+## Check readiness before you approve
+
+`dispatch readiness` (CLI 0.28.0) says, before anyone authorizes a job, whether each check the
+repository declares can be attempted by an agent of this dispatcher:
+
+```sh
+npx comforge dispatch readiness --repository widgets
+```
+
+```text [output]
+widgets · claude-code: 3 ready, 2 blocked, 1 unknown
+  READY     lint
+  MISSING   desktop
+    agent: program-missing cargo — Add cargo's folder to the agent's PATH (agentPolicy.path, or agents.clients.<agent>.path).
+  FORBIDDEN e2e
+    agent: command-denied bun run test:e2e — Allow exactly "bun run test:e2e" in this repository's commands (a shorter prefix allows more).
+  UNKNOWN   consumer (optional)
+    verification: network-not-probed network — It declares a network need, which is not probed: run it where the network is known to be reachable.
+Ready means nothing known stands in the way now: not that a check passes.
+```
+
+The checks are the repository's trusted `validation.commands` and `verification.optional`. Declare
+what a check needs beside it, in `comforge.config.json`; nothing else is a source:
+
+```json [comforge.config.json (excerpt)]
+{
+  "validation": {
+    "commands": [
+      { "name": "desktop", "run": ["bun", "run", "desktop:check"], "requires": { "programs": ["cargo"] } },
+      { "name": "e2e", "run": ["bun", "run", "test:e2e"], "requires": { "browser": true, "values": ["E2E_TOKEN"] } }
+    ]
+  }
+}
+```
+
+- `programs` are resolved on the agent's PATH and on the PATH verification runs with, never run.
+- `values` must be bound to the verification phase by their exact name.
+- `network` and `browser` are reported as `unknown`: nothing is probed.
+- Under the client's own settings (no enforced policy) whether the agent may run a check is
+  `unknown`, never ready.
+- `--repository` takes the configuration key (`widgets`), not `owner/name`.
+
+## See what a job may do
+
+`dispatch capabilities --repository widgets` (CLI 0.28.0) lists a repository's capabilities as
+outcomes, with each allowed agent's support: `edit-code`, `run-checks` (each declared check
+against the allowlist, word by word, and the rules that are not a check), `environment-values`
+(names per phase), `mcp-tools`, `research` (a tool permission, `networkBoundary: false`),
+`test-first`, `governance` (locked: the repository's committed policies), `correct-ci`,
+`review-revisions` and `merge` (locked: a person). A support of `unsupported` means a launch under
+that choice is refused; `client-settings` means the client's own settings decide. Comforge Studio
+and remote control planes show this answer; they do not compute their own.
 
 ## When the agent asks
 

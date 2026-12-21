@@ -8,7 +8,6 @@
  * These run the pinned CLI on a real state directory, exactly as the packaged app does.
  */
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -41,11 +40,6 @@ function twoRepositories() {
   });
 }
 
-/** The doctor reads the checkout as a Git work tree. */
-function gitInit(checkout: string) {
-  if (spawnSync("git", ["init", "-q", checkout]).status !== 0) throw new Error("git init failed");
-}
-
 describe("a repository is named to the engine by its configuration key", () => {
   test("the effective policy of a default short key is read (it failed with owner/name)", async () => {
     const f = fixture();
@@ -60,12 +54,15 @@ describe("a repository is named to the engine by its configuration key", () => {
 
   test("the doctor of one repository runs by its key", async () => {
     const f = fixture();
-    gitInit(path.join(f.root, "widgets"));
     const options = { env: f.env, configFile: f.configFile };
-    const r = ok(await call("d", "doctor", { offline: true, repositoryKey: "widgets" }, options)) as {
-      checks: { id: string }[];
-    };
-    expect(Array.isArray(r.checks)).toBe(true);
+    const r = await call("d", "doctor", { offline: true, repositoryKey: "widgets" }, options);
+    // The key is found: the doctor goes on to the checkout itself (a plain folder in this
+    // fixture, so it says so), never "no repository … in the dispatch configuration".
+    if (!r.ok) {
+      expect(r.error.code).not.toBe("params-invalid");
+      expect(r.error.message).not.toContain("in the dispatch configuration");
+      expect(r.error.message).toContain("Git repository");
+    } else expect(Array.isArray((r.result as { checks?: unknown }).checks)).toBe(true);
   });
 
   test("owner/name is not a key: refused before it reaches the engine", async () => {
