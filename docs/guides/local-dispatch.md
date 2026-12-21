@@ -1608,7 +1608,7 @@ others say why not:
 
 | Client | Discovered from | Can a repository policy hold it? |
 |---|---|---|
-| Claude Code | user settings (user and local scope), the checkout's project file | yes, for a stdio server whose command resolves and whose arguments are not hidden |
+| Claude Code | user settings (user and local scope), the checkout's project file | yes: a stdio server whose command resolves and whose arguments are not hidden, or a Streamable HTTP server whose URL path is not secret-looking (legacy SSE: no) |
 | Codex | its user configuration | no: Codex cannot be given exactly a repository's servers (`client-not-enforceable`); a job there gets none |
 | OpenCode | its user configuration, the checkout's own | no, for the same reason |
 
@@ -1631,26 +1631,114 @@ policy's own entry is what a job gets. `readiness` lists the policy's servers pe
 `missing` (a command gone, a variable not set or secret-looking), `unsupported` (a client that
 cannot be held to them) or `unverified` (`declared`).
 
+## Connect a remote MCP server
+
+From dispatch 0.8.0 a policy server may be remote, over Streamable HTTP. The dispatcher's broker is
+its client: the agent's relay never gets its URL's credential, a token or a session id.
+
+```json [dispatch.json (excerpt)]
+{
+  "agentPolicy": {
+    "mode": "enforce",
+    "mcp": {
+      "tracker": {
+        "url": "https://mcp.tracker.example/mcp",
+        "auth": { "kind": "oauth", "tokenUrl": "https://auth.tracker.example/token", "clientId": "comforge", "refreshSecret": "TRACKER_REFRESH_TOKEN" },
+        "tools": ["search_issues", "get_issue"],
+        "readOnly": true
+      }
+    }
+  }
+}
+```
+
+| `auth.kind` | What the dispatcher sends | Where the secret is |
+|---|---|---|
+| `none` | nothing | — |
+| `bearer` (`secret`) | `Authorization: Bearer` with the value of that variable | the dispatcher's environment (Studio: Environment) |
+| `oauth` (`tokenUrl`, `clientId`, `refreshSecret`, optional `clientSecret`, `scope`) | a fresh access token from a refresh-token grant; refreshed once when the server answers 401 | the refresh token (and client secret) in the dispatcher's environment |
+
+What the broker enforces, whatever the server says:
+
+- HTTPS only. Plain HTTP only to a private address, and only with `"allowPrivate": true` (a test
+  server on this machine). A host that resolves to a private, loopback or link-local address is
+  refused unless `allowPrivate` is set. A URL with credentials in it is refused.
+- No redirect is followed. Each request has a 30-second deadline and a 4 MiB cap, and at most
+  four are in flight at once.
+- A 401 is retried once after refreshing an OAuth token, because the server refused it before
+  running anything. Nothing else is retried: a tool call is never sent twice. A call the
+  transport cannot deliver fails.
+- The same allowlist and pins as a local server: an unlisted, unknown or destructive tool is
+  refused before it reaches the server, and a changed schema is refused until you pin it again.
+- Legacy SSE servers are not supported.
+
+This mediates MCP tool calls. It is not network isolation: an allowed command can still reach
+the network, so confine the agent with a `dedicated-user` or `container` deployment if that
+matters. Connectors you use in a hosted assistant are not reachable this way: each server must
+be one this machine can reach with a credential you give it.
+
+`dispatch mcp-probe --repository widgets --server tracker` lists its tools through the same
+rules. `dispatch readiness --repository widgets --probe` reports, per hosted server, the stage
+it reached (`policy`, `dns`, `connect`, `auth`, `handshake`, `ok`) and when; a missing
+credential is reported without a request. A handshake proves the server answers, not that a
+tool does what a check needs.
+
 ## See which tools a job used
 
-From dispatch 0.8.0 each attempt keeps the MCP tool calls the dispatcher's proxy carried, per
-server (`attempts[].tools` in `dispatch inspect`; **Tools used** in Studio):
+From dispatch 0.8.0 every proxied server, local or remote, is reached through a broker in the
+dispatcher's own process. The agent's client gets a relay that holds a token for that server
+and nothing else. The broker starts or connects to the server, filters each message and records
+each call it carried or refused, bound to the attempt, the policy digest and a per-call
+correlation. A record exists only because a call went through the broker: a file the agent
+writes, a wrong token, another server's hello or another attempt's record counts for nothing.
+A call cut off by the session ending is `interrupted`; a duplicated answer counts once.
 
-- `observed`: a `proxied` server under an enforced policy. Each authorized tool is used, failed,
-  refused or not used, with counts. The tool and its outcome only: never arguments or results.
-- `unobserved`: a `declared` server, or any server of a client not held to the policy. Nothing
-  sits between the agent and it, so whether a tool was used is unknown; it is never shown as not
-  used.
+What the record is worth depends on the deployment:
 
-What the agent says it used is not evidence and is not read. The proxy writes its record in the
-attempt's private directory and runs as the agent's user, so an agent with an unrestricted shell
-could alter it. The dispatcher checks each line against the policy: a line for an unknown server,
-a carried call to a tool the policy does not allow, or a malformed line is discarded and counted
-(`discarded`), never credited. For confinement that an agent cannot reach, use a
-`dedicated-user` or `container` deployment. The evidence stays in the job record: it is not
-written into the pull request.
+| Assurance | When | What it means |
+|---|---|---|
+| `protected` | `isolation.deployment` is `dedicated-user` or `container` | the agent runs under another OS identity and cannot reach the dispatcher that keeps the record |
+| `same-user` | `attended` | no file to forge, but an agent with an unrestricted shell could interfere with the dispatcher's process: not tamper-resistant |
+| `agent-writable` | a record from before 0.8.0's broker | telemetry the agent's user could write |
 
-## Reconcile work you delivered yourself
+To refuse anything less than a protected record for a repository, set
+`"evidence": "protected"` in its `agentPolicy`. A launch as the dispatcher's own user is then
+refused before it starts (`evidence-unprotected`).
+
+Coverage is of mediated calls only. A server marked `declared`, any server of a client that
+cannot be held to the policy, and tools that are not MCP tools are `unobserved`, never "not
+used". A call the agent makes around the broker (starting a server itself) is not seen.
+
+Where the evidence goes:
+
+- The job record keeps it per attempt (`attempts[].tools` in `dispatch inspect`). Studio shows
+  it under **Tools used**.
+- `dispatch status` gives each job's `toolUse`: a typed summary
+  (`comforge-tool-use-summary/v1`, also `toolUseSummary()` in `@comforge/dispatch`) with the
+  method, assurance, coverage, counts per tool, and the attempt, policy digest and verified head
+  it belongs to.
+- The attempt event carries `toolCalls`, `toolRefused`, `toolInterrupted`, `toolCoverage` and
+  `toolAssurance`, so a webhook or CloudEvents receiver gets them.
+- In the pull request only if the repository opts in: `"toolEvidence": { "report": "summary" }`
+  beside its `agentPolicy` adds one line of counts to the completion summary. The default is
+  `private`.
+
+Arguments, results, URLs, headers and credentials are never kept. A call that succeeded says
+nothing about whether the server's answer was right.
+
+### Codex and OpenCode
+
+Neither can be held to exactly a repository's MCP servers today. Codex reads its own user
+configuration's servers, and the dispatcher has no launch mode that excludes them; OpenCode
+merges its global configuration in the same way. So a repository policy with MCP servers is
+refused for them (`policy-unenforceable`) unless you acknowledge it
+(`"unenforced": { "codex": { "mcp": "acknowledged" } }`). Acknowledged, their own servers apply:
+unmediated, and `unobserved` in the evidence. Holding them would need a launch that loads no
+user configuration (for Codex an isolated home that still keeps its sign-in; for OpenCode a
+configuration given whole on launch) and tests against each client's real behaviour. That work
+is not done.
+
+## Reconcile work you delivered yourself## Reconcile work you delivered yourself
 
 A job can stay `blocked` while its work reached a pull request another way: you ran
 `comforge deliver` from its governed checkout yourself, say. Nothing infers that from a pull

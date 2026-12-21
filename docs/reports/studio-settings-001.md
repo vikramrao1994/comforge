@@ -14,8 +14,9 @@ Specification: issue #206 (digest `830ca74b…`), its three input artifacts (a c
 the regression and release checklist, the readiness-first storyboard), pulled and verified by
 SHA-256, and the owner's revisions R1 (readiness, liveness, completion recovery, configuration
 activation), R2 (policy-bound remote approvals, consumer-update failures, reconciliation) and R3
-(capability-first settings, root blockers, four access modes) and R4 (MCP connections, proof
-of tool use, the remaining gaps), confirmed in scope by the owner.
+(capability-first settings, root blockers, four access modes), R4 (MCP connections, proof of
+tool use, the remaining gaps) and R5 (trustworthy tool-use evidence, remote MCP servers, the
+website CI failure, release readiness), confirmed in scope by the owner.
 
 ## Baseline
 
@@ -44,6 +45,9 @@ of tool use, the remaining gaps), confirmed in scope by the owner.
 | R4: Codex and OpenCode cannot be given exactly a repository's MCP servers: the dispatcher gives them none, and nothing can observe their calls | the client enforcement table, source | reported per client: `client-not-enforceable`, coverage `unobserved` |
 | R4: the keyboard answer journey failed on `main` too: its preview fixture expired on a fixed date the wall clock had passed | reproduced on the base commit | fixtures that must be live expire relative to now |
 | R4: a heartbeat naming the pid of the application's last child was called its own, even when written after that child ended (another runtime given the same pid) | native test of the ownership rule | a beat written after our child ended is never ours |
+| R5: the R4 record of tool use was written by the proxy, which the agent's client starts as the agent: a forged line for an allowed tool counted | source; a fixture forging one | a broker in the dispatcher's process mediates every call and alone makes records; assurance by deployment |
+| R5: "the homepage does not shift while it loads" failed CI intermittently (main at `f3a75899` passed at 00:24 and failed at 11:49 on the same commit; #207 likewise), CLS 0.0269 against 0.02 | the CI logs; reproduced on Linux in Docker with the font delayed (0.078) and on slow loads (0.046 to 0.060, 4 of 32 runs) | a metric-matched fallback for Fira Sans; the hero anchored at the top instead of centered (0 of 48); a test holding 0.02 with the font delayed |
+| R5: remote MCP servers could not be used at all; Codex and OpenCode cannot be held to a repository's servers | source audit of each adapter | Streamable HTTP through the broker; Codex and OpenCode stay refused unless acknowledged, documented with the work left |
 
 ## What changed
 
@@ -93,6 +97,19 @@ of tool use, the remaining gaps), confirmed in scope by the owner.
   the same job locally and by a remotely signed grant: the terms agree and both run to the
   end. A killed runtime reads as this application's, crashed; a reused pid on a later beat
   does not.
+- **Evidence integrity (R5).** The agent's client gets a relay to a broker in the dispatcher;
+  the broker starts or connects to each server, filters every message and records each call,
+  bound to the attempt, the policy digest and a correlation. Records are `protected` under a
+  dedicated user or container, `same-user` (not tamper-resistant) otherwise;
+  `agentPolicy.evidence: protected` refuses a same-user launch. The server's variables no
+  longer reach the client's configuration.
+- **Remote MCP (R5).** A policy server may be a Streamable HTTP `url` with `auth` none, bearer
+  or an OAuth refresh grant, secrets by name; HTTPS only, no redirects, private destinations
+  only when allowed, bounded requests, one refresh on 401 and no other retry. Discovery,
+  `mcp-probe`, readiness (staged: policy, dns, connect, auth, handshake) and Studio handle it.
+- **Portable proof (R5).** A typed `toolUseSummary` in `dispatch status`, counts and codes in
+  the attempt event, and an opt-in line in the completion summary
+  (`toolEvidence.report: summary`).
 - **Settings.** Six tabs (Overview, Readiness, Environment, Capabilities, Governance, Automation),
   one draft and one reviewed save; dispatcher-wide limits moved to Settings › Dispatcher, in exact
   human units; an environment of four access modes, by filter, with bulk choices that never take a
@@ -149,14 +166,19 @@ approval. Not measured: time to import on a real `.env`, and packaged startup.
   reachable. Under the client's own settings, a command the dispatcher's Claude Code rules do
   not allow stays unknown, since the person's own client settings could still allow it; other
   clients' rules are not evaluated.
-- **Tool evidence is as strong as the proxy's position.** The proxy writes its record as the
-  agent's user: an agent with an unrestricted shell could add to it. Lines that do not match
-  the policy are discarded and counted, so forging a call to an unallowed tool fails, but a
-  forged call to an allowed tool would count. A `dedicated-user` or `container` deployment
-  keeps the agent from it. Calls to Codex and OpenCode servers, `declared` servers and
-  non-MCP tools are not observed and say so. The optional summary in the pull request was
-  not built: the completion contract has no neutral place for it, so the evidence stays in
-  the job record (private by default).
+- **Tool evidence is as strong as the deployment.** Under the dispatcher's own user the broker's
+  record cannot be forged through a file, but an agent with an unrestricted shell could still
+  interfere with the dispatcher's process: labelled not tamper-resistant. Only a
+  `dedicated-user` or `container` deployment makes it `protected`; that path was tested with
+  the rig's dedicated-user configuration, not on a real second OS user. Calls made around the
+  broker, Codex and OpenCode servers, `declared` servers and non-MCP tools are not observed and
+  say so. The opt-in pull-request line uses the completion summary, since the contract's
+  sections are fixed per issue type.
+- **Remote MCP limits.** The destination check resolves a host before the request, and the
+  request resolves it again: a DNS answer that changes in between is not caught. Only
+  Streamable HTTP is supported (no legacy SSE), and only Claude Code can be given a
+  repository's servers. No live hosted endpoint was used: the protocol was proved with a
+  local test server and synthetic OAuth.
 - **Discovery reads only the plain forms** of each client file; another form marks the entry
   unreadable rather than guessing. A server needing a value its client file holds must be
   given that value through the dispatcher's environment: the handshake never reads it.

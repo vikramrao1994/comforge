@@ -259,7 +259,9 @@ job is still approved on its own.
    servers each agent client is configured with on this computer and why one cannot be held;
    **List its tools** starts it once, after a system dialog, to list its tools. You choose
    the tools (a destructive one is never offered), each is pinned, and the server is a
-   drafted change in the review. Needs CLI 0.28.0.
+   drafted change in the review. A remote (Streamable HTTP) server asks how the dispatcher
+   signs in: none, a bearer token or an OAuth refresh, each by a variable's name; the value
+   stays with the dispatcher. Needs CLI 0.28.0.
 5. **Governance.** The repository's committed policies, changed only by a reviewed commit.
 6. **Automation.** This computer's route (the configuration key, the GitHub repository and its
    id), **Run doctor**, what happens after a person merges, and the limits as they apply.
@@ -270,9 +272,12 @@ job is still approved on its own.
 run in a job here, the approval offers **I'll run it myself**: the system dialog names it, the job
 delivers a draft at most, and the check is reported not run, never passed.
 
-**Tools used.** A job's page lists, per attempt, the MCP tools the dispatcher's proxy saw it
-call: used, failed, refused or not used. A server nothing observes says **Not observed**,
-never not used. The record stays on this computer.
+**Tools used.** A job's page lists, per attempt, the MCP tools that went through the
+dispatcher's broker: used, failed, refused, interrupted or not used. A server nothing
+mediates says **Not observed**, never not used. The record says what it is worth: a
+**Protected record** when the agent runs under another OS user, a **Same-user record · not
+tamper-resistant** otherwise. It stays on this computer unless the repository opts in to a
+one-line summary in the pull request.
 
 **Delivered outside the dispatcher?** A held job's page lets you name the pull request you
 delivered from its governed checkout. Studio shows what the engine finds (the lifecycle's record

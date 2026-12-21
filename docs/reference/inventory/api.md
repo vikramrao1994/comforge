@@ -648,6 +648,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `AuthorizationRefusal` | class | — |
 | `AuthorizationSchema` | schema | — |
 | `BOUNDARY_MAX_ENTRIES` | constant | — |
+| `BROKER_HELLO` | constant | 0.8.0 (issue #206 R5): the dispatcher's own MCP broker, one per attempt. |
 | `BUILT_IN_AGENTS` | constant | — |
 | `BUILT_IN_AGENT_IDS` | constant | The built-in clients' ids: a declared adapter never takes one. |
 | `CAPABILITY_IDS` | constant | 0.8.0 (issue #206 R3): what a job of this dispatcher may do in one repository, as outcomes a person chooses (edit code, run the checks, use values, research…… |
@@ -712,7 +713,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `MAX_PREPARED_LIFETIME_MS` | constant | How long a prepared request may wait for its approval, at most: an approval is a person's, in minutes. |
 | `MAX_SECRETS` | constant | — |
 | `MIN_WEBHOOK_KEY_BYTES` | constant | The shortest signing key delivery accepts, in bytes. |
-| `McpServerSchema` | schema | A read-only MCP server the dispatcher gives an agent in a repository's policy: launched by the agent's client from this exact program and arguments (`{checko… |
+| `McpServerSchema` | schema | — |
 | `NO_POLICY_SUPPORT` | constant | — |
 | `OUTCOME_JSON_SCHEMA` | constant | The JSON Schema an agent client validates its final answer against. |
 | `OUTCOME_LINE` | constant | The line an agent may print to report its outcome when the client has no structured output. |
@@ -736,6 +737,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `REASONS` | constant | Stable reason codes on a job, an event or a refusal. |
 | `RECOVERY_ACTIONS` | constant | What the next automatic step is: - `launch`: start an agent again in the same checkout, with a continuation prompt (the work so far stays: nothing is reset, … |
 | `REQUEST_TTL_MS` | constant | How long a request waits for its answer, and the longest an answer envelope may live. |
+| `RemoteMcpError` | class | — |
 | `SCHEMAS` | constant | The dispatch domain: versioned record schemas, the stable identity of a unit of work, and the job state machine. |
 | `SEAL_ALG` | constant | Issue #175, owner revision 2 (R7): a payload sealed to one pinned recipient. |
 | `SECRETS_ACKNOWLEDGEMENT` | constant | — |
@@ -758,8 +760,10 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `approvalOf` | function | — |
 | `backoffMs` | function | Capped exponential backoff with jitter: `base * 2^(n-1)`, at most `cap`, spread by up to `±jitter` of itself. |
 | `bindAuthorization` | function | Checks that an authorization names exactly this candidate: repository (name and id), ticket, issue, specification digest, kind, and for a revision the pull r… |
+| `brokerEvidence` | function | 0.8.0 (issue #206 R5): the evidence of one attempt from its broker's records. |
 | `canTransition` | function | — |
 | `capabilitiesOf` | function | — |
+| `checkDestination` | function | Whether a URL may be reached under the policy; the reason when not. |
 | `classifyChecks` | function | The verdict of one head's checks. |
 | `claudeCode` | constant | Claude Code, headless (`-p`), signed in with the person's own Claude subscription. |
 | `claudeMcpConfig` | function | The `--mcp-config` file of an enforced policy: exactly its servers (possibly none). |
@@ -787,6 +791,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `detailSigningKeyId` | function | The id of a dispatcher's detail-signing public key: SHA-256 of its SPKI DER, 16 hex digits. |
 | `discoverMcpServers` | function | Reads every client's MCP configuration for one repository checkout. |
 | `discoveredLaunch` | function | What an owner's handshake starts for one discovered server: its resolved command and its arguments as written (hidden ones included: they go to the process, … |
+| `discoveredRemote` | function | 0.8.0 (issue #206 R5): a discovered remote server's URL as a policy would name it (origin and path), for the owner's handshake. |
 | `effectivePolicy` | function | The policy of one repository key for one client; `checkout` fills `{checkout}` in MCP args. |
 | `entryUnder` | function | The client settings a launch uses under a policy: `enforce` replaces PATH and variables. |
 | `envelopeDigestOf` | function | The SHA-256 of an envelope's canonical form: its identity in records and replay checks. |
@@ -825,6 +830,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `lookbackKey` | function | The key `LOOKBACK_MS` before a cursor's time: where a reader resumes. |
 | `mcpReadiness` | function | — |
 | `openInterventionDetail` | function | The host's side: checks a detail event against the request it expects (repository, job, request, and the head when it knows it), refuses an expired one, open… |
+| `openRemoteSession` | function | Opens a session with a remote server. |
 | `openSeal` | function | Opens a sealed payload with the recipient's private key, under the binding it must carry. |
 | `opencode` | constant | OpenCode, headless (`opencode run`). |
 | `outcomeFromText` | function | Finds the last `COMFORGE-OUTCOME {json}` in text and validates it. |
@@ -844,7 +850,9 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `preparedBytes` | function | The exact bytes a record's digest covers: its own schema as a domain separator, then the canonical JSON of the whole record. |
 | `preparedDigestOf` | function | SHA-256 of `preparedBytes`: the host's integrity check over what it stored. |
 | `presentationMatches` | function | Whether what the artifact exchange sniffed from the bytes (`presentation`) agrees with the extension: an image is an image, a text file is text. |
+| `privateAddress` | function | Private, loopback, link-local, unspecified, CGNAT and unique-local ranges. |
 | `probeEnvironment` | function | — |
+| `probeRemote` | function | 0.8.0 (issue #206 R5): the owner's handshake with a remote server, made by the dispatcher as its broker would: initialize and tools/list, under a deadline. |
 | `probeResult` | function | — |
 | `providerFailureIn` | function | Reads a failed run's text for a provider refusal. |
 | `readRegular` | function | A file an agent could have written, read safely: a regular file only (never a link, a FIFO or a device, which would block or never end), opened without follo… |
@@ -875,6 +883,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `signWebhook` | function | Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. |
 | `signingBytes` | function | — |
 | `stageInputs` | function | Reads, verifies and stages the inputs of one attempt into `<parent>/inputs-<label>`, atomically: everything is written into a private staging directory, made… |
+| `startMcpBroker` | function | — |
 | `startedAttempts` | function | Attempts that actually started (a failed spawn is not one): what the attempt limit counts. |
 | `stateDirectoryOf` | function | — |
 | `subscribe` | function | Calls `handler` once per event after the cursor, oldest first, and checkpoints only after the handler returned. |
@@ -894,7 +903,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `versionAtLeast` | function | `1.2.3` comparison; anything unparsable compares as older (fail closed). |
 | `webhookBackoffMs` | function | Bounded retry for a failing target: 30 s doubling, at most an hour. |
 | `webhookKey` | function | The signing key of a secret: a Standard Webhooks secret (`whsec_` + base64) is its decoded bytes, so those libraries verify these deliveries; any other secre… |
-| `withOutcomeDefaults` | function | The completion result as delivered: the agent's, with what it left out filled from its own outcome (`outcome`, `summary`) and the usual type. |
+| `withOutcomeDefaults` | function | — |
 | `writeAtomic` | function | Replaces `dir/name` atomically: a fresh temporary file (exclusive, never through a link), then a rename. |
 
 ### `@comforge/dispatch/sign`

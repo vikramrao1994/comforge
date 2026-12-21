@@ -54,6 +54,13 @@ engine with CLI 0.28.0, which this version bundles.
 - **Fixed:** a heartbeat written after the application's own dispatcher ended was taken for
   it when it named the same process id; it is now another runtime's.
 - Shorter capability and profile descriptions.
+- **Remote MCP servers**: add a Claude Code Streamable HTTP server and choose how the
+  dispatcher signs in (none, a bearer token or an OAuth refresh), by a variable's name only.
+- **Tools used says what the record is worth**: protected when the agent runs under another
+  OS user, same-user and not tamper-resistant otherwise; older records are agent-writable
+  telemetry.
+- Readiness lists each MCP server of the policy, with a hosted server's probe stage and when
+  it was probed.
 
 ## 0.1.5
 
