@@ -71,7 +71,7 @@ function continuationLines(input: Continuation, ticket: string): string[] {
         ? "The repository's validation could not run at that head: run it yourself before you finish."
         : "";
   const completion = k.invalidFields
-    ? `The committed work passed validation, but the completion result was refused by its contract (${k.invalidFields.length ? `fields: ${k.invalidFields.join(", ")}` : "its content"}). Give a completion in exactly the shape of the completion template named below; change the code only if it is wrong.`
+    ? `The committed work passed validation, but the completion result was refused by its contract (${k.invalidFields.length ? `fields: ${k.invalidFields.join(", ")}` : "its content"}). Give a completion in exactly the shape of the completion template named below; change the code only if it is wrong.${k.invalidFields.some((f) => f.startsWith("text.")) ? " Its text must hold no @mention outside inline code, no HTML comment, no local path, no secret-like value and no reserved marker." : ""}${k.invalidFields.includes("outcome") || k.invalidFields.includes("validation.reason") ? " The outcome must agree with the gates: a FAIL or UNAVAILABLE gate needs its reason, and a completed result has none failing (report partial or failed instead)." : ""}`
     : "";
   const trailer = k.trailerMissing
     ? `Verification refused commits whose last paragraph does not hold \`Ticket: ${ticket}\`. Reword them: for the newest, \`git commit --amend -m "<summary>" -m "Ticket: ${ticket}"\` (any other trailer in that same last paragraph).`

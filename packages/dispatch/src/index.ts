@@ -355,6 +355,16 @@ export {
 } from "./prepared.ts";
 export { agentPrompt, type Continuation, ContinuationSchema } from "./prompt.ts";
 export {
+  type CheckReadiness,
+  type DeclaredCheck,
+  planReadiness,
+  READINESS_REASONS,
+  READINESS_STATUSES,
+  type ReadinessFinding,
+  type ReadinessReason,
+  type ReadinessStatus,
+} from "./readiness.ts";
+export {
   backoffMs,
   CHECKPOINTS,
   type Checkpoint,

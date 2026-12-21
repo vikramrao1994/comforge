@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import {
   closeSync,
   constants as fsConstants,
@@ -11,6 +12,7 @@ import {
   rmSync,
   writeSync,
 } from "node:fs";
+import { hostname } from "node:os";
 import path from "node:path";
 import type * as DispatchModule from "@comforge/dispatch";
 import { GitHubAdapterError, readSpecificationIssue } from "@comforge/github";
@@ -41,6 +43,7 @@ import { loadSecurity } from "./security.ts";
 export const DISPATCH_ACTIONS = [
   "doctor",
   "policy",
+  "readiness",
   "scan",
   "authorize",
   "answer",
@@ -64,6 +67,8 @@ export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
 export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly string[]>> = {
   doctor: ["--offline", "--repository"],
   policy: ["--repository", "--client"],
+  // 0.28.0 (issue #206 R1): the declared checks' readiness, by configuration key.
+  readiness: ["--repository", "--client"],
   scan: ["--record"],
   authorize: [
     "--repository",
@@ -286,6 +291,55 @@ function contractFields(detail: unknown): string[] {
       .filter((f) => /^[A-Za-z][A-Za-z0-9_.]{0,63}$/.test(f))
       .slice(0, 10)
   );
+}
+
+/**
+ * Issue #206 (R1): the fields an inconsistent or unsafe completion result must change, as bounded
+ * identifiers for the corrective launch, from the contract's own problem sentences. Never the
+ * sentences, and never the text they quote: only which part of the result to redo.
+ */
+const PROBLEM_FIELDS: [RegExp, string[]][] = [
+  [/cannot have failing gates/, ["outcome", "validation"]],
+  [/cannot have a blocker|needs a blocker/, ["blocker"]],
+  [/needs at least one limitation/, ["limitations"]],
+  [/needs at least one next step/, ["nextSteps"]],
+  [/^gate ".*" is [A-Z]+ and needs a reason$/, ["validation.reason"]],
+  [/section "/, ["sections"]],
+  [/pull request|sourceRevision|pullRequest\.reason/, ["pullRequest"]],
+  [/@mention/, ["text.mention"]],
+  [/HTML comment/, ["text.html"]],
+  [/local filesystem path/, ["text.path"]],
+  [/secret-like values/, ["text.secret"]],
+  [/reserved server marker/, ["text.marker"]],
+];
+function problemFields(detail: unknown): string[] {
+  const problems = (detail as { problems?: unknown } | null | undefined)?.problems;
+  const out = new Set<string>();
+  for (const p of Array.isArray(problems) ? problems : []) {
+    const hit = PROBLEM_FIELDS.find(([re]) => re.test(String(p)));
+    for (const f of hit?.[1] ?? ["completion"]) out.add(f);
+  }
+  return [...out].slice(0, 10);
+}
+
+/**
+ * A refusal of the agent's own completion result, by the contract: its shape (`usage`) or its
+ * consistency and content (`policy-denied`). The work is verified; the result is the agent's to
+ * redo, so the dispatcher relaunches within the approval rather than resending it as it is.
+ * Anything else the lifecycle refuses (a publication, a policy of the repository) is not this.
+ */
+function completionRefusal(
+  error: { code?: unknown; message?: unknown; detail?: unknown } | undefined,
+): string[] | null {
+  if (!error || typeof error.message !== "string") return null;
+  if (error.code === "usage" && /^the completion result/.test(error.message))
+    return contractFields(error.detail);
+  if (
+    error.code === "policy-denied" &&
+    /^the completion result is inconsistent or unsafe/.test(error.message)
+  )
+    return problemFields(error.detail);
+  return null;
 }
 
 /** A lifecycle service result as the dispatcher's typed port error. */
@@ -681,7 +735,29 @@ function ports(
     // initiative's trusted configuration, for the launch preflight to check before a launch.
     async validationCommands(initiative) {
       const { trusted } = await loadInitiative(ctx, initiative);
-      return trusted.validation.commands.map((c) => ({ name: c.name, run: [...c.run] }));
+      return trusted.validation.commands.map((c) => ({
+        name: c.name,
+        run: [...c.run],
+        // Issue #206 R1: the programs a check declares, for the launch preflight to find.
+        ...(c.requires?.programs ? { requires: { programs: [...c.requires.programs] } } : {}),
+      }));
+    },
+    // Issue #206 R1: the trusted base's declared checks, for `readiness` before any initiative.
+    async repositoryChecks() {
+      const t = trusted();
+      const of = (
+        c: { name: string; run: readonly string[]; requires?: Record<string, unknown> },
+        required: boolean,
+      ) => ({
+        name: c.name,
+        run: [...c.run],
+        required,
+        ...(c.requires ? { requires: JSON.parse(JSON.stringify(c.requires)) } : {}),
+      });
+      return [
+        ...t.validation.commands.map((c) => of(c, true)),
+        ...t.verification.optional.map((c) => of(c, false)),
+      ];
     },
     // Issue #181 (5): verification's own prerequisites, in this CLI, from the trusted base.
     async verificationPrerequisites() {
@@ -783,12 +859,13 @@ function ports(
         draft: input.draft,
         execute: input.execute,
       });
-      // A completion result that fails its contract: the work stands; the result needs redoing.
-      // Only a result that does not parse against the contract: the agent can redo its shape. A
-      // result refused as inconsistent or unsafe stays a refusal, never relaunched for.
-      if (!r.ok && r.error.code === "usage" && /^the completion result/.test(r.error.message))
+      // A completion result its contract refuses: the work stands; the result needs redoing. Its
+      // shape, and since issue #206 its consistency and content too: 0.7.0 held an inconsistent
+      // result as delivery-refused, and each retry re-sent the same bytes to the same refusal.
+      const refusedResult = r.ok ? null : completionRefusal(r.error);
+      if (!r.ok && refusedResult)
         throw new d.LifecycleError("refused", "completion-invalid", r.error.message, {
-          fields: contractFields(r.error.detail),
+          fields: refusedResult,
         });
       const v = unwrap(d, r);
       // Issue #181 (2): a delivery that stopped part-way says where and why, never only that it
@@ -799,18 +876,15 @@ function ports(
         const code =
           typeof e?.code === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(e.code) ? e.code : "error";
         const stage = String((v as { failedStage?: unknown }).failedStage ?? "unknown");
-        const contract =
-          code === "usage" &&
-          typeof e?.message === "string" &&
-          /^the completion result/.test(e.message);
+        const contract = completionRefusal(e);
         return {
           delivery: v.delivery,
           pullRequest: v.pullRequest ?? null,
           stopped: {
             stage: /^[a-z][a-z_-]{0,31}$/.test(stage) ? stage : "unknown",
             code: contract ? "completion-invalid" : code,
-            outcome: refusalCode(code) ? "refused" : "uncertain",
-            ...(contract ? { fields: contractFields(e?.detail) } : {}),
+            outcome: contract || refusalCode(code) ? "refused" : "uncertain",
+            ...(contract ? { fields: contract } : {}),
           },
         };
       }
@@ -1064,6 +1138,82 @@ function refusalProducer(
   };
 }
 
+/** This host, as a short digest of its name: compared, never shown. */
+function hostId(): string {
+  return createHash("sha256").update(hostname()).digest("hex").slice(0, 16);
+}
+
+interface HeartbeatRecord {
+  at: string;
+  pid?: number;
+  instance?: string;
+  mode?: string;
+  startedAt?: string;
+  host?: string;
+  configRevision?: string | null;
+  stoppedAt?: string;
+}
+
+function readHeartbeatRecord(file: string): HeartbeatRecord | null {
+  try {
+    const r = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+    return typeof r.at === "string" ? (r as unknown as HeartbeatRecord) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a process of this host exists: `unknown` when it cannot be asked (another user's). */
+function processState(pid: number): "running" | "exited" | "unknown" {
+  try {
+    process.kill(pid, 0);
+    return "running";
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    return code === "ESRCH" ? "exited" : "unknown";
+  }
+}
+
+/**
+ * Issue #206 (R1): status with the heartbeat's writer. A heartbeat whose writer has exited, or
+ * a watch that stopped, is stale however recent; one from another host, or a writer that cannot
+ * be asked, keeps its age as before (`process: "unknown"`). A 0.7.0 heartbeat has no writer:
+ * `runtime: null`, and its age alone decides, as it did. The pid is checked here; a client that
+ * can also compare the process start (PID reuse) does so itself.
+ */
+function withRuntime(
+  status: Record<string, unknown>,
+  record: HeartbeatRecord | null,
+): Record<string, unknown> {
+  const heartbeat = status.heartbeat as Record<string, unknown> | undefined;
+  if (!heartbeat || typeof heartbeat !== "object") return status;
+  const known =
+    record && typeof record.pid === "number" && Number.isSafeInteger(record.pid) && record.pid > 0;
+  if (!record || !known) return { ...status, heartbeat: { ...heartbeat, runtime: null } };
+  const sameHost = record.host === hostId();
+  const proc = sameHost ? processState(record.pid as number) : "unknown";
+  const stopped =
+    typeof record.stoppedAt === "string" && Date.parse(record.stoppedAt) >= Date.parse(record.at);
+  return {
+    ...status,
+    heartbeat: {
+      ...heartbeat,
+      stale: heartbeat.stale === true || stopped || proc === "exited",
+      stopped,
+      runtime: {
+        pid: record.pid,
+        instance: typeof record.instance === "string" ? record.instance : null,
+        mode: typeof record.mode === "string" ? record.mode : null,
+        startedAt: typeof record.startedAt === "string" ? record.startedAt : null,
+        configRevision: typeof record.configRevision === "string" ? record.configRevision : null,
+        sameHost,
+        process: proc,
+        stoppedAt: stopped ? record.stoppedAt : null,
+      },
+    },
+  };
+}
+
 function uid(): number | undefined {
   return typeof process.getuid === "function" ? process.getuid() : undefined;
 }
@@ -1072,8 +1222,24 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
   const d = await load();
   const file = options.config ?? d.defaultPaths(rt.env).config;
   let config: DispatchModule.DispatchConfig;
+  // Issue #206: the revision (sha256 of the file's bytes, as Studio names a save) this run loaded,
+  // known only when the file read the same before and after the load.
+  const bytesOf = () => {
+    try {
+      return readFileSync(file);
+    } catch {
+      return null;
+    }
+  };
+  const loadedBefore = bytesOf();
+  let configRevision: string | null = null;
   try {
     config = d.loadDispatchConfig(file, { uid: uid() });
+    const loadedAfter = bytesOf();
+    configRevision =
+      loadedBefore && loadedAfter && loadedBefore.equals(loadedAfter)
+        ? createHash("sha256").update(loadedAfter).digest("hex")
+        : null;
   } catch (error) {
     // `doctor` diagnoses: a missing or unsafe configuration is its first failed check.
     if (error instanceof d.ConfigError && options.action === "doctor")
@@ -1153,6 +1319,16 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
       );
   }
   const heartbeatFile = path.join(stateDir, "heartbeat.json");
+  // Issue #206 (R1): who writes the heartbeat. A heartbeat alone said only "someone was alive
+  // lately"; Studio took a fresh one after its own dispatcher stopped for another runtime's.
+  const writer = {
+    pid: process.pid,
+    instance: randomBytes(8).toString("hex"),
+    mode: options.action,
+    startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
+    host: hostId(),
+    configRevision,
+  };
   const lifecycle =
     typeof d.lifecycleCloudEvent === "function" ? lifecycleProducer(d, rt, config) : undefined;
   const refusals =
@@ -1172,7 +1348,7 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
         }
       },
       write(at: string) {
-        d.writeAtomic(stateDir, "heartbeat.json", `${JSON.stringify({ at })}\n`);
+        d.writeAtomic(stateDir, "heartbeat.json", `${JSON.stringify({ at, ...writer })}\n`);
       },
     },
   };
@@ -1208,6 +1384,26 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
           }),
         };
       }
+      case "readiness": {
+        // 0.28.0 (issue #206 R1): whether each declared check can be attempted, before any
+        // authorization. Read-only and passive: nothing is run, probed or installed.
+        if (typeof (dispatcher as { readiness?: unknown }).readiness !== "function")
+          return fail("usage", "this @comforge/dispatch has no readiness: 0.8.0 or later");
+        return {
+          action: "readiness",
+          ...(await (
+            dispatcher as unknown as {
+              readiness(o: {
+                repository?: string;
+                agent?: string;
+              }): Promise<Record<string, unknown>>;
+            }
+          ).readiness({
+            ...(options.repository ? { repository: options.repository } : {}),
+            ...(options.client ? { agent: options.client } : {}),
+          })),
+        };
+      }
       case "answer": {
         // 0.4.0 (issue #175 revision, R3): the owner's answer to the agent's request. A signed
         // envelope (--grant FILE), or local text (--text) where local authorization is allowed.
@@ -1239,7 +1435,7 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
       case "scan":
         return dispatcher.scan({ record: options.record === true });
       case "status":
-        return dispatcher.status();
+        return withRuntime(await dispatcher.status(), readHeartbeatRecord(heartbeatFile));
       case "inspect":
         return dispatcher.inspect(needJob());
       case "events": {
@@ -1452,6 +1648,17 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
           process.off("SIGINT", onSignal);
           process.off("SIGTERM", onSignal);
           process.off("SIGHUP", onHangup);
+          // Issue #206: a watch that ends says so, so its last heartbeat is never taken for a
+          // runtime still listening. Only its own record, never another writer's.
+          const last = readHeartbeatRecord(heartbeatFile);
+          if (last && last.instance === writer.instance)
+            try {
+              d.writeAtomic(
+                stateDir,
+                "heartbeat.json",
+                `${JSON.stringify({ ...last, stoppedAt: new Date(rt.now()).toISOString() })}\n`,
+              );
+            } catch {}
         }
       }
     }
@@ -1676,6 +1883,23 @@ export function renderDispatch(result: Record<string, unknown>): string {
   const lines: string[] = [];
   const rows = (items: unknown) =>
     Array.isArray(items) ? (items as Record<string, unknown>[]) : [];
+  if (action === "readiness") {
+    for (const r of rows(result.readiness)) {
+      const summary = r.summary as { ready: number; blocked: number; unknown: number } | null;
+      lines.push(
+        `${r.repository} · ${r.agent}: ${r.declared === "trusted-base" && summary ? `${summary.ready} ready, ${summary.blocked} blocked, ${summary.unknown} unknown` : `checks not readable (${r.problem})`}`,
+      );
+      for (const c of rows(r.checks)) {
+        lines.push(
+          `  ${String(c.status).toUpperCase().padEnd(9)} ${c.name}${c.required ? "" : " (optional)"}`,
+        );
+        for (const f of rows(c.findings))
+          lines.push(`    ${f.phase}: ${f.reason} ${f.subject} — ${f.remedy}`);
+      }
+    }
+    lines.push("Ready means nothing known stands in the way now: not that a check passes.");
+    return lines.join("\n");
+  }
   if (action === "policy") {
     for (const p of rows(result.policies)) {
       const c = p.commands as { allowed: string[]; enforcement: string };

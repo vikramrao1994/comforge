@@ -238,7 +238,22 @@ export interface LifecyclePort {
    * configuration declares them (name and argument list). The launch preflight checks each is
    * on the agent's PATH and allowed by an enforced policy. Absent: not checked.
    */
-  validationCommands?(initiative: string): Promise<{ name: string; run: string[] }[]>;
+  validationCommands?(
+    initiative: string,
+  ): Promise<{ name: string; run: string[]; requires?: { programs?: string[] } }[]>;
+  /**
+   * Optional (0.8.0, issue #206 R1): the checks the repository's trusted base declares, required
+   * (`validation.commands`) and optional (`verification.optional`), each with what it declares it
+   * needs. Read for `readiness` before any initiative exists. Absent: readiness cannot say.
+   */
+  repositoryChecks?(): Promise<
+    {
+      name: string;
+      run: string[];
+      required: boolean;
+      requires?: { programs?: string[]; values?: string[]; network?: boolean; browser?: boolean };
+    }[]
+  >;
   /**
    * Optional (issue #181 (5)): what the repository's configured verification needs beyond its
    * commands, checked in the lifecycle the dispatcher runs (for one, the validation engine that

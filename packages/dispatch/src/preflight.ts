@@ -79,7 +79,13 @@ export interface PreflightInput {
   /** Under an enforced policy: the client's allowlist, to compare its project settings with. */
   allowedTools?: readonly string[];
   /** The repository's validation commands, from the lifecycle's trusted configuration. */
-  validation: readonly { name: string; run: readonly string[] }[] | null;
+  validation:
+    | readonly {
+        name: string;
+        run: readonly string[];
+        requires?: { programs?: readonly string[] };
+      }[]
+    | null;
   /** `.env*` regular files the boundary scan found (names inside the checkout). */
   envFiles: readonly string[];
   /** Roots an MCP server's program must not lie in (the primary and governed checkouts). */
@@ -382,6 +388,26 @@ export function runPreflight(input: PreflightInput): PreflightFinding[] {
           retryable: true,
           remediation: `the validation command ${v.name} runs ${program ? path.basename(program) : "nothing"}, which is not on the agent's PATH: add its directory`,
           detail: { command: v.name, problem: "program-unavailable" },
+        });
+        break;
+      }
+      // 0.8.0 (issue #206 R1): the programs the check declares it runs besides its first word
+      // (Cargo behind a script): missing on the agent's PATH, the launch is refused, unspent.
+      const undeclared = (v.requires?.programs ?? []).filter(
+        (p) => !resolveProgram(p, checkout, agentPath),
+      );
+      if (undeclared.length > 0) {
+        fail({
+          check: "validation-commands",
+          reason: "preflight-failed",
+          source: "dispatch-config",
+          retryable: true,
+          remediation: `the validation command ${v.name} needs ${undeclared.join(", ")}, which ${undeclared.length === 1 ? "is" : "are"} not on the agent's PATH: add ${undeclared.length === 1 ? "its directory" : "their directories"}`,
+          detail: {
+            command: v.name,
+            problem: "required-program-unavailable",
+            program: undeclared[0] ?? null,
+          },
         });
         break;
       }

@@ -80,7 +80,8 @@ export type DeliverStep =
   /** Issue #181 (2): the lifecycle refused a stage before its write (a clean stop). */
   | "stopped-refused"
   /** Issue #181 (2): the completion result's contract refused it during the delivery. */
-  | "stopped-contract";
+  | "stopped-contract"
+  | "throws-contract";
 export const REVIEW_DIGEST = "c".repeat(64);
 
 export interface World {
@@ -407,6 +408,15 @@ export function lifecycle(world: World): LifecyclePort {
       if (step === "refused")
         throw new LifecycleError("refused", "authorization-required", "no authorization");
       if (step === "throws") throw new LifecycleError("failed", "github-failed", "network");
+      if (step === "throws-contract")
+        throw new LifecycleError(
+          "refused",
+          "completion-invalid",
+          "the completion result is inconsistent or unsafe",
+          {
+            fields: ["outcome", "text.mention"],
+          },
+        );
       if (step === "incomplete") return { delivery: "incomplete", pullRequest: null };
       if (step === "stopped-refused")
         return {

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "`comforge dispatch readiness [--repository KEY] [--client ID]` reads whether each declared check can be attempted before authorization; validation commands may declare `requires` (programs, value names, network, browser) without changing an existing configuration's digest. An inconsistent or unsafe completion result (completed with a failing gate, a gate without its reason, an @mention) is now `completion-invalid` with the fields to redo, so the dispatcher relaunches within the approval instead of resending it forever. The dispatcher's heartbeat names its writer (pid, instance, mode, host digest, configuration revision) and a stopped `watch` says so: `status` reports `heartbeat.runtime` and never calls a stopped or exited writer fresh.",
+  "breaking": null,
+  "covers": []
+}

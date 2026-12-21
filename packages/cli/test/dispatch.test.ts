@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { randomBytes } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -105,6 +106,99 @@ function withRepository(w: World): void {
       : undefined,
   );
 }
+
+describe("issue #206: who wrote the heartbeat, and from which configuration", () => {
+  test("the heartbeat names its writer and the configuration revision it runs; status reports both", async () => {
+    world = createWorld();
+    withRepository(world);
+    const cfg = dispatchConfig(world);
+    const run = await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    expect(run.code).toBe(0);
+    const file = path.join(world.root, "dispatch-state", "heartbeat.json");
+    const record = JSON.parse(readFileSync(file, "utf8"));
+    expect(record).toMatchObject({ pid: process.pid, mode: "run" });
+    expect(record.instance).toMatch(/^[0-9a-f]{16}$/);
+    expect(record.configRevision).toBe(
+      createHash("sha256").update(readFileSync(cfg)).digest("hex"),
+    );
+    expect(record.host).toMatch(/^[0-9a-f]{16}$/);
+    const status = (await world.cli(["dispatch", "status", "--config", cfg])).json;
+    expect(status.heartbeat).toMatchObject({ stale: false });
+    expect(status.heartbeat.runtime).toMatchObject({
+      pid: process.pid,
+      mode: "run",
+      configRevision: record.configRevision,
+      sameHost: true,
+      process: "running",
+      stoppedAt: null,
+    });
+  });
+
+  test("a heartbeat whose writer has exited or stopped is never fresh, whatever its age", async () => {
+    world = createWorld();
+    withRepository(world);
+    const cfg = dispatchConfig(world);
+    await world.cli(["dispatch", "run", "--once", "--execute", "--config", cfg]);
+    const file = path.join(world.root, "dispatch-state", "heartbeat.json");
+    const record = JSON.parse(readFileSync(file, "utf8"));
+    // A process that has exited: its pid answers nothing any more.
+    const gone = spawnSync("true").pid as number;
+    writeFileSync(file, JSON.stringify({ ...record, pid: gone }));
+    let status = (await world.cli(["dispatch", "status", "--config", cfg])).json;
+    expect(status.heartbeat.runtime.process).toBe("exited");
+    expect(status.heartbeat.stale).toBe(true);
+    // A watch that stopped cleanly says so: stopped, not someone else's runtime.
+    writeFileSync(file, JSON.stringify({ ...record, mode: "watch", stoppedAt: record.at }));
+    status = (await world.cli(["dispatch", "status", "--config", cfg])).json;
+    expect(status.heartbeat).toMatchObject({ stale: true, stopped: true });
+    // A heartbeat from another host is not judged by a pid here: unknown, never "exited".
+    writeFileSync(file, JSON.stringify({ ...record, host: "0".repeat(16) }));
+    status = (await world.cli(["dispatch", "status", "--config", cfg])).json;
+    expect(status.heartbeat.runtime).toMatchObject({ sameHost: false, process: "unknown" });
+    expect(status.heartbeat.stale).toBe(false);
+    // A 0.7.0 heartbeat ({ at } only) reads as before: no runtime identity is invented.
+    writeFileSync(file, JSON.stringify({ at: record.at }));
+    status = (await world.cli(["dispatch", "status", "--config", cfg])).json;
+    expect(status.heartbeat.runtime).toBeNull();
+    expect(status.heartbeat.stale).toBe(false);
+  });
+});
+
+describe("issue #206 (R1): dispatch readiness", () => {
+  test("the trusted base's declared checks, by configuration key, before any authorization", async () => {
+    world = createWorld();
+    withRepository(world);
+    const cfg = dispatchConfig(world);
+    const r = await world.cli([
+      "dispatch",
+      "readiness",
+      "--repository",
+      "widgets",
+      "--config",
+      cfg,
+    ]);
+    expect(r.code).toBe(0);
+    const [only] = r.json.readiness;
+    expect(only).toMatchObject({
+      repository: "widgets",
+      agent: "claude-code",
+      declared: "trusted-base",
+    });
+    expect(
+      only.checks.map((c: { name: string; required: boolean }) => [c.name, c.required]),
+    ).toEqual([["check", true]]);
+    // The client's own settings decide here (no enforced policy): unknown, never ready.
+    expect(only.checks[0].status).toBe("unknown");
+    expect(only.summary).toMatchObject({ ready: 0, unknown: 1 });
+    // A GitHub name is not a key.
+    expect(
+      (await world.cli(["dispatch", "readiness", "--repository", "acme/widgets", "--config", cfg]))
+        .json.error,
+    ).toBe("usage");
+    // Nothing was queued, launched or written by reading readiness.
+    expect(existsSync(path.join(world.root, "dispatch-state", "heartbeat.json"))).toBe(false);
+  });
+});
 
 describe("comforge dispatch", () => {
   test("end to end on a real Git fixture: queued, authorized, started, run, verified, delivered", async () => {
@@ -957,6 +1051,56 @@ printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcom
     // The published record carries the lifecycle's identity, not the agent's.
     const record = await openContext(world.rt()).state.get(TICKET);
     expect(record?.publications.at(-1)?.commit).toBe(job.verifiedHead);
+  }, 60_000);
+
+  test("issue #206: an inconsistent or unsafe completion result is the agent's to redo, once, never resent as is", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    // Launch 1 commits and reports "completed" with a FAIL gate that has no reason and an
+    // @mention outside code: 0.7.0 held it as delivery-refused, and every retry re-sent the same
+    // result. Launch 2 (a continuation) commits nothing and reports consistently.
+    const cfg = dispatchConfig(world, { recovery: { enabled: true } });
+    const file = path.join(world.root, "agentbin", "claude");
+    writeFileSync(
+      file,
+      `#!/bin/sh
+case "$1" in
+  --version) echo "2.1.276 (Claude Code)"; exit 0;;
+  auth) echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0;;
+esac
+cat > "$HOME/prompt-$(ls "$HOME" | grep -c '^prompt-').txt"
+if [ ! -f dispatched.txt ]; then
+  echo "dispatched" > dispatched.txt
+  git add dispatched.txt
+  git -c user.name=Agent -c user.email=agent@example.invalid commit --quiet -m "feat: dispatched" -m "Ticket: ${TICKET}"
+  printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcome/v1","status":"completed","summary":"Added dispatched.txt.","title":"${TICKET}: dispatched","completion":{"outcome":"completed","sections":{"changed_behavior":"dispatched.txt exists, thanks @someone."},"findings":[],"changedArtifacts":[],"evidence":[],"validation":[{"gate":"unit","command":"sh check.sh","status":"FAIL"}],"limitations":[],"nextSteps":[]}}}'
+else
+  printf '{"type":"result","structured_output":{"schema":"comforge-dispatch-outcome/v1","status":"completed","summary":"Added dispatched.txt.","title":"${TICKET}: dispatched","completion":{"outcome":"completed","sections":{"changed_behavior":"dispatched.txt exists."},"findings":[],"changedArtifacts":[],"evidence":[],"validation":[{"gate":"unit","command":"sh check.sh","status":"PASS"}],"limitations":[],"nextSteps":[]}}}'
+fi
+`,
+    );
+    chmodSync(file, 0o755);
+    const jobId = await queued(world, cfg, ["--launches", "2"]);
+    await runOnce(world, cfg);
+    let job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.reason]).toEqual(["blocked", "completion-invalid"]);
+    const fields = String((job.reasonDetail as { fields?: string }).fields).split(",");
+    expect(fields).toEqual(
+      expect.arrayContaining(["outcome", "validation.reason", "text.mention"]),
+    );
+    expect(job.recovery).toMatchObject({ class: "repairable", action: "launch" });
+    expect(world.gh.pulls.size).toBe(0);
+
+    world.clock.now += 75_000;
+    await runOnce(world, cfg);
+    job = await jobOf(world, cfg, jobId);
+    expect([job.state, job.attempts.length, world.gh.pulls.size]).toEqual(["completed", 2, 1]);
+    const second = readFileSync(path.join(world.root, "home", "prompt-1.txt"), "utf8");
+    expect(second).toContain("the completion result was refused by its contract (fields:");
+    expect(second).toContain("text.mention");
+    // Names only: the refused text itself never reaches the next prompt.
+    expect(second).not.toContain("@someone");
   }, 60_000);
 
   test("a pull request whose answer was lost is read back by the lifecycle itself: one pull request", async () => {

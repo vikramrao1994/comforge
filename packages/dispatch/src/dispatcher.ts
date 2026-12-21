@@ -138,6 +138,7 @@ import {
 } from "./ports.ts";
 import { firstFailure, type PreflightFinding, resolveProgram, runPreflight } from "./preflight.ts";
 import { agentPrompt, type Continuation } from "./prompt.ts";
+import { planReadiness } from "./readiness.ts";
 import {
   backoffMs,
   type Checkpoint,
@@ -5211,6 +5212,12 @@ export function createDispatcher(options: DispatcherOptions) {
       try {
         delivered = await ports.lifecycle.deliver({ ...deliverInput, execute: true });
       } catch (error) {
+        // Issue #206: the plan passed but the write's own check refused the result (it can
+        // differ): still the agent's to redo, never a refusal retried with the same result.
+        if (error instanceof LifecycleError && error.code === "completion-invalid")
+          return await holdAt(null, "completion-invalid", {
+            fields: fieldsOf(error.detail).join(","),
+          });
         if (error instanceof LifecycleError && error.kind === "refused")
           return await holdAt("verify", "delivery-refused", { code: error.code });
         // A write may have happened: reconciled against the remote, never sent again blind.
@@ -5977,6 +5984,68 @@ export function createDispatcher(options: DispatcherOptions) {
     return { schema: SCHEMAS.result, policies: out, at: now() };
   }
 
+  /**
+   * 0.8.0 (issue #206, R1): whether each repository's declared checks can be attempted by a job
+   * of this dispatcher, per allowed agent, before any authorization: passive, from the trusted
+   * base's declarations and this configuration (`readiness.ts`). A repository whose declarations
+   * cannot be read says so (`declared: "unavailable"`); nothing is called ready from no facts.
+   */
+  async function readiness(opts: { repository?: string; agent?: string } = {}) {
+    if (opts.repository !== undefined && !config.repositories[opts.repository])
+      fail("usage", `no repository ${opts.repository} in the dispatch configuration`, {
+        repository: opts.repository,
+      });
+    const out: Record<string, unknown>[] = [];
+    for (const key of Object.keys(config.repositories).sort()) {
+      if (opts.repository !== undefined && key !== opts.repository) continue;
+      const entry = config.repositories[key] as RepositoryEntry;
+      const { lifecycle } = portsFor(key, entry);
+      let declared: Awaited<ReturnType<NonNullable<typeof lifecycle.repositoryChecks>>> | null =
+        null;
+      let problem: string | null = null;
+      if (!lifecycle.repositoryChecks) problem = "unsupported";
+      else
+        try {
+          declared = await lifecycle.repositoryChecks();
+        } catch (error) {
+          problem = error instanceof LifecycleError ? error.code : "unreadable";
+        }
+      for (const id of [...config.agents.allowed].sort()) {
+        if (opts.agent !== undefined && id !== opts.agent) continue;
+        const adapter = options.agents.get(id);
+        if (!adapter) continue;
+        const p = effectivePolicy(config, key, adapter);
+        const client = entryUnder(config.agents.clients[id] ?? AgentEntrySchema.parse({}), p);
+        let exe = "/nonexistent/agent";
+        try {
+          exe = resolveExecutable(adapter, client, {
+            pathVariable: options.env.PATH ?? "",
+            forbiddenRoots: [],
+          });
+        } catch {}
+        const base = {
+          repository: key,
+          agent: id,
+          policy: p.digest,
+          launchable: p.refusals.length === 0,
+        };
+        if (!declared) {
+          out.push({ ...base, declared: "unavailable", problem, checks: [], summary: null });
+          continue;
+        }
+        const plan = planReadiness({
+          checks: declared,
+          policy: p,
+          agentPath: agentEnvironment(options.env, exe, client).PATH ?? "",
+          verificationPath: options.env.PATH ?? "",
+          verifyValues: p.secrets.verify,
+        });
+        out.push({ ...base, declared: "trusted-base", problem: null, ...plan });
+      }
+    }
+    return { schema: SCHEMAS.result, readiness: out, at: now() };
+  }
+
   async function doctor(opts: { offline: boolean; repository?: string }) {
     if (opts.repository !== undefined && !config.repositories[opts.repository])
       fail("usage", `no repository ${opts.repository} in the dispatch configuration`, {
@@ -6431,6 +6500,7 @@ export function createDispatcher(options: DispatcherOptions) {
     deliverEvents,
     doctor,
     policies,
+    readiness,
     answer,
     followUp,
     isolation: () => isolationReport(config, host),

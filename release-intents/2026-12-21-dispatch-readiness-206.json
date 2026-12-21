@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Readiness before authorization: `readiness()` and the pure `planReadiness` say, per repository key and agent, whether each declared check can be attempted (a program on the agent's or verification's PATH, the enforced command allowlist, bound value names; network and browser needs are `unknown`, never ready). The launch preflight refuses, unspent, a check whose declared programs are not on the agent's PATH. A completion result refused at the delivery's write is `completion-invalid` (a bounded corrective launch), never `delivery-refused`.",
+  "breaking": null,
+  "covers": []
+}

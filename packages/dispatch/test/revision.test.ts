@@ -762,6 +762,14 @@ describe("R2: the preflight checks, one by one", () => {
   test("everything in order: no failure", () => {
     expect(failures(runPreflight(base()))).toEqual([]);
   });
+  test("issue #206 R1: a program a check declares, absent from the agent's PATH, refuses the launch", () => {
+    const needs = (programs: string[]) =>
+      base({ validation: [{ name: "check", run: ["sh", "check.sh"], requires: { programs } }] });
+    expect(failures(runPreflight(needs(["cargo-not-installed-anywhere"])))).toEqual([
+      ["validation-commands", "preflight-failed", "required-program-unavailable"],
+    ]);
+    expect(failures(runPreflight(needs(["sh"])))).toEqual([]);
+  });
   test("a provisioned .env fails; a committed one passes; unknown fails closed", () => {
     expect(failures(runPreflight(base({ envFiles: [".env"], tracked: () => new Set() })))).toEqual([
       ["env-files", "checkout-unsafe", "env-file"],

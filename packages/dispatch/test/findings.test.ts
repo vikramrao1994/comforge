@@ -136,6 +136,21 @@ describe("issue #181 (2): a refused delivery says why, and is blocked, not uncer
     expect(job.resumeAt ?? null).toBeNull();
   });
 
+  test("issue #206: a result refused by the write's own check is still the agent's to redo", async () => {
+    const r = rig();
+    r.world.lifecycle.deliver = "throws-contract";
+    await queueAndAuthorize(r);
+    await r.dispatcher.runOnce({ execute: true });
+    const job = await only(r);
+    expect(job).toMatchObject({
+      state: "blocked",
+      reason: "completion-invalid",
+      reasonDetail: { fields: "outcome,text.mention" },
+    });
+    // Not delivery-refused: a retry launches the agent to redo it, never resends the same result.
+    expect(job.resumeAt ?? null).toBeNull();
+  });
+
   test("a stop the lifecycle cannot vouch for stays uncertain, and now says where", async () => {
     const r = rig();
     r.world.lifecycle.deliver = "incomplete";
