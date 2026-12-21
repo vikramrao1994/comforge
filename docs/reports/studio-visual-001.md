@@ -181,10 +181,13 @@ readiness measurements: neither path changed, and their screens measured the sam
 
 ## Release
 
-- **#207's packages** (dispatch 0.8.0, cli 0.28.0, mcp 0.23.0): their release run started from
-  CI's green proof on `6f8dc208`; publication waits for the owner's approval of the
-  `comforge-release` environment. Records, Studio's pins and lockfile and Studio 0.1.6 follow in the
-  records pull request of this initiative, then Studio 0.1.6's protected
+- **#207's packages** are published and recorded: dispatch 0.8.0, cli 0.28.0 and mcp 0.23.0, from
+  `6f8dc208`, each read back against its tag with provenance (#210).
+- **Studio 0.1.6** is published from `f4797cd8`, the merge of #210:
+  <https://github.com/vikramrao1994/comforge/releases/tag/desktop%2Fv0.1.6>. Its record is the
+  release's own, byte for byte, and its four installers match both the record and the published
+  checksum files. The release refused twice first: a Linux test job on that commit hung and was
+  cancelled, so the CI gate was red; it published after the owner re-ran that job and then the
   release.
 - **Studio 0.1.7** (this change) is released after 0.1.6, from this pull request's merge, through the
   existing desktop release workflow; the public site's captures are bound to a recorded release, so
