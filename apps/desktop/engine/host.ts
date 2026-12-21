@@ -3,6 +3,7 @@
  * published: its own argument parser refuses an unknown flag, its own services read GitHub and
  * drive the lifecycle, and the dispatcher's decisions stay in `@comforge/dispatch`.
  */
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -116,7 +117,7 @@ async function runRoute(
   params: Record<string, unknown>,
   options: HostOptions,
 ): Promise<{ result: Record<string, unknown>; exit: number }> {
-  const { args, grant, files = [] } = route.argv(params as never);
+  const { args, grant, files = [], output } = route.argv(params as never);
   const repository = route.scope === "repository";
   const argv = repository ? [...args] : ["dispatch", ...args];
   if (!repository && options.configFile) argv.push("--config", options.configFile);
@@ -127,8 +128,10 @@ async function runRoute(
     throw new CliError("not-found", "the repository folder is not there any more", {});
   let scratch: string | null = null;
   try {
-    if (grant !== undefined || files.length > 0)
+    if (grant !== undefined || files.length > 0 || output)
       scratch = mkdtempSync(path.join(tmpdir(), "comforge-desktop-"));
+    const outFile = output ? path.join(scratch as string, output.name) : null;
+    if (output && outFile) argv.push(output.flag, outFile);
     // The pinned CLI reads a signed envelope and a specification's body from files: private
     // ones in a directory of their own, removed afterwards. Their names are the route's, never
     // the window's.
@@ -150,10 +153,39 @@ async function runRoute(
       interactive: options.interactive ?? (() => false),
     };
     const r = await runCommand(parseArgs(argv), rt);
+    if (output && outFile)
+      return { result: readOutput(r.result, outFile, output.maxBytes), exit: r.exit ?? 0 };
     return { result: r.result, exit: r.exit ?? 0 };
   } finally {
     if (scratch) rmSync(scratch, { recursive: true, force: true });
   }
+}
+
+/**
+ * The file a route asked the CLI to write, read back: bounded, with its size and SHA-256 computed
+ * here, as base64. The CLI's own answer loses the private path it was given.
+ */
+export function readOutput(
+  result: Record<string, unknown>,
+  file: string,
+  maxBytes: number,
+): Record<string, unknown> {
+  const { file: _path, ...rest } = result;
+  if (!existsSync(file)) throw new CliError("not-found", "the CLI wrote no file", {});
+  const size = statSync(file).size;
+  if (size > maxBytes)
+    throw new CliError(
+      "conflict",
+      `the file is ${size} bytes; the viewer reads at most ${maxBytes}`,
+      { size, maxBytes, code: "artifact-too-large" },
+    );
+  const bytes = readFileSync(file);
+  return {
+    ...rest,
+    size,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    base64: bytes.toString("base64"),
+  };
 }
 
 /** One request, one response. Never throws: a refusal is a typed failure. */

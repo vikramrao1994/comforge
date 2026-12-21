@@ -54,6 +54,18 @@ export interface Bridge {
   /** The native file picker: handles, names and sizes of the files chosen; refusals by reason. */
   artifactPick(): Promise<{ files: PickedFile[]; refused: { code: string; message: string }[] }>;
   repositoryRebuildKnowledge(handle: string): Promise<Json>;
+  /**
+   * Issue #208: saves one verified artifact where the person chooses in the native save dialog.
+   * The window names the repository handle, the issue or pull request and the artifact id; the
+   * native side fetches, checks the digest again and writes only the chosen file.
+   */
+  artifactSave(
+    handle: string,
+    target: "issue" | "pull",
+    number: number,
+    id: string,
+    filename: string,
+  ): Promise<{ saved: boolean; bytes: number; sha256: string }>;
   secretSet(repositoryKey: string, name: string): Promise<{ account: string }>;
   /**
    * Each bound account's state in the credential store (issue #206): never a value. A 0.1.5
@@ -137,6 +149,8 @@ export function nativeBridge(invoke: Invoke): Bridge {
       call("repository_apply", { planId, digest, envelope: envelope ?? null }),
     artifactPick: () => call("artifact_pick"),
     repositoryRebuildKnowledge: (handle) => call("repository_rebuild_knowledge", { handle }),
+    artifactSave: (handle, target, number, id, filename) =>
+      call("artifact_save", { handle, target, number, id, filename }),
     secretSet: (repositoryKey, name) => call("secret_set", { repositoryKey, name }),
     secretStatus: (accounts) => call("secret_status", { accounts }),
     secretDelete: (account) => call("secret_delete", { account }),

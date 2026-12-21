@@ -486,6 +486,10 @@ fn repository_read(app: Shared, handle: String, method: String, params: Value) -
     app.repository_read(&handle, &method, params)
 }
 #[tauri::command(async)]
+fn artifact_save(app: Shared, handle: String, target: String, number: u64, id: String, filename: String) -> Result<Value> {
+    app.artifact_save(&handle, &target, number, &id, &filename)
+}
+#[tauri::command(async)]
 fn repository_preview(app: Shared, handle: String, kind: String, params: Value) -> Result<Value> {
     app.repository_preview(&handle, &kind, params)
 }
@@ -740,6 +744,7 @@ fn main() {
             repository_open,
             repository_identity,
             repository_read,
+            artifact_save,
             repository_preview,
             repository_apply,
             repository_rebuild_knowledge,

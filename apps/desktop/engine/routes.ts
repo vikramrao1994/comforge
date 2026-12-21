@@ -17,10 +17,22 @@ export interface TextFile {
   text: string;
 }
 
+/**
+ * A file the CLI writes for the host to read back (issue #208: an artifact's verified bytes): the
+ * host names it in a private temporary directory, reads at most `maxBytes` of it and removes it.
+ * The window never names a path, and nothing is left on disk.
+ */
+export interface OutputFile {
+  flag: "--output";
+  name: string;
+  maxBytes: number;
+}
+
 export interface Argv {
   args: string[];
   grant?: unknown;
   files?: TextFile[];
+  output?: OutputFile;
 }
 
 export interface Route {
@@ -104,6 +116,9 @@ const specArgs = (p: z.infer<typeof specParams>): Argv => ({
 });
 
 // ── Artifacts: the published `comforge artifacts`, files chosen in the native picker only ──
+const artifactId = z.string().regex(/^art_[0-9a-f]{24}$/, "an artifact id");
+/** The largest artifact read back for the viewer: its base64 fits one engine answer (8 MiB). */
+export const MAX_ARTIFACT_BYTES = 5 * 1024 * 1024;
 /** A file the native side resolved from a handle the person picked: absolute, no parent segment. */
 const pickedFile = checkout;
 const purpose = z.enum(["input", "output", "evidence", "review", "reference"]);
@@ -564,6 +579,33 @@ export const ROUTES = {
   artifactsList: repositoryRoute("read", z.strictObject({ checkout, issue: issueNumber }), (p) => ({
     args: ["artifacts", "list", "--issue", String(p.issue)],
   })),
+  /** Issue #208: a pull request's artifact manifests and unmanaged attachments; nothing is downloaded. */
+  artifactsListPull: repositoryRoute(
+    "read",
+    z.strictObject({ checkout, pr: issueNumber }),
+    (p) => ({
+      args: ["artifacts", "list", "--pr", String(p.pr)],
+    }),
+  ),
+  /**
+   * Issue #208: one artifact's bytes for the viewer, verified by the published `artifacts get`
+   * (size and SHA-256 against its trusted manifest; refused when revoked, expired or untrusted).
+   * Written to the host's private file, returned bounded and base64-encoded, then removed. A read:
+   * nothing is written in the checkout or on GitHub.
+   */
+  artifactsGet: repositoryRoute(
+    "read",
+    z.strictObject({
+      checkout,
+      target: z.enum(["issue", "pull"]),
+      number: issueNumber,
+      id: artifactId,
+    }),
+    (p) => ({
+      args: ["artifacts", "get", p.target === "issue" ? "--issue" : "--pr", String(p.number), p.id],
+      output: { flag: "--output", name: "artifact.bin", maxBytes: MAX_ARTIFACT_BYTES },
+    }),
+  ),
   /** A pull request's advisory reviews, with integrity, provenance and staleness. Never an approval. */
   reviewList: repositoryRoute("read", z.strictObject({ checkout, pr: issueNumber }), (p) => ({
     args: ["review", "list", String(p.pr)],

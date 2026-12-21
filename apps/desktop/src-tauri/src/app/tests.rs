@@ -1280,3 +1280,44 @@ fn a_read_lane_request_starts_its_own_engine_and_leaves_the_authority_lane_alone
     r.app.engines_shutdown();
     assert!(!r.app.engine.connected() && !r.app.reads.connected());
 }
+
+#[test]
+fn an_artifact_is_saved_only_where_the_person_chose_and_only_if_its_bytes_check_out() {
+    use super::repositories::{decode_base64, suggested_name, write_artifact};
+    assert_eq!(decode_base64("aGVsbG8=").unwrap(), b"hello");
+    assert_eq!(decode_base64("aGk=").unwrap(), b"hi");
+    assert_eq!(decode_base64("").unwrap(), b"");
+    for bad in ["aGVsbG8", "aGV=bG8=", "a===", "aGVs*G8="] {
+        assert!(decode_base64(bad).is_none(), "{bad}");
+    }
+    assert_eq!(suggested_name("../../etc/passwd"), "passwd");
+    assert_eq!(suggested_name(".hidden"), "hidden");
+    assert_eq!(suggested_name("a\u{0}b\nc.png"), "abc.png");
+    assert_eq!(suggested_name("/"), "artifact");
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("out.bin");
+    let digest = crate::engine::sha256_hex(b"hello");
+    let ok = write_artifact(&file, &json!({ "base64": "aGVsbG8=", "size": 5, "sha256": digest })).unwrap();
+    assert_eq!(ok["bytes"], 5);
+    assert_eq!(std::fs::read(&file).unwrap(), b"hello");
+    assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+    // A digest or size the bytes do not match writes nothing.
+    let other = dir.path().join("other.bin");
+    let wrong = write_artifact(&other, &json!({ "base64": "aGVsbG8=", "size": 5, "sha256": "0".repeat(64) })).unwrap_err();
+    assert_eq!(wrong.code, "artifact-integrity");
+    assert_eq!(write_artifact(&other, &json!({ "base64": "aGVsbG8=", "size": 6, "sha256": digest })).unwrap_err().code, "artifact-integrity");
+    assert_eq!(write_artifact(&other, &json!({ "size": 5 })).unwrap_err().code, "artifact-unreadable");
+    assert!(!other.exists());
+}
+
+#[test]
+fn an_artifact_save_with_a_bad_target_or_id_is_refused_before_any_dialog() {
+    let r = rig();
+    *r.script.file.lock().unwrap() = Some(r.root.join("never.bin"));
+    for (target, number, id) in [("commit", 7, "art_0123456789abcdef01234567"), ("issue", 0, "art_0123456789abcdef01234567"), ("issue", 7, "../art"), ("issue", 7, "art_0123456789ABCDEF01234567")] {
+        assert_eq!(r.app.artifact_save("handle", target, number, id, "a.png").unwrap_err().code, "params-invalid", "{target} {number} {id}");
+    }
+    // A handle the person never picked is refused before the dialog too.
+    assert_eq!(r.app.artifact_save("not-a-handle", "issue", 7, "art_0123456789abcdef01234567", "a.png").unwrap_err().code, "repository-unknown");
+    assert!(!r.root.join("never.bin").exists());
+}

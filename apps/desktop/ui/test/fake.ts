@@ -2,6 +2,7 @@
 import type { Bridge, Json } from "../bridge.ts";
 import type { EnvDiscovery } from "../permissions.ts";
 import type { DispatchEvent, FollowUpSetting, JobSummary, RuntimeState, StatusResult, UpdateState } from "../types.ts";
+import { base64, type FixtureArtifact, sha256Hex } from "./artifactFixtures.ts";
 
 export const DIGEST = "a".repeat(64);
 
@@ -77,6 +78,10 @@ export interface Fake extends Bridge {
     digest?: string;
     /** More of a job's record, by job id, merged into what `inspect` returns (delivery, heads…). */
     records?: Record<string, Json>;
+    /** Issue #208: the files on the issue and the pull request, with their bytes (synthetic). */
+    artifacts?: { issue: FixtureArtifact[]; pull: FixtureArtifact[]; unmanaged: Record<string, unknown>[] };
+    /** More configured repositories beside `widgets`, by configuration key (issue #208's large fixture). */
+    extraRepositories?: Record<string, { repository: string; repositoryId: number; checkout: string }>;
     /** The issue a specification was published as (the next dry run replays it). */
     published?: number;
     /** The repository asks for the owner's grant for each publication. */
@@ -157,6 +162,7 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
                   }
                 : {}),
             },
+            ...(state.extraRepositories ?? {}),
           },
           agents: { default: "claude-code", allowed: ["claude-code"] },
         }
@@ -455,6 +461,28 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         if (method === "knowledgeStatus") return { kind: "status", freshness: freshness(), index: { documents: 214, sections: 3110 } } as never;
         if (method === "knowledgeSearch") return knowledgeSearch(String(params.query)) as never;
         if (method === "knowledgeGet") return knowledgeGet(String(params.path), params.section as string | undefined) as never;
+        if (method === "artifactsList" && state.artifacts)
+          return { artifacts: state.artifacts.issue.map((a) => a.listed), unmanaged: state.artifacts.unmanaged, invalidMarkers: 0 } as never;
+        if (method === "artifactsListPull") return { artifacts: (state.artifacts?.pull ?? []).map((a) => a.listed), unmanaged: [], invalidMarkers: 0 } as never;
+        if (method === "artifactsGet") {
+          // As the published `artifacts get` does: a withdrawn, expired or untrusted file, or bytes
+          // that do not match the manifest, are refused; nothing is returned.
+          const all = [...(state.artifacts?.issue ?? []), ...(state.artifacts?.pull ?? [])];
+          const found = all.find((a) => (a.listed.manifest as { id: string }).id === params.id);
+          const l = found?.listed as { manifest: { bytes: number; sha256: string }; revoked: boolean; expired: boolean; trusted: boolean } | undefined;
+          if (!found || !l) return Promise.reject({ code: "not-found", message: `no artifact ${String(params.id)}`, detail: {} }) as never;
+          if (l.revoked || l.expired || !l.trusted)
+            return Promise.reject({ code: "conflict", message: "the artifact is withdrawn, expired or untrusted", detail: {} }) as never;
+          if (!found.bytes)
+            return Promise.reject({ code: "conflict", message: "the file is larger than the viewer reads", detail: { code: "artifact-too-large" } }) as never;
+          if (sha256Hex(found.bytes) !== l.manifest.sha256)
+            return Promise.reject({
+              code: "conflict",
+              message: "the downloaded bytes do not match the manifest's SHA-256",
+              detail: { code: "digest-mismatch" },
+            }) as never;
+          return { manifest: l.manifest, verified: true, size: found.bytes.length, sha256: sha256Hex(found.bytes), base64: base64(found.bytes) } as never;
+        }
         if (method === "artifactsList")
           return {
             artifacts: (state.attached ?? []).map((f) => ({
@@ -572,6 +600,8 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
       })),
     notifyTest: () => record("notifyTest", [], () => ({ sent: true })),
     repositoryRebuildKnowledge: (handle) => record("repositoryRebuildKnowledge", [handle], () => ({})),
+    artifactSave: (handle, target, number, id, filename) =>
+      record("artifactSave", [handle, target, number, id, filename], () => ({ saved: true, bytes: 0, sha256: "" })),
     secretSet: (key, name) => record("secretSet", [key, name], () => ({ account: `CFDS_${key.toUpperCase()}__${name}` })),
     secretStatus: (accounts) =>
       record("secretStatus", [accounts], () =>

@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { call } from "../host.ts";
-import { ROUTES } from "../routes.ts";
+import { call, readOutput } from "../host.ts";
+import { MAX_ARTIFACT_BYTES, ROUTES } from "../routes.ts";
 
 /** A committed repository with no Comforge configuration and no JavaScript in it. */
 function goRepository(options: { remote?: boolean } = {}): { checkout: string; env: Record<string, string> } {
@@ -182,6 +182,42 @@ describe("specifications, artifacts, knowledge and reviews", () => {
     const write = ROUTES.artifactsAttach.argv(ROUTES.artifactsAttach.params.parse(p) as never).args;
     expect(write).toEqual([...plan.slice(0, 8), "--execute", "/picked/a.png", "/picked/b.md"]);
     expect(ROUTES.artifactsList.argv({ checkout: "/r", issue: 7 } as never).args).toEqual(["artifacts", "list", "--issue", "7"]);
+  });
+
+  test("issue #208: the viewer lists a pull request's files and reads one verified artifact into the host's own file", () => {
+    expect(ROUTES.artifactsListPull.argv({ checkout: "/r", pr: 9 } as never).args).toEqual(["artifacts", "list", "--pr", "9"]);
+    const get = ROUTES.artifactsGet.argv(
+      ROUTES.artifactsGet.params.parse({ checkout: "/r", target: "pull", number: 9, id: "art_0123456789abcdef01234567" }) as never,
+    );
+    expect(get.args).toEqual(["artifacts", "get", "--pr", "9", "art_0123456789abcdef01234567"]);
+    // The host names the output file; the window can name neither a path nor a flag.
+    expect(get.output).toEqual({ flag: "--output", name: "artifact.bin", maxBytes: MAX_ARTIFACT_BYTES });
+    for (const id of ["../x", "art_0123", "--output", "art_0123456789ABCDEF01234567"])
+      expect(ROUTES.artifactsGet.params.safeParse({ checkout: "/r", target: "issue", number: 9, id }).success).toBe(false);
+    expect(
+      ROUTES.artifactsGet.params.safeParse({ checkout: "/r", target: "issue", number: 9, id: "art_0123456789abcdef01234567", output: "/tmp/x" }).success,
+    ).toBe(false);
+    expect(ROUTES.artifactsGet.params.safeParse({ checkout: "/r", target: "commit", number: 9, id: "art_0123456789abcdef01234567" }).success).toBe(false);
+  });
+
+  test("issue #208: the file read back is bounded, digested here, and its private path never returned", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "artifact-read-"));
+    try {
+      const file = path.join(dir, "artifact.bin");
+      writeFileSync(file, "hello");
+      const r = readOutput({ repository: "example/widgets", verified: true, file }, file, 10);
+      expect(r).toEqual({
+        repository: "example/widgets",
+        verified: true,
+        size: 5,
+        sha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+        base64: Buffer.from("hello").toString("base64"),
+      });
+      expect(() => readOutput({}, file, 4)).toThrow(/at most 4/);
+      expect(() => readOutput({}, path.join(dir, "missing"), 10)).toThrow(/no file/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test("an owner's grant for one attachment batch is passed as a file, only to the write", () => {

@@ -19,6 +19,7 @@ const COMMANDS: &[&str] = &[
     "repository_apply",
     "repository_rebuild_knowledge",
     "artifact_pick",
+    "artifact_save",
     "secret_set",
     "secret_status",
     "secret_delete",

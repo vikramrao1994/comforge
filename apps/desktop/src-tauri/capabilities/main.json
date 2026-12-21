@@ -23,6 +23,7 @@
     "allow-repository-apply",
     "allow-repository-rebuild-knowledge",
     "allow-artifact-pick",
+    "allow-artifact-save",
     "allow-secret-set",
     "allow-secret-status",
     "allow-secret-delete",

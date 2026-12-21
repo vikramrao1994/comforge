@@ -77,6 +77,8 @@ impl App {
             "knowledgeGet",
             "policyRead",
             "artifactsList",
+            "artifactsListPull",
+            "artifactsGet",
             "reviewList",
         ];
         if !READS.contains(&method) || !params.is_object() {
@@ -86,6 +88,29 @@ impl App {
         params["checkout"] = json!(checkout.to_string_lossy());
         self.ready()?;
         Ok(self.client(method).call(method, params, NETWORK_TIMEOUT)?.result)
+    }
+
+    /// Issue #208: saves one artifact where the person chooses, after the native save dialog.
+    /// The bytes are the published `artifacts get` (verified against the trusted manifest by the
+    /// engine), checked again here against the digest the engine computed, and written only to
+    /// the file the person picked (0600). Nothing else is written; a cancelled dialog writes
+    /// nothing and fetches nothing.
+    pub fn artifact_save(&self, handle: &str, target: &str, number: u64, id: &str, filename: &str) -> Result<Value> {
+        if !matches!(target, "issue" | "pull") || number == 0 {
+            return Err(AppError::new("params-invalid", "an artifact is on an issue or a pull request"));
+        }
+        let id_ok = id.len() == 28 && id.starts_with("art_") && id[4..].bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+        if !id_ok {
+            return Err(AppError::new("params-invalid", "not an artifact id"));
+        }
+        let checkout = self.workspace.resolve(handle)?;
+        let Some(file) = self.prompts.save_file(&suggested_name(filename)) else {
+            return Err(AppError::new("cancelled", "nothing was saved"));
+        };
+        self.ready()?;
+        let params = json!({ "checkout": checkout.to_string_lossy(), "target": target, "number": number, "id": id });
+        let answer = self.client("artifactsGet").call("artifactsGet", params, NETWORK_TIMEOUT)?.result;
+        write_artifact(&file, &answer)
     }
 
     fn plan_methods(kind: &str) -> Result<(&'static str, &'static str)> {
@@ -379,4 +404,71 @@ pub fn relaxations(preview: &Value) -> String {
         "{lead}\n{}\nA relaxation needs the owner's review before it is merged.\n\n",
         if relaxed.is_empty() { "• the engine could not classify the change".to_owned() } else { relaxed.join("\n") }
     )
+}
+
+
+/// A name for the save dialog: the artifact's file name without any directory, control
+/// character or leading dot, bounded; the person can still change it.
+pub fn suggested_name(filename: &str) -> String {
+    let base = filename.rsplit(['/', '\\']).next().unwrap_or("");
+    let clean: String = base.chars().filter(|c| !c.is_control()).collect::<String>().trim_start_matches('.').chars().take(200).collect();
+    if clean.trim().is_empty() { "artifact".to_owned() } else { clean }
+}
+
+/// Writes the engine's answer for one artifact to the chosen file, after checking that the
+/// decoded bytes are the size and SHA-256 the engine reported. Never writes a partial answer.
+pub fn write_artifact(file: &Path, answer: &Value) -> Result<Value> {
+    let invalid = || AppError::new("artifact-unreadable", "the engine's answer did not carry the file");
+    let b64 = answer["base64"].as_str().ok_or_else(invalid)?;
+    let bytes = decode_base64(b64).ok_or_else(invalid)?;
+    let size = answer["size"].as_u64().ok_or_else(invalid)?;
+    let digest = answer["sha256"].as_str().ok_or_else(invalid)?;
+    if bytes.len() as u64 != size || crate::engine::sha256_hex(&bytes) != digest {
+        return Err(AppError::new("artifact-integrity", "the bytes are not the ones the engine verified; nothing was saved"));
+    }
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut out = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(file)
+        .map_err(|e| crate::error::io("the file could not be written", e))?;
+    out.write_all(&bytes).map_err(|e| crate::error::io("the file could not be written", e))?;
+    Ok(json!({ "saved": true, "bytes": bytes.len(), "sha256": digest }))
+}
+
+/// Standard base64 (with padding), as the engine writes it; None on anything else.
+pub fn decode_base64(text: &str) -> Option<Vec<u8>> {
+    let value = |c: u8| -> Option<u32> {
+        match c {
+            b'A'..=b'Z' => Some(u32::from(c - b'A')),
+            b'a'..=b'z' => Some(u32::from(c - b'a') + 26),
+            b'0'..=b'9' => Some(u32::from(c - b'0') + 52),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    };
+    let bytes = text.as_bytes();
+    if bytes.len() % 4 != 0 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
+    for (i, chunk) in bytes.chunks(4).enumerate() {
+        let last = i == bytes.len() / 4 - 1;
+        let pad = chunk.iter().rev().take_while(|&&c| c == b'=').count();
+        if pad > 2 || (pad > 0 && !last) {
+            return None;
+        }
+        let mut n = 0u32;
+        for &c in &chunk[..4 - pad] {
+            n = (n << 6) | value(c)?;
+        }
+        n <<= 6 * pad as u32;
+        let three = [(n >> 16) as u8, (n >> 8) as u8, n as u8];
+        out.extend_from_slice(&three[..3 - pad]);
+    }
+    Some(out)
 }
