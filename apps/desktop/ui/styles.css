@@ -67,7 +67,9 @@ code, pre { font-family: var(--font-mono); font-size: 0.85em; }
 pre { background: var(--ui-bg-muted); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); padding: var(--desk-space-3); overflow: auto; max-height: 22rem; white-space: pre-wrap; word-break: break-word; }
 pre.code-surface { border-color: var(--site-code-border); }
 small, .muted { color: var(--ui-text-muted); font-size: var(--desk-text-meta); }
-label, .label { display: block; font-size: var(--desk-text-meta); margin: var(--desk-space-3) 0 var(--desk-space-1); color: var(--ui-text-toned); }
+/* A form field's caption. Not a component's own label (a checkbox's root is a <label data-slot>): an
+   unlayered rule would override its layered layout and push its text below the box (#206). */
+label:not([data-slot]), .label { display: block; font-size: var(--desk-text-meta); margin: var(--desk-space-3) 0 var(--desk-space-1); color: var(--ui-text-toned); }
 details { border-top: 1px solid var(--ui-border); padding: var(--desk-space-2) 0; }
 summary { cursor: pointer; color: var(--ui-text-toned); }
 strong { color: var(--ui-text-highlighted); }
