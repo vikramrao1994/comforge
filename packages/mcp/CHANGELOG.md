@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.1
+
+- Pins @comforge/cli 0.28.0 and takes @comforge/dispatch 0.8.0 as its peer; a prepared record of the dispatch control now binds the approved policy and follow-up budget, so a stored record cannot disagree with its payload.
+
 ## 0.22.0
 
 - Issue #198: comforge_artifacts_attach accepts an owner-signed grant in owner-grant repositories served with a checkout: the dry run returns the batch digest and grant template, execution needs the grant for that exact batch. Remote (checkout-free) servers still refuse owner-grant artifact writes.
