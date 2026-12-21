@@ -298,13 +298,22 @@ export interface McpServerReadiness {
     | "secret-env-withheld"
     | "client-not-enforceable"
     | "declared-unverified"
+    /** 0.8.0 (R5): a remote server's credential is not in the dispatcher's environment. */
+    | "auth-missing"
   )[];
   /** The variable names concerned (never values). */
   env: string[];
 }
 
 export function mcpReadiness(input: {
-  servers: readonly { id: string; command: string; env: readonly string[]; mode: string }[];
+  servers: readonly {
+    id: string;
+    command: string;
+    env: readonly string[];
+    mode: string;
+    url?: string;
+    auth?: { kind: string; secret?: string; refreshSecret?: string };
+  }[];
   enforcement: string;
   env: Readonly<Record<string, string | undefined>>;
   executable(file: string): boolean;
@@ -314,7 +323,20 @@ export function mcpReadiness(input: {
     const reasons: McpServerReadiness["reasons"] = [];
     const env: string[] = [];
     if (input.enforcement !== "enforced") reasons.push("client-not-enforceable");
-    if (!input.executable(s.command)) reasons.push("command-missing");
+    if (s.url) {
+      // A remote server: its credential, by name, must be in the dispatcher's environment.
+      // Whether its destination answers is the owner's probe (`mcp-probe`), never assumed.
+      const secret =
+        s.auth?.kind === "bearer"
+          ? s.auth.secret
+          : s.auth?.kind === "oauth"
+            ? s.auth.refreshSecret
+            : null;
+      if (secret && input.env[secret] === undefined) {
+        reasons.push("auth-missing");
+        env.push(secret);
+      }
+    } else if (!input.executable(s.command)) reasons.push("command-missing");
     const secret = s.env.filter((n) => input.secretEnv.test(n));
     const absent = s.env.filter((n) => !input.secretEnv.test(n) && input.env[n] === undefined);
     if (secret.length > 0) reasons.push("secret-env-withheld");

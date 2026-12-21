@@ -92,6 +92,11 @@ export interface PreflightInput {
   forbiddenRoots: readonly string[];
   /** Revision 2 (R8): the dispatcher's MCP proxy (runtime and script), checked like a server. */
   mcpProxy?: { executable: string; script: string };
+  /**
+   * 0.8.0 (issue #206 R5): names set in the dispatcher's environment (values never), to check a
+   * remote MCP server's credential before a launch is spent.
+   */
+  dispatcherEnv?: readonly string[];
   /** Which of `names` the checkout tracks; null when Git cannot say. Injectable for tests. */
   tracked?: (checkout: string, names: readonly string[]) => Set<string> | null;
 }
@@ -457,6 +462,35 @@ export function runPreflight(input: PreflightInput): PreflightFinding[] {
   // 6. MCP servers the policy gives: a program the repository cannot have chosen.
   for (const s of policy.mcp.servers) {
     let problem: string | null = null;
+    if (s.url) {
+      // A remote server: nothing is started for it but the relay; its credential, by name, must
+      // be in the dispatcher's environment (it never reaches the agent).
+      const secret =
+        s.auth?.kind === "bearer"
+          ? s.auth.secret
+          : s.auth?.kind === "oauth"
+            ? s.auth.refreshSecret
+            : null;
+      if (secret && input.dispatcherEnv && !input.dispatcherEnv.includes(secret))
+        problem = "auth-missing";
+      if (!problem && input.mcpProxy)
+        for (const file of [input.mcpProxy.executable, input.mcpProxy.script]) {
+          const why = unsafeProgram(file, input.forbiddenRoots);
+          if (why) problem = `proxy-${why}`;
+        }
+      if (problem) {
+        fail({
+          check: "mcp-servers",
+          reason: "preflight-failed",
+          source: "repository-policy",
+          retryable: true,
+          remediation: `the remote MCP server ${s.id} cannot be reached as configured (${problem}): ${problem === "auth-missing" ? "set its credential in the dispatcher's environment" : "reinstall the dispatcher"}`,
+          detail: { server: s.id, problem },
+        });
+        break;
+      }
+      continue;
+    }
     try {
       const real = realpathSync(s.command);
       const st = statSync(real);

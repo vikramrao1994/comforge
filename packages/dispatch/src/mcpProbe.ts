@@ -1,4 +1,5 @@
 import { toolSchemaDigest } from "./mcpProxy.ts";
+import { openRemoteSession, RemoteMcpError, type RemoteServer } from "./mcpRemote.ts";
 
 /**
  * 0.8.0 (issue #206 R4 §1): what one owner-initiated handshake with an MCP server found:
@@ -21,8 +22,11 @@ export interface McpProbe {
   ok: boolean;
   server: { name: string | null; version: string | null };
   tools: ProbedTool[];
-  /** Why it did not complete: no answer in time, the server exited, or answered off-protocol. */
-  failure: "timeout" | "exited" | "protocol" | null;
+  /**
+   * Why it did not complete: no answer in time, the server exited, or answered off-protocol;
+   * for a remote server (0.8.0, R5) also why it was not reached (`remote:<reason>`).
+   */
+  failure: "timeout" | "exited" | "protocol" | `remote:${string}` | null;
   /** True when the server listed more tools than are kept (200). */
   truncated: boolean;
 }
@@ -64,4 +68,44 @@ export function probeResult(
     failure: failure ?? (listed ? null : "protocol"),
     truncated: tools.length > PROBE_MAX_TOOLS,
   };
+}
+
+/**
+ * 0.8.0 (issue #206 R5): the owner's handshake with a remote server, made by the dispatcher as
+ * its broker would: initialize and tools/list, under a deadline. The credential is used, never
+ * returned; a refusal names its reason only.
+ */
+export async function probeRemote(
+  server: RemoteServer,
+  env: Readonly<Record<string, string | undefined>>,
+  timeoutMs: number,
+  io: { fetch?: typeof fetch; resolve?: (host: string) => Promise<string[]> } = {},
+): Promise<McpProbe> {
+  const answers = new Map<unknown, unknown>();
+  try {
+    const session = await openRemoteSession({
+      server,
+      env,
+      timeoutMs,
+      ...io,
+      onMessage: (m) => answers.set((m as { id?: unknown }).id, m),
+    });
+    await session.send({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "comforge-dispatch-probe", version: "1" },
+      },
+    });
+    await session.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+    await session.send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
+    await session.close();
+    return probeResult(answers.get(1), answers.get(2), null);
+  } catch (e) {
+    const reason = e instanceof RemoteMcpError ? e.reason : "http-error";
+    return probeResult(undefined, undefined, reason === "timeout" ? "timeout" : `remote:${reason}`);
+  }
 }

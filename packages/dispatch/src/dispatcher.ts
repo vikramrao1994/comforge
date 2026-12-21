@@ -110,10 +110,11 @@ import { type McpBroker, startMcpBroker } from "./mcpBroker.ts";
 import {
   type DiscoveryHost,
   discoveredLaunch,
+  discoveredRemote,
   discoverMcpServers,
   type McpClient,
 } from "./mcpDiscovery.ts";
-import { type McpProbe, probeResult } from "./mcpProbe.ts";
+import { type McpProbe, probeRemote, probeResult } from "./mcpProbe.ts";
 import {
   ACTIVE_STATES,
   type AgentOutcome,
@@ -4693,6 +4694,7 @@ export function createDispatcher(options: DispatcherOptions) {
           envFiles: boundary.envFiles,
           forbiddenRoots: [entry.checkout, prepared.checkout],
           mcpProxy: MCP_PROXY,
+          dispatcherEnv: Object.keys(options.env).filter((k) => typeof options.env[k] === "string"),
         });
         const failed = firstFailure(findings);
         if (failed) return await preflightFailed(failed);
@@ -5006,18 +5008,34 @@ export function createDispatcher(options: DispatcherOptions) {
                 attempt: n,
                 env: options.env,
                 now: clock,
-                servers: brokered.map((sv) => ({
-                  id: sv.id,
-                  tools: sv.tools,
-                  pins: sv.pins,
-                  command: sv.command,
-                  args: sv.args,
-                  env: Object.fromEntries(
-                    sv.env
-                      .filter((v) => !SECRET_ENV.test(v) && typeof options.env[v] === "string")
-                      .map((v) => [v, options.env[v] as string]),
-                  ),
-                })),
+                servers: brokered.map((sv) =>
+                  sv.url
+                    ? {
+                        id: sv.id,
+                        tools: sv.tools,
+                        pins: sv.pins,
+                        remote: {
+                          id: sv.id,
+                          url: sv.url,
+                          auth: sv.auth ?? { kind: "none" as const },
+                          ...(sv.allowPrivate ? { allowPrivate: true } : {}),
+                        },
+                      }
+                    : {
+                        id: sv.id,
+                        tools: sv.tools,
+                        pins: sv.pins,
+                        command: sv.command,
+                        args: sv.args,
+                        env: Object.fromEntries(
+                          sv.env
+                            .filter(
+                              (v) => !SECRET_ENV.test(v) && typeof options.env[v] === "string",
+                            )
+                            .map((v) => [v, options.env[v] as string]),
+                        ),
+                      },
+                ),
               })
             : null;
         const launch = pre.adapter.launch({
@@ -6441,9 +6459,10 @@ export function createDispatcher(options: DispatcherOptions) {
         // to them gets none, and says so here).
         const declaredMcp = Object.entries(entry.agentPolicy?.mcp ?? {}).map(([sid, sv]) => ({
           id: sid,
-          command: sv.command,
+          command: sv.command ?? "",
           env: sv.env ?? [],
           mode: sv.mode,
+          ...(sv.url ? { url: sv.url, auth: sv.auth ?? { kind: "none" as const } } : {}),
         }));
         const base = {
           repository: key,
@@ -6564,8 +6583,55 @@ export function createDispatcher(options: DispatcherOptions) {
     timeoutSeconds?: number;
   }) {
     const entry = repositoryFor(opts.repository);
+    // Issue #206 R5: a remote policy server is probed by the dispatcher itself, as its broker
+    // would reach it: the destination checked, the credential by name, no redirect.
+    if (!opts.from) {
+      const adapter = options.agents.get(config.agents.default);
+      const sv = adapter
+        ? effectivePolicy(config, opts.repository, adapter, entry.checkout).mcp.servers.find(
+            (x) => x.id === opts.server && x.url,
+          )
+        : undefined;
+      if (sv?.url)
+        return {
+          schema: SCHEMAS.result,
+          repository: opts.repository,
+          server: opts.server,
+          source: "policy",
+          probe: await probeRemote(
+            {
+              id: sv.id,
+              url: sv.url,
+              auth: sv.auth ?? { kind: "none" },
+              ...(sv.allowPrivate ? { allowPrivate: true } : {}),
+            },
+            options.env,
+            Math.min(30, Math.max(1, opts.timeoutSeconds ?? 10)) * 1000,
+          ),
+          at: now(),
+        };
+    }
     let launch: { command: string; args: string[]; env: string[] } | null = null;
     if (opts.from) {
+      // A discovered remote server: listed without credentials (its client's headers are never
+      // read), under the same destination rules as the broker.
+      const remoteUrl = discoveredRemote(discoveryHost(), entry.checkout, {
+        ...opts.from,
+        alias: opts.server,
+      });
+      if (remoteUrl)
+        return {
+          schema: SCHEMAS.result,
+          repository: opts.repository,
+          server: opts.server,
+          source: `${opts.from.client}:${opts.from.scope}`,
+          probe: await probeRemote(
+            { id: opts.server, url: remoteUrl, auth: { kind: "none" } },
+            {},
+            Math.min(30, Math.max(1, opts.timeoutSeconds ?? 10)) * 1000,
+          ),
+          at: now(),
+        };
       const found = discoveredLaunch(discoveryHost(), entry.checkout, {
         ...opts.from,
         alias: opts.server,

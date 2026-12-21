@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { AgentAdapter } from "./agents/adapter.ts";
 import type { AgentEntry, AgentPolicy, DispatchConfig } from "./config.ts";
+import type { RemoteAuth } from "./mcpRemote.ts";
 import { clientSecretSupport, type SecretSource, secretScope } from "./secrets.ts";
 
 /**
@@ -59,7 +60,12 @@ export interface PolicyRefusal {
 /** One MCP server as the client is given it: arguments with `{checkout}` filled in. */
 export interface EffectiveMcpServer {
   id: string;
+  /** A local server's program; empty for a remote one. */
   command: string;
+  /** 0.8.0 (issue #206 R5): a remote server, reached by the broker over Streamable HTTP. */
+  url?: string;
+  auth?: RemoteAuth;
+  allowPrivate?: boolean;
   args: string[];
   env: string[];
   tools: string[];
@@ -152,7 +158,10 @@ export function effectivePolicy(
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([id, s]) => ({
       id,
-      command: s.command,
+      command: s.command ?? "",
+      // Remote servers carry these; a local one keeps its earlier shape (and digest).
+      ...(s.url ? { url: s.url, auth: s.auth ?? { kind: "none" as const } } : {}),
+      ...(s.allowPrivate ? { allowPrivate: true } : {}),
       args: s.args.map((a) => (a === "{checkout}" && checkout !== null ? checkout : a)),
       env: [...s.env],
       tools: [...s.tools],

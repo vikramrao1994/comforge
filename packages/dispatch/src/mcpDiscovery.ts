@@ -34,6 +34,11 @@ export interface DiscoveredMcpServer {
   envNames: string[];
   /** A remote server's host only. */
   host: string | null;
+  /**
+   * 0.8.0 (R5): a remote server's URL as a policy would name it: origin and path only, and only
+   * when every path segment is plainly not a secret; null otherwise. Never its query or headers.
+   */
+  url: string | null;
   enabled: boolean;
   /** Whether a repository policy can hold it, and if not why. */
   compatibility:
@@ -43,6 +48,8 @@ export interface DiscoveredMcpServer {
         reason:
           | "client-not-enforceable"
           | "not-stdio"
+          | "legacy-sse"
+          | "hidden-url"
           | "command-not-found"
           | "hidden-arguments"
           | "unreadable-entry";
@@ -53,8 +60,11 @@ export interface DiscoveredMcpServer {
 
 export interface PolicyServerState {
   alias: string;
-  /** present: its command exists; command-missing: stale (removed or moved). */
-  state: "present" | "command-missing";
+  /**
+   * present: its command exists; command-missing: stale (removed or moved); remote (0.8.0, R5):
+   * a Streamable HTTP server, whose reachability is the owner's probe.
+   */
+  state: "present" | "command-missing" | "remote";
   /** A client server with the same alias whose command or arguments differ (drift). */
   differsFrom: string[];
 }
@@ -92,6 +102,21 @@ const hostOf = (url: unknown): string | null => {
   if (typeof url !== "string") return null;
   try {
     return new URL(url).host || null;
+  } catch {
+    return null;
+  }
+};
+
+/** Origin and path, when no part of the path reads like a secret (0.8.0, R5). */
+export const policyUrl = (url: unknown): string | null => {
+  if (typeof url !== "string") return null;
+  try {
+    const u = new URL(url);
+    if (u.username || u.password || (u.protocol !== "https:" && u.protocol !== "http:"))
+      return null;
+    const segments = u.pathname.split("/").filter(Boolean);
+    if (segments.some((seg) => shownArg(decodeURIComponent(seg)) === null)) return null;
+    return `${u.origin}${u.pathname}`;
   } catch {
     return null;
   }
@@ -323,11 +348,27 @@ export function discoveredLaunch(
   return { command, args: args as string[] };
 }
 
+/**
+ * 0.8.0 (issue #206 R5): a discovered remote server's URL as a policy would name it (origin and
+ * path), for the owner's handshake. Null unless it is a Streamable HTTP server whose URL can be
+ * shown. Its client's headers (where a credential would be) are never read.
+ */
+export function discoveredRemote(
+  host: DiscoveryHost,
+  checkout: string,
+  which: { client: McpClient; scope: DiscoveredMcpServer["scope"]; alias: string },
+): string | null {
+  const hit = collect(host, checkout).found.find(
+    (f) => f.client === which.client && f.scope === which.scope && f.raw.alias === which.alias,
+  );
+  return hit && !hit.raw.unreadable && hit.raw.transport === "http" ? policyUrl(hit.raw.url) : null;
+}
+
 /** Reads every client's MCP configuration for one repository checkout. */
 export function discoverMcpServers(
   host: DiscoveryHost,
   checkout: string,
-  policy: Pick<EffectiveMcpServer, "id" | "command" | "args">[],
+  policy: Pick<EffectiveMcpServer, "id" | "command" | "args" | "url">[],
 ): McpDiscovery {
   const shown = (file: string) => shownPath(host, file);
   const { found, unreadable } = collect(host, checkout);
@@ -345,17 +386,24 @@ export function discoverMcpServers(
     const command = typeof raw.command === "string" ? raw.command.slice(0, 512) : null;
     const args = Array.isArray(raw.args) ? raw.args.slice(0, 64).map(shownArg) : [];
     const resolvedCommand = command ? resolve(command) : null;
+    const remoteUrl = raw.transport === "http" ? policyUrl(raw.url) : null;
     const compatibility: DiscoveredMcpServer["compatibility"] = raw.unreadable
       ? { ok: false, reason: "unreadable-entry" }
       : client !== "claude-code"
         ? { ok: false, reason: "client-not-enforceable" }
-        : raw.transport !== "stdio"
-          ? { ok: false, reason: "not-stdio" }
-          : !resolvedCommand
-            ? { ok: false, reason: "command-not-found" }
-            : args.some((a) => a === null)
-              ? { ok: false, reason: "hidden-arguments" }
-              : { ok: true };
+        : raw.transport === "sse"
+          ? { ok: false, reason: "legacy-sse" }
+          : raw.transport === "http"
+            ? remoteUrl
+              ? { ok: true }
+              : { ok: false, reason: "hidden-url" }
+            : raw.transport !== "stdio"
+              ? { ok: false, reason: "not-stdio" }
+              : !resolvedCommand
+                ? { ok: false, reason: "command-not-found" }
+                : args.some((a) => a === null)
+                  ? { ok: false, reason: "hidden-arguments" }
+                  : { ok: true };
     return {
       client,
       scope,
@@ -367,6 +415,7 @@ export function discoverMcpServers(
       args,
       envNames: namesOf(raw.env),
       host: raw.transport === "stdio" ? null : hostOf(raw.url),
+      url: remoteUrl,
       enabled: raw.enabled,
       compatibility,
       inPolicy: policy.find((p) => same(p, resolvedCommand, args))?.id ?? null,
@@ -379,7 +428,7 @@ export function discoverMcpServers(
     unreadable,
     policy: policy.map((p) => ({
       alias: p.id,
-      state: host.executable(p.command) ? "present" : "command-missing",
+      state: p.url ? "remote" : host.executable(p.command) ? "present" : "command-missing",
       differsFrom: servers
         .filter((s) => s.alias === p.id && s.inPolicy !== p.id && s.transport === "stdio")
         .map((s) => `${s.client}:${s.scope}`),

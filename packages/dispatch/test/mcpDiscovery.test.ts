@@ -114,10 +114,9 @@ describe("#206 R4: discovery per client, never merged, never a secret", () => {
     expect(by("claude-code", "user", "notes")?.compatibility).toEqual({ ok: true });
     expect(by("claude-code", "project", "docs")?.compatibility).toEqual({ ok: true });
     expect(by("claude-code", "project", "docs")?.resolvedCommand).toBe("/usr/local/bin/docs-mcp");
-    expect(by("claude-code", "user", "tracker")?.compatibility).toEqual({
-      ok: false,
-      reason: "not-stdio",
-    });
+    // R5: a remote Streamable HTTP server can be held, by its URL without its query.
+    expect(by("claude-code", "user", "tracker")?.compatibility).toEqual({ ok: true });
+    expect(by("claude-code", "user", "tracker")?.url).toBe("https://mcp.tracker.example/v1");
     expect(by("claude-code", "local", "search")?.compatibility).toEqual({
       ok: false,
       reason: "command-not-found",
@@ -161,6 +160,28 @@ describe("#206 R4: discovery per client, never merged, never a secret", () => {
     expect(
       discoveredLaunch(h, CHECKOUT, { client: "claude-code", scope: "user", alias: "tracker" }),
     ).toBeNull();
+  });
+
+  test("R5: a URL with a secret-looking path is hidden; legacy SSE is not held", () => {
+    const d2 = discoverMcpServers(
+      fakeHost({
+        [`${CHECKOUT}/.mcp.json`]: JSON.stringify({
+          mcpServers: {
+            keyed: { type: "http", url: `https://mcp.example/${"k".repeat(40)}/mcp` },
+            old: { type: "sse", url: "https://mcp.example/sse" },
+          },
+        }),
+      }),
+      CHECKOUT,
+      [],
+    );
+    const of = (a: string) => d2.servers.find((x) => x.alias === a);
+    expect(of("keyed")).toMatchObject({
+      url: null,
+      compatibility: { ok: false, reason: "hidden-url" },
+    });
+    expect(of("old")?.compatibility).toEqual({ ok: false, reason: "legacy-sse" });
+    expect(JSON.stringify(d2)).not.toContain("k".repeat(40));
   });
 
   test("arguments: plain words, flags and paths are shown; anything key-like is hidden", () => {

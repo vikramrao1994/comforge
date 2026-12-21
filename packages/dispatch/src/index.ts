@@ -472,17 +472,32 @@ export {
   sealAnswerText,
 } from "./intervention.ts";
 export {
+  BROKER_HELLO,
+  type BrokerRecord,
+  type BrokerRemoteServer,
+  type BrokerStdioServer,
+  type McpBroker,
+  startMcpBroker,
+} from "./mcpBroker.ts";
+export {
   codexServers,
   type DiscoveredMcpServer,
   type DiscoveryHost,
   discoveredLaunch,
+  discoveredRemote,
   discoverMcpServers,
   type McpClient,
   type McpDiscovery,
   type PolicyServerState,
   shownArg,
 } from "./mcpDiscovery.ts";
-export { type McpProbe, PROBE_MAX_TOOLS, type ProbedTool, probeResult } from "./mcpProbe.ts";
+export {
+  type McpProbe,
+  PROBE_MAX_TOOLS,
+  type ProbedTool,
+  probeRemote,
+  probeResult,
+} from "./mcpProbe.ts";
 // Revision 2 (R8): the host-owned MCP proxy that enforces a repository policy's tool allowlist.
 export {
   createMcpProxy,
@@ -491,8 +506,20 @@ export {
   PROXY_REFUSAL,
   toolSchemaDigest,
 } from "./mcpProxy.ts";
+export {
+  checkDestination,
+  openRemoteSession,
+  privateAddress,
+  type RemoteAuth,
+  RemoteMcpError,
+  type RemoteRefusal,
+  type RemoteServer,
+  type RemoteSession,
+} from "./mcpRemote.ts";
 export { generateSealKeys, openSeal, SEAL_ALG, SealError, type Sealed, sealKeyId } from "./seal.ts";
 export {
+  brokerEvidence,
+  type EvidenceAssurance,
   type ServerToolEvidence,
   TOOL_EVIDENCE_MAX_LINES,
   type ToolEvidence,

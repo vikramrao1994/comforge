@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { createMcpProxy, type ToolCallObservation } from "./mcpProxy.ts";
+import { openRemoteSession, RemoteMcpError, type RemoteServer } from "./mcpRemote.ts";
 
 /**
  * 0.8.0 (issue #206 R5): the dispatcher's own MCP broker, one per attempt.
@@ -36,6 +37,14 @@ export interface BrokerStdioServer {
   env: Readonly<Record<string, string>>;
 }
 
+/** 0.8.0 (R5): a remote server, reached by the broker over Streamable HTTP. */
+export interface BrokerRemoteServer {
+  id: string;
+  tools: readonly string[];
+  pins: Readonly<Record<string, string>>;
+  remote: RemoteServer;
+}
+
 export interface BrokerRecord {
   seq: number;
   attempt: number;
@@ -55,6 +64,8 @@ export interface McpBroker {
   records(): readonly BrokerRecord[];
   /** Sessions refused (a wrong token, an unknown server, a malformed hello). */
   refusedSessions(): number;
+  /** Remote failures by reason (never a URL, a header or a body). */
+  failures(): readonly { server: string; reason: string }[];
   close(): Promise<void>;
 }
 
@@ -63,7 +74,10 @@ const BASE_ENV = ["PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TZ"];
 
 export async function startMcpBroker(opts: {
   attempt: number;
-  servers: readonly BrokerStdioServer[];
+  servers: readonly (BrokerStdioServer | BrokerRemoteServer)[];
+  /** Injectable for tests: the HTTP client and the resolver a remote session uses. */
+  fetch?: typeof fetch;
+  resolve?: (host: string) => Promise<string[]>;
   /** The dispatcher's environment: only the base set reaches a server, besides its own env. */
   env: Readonly<Record<string, string | undefined>>;
   now?: () => number;
@@ -79,6 +93,7 @@ export async function startMcpBroker(opts: {
   const records: BrokerRecord[] = [];
   let seq = 0;
   let refused = 0;
+  const failures: { server: string; reason: string }[] = [];
   const sockets = new Set<Socket>();
   const children = new Set<ReturnType<typeof spawn>>();
 
@@ -148,26 +163,14 @@ export async function startMcpBroker(opts: {
           return;
         }
         started = true;
-        const serverEnv = Object.fromEntries([
-          ...BASE_ENV.flatMap((n) =>
-            typeof opts.env[n] === "string" ? [[n, opts.env[n] as string]] : [],
-          ),
-          ...Object.entries(server.env),
-        ]);
-        const cwd = mkdtempSync(path.join(tmpdir(), "comforge-mcp-"));
-        const child = spawn(server.command, [...server.args], {
-          cwd,
-          stdio: ["pipe", "pipe", "ignore"],
-          env: serverEnv,
-        });
-        children.add(child);
-        child.stdin?.on("error", () => {});
-        child.on("error", () => conn.destroy());
-        child.on("exit", () => {
-          children.delete(child);
-          conn.end();
-        });
-        toServer = (msg) => child.stdin?.write(`${JSON.stringify(msg)}\n`);
+        // Messages the client sends before the server is reachable wait here, in order.
+        const queued: unknown[] = [];
+        let ready = false;
+        const failCall = (msg: unknown, why: string) => {
+          const id = (msg as { id?: unknown }).id;
+          if (id === undefined || id === null) return;
+          proxy?.fromServer({ jsonrpc: "2.0", id, error: { code: -32000, message: why } });
+        };
         proxy = createMcpProxy(
           { allow: [...server.tools], pins: { ...server.pins } },
           {
@@ -179,7 +182,8 @@ export async function startMcpBroker(opts: {
                   tool: String(m2.params?.name ?? "?").slice(0, 64),
                   correlation: correlate(m2.id),
                 });
-              toServer?.(msg);
+              if (ready) toServer?.(msg);
+              else queued.push(msg);
             },
             observe: (c: ToolCallObservation) => {
               const key = JSON.stringify(c.id ?? null);
@@ -195,12 +199,75 @@ export async function startMcpBroker(opts: {
             now: clock,
           },
         );
-        createInterface({ input: child.stdout as NodeJS.ReadableStream }).on("line", (l) => {
-          if (l.length > 4 * 1024 * 1024) return;
-          try {
-            proxy?.fromServer(JSON.parse(l));
-          } catch {}
-        });
+        const flush = () => {
+          ready = true;
+          for (const q of queued.splice(0)) toServer?.(q);
+        };
+        let stop: () => void = () => {};
+        if ("remote" in server) {
+          // A remote server: the broker is the HTTP client; the relay never sees its URL's
+          // credentials, a token or a session id.
+          void openRemoteSession({
+            server: server.remote,
+            env: opts.env,
+            ...(opts.fetch ? { fetch: opts.fetch } : {}),
+            ...(opts.resolve ? { resolve: opts.resolve } : {}),
+            onMessage: (msg) => proxy?.fromServer(msg),
+          }).then(
+            (remote) => {
+              toServer = (msg) => {
+                void remote.send(msg).catch((e: unknown) => {
+                  const why = e instanceof RemoteMcpError ? e.reason : "http-error";
+                  failures.push({ server: server.id, reason: why });
+                  // A call that cannot be delivered fails; it is never sent again.
+                  failCall(msg, `the remote server could not be reached: ${why}`);
+                });
+              };
+              stop = () => void remote.close();
+              if (conn.destroyed) stop();
+              else flush();
+            },
+            (e: unknown) => {
+              const why = e instanceof RemoteMcpError ? e.reason : "http-error";
+              failures.push({ server: server.id, reason: why });
+              for (const q of queued.splice(0))
+                failCall(q, `the remote server could not be reached: ${why}`);
+              conn.end();
+            },
+          );
+        } else {
+          const serverEnv = Object.fromEntries([
+            ...BASE_ENV.flatMap((n) =>
+              typeof opts.env[n] === "string" ? [[n, opts.env[n] as string]] : [],
+            ),
+            ...Object.entries(server.env),
+          ]);
+          const cwd = mkdtempSync(path.join(tmpdir(), "comforge-mcp-"));
+          const child = spawn(server.command, [...server.args], {
+            cwd,
+            stdio: ["pipe", "pipe", "ignore"],
+            env: serverEnv,
+          });
+          children.add(child);
+          child.stdin?.on("error", () => {});
+          child.on("error", () => conn.destroy());
+          child.on("exit", () => {
+            children.delete(child);
+            conn.end();
+          });
+          toServer = (msg) => child.stdin?.write(`${JSON.stringify(msg)}\n`);
+          createInterface({ input: child.stdout as NodeJS.ReadableStream }).on("line", (l) => {
+            if (l.length > 4 * 1024 * 1024) return;
+            try {
+              proxy?.fromServer(JSON.parse(l));
+            } catch {}
+          });
+          stop = () => {
+            if (child.exitCode === null) child.kill("SIGTERM");
+            rmSync(cwd, { recursive: true, force: true });
+          };
+          flush();
+        }
         conn.on("close", () => {
           // A call still in flight when the session ended did not finish: interrupted.
           for (const [, call] of inflight)
@@ -211,8 +278,7 @@ export async function startMcpBroker(opts: {
               correlation: call.correlation,
             });
           inflight.clear();
-          if (child.exitCode === null) child.kill("SIGTERM");
-          rmSync(cwd, { recursive: true, force: true });
+          stop();
         });
         return;
       }
@@ -234,6 +300,7 @@ export async function startMcpBroker(opts: {
     tokens,
     records: () => records.slice(),
     refusedSessions: () => refused,
+    failures: () => failures.slice(),
     close: async () => {
       for (const s of sockets) s.destroy();
       for (const c of children) c.kill("SIGTERM");
