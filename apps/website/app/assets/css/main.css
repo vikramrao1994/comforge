@@ -9,10 +9,35 @@
    the dark theme is derived here for contrast and does not come from that design system, which is
    light-only. Colour never carries meaning alone: active and decided states also change weight,
    border or label. Semantic colours (success, error, warning, info) mean only that. */
+/* Until Fira Sans arrives, text is set in Arial (Liberation Sans on Linux, metric-compatible with
+   it) sized to Fira Sans's widths and vertical metrics, so the swap moves nothing: without this,
+   a font arriving after the first paint wrapped the hero's actions and shifted the page (CLS 0.078
+   on Linux with the font delayed; the intermittent "does not shift" failure in CI, R5 on #206).
+   Measured in Chromium: Fira Sans regular and medium are 1.2% wider than Arial; semibold is 5.3%
+   narrower than Arial Bold, the face a 600 weight falls back to. */
+@font-face {
+  font-family: "Fira Sans Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans"), local("Helvetica");
+  font-weight: 100 500;
+  size-adjust: 101.2%;
+  ascent-override: 92.4%;
+  descent-override: 26.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Fira Sans Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("LiberationSans-Bold"), local("Helvetica Bold");
+  font-weight: 600 900;
+  size-adjust: 94.7%;
+  ascent-override: 98.7%;
+  descent-override: 28%;
+  line-gap-override: 0%;
+}
+
 @theme static {
   /* Fira Sans: the owner's design system's face, shared by the site and the desktop window (#192);
      each app bundles the files (the site in nuxt.config.ts, the window in its stylesheet). */
-  --font-sans: "Fira Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Fira Sans", "Fira Sans Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 

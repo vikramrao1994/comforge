@@ -46,7 +46,10 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
     <section class="ambient-scene relative isolate overflow-hidden border-b border-default" aria-labelledby="hero-title">
       <AmbientField />
       <div class="hero-grid grid-band pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
-      <div :class="inner" class="flex min-h-[min(88svh,58rem)] flex-col justify-center py-14 lg:min-h-[min(80svh,52rem)] lg:py-16">
+      <!-- Anchored at the top, not centered: the content is taller than the minimum at every size,
+           so centering never showed, but while the page streamed in it moved the headline up as
+           the rest of the hero arrived (CLS 0.046–0.060 on a slow load; R5 on #206). -->
+      <div :class="inner" class="flex min-h-[min(88svh,58rem)] flex-col justify-start py-14 lg:min-h-[min(80svh,52rem)] lg:py-16">
         <p class="eyebrow">{{ HERO.kicker }}</p>
         <h1 id="hero-title" class="display-1 mt-5 text-highlighted">
           {{ HERO.headline[0] }}<br><span class="text-toned">{{ HERO.headline[1] }}</span>
