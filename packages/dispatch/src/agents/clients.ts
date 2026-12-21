@@ -92,11 +92,16 @@ export function claudePolicyTools(policy: EffectivePolicy): string[] {
   return [...new Set(rules)];
 }
 
+/** 0.8.0 (issue #206 R4): the scratch file the MCP proxy appends observed tool calls to. */
+export const MCP_CALLS = "mcp-calls.jsonl";
+
 /** The `--mcp-config` file of an enforced policy: exactly its servers (possibly none). */
 export function claudeMcpConfig(
   policy: EffectivePolicy,
   env: Readonly<Record<string, string | undefined>> = {},
   proxy?: { executable: string; script: string },
+  /** 0.8.0 (issue #206 R4): the file each proxied server appends its observed calls to. */
+  record?: string,
 ): string {
   const mcpServers = Object.fromEntries(
     policy.mcp.servers.map((s) => [
@@ -113,6 +118,7 @@ export function claudeMcpConfig(
                 })(),
               args: [
                 proxy?.script as string,
+                ...(record ? ["--record", record, "--server", s.id] : []),
                 "--allow",
                 s.tools.join(","),
                 // Only these variables reach the server (not the agent's whole environment).
@@ -193,7 +199,14 @@ export const claudeCode: AgentAdapter = {
     const tools = enforce
       ? claudePolicyTools(enforce)
       : (input.entry.allowedTools ?? [...CLAUDE_DEFAULT_TOOLS]);
-    const mcp = enforce ? claudeMcpConfig(enforce, input.mcpEnv ?? {}, input.mcpProxy) : null;
+    const mcp = enforce
+      ? claudeMcpConfig(
+          enforce,
+          input.mcpEnv ?? {},
+          input.mcpProxy,
+          `${input.scratch}/${MCP_CALLS}`,
+        )
+      : null;
     return {
       args: [
         "-p",

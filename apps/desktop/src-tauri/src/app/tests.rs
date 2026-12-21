@@ -521,6 +521,34 @@ fn the_real_runtime_child_starts_once_drains_and_leaves_no_duplicate() {
         other => panic!("unexpected {other:?}"),
     }
 }
+/// Issue #206 R4: the dispatcher killed outright (no drain, no exit line) while its heartbeat is
+/// still fresh is this application's own crashed runtime: never "external", never "unverified",
+/// and a new start is not refused as another runtime's. Nothing else is signalled.
+#[test]
+fn a_killed_runtime_is_ours_crashed_not_another_runtime() {
+    let r = rig();
+    r.app.runtime_pause(true).unwrap();
+    let config = r.app.engine_read("configRead", json!({})).unwrap();
+    let lock = ProfileLock::acquire(&r.app.profile_lock).unwrap();
+    r.app.supervisor.start(&r.app.info.launcher, lock, true, &[], config["stateDirectory"].as_str().unwrap(), &now_iso()).unwrap();
+    let end = std::time::Instant::now() + Duration::from_secs(20);
+    while r.app.runtime_state()["heartbeat"]["stale"] != false && std::time::Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let pid = r.app.supervisor.view().pid.expect("a running child");
+    // SIGKILL: no drain, no exit line, the heartbeat file left as it was.
+    unsafe { libc::kill(pid as i32, libc::SIGKILL) };
+    assert!(r.app.supervisor.wait_stopped(Duration::from_secs(20)));
+    let after = r.app.runtime_state();
+    assert_eq!(after["heartbeat"]["stale"], false, "its last heartbeat is still fresh");
+    assert_eq!(after["state"], "crashed");
+    // The exit is recorded for the next session too; a start is not refused as someone else's.
+    assert!(crate::profile::last_exit(&r.app.profile_lock).is_some());
+    let refused = r.app.runtime_start().err().map(|e| e.code);
+    assert_ne!(refused.as_deref(), Some("runtime-external"));
+    assert_ne!(refused.as_deref(), Some("runtime-unverified"));
+}
+
 fn go_repository(root: &Path) -> PathBuf {
     let repo = root.join("api");
     std::fs::create_dir_all(&repo).unwrap();

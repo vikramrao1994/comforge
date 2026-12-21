@@ -156,6 +156,8 @@ export interface World {
     beforeExit?: () => Promise<void> | void;
     /** Issue #178: a variable the agent prints in its output and its outcome summary. */
     echoEnv?: string;
+    /** Issue #206 R4: the agent acts as an MCP client of the config it was launched with. */
+    mcpClient?: (config: string) => Promise<void>;
   };
   /** Issue #178 revision: the options of each verification the dispatcher asked for. */
   verifyOptions?: ({ environment?: Record<string, string>; redact?: string[] } | null)[];
@@ -581,6 +583,7 @@ export function processes(world: World): ProcessPort {
       if (mcpAt >= 0) {
         world.mcpConfigs = world.mcpConfigs ?? [];
         world.mcpConfigs.push(readFileSync(spec.args[mcpAt + 1] as string, "utf8"));
+        await world.agent.mcpClient?.(world.mcpConfigs.at(-1) as string);
       }
       const pid = nextPid++;
       world.alive.add(pid);

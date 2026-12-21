@@ -477,3 +477,12 @@ export {
   toolSchemaDigest,
 } from "./mcpProxy.ts";
 export { generateSealKeys, openSeal, SEAL_ALG, SealError, type Sealed, sealKeyId } from "./seal.ts";
+export {
+  type ServerToolEvidence,
+  TOOL_EVIDENCE_MAX_LINES,
+  type ToolEvidence,
+  type ToolStatus,
+  type ToolUse,
+  toolEvidence,
+  toolStatus,
+} from "./toolEvidence.ts";

@@ -31,7 +31,7 @@ import {
   resolveExecutable,
   versionAtLeast,
 } from "./agents/adapter.ts";
-import { CLAUDE_DEFAULT_TOOLS, claudePolicyTools } from "./agents/clients.ts";
+import { CLAUDE_DEFAULT_TOOLS, claudePolicyTools, MCP_CALLS } from "./agents/clients.ts";
 import { approvalOf } from "./approval.ts";
 import {
   type AcceptedAuthorization,
@@ -179,6 +179,7 @@ import {
   transition,
   withEvent,
 } from "./store.ts";
+import { toolEvidence } from "./toolEvidence.ts";
 
 /**
  * The dispatcher: discovery, authorization, the durable queue and the supervised run of one job
@@ -5091,6 +5092,8 @@ export function createDispatcher(options: DispatcherOptions) {
         const finding = ownFailure ? (pre.adapter.classifyFailure?.(result) ?? null) : null;
         const failure = finding?.kind ?? null;
         const tail = `${result.stdout}\n${result.stderr}`.trim().slice(-SUMMARY_TAIL);
+        // Issue #206 R4: tool use as the MCP proxy observed it (never what the agent reports).
+        const tools = toolEvidence(policy, readRegular(path.join(dir, MCP_CALLS), 1_048_576));
         await guarded((j) =>
           withEvent(
             {
@@ -5112,6 +5115,7 @@ export function createDispatcher(options: DispatcherOptions) {
                       outputDigest: result.outputDigest,
                       outputTail: tail.length > 0 ? tail : null,
                       ...(failure ? { failure } : {}),
+                      ...(tools ? { tools } : {}),
                       // The spawn failed: nothing ran (issue #175 revision, R2).
                       ...(result.spawnError ? { started: false } : {}),
                     }

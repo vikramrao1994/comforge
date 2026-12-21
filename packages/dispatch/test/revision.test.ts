@@ -521,7 +521,14 @@ describe("R1: a repository's enforced agent policy is the whole policy", () => {
     const k = cfgJson.mcpServers.knowledge;
     expect(k.command).toBe(process.execPath);
     expect(k.args[0]).toMatch(/mcpProxyBin\.(ts|js)$/);
-    expect(k.args.slice(1)).toEqual([
+    // Issue #206 R4: observed calls go to this attempt's own scratch, under the server's alias.
+    expect(k.args.slice(1, 5)).toEqual([
+      "--record",
+      expect.stringMatching(/comforge-dispatch-[^/]+\/mcp-calls\.jsonl$/),
+      "--server",
+      "knowledge",
+    ]);
+    expect(k.args.slice(5)).toEqual([
       "--allow",
       "search,get",
       "--pin",
