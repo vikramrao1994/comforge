@@ -167,7 +167,7 @@ the same data in the same windows.
 ## Packaged proof
 
 `scripts/packaged-proof.ts` ran this tree's packaged application (macOS 26.5.1, Apple silicon,
-Studio 0.1.7, CLI 0.28.0, dispatch 0.8.0, commit `1306a644`) on issue #208 and pull request #209
+Studio 0.1.7, CLI 0.28.0, dispatch 0.8.0, commit `fa081fea`) on issue #208 and pull request #209
 with the owner's existing GitHub sign-in. It is a build with a driver (`--features proof`, which no
 workflow enables) and an identifier of its own. Real: the bundle, its window and policy, the bridge,
 the bundled engine, GitHub. Not real: the queue's one job was seeded, a script pressed the buttons,
@@ -184,13 +184,15 @@ and the save dialog was answered with a folder, so the dialog itself was not ope
 | Offline; no GitHub sign-in | — | nothing listed, the reason named |
 
 Every saved file's size and SHA-256, computed by another program, equal its manifest's. No private
-file was left behind. Peak resident memory of the largest engine process was 91 MB (the transfer of
-the 14.7 MB recording) and of the application 143 MB; WebKit's own processes are not in that number.
+file was left behind. Peak resident memory of the largest engine process was 77 MB (the transfer of
+the 14.7 MB recording) and of the application 145 MB; WebKit's own processes are not in that number.
 Raw reports: [`packaged/`](../../evidence/studio-visual-001/README.md).
 
-**The screen was locked** during this run, so macOS gave the window no display frames: the journey
+**The screen was locked** during these runs, so macOS gave the window no display frames: the journey
 used a timer in their place, its times are not representative and are not quoted, and the pictures it
-took are stale frames and are not evidence. A tampered file cannot be made on GitHub; that path is
+took are stale frames and are not evidence. Four runs in a row on this commit, with App Nap off for
+the proof's identifier: three complete, one ended by the journey's own script, which asked to cancel
+a download that had just finished. Before that, macOS had suspended the hidden application twice. A tampered file cannot be made on GitHub; that path is
 proven by the native tests only.
 
 The runs also found three defects that the fixtures could not, fixed here: a fetched file outlived an
@@ -267,7 +269,7 @@ readiness measurements: neither path changed, and their screens measured the sam
 |---|---|
 | The failing Linux desktop job on #209 | Fixed: two of this change's own component tests waited a fixed number of promise turns for a SHA-256 that Linux finishes later, and stopped the job before its native build. They wait for the result now; no assertion was loosened, nothing in CI changed. The native Linux build is proven by CI on the final head |
 | #207's packages, Studio 0.1.6 | Pass: published, read back, recorded; installers match |
-| Update rehearsal from 0.1.6 | Pass, 15 of 15, on the R1 build of 0.1.7; repeated on the final build before release |
+| Update rehearsal from 0.1.6 | Pass, 15 of 15, on the final code of 0.1.7 |
 | Real artifacts in the packaged application | Pass, with the limits stated above. Not run: the native save dialog by hand; Linux |
 | Content first, metadata on demand | Pass |
 | PDF, video, visual HTML | Pass; one policy source added (`media-src blob:`) |

@@ -1,6 +1,6 @@
 {
   "schema": "comforge-packaged-proof/v1",
-  "at": "2026-12-21T22:23:08.437Z",
+  "at": "2026-12-21T23:12:56.879Z",
   "platform": "darwin-arm64",
   "os": "26.5.1",
   "mode": "offline",
@@ -13,27 +13,28 @@
     "steps": [
       {
         "name": "listing while offline",
-        "said": "Issue #208: git fetch failed: fatal: unable to access 'https://github.com/vikramrao1994/comforge.git/': Failed to connect to github.com port 443 after 23 ms: Couldn't connect to server\nPull request #209: git fetch failed: fatal: unable to access 'https://github.com/vikramrao1994/comforge.git/': Failed to connect to github.com port 443 after 8 ms: Couldn't connect to server\n",
+        "said": "Pull request #209: git fetch failed: fatal: unable to access 'https://github.com/vikramrao1994/comforge.git/': Failed to connect to github.com port 443 after 21 ms: Couldn't connect to server\nIssue #208: git fetch failed: fatal: unable to access 'https://github.com/vikramrao1994/comforge.git/': Failed to connect to github.com port 443 after 3 ms: Couldn't connect to server\n",
         "listed": 0
       }
     ],
     "done": true,
     "failed": null,
-    "startedAt": "2026-12-21T22:20:53.883Z",
+    "startedAt": "2026-12-21T23:12:49.500Z",
     "visible": null,
+    "clock": "timer (the screen was locked: no display frames)",
     "engine": "Engine: dispatch 0.8.0\ncli 0.28.0\nApp 0.1.7",
     "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
     "policy": null,
-    "finishedAt": "2026-12-21T22:23:07.567Z"
+    "finishedAt": "2026-12-21T23:12:56.709Z"
   },
   "saved": [],
   "peakMemoryMB": {
     "application": 145,
     "engines": [
       55,
-      55
+      54
     ]
   },
   "privateFilesLeft": 0,
-  "build": "1306a6443c2fb888429c5c041b2cf73a3d3997b4 with --features proof, identifier dev.comforge.studio.proof, signed ad hoc"
+  "build": "fa081fea058b8d76ca8a46a086701e652f3230d7 with --features proof, identifier dev.comforge.studio.proof, signed ad hoc"
 }

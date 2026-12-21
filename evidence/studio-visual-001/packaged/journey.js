@@ -1,3 +1,4 @@
+window.__proofClock = "timer (the screen was locked: no display frames)"; window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 16); window.cancelAnimationFrame = clearTimeout;
 (() => {
   const P = (window.__proof = { steps: [], snap: null, snapped: null, done: false, failed: null, startedAt: new Date().toISOString() });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -53,10 +54,10 @@
       const from = performance.now(); let n = 0;
       await Promise.race([new Promise((r) => { const f = () => (++n < 30 ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); }), sleep(1500)]);
       if (n >= 30 && performance.now() - from < 1000) { P.visible = { afterTries: tries, visibility: document.visibilityState }; break; }
-      if (tries > 60) { P.visible = null; break; }
+      if (tries > 0) { P.visible = null; break; }
     }
     await wait("the overview", () => $("h1")?.textContent === "Overview");
-    P.engine = $(".foot")?.innerText; P.agent = navigator.userAgent;
+    P.clock = window.__proofClock; { const real = window.__TAURI_INTERNALS__; } P.engine = $(".foot")?.innerText; P.agent = navigator.userAgent;
     P.policy = $('meta[http-equiv="Content-Security-Policy"]')?.content || null;
     (await wait("the job", () => button(/^#208 /))).click();
     await wait("the job's page", () => $("h1")?.textContent.includes("#208"));

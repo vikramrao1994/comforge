@@ -1,6 +1,6 @@
 {
   "schema": "comforge-packaged-proof/v1",
-  "at": "2026-12-21T22:25:30.428Z",
+  "at": "2026-12-21T23:13:10.156Z",
   "platform": "darwin-arm64",
   "os": "26.5.1",
   "mode": "signed-out",
@@ -19,21 +19,22 @@
     ],
     "done": true,
     "failed": null,
-    "startedAt": "2026-12-21T22:23:13.541Z",
+    "startedAt": "2026-12-21T23:13:01.983Z",
     "visible": null,
+    "clock": "timer (the screen was locked: no display frames)",
     "engine": "Engine: dispatch 0.8.0\ncli 0.28.0\nApp 0.1.7",
     "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
     "policy": null,
-    "finishedAt": "2026-12-21T22:25:29.116Z"
+    "finishedAt": "2026-12-21T23:13:09.876Z"
   },
   "saved": [],
   "peakMemoryMB": {
-    "application": 147,
+    "application": 148,
     "engines": [
-      67,
-      57
+      66,
+      53
     ]
   },
   "privateFilesLeft": 0,
-  "build": "1306a6443c2fb888429c5c041b2cf73a3d3997b4 with --features proof, identifier dev.comforge.studio.proof, signed ad hoc"
+  "build": "fa081fea058b8d76ca8a46a086701e652f3230d7 with --features proof, identifier dev.comforge.studio.proof, signed ad hoc"
 }
