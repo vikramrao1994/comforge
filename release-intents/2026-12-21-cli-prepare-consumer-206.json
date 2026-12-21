@@ -2,7 +2,7 @@
   "schema": "comforge-release-intent/v1",
   "package": "@comforge/cli",
   "bump": "minor",
-  "summary": "`comforge dispatch prepare JOB` prints the engine-derived grant a remote owner signs (with the configuration revision it came from); `comforge dispatch capabilities [--repository KEY]` reads a repository's capabilities and each agent's support. `consumer update --execute` now says where and why it stopped: the phase, the check (its index, command with sensitive arguments redacted, exit status or timeout), the end of its output (bounded, secret shapes masked) and what the rollback did, checked rather than assumed; the message no longer echoes a test command's secret arguments, and consumer tests time out after 30 minutes instead of hanging.",
+  "summary": "`dispatch prepare JOB` prints the engine-derived grant a remote owner signs; `dispatch capabilities` reads a repository's capabilities. A failed `consumer update` names its phase, redacted command, exit or timeout, bounded masked output and checked rollback.",
   "breaking": null,
   "covers": []
 }
