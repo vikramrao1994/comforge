@@ -873,6 +873,9 @@ if (view === "workflows") useDispatcher(pinia).go({ name: "workflows" });
 if (view === "repositories") useDispatcher(pinia).go({ name: "repositories" });
 if (view === "running") useDispatcher(pinia).go({ name: "job", jobId: first("running") });
 if (view === "follow-up") useDispatcher(pinia).go({ name: "job", jobId: first("completed") });
+// Issue #208: a job's files, opened from the specification or the execution.
+if (view === "files")
+  useDispatcher(pinia).go({ name: "job", jobId: first("completed"), query: "files" });
 if (view === "follow-up-round") useDispatcher(pinia).go({ name: "job", jobId: first("ready") });
 if (view === "setup") useDispatcher(pinia).go({ name: "setup" });
 if (view === "blocked")

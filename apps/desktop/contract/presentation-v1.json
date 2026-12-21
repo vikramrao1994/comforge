@@ -1,0 +1,236 @@
+{
+  "schema": "comforge-presentation/v1",
+  "states": {
+    "waiting": {
+      "label": "Waiting for approval",
+      "tone": "warn",
+      "icon": "i-lucide-shield-check",
+      "expression": "attentive",
+      "active": false,
+      "motion": "state"
+    },
+    "queued": {
+      "label": "Queued",
+      "tone": "neutral",
+      "icon": "i-lucide-clock",
+      "expression": "idle",
+      "active": false,
+      "motion": "state"
+    },
+    "preparing": {
+      "label": "Preparing",
+      "tone": "info",
+      "icon": "i-lucide-loader",
+      "expression": "idle",
+      "active": false,
+      "motion": "state"
+    },
+    "working": {
+      "label": "Working",
+      "tone": "info",
+      "icon": "i-lucide-bot",
+      "expression": "working",
+      "active": true,
+      "motion": "progress"
+    },
+    "needs-input": {
+      "label": "Needs an answer",
+      "tone": "warn",
+      "icon": "i-lucide-message-circle-question",
+      "expression": "attentive",
+      "active": false,
+      "motion": "arrival"
+    },
+    "blocked": {
+      "label": "Blocked",
+      "tone": "error",
+      "icon": "i-lucide-triangle-alert",
+      "expression": "alarmed",
+      "active": false,
+      "motion": "arrival"
+    },
+    "verifying": {
+      "label": "Verifying",
+      "tone": "info",
+      "icon": "i-lucide-check-check",
+      "expression": "working",
+      "active": true,
+      "motion": "progress"
+    },
+    "delivering": {
+      "label": "Delivering",
+      "tone": "info",
+      "icon": "i-lucide-git-pull-request",
+      "expression": "idle",
+      "active": false,
+      "motion": "state"
+    },
+    "review": {
+      "label": "Ready for review",
+      "tone": "info",
+      "icon": "i-lucide-user-check",
+      "expression": "idle",
+      "active": false,
+      "motion": "arrival"
+    },
+    "completed": {
+      "label": "Completed",
+      "tone": "ok",
+      "icon": "i-lucide-circle-check",
+      "expression": "idle",
+      "active": false,
+      "motion": "state"
+    },
+    "failed": {
+      "label": "Failed",
+      "tone": "error",
+      "icon": "i-lucide-circle-x",
+      "expression": "alarmed",
+      "active": false,
+      "motion": "arrival"
+    },
+    "cancelled": {
+      "label": "Cancelled",
+      "tone": "neutral",
+      "icon": "i-lucide-circle-slash",
+      "expression": "idle",
+      "active": false,
+      "motion": "none"
+    },
+    "stale": {
+      "label": "Out of date",
+      "tone": "warn",
+      "icon": "i-lucide-clock-alert",
+      "expression": "idle",
+      "active": false,
+      "motion": "none"
+    },
+    "unknown": {
+      "label": "Unknown",
+      "tone": "warn",
+      "icon": "i-lucide-circle-help",
+      "expression": "idle",
+      "active": false,
+      "motion": "none"
+    }
+  },
+  "stages": [
+    {
+      "id": "specification",
+      "short": "Spec",
+      "icon": "i-lucide-file-text"
+    },
+    {
+      "id": "authorization",
+      "short": "Approval",
+      "icon": "i-lucide-shield-check"
+    },
+    {
+      "id": "agent",
+      "short": "Agent",
+      "icon": "i-lucide-bot"
+    },
+    {
+      "id": "verification",
+      "short": "Validate",
+      "icon": "i-lucide-check-check"
+    },
+    {
+      "id": "delivery",
+      "short": "Delivery",
+      "icon": "i-lucide-git-pull-request"
+    },
+    {
+      "id": "checks",
+      "short": "CI checks",
+      "icon": "i-lucide-list-checks"
+    },
+    {
+      "id": "review",
+      "short": "Review",
+      "icon": "i-lucide-user-check"
+    },
+    {
+      "id": "cleanup",
+      "short": "Cleanup",
+      "icon": "i-lucide-archive"
+    }
+  ],
+  "evidence": {
+    "verified": "Verified",
+    "observed": "Observed",
+    "pending": "Not yet",
+    "deferred": "Not run or incomplete",
+    "failed": "Failed",
+    "stale": "Out of date",
+    "telemetry": "Telemetry",
+    "unobserved": "Not observed",
+    "agent-reported": "Agent-reported"
+  },
+  "motion": {
+    "none": {
+      "token": null,
+      "ms": 0,
+      "meaning": "no motion: the state is shown at once"
+    },
+    "state": {
+      "token": "--motion-base",
+      "ms": 240,
+      "meaning": "a state changes in place, once, when its words change"
+    },
+    "arrival": {
+      "token": "--motion-slow",
+      "ms": 520,
+      "meaning": "one finite arrival signal for a new event that needs attention; never repeated by a refresh, a remount or a reconnect"
+    },
+    "progress": {
+      "token": "--motion-base",
+      "ms": 240,
+      "meaning": "genuine ongoing work, shown by a lit indicator, never a loop or an invented percentage"
+    },
+    "reducedMotion": "every duration collapses to 0.01 ms; no information is carried by motion alone"
+  },
+  "agents": {
+    "source": "apps/website/app/utils/agentIdentity.ts",
+    "known": [
+      {
+        "id": "claude-code",
+        "name": "Claude Code",
+        "variant": "claude-code"
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "variant": "codex"
+      },
+      {
+        "id": "opencode",
+        "name": "OpenCode",
+        "variant": "opencode"
+      }
+    ],
+    "other": {
+      "id": "my-runner",
+      "name": "my-runner",
+      "variant": "custom"
+    },
+    "none": {
+      "id": null,
+      "name": "No agent",
+      "variant": "none"
+    },
+    "expressions": [
+      "attentive",
+      "alarmed",
+      "working",
+      "idle"
+    ]
+  },
+  "rules": [
+    "Every state comes from the dispatcher's record; nothing is inferred from visibility, animation or elapsed time.",
+    "A configured agent is not a working agent: only a recorded runner on a running job is shown as working.",
+    "Green is reserved for verified results at the exact head and for protected broker records.",
+    "Status is never colour alone: every tone has words and an icon.",
+    "No credential, path, approval or token is part of the contract or its fixtures."
+  ]
+}

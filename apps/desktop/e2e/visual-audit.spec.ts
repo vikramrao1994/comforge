@@ -28,7 +28,10 @@ export const SCREENS = [
   { name: "execution-blocked", query: "scenario=inbox&view=blocked" },
   { name: "question", query: "scenario=question&view=running" },
   { name: "evidence", query: "scenario=settings-mcp&view=follow-up" },
-  { name: "artifacts", query: "scenario=artifacts&view=follow-up" },
+  { name: "artifacts", query: "scenario=artifacts&view=files" },
+  { name: "viewer-image", query: "scenario=artifacts&view=files", open: /^Open inbox-mockup\.png/ },
+  { name: "viewer-html", query: "scenario=artifacts&view=files", open: /^Open execution-focus-concept\.html/ },
+  { name: "viewer-refused", query: "scenario=artifacts&view=files", open: /^Open lane\.jpg/ },
   { name: "readiness", query: "scenario=settings-large&view=repo-readiness" },
   { name: "mcp", query: "scenario=settings-mcp&view=repo-capabilities" },
   { name: "settings", query: "scenario=inbox&view=settings" },
@@ -36,7 +39,7 @@ export const SCREENS = [
   { name: "large-executions", query: "scenario=large&view=jobs" },
   { name: "large-workflows", query: "scenario=large&view=workflows" },
   { name: "large-execution", query: "scenario=large&view=running" },
-] as const;
+] as { name: string; query: string; open?: RegExp }[];
 
 const SIZES = [
   { name: "standard", width: 1180, height: 780 },
@@ -113,6 +116,10 @@ if (DIR)
         for (const screen of SCREENS)
           test(screen.name, async ({ page }) => {
             await open(page, screen.query);
+            if (screen.open) {
+              await page.getByRole("button", { name: screen.open }).click();
+              await settle(page);
+            }
             await page.screenshot({ path: `${DIR}/${screen.name}-${theme}-${size.name}.png` });
           });
       });
@@ -122,6 +129,7 @@ if (OUT) {
     for (const size of SIZES) {
       await page.setViewportSize({ width: size.width, height: size.height });
       for (const screen of SCREENS) {
+        if (screen.open) continue;
         const firstHeadingMs = await open(page, screen.query);
         const before = await reads(page);
         // Two refreshes of unchanged data (POLL_MS is 4 s).
@@ -196,15 +204,16 @@ if (OUT) {
       name: "open-artifact",
       query: "scenario=artifacts&view=follow-up",
       run: async (page) => {
-        // Studio 0.1.6 has no viewer: the file names are under the GitHub evidence disclosure, read on request.
+        // Studio before #208 has no viewer: file names under the GitHub evidence disclosure, read on
+        // request, and no way to open one (the journey ends at the name: `opened: false`).
         (await either(page, [page.getByRole("tab", { name: /^Files/ }), page.getByText("GitHub evidence and advisory reviews", { exact: true })])).click();
-        const read = page.getByRole("button", { name: /^Read evidence/ });
-        if (await read.isVisible().catch(() => false)) {
-          await read.click();
+        const next = await either(page, [page.getByRole("button", { name: /^Read evidence/ }), page.getByRole("button", { name: /^Open inbox-mockup\.png/ })]);
+        if (/Read evidence/.test((await next.textContent()) ?? "")) {
+          await next.click();
           await expect(page.getByText("inbox-mockup.png").first()).toBeVisible();
           return 2;
         }
-        (await either(page, [page.getByRole("button", { name: /^Open inbox-mockup\.png/ })])).click();
+        await next.click();
         await expect(page.getByRole("img", { name: /inbox-mockup\.png/ })).toBeVisible();
         return 2;
       },

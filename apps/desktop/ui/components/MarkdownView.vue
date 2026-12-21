@@ -4,10 +4,11 @@
  * run a script, load a resource or follow a link: a link shows its words and its address.
  */
 import { computed } from "vue";
-import { type Inline, parseMarkdown } from "../markdown.ts";
+import { type Block, type Inline, parseMarkdown } from "../markdown.ts";
 
-const props = defineProps<{ source: string; label?: string }>();
-const blocks = computed(() => parseMarkdown(props.source));
+// `blocks`: already parsed (issue #208: an HTML mockup's inert outline, ui/artifacts.ts).
+const props = defineProps<{ source?: string; blocks?: Block[]; label?: string }>();
+const blocks = computed(() => props.blocks ?? parseMarkdown(props.source ?? ""));
 const tag = (level: number) => `h${Math.min(6, level + 2)}`;
 const key = (i: number, r: Inline) => `${i}:${r.t}`;
 </script>

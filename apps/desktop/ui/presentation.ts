@@ -270,6 +270,14 @@ export function inboxCategory(
  * first (a question that runs out), then the newest change, then the job id, so the order is
  * stable from one refresh to the next.
  */
+/**
+ * Issue #208: a job's phase as the overview counts it: in the inbox, it needs the person
+ * (whatever else its status says); otherwise its status's phase. One job, one phase.
+ */
+export function phaseOf(job: JobSummary, jobs: readonly JobSummary[] = []): Phase {
+  return inboxCategory(job, jobs) ? "needs-you" : jobStatus(job).phase;
+}
+
 export function inbox(jobs: readonly JobSummary[]): InboxItem[] {
   const out: InboxItem[] = [];
   for (const job of jobs) {
@@ -364,6 +372,11 @@ export type JobScope = "open" | "finished" | "all";
 export interface JobFilter {
   scope: JobScope;
   query: string;
+  /** Issue #208: from an overview card: one repository, one phase. */
+  repository?: string | null;
+  phase?: Phase | null;
+  /** How many rows the list shows (a page at a time). */
+  limit?: number;
 }
 
 export function filterJobs(jobs: readonly JobSummary[], filter: JobFilter): JobSummary[] {
@@ -372,6 +385,8 @@ export function filterJobs(jobs: readonly JobSummary[], filter: JobFilter): JobS
     .filter((j) =>
       filter.scope === "all" ? true : filter.scope === "finished" ? isFinished(j) : !isFinished(j),
     )
+    .filter((j) => !filter.repository || j.repository === filter.repository)
+    .filter((j) => !filter.phase || phaseOf(j, jobs) === filter.phase)
     .filter(
       (j) =>
         !q ||

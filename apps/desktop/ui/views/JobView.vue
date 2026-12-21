@@ -5,9 +5,11 @@
  * lifecycle rail beside the recorded activity, and the technical details on request. Every word
  * comes from presentation.ts; this file decides placement only.
  */
-import IconAction from "../components/IconAction.vue";
-import { computed, onMounted, ref, watch } from "vue";
-import EventTimeline from "../components/EventTimeline.vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
+import ActivityFeed from "../components/ActivityFeed.vue";
+import ArtifactsPanel from "../components/ArtifactsPanel.vue";
+import QuestionSurface from "../components/QuestionSurface.vue";
+import { evidenceOf, KIND_LABELS } from "../evidence.ts";
 import { presence } from "../agents.ts";
 import AgentIdentity from "../components/AgentIdentity.vue";
 import ExecutionMap from "../components/ExecutionMap.vue";
@@ -16,7 +18,7 @@ import StateBanner from "../components/StateBanner.vue";
 import StatusTag from "../components/StatusTag.vue";
 import { authorizationState, clockTime, controlsFor, shortTime } from "../model.ts";
 import { type AttemptRecord, type ExecutionRecord, execution } from "../execution.ts";
-import { type DeliveryRecord, deliveryEvidence, jobStatus, launchBudget, questionState } from "../presentation.ts";
+import { type DeliveryRecord, deliveryEvidence, jobStatus, launchBudget } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import JobEvidence from "./job/JobEvidence.vue";
 import ToolsUsed from "./job/ToolsUsed.vue";
@@ -40,6 +42,10 @@ async function load() {
   }
 }
 onMounted(load);
+// Opened for its files (a workflow row, a specification): that tab, over the one last used.
+onMounted(() => {
+  if (store.route.query === "files") store.jobTabs[jobId.value] = "files";
+});
 // The record is read again whenever the queue shows this job changed.
 watch(() => job.value?.updatedAt, load);
 // The issue's title, from GitHub through the person's own CLI: display only, untrusted text.
@@ -109,40 +115,52 @@ const tone = computed(() => {
   return uncertain.value ? "warn" : t;
 });
 
-// ── The agent's question: the answer is bound to the request it was written for ───────────
-const answer = ref("");
-const answering = ref<string | null>(null);
-const sent = ref(false);
-const intervention = computed(() => job.value?.intervention ?? null);
+// The agent's question (QuestionSurface): shown from the first pending request this view saw,
+// so its answered or expired state stays in place after the request goes.
+const asked = ref(false);
 watch(
-  intervention,
+  () => job.value?.intervention?.state,
   (now) => {
-    // The first pending request seen is the one being answered; a later one never silently replaces it.
-    if (!answering.value && now?.state === "pending") answering.value = now.requestId;
+    if (now === "pending") asked.value = true;
   },
   { immediate: true },
 );
-const question = computed(() =>
-  questionState(intervention.value, {
-    answering: answering.value,
-    submitting: store.busy === "answer",
-    sent: sent.value,
-    // "Now" is the last refresh, not a timer of this view: nothing ticks to find an expiry.
-    now: Date.parse(store.lastRefreshed ?? "") || Date.now(),
-  }),
-);
-async function send() {
-  if (question.value !== "open" || !answering.value || !answer.value.trim()) return;
-  const done = await store.control("answer", { jobId: jobId.value, requestId: answering.value, text: answer.value.trim() });
-  if (done) {
-    answer.value = "";
-    sent.value = true;
-  }
+
+// ── The inspector (issue #208): one tab at a time, kept per job across visits ─────────────
+type Tab = "activity" | "checks" | "evidence" | "files" | "details";
+const evidence = computed(() => (merged.value ? evidenceOf(merged.value, record.value as ExecutionRecord | null) : null));
+const evidenceSummary = computed(() => {
+  const c = evidence.value?.counts;
+  if (!c) return "";
+  return (Object.keys(KIND_LABELS) as (keyof typeof KIND_LABELS)[]).filter((k) => c[k]).map((k) => `${c[k]} ${KIND_LABELS[k].toLowerCase()}`).join(" · ");
+});
+const TABS = computed<{ value: Tab; label: string; icon: string; count?: number }[]>(() => [
+  { value: "activity", label: "Activity", icon: "i-lucide-activity", count: events.value.length || undefined },
+  { value: "checks", label: "Checks", icon: "i-lucide-list-checks" },
+  { value: "evidence", label: "Evidence", icon: "i-lucide-shield-check", count: evidence.value?.items.length || undefined },
+  { value: "files", label: "Files", icon: "i-lucide-paperclip" },
+  { value: "details", label: "Details", icon: "i-lucide-info" },
+]);
+const tab = computed<Tab>({
+  // Opened on what the job is about: its files when asked for, its checks once a pull request's
+  // checks or a delivery problem are the point, otherwise its activity.
+  get: () =>
+    (store.jobTabs[jobId.value] as Tab | undefined) ?? (merged.value?.ci || merged.value?.followUp || merged.value?.followUpOf ? "checks" : "activity"),
+  set: (v) => {
+    store.jobTabs[jobId.value] = v;
+  },
+});
+async function onTabKey(event: KeyboardEvent) {
+  const tabs = TABS.value;
+  const at = tabs.findIndex((t) => t.value === tab.value);
+  const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[event.key];
+  if (to === undefined) return;
+  event.preventDefault();
+  tab.value = tabs[(to + tabs.length) % tabs.length]?.value ?? tab.value;
+  await nextTick();
+  document.getElementById(`job-tab-${tab.value}`)?.focus();
 }
-function answerNewer() {
-  answering.value = intervention.value?.requestId ?? null;
-  sent.value = false;
-}
+const leaveAtOnce = (_el: Element, done: () => void) => done();
 
 const open = (kind: "issue" | "pull", n: number | null | undefined) => {
   if (job.value && n) void bridge.openLink(kind, job.value.repository, n).catch(store.fail);
@@ -190,7 +208,9 @@ function primary() {
       why="Whether it took effect is unknown until the job's record changes. It was not sent again."
       next="Wait for the next refresh; if the record does not change, reconcile the job."
     />
+    <!-- While the agent's question is open, the question itself is the call to action (#208). -->
     <StateBanner
+      v-if="!(asked && merged.intervention?.state === 'pending')"
       :tone="tone"
       :headline="stoppedReason ?? status.headline"
       :why="null"
@@ -214,25 +234,7 @@ function primary() {
 
     <ReconcileDelivery v-if="['blocked', 'failed', 'uncertain'].includes(merged.state)" :job-id="jobId" :verified-head="record?.verifiedHead ?? null" />
 
-    <section v-if="question !== 'none'" class="panel" aria-labelledby="question">
-      <h2 id="question">{{ intervention?.kind === "permission" ? "The agent asks for permission" : "The agent's question" }}</h2>
-      <p v-if="intervention?.text"><UBadge color="neutral" variant="outline" icon="i-lucide-shield-alert">From the agent · untrusted text</UBadge><br />{{ intervention.text }}</p>
-      <StateBanner v-if="question === 'superseded'" tone="warn" live headline="A newer question replaced the one you were answering." why="Your draft is kept. Read the question above before you send it." >
-        <template #actions><UButton color="neutral" variant="outline" :disabled="!intervention || intervention.state !== 'pending'" @click="answerNewer">Answer this question</UButton></template>
-      </StateBanner>
-      <StateBanner v-else-if="question === 'expired'" tone="warn" live headline="This question expired." :why="`It could be answered until ${shortTime(intervention?.expiresAt)}. An answer can no longer be sent to it.`" />
-      <StateBanner v-else-if="question === 'sent'" tone="info" live headline="Answer sent. Waiting for the dispatcher to record it." why="It is not sent again." />
-      <StateBanner v-else-if="question === 'answered'" tone="ok" live headline="Answered." why="The agent continues with your answer." />
-      <template v-if="question === 'open' || question === 'submitting' || question === 'superseded'">
-        <label for="answer">Your answer</label>
-        <UTextarea id="answer" v-model="answer" class="w-full" :rows="3" maxlength="8000" placeholder="Answer this one question…" />
-        <div class="bar">
-          <UButton :disabled="question !== 'open' || store.busy !== null || !answer.trim()" :loading="question === 'submitting'" @click="send" icon="i-lucide-send">Send answer</UButton>
-          <UButton color="error" variant="outline" :disabled="store.busy !== null" @click="store.control('cancel', { jobId })" icon="i-lucide-circle-stop">Stop this job</UButton>
-        </div>
-        <small>The answer is bound to this request (<code>{{ answering }}</code>) and this attempt.<template v-if="intervention?.expiresAt"> The request expires {{ shortTime(intervention.expiresAt) }}.</template></small>
-      </template>
-    </section>
+    <QuestionSurface v-if="asked && merged" :job="merged" :agent="agent" />
 
     <section v-if="run" aria-labelledby="execution">
       <div class="section-head">
@@ -241,54 +243,89 @@ function primary() {
       </div>
       <ExecutionMap :execution="run" :pull-request="merged.pullRequest" @open-pull-request="open('pull', merged.pullRequest)" />
     </section>
-    <JobFollowUp v-if="merged" :job="merged" />
-    <section v-if="showDelivery && delivery" aria-labelledby="delivery">
-      <h2 id="delivery">Delivery</h2>
-      <p>{{ delivery.text }}</p>
-      <div class="bar">
-        <span v-if="delivery.pullRequest" class="packet">pull request <b>#{{ delivery.pullRequest }}</b></span>
-        <span v-if="delivery.head" class="packet">{{ record?.verifiedHead ? "verified head" : "head" }} <b>{{ delivery.head }}</b></span>
-        <span v-if="record?.delivery?.mode" class="packet">mode <b>{{ record.delivery.mode }}</b></span>
+    <!-- Delivery, one line where it matters (#192): a pull request is not a merge. -->
+    <p v-if="showDelivery && delivery" class="delivery-line">
+      <UIcon name="i-lucide-git-pull-request" aria-hidden="true" />
+      <span>{{ delivery.text }}</span>
+      <span v-if="delivery.head" class="packet">{{ record?.verifiedHead ? "verified head" : "head" }} <b>{{ delivery.head }}</b></span>
+    </p>
+
+    <!-- The inspector (issue #208): what happened, the checks, the evidence, the files, the
+         details; one at a time, the tab kept per job. -->
+    <section class="inspector" aria-label="Inspector">
+      <div class="tabs" role="tablist" aria-label="Inspector" @keydown="onTabKey">
+        <UButton
+          v-for="t in TABS"
+          :id="`job-tab-${t.value}`"
+          :key="t.value"
+          color="neutral"
+          variant="ghost"
+          role="tab"
+          :icon="t.icon"
+          :aria-selected="tab === t.value"
+          :aria-controls="`job-panel-${t.value}`"
+          :tabindex="tab === t.value ? 0 : -1"
+          @click="tab = t.value"
+        >
+          {{ t.label }}<span v-if="t.count" class="tab-count" aria-hidden="true">{{ t.count }}</span><span v-if="t.count" class="sr-only">, {{ t.count }}</span>
+        </UButton>
       </div>
-      <small>A pull request is not a merge, and a merge is not a cleanup. Merging stays yours, on GitHub.</small>
+      <Transition name="panel" @leave="leaveAtOnce">
+        <div v-if="tab === 'activity'" id="job-panel-activity" key="activity" role="tabpanel" aria-labelledby="job-tab-activity">
+          <ActivityFeed :events="events" :agent="attempt?.agent ?? merged.agent" :stale="store.stale" />
+        </div>
+        <div v-else-if="tab === 'checks'" id="job-panel-checks" key="checks" role="tabpanel" aria-labelledby="job-tab-checks" class="inspector-panel">
+          <!-- Each fact on its own: a pull request is not a merge, CI is not validation, a merge is not a cleanup. -->
+          <dl class="facts">
+            <dt>Validation</dt>
+            <dd>{{ record?.verifiedHead ? `verified at ${record.verifiedHead.slice(0, 12)}` : "no verified head recorded" }}</dd>
+            <dt>Pull request</dt>
+            <dd>{{ delivery?.text ?? "none recorded" }}</dd>
+            <dt>Head</dt>
+            <dd><code>{{ delivery?.head ?? "none" }}</code><template v-if="record?.delivery?.mode"> · {{ record.delivery.mode }}</template></dd>
+            <dt>Cleanup</dt>
+            <dd>{{ (typeof merged.cleanup === "string" ? merged.cleanup : merged.cleanup?.state) ?? "nothing observed" }}</dd>
+          </dl>
+          <JobFollowUp :job="merged" />
+          <small class="muted">Merging stays yours, on GitHub; this window never infers a merge from a delivery.</small>
+        </div>
+        <div v-else-if="tab === 'evidence'" id="job-panel-evidence" key="evidence" role="tabpanel" aria-labelledby="job-tab-evidence" class="inspector-panel">
+          <p v-if="evidenceSummary" class="evidence-summary">{{ evidenceSummary }}</p>
+          <ul v-if="evidence" class="evidence-list">
+            <li v-for="item in evidence.items" :key="item.id" class="evidence-row" :data-kind="item.kind">
+              <span class="evidence-title">{{ item.title }}</span>
+              <StatusTag :label="item.label" />
+              <small class="muted evidence-detail">{{ item.detail }} <span class="evidence-source">{{ item.source }}</span></small>
+            </li>
+          </ul>
+          <details v-if="toolAttempts.length">
+            <summary>Tools, call by call</summary>
+            <ToolsUsed :attempts="toolAttempts" />
+          </details>
+          <JobEvidence :job="merged" />
+        </div>
+        <div v-else-if="tab === 'files'" id="job-panel-files" key="files" role="tabpanel" aria-labelledby="job-tab-files">
+          <ArtifactsPanel :job="merged" />
+        </div>
+        <div v-else id="job-panel-details" key="details" role="tabpanel" aria-labelledby="job-tab-details" class="inspector-panel">
+          <dl class="facts">
+            <dt>Job</dt>
+            <dd><code>{{ jobId }}</code></dd>
+            <dt>Authorization</dt>
+            <dd>{{ authorizationState(merged).text }}</dd>
+            <dt>Launches</dt>
+            <dd>{{ budget?.text ?? "none authorized" }}</dd>
+            <dt>Agent</dt>
+            <dd>{{ attempt?.agent ?? merged.agent ?? "not started" }} {{ attempt?.agentVersion ?? "" }}</dd>
+            <dt>Last attempt</dt>
+            <dd>{{ attempt ? `${attempt.phase}, started ${shortTime(attempt.startedAt)}` : "none" }}</dd>
+          </dl>
+          <template v-if="attempt?.outputTail">
+            <p class="label">End of the agent's output (redacted by the engine; untrusted text)</p>
+            <pre class="code-surface">{{ attempt.outputTail }}</pre>
+          </template>
+        </div>
+      </Transition>
     </section>
-
-    <details v-if="merged && (merged.issue || merged.pullRequest)" class="job-disclosure">
-      <summary>GitHub evidence and advisory reviews</summary>
-      <JobEvidence v-if="merged && (merged.issue || merged.pullRequest)" :job="merged" />
-    </details>
-    <details v-if="toolAttempts.length">
-      <summary>Tools used</summary>
-      <ToolsUsed :attempts="toolAttempts" />
-    </details>
-    <details>
-      <summary>Technical details and event timeline</summary>
-      <dl class="facts">
-        <dt>Job</dt>
-        <dd><code>{{ jobId }}</code></dd>
-        <dt>Authorization</dt>
-        <dd>{{ authorizationState(merged).text }}</dd>
-        <dt>Launches</dt>
-        <dd>{{ budget?.text ?? "none authorized" }}</dd>
-        <dt>Agent</dt>
-        <dd>{{ attempt?.agent ?? merged.agent ?? "not started" }} {{ attempt?.agentVersion ?? "" }}</dd>
-        <dt>Last attempt</dt>
-        <dd>{{ attempt ? `${attempt.phase}, started ${shortTime(attempt.startedAt)}` : "none" }}</dd>
-        <dt>Head</dt>
-        <dd><code>{{ record?.head ?? "none" }}</code></dd>
-        <dt>Cleanup</dt>
-        <dd>{{ (typeof merged.cleanup === "string" ? merged.cleanup : merged.cleanup?.state) ?? "nothing observed" }}</dd>
-      </dl>
-      <template v-if="attempt?.outputTail">
-        <p class="label">End of the agent's output (redacted by the engine; untrusted text)</p>
-        <pre class="code-surface">{{ attempt.outputTail }}</pre>
-      </template>
-      <section aria-labelledby="activity">
-        <h3 id="activity">Recorded events</h3>
-        <p v-if="events.length === 0" class="muted">No events read for this job yet.</p>
-        <EventTimeline v-else :events="events" />
-      </section>
-
-    </details>
   </template>
 </template>

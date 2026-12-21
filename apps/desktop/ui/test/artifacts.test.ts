@@ -123,7 +123,8 @@ describe("categories: the viewer's filters", () => {
 
 describe("bytes: verified only when size, digest and type all match the manifest", () => {
   const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-  const digest = async (b: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const digest = async (b: Uint8Array) =>
+    [...new Uint8Array(await crypto.subtle.digest("SHA-256", b as BufferSource))].map((x) => x.toString(16).padStart(2, "0")).join("");
 
   test("the sniffed type of common formats", () => {
     expect(sniff(PNG)).toBe("image/png");
@@ -172,7 +173,7 @@ describe("HTML: an inert outline, never a rendering", () => {
 
 describe("cache: bounded, and only what the latest listing still authorizes", () => {
   const entry = (id: string, over: Record<string, unknown> = {}) =>
-    entriesOf({ artifacts: [listed(over, { id, sha256: id.slice(4).padEnd(64, "0") })], unmanaged: [] }, "issue", 42)[0] as ArtifactEntry;
+    entriesOf({ artifacts: [listed(over, { id, sha256: id.slice(4).padEnd(64, "0") }) as never], unmanaged: [] }, "issue", 42)[0] as ArtifactEntry;
   test("evicts the least recently used past its byte budget", () => {
     const cache = new ArtifactCache(10);
     cache.put(entry("art_aaaaaaaaaaaaaaaaaaaaaaaa"), new Uint8Array(4));

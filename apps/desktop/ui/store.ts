@@ -116,6 +116,13 @@ export const useDispatcher = defineStore("dispatcher", {
     back: "jobs" as RouteName,
     /** Scroll positions of the screens left, by view key, restored on the way back. */
     scroll: {} as Record<string, number>,
+    /**
+     * Issue #208: answers being written, by `jobId:requestId`: kept when the person moves to another
+     * job and back, never sent on their own, and never offered to another request. In memory only.
+     */
+    drafts: {} as Record<string, string>,
+    /** Issue #208: the inspector tab last open on each job, kept across visits. */
+    jobTabs: {} as Record<string, string>,
     announced: [] as string[],
     busy: null as string | null,
     /** Whether the journal was read once since the window opened (the first read is a backfill). */
