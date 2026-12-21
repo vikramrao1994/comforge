@@ -1,14 +1,12 @@
 {
   "schema": "comforge-desktop-release-intent/v1",
-  "version": "0.1.5",
-  "summary": "Comforge Dispatcher Desktop is now Comforge Studio; checking for updates no longer closes the application, reads no longer wait behind repository checks, and a job is shown as its execution with its agents, in a workspace of Overview, Workflows, Executions, Repositories and Settings.",
+  "version": "0.1.6",
+  "summary": "Repository settings that work by their route and say what stands in the way: readiness before you approve, capabilities as outcomes, MCP connections with a record of what tools were used, on the engine with CLI 0.28.0.",
   "changes": [
-    "Renamed Comforge Studio (formerly Comforge Dispatcher Desktop), with the same identity: preferences, stored secrets, update key and feed carry over; an update in place keeps the application's location. Rehearsed from 0.1.3 and 0.1.4.",
-    "Fixed: \u201cCheck for updates\u201d in the window ended the application (0.1.3 and 0.1.4); rehearsed with packaged builds from 0.1.4 to this version. On 0.1.3 or 0.1.4, update with the automatic check, from a terminal or by hand.",
-    "Faster: reads that change nothing run in a second engine process, so the queue no longer waits behind a repository check; everything that changes something still runs in one engine, in order.",
-    "A job is shown as its execution near the top of its page, its attempts read exactly as the dispatcher records them; agents have faces and recorded states, never availability.",
-    "Workflows: the lifecycle as a lane of stages with who decides each, the repository's configured facts and the jobs and agents at each stage.",
-    "Settings in four tabs of compact rows with aligned switches; Repositories as compact rows with one next step; a quieter top bar; a crash record of allowlisted facts only.",
-    "Short, interruptible motion for stage, tab, dialog and attempt changes and agent expressions tied to recorded states; nothing loops, and reduced motion makes it instant."
+    "Fixed: a repository's effective policy and doctor failed (0.1.4, 0.1.5) for every route whose key is not its GitHub name; every value said \u201cNo value stored\u201d when the credential store refused to read one; \u201cStarted outside this application\u201d after you stopped the dispatcher.",
+    "Readiness before you approve: one list of what stands in the way (programs, commands not permitted, values, network and browser needs, a dispatcher on an earlier configuration), each with its impact and one fix; approval waits while a required check cannot run.",
+    "Capabilities as outcomes, with each agent's actual support; Environment as one list with four access modes; repository tabs Overview, Readiness, Environment, Capabilities, Governance, Automation.",
+    "MCP connections: the policy's servers with their state, Add a server from Claude Code, Codex and OpenCode (stdio or a remote Streamable HTTP server signed in by a variable's name), each tool chosen and pinned through the review.",
+    "Tools used on a job: per attempt, what the dispatcher's broker saw, and what the record is worth: protected, same-user and not tamper-resistant, or older agent-writable telemetry."
   ]
 }
