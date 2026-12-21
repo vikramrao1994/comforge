@@ -78,7 +78,7 @@ export interface Candidate {
 export const STATUS_TEXT: Record<Candidate["status"], string> = {
   ok: "Ready to import",
   empty: "Empty in the file",
-  "too-short": "Shorter than 8 characters",
+  "too-short": "Under 8 characters: a setting, not a credential",
   malformed: "Not readable as NAME=value",
   reserved: "Never given to an agent (control-plane or system variable)",
   "client-login": "Would change an agent client's own sign-in",
@@ -138,6 +138,57 @@ export function chooseSource(
 
 export const eligible = (c: Candidate) => c.status === "ok";
 
+/**
+ * A name that reads like an administrative, production or root credential (issue #206 §3). A
+ * heuristic on the name alone, never a promise about the value: such a name is left out of a
+ * bulk selection and needs its own confirmation, and nothing is refused by it.
+ */
+const PRIVILEGED =
+  /(^|_)(ADMIN|ADMINISTRATOR|ROOT|SUPERUSER|SUDO|OWNER|MASTER|PROD|PRODUCTION|LIVE|SERVICE_ROLE|BILLING|PAYMENT|PAYMENTS)(_|$)|PRIVATE_KEY/;
+export const privileged = (name: string) => PRIVILEGED.test(name);
+/** Eligible, and not privileged by name: what a bulk selection may take. */
+export const bulkEligible = (c: Candidate) => eligible(c) && !privileged(c.name);
+
+/** The import dialog's views of the discovered names. */
+export type CandidateFilter = "available" | "existing" | "ineligible" | "selected" | "all";
+/** Why a name cannot be imported, in the import dialog's terms. */
+export const ineligible = (c: Candidate) => !eligible(c);
+export function filterCandidates(
+  list: readonly Candidate[],
+  filter: CandidateFilter,
+  query: string,
+  selection: Selection,
+): Candidate[] {
+  const q = query.trim().toUpperCase();
+  return list.filter((c) => {
+    if (q && !c.name.includes(q)) return false;
+    switch (filter) {
+      case "available":
+        return eligible(c) && !c.bound;
+      case "existing":
+        return c.bound !== null;
+      case "ineligible":
+        return ineligible(c);
+      case "selected":
+        return Boolean(selection[c.name]?.agent || selection[c.name]?.verify);
+      default:
+        return true;
+    }
+  });
+}
+export function countsOf(
+  list: readonly Candidate[],
+  selection: Selection,
+): Record<CandidateFilter, number> {
+  return {
+    available: list.filter((c) => eligible(c) && !c.bound).length,
+    existing: list.filter((c) => c.bound !== null).length,
+    ineligible: list.filter(ineligible).length,
+    selected: chosen(selection).length,
+    all: list.length,
+  };
+}
+
 export interface Phases {
   agent: boolean;
   verify: boolean;
@@ -157,7 +208,8 @@ export function selectEligible(
   limit = IMPORT_LIMIT,
 ): Selection {
   const next: Selection = { ...current };
-  for (const c of list.filter(eligible)) {
+  // Privileged-looking names never come with a bulk choice: each is chosen on its own.
+  for (const c of list.filter(bulkEligible)) {
     // One import moves at most `limit` values: the rest are left for the next import.
     if (!next[c.name] && chosen(next).length >= limit) break;
     const was = next[c.name] ?? { agent: false, verify: false };
@@ -398,6 +450,33 @@ export function applyProfile(config: DispatchConfig, key: string, id: ProfileId)
   return draft;
 }
 
+// ── After merge: the lifecycle's own cleanup (dispatch 0.4.0) ───────────────────────────────
+
+/** `off`: the dispatcher does not look; otherwise the released `cleanup.mode`. */
+export type CleanupMode = "off" | "manual" | "plan" | "execute";
+export const CLEANUP_TEXT: Record<CleanupMode, string> = {
+  off: "off",
+  manual: "watch for the merge",
+  plan: "plan the cleanup",
+  execute: "run the lifecycle's cleanup",
+};
+export function cleanupOf(entry: RepositoryEntry | null | undefined): CleanupMode {
+  const c = (entry as { cleanup?: { mode?: string } } | null | undefined)?.cleanup;
+  if (!c) return "off";
+  return c.mode === "plan" || c.mode === "execute" ? c.mode : "manual";
+}
+/** Sets the mode only; `remoteBranch`, `primary` and `watchDays` are kept as they were. */
+export function setCleanup(config: DispatchConfig, key: string, mode: CleanupMode): DispatchConfig {
+  const draft = clone(config);
+  const entry = draft.repositories[key] as
+    | (RepositoryEntry & { cleanup?: Record<string, unknown> })
+    | undefined;
+  if (!entry) return draft;
+  if (mode === "off") delete entry.cleanup;
+  else entry.cleanup = { ...(entry.cleanup ?? {}), mode };
+  return draft;
+}
+
 // ── Review: what the draft changes, the widening first ──────────────────────────────────────
 
 export interface Change {
@@ -470,6 +549,13 @@ export function changesFor(
     out.push({
       text: `Test-first for new jobs: ${tb ?? "repository default"} → ${ta ?? "repository default"}`,
       widens: rank(ta) < rank(tb),
+    });
+  const kb = cleanupOf(b);
+  const ka = cleanupOf(a);
+  if (kb !== ka)
+    out.push({
+      text: `After merge, cleanup: ${CLEANUP_TEXT[kb]} → ${CLEANUP_TEXT[ka]}`,
+      widens: ka === "execute",
     });
   if (JSON.stringify(pb.unenforced ?? {}) !== JSON.stringify(pa.unenforced ?? {}))
     out.push({ text: "Changes which unenforceable parts are acknowledged", widens: true });

@@ -290,7 +290,7 @@ fn a_secret_value_never_leaves_the_store_except_into_the_runtime() {
     assert_eq!(r.app.secret_set("widgets", "bad name").unwrap_err().code, "secret-name-invalid");
     assert_eq!(r.script.prompts.load(Ordering::SeqCst), 1, "an invalid name never opens the prompt");
     let status = r.app.secret_status(vec!["CFDS_WIDGETS__API_KEY".into(), "CFDS_WIDGETS__ABSENT".into(), "GH_TOKEN".into()]).unwrap();
-    assert_eq!(status, json!({ "CFDS_WIDGETS__API_KEY": true, "CFDS_WIDGETS__ABSENT": false }));
+    assert_eq!(status, json!({ "CFDS_WIDGETS__API_KEY": "present", "CFDS_WIDGETS__ABSENT": "absent", "GH_TOKEN": "unmanaged" }));
     // Bound in the configuration, the value appears in no read, state or export.
     let file = PathBuf::from(r.app.engine_read("configRead", json!({})).unwrap()["file"].as_str().unwrap());
     let mut config: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
@@ -489,6 +489,12 @@ fn the_real_runtime_child_starts_once_drains_and_leaves_no_duplicate() {
         }
         other => panic!("unexpected {other:?}"),
     }
+    // Issue #206: its last heartbeat is still recent, and it is ours: stopped, not "started
+    // outside this application", and a new start is not refused as another runtime's.
+    let after = r.app.runtime_state();
+    assert_eq!(after["heartbeat"]["stale"], false, "the heartbeat is still fresh");
+    assert_eq!(after["state"], "stopped");
+    assert!(crate::profile::last_exit(&r.app.profile_lock).is_some(), "the exit is kept for the next session");
     // Without the person's consent the engine itself refuses an undeclared deployment.
     start(false).unwrap();
     assert!(r.app.supervisor.wait_stopped(Duration::from_secs(20)));
@@ -864,7 +870,7 @@ fn env_discovery_names_variables_and_import_stores_only_the_selected_values() {
     // Declined: nothing stored. A reserved name is refused before anything is asked.
     assert_eq!(r.app.env_import("widgets", vec![sel(&handle, &["OPENROUTER_API_KEY".into()])]).unwrap_err().code, "cancelled");
     assert_eq!(r.app.env_import("widgets", vec![sel(&handle, &["GITHUB_TOKEN".into()])]).unwrap_err().code, "env-name-ineligible");
-    assert_eq!(r.app.secret_status(vec!["CFDS_WIDGETS__OPENROUTER_API_KEY".into()]).unwrap()["CFDS_WIDGETS__OPENROUTER_API_KEY"], false);
+    assert_eq!(r.app.secret_status(vec!["CFDS_WIDGETS__OPENROUTER_API_KEY".into()]).unwrap()["CFDS_WIDGETS__OPENROUTER_API_KEY"], "absent");
 
     r.script.answer.store(true, Ordering::SeqCst);
     let imported = r.app.env_import("widgets", vec![sel(&handle, &["OPENROUTER_API_KEY".into()])]).unwrap();
@@ -1007,6 +1013,22 @@ fn faulty_rig(env: &str) -> (Rig, String, Arc<Faulty>) {
     let handle = found["files"][0]["handle"].as_str().unwrap().to_owned();
     r.script.answer.store(true, Ordering::SeqCst);
     (r, handle, store)
+}
+
+/// Issue #206 §3: one value the store will not read is that value's state, not every row's
+/// "no value stored"; the others are still told apart, and no value or error text leaves.
+#[test]
+fn a_value_the_store_refuses_to_read_is_unreadable_and_the_others_are_still_known() {
+    let (r, _handle, store) = faulty_rig("A_API_KEY=sentinel-a-00000001\n");
+    store.inner.set("CFDS_WIDGETS__PRESENT", "canary-present-0001").unwrap();
+    store.get_fails.lock().unwrap().push("CFDS_WIDGETS__DENIED".into());
+    let status =
+        r.app.secret_status(vec!["CFDS_WIDGETS__PRESENT".into(), "CFDS_WIDGETS__DENIED".into(), "CFDS_WIDGETS__ABSENT".into()]).unwrap();
+    assert_eq!(
+        status,
+        json!({ "CFDS_WIDGETS__PRESENT": "present", "CFDS_WIDGETS__DENIED": "unreadable", "CFDS_WIDGETS__ABSENT": "absent" })
+    );
+    assert!(!status.to_string().contains("canary"));
 }
 
 #[test]

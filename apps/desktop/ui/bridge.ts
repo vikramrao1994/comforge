@@ -55,7 +55,13 @@ export interface Bridge {
   artifactPick(): Promise<{ files: PickedFile[]; refused: { code: string; message: string }[] }>;
   repositoryRebuildKnowledge(handle: string): Promise<Json>;
   secretSet(repositoryKey: string, name: string): Promise<{ account: string }>;
-  secretStatus(accounts: string[]): Promise<Record<string, boolean>>;
+  /**
+   * Each bound account's state in the credential store (issue #206): never a value. A 0.1.5
+   * shell answered a boolean per account; `credentialStates` reads both.
+   */
+  secretStatus(
+    accounts: string[],
+  ): Promise<Record<string, "present" | "absent" | "unreadable" | "unmanaged" | boolean>>;
   secretDelete(account: string): Promise<Json>;
   /** The repository's standard development `.env` files: names and statuses, never a value. */
   envDiscover(repositoryKey: string): Promise<EnvDiscovery>;

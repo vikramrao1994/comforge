@@ -168,23 +168,32 @@ describe("drafts and review", () => {
   });
 });
 
-describe("the Permissions screen", () => {
-  const withFiles = (dispatch = "0.6.0") => fakeBridge({ envFiles: discovery().files, engine: { dispatch, cli: "0.26.0" } });
+describe("the repository's settings (issue #206)", () => {
+  const withFiles = (dispatch = "0.6.0", over: Partial<Fake["state"]> = {}) =>
+    fakeBridge({ envFiles: discovery().files, engine: { dispatch, cli: "0.26.0" }, ...over });
 
-  async function openPermissions(bridge: ReturnType<typeof fakeBridge>) {
+  async function openTab(bridge: ReturnType<typeof fakeBridge>, tab: string) {
     const { wrapper, store } = await open(bridge);
-    store.go({ name: "repository", repositoryKey: "widgets", query: "permissions" });
+    store.go({ name: "repository", repositoryKey: "widgets", query: tab });
     await flushPromises();
     return wrapper;
   }
+  /** Opens the import sheet and selects every new, eligible, non-privileged name for `phase`. */
+  async function selectNew(wrapper: ReturnType<typeof mount>, phase = "Verification") {
+    await button(wrapper, "Import from .env").trigger("click");
+    await flushPromises();
+    const sheet = wrapper.get("dialog.env-sheet");
+    const radio = sheet.findAll('[role="radio"]').find((r) => r.text() === phase);
+    await radio?.trigger("click");
+    await button(wrapper, "Select 2 new").trigger("click");
+    await flushPromises();
+  }
 
-  test("discovered names are imported natively and bound for the chosen phases; no value is ever shown", async () => {
+  test("discovered names are imported natively and bound for the chosen phase; no value is ever shown", async () => {
     const bridge = withFiles();
-    const wrapper = await openPermissions(bridge);
-    expect(wrapper.text()).toContain("OPENROUTER_API_KEY");
-    expect(wrapper.text()).toContain("Never given to an agent");
-    await button(wrapper, "Select all eligible").trigger("click");
-    await button(wrapper, "Import 2 selected").trigger("click");
+    const wrapper = await openTab(bridge, "environment");
+    await selectNew(wrapper, "Both");
+    await button(wrapper, "Review import").trigger("click");
     await flushPromises();
     // One import, one native confirmation, every selected file.
     expect(bridge.calls.filter((c) => c.name === "envImport").map((c) => c.args)).toEqual([
@@ -196,13 +205,37 @@ describe("the Permissions screen", () => {
         ],
       ],
     ]);
-    await button(wrapper, "Review and save").trigger("click");
+    await button(wrapper, "Save").trigger("click");
     await flushPromises();
     const [draft] = bridge.calls.find((c) => c.name === "configSave")?.args as [DispatchConfig];
     expect(draft.repositories.widgets?.agentPolicy?.secrets?.pass).toEqual([
       { name: "DATABASE_URL", from: "CFDS_WIDGETS__DATABASE_URL", required: true, phases: ["agent", "verify"] },
       { name: "OPENROUTER_API_KEY", from: "CFDS_WIDGETS__OPENROUTER_API_KEY", required: true, phases: ["agent", "verify"] },
     ]);
+    wrapper.unmount();
+  });
+
+  test("the bulk choice leaves privileged-looking names out; one is taken only by its own confirmation", async () => {
+    const files = discovery().files.map((f) =>
+      f.handle === "env-1" ? { ...f, entries: [...f.entries, { name: "PROD_ADMIN_TOKEN", line: 9, status: "ok" as const }] } : f,
+    );
+    const bridge = fakeBridge({ envFiles: files });
+    const wrapper = await openTab(bridge, "environment");
+    await selectNew(wrapper);
+    const sheet = () => wrapper.get("dialog.env-sheet");
+    expect(sheet().text()).toContain("1 name reads like an admin or production credential");
+    expect(sheet().text()).toContain("2 selected");
+    // Its own checkbox asks first; "Keep it out" leaves it unselected.
+    await sheet().get('[aria-label="Import PROD_ADMIN_TOKEN"]').trigger("click");
+    await flushPromises();
+    expect(sheet().text()).toContain("PROD_ADMIN_TOKEN reads like an administrative or production credential");
+    await button(wrapper, "Keep it out").trigger("click");
+    await flushPromises();
+    expect(sheet().text()).toContain("2 selected");
+    await sheet().get('[aria-label="Import PROD_ADMIN_TOKEN"]').trigger("click");
+    await button(wrapper, "Include PROD_ADMIN_TOKEN").trigger("click");
+    await flushPromises();
+    expect(sheet().text()).toContain("3 selected");
     wrapper.unmount();
   });
 
@@ -213,9 +246,9 @@ describe("the Permissions screen", () => {
       message: "the import failed",
       detail: { unknown: ["DATABASE_URL"], restored: ["OPENROUTER_API_KEY"], withheld: true },
     };
-    const wrapper = await openPermissions(bridge);
-    await button(wrapper, "Select all eligible").trigger("click");
-    await button(wrapper, "Import 2 selected").trigger("click");
+    const wrapper = await openTab(bridge, "environment");
+    await selectNew(wrapper);
+    await button(wrapper, "Review import").trigger("click");
     await flushPromises();
     const toasts = useFeedback()
       .toasts.map((t) => `${t.title} ${t.detail}`)
@@ -223,36 +256,176 @@ describe("the Permissions screen", () => {
     expect(toasts).toContain("Import failed: 1 value in an unknown state");
     expect(toasts).toContain("DATABASE_URL: jobs do not receive it");
     // Nothing was bound: no draft change to save.
-    expect(wrapper.text()).not.toContain("Bound · ");
+    expect(wrapper.find(".save-bar").exists()).toBe(false);
     wrapper.unmount();
   });
 
-  test("unsaved changes keep a compact save bar in reach; it points at the full review", async () => {
-    const wrapper = await openPermissions(withFiles());
+  test("each bound value says whether the store holds it: available, missing, unreadable, not Studio's", async () => {
+    const bridge = fakeBridge({
+      bindings: [
+        { name: "A_KEY", from: "CFDS_WIDGETS__A_KEY", phases: ["verify"] },
+        { name: "B_KEY", from: "CFDS_WIDGETS__B_KEY", phases: ["agent", "verify"] },
+        { name: "C_KEY", from: "CFDS_WIDGETS__C_KEY", phases: ["agent"] },
+        { name: "D_KEY", from: "D_KEY", phases: ["verify"] },
+      ],
+      secrets: { CFDS_WIDGETS__B_KEY: "absent", CFDS_WIDGETS__C_KEY: "unreadable" },
+    });
+    const wrapper = await openTab(bridge, "environment");
+    const row = (name: string) => wrapper.findAll(".env-row").find((r) => r.text().includes(name));
+    expect(row("A_KEY")?.attributes("data-state")).toBe("present");
+    expect(row("B_KEY")?.attributes("data-state")).toBe("absent");
+    expect(row("B_KEY")?.text()).toContain("Missing value");
+    expect(row("C_KEY")?.text()).toContain("Unreadable");
+    expect(row("D_KEY")?.text()).toContain("Not stored by Studio");
+    // Missing and unreadable values get the targeted recovery: enter that one value again.
+    expect(row("B_KEY")?.text()).toContain("Resolve");
+    expect(row("A_KEY")?.text()).not.toContain("Resolve");
+    wrapper.unmount();
+  });
+
+  test("a store that cannot be asked makes every value unknown, never 'no value stored'", async () => {
+    const bridge = fakeBridge({ bindings: [{ name: "A_KEY", from: "CFDS_WIDGETS__A_KEY", phases: ["verify"] }] });
+    bridge.state.fail.secretStatus = { code: "secret-store-unavailable", message: "locked", detail: {} };
+    const wrapper = await openTab(bridge, "environment");
+    expect(wrapper.text()).toContain("every value below is unknown, not missing");
+    expect(wrapper.text()).not.toContain("No value stored");
+    wrapper.unmount();
+  });
+
+  test("unsaved changes keep a compact save bar in reach, with the review it counts", async () => {
+    const wrapper = await openTab(withFiles(), "environment");
     expect(wrapper.find(".save-bar").exists()).toBe(false);
-    await button(wrapper, "Select all eligible").trigger("click");
-    await button(wrapper, "Import 2 selected").trigger("click");
+    await selectNew(wrapper, "Both");
+    await button(wrapper, "Review import").trigger("click");
     await flushPromises();
-    const bar = wrapper.find(".save-bar");
-    expect(bar.exists()).toBe(true);
-    expect(bar.attributes("aria-label")).toBe("Unsaved permission changes");
-    // Its count is the review's own list: the exact list stays in the review section.
-    const listed = wrapper.findAll("ul.changes li").length;
+    const bar = wrapper.get(".save-bar");
+    expect(bar.attributes("aria-label")).toBe("Unsaved repository settings");
+    await bar
+      .findAll("button")
+      .find((b) => b.text() === "Review")
+      ?.trigger("click");
+    await flushPromises();
+    const listed = wrapper.findAll(".save-bar ul.changes li:not(.pref-description)").length;
     expect(listed).toBeGreaterThan(0);
-    expect(bar.text()).toContain(`${listed} unsaved changes`);
-    expect(bar.text()).toContain("widen what may run");
+    expect(wrapper.get(".save-bar").text()).toContain(`${listed} unsaved changes`);
+    expect(wrapper.get(".save-bar").text()).toContain("widen what may run");
+    expect(wrapper.get(".save-bar").text()).toContain("Saving authorizes no job");
     wrapper.unmount();
   });
 
   test("research and test-first are offered only with an engine that honours them", async () => {
-    const old = await openPermissions(withFiles("0.6.0"));
-    expect(old.text()).toContain("Available after the next engine update");
+    const old = await openTab(withFiles("0.6.0"), "capabilities");
     expect(old.text()).not.toContain("Web search");
+    expect(old.text()).toContain("need dispatch");
     old.unmount();
-    const bridge = withFiles("0.7.0");
-    const ready = await openPermissions(bridge);
+    const ready = await openTab(withFiles("0.7.0"), "capabilities");
     expect(ready.text()).toContain("Web search");
-    expect(ready.text()).toContain("Test-first for new jobs");
     ready.unmount();
+    const governance = await openTab(withFiles("0.7.0"), "governance");
+    expect(governance.text()).toContain("Test-first for new jobs");
+    governance.unmount();
+  });
+
+  test("the 0.1.5 Permissions route opens Capabilities; the policy is read by key and its state is said", async () => {
+    const bridge = withFiles("0.7.0");
+    const wrapper = await openTab(bridge, "permissions");
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe("Capabilities");
+    const reads = bridge.calls.filter((c) => c.name === "read:policy").map((c) => c.args[0]);
+    expect(reads.length).toBeGreaterThan(0);
+    expect(reads.every((p) => (p as Record<string, unknown>).repositoryKey === "widgets" && !("repository" in (p as object)))).toBe(true);
+    expect(wrapper.text()).toContain("Read from the saved configuration");
+    expect(wrapper.text()).not.toContain("save a configuration first");
+    wrapper.unmount();
+  });
+
+  test("a policy the engine refuses is 'could not be read', with its reason and the next step", async () => {
+    const bridge = withFiles("0.7.0");
+    bridge.state.fail["read:policy"] = { code: "usage", message: "no repository widgets in the dispatch configuration", detail: {} };
+    const wrapper = await openTab(bridge, "capabilities");
+    expect(wrapper.text()).toContain("Could not be read");
+    expect(wrapper.text()).toContain("no repository widgets in the dispatch configuration");
+    expect(wrapper.text()).toContain("Reload the configuration");
+    wrapper.unmount();
+  });
+
+  test("a profile lists what it would change before it drafts anything; an edited draft is Custom", async () => {
+    const wrapper = await openTab(withFiles("0.7.0"), "capabilities");
+    expect(wrapper.find(".save-bar").exists()).toBe(false);
+    await wrapper
+      .findAll(".profile-card")
+      .find((c) => c.text().includes("Research"))
+      ?.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Applying Research drafts");
+    expect(wrapper.find(".save-bar").exists()).toBe(false);
+    await button(wrapper, "Draft these changes").trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".save-bar").exists()).toBe(true);
+    expect(wrapper.get('.profile-card[aria-pressed="true"]').text()).toContain("Research");
+    wrapper.unmount();
+  });
+
+  test("execution limits live in Settings; a repository shows them read-only, in human units", async () => {
+    const wrapper = await openTab(withFiles("0.7.0"), "automation");
+    expect(wrapper.text()).toContain("Attempt timeout");
+    expect(wrapper.text()).toContain("2 h");
+    expect(wrapper.find('input[aria-label="Attempt timeout"]').exists()).toBe(false);
+    expect(button(wrapper, "Change in Settings").exists()).toBe(true);
+    wrapper.unmount();
+  });
+});
+
+describe("readiness (issue #206 R1)", () => {
+  async function openReadiness(bridge: ReturnType<typeof fakeBridge>) {
+    const { wrapper, store } = await open(bridge);
+    store.go({ name: "repository", repositoryKey: "widgets", query: "readiness" });
+    await flushPromises();
+    return wrapper;
+  }
+
+  test("an engine without the planner is said to be one; its facts are shown, never summed into ready", async () => {
+    const wrapper = await openReadiness(fakeBridge());
+    expect(wrapper.text()).toContain("cannot check readiness: that needs CLI 0.28.0");
+    expect(wrapper.text()).not.toContain("Ready to attempt");
+    wrapper.unmount();
+  });
+
+  test("one row per declared check, with its status and the one remedy; asked by key", async () => {
+    const bridge = fakeBridge({
+      readiness: [
+        {
+          repository: "widgets",
+          agent: "claude-code",
+          declared: "trusted-base",
+          problem: null,
+          launchable: true,
+          checks: [
+            { name: "test", required: true, status: "ready", findings: [] },
+            {
+              name: "desktop",
+              required: true,
+              status: "missing",
+              findings: [{ status: "missing", reason: "program-missing", phase: "agent", subject: "cargo", remedy: "Add cargo's folder to the agent's PATH." }],
+            },
+            {
+              name: "e2e",
+              required: true,
+              status: "forbidden",
+              findings: [
+                { status: "forbidden", reason: "command-denied", phase: "agent", subject: "bun run test:e2e", remedy: 'Allow exactly "bun run test:e2e".' },
+              ],
+            },
+          ],
+          summary: { ready: 1, blocked: 2, unknown: 0, optional: 0 },
+        },
+      ],
+    });
+    const wrapper = await openReadiness(bridge);
+    expect(bridge.calls.find((c) => c.name === "read:readiness")?.args[0]).toEqual({ repositoryKey: "widgets" });
+    const rows = wrapper.findAll(".check-row");
+    expect(rows.map((r) => r.attributes("data-status"))).toEqual(["ready", "missing", "forbidden"]);
+    expect(rows[1]?.text()).toContain("Add cargo's folder to the agent's PATH.");
+    expect(wrapper.get(".tally").text()).toContain("2blocking");
+    wrapper.unmount();
   });
 });

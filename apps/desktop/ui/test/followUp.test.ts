@@ -175,22 +175,24 @@ describe("the screens", () => {
     second.wrapper.unmount();
   });
 
-  test("Permissions shows Follow-up automation only with an engine that honours it", async () => {
+  test("Automation shows the follow-up modes only with an engine that honours them", async () => {
     const next = scenario();
     const { wrapper, store } = await open(next);
-    store.go({ name: "repository", repositoryKey: "widgets", query: "permissions" });
+    store.go({ name: "repository", repositoryKey: "widgets", query: "automation" });
     await flushPromises();
-    expect(wrapper.text()).toContain("Follow-up automation");
-    expect(wrapper.find("#perm-follow-ci").exists()).toBe(true);
-    expect(wrapper.text()).toContain("they authorize nothing");
+    expect(wrapper.text()).toContain("After delivery");
+    // Released modes only, as a segmented choice named by its row.
+    const ci = wrapper.findAll('[role="radiogroup"]')[0];
+    expect(ci?.findAll('[role="radio"]').map((r) => r.text())).toEqual(["Off", "Report", "Correct"]);
+    expect(wrapper.text()).toContain("A correction never disables a test");
     wrapper.unmount();
 
     pinia = createPinia();
     setActivePinia(pinia);
     const old = await open(fakeBridge({ engine: { dispatch: "0.6.0", cli: "0.26.0" } }));
-    old.store.go({ name: "repository", repositoryKey: "widgets", query: "permissions" });
+    old.store.go({ name: "repository", repositoryKey: "widgets", query: "automation" });
     await flushPromises();
-    expect(old.wrapper.find("#perm-follow-ci").exists()).toBe(false);
+    expect(old.wrapper.text()).not.toContain("Failed checks");
     expect(old.wrapper.text()).toContain("Follow-up automation needs dispatch 0.7.0");
     old.wrapper.unmount();
   });

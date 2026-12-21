@@ -47,7 +47,208 @@ const ENV_FILES = [
     entries: [{ name: "SENTRY_DSN", line: 1, status: "empty" }],
   },
 ] as Fake["state"]["envFiles"];
+/**
+ * Issue #206: a representative repository's discovery (synthetic names only, no value anywhere):
+ * 60+ names across development files, a name set in two files, short flags, template-only and
+ * empty names, reserved and client sign-in names, and names that read as privileged.
+ */
+const LARGE_ENV = (() => {
+  const ok = (name: string, line: number) => ({ name, line, status: "ok" as const });
+  const services = [
+    "MAPS",
+    "SEARCH",
+    "LLM",
+    "STORAGE",
+    "MAIL",
+    "SMS",
+    "ANALYTICS",
+    "CDN",
+    "QUEUE",
+    "CACHE",
+    "VECTOR",
+    "AUTH",
+    "PAY_SANDBOX",
+    "TRANSLATE",
+    "OCR",
+    "SPEECH",
+  ];
+  const dev = services.flatMap((s, i) => [
+    ok(`DEV_${s}_API_KEY`, i * 2 + 1),
+    ok(`DEV_${s}_URL`, i * 2 + 2),
+  ]);
+  const flags = [
+    "FEATURE_BETA",
+    "ENABLE_TRACING",
+    "DEBUG_SQL",
+    "USE_MOCKS",
+    "STRICT_MODE",
+    "LOG_JSON",
+    "CI",
+    "SEED",
+  ].map((name, i) => ({ name, line: 40 + i, status: "too-short" as const }));
+  const empty = ["SENTRY_DSN", "POSTHOG_KEY", "WEBHOOK_URL"].map((name, i) => ({
+    name,
+    line: 50 + i,
+    status: "empty" as const,
+  }));
+  const refused = [
+    { name: "GITHUB_TOKEN", line: 60, status: "reserved" as const },
+    { name: "NPM_TOKEN", line: 61, status: "reserved" as const },
+    { name: "ANTHROPIC_API_KEY", line: 62, status: "client-login" as const },
+    { name: "OPENAI_API_KEY", line: 63, status: "client-login" as const },
+    { name: "lower_case_name", line: 64, status: "invalid-name" as const },
+  ];
+  const privileged = [
+    "PROD_DATABASE_URL",
+    "ADMIN_API_TOKEN",
+    "STRIPE_LIVE_SECRET",
+    "SUPABASE_SERVICE_ROLE",
+  ].map((name, i) => ok(name, 70 + i));
+  return [
+    {
+      handle: "env-1",
+      file: ".env",
+      template: false,
+      modified: 1766200000,
+      bytes: 4200,
+      entries: [...dev, ...flags, ...empty, ...refused, ...privileged],
+    },
+    {
+      handle: "env-2",
+      file: ".env.local",
+      template: false,
+      modified: 1766200100,
+      bytes: 300,
+      entries: [ok("DEV_LLM_API_KEY", 1), ok("DEV_SEARCH_API_KEY", 2), ok("LOCAL_ONLY_TOKEN", 3)],
+    },
+    {
+      handle: "env-3",
+      file: ".env.test",
+      template: false,
+      modified: 1766200200,
+      bytes: 200,
+      entries: [ok("TEST_FIXTURE_TOKEN", 1), ok("TEST_BROWSER_KEY", 2)],
+    },
+    {
+      handle: "env-4",
+      file: ".env.example",
+      template: true,
+      modified: 1766100000,
+      bytes: 400,
+      entries: [
+        "EXAMPLE_API_KEY",
+        "PLACEHOLDER_SECRET",
+        "OPEN_ROUTER_API_KEY",
+        "SAMPLE_WEBHOOK",
+        "TEMPLATE_ONLY_URL",
+      ].map((name, i) => ({ name, line: i + 1, status: "empty" as const })),
+    },
+  ] as Fake["state"]["envFiles"];
+})();
+const LARGE_BINDINGS: Fake["state"]["bindings"] = [
+  { name: "DEV_LLM_API_KEY", from: "CFDS_WIDGETS__DEV_LLM_API_KEY", phases: ["agent", "verify"] },
+  { name: "DEV_SEARCH_API_KEY", from: "CFDS_WIDGETS__DEV_SEARCH_API_KEY", phases: ["verify"] },
+  { name: "DEV_MAPS_API_KEY", from: "CFDS_WIDGETS__DEV_MAPS_API_KEY", phases: ["verify"] },
+  { name: "TEST_FIXTURE_TOKEN", from: "CFDS_WIDGETS__TEST_FIXTURE_TOKEN", phases: ["verify"] },
+  { name: "DEV_STORAGE_API_KEY", from: "CFDS_WIDGETS__DEV_STORAGE_API_KEY", phases: ["agent"] },
+];
+/** The four prerequisite gaps of a dispatched run, as the readiness planner would report them. */
+const READINESS: Fake["state"]["readiness"] = [
+  {
+    repository: "widgets",
+    agent: "claude-code",
+    declared: "trusted-base",
+    problem: null,
+    launchable: true,
+    checks: [
+      { name: "lint", required: true, status: "ready", findings: [] },
+      { name: "test", required: true, status: "ready", findings: [] },
+      { name: "typecheck", required: true, status: "ready", findings: [] },
+      {
+        name: "desktop",
+        required: true,
+        status: "missing",
+        findings: [
+          {
+            status: "missing",
+            reason: "program-missing",
+            phase: "agent",
+            subject: "cargo",
+            remedy:
+              "Add cargo's folder to the agent's PATH (agentPolicy.path, or agents.clients.<agent>.path).",
+          },
+        ],
+      },
+      {
+        name: "e2e",
+        required: true,
+        status: "forbidden",
+        findings: [
+          {
+            status: "forbidden",
+            reason: "command-denied",
+            phase: "agent",
+            subject: "bun run test:e2e",
+            remedy:
+              'Allow exactly "bun run test:e2e" in this repository\'s commands (a shorter prefix allows more).',
+          },
+          {
+            status: "unknown",
+            reason: "browser-not-probed",
+            phase: "verification",
+            subject: "browser",
+            remedy:
+              "It declares a browser runtime, which is not probed: install it where verification runs.",
+          },
+        ],
+      },
+      {
+        name: "consumer",
+        required: false,
+        status: "unknown",
+        findings: [
+          {
+            status: "unknown",
+            reason: "network-not-probed",
+            phase: "verification",
+            subject: "network",
+            remedy:
+              "It declares a network need, which is not probed: run it where the network is known to be reachable.",
+          },
+        ],
+      },
+    ],
+    summary: { ready: 3, blocked: 2, unknown: 1, optional: 1 },
+  },
+];
 const scenarios: Record<string, () => Fake> = {
+  // Issue #206: a representative repository on the next engine (readiness, follow-up), with
+  // bound values that are missing or unreadable in the credential store.
+  "settings-large": () =>
+    fakeBridge({
+      envFiles: LARGE_ENV,
+      bindings: LARGE_BINDINGS,
+      secrets: {
+        CFDS_WIDGETS__TEST_FIXTURE_TOKEN: "absent",
+        CFDS_WIDGETS__DEV_STORAGE_API_KEY: "unreadable",
+      },
+      readiness: READINESS,
+      engine: { dispatch: "0.8.0", cli: "0.28.0" },
+      followUp: {
+        ci: "correct",
+        reviews: "manual",
+        requiredChecks: ["test", "lint"],
+        rounds: 2,
+        hours: 72,
+      },
+    }),
+  // The same repository with the engine this build bundles: readiness is not available yet.
+  "settings-current": () =>
+    fakeBridge({
+      envFiles: LARGE_ENV,
+      bindings: LARGE_BINDINGS,
+      secrets: { CFDS_WIDGETS__TEST_FIXTURE_TOKEN: "absent" },
+    }),
   // The Permissions screen with the engine this build bundles (research and test-first shown, not offered).
   permissions: () => fakeBridge({ envFiles: ENV_FILES }),
   // The same with an engine that honours them (dispatch 0.7.0, cli 0.27.0): a fixture of the next engine.
@@ -320,6 +521,11 @@ if (view === "permissions")
   useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets", query: "permissions" });
 if (view === "governance")
   useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets", query: "governance" });
+// Issue #206: each repository tab on its own.
+for (const tab of ["readiness", "environment", "capabilities", "automation"])
+  if (view === `repo-${tab}`)
+    useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets", query: tab });
+if (view === "dispatcher") useDispatcher(pinia).go({ name: "settings", query: "dispatcher" });
 if (view === "settings") useDispatcher(pinia).go({ name: "settings" });
 // #201: the settings tabs, the workflow, the repositories and an execution, each on its own.
 for (const tab of ["notifications", "updates", "advanced"])

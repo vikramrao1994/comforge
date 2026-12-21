@@ -558,7 +558,7 @@ export interface Readiness {
   /** The one next step, and which tab of the repository takes it. */
   action: {
     label: string;
-    tab: "overview" | "governance" | "permissions" | "automation";
+    tab: "overview" | "readiness" | "environment" | "capabilities" | "governance" | "automation";
     primary: boolean;
   };
 }

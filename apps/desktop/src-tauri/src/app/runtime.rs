@@ -6,7 +6,8 @@ impl App {
         let config = self.read("configRead", json!({})).ok();
         let configured = config.as_ref().is_some_and(|c| c["config"].is_object());
         let status = if configured { self.read("status", json!({})).ok() } else { None };
-        let mut view = project(&self.supervisor.view(), status.as_ref(), configured);
+        let previous = crate::profile::last_exit(&self.profile_lock);
+        let mut view = project(&self.supervisor.view(), status.as_ref(), configured, previous.as_ref());
         if view["state"] == "crashed" {
             let at = view["process"]["code"].to_string();
             self.notify_app("runtime", &at);
@@ -29,11 +30,23 @@ impl App {
                 .with(json!({ "problem": config["problem"] })));
         }
         let status = self.read("status", json!({}))?;
-        if status["heartbeat"]["stale"] == false {
-            return Err(AppError::new(
-                "runtime-external",
-                "a dispatcher started outside this application is already running on this state (for example `comforge dispatch watch`); stop it there first",
-            ));
+        // Issue #206: whose the heartbeat is decides, not its age alone. Our own child that just
+        // ended never blocks a start; another runtime, or one that cannot be verified, does.
+        let previous = crate::profile::last_exit(&self.profile_lock);
+        match project(&self.supervisor.view(), Some(&status), true, previous.as_ref())["state"].as_str() {
+            Some("external") => {
+                return Err(AppError::new(
+                    "runtime-external",
+                    "a dispatcher started outside this application is already running on this state (for example `comforge dispatch watch`); stop it there first",
+                ))
+            }
+            Some("unverified") => {
+                return Err(AppError::new(
+                    "runtime-unverified",
+                    "another dispatcher wrote a recent heartbeat on this state and cannot be checked from here (another host or user); stop it there, or wait until its heartbeat is stale",
+                ))
+            }
+            _ => {}
         }
         // The readiness check is the engine's own doctor, online: a failed check blocks the start.
         // An engine refusal of the check itself (a checkout that is not a Git repository, say) is a

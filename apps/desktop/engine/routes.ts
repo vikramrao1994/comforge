@@ -4,7 +4,7 @@
  * here cannot be reached, and no parameter is ever passed through as a flag or a path.
  */
 import { z } from "zod";
-import { agentId, cursor, digest, head, jobId, repositoryName, requestId } from "./protocol.ts";
+import { agentId, cursor, digest, head, jobId, repositoryKey, requestId } from "./protocol.ts";
 
 /**
  * What a route asks the host to put in a private file for the CLI to read, and the flag that
@@ -209,16 +209,28 @@ const envelope = z.record(z.string(), z.unknown());
 export const ROUTES = {
   doctor: route(
     "read",
-    z.strictObject({ offline: z.boolean().optional(), repository: repositoryName.optional() }),
+    z.strictObject({ offline: z.boolean().optional(), repositoryKey: repositoryKey.optional() }),
     (p) => ({
-      args: ["doctor", ...flag(p.offline, "--offline"), ...opt(p.repository, "--repository")],
+      args: ["doctor", ...flag(p.offline, "--offline"), ...opt(p.repositoryKey, "--repository")],
     }),
   ),
   policy: route(
     "read",
-    z.strictObject({ repository: repositoryName.optional(), client: agentId.optional() }),
+    z.strictObject({ repositoryKey: repositoryKey.optional(), client: agentId.optional() }),
     (p) => ({
-      args: ["policy", ...opt(p.repository, "--repository"), ...opt(p.client, "--client")],
+      args: ["policy", ...opt(p.repositoryKey, "--repository"), ...opt(p.client, "--client")],
+    }),
+  ),
+  /**
+   * cli 0.28.0+ (issue #206 R1): whether each declared check can be attempted, by configuration
+   * key, before any authorization. An older pinned CLI refuses it as `usage`; the window then
+   * says readiness is not available with this engine, never "ready".
+   */
+  readiness: route(
+    "read",
+    z.strictObject({ repositoryKey: repositoryKey.optional(), client: agentId.optional() }),
+    (p) => ({
+      args: ["readiness", ...opt(p.repositoryKey, "--repository"), ...opt(p.client, "--client")],
     }),
   ),
   status: route("read", none, () => ({ args: ["status"] })),

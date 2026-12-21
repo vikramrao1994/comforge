@@ -11,6 +11,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import AppNotice from "../components/AppNotice.vue";
 import StateBanner from "../components/StateBanner.vue";
 import StatusTag from "../components/StatusTag.vue";
+import { byIdentity } from "../identity.ts";
 import { jobLabel } from "../model.ts";
 import { atLeast, NEEDS } from "../permissions.ts";
 import { reviewState } from "../presentation.ts";
@@ -38,11 +39,23 @@ const DELIVERY = [
 
 // dispatch 0.7.0 + CLI 0.27.0 (issue #198, second revision): a follow-up budget, offered only for
 // an initial job, only where the repository allows a part, and only with an engine that honours it.
-const followUpSetting = computed(() => {
-  const repository = record.value?.candidate?.repository;
-  const entry = Object.values(store.config?.config?.repositories ?? {}).find((r) => r.repository === repository);
-  return entry?.followUp ?? null;
+const followUpSetting = computed(() => (resolution.value.ok ? (resolution.value.entry.followUp ?? null) : null));
+/**
+ * Issue #206: the job's repository, matched to its route by GitHub id and name together, never by
+ * name alone and never by guessing. A job whose repository is not routed exactly once, or is
+ * routed under another name, cannot be approved here.
+ */
+const resolution = computed(() => byIdentity(store.config?.config, record.value?.candidate ?? {}));
+/** The agent this job runs: the route's own, else the configuration's default. */
+const agentId = computed<string | null>(() => {
+  if (!resolution.value.ok) return null;
+  const config = store.config?.config;
+  return resolution.value.entry.agent ?? config?.agents?.default ?? config?.agents?.allowed?.[0] ?? null;
 });
+/** The policy read failed: what would be approved cannot be shown, so nothing is approved. */
+const policyProblem = ref<string | null>(null);
+/** cli 0.28.0+: the declared checks' readiness for this repository and agent, before approval. */
+const readiness = ref<{ blocked: number; unknown: number; names: string[] } | "unsupported" | null>(null);
 const engineReady = computed(() => {
   const v = store.boot?.engine?.versions;
   return atLeast(v?.dispatch, NEEDS.dispatch) && atLeast(v?.cli, NEEDS.cli);
@@ -80,19 +93,52 @@ async function read(show: boolean) {
     latest.value = r;
     if (show || !record.value) {
       record.value = r;
-      const repository = r?.candidate?.repository;
-      if (repository) policy.value = await bridge.read("policy", { repository });
+      await readScope();
     }
   } catch (error) {
     if (mine === generation) store.fail(error);
   }
 }
+/** The effective policy and readiness of exactly this job's route, by its configuration key. */
+async function readScope() {
+  const routed = resolution.value;
+  policy.value = null;
+  readiness.value = null;
+  if (!routed.ok) return;
+  try {
+    policy.value = await bridge.read("policy", { repositoryKey: routed.key, ...(agentId.value ? { client: agentId.value } : {}) });
+    policyProblem.value = null;
+  } catch (error) {
+    policyProblem.value = (error as { message?: string }).message ?? "The engine did not answer.";
+  }
+  try {
+    const r = await bridge.read<{ readiness?: { agent: string; checks?: { name: string; required: boolean; status: string }[] }[] }>("readiness", {
+      repositoryKey: routed.key,
+      ...(agentId.value ? { client: agentId.value } : {}),
+    });
+    const mine = (r.readiness ?? []).find((a) => a.agent === agentId.value);
+    const checks = mine?.checks ?? [];
+    const blocking = checks.filter((c) => c.required && (c.status === "missing" || c.status === "forbidden"));
+    readiness.value = { blocked: blocking.length, unknown: checks.filter((c) => c.status === "unknown").length, names: blocking.map((c) => c.name) };
+  } catch (error) {
+    readiness.value = (error as { code?: string }).code === "usage" ? "unsupported" : null;
+  }
+}
 onMounted(() => read(true));
+// The configuration may arrive after the job: read the scope once its route resolves.
+watch(
+  () => resolution.value.ok,
+  (ok, was) => {
+    if (ok && !was && record.value) void readScope();
+  },
+);
 // An event during the review: read the record again, and compare; never replace what is shown.
 watch(() => job.value?.updatedAt, () => read(false));
 
 const candidate = computed(() => record.value?.candidate ?? null);
-const effective = computed(() => (policy.value?.policies ?? [])[0] ?? null);
+// The policy of the agent this job runs, never another agent's (0.1.5 took the first listed).
+const effective = computed(() => (policy.value?.policies ?? []).find((p: { agent?: string }) => p.agent === agentId.value) ?? null);
+const blocked = computed(() => !resolution.value.ok || policy.value === null || policyProblem.value !== null || (readiness.value !== null && readiness.value !== "unsupported" && readiness.value.blocked > 0));
 // The engine's effective policy (`dispatch policy`): `commands` is `{ allowed, enforcement }`.
 const commands = computed<string[]>(() => {
   const c = effective.value?.commands;
@@ -115,7 +161,7 @@ const state = computed(() =>
 
 async function approve() {
   const c = candidate.value;
-  if (!c || state.value !== "review") return;
+  if (!c || state.value !== "review" || blocked.value) return;
   // The exact revision shown on this screen: the native side and the engine both check it again.
   const binding = c.kind === "revision" ? { expectHead: c.revision?.reviewedHead } : { expectDigest: c.specDigest };
   const done = await store.control("authorizeLocal", {
@@ -150,6 +196,19 @@ async function approve() {
   <StateBanner v-else-if="state === 'applied'" tone="ok" live headline="The dispatcher has applied an authorization for this job." why="Its record says so; there is nothing to approve here." />
   <StateBanner v-else-if="state === 'closed'" tone="neutral" live headline="This job cannot be authorized now." why="It is no longer waiting for an approval, or it is not in the queue any more." />
 
+  <StateBanner v-if="candidate && store.config && !resolution.ok" tone="error" :headline="resolution.message" :why="resolution.recovery" />
+  <StateBanner v-else-if="policyProblem" tone="error" headline="The effective policy could not be read." :why="`${policyProblem} What would be approved cannot be shown, so it cannot be approved. Read it again.`">
+    <template #actions><UButton color="neutral" variant="outline" @click="readScope">Read again</UButton></template>
+  </StateBanner>
+  <StateBanner
+    v-else-if="readiness && readiness !== 'unsupported' && readiness.blocked > 0"
+    tone="warn"
+    :headline="`${readiness.blocked} required check${readiness.blocked === 1 ? ' cannot' : 's cannot'} run here: ${readiness.names.join(', ')}`"
+    why="A launch would be refused before it starts. Fix what Readiness names, then review again."
+  >
+    <template #actions><UButton v-if="resolution.ok" color="neutral" variant="outline" @click="store.go({ name: 'repository', repositoryKey: resolution.key, query: 'readiness' })">Open readiness</UButton></template>
+  </StateBanner>
+
   <p v-if="!candidate" class="muted">Reading the job…</p>
   <section v-else class="panel" aria-labelledby="scope">
     <h2 id="scope">Allow this job to run?</h2>
@@ -157,7 +216,9 @@ async function approve() {
       <dt>Repository</dt>
       <dd>{{ candidate.repository }} (id {{ candidate.repositoryId }})</dd>
       <dt>Agent</dt>
-      <dd>{{ effective?.agent ?? "The configured default agent" }}</dd>
+      <dd>{{ agentId ?? "not routed" }}</dd>
+      <dt>Readiness</dt>
+      <dd>{{ readiness === "unsupported" ? "Not checked by this engine (needs CLI 0.28.0)" : readiness === null ? "Not read" : readiness.blocked ? `${readiness.blocked} blocking` : readiness.unknown ? `Nothing blocking · ${readiness.unknown} unknown` : "Every check can be attempted" }}</dd>
       <dt>Permitted commands</dt>
       <dd>
         {{ commands.length ? commands.join(" · ") : "The agent client's own defaults (no command list is enforced)" }}
@@ -216,7 +277,7 @@ async function approve() {
       Approval authorizes only this issue revision, for {{ launches }} launch{{ launches > 1 ? "es" : "" }} within {{ hours }} hour{{ hours > 1 ? "s" : "" }}<template v-if="followUp">, and up to {{ followUp.rounds }} follow-up round{{ followUp.rounds > 1 ? "s" : "" }} on its pull request for {{ followUp.hours }} hours</template>. The dispatcher must receive and apply it before work starts. Nothing is merged: merging stays yours.
     </AppNotice>
     <div class="bar">
-      <UButton icon="i-lucide-shield-check" :disabled="state !== 'review'" :loading="state === 'pending'" @click="approve">Approve {{ launches }} launch{{ launches > 1 ? "es" : "" }}</UButton>
+      <UButton icon="i-lucide-shield-check" :disabled="state !== 'review' || blocked" :loading="state === 'pending'" @click="approve">Approve {{ launches }} launch{{ launches > 1 ? "es" : "" }}</UButton>
       <UButton color="neutral" variant="ghost" @click="store.go({ name: 'job', jobId })">Open job</UButton>
     </div>
     <small>You confirm the exact scope in a system dialog before anything is recorded. To decline, leave the job unauthorized, or cancel it from the job page.</small>
