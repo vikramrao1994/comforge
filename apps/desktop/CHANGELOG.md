@@ -6,6 +6,62 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.6
+
+Repository settings that work by their route, say what stands in the way, and describe outcomes.
+A developer preview, like 0.1.5. Readiness, capabilities and the configuration in use need the
+engine with CLI 0.28.0, which this version bundles.
+
+- **Fixed: a repository's effective policy and doctor failed** (0.1.4, 0.1.5) for every route
+  whose key is not its GitHub name, which is onboarding's default: the window asked the engine by
+  name, and the engine looks routes up by key. "In force now" said "save a configuration first"
+  and Run doctor failed. Nothing in the configuration changes.
+- **Fixed: every value said "No value stored"** when the credential store refused to read one of
+  them. Each value now says Available, Missing value, Unreadable or Unknown, with Resolve for a
+  missing or unreadable one. Stored values are not touched.
+- **Fixed: "Started outside this application" after you stopped the dispatcher**, for up to 15
+  minutes. The application's own last heartbeat is never another runtime's, also after a restart
+  of the application; a heartbeat that cannot be checked from here says so.
+- **Readiness**, before you approve: one list of what stands in the way (missing programs,
+  commands not permitted, values missing or not given to verification, network and browser needs,
+  a dispatcher running an earlier configuration), each with its impact and one fix. Approval shows
+  it and waits while a required check cannot run.
+- **Capabilities as outcomes**: edit the code, run the repository's checks (each one allowed
+  exactly), values, MCP tools, research, test-first, governance, CI corrections, review revisions
+  and merge, with each agent's actual support; command rules one level down.
+- **Environment**: one list with filters and four access modes (Excluded, Agent only, Verification
+  only, Agent & verification); import one name or several, never a privileged-looking one in bulk.
+- Repository tabs: Overview, Readiness, Environment, Capabilities, Governance, Automation. Limits
+  for every repository moved to Settings › Dispatcher, in hours and minutes.
+- A refused package update names the step that failed, its exit and output, and whether the
+  rollback was verified.
+- **Delivered outside the dispatcher?** A held job whose verified work you delivered yourself can
+  be marked delivered, on the lifecycle's record and after the system dialog; never on a pull
+  request merely existing.
+- **Checks you run yourself**: a check the repository declares deferrable can be taken on in the
+  approval; the job delivers a draft and reports it not run.
+- A configuration saved while the dispatcher runs is applied between jobs when it allows;
+  otherwise "Configuration in use" names what needs a restart.
+- **MCP connections** in Capabilities: the policy's servers with their state (stale, different
+  from a client's own entry, a pinned schema that changed), and **Add a server** from what
+  Claude Code, Codex and OpenCode are configured with on this computer. Listing a server's
+  tools starts it once, after a system dialog; you choose its tools, each pinned, and save
+  them through the review. Nothing is imported or started by itself.
+- **Tools used** on a job's page: per attempt, the MCP tools the dispatcher's proxy saw it
+  call, used, failed, refused or not used; **Not observed** where nothing could see the calls.
+- **Probe network and browser** on Readiness, when a check needs them: one connection to
+  GitHub and a look for an installed browser, launching nothing.
+- **Fixed:** a heartbeat written after the application's own dispatcher ended was taken for
+  it when it named the same process id; it is now another runtime's.
+- Shorter capability and profile descriptions.
+- **Remote MCP servers**: add a Claude Code Streamable HTTP server and choose how the
+  dispatcher signs in (none, a bearer token or an OAuth refresh), by a variable's name only.
+- **Tools used says what the record is worth**: protected when the agent runs under another
+  OS user, same-user and not tamper-resistant otherwise; older records are agent-writable
+  telemetry.
+- Readiness lists each MCP server of the policy, with a hosted server's probe stage and when
+  it was probed.
+
 ## 0.1.5
 
 The workflow workspace, the crash on "Check for updates", and a new name. A developer preview,

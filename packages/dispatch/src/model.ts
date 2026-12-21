@@ -201,8 +201,10 @@ const TRANSITIONS: Readonly<Record<JobState, readonly JobState[]>> = {
   verifying: ["delivering", "completed", "blocked", "failed", "cancelled", "uncertain"],
   delivering: ["completed", "blocked", "failed", "uncertain"],
   completed: [],
-  blocked: ["ready", "cancelled", "superseded"],
-  failed: ["ready", "cancelled", "superseded"],
+  // 0.8.0 (issue #206 R2): `completed` only through `reconcile`, on the lifecycle's own record of
+  // a publication at the job's verified head; nothing else completes a held job.
+  blocked: ["ready", "cancelled", "superseded", "completed"],
+  failed: ["ready", "cancelled", "superseded", "completed"],
   // Only `recover`, after it reconciled the process and the lifecycle, leaves uncertain. A lease
   // timeout is not proof that a process ended: nothing else moves a job out of uncertain.
   uncertain: ["completed", "failed", "blocked", "cancelled"],
@@ -349,6 +351,11 @@ export const REASONS = [
   "policy-widened",
   "preflight-failed",
   /**
+   * 0.8.0 (issue #206 R5): the repository's policy demands protected evidence of MCP tool use
+   * (`agentPolicy.evidence: "protected"`) and the agent would run as the dispatcher's own user.
+   */
+  "evidence-unprotected",
+  /**
    * 0.4.0, issue #175 revision (R3): the agent stopped with a question or a permission request
    * (an intervention request); the job waits for an authorized answer. The answer is data for a
    * new launch under the same grant's remaining budget, never a grant of anything.
@@ -375,6 +382,11 @@ export const REASONS = [
    */
   "policy-changed",
   "policy-unbound",
+  /**
+   * 0.8.0 (issue #206 R2): the owner reconciled work delivered outside the dispatcher, on the
+   * lifecycle's own record of its publication at the job's verified head (`dispatch reconcile`).
+   */
+  "reconciled-by-owner",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 

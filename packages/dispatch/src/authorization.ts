@@ -124,6 +124,17 @@ export const AuthorizationSchema = z
      * and only one that binds its policy, carries one. A dispatcher before 0.7.0 refuses it.
      */
     followUp: FollowUpGrantSchema.optional(),
+    /**
+     * 0.8.0 (issue #206 R1), optional: checks the owner defers to themselves, by name. Each must
+     * be declared `defer: "owner"` by the repository's trusted configuration; verification does
+     * not run them, its result is never PASS, and the job delivers a draft at most. A
+     * dispatcher before 0.8.0 refuses a grant that names any.
+     */
+    deferrals: z
+      .array(z.string().regex(/^[a-z0-9][a-z0-9:._-]{0,63}$/))
+      .min(1)
+      .max(8)
+      .optional(),
   })
   .strict()
   .superRefine((a, ctx) => {
@@ -348,6 +359,8 @@ export function localAuthorization(
     followUp?: import("./followUp.ts").FollowUpGrant;
     /** 0.7.0: an exact expiry (a follow-up round ends with its budget), instead of `hours`. */
     expiresAt?: Date;
+    /** 0.8.0 (issue #206 R1): the checks the owner defers to themselves (declared deferrable). */
+    deferrals?: readonly string[];
   },
 ): Authorization {
   const hours = Math.min(Math.max(options.hours, 1), 7 * 24);
@@ -378,6 +391,7 @@ export function localAuthorization(
       options.expiresAt ?? new Date(options.now.getTime() + hours * 3_600_000)
     ).toISOString(),
     ...(options.followUp ? { followUp: { ...options.followUp } } : {}),
+    ...(options.deferrals?.length ? { deferrals: [...options.deferrals] } : {}),
     ...(options.secrets
       ? {
           secrets: {

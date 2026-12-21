@@ -13,7 +13,8 @@ import type { AgentIdentity, Expression, Tone } from "../utils/agentIdentity";
 withDefaults(
   defineProps<{
     identity: AgentIdentity;
-    size?: 24 | 32 | 44 | 64;
+    /** 18 and 20: Comforge Studio's inline rows. */
+    size?: 18 | 20 | 24 | 32 | 44 | 64;
     /** The status tone of the badge; none: no badge. */
     tone?: Tone | null;
     active?: boolean;

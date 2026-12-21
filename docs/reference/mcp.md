@@ -747,7 +747,7 @@ The service it returns:
 
 | Call | Does |
 |---|---|
-| `prepare(principal, repositoryId, request)` | validates a request (`authorize`, `cancel`, `revoke`, `retry`, each with the job's `issue`) and returns the exact payload and its `payloadDigest`; signs and writes nothing |
+| `prepare(principal, repositoryId, request)` | validates a request (`authorize`, `cancel`, `revoke`, `retry`, each with the job's `issue`) and returns the exact payload and its `payloadDigest`; signs and writes nothing. An `authorize` request may carry `prepared`, the grant the dispatcher derived itself (`payload` of `comforge dispatch prepare JOB`, @comforge/mcp 0.23.0+): it is signed unchanged, after a check that it binds exactly the job asked for (repository id, issue, job, ticket, digest, kind, agents) and a policy digest for every agent; otherwise `invalid-request`. Prefer it to passing `policy` yourself |
 | `submit(principal, repositoryId, { payload, payloadDigest })` | takes back only what `prepare` issued to this principal within the hour, unchanged; asks `approve`; signs through the port; refuses a signature the pinned keys do not verify; publishes one `issue.comment` on the payload's issue, with an operation id derived from the envelope |
 | `reconcile(principal, repositoryId, operationId)` | settles a publication whose answer was lost, through the writer's own reconciliation |
 | `inspect(principal, repositoryId, issue)` | the newest hundred signed envelopes on an issue with their verdicts (`valid`, `bound` to this repository and issue, `envelopeDigest`, `payloadDigest`), `truncated` and `malformed` counts; no signature or key material |

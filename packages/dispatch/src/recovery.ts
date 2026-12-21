@@ -70,6 +70,7 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   "deadline-passed": "permanent",
   "cancelled-by-owner": "permanent",
   recovered: "permanent",
+  "reconciled-by-owner": "permanent",
   retried: "permanent",
   "max-attempts": "permanent",
   "not-an-initiative": "permanent",
@@ -119,6 +120,7 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   "checkout-unsafe": "security-sensitive",
   // Found before any launch: an owner fixes the configuration and retries (no launch was spent).
   "policy-unenforceable": "permanent",
+  "evidence-unprotected": "permanent",
   "policy-widened": "security-sensitive",
   "preflight-failed": "permanent",
   // A person answers: never retried by itself.

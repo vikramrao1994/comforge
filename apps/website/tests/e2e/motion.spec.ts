@@ -192,3 +192,29 @@ test("small screens get a documentation menu", async ({ page, isMobile }) => {
   await menu.getByRole("link", { name: "Quickstart" }).first().click();
   await expect(page).toHaveURL(/quickstart-cli$/);
 });
+
+// R5 on #206: the same budget when the font arrives after the first paint, as on a slow runner.
+// Before the metric-matched fallback the swap wrapped the hero's actions (CLS 0.078 on Linux).
+test("the homepage does not shift when its font arrives late", async ({ page }) => {
+  await page.route(/\.woff2?(\?|$)/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    const probe = window as unknown as { __cls: number };
+    probe.__cls = 0;
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as (PerformanceEntry & {
+        value: number;
+        hadRecentInput: boolean;
+      })[])
+        if (!e.hadRecentInput) probe.__cls += e.value;
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls)).toBeLessThan(
+    0.02,
+  );
+});

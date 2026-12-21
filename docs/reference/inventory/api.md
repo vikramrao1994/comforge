@@ -625,7 +625,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `sha256Hex` | function | — |
 | `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |
 
-## `@comforge/dispatch` 0.7.0
+## `@comforge/dispatch` 0.8.0
 
 ### `@comforge/dispatch`
 
@@ -637,6 +637,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ANSWER_MARKER` | constant | — |
 | `ANSWER_REFUSALS` | constant | Why an answer was not applied (closed codes). |
 | `ANSWER_SCHEMA` | constant | 0.4.0 (issue #175 revision, R3): portable human intervention, as a checkpoint and an answer. |
+| `APPROVAL_STATES` | constant | 0.8.0 (issue #206 R2): where a job's approval stands, for a person and for a remote control plane, through the status it already reads: derived from the job'… |
 | `AdapterDefinitionError` | class | — |
 | `AdapterDefinitionSchema` | schema | — |
 | `AgentEntrySchema` | schema | — |
@@ -647,8 +648,10 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `AuthorizationRefusal` | class | — |
 | `AuthorizationSchema` | schema | — |
 | `BOUNDARY_MAX_ENTRIES` | constant | — |
+| `BROKER_HELLO` | constant | 0.8.0 (issue #206 R5): the dispatcher's own MCP broker, one per attempt. |
 | `BUILT_IN_AGENTS` | constant | — |
 | `BUILT_IN_AGENT_IDS` | constant | The built-in clients' ids: a declared adapter never takes one. |
+| `CAPABILITY_IDS` | constant | 0.8.0 (issue #206 R3): what a job of this dispatcher may do in one repository, as outcomes a person chooses (edit code, run the checks, use values, research…… |
 | `CHECKPOINTS` | constant | Where a job durably was when it last wrote: what a restart resumes from. |
 | `CHECK_VERDICTS` | constant | — |
 | `CLAUDE_DEFAULT_TOOLS` | constant | Tools Claude Code may use without asking when the configuration lists none: file tools, and only the Git and Comforge commands a job needs. |
@@ -710,7 +713,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `MAX_PREPARED_LIFETIME_MS` | constant | How long a prepared request may wait for its approval, at most: an approval is a person's, in minutes. |
 | `MAX_SECRETS` | constant | — |
 | `MIN_WEBHOOK_KEY_BYTES` | constant | The shortest signing key delivery accepts, in bytes. |
-| `McpServerSchema` | schema | A read-only MCP server the dispatcher gives an agent in a repository's policy: launched by the agent's client from this exact program and arguments (`{checko… |
+| `McpServerSchema` | schema | — |
 | `NO_POLICY_SUPPORT` | constant | — |
 | `OUTCOME_JSON_SCHEMA` | constant | The JSON Schema an agent client validates its final answer against. |
 | `OUTCOME_LINE` | constant | The line an agent may print to report its outcome when the client has no structured output. |
@@ -722,15 +725,19 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `PREPARED_REFUSALS` | constant | Why a persisted record was not restored. |
 | `PREPARED_SCHEMA` | constant | The schema of a portable prepared request, and the domain separator of its digest. |
 | `PREPARED_VERSION` | constant | The record format this build writes and reads. |
+| `PROBE_MAX_TOOLS` | constant | — |
 | `PROVIDER_FAILURES` | constant | Why a provider refused a run, when the client's failure says so. |
 | `PROXY_REFUSAL` | constant | — |
 | `PinnedKeySchema` | schema | An Ed25519 public key the owner pinned, by its Comforge key id. |
 | `PreparedBindingSchema` | schema | What a record states about the work, independently of the payload it carries. |
 | `PreparedRequestSchema` | schema | One prepared control request, as a record any host can store. |
 | `PreparedRequesterSchema` | schema | The authenticated requester and the admission context observed when the request was prepared. |
+| `READINESS_REASONS` | constant | — |
+| `READINESS_STATUSES` | constant | 0.8.0 (issue #206, R1): whether a repository's declared checks can be *attempted* by a job of this dispatcher, before anyone authorizes it. |
 | `REASONS` | constant | Stable reason codes on a job, an event or a refusal. |
 | `RECOVERY_ACTIONS` | constant | What the next automatic step is: - `launch`: start an agent again in the same checkout, with a continuation prompt (the work so far stays: nothing is reset, … |
 | `REQUEST_TTL_MS` | constant | How long a request waits for its answer, and the longest an answer envelope may live. |
+| `RemoteMcpError` | class | — |
 | `SCHEMAS` | constant | The dispatch domain: versioned record schemas, the stable identity of a unit of work, and the job state machine. |
 | `SEAL_ALG` | constant | Issue #175, owner revision 2 (R7): a payload sealed to one pinned recipient. |
 | `SECRETS_ACKNOWLEDGEMENT` | constant | — |
@@ -741,6 +748,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `SignersSchema` | schema | 0.3.0: the keys whose signed dispatch authorizations and commands this machine accepts for one repository, pinned by the dispatcher's owner here (never read … |
 | `StoreConflict` | class | — |
 | `TERMINAL_STATES` | constant | States nothing leaves. |
+| `TOOL_EVIDENCE_MAX_LINES` | constant | — |
 | `WebhookTargetSchema` | schema | — |
 | `agentEnvironment` | function | The agent's whole environment: a short allowlist, a PATH of the client's own directory, the configured directories and the system ones, and nothing secret. |
 | `agentPrompt` | function | The one prompt every agent receives: a fixed template filled with typed identifiers that were validated again here (repository name, ticket id, numbers, SHAs). |
@@ -749,16 +757,22 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `answerComment` | function | The issue comment a host publishes for an answer: the envelope, and nothing it says is authority. |
 | `answerSigningBytes` | function | — |
 | `answersInComment` | function | Answer envelopes in a comment body: candidates for `verifyAnswer`, nothing more. |
+| `approvalOf` | function | — |
 | `backoffMs` | function | Capped exponential backoff with jitter: `base * 2^(n-1)`, at most `cap`, spread by up to `±jitter` of itself. |
 | `bindAuthorization` | function | Checks that an authorization names exactly this candidate: repository (name and id), ticket, issue, specification digest, kind, and for a revision the pull r… |
+| `brokerEvidence` | function | 0.8.0 (issue #206 R5): the evidence of one attempt from its broker's records. |
 | `canTransition` | function | — |
+| `capabilitiesOf` | function | — |
+| `checkDestination` | function | Whether a URL may be reached under the policy; the reason when not. |
 | `classifyChecks` | function | The verdict of one head's checks. |
 | `claudeCode` | constant | Claude Code, headless (`-p`), signed in with the person's own Claude subscription. |
-| `claudeMcpConfig` | function | )", "Write(.claude/**)", "MultiEdit(.claude/**)", "Edit(.mcp.json)", "Write(.mcp.json)", "MultiEdit(.mcp.json)", ] as const; export function claudePolicyTool… |
+| `claudeMcpConfig` | function | The `--mcp-config` file of an enforced policy: exactly its servers (possibly none). |
 | `claudePolicyTools` | function | — |
 | `clearStagedInputs` | function | Removes the staged input directories (and any half-staged one) under `parent`, and with `all` also the other files the dispatcher wrote there. |
+| `clientRuleAllows` | function | Whether Claude Code's allow rules allow a command, as the client matches them: `Bash` or `Bash(*)` allows any; `Bash(words)` exactly those words; `Bash(words… |
 | `clientSecretSupport` | function | — |
 | `codex` | constant | Codex CLI, headless (`codex exec`), signed in with the person's ChatGPT account. |
+| `codexServers` | function | Codex's `[mcp_servers.<alias>]` tables, read line by line: strings, single-line string arrays, `[mcp_servers.<alias>.env]` keys and inline `env = { … }` keys. |
 | `colonWildcardRules` | function | Issue #181 (6): allow rules in the legacy `Bash(<words>:*)` form, with the rules that say what was meant. |
 | `commandAllowed` | function | Whether a command line (as words) is allowed by a policy's command prefixes. |
 | `commandSigningBytes` | function | — |
@@ -775,6 +789,9 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `deliverWebhooks` | function | One delivery pass over every target: events after each target's cursor, oldest first, in scope. |
 | `detailEventKey` | function | — |
 | `detailSigningKeyId` | function | The id of a dispatcher's detail-signing public key: SHA-256 of its SPKI DER, 16 hex digits. |
+| `discoverMcpServers` | function | Reads every client's MCP configuration for one repository checkout. |
+| `discoveredLaunch` | function | What an owner's handshake starts for one discovered server: its resolved command and its arguments as written (hidden ones included: they go to the process, … |
+| `discoveredRemote` | function | 0.8.0 (issue #206 R5): a discovered remote server's URL as a policy would name it (origin and path), for the owner's handshake. |
 | `effectivePolicy` | function | The policy of one repository key for one client; `checkout` fills `{checkout}` in MCP args. |
 | `entryUnder` | function | The client settings a launch uses under a policy: `enforce` replaces PATH and variables. |
 | `envelopeDigestOf` | function | The SHA-256 of an envelope's canonical form: its identity in records and replay checks. |
@@ -811,7 +828,9 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `lifecycleRefusalId` | function | Stable per kind and first time: a repeat counted later keeps the id (sent once). |
 | `loadDispatchConfig` | function | Reads the configuration file, refusing one that another user could have written: a symbolic link, a non-file, a file owned by someone else, or one writable b… |
 | `lookbackKey` | function | The key `LOOKBACK_MS` before a cursor's time: where a reader resumes. |
+| `mcpReadiness` | function | — |
 | `openInterventionDetail` | function | The host's side: checks a detail event against the request it expects (repository, job, request, and the head when it knows it), refuses an expired one, open… |
+| `openRemoteSession` | function | Opens a session with a remote server. |
 | `openSeal` | function | Opens a sealed payload with the recipient's private key, under the binding it must carry. |
 | `opencode` | constant | OpenCode, headless (`opencode run`). |
 | `outcomeFromText` | function | Finds the last `COMFORGE-OUTCOME {json}` in text and validates it. |
@@ -822,6 +841,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `parseInterventionDetailEvent` | function | A detail event as the contract allows it (shape, subject, source, id); never opened here. |
 | `parseLifecycleEvent` | function | A lifecycle event as the published contract allows it, or the first field that is not. |
 | `parseLifecycleRefusalEvent` | function | A refusal event as the contract allows it; the id is recomputed from the data. |
+| `planReadiness` | function | — |
 | `planRecovery` | function | The plan after a failure. |
 | `policySummary` | function | A short, identifier-only view for events and `doctor` (no paths, no arguments). |
 | `prepareAnswer` | function | A host prepares an answer: validated, with the exact bytes its signer signs. |
@@ -830,6 +850,10 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `preparedBytes` | function | The exact bytes a record's digest covers: its own schema as a domain separator, then the canonical JSON of the whole record. |
 | `preparedDigestOf` | function | SHA-256 of `preparedBytes`: the host's integrity check over what it stored. |
 | `presentationMatches` | function | Whether what the artifact exchange sniffed from the bytes (`presentation`) agrees with the extension: an image is an image, a text file is text. |
+| `privateAddress` | function | Private, loopback, link-local, unspecified, CGNAT and unique-local ranges. |
+| `probeEnvironment` | function | — |
+| `probeRemote` | function | 0.8.0 (issue #206 R5): the owner's handshake with a remote server, made by the dispatcher as its broker would: initialize and tools/list, under a deadline. |
+| `probeResult` | function | — |
 | `providerFailureIn` | function | Reads a failed run's text for a provider refusal. |
 | `readRegular` | function | A file an agent could have written, read safely: a regular file only (never a link, a FIFO or a device, which would block or never end), opened without follo… |
 | `readSecretFile` | function | Reads an operator env file: a regular file (never a link), owned by this user, readable by nobody else, outside every configured and governed checkout. |
@@ -842,6 +866,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `resolveExecutable` | function | The real path of the client executable: the configured absolute path, or the first match on PATH. |
 | `resolveProgram` | function | Where a program word resolves: on the agent's PATH, or (with a slash) in the checkout. |
 | `resolveSecrets` | function | The launch's secrets: checked against the client, the grant and the control plane, then resolved fresh from their source. |
+| `restartPaths` | function | — |
 | `restorePrepared` | function | Reads one persisted record back as the exact request it was. |
 | `runPreflight` | function | — |
 | `safeInputName` | function | Why a name is unsafe, or null when it is one safe file name. |
@@ -852,18 +877,23 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `secretClientRefusal` | function | Why this client cannot be given the repository's secrets, from the configuration alone, or null. |
 | `secretNameProblem` | function | Why a variable may not be passed, or null. |
 | `secretScope` | function | The secret scope of one configured repository, or null when it passes none. |
+| `shownArg` | function | An argument shown as is only when it is plainly not a secret. |
 | `signAnswerThrough` | function | Signs through a host's own signer; the result is checked against its public key. |
 | `signThrough` | function | Signs through the host's port and checks the result against the public key the host says the port holds, so a wrong key or a broken signer is caught before a… |
 | `signWebhook` | function | Standard Webhooks signature: `v1,` + base64 HMAC-SHA256 of `id.timestamp.body`. |
 | `signingBytes` | function | — |
 | `stageInputs` | function | Reads, verifies and stages the inputs of one attempt into `<parent>/inputs-<label>`, atomically: everything is written into a private staging directory, made… |
+| `startMcpBroker` | function | — |
 | `startedAttempts` | function | Attempts that actually started (a failed spawn is not one): what the attempt limit counts. |
 | `stateDirectoryOf` | function | — |
 | `subscribe` | function | Calls `handler` once per event after the cursor, oldest first, and checkpoints only after the handler returned. |
 | `systemHost` | function | — |
 | `systemProcesses` | constant | The default process port: real processes, process groups, pid and start-time identity. |
+| `tcpReach` | function | — |
 | `toCloudEvent` | function | The CloudEvents form of one journal event. |
+| `toolEvidence` | function | Builds the evidence for one attempt from the proxy's record (null: no record was written). |
 | `toolSchemaDigest` | function | The digest a pin is compared with: SHA-256 of the canonical JSON of a tool's input schema. |
+| `toolStatus` | function | — |
 | `validOutcome` | function | — |
 | `validateEnvelope` | function | Validates a signed envelope exactly as a dispatcher would (form, key, signature, lifetime), without binding it to a job: what a host checks before publishing… |
 | `verifyAnswer` | function | Form, key, signature and lifetime: binding to a request is the dispatcher's. |
@@ -873,7 +903,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `versionAtLeast` | function | `1.2.3` comparison; anything unparsable compares as older (fail closed). |
 | `webhookBackoffMs` | function | Bounded retry for a failing target: 30 s doubling, at most an hour. |
 | `webhookKey` | function | The signing key of a secret: a Standard Webhooks secret (`whsec_` + base64) is its decoded bytes, so those libraries verify these deliveries; any other secre… |
-| `withOutcomeDefaults` | function | The completion result as delivered: the agent's, with what it left out filled from its own outcome (`outcome`, `summary`) and the usual type. |
+| `withOutcomeDefaults` | function | — |
 | `writeAtomic` | function | Replaces `dir/name` atomically: a fresh temporary file (exclusive, never through a link), then a rename. |
 
 ### `@comforge/dispatch/sign`
@@ -1023,7 +1053,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.27.0
+## `@comforge/cli` 0.28.0
 
 ### `@comforge/cli`
 
@@ -1180,7 +1210,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.22.0
+## `@comforge/mcp` 0.23.0
 
 ### `@comforge/mcp`
 

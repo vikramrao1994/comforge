@@ -16,13 +16,23 @@ impl App {
         }
     }
 
+    /// Each account's own state (issue #206 §3): `present`, `absent`, `unreadable` (the store
+    /// refused to read it: denied, locked or broken) or `unmanaged` (not an account of this
+    /// application, so not looked up). One refusal no longer turns every row into "no value
+    /// stored"; neither a value nor the store's error text is returned.
     pub fn secret_status(&self, accounts: Vec<String>) -> Result<Value> {
         let mut out = Map::new();
         for account in accounts.into_iter().take(64) {
-            if secrets::is_account(&account) {
-                let present = self.store.get(&account)?.is_some();
-                out.insert(account, json!(present));
-            }
+            let state = if !secrets::is_account(&account) {
+                "unmanaged"
+            } else {
+                match self.store.get(&account) {
+                    Ok(Some(_)) => "present",
+                    Ok(None) => "absent",
+                    Err(_) => "unreadable",
+                }
+            };
+            out.insert(account, json!(state));
         }
         Ok(Value::Object(out))
     }

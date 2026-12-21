@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createMcpProxy, PROXY_REFUSAL, toolSchemaDigest } from "../src/mcpProxy.ts";
@@ -101,6 +101,49 @@ describe("R8: the MCP proxy admits only allowlisted tools from the server's own 
   });
 });
 
+describe("#206 R4: the proxy observes each tool call it carried, and only those", () => {
+  test("refused, succeeded and failed calls are observed with their tool; an unanswered call is not", () => {
+    const seen: unknown[] = [];
+    let t = 1000;
+    const toClient: unknown[] = [];
+    const p = createMcpProxy(
+      { allow: ["search"] },
+      {
+        toClient: (m) => toClient.push(m),
+        toServer: () => {},
+        observe: (c) => seen.push(c),
+        now: () => t,
+      },
+    );
+    p.fromClient({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    p.fromServer({ jsonrpc: "2.0", id: 1, result: { tools: [SEARCH, WRITE] } });
+    p.fromClient({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "write_note" } });
+    p.fromClient({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "search" } });
+    t = 1040;
+    p.fromServer({ jsonrpc: "2.0", id: 3, result: { content: [] } });
+    p.fromClient({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "search" } });
+    p.fromServer({ jsonrpc: "2.0", id: 4, result: { isError: true, content: [] } });
+    p.fromClient({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "search" } });
+    expect(seen).toEqual([
+      { tool: "write_note", outcome: "refused", id: 2 },
+      { tool: "search", outcome: "succeeded", ms: 40, id: 3 },
+      { tool: "search", outcome: "failed", ms: 0, id: 4 },
+    ]);
+  });
+
+  test("a listing is not a tool call, and a response to no call observes nothing", () => {
+    const seen: unknown[] = [];
+    const p = createMcpProxy(
+      { allow: ["search"] },
+      { toClient: () => {}, toServer: () => {}, observe: (c) => seen.push(c) },
+    );
+    p.fromClient({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    p.fromServer({ jsonrpc: "2.0", id: 1, result: { tools: [SEARCH] } });
+    p.fromServer({ jsonrpc: "2.0", id: 9, result: { content: [] } });
+    expect(seen).toEqual([]);
+  });
+});
+
 describe("R8: through the proxy's executable, with a fake server", () => {
   test("the server sees only the admitted call", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "comforge-mcp-proxy-"));
@@ -120,7 +163,18 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     const bin = path.join(import.meta.dir, "..", "src", "mcpProxyBin.ts");
     const child = spawn(
       process.execPath,
-      [bin, "--allow", "search", "--", process.execPath, server],
+      [
+        bin,
+        "--record",
+        path.join(dir, "calls.jsonl"),
+        "--server",
+        "notes",
+        "--allow",
+        "search",
+        "--",
+        process.execPath,
+        server,
+      ],
       {
         stdio: ["pipe", "pipe", "inherit"],
       },
@@ -173,6 +227,17 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       answers.find((a) => a.id === 1)?.result.tools.map((t: { name: string }) => t.name),
     ).toEqual(["search"]);
     expect(answers.find((a) => a.id === 2)?.error.code).toBe(PROXY_REFUSAL);
+    const calls = readFileSync(path.join(dir, "calls.jsonl"), "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l));
+    expect(calls.map((c) => [c.schema, c.server, c.tool, c.outcome])).toEqual([
+      ["comforge-mcp-call/v1", "notes", "write_note", "refused"],
+      ["comforge-mcp-call/v1", "notes", "search", "succeeded"],
+    ]);
+    // Only metadata: no arguments, no results.
+    expect(JSON.stringify(calls)).not.toContain('"q"');
+    expect((statSync(path.join(dir, "calls.jsonl")).mode & 0o777).toString(8)).toBe("600");
   });
 });
 

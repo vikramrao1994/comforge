@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Readiness and capabilities before authorization; `prepare()` derives the policy-bound unsigned grant for a job, recording nothing; prepared records bind `policy` and `followUp`; the preflight refuses declared programs missing from the agent's PATH; a result refused on delivery is redone.",
+  "breaking": null,
+  "covers": [
+    "40d1a7758136b255f632b71140135598ad61ae76",
+    "b3a4e2f08849080f97b39d9708ac62f8895e9058"
+  ]
+}

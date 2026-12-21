@@ -148,6 +148,8 @@ export function runtimeLabel(runtime: RuntimeState | null): Label {
       return { text: "Stopped unexpectedly", tone: "error" };
     case "external":
       return { text: "Running outside this app", tone: "info" };
+    case "unverified":
+      return { text: "Another runtime may be running", tone: "warn" };
     case "not-configured":
       return { text: "Not set up", tone: "neutral" };
     case "stopped":

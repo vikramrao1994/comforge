@@ -126,7 +126,8 @@ describe("the screens", () => {
         reviewers: null,
         rounds: { used: 1, authorized: 2 },
         launches: { reserved: 2, authorized: 4 },
-        expiresAt: "2026-12-23T10:00:00.000Z",
+        // Live for the test, whenever it runs (issue #206 R4: no wall-clock fixture).
+        expiresAt: new Date(Date.now() + 46 * 3_600_000).toISOString(),
         stopped: null,
         jobs: [{ jobId: `job-${"2".repeat(32)}`, round: 1, trigger: "ci", head: HEAD, at: "2026-12-20T10:00:05.000Z" }],
       },
@@ -175,23 +176,24 @@ describe("the screens", () => {
     second.wrapper.unmount();
   });
 
-  test("Permissions shows Follow-up automation only with an engine that honours it", async () => {
+  test("Capabilities shows the follow-up modes only with an engine that honours them", async () => {
     const next = scenario();
     const { wrapper, store } = await open(next);
-    store.go({ name: "repository", repositoryKey: "widgets", query: "permissions" });
+    store.go({ name: "repository", repositoryKey: "widgets", query: "capabilities" });
     await flushPromises();
-    expect(wrapper.text()).toContain("Follow-up automation");
-    expect(wrapper.find("#perm-follow-ci").exists()).toBe(true);
-    expect(wrapper.text()).toContain("they authorize nothing");
+    // Released modes only, as a segmented choice named by its row.
+    const row = wrapper.findAll(".pref-row").find((r) => r.text().startsWith("Correct CI failures"));
+    expect(row?.findAll('[role="radio"]').map((r) => r.text())).toEqual(["Off", "Report", "Correct"]);
+    expect(wrapper.text()).toContain("A correction never disables a test");
     wrapper.unmount();
 
     pinia = createPinia();
     setActivePinia(pinia);
     const old = await open(fakeBridge({ engine: { dispatch: "0.6.0", cli: "0.26.0" } }));
-    old.store.go({ name: "repository", repositoryKey: "widgets", query: "permissions" });
+    old.store.go({ name: "repository", repositoryKey: "widgets", query: "capabilities" });
     await flushPromises();
-    expect(old.wrapper.find("#perm-follow-ci").exists()).toBe(false);
-    expect(old.wrapper.text()).toContain("Follow-up automation needs dispatch 0.7.0");
+    expect(old.wrapper.text()).not.toContain("Correct CI failures");
+    expect(old.wrapper.text()).toContain("Needs dispatch 0.7.0");
     old.wrapper.unmount();
   });
 });

@@ -1,0 +1,12 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Attempts keep the MCP tool use the proxy observed (`attempt.tools`), checked against the policy. `mcpServers()` reads each client's MCP settings; `mcpProbe()` runs the owner's tools/list handshake. Readiness gains MCP servers and opt-in network and browser probes.",
+  "breaking": null,
+  "covers": [
+    "3c812e0fa18a98e6b4c320f27b9b5f7d2e79a28a",
+    "282ead4b53e13f13519587d1e8d0cc7a94bfeb68",
+    "f10233848a6f64ca74a3e7eb5a534e515820e6d7"
+  ]
+}

@@ -177,7 +177,7 @@ impl App {
         }
         let running = self.supervisor.is_active();
         if running {
-            message.push_str("\n\nThe running dispatcher keeps its current configuration until it is restarted.");
+            message.push_str("\n\nThe running dispatcher takes it on between jobs when the change allows (CLI 0.28.0 or later); otherwise it keeps its current configuration until it is restarted.");
         }
         if !self.prompts.confirm("Save configuration", &message, "Save") {
             return Err(AppError::new("cancelled", "nothing was saved"));

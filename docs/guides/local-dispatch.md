@@ -283,6 +283,10 @@ repairs what it can observe completely, inside the launches you already authoriz
 - a usage limit, a lost sign-in or an outage rests that agent; the job waits, or with
   `"switchAgents": true` continues on the next agent its authorization names (`authorize
   --client claude-code,codex`);
+- a completion result its contract refuses (its shape, or from dispatch 0.8.0 its consistency and
+  content: completed with a failing gate, a gate without its reason, an @mention outside code) is
+  `completion-invalid`: one launch is spent to redo the result, and the agent is told only which
+  fields to change. The same result is never sent again as it was;
 - a delivery whose outcome is unknown is read back first: the branch and pull request on GitHub
   must be the job's own at the head that passed `verify`. Then the lifecycle's own delivery resumes
   where it stopped. A branch someone moved, or a write that stays unknown, is left for you.
@@ -340,6 +344,21 @@ system, and you are the one who read its arguments.
 `dispatch watch --execute` repeats scan and run in the foreground; it has no daemon and no network
 listener. Press Ctrl-C once to let running jobs finish, twice to cancel them; a cancelled job stays
 retriable.
+
+From CLI 0.28.0 the heartbeat names its writer: `dispatch status --json` reports
+`heartbeat.runtime` (process id, a per-run instance, `run` or `watch`, a digest of the host, and
+the revision of the configuration it loaded). A writer that has exited, or a `watch` that stopped,
+is stale however recent its last beat; one on another host keeps its age as before
+(`process: "unknown"`). Compare `configRevision` with the SHA-256 of your configuration file: a
+difference means the running dispatcher still uses an earlier one, until it restarts.
+
+A configuration saved while `watch` runs (CLI 0.28.0) is taken on at the next moment no job runs,
+when every change is reloadable: limits, retention, delivery, recovery, `enabled`, revocations, and
+each repository's command policy, research tools, test-first mode, follow-up and cleanup. Anything
+else (a repository's identity or checkout, secrets, MCP servers, agents' executables, signing keys,
+sources, events, isolation, the state directory) keeps the running configuration: the heartbeat
+lists those paths (`heartbeat.runtime.restartRequired`) until you restart it. A running job keeps
+the configuration it started with.
 
 `watch` runs without you, so it is refused until the configuration declares where it runs:
 `"isolation": { "deployment": "dedicated-user" }` or `"container"`. An agent with a shell runs as
@@ -662,6 +681,9 @@ job as it reads it now, and accepts each nonce once.
      issuedAt: new Date().toISOString(),
      expiresAt: new Date(Date.now() + 24 * 3_600_000).toISOString(),
      inputs: [inputFromManifest(briefManifest, { required: true })],
+     // dispatch 0.7.0+: each named agent's effective policy digest, from `dispatch prepare JOB`
+     // (or `policy` in `dispatch inspect JOB`). Without it the grant is refused (`policy-unbound`).
+     policy: { "claude-code": inspected.policy["claude-code"] },
    });
    // Show the owner `authorization` and `payloadDigest`; on approval, sign through your port.
    const envelope = await signThrough(authorization, signingPort, signerPublicKeyPem);
@@ -672,6 +694,22 @@ job as it reads it now, and accepts each nonce once.
 
    - `specDigest` is the specification digest `dispatch scan` and `dispatch inspect` print;
      `jobIdOf` gives the job id they print.
+   - With the MCP dispatch control (`createDispatchControl`), pass the dispatcher's own grant as
+     `prepared` in an `authorize` request (@comforge/mcp 0.23.0+): it is signed unchanged once it
+     is checked to bind exactly the job asked for.
+   - Where an approval stands is in each job of `dispatch status` (dispatch 0.8.0): `approval`
+     is `pending`, `rejected` (with the reason), `deferred`, `accepted`, `picked-up`, `expired`,
+     `reapproval-required` or `closed`. A signed grant posted on the issue is none of these until
+     the dispatcher reads it.
+   - Rather than assembling the grant yourself, let the dispatcher derive it (CLI 0.28.0):
+     `npx comforge dispatch prepare JOB [--client ID] [--hours N] [--launches N] [--delivery MODE]`
+     prints `payload` (the exact unsigned grant: the job's binding and id, each agent's policy
+     digest, the secret scope by names, a fresh nonce and expiry), its `payloadDigest`, `review`
+     (each agent's commands, MCP servers, research tools, test-first mode and value names, the
+     follow-up budget and the declared checks' readiness) and the `configRevision` it came from.
+     Show `review` to the owner, sign `payload` unchanged, and post or apply the envelope. It
+     records nothing: a grant prepared before the repository's policy changes is refused
+     (`policy-changed`); prepare it again.
    - `payloadDigest` is the SHA-256 of the exact bytes that are signed: what the owner approves.
      The envelope's `envelopeDigest` (what `validateEnvelope` returns) is another hash: the
      dispatcher's replay identity of the whole envelope.
@@ -1454,7 +1492,8 @@ Before a launch is spent, in the checkout and with the PATH and policy the agent
 - the policy can be enforced (or is acknowledged);
 - each program in `requires` is on the agent's PATH;
 - each project hook's program is on the agent's PATH (a hook that cannot run denies every call);
-- each of the repository's validation commands is present and, under an enforced policy, allowed;
+- each of the repository's validation commands is present and, under an enforced policy, allowed,
+  and each program it declares in `requires.programs` is on the agent's PATH (CLI 0.28.0);
 - each allowed command's program exists;
 - each MCP server's program is a regular executable, outside any checkout, not writable by others;
 - no `.env` file was provisioned into the checkout (a committed one is the repository's own; one
@@ -1470,6 +1509,250 @@ A failure blocks the job with its check, a sentence saying what to fix and where
 it as `nextAction: fix-then-retry`), and spends no launch. Fix it and `dispatch retry JOB`: the same
 authorization runs. A spawn that fails (the executable vanished) is not a launch either. These are
 passive checks: nothing from the repository is run to perform them.
+
+## Check readiness before you approve
+
+`dispatch readiness` (CLI 0.28.0) says, before anyone authorizes a job, whether each check the
+repository declares can be attempted by an agent of this dispatcher:
+
+```sh
+npx comforge dispatch readiness --repository widgets
+```
+
+```text [output]
+widgets · claude-code: 3 ready, 2 blocked, 1 unknown
+  READY     lint
+  MISSING   desktop
+    agent: program-missing cargo — Add cargo's folder to the agent's PATH (agentPolicy.path, or agents.clients.<agent>.path).
+  FORBIDDEN e2e
+    agent: command-denied bun run test:e2e — Allow exactly "bun run test:e2e" in this repository's commands (a shorter prefix allows more).
+  UNKNOWN   consumer (optional)
+    verification: network-not-probed network — It declares a network need, which is not probed: run it where the network is known to be reachable.
+Ready means nothing known stands in the way now: not that a check passes.
+```
+
+The checks are the repository's trusted `validation.commands` and `verification.optional`. Declare
+what a check needs beside it, in `comforge.config.json`; nothing else is a source:
+
+```json [comforge.config.json (excerpt)]
+{
+  "validation": {
+    "commands": [
+      { "name": "desktop", "run": ["bun", "run", "desktop:check"], "requires": { "programs": ["cargo"] } },
+      { "name": "e2e", "run": ["bun", "run", "test:e2e"], "requires": { "browser": true, "values": ["E2E_TOKEN"] } }
+    ]
+  }
+}
+```
+
+- `programs` are resolved on the agent's PATH and on the PATH verification runs with, never run.
+- `values` must be bound to the verification phase by their exact name.
+- `network` and `browser` are reported as `unknown` until you probe:
+  `dispatch readiness --probe` makes one connection to `api.github.com` (no request) and
+  looks for a browser runtime where verification runs, launching nothing. They then read
+  `ready`, or `missing` (`network-unreachable`, `browser-missing`). A reachable network
+  here does not prove that every host a check uses is.
+- Under the client's own settings (no enforced policy) whether the agent may run a check is
+  `unknown`, never ready.
+- `--repository` takes the configuration key (`widgets`), not `owner/name`.
+
+### Defer a check to yourself
+
+A check a job cannot run here (a toolchain the agent's machine lacks, a network it cannot reach)
+can be one you run yourself, but only if the repository's trusted configuration says so, and only
+for the approval that names it:
+
+```json [comforge.config.json (excerpt)]
+{ "validation": { "commands": [{ "name": "desktop", "run": ["bun", "run", "desktop:check"], "defer": "owner" }] } }
+```
+
+```sh
+npx comforge dispatch authorize JOB --expect-digest HEX --defer desktop --delivery draft
+```
+
+`readiness` shows such a check as `owner-pending` rather than blocking. With the approval: the
+launch preflight skips its prerequisites, verification runs every other check and records this one
+as deferred (`UNAVAILABLE`, never `PASS`), the agent is told to report a partial result naming it,
+and the job delivers a draft. A check without `"defer": "owner"`, or a `ready` delivery, is
+refused; required security and governance checks are never deferred this way. Run the check
+yourself before you take the pull request out of draft.
+
+## See what a job may do
+
+`dispatch capabilities --repository widgets` (CLI 0.28.0) lists a repository's capabilities as
+outcomes, with each allowed agent's support: `edit-code`, `run-checks` (each declared check
+against the allowlist, word by word, and the rules that are not a check), `environment-values`
+(names per phase), `mcp-tools`, `research` (a tool permission, `networkBoundary: false`),
+`test-first`, `governance` (locked: the repository's committed policies), `correct-ci`,
+`review-revisions` and `merge` (locked: a person). A support of `unsupported` means a launch under
+that choice is refused; `client-settings` means the client's own settings decide. Comforge Studio
+and remote control planes show this answer; they do not compute their own.
+
+## Connect MCP servers
+
+`dispatch mcp` (CLI 0.28.0) lists the MCP servers the agent clients on this account are
+configured with, as seen from one repository, and whether its policy can hold each:
+
+```sh
+npx comforge dispatch mcp --repository widgets
+```
+
+It reads each client's own files and never merges them: Claude Code's user settings (the user
+scope and this checkout's local scope) and the checkout's project file, Codex's user
+configuration, and OpenCode's user configuration and the checkout's own. It reports the alias,
+the transport, the command, each argument only when it is plainly not a secret, variable names
+(never values) and a remote server's host. Nothing is imported, trusted or started.
+
+A server a policy can hold is a local (stdio) server of Claude Code whose command resolves. The
+others say why not:
+
+| Client | Discovered from | Can a repository policy hold it? |
+|---|---|---|
+| Claude Code | user settings (user and local scope), the checkout's project file | yes: a stdio server whose command resolves and whose arguments are not hidden, or a Streamable HTTP server whose URL path is not secret-looking (legacy SSE: no) |
+| Codex | its user configuration | no: Codex cannot be given exactly a repository's servers (`client-not-enforceable`); a job there gets none |
+| OpenCode | its user configuration, the checkout's own | no, for the same reason |
+
+To see what a server offers before you allow it, list its tools:
+
+```sh
+npx comforge dispatch mcp-probe --repository widgets --server notes --client claude-code --scope project
+```
+
+The handshake starts that one server through the dispatcher's MCP proxy, in an empty private
+directory with a small base environment, asks for `initialize` and `tools/list` only, and stops
+it within ten seconds. Values the client's file holds for it are not passed. It keeps each tool's
+name, its read-only and destructive hints (the server's own word) and its schema digest, the
+value a policy `pins` entry takes. Without `--client` and `--scope` it starts the policy's server
+of that name: compare its digests with your `pins` to see a schema that changed.
+
+`mcp` also reports each policy server whose command is gone (`command-missing`: a job cannot
+start it) and each one a client defines differently under the same name (`differsFrom`). The
+policy's own entry is what a job gets. `readiness` lists the policy's servers per agent: `ready`,
+`missing` (a command gone, a variable not set or secret-looking), `unsupported` (a client that
+cannot be held to them) or `unverified` (`declared`).
+
+## Connect a remote MCP server
+
+From dispatch 0.8.0 a policy server may be remote, over Streamable HTTP. The dispatcher's broker is
+its client: the agent's relay never gets its URL's credential, a token or a session id.
+
+```json [dispatch.json (excerpt)]
+{
+  "agentPolicy": {
+    "mode": "enforce",
+    "mcp": {
+      "tracker": {
+        "url": "https://mcp.tracker.example/mcp",
+        "auth": { "kind": "oauth", "tokenUrl": "https://auth.tracker.example/token", "clientId": "comforge", "refreshSecret": "TRACKER_REFRESH_TOKEN" },
+        "tools": ["search_issues", "get_issue"],
+        "readOnly": true
+      }
+    }
+  }
+}
+```
+
+| `auth.kind` | What the dispatcher sends | Where the secret is |
+|---|---|---|
+| `none` | nothing | — |
+| `bearer` (`secret`) | `Authorization: Bearer` with the value of that variable | the dispatcher's environment (Studio: Environment) |
+| `oauth` (`tokenUrl`, `clientId`, `refreshSecret`, optional `clientSecret`, `scope`) | a fresh access token from a refresh-token grant; refreshed once when the server answers 401 | the refresh token (and client secret) in the dispatcher's environment |
+
+What the broker enforces, whatever the server says:
+
+- HTTPS only. Plain HTTP only to a private address, and only with `"allowPrivate": true` (a test
+  server on this machine). A host that resolves to a private, loopback or link-local address is
+  refused unless `allowPrivate` is set. A URL with credentials in it is refused.
+- No redirect is followed. Each request has a 30-second deadline and a 4 MiB cap, and at most
+  four are in flight at once.
+- A 401 is retried once after refreshing an OAuth token, because the server refused it before
+  running anything. Nothing else is retried: a tool call is never sent twice. A call the
+  transport cannot deliver fails.
+- The same allowlist and pins as a local server: an unlisted, unknown or destructive tool is
+  refused before it reaches the server, and a changed schema is refused until you pin it again.
+- Legacy SSE servers are not supported.
+
+This mediates MCP tool calls. It is not network isolation: an allowed command can still reach
+the network, so confine the agent with a `dedicated-user` or `container` deployment if that
+matters. Connectors you use in a hosted assistant are not reachable this way: each server must
+be one this machine can reach with a credential you give it.
+
+`dispatch mcp-probe --repository widgets --server tracker` lists its tools through the same
+rules. `dispatch readiness --repository widgets --probe` reports, per hosted server, the stage
+it reached (`policy`, `dns`, `connect`, `auth`, `handshake`, `ok`) and when; a missing
+credential is reported without a request. A handshake proves the server answers, not that a
+tool does what a check needs.
+
+## See which tools a job used
+
+From dispatch 0.8.0 every proxied server, local or remote, is reached through a broker in the
+dispatcher's own process. The agent's client gets a relay that holds a token for that server
+and nothing else. The broker starts or connects to the server, filters each message and records
+each call it carried or refused, bound to the attempt, the policy digest and a per-call
+correlation. A record exists only because a call went through the broker: a file the agent
+writes, a wrong token, another server's hello or another attempt's record counts for nothing.
+A call cut off by the session ending is `interrupted`; a duplicated answer counts once.
+
+What the record is worth depends on the deployment:
+
+| Assurance | When | What it means |
+|---|---|---|
+| `protected` | `isolation.deployment` is `dedicated-user` or `container` | the agent runs under another OS identity and cannot reach the dispatcher that keeps the record |
+| `same-user` | `attended` | no file to forge, but an agent with an unrestricted shell could interfere with the dispatcher's process: not tamper-resistant |
+| `agent-writable` | a record from before 0.8.0's broker | telemetry the agent's user could write |
+
+To refuse anything less than a protected record for a repository, set
+`"evidence": "protected"` in its `agentPolicy`. A launch as the dispatcher's own user is then
+refused before it starts (`evidence-unprotected`).
+
+Coverage is of mediated calls only. A server marked `declared`, any server of a client that
+cannot be held to the policy, and tools that are not MCP tools are `unobserved`, never "not
+used". A call the agent makes around the broker (starting a server itself) is not seen.
+
+Where the evidence goes:
+
+- The job record keeps it per attempt (`attempts[].tools` in `dispatch inspect`). Studio shows
+  it under **Tools used**.
+- `dispatch status` gives each job's `toolUse`: a typed summary
+  (`comforge-tool-use-summary/v1`, also `toolUseSummary()` in `@comforge/dispatch`) with the
+  method, assurance, coverage, counts per tool, and the attempt, policy digest and verified head
+  it belongs to.
+- The attempt event carries `toolCalls`, `toolRefused`, `toolInterrupted`, `toolCoverage` and
+  `toolAssurance`, so a webhook or CloudEvents receiver gets them.
+- In the pull request only if the repository opts in: `"toolEvidence": { "report": "summary" }`
+  beside its `agentPolicy` adds one line of counts to the completion summary. The default is
+  `private`.
+
+Arguments, results, URLs, headers and credentials are never kept. A call that succeeded says
+nothing about whether the server's answer was right.
+
+### Codex and OpenCode
+
+Neither can be held to exactly a repository's MCP servers today. Codex reads its own user
+configuration's servers, and the dispatcher has no launch mode that excludes them; OpenCode
+merges its global configuration in the same way. So a repository policy with MCP servers is
+refused for them (`policy-unenforceable`) unless you acknowledge it
+(`"unenforced": { "codex": { "mcp": "acknowledged" } }`). Acknowledged, their own servers apply:
+unmediated, and `unobserved` in the evidence. Holding them would need a launch that loads no
+user configuration (for Codex an isolated home that still keeps its sign-in; for OpenCode a
+configuration given whole on launch) and tests against each client's real behaviour. That work
+is not done.
+
+## Reconcile work you delivered yourself## Reconcile work you delivered yourself
+
+A job can stay `blocked` while its work reached a pull request another way: you ran
+`comforge deliver` from its governed checkout yourself, say. Nothing infers that from a pull
+request existing. Name it, with the head the job verified (`verifiedHead` in `dispatch inspect`):
+
+```sh
+npx comforge dispatch reconcile JOB --pr 123 --expect-head SHA            # the evidence, or why not
+npx comforge dispatch reconcile JOB --pr 123 --expect-head SHA --execute  # completed
+```
+
+It completes the job only when the lifecycle's own record shows the initiative published as that
+pull request at that head, and, while the pull request is open, GitHub shows it on the governed
+branch at that head. Anything else refuses, with the evidence it read; then `dispatch cancel JOB`
+is the safe way to close the job. Nothing is retried, launched or merged.
 
 ## When the agent asks
 

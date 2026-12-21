@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.28.0
+
+- `dispatch reconcile`; `verify --defer` and `dispatch authorize|prepare --defer` for checks declared `defer: owner` (never PASS, draft only); `watch` takes on a safe saved configuration between jobs and reports the paths that need a restart.
+- `dispatch mcp` lists the MCP servers each agent client is configured with and whether a policy can hold them; `dispatch mcp-probe` runs the owner's tools/list handshake; `dispatch readiness --probe` checks the network and a browser runtime.
+- `dispatch readiness`, `capabilities` and `prepare`; validation commands may declare `requires`; an inconsistent completion result is redone, not resent; the heartbeat names its writer and configuration; a failed `consumer update` names its step, exit, masked output and checked rollback.
+- Takes @comforge/dispatch 0.8.0 as its peer, for readiness, capabilities and prepare.
+
 ## 0.27.0
 
 - Issue #198: artifacts attach in owner-grant mode. The dry run prints the batch digest and a publish-artifacts grant template; --grant FILE --execute verifies it and spends one attempt, reused by a retry of the same batch. Revoke and prune stay operator-only.

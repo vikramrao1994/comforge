@@ -29,15 +29,15 @@ async function settings(bridge: Fake, query?: string) {
 }
 
 describe("settings", () => {
-  test("four tabs, one tab stop, arrows move between them", async () => {
+  test("five tabs, one tab stop, arrows move between them", async () => {
     const wrapper = await settings(fakeBridge());
     const tabs = wrapper.findAll('[role="tab"]');
-    expect(tabs.map((t) => t.text())).toEqual(["General", "Notifications", "Updates", "Advanced"]);
-    expect(tabs.map((t) => t.attributes("tabindex"))).toEqual(["0", "-1", "-1", "-1"]);
+    expect(tabs.map((t) => t.text())).toEqual(["General", "Dispatcher", "Notifications", "Updates", "Advanced"]);
+    expect(tabs.map((t) => t.attributes("tabindex"))).toEqual(["0", "-1", "-1", "-1", "-1"]);
     await wrapper.get('[role="tablist"][aria-label="Settings"]').trigger("keydown", { key: "ArrowRight" });
     await flushPromises();
-    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe("Notifications");
-    expect(wrapper.find("#settings-panel-notifications").exists()).toBe(true);
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe("Dispatcher");
+    expect(wrapper.find("#settings-panel-dispatcher").exists()).toBe(true);
     wrapper.unmount();
   });
 

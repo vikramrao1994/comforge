@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /**
- * Settings (issue #201): four tabs of grouped preference rows instead of one long form. General
- * (the local dispatcher, appearance, the window), Notifications (what needs you, then what is
- * optional, then privacy), Updates, and Advanced (readiness, program folders, event targets,
- * versions and paths, the last crash). A preference is saved by the native side when it changes,
- * and the control shows what was saved; nothing here changes the dispatcher's configuration except
- * the event targets, which keep their own confirmed save.
+ * Settings (issues #201, #206): five tabs of grouped preference rows instead of one long form.
+ * General (the local dispatcher, appearance, the window), Dispatcher (limits for every
+ * repository), Notifications (what needs you, then what is optional, then privacy), Updates, and
+ * Advanced (readiness, program folders, event targets, versions and paths, the last crash). A
+ * preference is saved by the native side when it changes, and the control shows what was saved;
+ * the dispatcher's configuration changes only through the limits and the event targets, each with
+ * its own reviewed, confirmed save.
  */
 import { computed, nextTick, ref } from "vue";
 import { appearance, type Motion, setAppearance, type Theme } from "../appearance.ts";
@@ -21,6 +22,7 @@ import { runtimeActions } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { DoctorResult, Prefs } from "../types.ts";
 import AppUpdates from "./settings/AppUpdates.vue";
+import DispatcherLimits from "./settings/DispatcherLimits.vue";
 import RemoteConnections from "./settings/RemoteConnections.vue";
 
 const store = useDispatcher();
@@ -29,6 +31,8 @@ const feedback = useFeedback();
 
 const TABS = [
   { value: "general", label: "General" },
+  // Issue #206: the dispatcher-wide limits, which 0.1.5 showed inside a repository's permissions.
+  { value: "dispatcher", label: "Dispatcher" },
   { value: "notifications", label: "Notifications" },
   { value: "updates", label: "Updates" },
   { value: "advanced", label: "Advanced" },
@@ -157,7 +161,7 @@ const leaveAtOnce = (_el: Element, done: () => void) => done();
     <section class="pref-section" aria-labelledby="runtime-heading">
       <h2 id="runtime-heading" class="pref-heading">Local dispatcher</h2>
       <div class="pref-group">
-        <PreferenceRow label="State" :description="state === 'external' ? 'Started outside this application: shown here, not controlled.' : 'Pause stops new jobs; running jobs continue.'">
+        <PreferenceRow label="State" :description="state === 'external' ? 'Started outside this application: shown here, not controlled.' : state === 'unverified' ? 'A recent heartbeat from a process this computer cannot check (another host or user): not started here until it is stale.' : 'Pause stops new jobs; running jobs continue.'">
           <StatusTag :label="runtimeLabel(store.runtime)" />
           <UButton v-if="actions.includes('pause')" size="sm" color="neutral" variant="outline" :disabled="store.busy !== null" @click="store.run('pause', () => bridge.runtimePause(true))">Pause</UButton>
           <UButton v-if="actions.includes('resume')" size="sm" color="neutral" variant="outline" :disabled="store.busy !== null" @click="store.run('resume', () => bridge.runtimePause(false))">Resume</UButton>
@@ -246,6 +250,9 @@ const leaveAtOnce = (_el: Element, done: () => void) => done();
     </template>
   </div>
 
+  <div v-else-if="tab === 'dispatcher'" id="settings-panel-dispatcher" role="tabpanel" aria-labelledby="settings-tab-dispatcher">
+    <DispatcherLimits />
+  </div>
   <div v-else-if="tab === 'updates'" id="settings-panel-updates" role="tabpanel" aria-labelledby="settings-tab-updates">
     <AppUpdates />
   </div>

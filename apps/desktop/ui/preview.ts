@@ -47,7 +47,448 @@ const ENV_FILES = [
     entries: [{ name: "SENTRY_DSN", line: 1, status: "empty" }],
   },
 ] as Fake["state"]["envFiles"];
+/**
+ * Issue #206: a representative repository's discovery (synthetic names only, no value anywhere):
+ * 60+ names across development files, a name set in two files, short flags, template-only and
+ * empty names, reserved and client sign-in names, and names that read as privileged.
+ */
+const LARGE_ENV = (() => {
+  const ok = (name: string, line: number) => ({ name, line, status: "ok" as const });
+  const services = [
+    "MAPS",
+    "SEARCH",
+    "LLM",
+    "STORAGE",
+    "MAIL",
+    "SMS",
+    "ANALYTICS",
+    "CDN",
+    "QUEUE",
+    "CACHE",
+    "VECTOR",
+    "AUTH",
+    "PAY_SANDBOX",
+    "TRANSLATE",
+    "OCR",
+    "SPEECH",
+  ];
+  const dev = services.flatMap((s, i) => [
+    ok(`DEV_${s}_API_KEY`, i * 2 + 1),
+    ok(`DEV_${s}_URL`, i * 2 + 2),
+  ]);
+  const flags = [
+    "FEATURE_BETA",
+    "ENABLE_TRACING",
+    "DEBUG_SQL",
+    "USE_MOCKS",
+    "STRICT_MODE",
+    "LOG_JSON",
+    "CI",
+    "SEED",
+  ].map((name, i) => ({ name, line: 40 + i, status: "too-short" as const }));
+  const empty = ["SENTRY_DSN", "POSTHOG_KEY", "WEBHOOK_URL"].map((name, i) => ({
+    name,
+    line: 50 + i,
+    status: "empty" as const,
+  }));
+  const refused = [
+    { name: "GITHUB_TOKEN", line: 60, status: "reserved" as const },
+    { name: "NPM_TOKEN", line: 61, status: "reserved" as const },
+    { name: "ANTHROPIC_API_KEY", line: 62, status: "client-login" as const },
+    { name: "OPENAI_API_KEY", line: 63, status: "client-login" as const },
+    { name: "lower_case_name", line: 64, status: "invalid-name" as const },
+  ];
+  const privileged = [
+    "PROD_DATABASE_URL",
+    "ADMIN_API_TOKEN",
+    "STRIPE_LIVE_SECRET",
+    "SUPABASE_SERVICE_ROLE",
+  ].map((name, i) => ok(name, 70 + i));
+  return [
+    {
+      handle: "env-1",
+      file: ".env",
+      template: false,
+      modified: 1766200000,
+      bytes: 4200,
+      entries: [...dev, ...flags, ...empty, ...refused, ...privileged],
+    },
+    {
+      handle: "env-2",
+      file: ".env.local",
+      template: false,
+      modified: 1766200100,
+      bytes: 300,
+      entries: [ok("DEV_LLM_API_KEY", 1), ok("DEV_SEARCH_API_KEY", 2), ok("LOCAL_ONLY_TOKEN", 3)],
+    },
+    {
+      handle: "env-3",
+      file: ".env.test",
+      template: false,
+      modified: 1766200200,
+      bytes: 200,
+      entries: [ok("TEST_FIXTURE_TOKEN", 1), ok("TEST_BROWSER_KEY", 2)],
+    },
+    {
+      handle: "env-4",
+      file: ".env.example",
+      template: true,
+      modified: 1766100000,
+      bytes: 400,
+      entries: [
+        "EXAMPLE_API_KEY",
+        "PLACEHOLDER_SECRET",
+        "OPEN_ROUTER_API_KEY",
+        "SAMPLE_WEBHOOK",
+        "TEMPLATE_ONLY_URL",
+      ].map((name, i) => ({ name, line: i + 1, status: "empty" as const })),
+    },
+  ] as Fake["state"]["envFiles"];
+})();
+const LARGE_BINDINGS: Fake["state"]["bindings"] = [
+  { name: "DEV_LLM_API_KEY", from: "CFDS_WIDGETS__DEV_LLM_API_KEY", phases: ["agent", "verify"] },
+  { name: "DEV_SEARCH_API_KEY", from: "CFDS_WIDGETS__DEV_SEARCH_API_KEY", phases: ["verify"] },
+  { name: "DEV_MAPS_API_KEY", from: "CFDS_WIDGETS__DEV_MAPS_API_KEY", phases: ["verify"] },
+  { name: "TEST_FIXTURE_TOKEN", from: "CFDS_WIDGETS__TEST_FIXTURE_TOKEN", phases: ["verify"] },
+  { name: "DEV_STORAGE_API_KEY", from: "CFDS_WIDGETS__DEV_STORAGE_API_KEY", phases: ["agent"] },
+];
+/** The four prerequisite gaps of a dispatched run, as the readiness planner would report them. */
+const READINESS: Fake["state"]["readiness"] = [
+  {
+    repository: "widgets",
+    agent: "claude-code",
+    declared: "trusted-base",
+    problem: null,
+    launchable: true,
+    // Issue #206 R5: the policy's MCP servers, one probed (synthetic).
+    mcp: [
+      { server: "docs", status: "ready", reasons: [], env: [] },
+      {
+        server: "tracker",
+        status: "ready",
+        reasons: [],
+        env: [],
+        probe: { stage: "ok", reason: null, tools: 3, at: new Date().toISOString() },
+      },
+      { server: "issue-notes", status: "missing", reasons: ["auth-missing"], env: ["NOTES_TOKEN"] },
+    ],
+    checks: [
+      { name: "lint", required: true, status: "ready", findings: [] },
+      { name: "test", required: true, status: "ready", findings: [] },
+      { name: "typecheck", required: true, status: "ready", findings: [] },
+      {
+        name: "desktop",
+        required: true,
+        status: "missing",
+        findings: [
+          {
+            status: "missing",
+            reason: "program-missing",
+            phase: "agent",
+            subject: "cargo",
+            remedy:
+              "Add cargo's folder to the agent's PATH (agentPolicy.path, or agents.clients.<agent>.path).",
+          },
+        ],
+      },
+      {
+        name: "e2e",
+        required: true,
+        status: "forbidden",
+        findings: [
+          {
+            status: "forbidden",
+            reason: "command-denied",
+            phase: "agent",
+            subject: "bun run test:e2e",
+            remedy:
+              'Allow exactly "bun run test:e2e" in this repository\'s commands (a shorter prefix allows more).',
+          },
+          {
+            status: "unknown",
+            reason: "browser-not-probed",
+            phase: "verification",
+            subject: "browser",
+            remedy:
+              "It declares a browser runtime, which is not probed: install it where verification runs.",
+          },
+        ],
+      },
+      {
+        name: "consumer",
+        required: false,
+        status: "unknown",
+        findings: [
+          {
+            status: "unknown",
+            reason: "network-not-probed",
+            phase: "verification",
+            subject: "network",
+            remedy:
+              "It declares a network need, which is not probed: run it where the network is known to be reachable.",
+          },
+        ],
+      },
+    ],
+    summary: { ready: 3, blocked: 2, unknown: 1, optional: 1 },
+  },
+];
+// Issue #206 R1: a check the repository lets an approval defer to the owner, unable to run here.
+READINESS?.[0]?.checks.push({
+  name: "native",
+  required: true,
+  status: "owner-pending",
+  findings: [
+    {
+      status: "missing",
+      reason: "program-missing",
+      phase: "verification",
+      subject: "xcodebuild",
+      remedy:
+        "Install xcodebuild where the dispatcher runs, or put its folder on the dispatcher's PATH.",
+    },
+  ],
+});
+if (READINESS?.[0]?.summary) Object.assign(READINESS[0].summary, { ownerPending: 1 });
+/**
+ * Issue #206 R4: what must still be live in a scenario (a pending question, an unexpired grant or
+ * budget) expires relative to when the preview loads. A fixed date made the keyboard answer
+ * journey fail once the wall clock passed it (the question showed as expired), on main too.
+ */
+const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
 const scenarios: Record<string, () => Fake> = {
+  // Issue #206: a representative repository on the next engine (readiness, follow-up), with
+  // bound values that are missing or unreadable in the credential store.
+  "settings-large": () =>
+    fakeBridge({
+      envFiles: LARGE_ENV,
+      bindings: LARGE_BINDINGS,
+      secrets: {
+        CFDS_WIDGETS__TEST_FIXTURE_TOKEN: "absent",
+        CFDS_WIDGETS__DEV_STORAGE_API_KEY: "unreadable",
+      },
+      readiness: READINESS,
+      engine: { dispatch: "0.8.0", cli: "0.28.0" },
+      followUp: {
+        ci: "correct",
+        reviews: "manual",
+        requiredChecks: ["test", "lint"],
+        rounds: 2,
+        hours: 72,
+      },
+    }),
+  // Issue #206 R4: MCP connections (synthetic servers, synthetic paths) and a job's tools used.
+  "settings-mcp": () => {
+    const pin = (c: string) => c.repeat(64);
+    const done = job({ state: "completed", authorized: true, attempts: 1 });
+    return fakeBridge({
+      readiness: READINESS,
+      engine: { dispatch: "0.8.0", cli: "0.28.0" },
+      jobs: [done],
+      policyMcp: {
+        docs: {
+          command: "/opt/example/bin/docs-mcp",
+          args: ["--read-only"],
+          tools: ["search", "get_page"],
+          readOnly: true,
+          pins: { search: pin("a"), get_page: pin("b") },
+        },
+        archive: { command: "/opt/example/bin/archive-mcp", tools: ["lookup"], readOnly: true },
+      },
+      mcp: {
+        servers: [
+          {
+            client: "claude-code",
+            scope: "user",
+            source: "~/.claude.json",
+            alias: "docs",
+            transport: "stdio",
+            command: "/opt/example/bin/docs-mcp",
+            resolvedCommand: null,
+            args: ["--read-only"],
+            envNames: [],
+            host: null,
+            enabled: true,
+            compatibility: { ok: true },
+            inPolicy: "docs",
+          },
+          {
+            client: "claude-code",
+            scope: "project",
+            source: "/work/widgets/.mcp.json",
+            alias: "issue-notes",
+            transport: "stdio",
+            command: "notes-mcp",
+            resolvedCommand: "/opt/example/bin/notes-mcp",
+            args: ["serve"],
+            envNames: ["NOTES_HOME"],
+            host: null,
+            enabled: true,
+            compatibility: { ok: true },
+            inPolicy: null,
+          },
+          {
+            client: "claude-code",
+            scope: "user",
+            source: "~/.claude.json",
+            alias: "tracker",
+            transport: "http",
+            command: null,
+            resolvedCommand: null,
+            args: [],
+            envNames: [],
+            host: "mcp.tracker.example",
+            url: "https://mcp.tracker.example/mcp",
+            enabled: true,
+            compatibility: { ok: true },
+            inPolicy: null,
+          },
+          {
+            client: "claude-code",
+            scope: "user",
+            source: "~/.claude.json",
+            alias: "legacy-feed",
+            transport: "sse",
+            command: null,
+            resolvedCommand: null,
+            args: [],
+            envNames: [],
+            host: "feed.example",
+            url: null,
+            enabled: true,
+            compatibility: { ok: false, reason: "legacy-sse" },
+            inPolicy: null,
+          },
+          {
+            client: "claude-code",
+            scope: "local",
+            source: "~/.claude.json",
+            alias: "search-index",
+            transport: "stdio",
+            command: "search-mcp",
+            resolvedCommand: "/opt/example/bin/search-mcp",
+            args: ["--key", null],
+            envNames: [],
+            host: null,
+            enabled: true,
+            compatibility: { ok: false, reason: "hidden-arguments" },
+            inPolicy: null,
+          },
+          {
+            client: "codex",
+            scope: "user",
+            source: "~/.codex/config.toml",
+            alias: "docs",
+            transport: "stdio",
+            command: "/opt/example/bin/docs-mcp",
+            resolvedCommand: null,
+            args: [],
+            envNames: [],
+            host: null,
+            enabled: true,
+            compatibility: { ok: false, reason: "client-not-enforceable" },
+            inPolicy: null,
+          },
+        ],
+        unreadable: [],
+        policy: [
+          { alias: "docs", state: "present", differsFrom: ["codex:user"] },
+          { alias: "archive", state: "command-missing", differsFrom: [] },
+        ],
+      },
+      probes: {
+        "issue-notes": {
+          ok: true,
+          server: { name: "issue-notes", version: "0.4.1" },
+          tools: [
+            { name: "search_notes", readOnlyHint: true, destructiveHint: null, pin: pin("c") },
+            { name: "get_note", readOnlyHint: true, destructiveHint: null, pin: pin("d") },
+            { name: "delete_note", readOnlyHint: null, destructiveHint: true, pin: pin("e") },
+          ],
+          failure: null,
+          truncated: false,
+        },
+        tracker: {
+          ok: true,
+          server: { name: "tracker", version: "3.1.0" },
+          tools: [
+            { name: "search_issues", readOnlyHint: true, destructiveHint: null, pin: pin("1") },
+            { name: "get_issue", readOnlyHint: true, destructiveHint: null, pin: pin("2") },
+            { name: "close_issue", readOnlyHint: null, destructiveHint: true, pin: pin("3") },
+          ],
+          failure: null,
+          truncated: false,
+        },
+        docs: {
+          ok: true,
+          server: { name: "docs", version: "2.0.0" },
+          tools: [
+            { name: "search", readOnlyHint: true, destructiveHint: null, pin: pin("a") },
+            { name: "get_page", readOnlyHint: true, destructiveHint: null, pin: pin("f") },
+          ],
+          failure: null,
+          truncated: false,
+        },
+      },
+      records: {
+        [done.jobId]: {
+          attempts: [
+            {
+              n: 1,
+              agent: "claude-code",
+              phase: "exited",
+              startedAt: "2026-12-20T09:00:00.000Z",
+              endedAt: "2026-12-20T09:20:00.000Z",
+              tools: {
+                schema: "comforge-tool-evidence/v1",
+                method: "broker",
+                assurance: "same-user",
+                attempt: 1,
+                refusedSessions: 0,
+                servers: [
+                  {
+                    server: "docs",
+                    coverage: "observed",
+                    authorized: ["search", "get_page"],
+                    used: [
+                      { tool: "search", succeeded: 4, failed: 0, refused: 0 },
+                      { tool: "write_page", succeeded: 0, failed: 0, refused: 1 },
+                    ],
+                  },
+                  { server: "archive", coverage: "unobserved", authorized: ["lookup"], used: [] },
+                ],
+                discarded: 0,
+                truncated: false,
+              },
+            },
+          ],
+        },
+      },
+    });
+  },
+  // A held job whose verified work was delivered by hand: the engine shows its evidence first.
+  "settings-reconcile": () => {
+    const head = "d".repeat(40);
+    const held = job({
+      state: "blocked",
+      reason: "delivery-refused",
+      authorized: true,
+      attempts: 1,
+    });
+    return fakeBridge({
+      jobs: [held],
+      records: { [held.jobId]: { verifiedHead: head, head } },
+      readiness: READINESS,
+      engine: { dispatch: "0.8.0", cli: "0.28.0" },
+    });
+  },
+  // The same repository with the engine this build bundles: readiness is not available yet.
+  "settings-current": () =>
+    fakeBridge({
+      envFiles: LARGE_ENV,
+      bindings: LARGE_BINDINGS,
+      secrets: { CFDS_WIDGETS__TEST_FIXTURE_TOKEN: "absent" },
+    }),
   // The Permissions screen with the engine this build bundles (research and test-first shown, not offered).
   permissions: () => fakeBridge({ envFiles: ENV_FILES }),
   // The same with an engine that honours them (dispatch 0.7.0, cli 0.27.0): a fixture of the next engine.
@@ -87,7 +528,7 @@ const scenarios: Record<string, () => Fake> = {
             source: "local",
             authorizationId: "1b4e28ba-2fa1-11d2-883f-0016d3cca427",
             delivery: "draft",
-            expiresAt: "2026-12-21T10:00:00.000Z",
+            expiresAt: inHours(22),
           },
           ci: {
             state: "failing",
@@ -105,7 +546,7 @@ const scenarios: Record<string, () => Fake> = {
             reviewers: ["reviewer-one"],
             rounds: { used: 1, authorized: 2 },
             launches: { reserved: 2, authorized: 4 },
-            expiresAt: "2026-12-23T10:00:00.000Z",
+            expiresAt: inHours(46),
             stopped: null,
             jobs: [{ jobId: round, round: 1, trigger: "ci", head, at: "2026-12-20T10:12:05.000Z" }],
           },
@@ -126,7 +567,7 @@ const scenarios: Record<string, () => Fake> = {
             source: "follow-up",
             authorizationId: "6fa459ea-ee8a-3ca4-894e-db77e160355e",
             delivery: "draft",
-            expiresAt: "2026-12-21T10:12:05.000Z",
+            expiresAt: inHours(22),
           },
           followUpOf: { root, round: 1, trigger: "ci", evidence: ["test"] },
           updatedAt: "2026-12-20T10:12:06.000Z",
@@ -224,7 +665,7 @@ const scenarios: Record<string, () => Fake> = {
             kind: "question",
             state: "pending",
             text: "The runbook references two API versions. Which should the documentation describe?",
-            expiresAt: "2026-12-21T10:00:00.000Z",
+            expiresAt: inHours(1),
           },
         }),
       ],
@@ -320,6 +761,11 @@ if (view === "permissions")
   useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets", query: "permissions" });
 if (view === "governance")
   useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets", query: "governance" });
+// Issue #206: each repository tab on its own.
+for (const tab of ["readiness", "environment", "capabilities", "automation"])
+  if (view === `repo-${tab}`)
+    useDispatcher(pinia).go({ name: "repository", repositoryKey: "widgets", query: tab });
+if (view === "dispatcher") useDispatcher(pinia).go({ name: "settings", query: "dispatcher" });
 if (view === "settings") useDispatcher(pinia).go({ name: "settings" });
 // #201: the settings tabs, the workflow, the repositories and an execution, each on its own.
 for (const tab of ["notifications", "updates", "advanced"])

@@ -79,6 +79,12 @@ export const requestId = z.string().regex(/^req-[0-9a-f]{32}$/);
 export const digest = z.string().regex(/^[0-9a-f]{64}$/);
 export const head = z.string().regex(/^[0-9a-f]{40}$/);
 export const repositoryName = z.string().regex(/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/);
+/**
+ * A repository as the dispatch configuration names it: the key of `repositories` (issue #206).
+ * Never a GitHub `owner/name`: the engine looks the key up and refuses anything else, and a key
+ * has no slash, so a name cannot be mistaken for one.
+ */
+export const repositoryKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/);
 export const agentId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/);
 export const cursor = z
   .string()

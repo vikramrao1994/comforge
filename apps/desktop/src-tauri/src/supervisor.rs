@@ -7,7 +7,7 @@
 //! application's own child killed; its agents are then reconciled by the engine as uncertain.
 use crate::engine::Launcher;
 use crate::error::{io, AppError, Result};
-use crate::profile::{start_token, OwnerRecord, ProfileLock, OWNER_SCHEMA};
+use crate::profile::{start_token, LastExit, OwnerRecord, ProfileLock, OWNER_SCHEMA};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read};
@@ -42,6 +42,9 @@ pub struct RuntimeView {
     pub pid: Option<u32>,
     pub attended: bool,
     pub started_at: Option<String>,
+    /// Issue #206: when this application's last child ended, and its pid (this session).
+    pub exited_at: Option<String>,
+    pub last_pid: Option<u32>,
 }
 
 struct Inner {
@@ -51,6 +54,8 @@ struct Inner {
     attended: bool,
     started_at: Option<String>,
     cancel_deadline: Option<Instant>,
+    exited_at: Option<String>,
+    last_pid: Option<u32>,
 }
 
 #[derive(Clone)]
@@ -83,6 +88,8 @@ impl Supervisor {
                 attended: false,
                 started_at: None,
                 cancel_deadline: None,
+                exited_at: None,
+                last_pid: None,
             })),
             kill_after,
         }
@@ -90,7 +97,14 @@ impl Supervisor {
 
     pub fn view(&self) -> RuntimeView {
         let g = self.inner.lock().unwrap();
-        RuntimeView { phase: g.phase.clone(), pid: g.child.as_ref().map(Child::id), attended: g.attended, started_at: g.started_at.clone() }
+        RuntimeView {
+            phase: g.phase.clone(),
+            pid: g.child.as_ref().map(Child::id),
+            attended: g.attended,
+            started_at: g.started_at.clone(),
+            exited_at: g.exited_at.clone(),
+            last_pid: g.last_pid,
+        }
     }
 
     pub fn is_active(&self) -> bool {
@@ -130,6 +144,8 @@ impl Supervisor {
             child_start: start_token(child.id()),
             state_directory: state_directory.into(),
             at: now.into(),
+            exited_at: None,
+            last_child_pid: None,
         })?;
         g.phase = Phase::Starting;
         g.child = Some(child);
@@ -193,10 +209,13 @@ impl Supervisor {
                     if !matches!(g.phase, Phase::Exited { .. }) {
                         g.phase = Phase::Crashed { code: status.code() };
                     }
+                    let at = crate::app::now_iso();
+                    g.last_pid = g.child.as_ref().map(Child::id);
+                    g.exited_at = Some(at.clone());
                     g.child = None;
                     g.cancel_deadline = None;
                     if let Some(mut lock) = g.lock.take() {
-                        lock.clear();
+                        lock.clear(&at);
                     }
                     break;
                 }
@@ -256,9 +275,50 @@ impl Supervisor {
     }
 }
 
+/// Whose is a fresh heartbeat, when no child of this application is running (issue #206)?
+///
+/// - The engine names its writer (cli 0.28.0+): a writer that exited or a watch that stopped is
+///   already stale; a live one on this host is another runtime, unless its pid is the very child
+///   this application saw end (the pid now belongs to some other process); a writer that cannot
+///   be observed (another host, another user) is `unverified`: neither stopped nor confirmed.
+/// - The engine says only when it last beat (0.7.0): a beat no later than this application's own
+///   last child's exit is that child's, so the dispatcher is stopped, not "external" for up to
+///   `staleAfterSeconds` (900 s by default) as 0.1.4 and 0.1.5 said.
+fn owner_of_fresh(status: &Value, ours: Option<&LastExit>) -> &'static str {
+    let runtime = &status["heartbeat"]["runtime"];
+    if runtime.is_object() {
+        return match runtime["process"].as_str() {
+            Some("exited") => "stopped",
+            Some("running") if runtime["sameHost"] == true => {
+                let pid = runtime["pid"].as_u64();
+                let at = status["heartbeat"]["at"].as_str();
+                // Our reaped child's pid alive again, on a beat it wrote before it ended: the pid
+                // was reused, the beat is ours. A beat written after our child ended cannot be
+                // its own, whatever pid it names: another runtime (issue #206 R4).
+                if ours.is_some_and(|o| o.pid.map(u64::from) == pid && at.is_some_and(|a| a <= o.at.as_str())) {
+                    "stopped"
+                } else {
+                    "external"
+                }
+            }
+            _ => "unverified",
+        };
+    }
+    match (status["heartbeat"]["at"].as_str(), ours) {
+        // Fixed-format UTC timestamps compare as text; an exit at whole seconds sorts after any
+        // beat within that second.
+        (Some(at), Some(exit)) if at <= exit.at.as_str() => "stopped",
+        _ => "external",
+    }
+}
+
 /// What the header shows: the process as this application knows it, joined with what the engine
 /// itself reports. A stale or missing engine answer is `unknown`, never "stopped" or "listening".
-pub fn project(view: &RuntimeView, status: Option<&Value>, configured: bool) -> Value {
+/// `previous` is the last exit a previous session recorded in the profile (this session's own is
+/// in the view).
+pub fn project(view: &RuntimeView, status: Option<&Value>, configured: bool, previous: Option<&LastExit>) -> Value {
+    let own = view.exited_at.clone().map(|at| LastExit { at, pid: view.last_pid });
+    let ours = own.as_ref().or(previous);
     let heartbeat_fresh = status.map(|s| s["heartbeat"]["stale"] == false);
     let paused = status.and_then(|s| s["paused"].as_bool());
     let enabled = status.and_then(|s| s["enabled"].as_bool());
@@ -274,11 +334,11 @@ pub fn project(view: &RuntimeView, status: Option<&Value>, configured: bool) -> 
             (_, _, Some(true)) => "listening",
             _ => "starting",
         },
-        // No child of ours: a fresh heartbeat then belongs to a runtime started elsewhere
-        // (the CLI, a scheduler). It is observed, never stopped or replaced from here.
-        Phase::Stopped | Phase::Exited { .. } => match (status.is_some(), heartbeat_fresh) {
-            (false, _) => "unknown",
-            (_, Some(true)) => "external",
+        // No child of ours: a fresh heartbeat may belong to a runtime started elsewhere (the CLI,
+        // a scheduler), observed and never stopped or replaced from here; or to ours, just ended.
+        Phase::Stopped | Phase::Exited { .. } => match (status, heartbeat_fresh) {
+            (None, _) => "unknown",
+            (Some(s), Some(true)) => owner_of_fresh(s, ours),
             _ => "stopped",
         },
     };
@@ -437,23 +497,68 @@ while [ "$i" -lt 200 ]; do sleep 0.1; i=$((i+1)); if [ "$n" -ge 1 ] && [ -f fini
 
     #[test]
     fn the_header_never_claims_more_than_is_known() {
-        let view = |phase: Phase| RuntimeView { phase, pid: None, attended: true, started_at: None };
+        let view = |phase: Phase| RuntimeView { phase, pid: None, attended: true, started_at: None, exited_at: None, last_pid: None };
         let fresh = json!({ "enabled": true, "paused": false, "heartbeat": { "stale": false } });
         let stale = json!({ "enabled": true, "paused": false, "heartbeat": { "stale": true } });
         let paused = json!({ "enabled": true, "paused": true, "heartbeat": { "stale": false } });
-        let state = |v: &RuntimeView, s: Option<&Value>, c: bool| project(v, s, c)["state"].as_str().unwrap().to_owned();
+        let state = |v: &RuntimeView, s: Option<&Value>, c: bool| project(v, s, c, None)["state"].as_str().unwrap().to_owned();
         assert_eq!(state(&view(Phase::Running), Some(&fresh), true), "listening");
         assert_eq!(state(&view(Phase::Running), Some(&paused), true), "paused");
         assert_eq!(state(&view(Phase::Running), Some(&stale), true), "starting");
         // The engine did not answer: unknown, not stopped and not listening.
         assert_eq!(state(&view(Phase::Running), None, true), "unknown");
         assert_eq!(state(&view(Phase::Stopped), None, true), "unknown");
-        assert_eq!(project(&view(Phase::Stopped), None, true)["stale"], true);
+        assert_eq!(project(&view(Phase::Stopped), None, true, None)["stale"], true);
         assert_eq!(state(&view(Phase::Stopped), Some(&stale), true), "stopped");
         // A fresh heartbeat without a child of ours is someone else's runtime.
         assert_eq!(state(&view(Phase::Stopped), Some(&fresh), true), "external");
         assert_eq!(state(&view(Phase::Crashed { code: Some(1) }), Some(&fresh), true), "crashed");
         assert_eq!(state(&view(Phase::Draining), Some(&fresh), true), "draining");
         assert_eq!(state(&view(Phase::Stopped), Some(&stale), false), "not-configured");
+    }
+
+    /// Issue #206: 0.1.4 and 0.1.5 said "started outside this application" for up to 15 minutes
+    /// after their own dispatcher stopped: its last heartbeat was still fresh.
+    #[test]
+    fn our_own_last_heartbeat_is_never_another_runtime() {
+        let ended = |at: &str, pid: u32| RuntimeView {
+            phase: Phase::Exited { ok: true, cycles: Some(3), mode: None, error: None },
+            pid: None,
+            attended: true,
+            started_at: None,
+            exited_at: Some(at.into()),
+            last_pid: Some(pid),
+        };
+        let beat = |at: &str| json!({ "enabled": true, "paused": false, "heartbeat": { "stale": false, "at": at } });
+        let state = |v: &RuntimeView, s: &Value, p: Option<&LastExit>| project(v, Some(s), true, p)["state"].as_str().unwrap().to_owned();
+        // 0.7.0 engine ({ at } only): a beat before, or in the second of, our child's exit is ours.
+        assert_eq!(state(&ended("2026-12-21T10:00:05Z", 7), &beat("2026-12-21T10:00:04.900Z"), None), "stopped");
+        assert_eq!(state(&ended("2026-12-21T10:00:05Z", 7), &beat("2026-12-21T10:00:05.400Z"), None), "stopped");
+        // A beat after it is someone else's.
+        assert_eq!(state(&ended("2026-12-21T10:00:05Z", 7), &beat("2026-12-21T10:00:09.000Z"), None), "external");
+        // A previous session's exit, from the profile, counts the same after a restart of Studio.
+        let stopped = RuntimeView { phase: Phase::Stopped, pid: None, attended: true, started_at: None, exited_at: None, last_pid: None };
+        let previous = LastExit { at: "2026-12-21T10:00:05Z".into(), pid: Some(7) };
+        assert_eq!(state(&stopped, &beat("2026-12-21T10:00:04.000Z"), Some(&previous)), "stopped");
+        assert_eq!(state(&stopped, &beat("2026-12-21T10:00:04.000Z"), None), "external");
+
+        // cli 0.28.0+: the engine names the writer.
+        let writer = |process: &str, pid: u32, same: bool| {
+            json!({ "enabled": true, "paused": false, "heartbeat": { "stale": false, "at": "2026-12-21T10:00:09.000Z",
+                "runtime": { "pid": pid, "process": process, "sameHost": same, "mode": "watch" } } })
+        };
+        assert_eq!(state(&stopped, &writer("running", 99, true), None), "external");
+        // Our own reaped child's pid, alive again, on the beat it wrote before it ended: the pid
+        // was reused, not our runtime back.
+        let beat_at = |at: &str, pid: u32| {
+            json!({ "enabled": true, "paused": false, "heartbeat": { "stale": false, "at": at,
+                "runtime": { "pid": pid, "process": "running", "sameHost": true, "mode": "watch" } } })
+        };
+        assert_eq!(state(&ended("2026-12-21T10:00:05Z", 99), &beat_at("2026-12-21T10:00:04.500Z", 99), None), "stopped");
+        // The same pid on a beat written after our child ended: another runtime that got the pid.
+        assert_eq!(state(&ended("2026-12-21T10:00:05Z", 99), &writer("running", 99, true), None), "external");
+        // Another host or user: unobservable is unverified, neither stopped nor confirmed.
+        assert_eq!(state(&stopped, &writer("unknown", 99, false), None), "unverified");
+        assert_eq!(state(&stopped, &writer("running", 99, false), None), "unverified");
     }
 }

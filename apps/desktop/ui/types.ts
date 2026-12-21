@@ -86,6 +86,8 @@ export type RuntimeName =
   | "stopping"
   | "crashed"
   | "external"
+  /** Issue #206: a recent heartbeat whose writer cannot be checked from here (another host or user). */
+  | "unverified"
   | "unknown";
 
 export interface RuntimeState {
@@ -185,10 +187,34 @@ export interface FollowUpSetting {
   hours?: number;
 }
 
+/**
+ * cli 0.28.0+ (issue #206): who wrote the heartbeat. Null from an older engine, which says only
+ * when someone last beat.
+ */
+export interface HeartbeatRuntime {
+  pid: number;
+  instance: string | null;
+  mode: string | null;
+  startedAt: string | null;
+  /** The configuration revision (sha256 of the file) the writer loaded; null when unknown. */
+  configRevision: string | null;
+  /** cli 0.28.0+: saved changes the running watch could not take on (they need a restart). */
+  restartRequired?: string[];
+  sameHost: boolean;
+  process: "running" | "exited" | "unknown";
+  stoppedAt: string | null;
+}
+
 export interface StatusResult {
   enabled: boolean;
   paused: boolean;
-  heartbeat: { at: string | null; ageSeconds: number | null; stale: boolean };
+  heartbeat: {
+    at: string | null;
+    ageSeconds: number | null;
+    stale: boolean;
+    stopped?: boolean;
+    runtime?: HeartbeatRuntime | null;
+  };
   polls: Record<string, { lastOkAt: string | null; lastErrorAt: string | null; failures: number }>;
   active: number;
   counts: Record<string, number>;

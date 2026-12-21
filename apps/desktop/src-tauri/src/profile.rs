@@ -24,6 +24,27 @@ pub struct OwnerRecord {
     pub child_start: Option<String>,
     pub state_directory: String,
     pub at: String,
+    /// Issue #206: when this application's last runtime child ended, and its pid. Kept after the
+    /// child is reaped (0.1.5 emptied the record), so a heartbeat that child wrote is known for
+    /// its own, in this session and the next, never taken for another runtime's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exited_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_child_pid: Option<u32>,
+}
+
+/// The last runtime child this profile's owner started and saw end: its pid and exit time.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LastExit {
+    pub at: String,
+    pub pid: Option<u32>,
+}
+
+/// The last exit recorded in a profile, read without taking it (it may be held by this process).
+pub fn last_exit(path: &Path) -> Option<LastExit> {
+    let mut file = OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW).open(path).ok()?;
+    let record = read_record(&mut file)?;
+    record.exited_at.map(|at| LastExit { at, pid: record.last_child_pid })
 }
 
 pub struct ProfileLock {
@@ -91,9 +112,26 @@ impl ProfileLock {
         self.file.sync_all().map_err(|e| io("the owner record could not be written", e))
     }
 
-    /// The runtime ended and was reaped: the record no longer names a child.
-    pub fn clear(&mut self) {
-        let _ = self.file.set_len(0);
+    /// The runtime ended and was reaped: the record no longer names a live child, and says when
+    /// the last one ended (issue #206). Without a readable record, it is emptied as before.
+    pub fn clear(&mut self, at: &str) {
+        match read_record(&mut self.file) {
+            Some(previous) => {
+                let finished = OwnerRecord {
+                    child_pid: None,
+                    child_start: None,
+                    exited_at: Some(at.to_owned()),
+                    last_child_pid: previous.child_pid.or(previous.last_child_pid),
+                    ..previous
+                };
+                if self.record(&finished).is_err() {
+                    let _ = self.file.set_len(0);
+                }
+            }
+            None => {
+                let _ = self.file.set_len(0);
+            }
+        }
         let _ = self.file.sync_all();
     }
 }
@@ -116,7 +154,26 @@ mod tests {
             child_start: child.map(|c| c.1),
             state_directory: "/state".into(),
             at: "2026-12-18T10:00:00Z".into(),
+            exited_at: None,
+            last_child_pid: None,
         }
+    }
+
+    #[test]
+    fn a_reaped_child_leaves_its_exit_and_frees_the_profile() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("profile.lock");
+        {
+            let mut lock = ProfileLock::acquire(&path).unwrap();
+            lock.record(&record(Some((4_000_000, "Thu Jan  1 00:00:00 1970".into())))).unwrap();
+            lock.clear("2026-12-21T10:00:00Z");
+        }
+        assert_eq!(last_exit(&path), Some(LastExit { at: "2026-12-21T10:00:00Z".into(), pid: Some(4_000_000) }));
+        // No live child is named: the next session takes the profile at once.
+        assert!(ProfileLock::acquire(&path).is_ok());
+        // A 0.1.5 record (no exit fields) reads as before, with no exit.
+        std::fs::write(&path, serde_json::to_string(&record(None)).unwrap()).unwrap();
+        assert_eq!(last_exit(&path), None);
     }
 
     #[test]

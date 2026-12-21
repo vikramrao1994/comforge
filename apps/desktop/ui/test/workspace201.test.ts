@@ -87,7 +87,7 @@ describe("repositories", () => {
     store.go({ name: "repository", repositoryKey: "widgets" });
     await flushPromises();
     expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe("Overview");
-    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(["Overview", "Permissions", "Governance", "Automation"]);
+    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(["Overview", "Readiness", "Environment", "Capabilities", "Governance", "Automation"]);
     expect(wrapper.text()).toContain("Comforge is not set up in this repository.");
     expect(wrapper.get("#panel-overview details").attributes("open")).toBeUndefined();
     await wrapper

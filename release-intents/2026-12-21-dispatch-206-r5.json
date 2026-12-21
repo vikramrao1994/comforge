@@ -1,0 +1,13 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "MCP calls go through a broker in the dispatcher (records with assurance; agentPolicy.evidence: protected). Remote Streamable HTTP servers with bearer or OAuth auth by name. toolUseSummary in status and events; opt-in report line; staged readiness probes.",
+  "breaking": null,
+  "covers": [
+    "164dcb966bb741264398e9243df53665634be215",
+    "78653824d4a357a6a00197f52b79c14e4b389280",
+    "a46e34ee7da282f50922cc82f2e66fc5a164ecb3",
+    "f4f082d61608ec3f18864cca81a3d280ad368ab9"
+  ]
+}

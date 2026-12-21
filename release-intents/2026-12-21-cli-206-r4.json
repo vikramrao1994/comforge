@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "`dispatch mcp` lists the MCP servers each agent client is configured with and whether a policy can hold them; `dispatch mcp-probe` runs the owner's tools/list handshake; `dispatch readiness --probe` checks the network and a browser runtime.",
+  "breaking": null,
+  "covers": [
+    "282ead4b53e13f13519587d1e8d0cc7a94bfeb68",
+    "f10233848a6f64ca74a3e7eb5a534e515820e6d7"
+  ]
+}

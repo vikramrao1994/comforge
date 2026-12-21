@@ -210,49 +210,87 @@ motion is reduced whatever the system says (a switch); both apply at once and st
 
 ## Set a repository's permissions
 
-**Repositories → (a repository) → Permissions** holds this computer's defaults for the
-repository's future jobs. Saving them authorizes no job; each job is still approved on its own.
+**Repositories → (a repository)** holds this computer's defaults for the repository's future
+jobs, in six tabs (Comforge Studio 0.1.6). Environment, Capabilities and Automation edit one
+draft: a bar at the foot of the window counts the unsaved changes, lists them on **Review** (what
+widens first), and **Save** names them again in a system dialog. Saving authorizes no job; each
+job is still approved on its own.
 
-1. **Environment.** The application reads the repository's `.env`, `.env.local`,
-   `.env.development` and `.env.test` files (and their `.local` variants) and lists the variable
-   names, never a value. A name the dispatcher never passes (a GitHub, Comforge or system
-   variable), one that would change an agent's own sign-in, an empty one and an unreadable line
-   are marked and cannot be chosen. A name set in two files shows which file it is taken from;
-   you can choose the other. Templates such as `.env.example` only list the names a project
-   expects.
-2. Choose **Agent** and **Verification** per name, or **Select all eligible** (both phases, or one
-   with **Verification only** and **Agent only**). Only the names found now are selected: a name
-   added to the file later is never selected for you. One import moves at most 64 values; with
-   more, select all takes the first 64, and you import the rest after.
-3. **Import selected…** One system dialog names the variables of every file (and any stored value
-   it replaces); the values move into the credential store together. If a file changed since it
-   was read, or while the dialog was open, nothing is imported and you discover it again. The
-   files themselves are never changed. If the credential store fails part-way, every earlier
-   value is put back; a value that could not be put back is named in **Values in an unknown
-   state**, and jobs do not receive it until you import it again, enter it by name or remove it.
-4. **Agent capabilities.** Enforce the repository's policy, list the allowed commands, and allow
-   the agent's **web search** and **web page** tools (dispatch 0.7.0+). A research tool is a tool
-   permission, not a network boundary: an allowed command or MCP server can still reach the
-   network. Claude Code enforces it; another client runs here only if you acknowledge, under
-   **Clients that cannot enforce a part**, that it does not.
-5. **Governance.** The repository's committed test-first mode is shown; **Test-first for new
-   jobs** (dispatch 0.7.0+) asks each new job for `observe` or `enforce`, never less than the
-   committed mode. Architecture, hygiene, security and validation rules stay under **Governance**.
-6. **Execution.** Attempts, the attempt timeout and how many jobs run at once apply to every
-   repository the dispatcher runs.
-7. **Review and save…** The review lists what widens first; the system dialog names it again.
-   While changes are unsaved, a bar at the foot of the screen counts them and leads to the review.
+1. **Overview.** The repository's setup, its values, its effective policy, readiness and routing,
+   each with its state; a row opens its tab.
+2. **Readiness.** First, **What stands in the way**: one list of root blockers, the ones that need
+   action first, each with what it stops and one fix: a value with no stored value or one the
+   credential store will not read (**Resolve**), a program missing from the agent's PATH
+   (**How to fix**), a command not permitted (**Allow exactly this** drafts that one command for
+   your review), a value not given to verification (**Choose access**), a network or browser need
+   (manual verification), an agent this dispatcher does not allow, a dispatcher running an earlier
+   configuration. Then each declared check, one by one, and **Configuration in use**: whether the
+   running dispatcher uses the saved configuration or needs a restart. Readiness needs the engine
+   with CLI 0.28.0; with an older one the tab says so and shows what is known, never "ready".
+   When a check needs the network or a browser, **Probe network and browser** makes one
+   connection to GitHub and looks for an installed browser; nothing is launched.
+3. **Environment.** One list, by filter: **Given to jobs**, **Discovered**, **Needs attention**,
+   **All**, with a search. Each name is in one of four modes: **Excluded**, **Agent only**,
+   **Verification only**, **Agent & verification**. A bound value says whether the credential
+   store holds it: **Available**, **Missing value**, **Unreadable** (denied or locked), **Not
+   stored by Studio** or **Unknown**. Choosing a mode for a discovered name imports that value
+   alone, through the system dialog; **Import from .env** imports several at once, from a sheet
+   with search and filters. Nothing is selected for you; a name that reads like an administrative
+   or production credential is never selected in bulk and needs its own confirmation. A name the
+   dispatcher never passes (a GitHub, Comforge or system variable), one that would change an
+   agent's own sign-in, an empty one, a template-only one and a value under 8 characters (a
+   setting, not a credential: it cannot be masked in logs) are shown with their reason and cannot
+   be imported. If a file changed since it was read, nothing is imported. If the credential store
+   fails part-way, every earlier value is put back; one that could not be is named and withheld.
+4. **Capabilities.** What a job may do, as outcomes: edit the code (always), run the repository's
+   checks (each declared check's own command, allowed exactly; your other command rules are kept
+   and listed), use development values, use MCP tools, research on the internet (a tool
+   permission, not a network boundary), test-first (can only raise the committed mode), the
+   repository's governance (required), correct CI failures and address trusted review revisions
+   (released modes; each round needs the budget you approve with a job), and merge (a person).
+   An agent that cannot honour a choice is named under it. A profile (Standard development,
+   Research, Strict test-first, Security review) lists the changes it would draft before it drafts
+   them; a draft that matches none is **Custom**. Command rules and acknowledgements for clients
+   that cannot enforce a part are under **Command rules and client acknowledgements**. **In force
+   for new approvals** shows what the engine computed from the saved configuration, read by the
+   repository's configuration key; if it cannot be read, it says why.
+   **Use MCP tools** lists the policy's servers with their state (stale, different from a
+   client's own entry, a pinned schema that changed). **Add a server** opens a sheet with the
+   servers each agent client is configured with on this computer and why one cannot be held;
+   **List its tools** starts it once, after a system dialog, to list its tools. You choose
+   the tools (a destructive one is never offered), each is pinned, and the server is a
+   drafted change in the review. A remote (Streamable HTTP) server asks how the dispatcher
+   signs in: none, a bearer token or an OAuth refresh, each by a variable's name; the value
+   stays with the dispatcher. Needs CLI 0.28.0.
+5. **Governance.** The repository's committed policies, changed only by a reviewed commit.
+6. **Automation.** This computer's route (the configuration key, the GitHub repository and its
+   id), **Run doctor**, what happens after a person merges, and the limits as they apply.
+   Attempts, the attempt timeout and how many jobs run at once apply to every repository: change
+   them in **Settings → Dispatcher**.
 
-8. **Follow-up automation** (dispatch 0.7.0+). Whether a delivered pull request's checks are
-   observed or corrected, and whether trusted reviews may run from a budget, with the checks that
-   must pass. These allow follow-up rounds here; they authorize none. Allowing either is named
-   as a widening when you save.
+**Checks you run yourself.** When a repository declares a check `"defer": "owner"` and it cannot
+run in a job here, the approval offers **I'll run it myself**: the system dialog names it, the job
+delivers a draft at most, and the check is reported not run, never passed.
+
+**Tools used.** A job's page lists, per attempt, the MCP tools that went through the
+dispatcher's broker: used, failed, refused, interrupted or not used. A server nothing
+mediates says **Not observed**, never not used. The record says what it is worth: a
+**Protected record** when the agent runs under another OS user, a **Same-user record · not
+tamper-resistant** otherwise. It stays on this computer unless the repository opts in to a
+one-line summary in the pull request.
+
+**Delivered outside the dispatcher?** A held job's page lets you name the pull request you
+delivered from its governed checkout. Studio shows what the engine finds (the lifecycle's record
+at the head the job verified) before the system dialog marks the job delivered; otherwise cancel
+the job.
 
 From dispatch 0.7.0 a job's approval records the permissions it was approved under. A job approved
 before you change them is held (`policy-changed`) until you approve it again. A job approved
-before 0.7.0 recorded none, so it is held too (`policy-unbound`) until you approve it again. A profile (Standard
-development, Research, Strict test-first, Security review) only fills in named changes for you to
-review. A setting the bundled engine does not support yet is shown as such and not offered.
+before 0.7.0 recorded none, so it is held too (`policy-unbound`) until you approve it again. The
+approval screen shows the policy of the agent the job runs and the readiness of its checks, and
+cannot be approved while the policy cannot be read, the job's repository is not routed exactly
+once under its GitHub id and name, or a required check cannot run. A setting the bundled engine
+does not support yet is shown as such and not offered.
 
 ## Follow a pull request after delivery
 
@@ -359,6 +397,10 @@ see one dispatcher, not two.
 | The GitHub sign-in "did not finish" | it was cancelled, refused or took longer than 15 minutes | start it again, or run `gh auth login` in a terminal |
 | "a dispatcher started outside this application is already running" (`runtime-external`) | `comforge dispatch watch` or a scheduler runs on the same state | stop it there; the application observes it and can pause it, never stops it |
 | `runtime-still-draining` | a previous session's runtime is finishing its jobs | wait; it stops by itself |
+| 0.1.4 or 0.1.5 says "Started outside this application" for up to 15 minutes after you stopped the dispatcher | its own dispatcher's last heartbeat was taken for another runtime's (fixed in 0.1.6) | in 0.1.6 the application's own last heartbeat never counts as another runtime; until then, wait, or quit and reopen once the heartbeat is stale |
+| `runtime-unverified`, "Another runtime may be running" | a recent heartbeat whose writer this computer cannot check (another host or user) | stop that dispatcher where it runs, or wait until its heartbeat is stale; nothing here starts a second one |
+| 0.1.4 or 0.1.5: **In force now** says "save a configuration first", **Run doctor** fails, although you saved | those versions asked the engine for the repository by its GitHub name; the engine names it by its configuration key (fixed in 0.1.6) | update; nothing in your configuration needs changing |
+| Every value says **No value stored** (0.1.4, 0.1.5) | one value the credential store refused to read hid the state of all of them; the stored values are where they were | in 0.1.6 each value says **Available**, **Missing value** or **Unreadable**; unlock the keychain or allow Comforge Studio for an unreadable one, and **Resolve** a missing one. Nothing is reset |
 | "the configuration changed since you opened it" (`config-stale`) | the file was edited elsewhere | reload, review the difference, save again |
 | "that is not the preview you reviewed" (`plan-stale`) | the repository or a file changed after the preview | preview again |
 | macOS: "is damaged and can't be opened" | the bundle's signature is broken: version 0.1.0's disk image (a packaging defect), or a changed or incomplete download | install 0.1.1 or later from a verified download; do not bypass the warning |

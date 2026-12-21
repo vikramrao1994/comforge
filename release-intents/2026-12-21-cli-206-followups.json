@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "`dispatch reconcile`; `verify --defer` and `dispatch authorize|prepare --defer` for checks declared `defer: owner` (never PASS, draft only); `watch` takes on a safe saved configuration between jobs and reports the paths that need a restart.",
+  "breaking": null,
+  "covers": []
+}

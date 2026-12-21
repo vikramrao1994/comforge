@@ -3,11 +3,11 @@
 import { computed, ref } from "vue";
 import StatusTag from "../../components/StatusTag.vue";
 import { addRepository, removeRepository } from "../../draft.ts";
+import { byKey } from "../../identity.ts";
 import { useBridge, useDispatcher } from "../../store.ts";
 import type { DoctorResult, RepositoryHandle } from "../../types.ts";
 
 const props = defineProps<{ handle: RepositoryHandle | null }>();
-const emit = defineEmits<{ "open-permissions": [] }>();
 const key = defineModel<string | null>("repositoryKey", { required: true });
 const store = useDispatcher();
 const bridge = useBridge();
@@ -38,49 +38,61 @@ async function removeRoute() {
   if (saved) store.go({ name: "repositories" });
 }
 async function runDoctor() {
-  const name = entry.value?.repository;
-  doctor.value = await store.run("doctor", () => bridge.read<DoctorResult>("doctor", name ? { repository: name } : {}));
+  // The route's configuration key, which the engine looks up (issue #206): never owner/name.
+  const routed = byKey(store.config?.config, key.value);
+  doctor.value = await store.run("doctor", () => bridge.read<DoctorResult>("doctor", routed.ok ? { repositoryKey: routed.key } : {}));
 }
 </script>
 
 <template>
-  <p class="muted">This computer's settings for dispatching this repository. They live in your local dispatch configuration, not in the repository.</p>
-  <div v-if="!entry" class="panel">
-    <h2>Not routed yet</h2>
-    <p>Add a route so the dispatcher may work on this repository from this folder.</p>
-    <UButton :disabled="store.busy !== null || !handle?.repository" @click="addRoute" icon="i-lucide-link">Add route</UButton>
-    <small v-if="handle && !handle.repository"> The folder needs a GitHub remote named origin.</small>
-  </div>
-  <template v-else>
-    <div class="panel row">
-      <div>
-        <h3>{{ entry.repository }}</h3>
-        <small><code>{{ entry.checkout }}</code> · repository id {{ entry.repositoryId }}</small>
-      </div>
-      <StatusTag :label="{ text: 'Routed', tone: 'ok' }" />
-    </div>
-    <div class="panel">
-      <h2>Permissions</h2>
-      <p>Commands, research tools, development values, test-first mode and limits for this repository's jobs are under Permissions.</p>
-      <div class="bar">
-        <UButton color="neutral" variant="outline" @click="emit('open-permissions')">Open permissions</UButton>
-        <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="runDoctor" icon="i-lucide-stethoscope">Run doctor</UButton>
-        <UButton color="error" variant="outline" :disabled="store.busy !== null" @click="removeRoute" icon="i-lucide-trash-2">Remove route</UButton>
+  <section class="pref-section" aria-labelledby="route-heading">
+    <h2 id="route-heading" class="pref-heading">Dispatch on this computer</h2>
+    <div v-if="!entry" class="pref-group">
+      <div class="pref-row">
+        <div class="pref-text">
+          <span class="pref-label">Not routed</span>
+          <span class="pref-description">{{ handle && !handle.repository ? "The folder needs a GitHub remote named origin." : "Add a route so the dispatcher may take this repository's authorized work from this folder." }}</span>
+        </div>
+        <div class="pref-control">
+          <UButton size="sm" :disabled="store.busy !== null || !handle?.repository" icon="i-lucide-link" @click="addRoute">Add route</UButton>
+        </div>
       </div>
     </div>
-    <ul v-if="doctor">
-      <li v-for="check in doctor.checks" :key="check.id"><code>{{ check.status }}</code> {{ check.id }} — {{ check.detail }}</li>
-    </ul>
-    <details>
-      <summary>Workspace and routing details</summary>
-      <dl class="facts">
-        <dt>Route key</dt>
-        <dd><code>{{ key }}</code></dd>
-        <dt>Configuration revision</dt>
-        <dd><code>{{ store.config?.revision }}</code></dd>
-        <dt>Configuration file</dt>
-        <dd><code>{{ store.config?.file }}</code></dd>
-      </dl>
-    </details>
-  </template>
+    <div v-else class="pref-group">
+      <div class="pref-row">
+        <div class="pref-text">
+          <span class="pref-label">{{ entry.repository }}</span>
+          <span class="pref-description">Route key <code>{{ key }}</code> · GitHub id {{ entry.repositoryId }} · your local dispatch configuration, not the repository</span>
+        </div>
+        <div class="pref-control"><StatusTag :label="{ text: 'Routed', tone: 'ok' }" /></div>
+      </div>
+      <div class="pref-row">
+        <div class="pref-text">
+          <span class="pref-label">Doctor</span>
+          <span class="pref-description">{{ doctor ? `${doctor.checks.filter((c) => c.status === "pass").length} of ${doctor.checks.length} checks pass` : "Checks agents, isolation and values for this route. Reads only." }}</span>
+        </div>
+        <div class="pref-control">
+          <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-stethoscope" :disabled="store.busy !== null" @click="runDoctor">Run doctor</UButton>
+        </div>
+      </div>
+      <div v-for="check in doctor?.checks ?? []" :key="check.id" class="pref-row doctor-row">
+        <div class="pref-text">
+          <span class="pref-label">{{ check.id }}</span>
+          <span class="pref-description">{{ check.detail }}</span>
+        </div>
+        <div class="pref-control">
+          <StatusTag :label="check.status === 'pass' ? { text: 'Pass', tone: 'ok' } : check.status === 'warn' ? { text: 'Warning', tone: 'warn' } : { text: 'Fails', tone: 'error' }" />
+        </div>
+      </div>
+      <div class="pref-row">
+        <div class="pref-text">
+          <span class="pref-label">Remove route</span>
+          <span class="pref-description">The dispatcher stops taking work from this repository. Its jobs and files stay.</span>
+        </div>
+        <div class="pref-control">
+          <UButton size="sm" color="error" variant="outline" icon="i-lucide-trash-2" :disabled="store.busy !== null" @click="removeRoute">Remove</UButton>
+        </div>
+      </div>
+    </div>
+  </section>
 </template>

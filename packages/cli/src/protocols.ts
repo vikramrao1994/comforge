@@ -65,6 +65,14 @@ const SECRET_PATTERNS: readonly [string, RegExp][] = [
   ["jwt", /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g],
 ];
 
+/** Each secret-shaped substring replaced by `[redacted]` (the same patterns `detectSecrets` counts). */
+export function maskSecrets(value: string): string {
+  let out = value;
+  for (const [, pattern] of SECRET_PATTERNS)
+    out = out.replace(new RegExp(pattern.source, pattern.flags), "[redacted]");
+  return out;
+}
+
 export function detectSecrets(value: string): Redaction {
   const kinds: string[] = [];
   let count = 0;

@@ -142,6 +142,42 @@ fn the_window_can_read_but_cannot_reach_a_control_or_an_unlisted_method() {
     assert_eq!(r.app.control_submit("status", json!({})).unwrap_err().code, "method-not-allowed");
 }
 
+/// Issue #206 R2: marking a job delivered shows the engine's own evidence, and a refused plan
+/// (here: the pinned engine has no `reconcile`, or a job that is not held) asks nothing at all.
+#[test]
+fn a_reconciliation_the_engine_refuses_is_never_put_to_the_person() {
+    let r = rig();
+    let job = jobs(&r.app)[0].clone();
+    let id = job["jobId"].as_str().unwrap();
+    r.script.answer.store(true, Ordering::SeqCst);
+    let asked = r.script.asked.lock().unwrap().len();
+    let e = r.app.control_submit("reconcile", json!({ "jobId": id, "pullRequest": 7, "expectHead": "a".repeat(40) })).unwrap_err();
+    assert_ne!(e.code, "cancelled");
+    assert_eq!(r.script.asked.lock().unwrap().len(), asked, "no dialog for a refused plan");
+    assert_eq!(jobs(&r.app).iter().find(|j| j["jobId"] == id).unwrap()["state"], "awaiting_authorization");
+}
+
+/// Issue #206 R4: the owner's MCP handshake starts a process, so it is confirmed natively first,
+/// naming the server and where it comes from; declined, nothing is started.
+#[test]
+fn an_mcp_handshake_names_what_it_starts_and_starts_nothing_when_declined() {
+    let r = rig();
+    let e = r
+        .app
+        .control_submit("mcpProbe", json!({ "repositoryKey": "widgets", "server": "notes", "client": "claude-code", "scope": "project" }))
+        .unwrap_err();
+    assert_eq!(e.code, "cancelled");
+    let (title, message) = r.script.asked.lock().unwrap().last().unwrap().clone();
+    assert_eq!(title, "List this server's tools");
+    assert!(message.contains("notes") && message.contains("the project settings of Claude Code"));
+    assert!(message.contains("No tool is called"));
+    let (_, policy) = {
+        let _ = r.app.control_submit("mcpProbe", json!({ "repositoryKey": "widgets", "server": "docs" }));
+        r.script.asked.lock().unwrap().last().unwrap().clone()
+    };
+    assert!(policy.contains("the policy of widgets"));
+}
+
 #[test]
 fn a_control_needs_the_persons_confirmation_and_shows_the_engines_scope() {
     let r = rig();
@@ -290,7 +326,7 @@ fn a_secret_value_never_leaves_the_store_except_into_the_runtime() {
     assert_eq!(r.app.secret_set("widgets", "bad name").unwrap_err().code, "secret-name-invalid");
     assert_eq!(r.script.prompts.load(Ordering::SeqCst), 1, "an invalid name never opens the prompt");
     let status = r.app.secret_status(vec!["CFDS_WIDGETS__API_KEY".into(), "CFDS_WIDGETS__ABSENT".into(), "GH_TOKEN".into()]).unwrap();
-    assert_eq!(status, json!({ "CFDS_WIDGETS__API_KEY": true, "CFDS_WIDGETS__ABSENT": false }));
+    assert_eq!(status, json!({ "CFDS_WIDGETS__API_KEY": "present", "CFDS_WIDGETS__ABSENT": "absent", "GH_TOKEN": "unmanaged" }));
     // Bound in the configuration, the value appears in no read, state or export.
     let file = PathBuf::from(r.app.engine_read("configRead", json!({})).unwrap()["file"].as_str().unwrap());
     let mut config: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
@@ -489,6 +525,12 @@ fn the_real_runtime_child_starts_once_drains_and_leaves_no_duplicate() {
         }
         other => panic!("unexpected {other:?}"),
     }
+    // Issue #206: its last heartbeat is still recent, and it is ours: stopped, not "started
+    // outside this application", and a new start is not refused as another runtime's.
+    let after = r.app.runtime_state();
+    assert_eq!(after["heartbeat"]["stale"], false, "the heartbeat is still fresh");
+    assert_eq!(after["state"], "stopped");
+    assert!(crate::profile::last_exit(&r.app.profile_lock).is_some(), "the exit is kept for the next session");
     // Without the person's consent the engine itself refuses an undeclared deployment.
     start(false).unwrap();
     assert!(r.app.supervisor.wait_stopped(Duration::from_secs(20)));
@@ -500,6 +542,36 @@ fn the_real_runtime_child_starts_once_drains_and_leaves_no_duplicate() {
         other => panic!("unexpected {other:?}"),
     }
 }
+/// Issue #206 R4: the dispatcher killed outright (no drain, no exit line) while its heartbeat is
+/// still fresh is this application's own crashed runtime: never "external", never "unverified",
+/// and a new start is not refused as another runtime's. Nothing else is signalled.
+#[test]
+fn a_killed_runtime_is_ours_crashed_not_another_runtime() {
+    let r = rig();
+    r.app.runtime_pause(true).unwrap();
+    let config = r.app.engine_read("configRead", json!({})).unwrap();
+    let lock = ProfileLock::acquire(&r.app.profile_lock).unwrap();
+    r.app.supervisor.start(&r.app.info.launcher, lock, true, &[], config["stateDirectory"].as_str().unwrap(), &now_iso()).unwrap();
+    let end = std::time::Instant::now() + Duration::from_secs(20);
+    while r.app.runtime_state()["heartbeat"]["stale"] != false && std::time::Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let pid = r.app.supervisor.view().pid.expect("a running child");
+    // SIGKILL: no drain, no exit line, the heartbeat file left as it was.
+    // Sent from outside, as a crash or `kill -9` would be: the supervisor alone signals its child.
+    let killed = std::process::Command::new("/bin/kill").args(["-KILL", &pid.to_string()]).status().unwrap();
+    assert!(killed.success());
+    assert!(r.app.supervisor.wait_stopped(Duration::from_secs(20)));
+    let after = r.app.runtime_state();
+    assert_eq!(after["heartbeat"]["stale"], false, "its last heartbeat is still fresh");
+    assert_eq!(after["state"], "crashed");
+    // The exit is recorded for the next session too; a start is not refused as someone else's.
+    assert!(crate::profile::last_exit(&r.app.profile_lock).is_some());
+    let refused = r.app.runtime_start().err().map(|e| e.code);
+    assert_ne!(refused.as_deref(), Some("runtime-external"));
+    assert_ne!(refused.as_deref(), Some("runtime-unverified"));
+}
+
 fn go_repository(root: &Path) -> PathBuf {
     let repo = root.join("api");
     std::fs::create_dir_all(&repo).unwrap();
@@ -864,7 +936,7 @@ fn env_discovery_names_variables_and_import_stores_only_the_selected_values() {
     // Declined: nothing stored. A reserved name is refused before anything is asked.
     assert_eq!(r.app.env_import("widgets", vec![sel(&handle, &["OPENROUTER_API_KEY".into()])]).unwrap_err().code, "cancelled");
     assert_eq!(r.app.env_import("widgets", vec![sel(&handle, &["GITHUB_TOKEN".into()])]).unwrap_err().code, "env-name-ineligible");
-    assert_eq!(r.app.secret_status(vec!["CFDS_WIDGETS__OPENROUTER_API_KEY".into()]).unwrap()["CFDS_WIDGETS__OPENROUTER_API_KEY"], false);
+    assert_eq!(r.app.secret_status(vec!["CFDS_WIDGETS__OPENROUTER_API_KEY".into()]).unwrap()["CFDS_WIDGETS__OPENROUTER_API_KEY"], "absent");
 
     r.script.answer.store(true, Ordering::SeqCst);
     let imported = r.app.env_import("widgets", vec![sel(&handle, &["OPENROUTER_API_KEY".into()])]).unwrap();
@@ -1007,6 +1079,22 @@ fn faulty_rig(env: &str) -> (Rig, String, Arc<Faulty>) {
     let handle = found["files"][0]["handle"].as_str().unwrap().to_owned();
     r.script.answer.store(true, Ordering::SeqCst);
     (r, handle, store)
+}
+
+/// Issue #206 §3: one value the store will not read is that value's state, not every row's
+/// "no value stored"; the others are still told apart, and no value or error text leaves.
+#[test]
+fn a_value_the_store_refuses_to_read_is_unreadable_and_the_others_are_still_known() {
+    let (r, _handle, store) = faulty_rig("A_API_KEY=sentinel-a-00000001\n");
+    store.inner.set("CFDS_WIDGETS__PRESENT", "canary-present-0001").unwrap();
+    store.get_fails.lock().unwrap().push("CFDS_WIDGETS__DENIED".into());
+    let status =
+        r.app.secret_status(vec!["CFDS_WIDGETS__PRESENT".into(), "CFDS_WIDGETS__DENIED".into(), "CFDS_WIDGETS__ABSENT".into()]).unwrap();
+    assert_eq!(
+        status,
+        json!({ "CFDS_WIDGETS__PRESENT": "present", "CFDS_WIDGETS__DENIED": "unreadable", "CFDS_WIDGETS__ABSENT": "absent" })
+    );
+    assert!(!status.to_string().contains("canary"));
 }
 
 #[test]

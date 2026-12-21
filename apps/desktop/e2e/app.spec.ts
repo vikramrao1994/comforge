@@ -314,24 +314,23 @@ test("repository tabs follow the keyboard pattern: arrows move and select, one t
   const overview = page.getByRole("tab", { name: "Overview" });
   await overview.focus();
   await page.keyboard.press("ArrowRight");
-  const permissions = page.getByRole("tab", { name: "Permissions" });
-  await expect(permissions).toBeFocused();
-  await expect(permissions).toHaveAttribute("aria-selected", "true");
+  const readiness = page.getByRole("tab", { name: "Readiness" });
+  await expect(readiness).toBeFocused();
+  await expect(readiness).toHaveAttribute("aria-selected", "true");
   await expect(overview).toHaveAttribute("tabindex", "-1");
-  await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "tab-permissions");
+  await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "tab-readiness");
   await page.keyboard.press("End");
   await expect(page.getByRole("tab", { name: "Automation" })).toBeFocused();
   await page.keyboard.press("Home");
   await expect(overview).toBeFocused();
 });
 
-// ── Repository permissions (#198) ───────────────────────────────────────────────────────────
+// ── Repository settings (#206): every tab and the import sheet, both themes ───────────────────
 for (const scheme of ["light", "dark"] as const)
-  for (const scenario of ["permissions", "permissions-next"] as const)
-    test(`permissions have no accessibility violation and no CSP refusal: ${scenario}, ${scheme}`, async ({ page }) => {
+  for (const view of ["repository", "repo-readiness", "repo-environment", "repo-capabilities", "governance", "repo-automation", "dispatcher"] as const)
+    test(`repository settings have no accessibility violation and no CSP refusal: ${view}, ${scheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
-      const violations = await open(page, scenario, "permissions");
-      await expect(page.getByRole("heading", { name: "Environment" })).toBeVisible();
+      const violations = await open(page, "settings-large", view);
       await settle(page);
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
       expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
@@ -340,16 +339,30 @@ for (const scheme of ["light", "dark"] as const)
       expect(await page.locator("input[type=password]").count()).toBe(0);
     });
 
-test("permissions: eligible development values are selected, imported and saved from the keyboard", async ({ page }) => {
-  await open(page, "permissions-next", "permissions");
-  await activate(page, page.getByRole("button", { name: /Select all eligible/ }));
-  await activate(page, page.getByRole("button", { name: /Import 3 selected/ }));
-  await expect(page.getByRole("button", { name: "Dismiss: Imported 3 values from .env.local, .env", exact: true })).toBeVisible();
-  // A checkbox toggles with Space, as the ARIA pattern says.
-  await page.getByRole("checkbox", { name: "Web search" }).focus();
-  await page.keyboard.press("Space");
-  await expect(page.getByText("Research: web search allowed")).toBeVisible();
-  await activate(page, page.getByRole("button", { name: "Review and save" }));
+for (const scheme of ["light", "dark"] as const)
+  test(`the import sheet has no accessibility violation: ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await open(page, "settings-large", "repo-environment");
+    await activate(page, page.getByRole("button", { name: /Import from \.env/ }));
+    await expect(page.getByRole("dialog", { name: "Import from .env files" })).toBeVisible();
+    await settle(page);
+    expect((await axe(page)).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  });
+
+test("environment: new development values are selected, imported and saved from the keyboard", async ({ page }) => {
+  await open(page, "permissions-next", "repo-environment");
+  await activate(page, page.getByRole("button", { name: /Import from \.env/ }));
+  const sheet = page.getByRole("dialog", { name: "Import from .env files" });
+  await expect(sheet).toBeVisible();
+  // Arrows choose the phase in the segmented control, as the ARIA radio pattern says.
+  await sheet.getByRole("radio", { name: "Verification" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(sheet.getByRole("radio", { name: "Both" })).toHaveAttribute("aria-checked", "true");
+  await activate(page, sheet.getByRole("button", { name: /^Select 3 new/ }));
+  await activate(page, sheet.getByRole("button", { name: "Review import" }));
+  await expect(sheet).toBeHidden();
+  await activate(page, page.locator(".save-bar").getByRole("button", { name: "Save" }));
   const imports = (await calls(page)).filter((c) => c.name === "envImport").map((c) => c.args);
   expect(imports).toEqual([
     [
@@ -361,17 +374,21 @@ test("permissions: eligible development values are selected, imported and saved 
     ],
   ]);
   const saved = (await calls(page)).find((c) => c.name === "configSave")?.args[0] as {
-    repositories: { widgets: { agentPolicy: { research: unknown; secrets: { pass: { name: string }[] } } } };
+    repositories: { widgets: { agentPolicy: { secrets: { pass: { name: string; phases: string[] }[] } } } };
   };
-  expect(saved.repositories.widgets.agentPolicy.research).toEqual({ webSearch: true, webFetch: false });
-  expect(saved.repositories.widgets.agentPolicy.secrets.pass.map((p) => p.name).sort()).toEqual(["DATABASE_URL", "OPENROUTER_API_KEY", "PUBLIC_APP_URL"]);
+  expect(saved.repositories.widgets.agentPolicy.secrets.pass.map((p) => `${p.name}:${p.phases.join("+")}`).sort()).toEqual([
+    "DATABASE_URL:agent+verify",
+    "OPENROUTER_API_KEY:agent+verify",
+    "PUBLIC_APP_URL:agent+verify",
+  ]);
 });
 
-test("permissions: the smallest window scrolls only down", async ({ page }) => {
+test("repository settings: the smallest window scrolls only down", async ({ page }) => {
   await page.setViewportSize({ width: 760, height: 560 });
-  await open(page, "permissions", "permissions");
-  await expect(page.getByRole("heading", { name: "Environment" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  for (const view of ["repository", "repo-readiness", "repo-environment", "repo-capabilities", "repo-automation"]) {
+    await open(page, "settings-large", view);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), view).toBe(true);
+  }
 });
 
 // ── The workspace (#196): new specification, knowledge, palette, activity, toasts ──────────────
@@ -469,7 +486,7 @@ for (const scheme of ["light", "dark"] as const)
     ["follow-up", "After delivery"],
     ["follow-up-round", "After delivery"],
     ["approval", "After delivery (optional)"],
-    ["permissions", "Follow-up automation"],
+    ["repo-capabilities", "What a job may do here"],
   ] as const)
     test(`follow-up has no accessibility violation and no CSP refusal: ${view}, ${scheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });

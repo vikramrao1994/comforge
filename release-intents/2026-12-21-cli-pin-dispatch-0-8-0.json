@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Takes @comforge/dispatch 0.8.0 as its peer, for readiness, capabilities and prepare.",
+  "breaking": null,
+  "covers": [
+    "b9e7480a5361e37f30b181dbb8f1900969688c9e"
+  ]
+}

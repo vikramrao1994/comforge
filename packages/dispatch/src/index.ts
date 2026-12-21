@@ -52,6 +52,7 @@ export {
   declaredAdapter,
   parseAdapterDefinition,
 } from "./agents/declared.ts";
+export { APPROVAL_STATES, type ApprovalState, approvalOf } from "./approval.ts";
 export {
   type AcceptedAuthorization,
   type Authorization,
@@ -77,6 +78,13 @@ export {
   DEFAULT_MAX_ENTRIES as BOUNDARY_MAX_ENTRIES,
   scanCheckoutBoundary,
 } from "./boundary.ts";
+export {
+  CAPABILITY_IDS,
+  type Capability,
+  type CapabilityId,
+  type CapabilitySupport,
+  capabilitiesOf,
+} from "./capabilities.ts";
 export {
   type AgentEntry,
   AgentEntrySchema,
@@ -355,6 +363,19 @@ export {
 } from "./prepared.ts";
 export { agentPrompt, type Continuation, ContinuationSchema } from "./prompt.ts";
 export {
+  type CheckReadiness,
+  clientRuleAllows,
+  type DeclaredCheck,
+  type McpServerReadiness,
+  mcpReadiness,
+  planReadiness,
+  READINESS_REASONS,
+  READINESS_STATUSES,
+  type ReadinessFinding,
+  type ReadinessReason,
+  type ReadinessStatus,
+} from "./readiness.ts";
+export {
   backoffMs,
   CHECKPOINTS,
   type Checkpoint,
@@ -366,6 +387,7 @@ export {
   type RecoveryAction,
   type RecoveryState,
 } from "./recovery.ts";
+export { restartPaths } from "./reload.ts";
 export {
   type ApprovedSecrets,
   type ClientSecretSupport,
@@ -416,7 +438,7 @@ export const systemProcesses: import("./ports.ts").ProcessPort = {
   terminate: (pid: number) => terminate(pid),
 };
 
-export const DISPATCH_VERSION = "0.7.0";
+export const DISPATCH_VERSION = "0.8.0";
 
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
@@ -430,6 +452,7 @@ export function agentRegistryFor(
     registry.register(makeDeclared(id, definition));
   return registry;
 }
+export { type EnvironmentProbe, type ProbeHost, probeEnvironment, tcpReach } from "./envProbe.ts";
 // Revision 2 (R7): a request's detail sealed to a host's pinned key, and answers sealed back.
 export {
   answerBinding,
@@ -448,6 +471,33 @@ export {
   parseInterventionDetailEvent,
   sealAnswerText,
 } from "./intervention.ts";
+export {
+  BROKER_HELLO,
+  type BrokerRecord,
+  type BrokerRemoteServer,
+  type BrokerStdioServer,
+  type McpBroker,
+  startMcpBroker,
+} from "./mcpBroker.ts";
+export {
+  codexServers,
+  type DiscoveredMcpServer,
+  type DiscoveryHost,
+  discoveredLaunch,
+  discoveredRemote,
+  discoverMcpServers,
+  type McpClient,
+  type McpDiscovery,
+  type PolicyServerState,
+  shownArg,
+} from "./mcpDiscovery.ts";
+export {
+  type McpProbe,
+  PROBE_MAX_TOOLS,
+  type ProbedTool,
+  probeRemote,
+  probeResult,
+} from "./mcpProbe.ts";
 // Revision 2 (R8): the host-owned MCP proxy that enforces a repository policy's tool allowlist.
 export {
   createMcpProxy,
@@ -456,4 +506,25 @@ export {
   PROXY_REFUSAL,
   toolSchemaDigest,
 } from "./mcpProxy.ts";
+export {
+  checkDestination,
+  openRemoteSession,
+  privateAddress,
+  type RemoteAuth,
+  RemoteMcpError,
+  type RemoteRefusal,
+  type RemoteServer,
+  type RemoteSession,
+} from "./mcpRemote.ts";
 export { generateSealKeys, openSeal, SEAL_ALG, SealError, type Sealed, sealKeyId } from "./seal.ts";
+export {
+  brokerEvidence,
+  type EvidenceAssurance,
+  type ServerToolEvidence,
+  TOOL_EVIDENCE_MAX_LINES,
+  type ToolEvidence,
+  type ToolStatus,
+  type ToolUse,
+  toolEvidence,
+  toolStatus,
+} from "./toolEvidence.ts";

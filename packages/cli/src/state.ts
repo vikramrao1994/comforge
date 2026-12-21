@@ -27,6 +27,8 @@ export interface Validation {
   snapshot?: boolean;
   /** Optional commands requested with --with. */
   optional?: string[];
+  /** Issue #206: checks deferred to the owner (`verify --defer`): not run. */
+  deferred?: string[];
   /** The configured summary artifact, as read after the commands ran. */
   summary?: { path: string; sha256: string; bytes: number; content: unknown } | null;
   /** Why the status is UNAVAILABLE. */

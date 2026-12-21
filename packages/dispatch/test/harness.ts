@@ -80,7 +80,8 @@ export type DeliverStep =
   /** Issue #181 (2): the lifecycle refused a stage before its write (a clean stop). */
   | "stopped-refused"
   /** Issue #181 (2): the completion result's contract refused it during the delivery. */
-  | "stopped-contract";
+  | "stopped-contract"
+  | "throws-contract";
 export const REVIEW_DIGEST = "c".repeat(64);
 
 export interface World {
@@ -128,6 +129,8 @@ export interface World {
   /** Comment reads, in order (`<issue>` or `<issue>@<since>`), and reads still to fail. */
   commentReads: string[];
   commentFailures: number;
+  /** Issue #206 R5: the completion results the dispatcher handed to executed deliveries. */
+  deliveredResults?: Record<string, unknown>[];
   /** Called when an executed delivery starts (before anything is pushed). */
   onDeliver?: () => Promise<void> | void;
   /** Called on every specification read (the dispatcher reads it again right before a launch). */
@@ -155,6 +158,8 @@ export interface World {
     beforeExit?: () => Promise<void> | void;
     /** Issue #178: a variable the agent prints in its output and its outcome summary. */
     echoEnv?: string;
+    /** Issue #206 R4: the agent acts as an MCP client of the config it was launched with. */
+    mcpClient?: (config: string) => Promise<void>;
   };
   /** Issue #178 revision: the options of each verification the dispatcher asked for. */
   verifyOptions?: ({ environment?: Record<string, string>; redact?: string[] } | null)[];
@@ -402,11 +407,24 @@ export function lifecycle(world: World): LifecyclePort {
         `deliver:${input.execute ? "execute" : "plan"}:${input.draft ? "draft" : "ready"}`,
       );
       if (!input.execute) return { delivery: "planned", pullRequest: null };
+      world.deliveredResults = [
+        ...(world.deliveredResults ?? []),
+        input.result as Record<string, unknown>,
+      ];
       await world.onDeliver?.();
       const step = world.lifecycle.deliverScript?.shift() ?? world.lifecycle.deliver;
       if (step === "refused")
         throw new LifecycleError("refused", "authorization-required", "no authorization");
       if (step === "throws") throw new LifecycleError("failed", "github-failed", "network");
+      if (step === "throws-contract")
+        throw new LifecycleError(
+          "refused",
+          "completion-invalid",
+          "the completion result is inconsistent or unsafe",
+          {
+            fields: ["outcome", "text.mention"],
+          },
+        );
       if (step === "incomplete") return { delivery: "incomplete", pullRequest: null };
       if (step === "stopped-refused")
         return {
@@ -571,6 +589,7 @@ export function processes(world: World): ProcessPort {
       if (mcpAt >= 0) {
         world.mcpConfigs = world.mcpConfigs ?? [];
         world.mcpConfigs.push(readFileSync(spec.args[mcpAt + 1] as string, "utf8"));
+        await world.agent.mcpClient?.(world.mcpConfigs.at(-1) as string);
       }
       const pid = nextPid++;
       world.alive.add(pid);

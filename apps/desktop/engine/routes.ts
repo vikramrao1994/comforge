@@ -4,7 +4,7 @@
  * here cannot be reached, and no parameter is ever passed through as a flag or a path.
  */
 import { z } from "zod";
-import { agentId, cursor, digest, head, jobId, repositoryName, requestId } from "./protocol.ts";
+import { agentId, cursor, digest, head, jobId, repositoryKey, requestId } from "./protocol.ts";
 
 /**
  * What a route asks the host to put in a private file for the CLI to read, and the flag that
@@ -209,16 +209,79 @@ const envelope = z.record(z.string(), z.unknown());
 export const ROUTES = {
   doctor: route(
     "read",
-    z.strictObject({ offline: z.boolean().optional(), repository: repositoryName.optional() }),
+    z.strictObject({ offline: z.boolean().optional(), repositoryKey: repositoryKey.optional() }),
     (p) => ({
-      args: ["doctor", ...flag(p.offline, "--offline"), ...opt(p.repository, "--repository")],
+      args: ["doctor", ...flag(p.offline, "--offline"), ...opt(p.repositoryKey, "--repository")],
     }),
   ),
   policy: route(
     "read",
-    z.strictObject({ repository: repositoryName.optional(), client: agentId.optional() }),
+    z.strictObject({ repositoryKey: repositoryKey.optional(), client: agentId.optional() }),
     (p) => ({
-      args: ["policy", ...opt(p.repository, "--repository"), ...opt(p.client, "--client")],
+      args: ["policy", ...opt(p.repositoryKey, "--repository"), ...opt(p.client, "--client")],
+    }),
+  ),
+  /**
+   * cli 0.28.0+ (issue #206 R1): whether each declared check can be attempted, by configuration
+   * key, before any authorization. An older pinned CLI refuses it as `usage`; the window then
+   * says readiness is not available with this engine, never "ready".
+   */
+  readiness: route(
+    "read",
+    z.strictObject({
+      repositoryKey: repositoryKey.optional(),
+      client: agentId.optional(),
+      // Issue #206 R4: the owner's bounded network and browser probes, only when asked.
+      probe: z.boolean().optional(),
+    }),
+    (p) => ({
+      args: [
+        "readiness",
+        ...opt(p.repositoryKey, "--repository"),
+        ...opt(p.client, "--client"),
+        ...flag(p.probe, "--probe"),
+      ],
+    }),
+  ),
+  /** cli 0.28.0+ (issue #206 R3): a repository's capabilities as outcomes, by key. */
+  capabilities: route("read", z.strictObject({ repositoryKey: repositoryKey.optional() }), (p) => ({
+    args: ["capabilities", ...opt(p.repositoryKey, "--repository")],
+  })),
+  /**
+   * cli 0.28.0+ (issue #206 R4): the MCP servers this account's agent clients are configured
+   * with, as seen from one repository. Reads files; launches nothing.
+   */
+  mcpServers: route("read", z.strictObject({ repositoryKey }), (p) => ({
+    args: ["mcp", "--repository", p.repositoryKey],
+  })),
+  /**
+   * cli 0.28.0+ (issue #206 R4): the owner's handshake with one server (a policy server, or a
+   * discovered one by client and scope). It starts a process, so it is a control: confirmed
+   * natively, naming what is started.
+   */
+  mcpProbe: route(
+    "control",
+    z
+      .strictObject({
+        repositoryKey,
+        server: z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/),
+        client: z.enum(["claude-code", "codex", "opencode"]).optional(),
+        scope: z.enum(["user", "local", "project"]).optional(),
+      })
+      .refine(
+        (p) => (p.client === undefined) === (p.scope === undefined),
+        "client and scope go together",
+      ),
+    (p) => ({
+      args: [
+        "mcp-probe",
+        "--repository",
+        p.repositoryKey,
+        "--server",
+        p.server,
+        ...opt(p.client, "--client"),
+        ...opt(p.scope, "--scope"),
+      ],
     }),
   ),
   status: route("read", none, () => ({ args: ["status"] })),
@@ -252,6 +315,17 @@ export const ROUTES = {
   deliveryStatus: route("read", none, () => ({ args: ["events", "--deliver"] })),
   retryPlan: route("read", z.strictObject({ jobId }), (p) => ({ args: ["retry", p.jobId] })),
   recoverPlan: route("read", z.strictObject({ jobId }), (p) => ({ args: ["recover", p.jobId] })),
+  /**
+   * cli 0.28.0+ (issue #206 R2): whether a held job's work, delivered outside the dispatcher, can
+   * be reconciled: the engine's evidence, or its refusal. Nothing is written.
+   */
+  reconcilePlan: route(
+    "read",
+    z.strictObject({ jobId, pullRequest: issueNumber, expectHead: head }),
+    (p) => ({
+      args: ["reconcile", p.jobId, "--pr", String(p.pullRequest), "--expect-head", p.expectHead],
+    }),
+  ),
   answerPlan: route(
     "read",
     z.strictObject({ jobId, requestId, text: z.string().min(1).max(8000) }),
@@ -270,6 +344,12 @@ export const ROUTES = {
         hours: z.number().int().min(1).max(168).optional(),
         launches: z.number().int().min(1).max(3).optional(),
         replace: z.boolean().optional(),
+        /** CLI 0.28.0+ (issue #206 R1): checks the owner defers to themselves, by name. */
+        deferrals: z
+          .array(z.string().regex(/^[a-z0-9][a-z0-9:._-]{0,63}$/))
+          .min(1)
+          .max(8)
+          .optional(),
         /** CLI 0.27.0+ (issue #198, second revision): a follow-up budget for an initial job. */
         followUp: z
           .strictObject({
@@ -299,6 +379,7 @@ export const ROUTES = {
         ...opt(p.hours, "--hours"),
         ...opt(p.launches, "--launches"),
         ...flag(p.replace, "--replace"),
+        ...opt(p.deferrals?.join(","), "--defer"),
         ...(p.followUp
           ? [
               "--follow-up",
@@ -335,6 +416,22 @@ export const ROUTES = {
     grant: p.envelope,
   })),
   cancel: route("control", z.strictObject({ jobId }), (p) => ({ args: ["cancel", p.jobId] })),
+  /** cli 0.28.0+ (issue #206 R2): completes a held job on the lifecycle's record of its delivery. */
+  reconcile: route(
+    "control",
+    z.strictObject({ jobId, pullRequest: issueNumber, expectHead: head }),
+    (p) => ({
+      args: [
+        "reconcile",
+        p.jobId,
+        "--pr",
+        String(p.pullRequest),
+        "--expect-head",
+        p.expectHead,
+        "--execute",
+      ],
+    }),
+  ),
   /** CLI 0.27.0+: stop or resume the follow-up rounds of a job's budget. */
   followUp: route(
     "control",

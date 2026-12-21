@@ -78,7 +78,7 @@ export interface Candidate {
 export const STATUS_TEXT: Record<Candidate["status"], string> = {
   ok: "Ready to import",
   empty: "Empty in the file",
-  "too-short": "Shorter than 8 characters",
+  "too-short": "Under 8 characters: a setting, not a credential",
   malformed: "Not readable as NAME=value",
   reserved: "Never given to an agent (control-plane or system variable)",
   "client-login": "Would change an agent client's own sign-in",
@@ -138,6 +138,57 @@ export function chooseSource(
 
 export const eligible = (c: Candidate) => c.status === "ok";
 
+/**
+ * A name that reads like an administrative, production or root credential (issue #206 §3). A
+ * heuristic on the name alone, never a promise about the value: such a name is left out of a
+ * bulk selection and needs its own confirmation, and nothing is refused by it.
+ */
+const PRIVILEGED =
+  /(^|_)(ADMIN|ADMINISTRATOR|ROOT|SUPERUSER|SUDO|OWNER|MASTER|PROD|PRODUCTION|LIVE|SERVICE_ROLE|BILLING|PAYMENT|PAYMENTS)(_|$)|PRIVATE_KEY/;
+export const privileged = (name: string) => PRIVILEGED.test(name);
+/** Eligible, and not privileged by name: what a bulk selection may take. */
+export const bulkEligible = (c: Candidate) => eligible(c) && !privileged(c.name);
+
+/** The import dialog's views of the discovered names. */
+export type CandidateFilter = "available" | "existing" | "ineligible" | "selected" | "all";
+/** Why a name cannot be imported, in the import dialog's terms. */
+export const ineligible = (c: Candidate) => !eligible(c);
+export function filterCandidates(
+  list: readonly Candidate[],
+  filter: CandidateFilter,
+  query: string,
+  selection: Selection,
+): Candidate[] {
+  const q = query.trim().toUpperCase();
+  return list.filter((c) => {
+    if (q && !c.name.includes(q)) return false;
+    switch (filter) {
+      case "available":
+        return eligible(c) && !c.bound;
+      case "existing":
+        return c.bound !== null;
+      case "ineligible":
+        return ineligible(c);
+      case "selected":
+        return Boolean(selection[c.name]?.agent || selection[c.name]?.verify);
+      default:
+        return true;
+    }
+  });
+}
+export function countsOf(
+  list: readonly Candidate[],
+  selection: Selection,
+): Record<CandidateFilter, number> {
+  return {
+    available: list.filter((c) => eligible(c) && !c.bound).length,
+    existing: list.filter((c) => c.bound !== null).length,
+    ineligible: list.filter(ineligible).length,
+    selected: chosen(selection).length,
+    all: list.length,
+  };
+}
+
 export interface Phases {
   agent: boolean;
   verify: boolean;
@@ -157,7 +208,8 @@ export function selectEligible(
   limit = IMPORT_LIMIT,
 ): Selection {
   const next: Selection = { ...current };
-  for (const c of list.filter(eligible)) {
+  // Privileged-looking names never come with a bulk choice: each is chosen on its own.
+  for (const c of list.filter(bulkEligible)) {
     // One import moves at most `limit` values: the rest are left for the next import.
     if (!next[c.name] && chosen(next).length >= limit) break;
     const was = next[c.name] ?? { agent: false, verify: false };
@@ -227,6 +279,71 @@ export function setResearch(
       p.research = { ...research };
       p.mode = "enforce";
     }
+  });
+}
+
+/** Issue #206 R4: one MCP server of the policy, as the dispatch configuration writes it. */
+/** dispatch 0.8.0 (R5): how the dispatcher's broker signs in to a remote server; secrets by name. */
+export type McpRemoteAuth =
+  | { kind: "none" }
+  | { kind: "bearer"; secret: string }
+  | {
+      kind: "oauth";
+      tokenUrl: string;
+      clientId: string;
+      refreshSecret: string;
+      clientSecret?: string;
+      scope?: string;
+    };
+
+export interface McpPolicyServer {
+  /** A local server's program; absent for a remote one. */
+  command?: string;
+  /** dispatch 0.8.0 (R5): a remote server over Streamable HTTP. */
+  url?: string;
+  auth?: McpRemoteAuth;
+  allowPrivate?: true;
+  args?: string[];
+  env?: string[];
+  tools: string[];
+  readOnly: true;
+  mode?: "proxied" | "declared";
+  pins?: Record<string, string>;
+}
+
+export const mcpOf = (entry: RepositoryEntry | null | undefined): Record<string, McpPolicyServer> =>
+  (entry?.agentPolicy as { mcp?: Record<string, McpPolicyServer> } | undefined)?.mcp ?? {};
+
+/**
+ * Adds, replaces or removes one MCP server. Adding one enforces the policy: an MCP allowlist
+ * means nothing under the client's own settings.
+ */
+export function setMcpServer(
+  config: DispatchConfig,
+  key: string,
+  alias: string,
+  server: McpPolicyServer | null,
+): DispatchConfig {
+  return withPolicy(config, key, (p) => {
+    const mcp = { ...((p.mcp as Record<string, McpPolicyServer> | undefined) ?? {}) };
+    if (server === null) delete mcp[alias];
+    else {
+      mcp[alias] = {
+        ...(server.url
+          ? { url: server.url, ...(server.auth ? { auth: server.auth } : {}) }
+          : { command: server.command }),
+        ...(server.allowPrivate ? { allowPrivate: true as const } : {}),
+        ...(server.args?.length ? { args: [...server.args] } : {}),
+        ...(server.env?.length ? { env: [...server.env] } : {}),
+        tools: [...server.tools],
+        readOnly: true,
+        ...(server.mode === "declared" ? { mode: "declared" as const } : {}),
+        ...(server.pins && Object.keys(server.pins).length ? { pins: { ...server.pins } } : {}),
+      };
+      p.mode = "enforce";
+    }
+    if (Object.keys(mcp).length === 0) delete p.mcp;
+    else p.mcp = mcp;
   });
 }
 
@@ -351,26 +468,22 @@ export const PROFILES: { id: ProfileId; title: string; description: string }[] =
   {
     id: "standard",
     title: "Standard development",
-    description:
-      "An enforced policy with your command list, no research tools, the repository's own test-first mode.",
+    description: "Your checks and nothing else, with the repository's own test-first mode.",
   },
   {
     id: "research",
     title: "Research",
-    description:
-      "Adds web search and URL reading for an agent that can enforce them (Claude Code). Not a network boundary.",
+    description: "Adds web search and page reading. A tool permission, not a network boundary.",
   },
   {
     id: "strict-tdd",
     title: "Strict test-first",
-    description:
-      "Asks every new job for test-first enforcement. Needs the repository's hooks for enforcement in the agent.",
+    description: "Every new job writes a failing test first. Needs the repository's hooks.",
   },
   {
     id: "security-review",
     title: "Security review",
-    description:
-      "No research tools and no secret given to the agent: verification keeps the secrets it has.",
+    description: "No research and no secret for the agent; verification keeps its own.",
   },
 ];
 
@@ -395,6 +508,96 @@ export function applyProfile(config: DispatchConfig, key: string, id: ProfileId)
       }
     });
   }
+  return draft;
+}
+
+// ── Checks (issue #206 R3): the repository's declared checks, allowed exactly ───────────────
+
+/** A declared check as the repository's trusted configuration names it. */
+export interface DeclaredCheck {
+  name: string;
+  run: string[];
+  required: boolean;
+}
+
+/** The declared checks of a committed `comforge.config.json` (validation, then optional ones). */
+export function declaredChecks(value: Record<string, unknown> | null | undefined): DeclaredCheck[] {
+  const list = (v: unknown, required: boolean): DeclaredCheck[] =>
+    Array.isArray(v)
+      ? v.flatMap((c) =>
+          c &&
+          typeof c.name === "string" &&
+          Array.isArray(c.run) &&
+          c.run.every((w: unknown) => typeof w === "string")
+            ? [{ name: c.name, run: c.run as string[], required }]
+            : [],
+        )
+      : [];
+  const validation = (value?.validation as { commands?: unknown } | undefined)?.commands;
+  const optional = (value?.verification as { optional?: unknown } | undefined)?.optional;
+  return [...list(validation, true), ...list(optional, false)];
+}
+
+/** Which declared checks the draft allows the agent to run (each exactly, word for word). */
+export function checksAllowed(
+  entry: RepositoryEntry | null | undefined,
+  checks: readonly DeclaredCheck[],
+): DeclaredCheck[] {
+  const rules = entry?.agentPolicy?.commands ?? [];
+  if ((entry?.agentPolicy?.mode ?? "inherit") !== "enforce") return [];
+  return checks.filter((c) =>
+    rules.some((r) => {
+      const words = r.split(" ");
+      return words.length <= c.run.length && words.every((w, i) => c.run[i] === w);
+    }),
+  );
+}
+
+/**
+ * Allows (or stops allowing) exactly the declared checks: each one's own command, never a
+ * shorter prefix or a wildcard. Turning it on enforces the repository's policy, since a command
+ * list means nothing to a client running on its own settings. Other rules are kept as they are.
+ */
+export function setChecks(
+  config: DispatchConfig,
+  key: string,
+  checks: readonly DeclaredCheck[],
+  on: boolean,
+): DispatchConfig {
+  const exact = checks.map((c) => c.run.join(" "));
+  return withPolicy(config, key, (p) => {
+    const current = (p.commands ?? []) as string[];
+    if (on) {
+      p.mode = "enforce";
+      p.commands = [...current, ...exact.filter((c) => !current.includes(c))];
+    } else p.commands = current.filter((c) => !exact.includes(c));
+  });
+}
+
+// ── After merge: the lifecycle's own cleanup (dispatch 0.4.0) ───────────────────────────────
+
+/** `off`: the dispatcher does not look; otherwise the released `cleanup.mode`. */
+export type CleanupMode = "off" | "manual" | "plan" | "execute";
+export const CLEANUP_TEXT: Record<CleanupMode, string> = {
+  off: "off",
+  manual: "watch for the merge",
+  plan: "plan the cleanup",
+  execute: "run the lifecycle's cleanup",
+};
+export function cleanupOf(entry: RepositoryEntry | null | undefined): CleanupMode {
+  const c = (entry as { cleanup?: { mode?: string } } | null | undefined)?.cleanup;
+  if (!c) return "off";
+  return c.mode === "plan" || c.mode === "execute" ? c.mode : "manual";
+}
+/** Sets the mode only; `remoteBranch`, `primary` and `watchDays` are kept as they were. */
+export function setCleanup(config: DispatchConfig, key: string, mode: CleanupMode): DispatchConfig {
+  const draft = clone(config);
+  const entry = draft.repositories[key] as
+    | (RepositoryEntry & { cleanup?: Record<string, unknown> })
+    | undefined;
+  if (!entry) return draft;
+  if (mode === "off") delete entry.cleanup;
+  else entry.cleanup = { ...(entry.cleanup ?? {}), mode };
   return draft;
 }
 
@@ -427,6 +630,28 @@ export function changesFor(
   const ca = new Set(pa.commands ?? []);
   for (const c of ca) if (!cb.has(c)) out.push({ text: `Allows the command ${c}`, widens: true });
   for (const c of cb) if (!ca.has(c)) out.push({ text: `No longer allows ${c}`, widens: false });
+  const mb = mcpOf(b);
+  const ma = mcpOf(a);
+  for (const [alias, sv] of Object.entries(ma)) {
+    const was = mb[alias];
+    if (!was)
+      out.push({ text: `Gives the MCP server ${alias}: ${sv.tools.join(", ")}`, widens: true });
+    else {
+      for (const t of sv.tools)
+        if (!was.tools.includes(t))
+          out.push({ text: `Allows the MCP tool ${alias}.${t}`, widens: true });
+      for (const t of was.tools)
+        if (!sv.tools.includes(t))
+          out.push({ text: `No longer allows ${alias}.${t}`, widens: false });
+      if (
+        was.command !== sv.command ||
+        JSON.stringify(was.args ?? []) !== JSON.stringify(sv.args ?? [])
+      )
+        out.push({ text: `Changes how the MCP server ${alias} starts`, widens: true });
+    }
+  }
+  for (const alias of Object.keys(mb))
+    if (!ma[alias]) out.push({ text: `Removes the MCP server ${alias}`, widens: false });
   const fb = b?.followUp ?? {};
   const fa = a.followUp ?? {};
   if ((fb.ci ?? "off") !== (fa.ci ?? "off"))
@@ -470,6 +695,13 @@ export function changesFor(
     out.push({
       text: `Test-first for new jobs: ${tb ?? "repository default"} → ${ta ?? "repository default"}`,
       widens: rank(ta) < rank(tb),
+    });
+  const kb = cleanupOf(b);
+  const ka = cleanupOf(a);
+  if (kb !== ka)
+    out.push({
+      text: `After merge, cleanup: ${CLEANUP_TEXT[kb]} → ${CLEANUP_TEXT[ka]}`,
+      widens: ka === "execute",
     });
   if (JSON.stringify(pb.unenforced ?? {}) !== JSON.stringify(pa.unenforced ?? {}))
     out.push({ text: "Changes which unenforceable parts are acknowledged", widens: true });

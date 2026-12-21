@@ -61,6 +61,11 @@ impl App {
                     params["delivery"].as_str().unwrap_or("draft"),
                     params["hours"].as_u64().unwrap_or(24),
                 );
+                // Issue #206 R1: checks the person takes on themselves are named: not run, never PASS.
+                if let Some(d) = params["deferrals"].as_array().filter(|d| !d.is_empty()) {
+                    let names = d.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
+                    message.push_str(&format!("\n\nYou run these checks yourself: {names}. The job does not run them, its result is never called passing, and it delivers a draft at most."));
+                }
                 // A follow-up budget is named in full: what it covers, how many rounds and for how
                 // long, and that each round is bound to its own head and stops with this grant.
                 let f = &params["followUp"];
@@ -117,6 +122,19 @@ impl App {
                 }
                 ("Recover this job", text, "Recover")
             }
+            "reconcile" => {
+                let (_, scope) = self.job_scope(&job_id)?;
+                // The engine's own evidence first: a refusal is shown as it is, nothing is asked.
+                let plan = self.read("reconcilePlan", params.clone())?;
+                let e = &plan["evidence"];
+                let text = format!(
+                    "{scope}\n\nMark this job delivered by pull request #{} at {}…? The lifecycle records this initiative {} as that pull request at the head the job verified. Nothing is retried, launched or merged.",
+                    params["pullRequest"],
+                    &params["expectHead"].as_str().unwrap_or("")[..12.min(params["expectHead"].as_str().unwrap_or("").len())],
+                    e["lifecycleStage"].as_str().unwrap_or("published"),
+                );
+                ("Mark the job delivered", text, "Mark delivered")
+            }
             "followUp" => {
                 let (_, scope) = self.job_scope(&job_id)?;
                 match params["action"].as_str() {
@@ -124,6 +142,27 @@ impl App {
                     Some("resume") => ("Resume follow-up rounds", format!("{scope}\n\nFollow-up rounds may start again within the budget you approved: its rounds, launches and expiry are unchanged."), "Resume"),
                     _ => return Err(AppError::new("params-invalid", "stop or resume")),
                 }
+            }
+            "mcpProbe" => {
+                // Issue #206 R4: the one server started is named, with what it may and may not do.
+                let server = params["server"].as_str().unwrap_or("");
+                let repository = params["repositoryKey"].as_str().unwrap_or("");
+                let origin = match (params["client"].as_str(), params["scope"].as_str()) {
+                    (Some(c), Some(s)) => format!("the {s} settings of {}", match c {
+                        "claude-code" => "Claude Code",
+                        "codex" => "Codex",
+                        "opencode" => "OpenCode",
+                        other => other,
+                    }),
+                    _ => format!("the policy of {repository}"),
+                };
+                (
+                    "List this server's tools",
+                    format!(
+                        "Start the MCP server {server}, from {origin}, once?\n\nIt runs in an empty private folder with a minimal environment, is asked only for its name and its list of tools, and is stopped within 10 seconds. No tool is called. Values its client settings hold are not passed to it."
+                    ),
+                    "Start and list tools",
+                )
             }
             "deliverEvents" => ("Deliver events", "Send pending events to the configured webhook targets now?".to_owned(), "Deliver"),
             _ => return Err(AppError::new("method-not-allowed", "that is not a control of this application")),

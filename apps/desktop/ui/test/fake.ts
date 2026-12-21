@@ -91,6 +91,32 @@ export interface Fake extends Bridge {
     engine?: { dispatch: string; cli: string };
     /** The repository's follow-up setting (dispatch 0.7.0+). */
     followUp?: FollowUpSetting;
+    /** Values bound to the repository's jobs (synthetic names; accounts only). */
+    bindings?: { name: string; from: string; required?: boolean; phases?: ("agent" | "verify")[] }[];
+    /** The engine's readiness answer (cli 0.28.0+); absent: the pinned engine refuses it. */
+    readiness?: {
+      repository: string;
+      agent: string;
+      declared: "trusted-base" | "unavailable";
+      problem: string | null;
+      launchable: boolean;
+      checks: {
+        name: string;
+        required: boolean;
+        status: string;
+        findings: { status: string; reason: string; phase: string; subject: string; remedy: string }[];
+      }[];
+      summary: { ready: number; blocked: number; unknown: number; optional: number } | null;
+      mcp?: unknown[];
+    }[];
+    /** Issue #206 R4: the repository policy's MCP servers. */
+    policyMcp?: Record<string, unknown>;
+    /** Issue #206 R4 (cli 0.28.0+): what `dispatch mcp` discovers; absent: the engine refuses it. */
+    mcp?: unknown;
+    /** Issue #206 R4: what the owner's handshake lists, per server alias. */
+    probes?: Record<string, unknown>;
+    /** The credential store's state per account; absent accounts are "present". */
+    secrets?: Record<string, "present" | "absent" | "unreadable" | "unmanaged">;
     /** How the build is signed, as bootstrap reports it; "adhoc" when absent. */
     signing?: "signed" | "adhoc" | "unsigned";
     /** What the last run left when it stopped on a panic (native crashlog.rs). */
@@ -121,6 +147,15 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
               repositoryId: 4242,
               checkout: "/work/widgets",
               ...(state.followUp ? { followUp: state.followUp } : {}),
+              ...(state.bindings || state.policyMcp
+                ? {
+                    agentPolicy: {
+                      mode: "enforce",
+                      ...(state.bindings ? { secrets: { acknowledge: "agent-reads-values", source: "environment", pass: state.bindings } } : {}),
+                      ...(state.policyMcp ? { mcp: state.policyMcp } : {}),
+                    },
+                  }
+                : {}),
             },
           },
           agents: { default: "claude-code", allowed: ["claude-code"] },
@@ -280,10 +315,25 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
               ...(state.records?.[String(params.jobId)] ?? {}),
             },
           } as never;
+        // As the engine does: a repository is named by its configuration key; anything else is
+        // the engine's own `usage` refusal (issue #206: Studio 0.1.5 sent owner/name here).
+        if ((method === "policy" || method === "doctor") && params.repository !== undefined)
+          return Promise.reject({ code: "params-invalid", message: `invalid parameters for ${method}`, detail: {} }) as never;
+        if (
+          (method === "policy" || method === "doctor") &&
+          params.repositoryKey !== undefined &&
+          !Object.hasOwn(config().config?.repositories ?? {}, String(params.repositoryKey))
+        )
+          return Promise.reject({
+            code: "usage",
+            message: `no repository ${String(params.repositoryKey)} in the dispatch configuration`,
+            detail: { repository: params.repositoryKey },
+          }) as never;
         if (method === "policy")
           return {
             policies: [
               {
+                repository: String(params.repositoryKey ?? "widgets"),
                 agent: "claude-code",
                 mode: "enforce",
                 commands: { allowed: ["bun run test"], enforcement: "enforced" },
@@ -304,6 +354,45 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
             ],
           } as never;
         if (method === "policyRead") return policyFile(String(params.kind)) as never;
+        // cli 0.28.0+: the engine's reconciliation evidence for a held job (synthetic).
+        if (method === "reconcilePlan")
+          return (
+            state.readiness
+              ? {
+                  jobId: params.jobId,
+                  executed: false,
+                  resolution: "completed",
+                  evidence: { lifecycleStage: "published", lifecyclePullRequest: params.pullRequest, verifiedHead: params.expectHead },
+                }
+              : Promise.reject({ code: "usage", message: "dispatch <doctor|policy|scan|...> [JOB]", detail: {} })
+          ) as never;
+        if (method === "mcpServers")
+          return (
+            state.mcp
+              ? { action: "mcp", repository: params.repositoryKey, discovery: state.mcp }
+              : Promise.reject({ code: "usage", message: "dispatch <doctor|policy|scan|...> [JOB]", detail: {} })
+          ) as never;
+        // cli 0.28.0+ answers readiness; the pinned 0.27.0 refuses the action as `usage`.
+        if (method === "readiness")
+          return (
+            state.readiness
+              ? params.probe
+                ? {
+                    // Issue #206 R4: as the engine would after a probe that reached the network and
+                    // found a browser: those needs are no longer unknown.
+                    probed: { network: "reachable", browser: "found", browserKind: "playwright" },
+                    readiness: state.readiness.map((r) => ({
+                      ...r,
+                      repository: String(params.repositoryKey ?? r.repository),
+                      checks: r.checks.map((c) => {
+                        const findings = c.findings.filter((f) => !/-not-probed$/.test(f.reason));
+                        return { ...c, findings, status: findings.length === 0 ? "ready" : c.status };
+                      }),
+                    })),
+                  }
+                : { readiness: state.readiness.map((r) => ({ ...r, repository: String(params.repositoryKey ?? r.repository) })) }
+              : Promise.reject({ code: "usage", message: "dispatch <doctor|policy|scan|...> [JOB]", detail: {} })
+          ) as never;
         return {} as never;
       }),
     runtimeState: () =>
@@ -322,7 +411,12 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         return { paused };
       }),
     runtimeStop: (strategy) => record("runtimeStop", [strategy], () => ({})),
-    control: (action, params) => record(`control:${action}`, [params], () => ({ result: { outcome: "applied" }, exit: 0 })),
+    control: (action, params) =>
+      record(`control:${action}`, [params], () =>
+        action === "mcpProbe"
+          ? { result: { action: "mcp-probe", probe: state.probes?.[String((params as { server?: unknown }).server)] ?? null }, exit: 0 }
+          : { result: { outcome: "applied" }, exit: 0 },
+      ),
     configSave: (draft, revision) => record("configSave", [draft, revision], () => ({ saved: true, revision: "r2" })),
     repositoryPick: () =>
       record("repositoryPick", [], () => ({
@@ -479,7 +573,10 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
     notifyTest: () => record("notifyTest", [], () => ({ sent: true })),
     repositoryRebuildKnowledge: (handle) => record("repositoryRebuildKnowledge", [handle], () => ({})),
     secretSet: (key, name) => record("secretSet", [key, name], () => ({ account: `CFDS_${key.toUpperCase()}__${name}` })),
-    secretStatus: (accounts) => record("secretStatus", [accounts], () => Object.fromEntries(accounts.map((a) => [a, true]))),
+    secretStatus: (accounts) =>
+      record("secretStatus", [accounts], () =>
+        Object.fromEntries(accounts.map((a) => [a, a.startsWith("CFDS_") ? (state.secrets?.[a] ?? "present") : "unmanaged"])),
+      ),
     secretDelete: (account) => record("secretDelete", [account], () => ({})),
     envDiscover: (key) =>
       record("envDiscover", [key], () => ({
