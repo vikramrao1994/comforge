@@ -272,8 +272,8 @@ const SIZES = (Object.keys(PICTURE_SIZES) as PictureSize[]).map((value) => ({ va
         <UButton color="neutral" :variant="listOpen ? 'soft' : 'ghost'" size="sm" icon="i-lucide-panel-left" :aria-label="listOpen ? 'Hide the list of files' : 'Show the list of files'" :title="listOpen ? 'Hide files' : 'Show files'" :aria-expanded="listOpen" aria-controls="viewer-files" @click="listOpen = !listOpen" />
         <UIcon :name="KIND_GLYPHS[entry.kind]" class="viewer-kind" aria-hidden="true" />
         <h2 id="artifact-title" class="viewer-name" :title="entry.filename">{{ entry.filename }}</h2>
-        <!-- One badge per file: another file's never fades out over this one. -->
-        <StatusTag v-if="badge" :key="open ?? ''" :label="badge" />
+        <!-- Never animated: one file's badge is not seen fading over another file. -->
+        <StatusTag v-if="badge" :label="badge" still />
         <span class="viewer-gap" />
         <template v-if="zoomable">
           <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-zoom-out" aria-label="Zoom out" title="Zoom out (−)" :disabled="zoom === 'fit'" @click="step(-1)" />

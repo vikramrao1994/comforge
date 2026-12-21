@@ -60,6 +60,15 @@ pub fn drive(handle: AppHandle) {
         // A covered window's animation frames stop: the journey is one a person can see.
         let _ = window.set_always_on_top(true);
         let _ = window.set_focus();
+        // A locked or sleeping screen covers every window; WebKit is asked to draw all the same.
+        #[cfg(target_os = "macos")]
+        let _ = window.with_webview(|webview| {
+            let view = webview.inner() as *mut objc2::runtime::AnyObject;
+            // SAFETY: this window's WKWebView, on the main thread; the setter exists since macOS 11.
+            unsafe {
+                let _: () = objc2::msg_send![view, _setWindowOcclusionDetectionEnabled: false];
+            }
+        });
         std::thread::sleep(Duration::from_secs(3));
         let _ = window.eval(script);
         let end = Instant::now() + Duration::from_secs(420);
