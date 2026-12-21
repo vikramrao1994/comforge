@@ -44,6 +44,8 @@ export const DISPATCH_ACTIONS = [
   "doctor",
   "policy",
   "readiness",
+  "prepare",
+  "capabilities",
   "scan",
   "authorize",
   "answer",
@@ -69,6 +71,20 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
   policy: ["--repository", "--client"],
   // 0.28.0 (issue #206 R1): the declared checks' readiness, by configuration key.
   readiness: ["--repository", "--client"],
+  // 0.28.0 (issue #206 R3): what a job may do, as outcomes, with each agent's support.
+  capabilities: ["--repository"],
+  // 0.28.0 (issue #206 R2): the engine-derived unsigned grant for one job, for a remote signer.
+  prepare: [
+    "--client",
+    "--delivery",
+    "--hours",
+    "--launches",
+    "--follow-up",
+    "--follow-up-rounds",
+    "--follow-up-launches",
+    "--follow-up-hours",
+    "--follow-up-reviewers",
+  ],
   scan: ["--record"],
   authorize: [
     "--repository",
@@ -1601,6 +1617,39 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
           ...(options.replace ? { replace: true } : {}),
           ...(followUpOf(options) ? { followUp: followUpOf(options) } : {}),
         });
+      }
+      case "capabilities": {
+        if (typeof (dispatcher as { capabilities?: unknown }).capabilities !== "function")
+          return fail("usage", "this @comforge/dispatch has no capabilities: 0.8.0 or later");
+        return {
+          action: "capabilities",
+          ...(await (
+            dispatcher as unknown as {
+              capabilities(o: { repository?: string }): Promise<Record<string, unknown>>;
+            }
+          ).capabilities(options.repository ? { repository: options.repository } : {})),
+        };
+      }
+      case "prepare": {
+        // 0.28.0 (issue #206 R2): what a remote signer signs, derived here and recorded nowhere.
+        if (typeof (dispatcher as { prepare?: unknown }).prepare !== "function")
+          return fail("usage", "this @comforge/dispatch cannot prepare a grant: 0.8.0 or later");
+        if (options.delivery && !(d.DELIVERY_MODES as readonly string[]).includes(options.delivery))
+          fail("usage", `--delivery is one of ${d.DELIVERY_MODES.join(", ")}`);
+        const prepared = await (
+          dispatcher as unknown as {
+            prepare(i: Record<string, unknown>): Promise<Record<string, unknown>>;
+          }
+        ).prepare({
+          jobId: needJob(),
+          ...(options.client ? { agents: options.client.split(",").filter(Boolean) } : {}),
+          ...(options.delivery ? { delivery: options.delivery } : {}),
+          ...(options.hours !== undefined ? { hours: options.hours } : {}),
+          ...(options.launches !== undefined ? { maxLaunches: options.launches } : {}),
+          ...(followUpOf(options) ? { followUp: followUpOf(options) } : {}),
+        });
+        // The configuration revision the grant was prepared from: a signer can tell it is current.
+        return { action: "prepare", ...prepared, configRevision };
       }
       case "follow-up": {
         if (options.stop === options.resume)

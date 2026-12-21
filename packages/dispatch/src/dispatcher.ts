@@ -42,9 +42,11 @@ import {
   type DeliveryMode,
   envelopesInComment,
   localAuthorization,
+  signingBytes,
   verifyEnvelope,
 } from "./authorization.ts";
 import { type BoundaryProblem, scanCheckoutBoundary } from "./boundary.ts";
+import { capabilitiesOf } from "./capabilities.ts";
 import {
   type AgentEntry,
   AgentEntrySchema,
@@ -3440,6 +3442,168 @@ export function createDispatcher(options: DispatcherOptions) {
 
   // --- authorization --------------------------------------------------------------------
 
+  /**
+   * The grant a person approves for one job, from this dispatcher's own configuration: the
+   * candidate's exact binding, the effective policy digest per agent and the secret scope as they
+   * are now, a fresh nonce and id. One builder for the local approval and for `prepare` (issue
+   * #206 R2), so a remote signer never assembles digests itself.
+   */
+  function draftGrant(
+    job: JobRecord,
+    entry: RepositoryEntry,
+    input: {
+      agents?: string[];
+      maxLaunches?: number;
+      delivery?: DeliveryMode;
+      hours?: number;
+      followUp?: {
+        ci?: boolean;
+        reviews?: boolean;
+        rounds?: number;
+        launches?: number;
+        hours?: number;
+        reviewers?: string[];
+      };
+    },
+  ): Authorization {
+    const c = job.candidate;
+    if (input.maxLaunches !== undefined && (input.maxLaunches < 1 || input.maxLaunches > 3))
+      fail("usage", "an authorization covers 1 to 3 agent launches", {
+        launches: input.maxLaunches,
+      });
+    const agents = input.agents?.length ? input.agents : [agentFor(config, entry)];
+    for (const a of agents)
+      if (!config.agents.allowed.includes(a))
+        fail("policy-denied", `agent ${a} is not allowed here`);
+    let followUpGrant: FollowUpGrant | undefined;
+    if (input.followUp) {
+      const f = input.followUp;
+      const fu = entry.followUp;
+      if (c.kind !== "initial")
+        fail("usage", "a follow-up budget belongs to an initial job's authorization");
+      if (!f.ci && !f.reviews)
+        fail("usage", "a follow-up budget covers CI corrections, reviews, or both");
+      if (f.ci && fu?.ci !== "correct")
+        fail(
+          "policy-denied",
+          "this repository does not correct CI (`followUp.ci` is not `correct`)",
+        );
+      if (f.reviews && fu?.reviews !== "authorized")
+        fail(
+          "policy-denied",
+          "this repository does not run reviews from a budget (`followUp.reviews`)",
+        );
+      const hours = Math.min(Math.max(f.hours ?? fu?.hours ?? 72, 1), 168);
+      followUpGrant = {
+        ci: f.ci === true,
+        reviews: f.reviews === true,
+        rounds: Math.min(Math.max(f.rounds ?? fu?.rounds ?? 2, 1), 5),
+        launches: Math.min(Math.max(f.launches ?? 2 * (f.rounds ?? fu?.rounds ?? 2), 1), 10),
+        expiresAt: new Date(clock() + hours * 3_600_000).toISOString(),
+        ...(f.reviewers?.length ? { reviewers: [...f.reviewers] } : {}),
+      };
+    }
+    return localAuthorization(c, {
+      authorizationId: random.uuid(),
+      nonce: random.nonce(),
+      ...(followUpGrant ? { followUp: followUpGrant } : {}),
+      agents,
+      maxLaunches: Math.min(input.maxLaunches ?? config.limits.maxAttempts, 3),
+      delivery: input.delivery ?? "draft",
+      now: new Date(clock()),
+      hours: input.hours ?? 24,
+      // Issue #198: the effective policy configured now, per agent, by digest.
+      policy: policiesFor(entryOf(c.repository).key, agents),
+      // Issue #178: the secret scope configured now, by digest and names.
+      ...(scopeOf(job)
+        ? {
+            secrets: {
+              scope: scopeOf(job)?.digest as string,
+              names: scopeOf(job)?.names ?? [],
+              verify: scopeOf(job)?.verifyNames ?? [],
+            },
+          }
+        : {}),
+    });
+  }
+
+  /**
+   * 0.8.0 (issue #206 R2): the exact unsigned grant for one job, derived here, with what it
+   * approves for a person to review before signing it elsewhere: each agent's effective policy
+   * (commands, MCP servers, research, test-first, value names: never a value), the follow-up
+   * limits and the readiness of the declared checks. Nothing is recorded: the signed envelope is
+   * accepted only through `authorize --grant` or a control comment, where every binding is checked
+   * again against this dispatcher's configuration at that moment (a changed policy is refused).
+   */
+  async function prepare(input: {
+    jobId: string;
+    agents?: string[];
+    maxLaunches?: number;
+    delivery?: DeliveryMode;
+    hours?: number;
+    followUp?: {
+      ci?: boolean;
+      reviews?: boolean;
+      rounds?: number;
+      launches?: number;
+      hours?: number;
+      reviewers?: string[];
+    };
+  }) {
+    const job =
+      (await store.get(input.jobId)) ??
+      fail("not-found", `no job ${input.jobId}`, { jobId: input.jobId });
+    if (TERMINAL_STATES.includes(job.state))
+      fail("conflict", `job ${input.jobId} is ${job.state}: there is nothing to authorize`, {
+        state: job.state,
+      });
+    const { key, entry } = entryOf(job.candidate.repository);
+    if (entry.repositoryId !== job.candidate.repositoryId)
+      fail("conflict", "the job's repository id is not the one routed under its name", {
+        repository: job.candidate.repository,
+      });
+    // Bound to this job: a grant prepared for it is refused for any other (`bindAuthorization`).
+    const payload: Authorization = { ...draftGrant(job, entry, input), jobId: job.operationId };
+    const review = payload.agents.map((id) => {
+      const adapter = options.agents.get(id);
+      const p = adapter ? effectivePolicy(config, key, adapter) : null;
+      return p
+        ? {
+            agent: id,
+            digest: p.digest,
+            mode: p.mode,
+            commands: p.commands,
+            mcp: {
+              servers: p.mcp.servers.map((s) => ({ id: s.id, mode: s.mode, tools: s.tools })),
+              enforcement: p.mcp.enforcement,
+            },
+            research: p.research,
+            tdd: p.tdd,
+            values: { names: p.secrets.names, verify: p.secrets.verify },
+            launchable: p.refusals.length === 0,
+          }
+        : { agent: id, digest: null, launchable: false };
+    });
+    const checks = await readiness({ repository: key }).catch(() => null);
+    return {
+      schema: SCHEMAS.result,
+      jobId: job.operationId,
+      repositoryKey: key,
+      payload,
+      payloadDigest: createHash("sha256").update(signingBytes(payload)).digest("hex"),
+      review: {
+        policies: review,
+        followUp: payload.followUp ?? null,
+        readiness: checks
+          ? (checks.readiness as { agent: string; summary: unknown }[])
+              .filter((r) => payload.agents.includes(r.agent))
+              .map((r) => ({ agent: r.agent, summary: r.summary }))
+          : null,
+      },
+      at: now(),
+    };
+  }
+
   async function authorize(input: {
     jobId?: string;
     repository?: string;
@@ -3527,64 +3691,7 @@ export function createDispatcher(options: DispatcherOptions) {
             expected: input.expectHead ?? null,
             actual: c.revision?.reviewedHead ?? null,
           });
-        if (input.maxLaunches !== undefined && (input.maxLaunches < 1 || input.maxLaunches > 3))
-          fail("usage", "an authorization covers 1 to 3 agent launches", {
-            launches: input.maxLaunches,
-          });
-        const agents = input.agents?.length ? input.agents : [agentFor(config, entry)];
-        for (const a of agents)
-          if (!config.agents.allowed.includes(a))
-            fail("policy-denied", `agent ${a} is not allowed here`);
-        let followUpGrant: FollowUpGrant | undefined;
-        if (input.followUp) {
-          const f = input.followUp;
-          const fu = entry.followUp;
-          if (c.kind !== "initial")
-            fail("usage", "a follow-up budget belongs to an initial job's authorization");
-          if (!f.ci && !f.reviews)
-            fail("usage", "a follow-up budget covers CI corrections, reviews, or both");
-          if (f.ci && fu?.ci !== "correct")
-            fail(
-              "policy-denied",
-              "this repository does not correct CI (`followUp.ci` is not `correct`)",
-            );
-          if (f.reviews && fu?.reviews !== "authorized")
-            fail(
-              "policy-denied",
-              "this repository does not run reviews from a budget (`followUp.reviews`)",
-            );
-          const hours = Math.min(Math.max(f.hours ?? fu?.hours ?? 72, 1), 168);
-          followUpGrant = {
-            ci: f.ci === true,
-            reviews: f.reviews === true,
-            rounds: Math.min(Math.max(f.rounds ?? fu?.rounds ?? 2, 1), 5),
-            launches: Math.min(Math.max(f.launches ?? 2 * (f.rounds ?? fu?.rounds ?? 2), 1), 10),
-            expiresAt: new Date(clock() + hours * 3_600_000).toISOString(),
-            ...(f.reviewers?.length ? { reviewers: [...f.reviewers] } : {}),
-          };
-        }
-        const authorization = localAuthorization(c, {
-          authorizationId: random.uuid(),
-          nonce: random.nonce(),
-          ...(followUpGrant ? { followUp: followUpGrant } : {}),
-          agents,
-          maxLaunches: Math.min(input.maxLaunches ?? config.limits.maxAttempts, 3),
-          delivery: input.delivery ?? "draft",
-          now: new Date(clock()),
-          hours: input.hours ?? 24,
-          // Issue #198: the effective policy configured now, per agent, by digest.
-          policy: policiesFor(entryOf(c.repository).key, agents),
-          // Issue #178: the secret scope configured now, by digest and names.
-          ...(scopeOf(job)
-            ? {
-                secrets: {
-                  scope: scopeOf(job)?.digest as string,
-                  names: scopeOf(job)?.names ?? [],
-                  verify: scopeOf(job)?.verifyNames ?? [],
-                },
-              }
-            : {}),
-        });
+        const authorization = draftGrant(job, entry, input);
         await store.index(job.operationId);
         job = await attach(
           job,
@@ -6046,6 +6153,31 @@ export function createDispatcher(options: DispatcherOptions) {
     return { schema: SCHEMAS.result, readiness: out, at: now() };
   }
 
+  /**
+   * 0.8.0 (issue #206 R3): each repository's capabilities as outcomes, with each allowed agent's
+   * support (`capabilities.ts`). The declared checks come from the trusted base when the
+   * lifecycle can read them; without them `run-checks` is `unknown`, never "on".
+   */
+  async function capabilities(opts: { repository?: string } = {}) {
+    if (opts.repository !== undefined && !config.repositories[opts.repository])
+      fail("usage", `no repository ${opts.repository} in the dispatch configuration`, {
+        repository: opts.repository,
+      });
+    const out: Record<string, unknown>[] = [];
+    for (const key of Object.keys(config.repositories).sort()) {
+      if (opts.repository !== undefined && key !== opts.repository) continue;
+      const { lifecycle } = portsFor(key, config.repositories[key] as RepositoryEntry);
+      const checks = lifecycle.repositoryChecks
+        ? await lifecycle.repositoryChecks().catch(() => null)
+        : null;
+      out.push({
+        repository: key,
+        capabilities: capabilitiesOf(config, key, options.agents, checks),
+      });
+    }
+    return { schema: SCHEMAS.result, repositories: out, at: now() };
+  }
+
   async function doctor(opts: { offline: boolean; repository?: string }) {
     if (opts.repository !== undefined && !config.repositories[opts.repository])
       fail("usage", `no repository ${opts.repository} in the dispatch configuration`, {
@@ -6501,6 +6633,8 @@ export function createDispatcher(options: DispatcherOptions) {
     doctor,
     policies,
     readiness,
+    prepare,
+    capabilities,
     answer,
     followUp,
     isolation: () => isolationReport(config, host),

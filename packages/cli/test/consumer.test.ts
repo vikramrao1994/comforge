@@ -310,6 +310,57 @@ describe("verify and update", () => {
     }
   });
 
+  test("issue #206 R2: a failed consumer test names its step, command, exit and output, redacted, and the verified rollback", async () => {
+    const e = await entry();
+    const bump = ["sh", "-c", "sed -i.bak 's/@0.9.0/@1.0.0/' bun.lock && rm bun.lock.bak"];
+    const token = `ghp_${"a".repeat(36)}`;
+    const failing = [
+      "sh",
+      "-c",
+      `echo 'widget spec: expected 2, received 3'; echo 'auth ${token}' >&2; exit 3`,
+      "--token",
+      "s3cret-value",
+    ];
+    const p = policy({ install: { frozen: ["true"], update: bump }, tests: [["true"], failing] });
+    const { dir } = consumerCheckout({ ...e, version: "0.9.0" }, p);
+    const before = ["package.json", "bun.lock", p.record].map((f) =>
+      readFileSync(path.join(dir, f), "utf8"),
+    );
+    const error = (await updateConsumer(
+      { ...rt(reg.fetchImpl), cwd: dir },
+      dir,
+      { targets: [{ name: "@comforge/core", version: "1.0.0" }], rollback: false, execute: true },
+      { releaseUrl: rel.url },
+    ).catch((x) => x)) as {
+      code: string;
+      message: string;
+      detail: Record<string, unknown> & { check: { command: string[] }; output: string };
+    };
+    expect(error.code).toBe("validation-failed");
+    expect(error.message).toContain("the consumer tests failed: test 2 of 2 (exit 3)");
+    expect(error.detail.phase).toBe("tests");
+    expect(error.detail.check).toMatchObject({
+      index: 1,
+      of: 2,
+      exit: 3,
+      signal: null,
+      timedOut: false,
+    });
+    // The command is shown, its sensitive arguments are not.
+    expect(error.detail.check.command.slice(0, 2)).toEqual(["sh", "-c"]);
+    expect(error.detail.check.command).toContain("--token");
+    expect(JSON.stringify(error.detail)).not.toContain("s3cret-value");
+    // Bounded output, with the failing assertion and without the token.
+    expect(error.detail.output).toContain("expected 2, received 3");
+    expect(JSON.stringify(error)).not.toContain(token);
+    expect(error.detail.output.length).toBeLessThanOrEqual(4000);
+    // The rollback is checked, not assumed.
+    expect(error.detail.rollback).toEqual({ files: "restored", reinstall: "ok", verified: true });
+    expect(
+      ["package.json", "bun.lock", p.record].map((f) => readFileSync(path.join(dir, f), "utf8")),
+    ).toEqual(before);
+  });
+
   test("an older version needs --rollback, and a transitive package is never named", async () => {
     const e = await entry();
     const { dir } = consumerCheckout(

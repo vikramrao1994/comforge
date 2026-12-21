@@ -156,6 +156,13 @@ export const PreparedBindingSchema = z
       })
       .strict()
       .optional(),
+    /**
+     * 0.8.0 (issue #206 R2): the effective policy digest per agent and the follow-up budget the
+     * payload binds. Before, only the payload held them, so a stored record could disagree with
+     * it about what was being approved; now they are bound and cross-checked like the rest.
+     */
+    policy: z.record(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/), Sha64).optional(),
+    followUp: z.record(z.string(), z.unknown()).optional(),
   })
   .strict()
   .superRefine((b, ctx) => {
@@ -308,6 +315,8 @@ export function exportPrepared(input: ExportPreparedInput): {
             delivery: p.delivery,
             ...(p.inputs === undefined ? {} : { inputs: p.inputs }),
             ...(p.secrets === undefined ? {} : { secrets: p.secrets }),
+            ...(p.policy === undefined ? {} : { policy: p.policy }),
+            ...(p.followUp === undefined ? {} : { followUp: p.followUp }),
           },
         }),
     requestedBy: input.requestedBy,
@@ -412,7 +421,9 @@ export function restorePrepared(raw: unknown, options: RestorePreparedOptions): 
         canonicalJson(p.revision ?? null) === canonicalJson(record.binding?.revision ?? null) &&
         canonicalJson(p.agents ?? null) === canonicalJson(record.binding?.agents ?? null) &&
         canonicalJson(p.inputs ?? null) === canonicalJson(record.binding?.inputs ?? null) &&
-        canonicalJson(p.secrets ?? null) === canonicalJson(record.binding?.secrets ?? null)
+        canonicalJson(p.secrets ?? null) === canonicalJson(record.binding?.secrets ?? null) &&
+        canonicalJson(p.policy ?? null) === canonicalJson(record.binding?.policy ?? null) &&
+        canonicalJson(p.followUp ?? null) === canonicalJson(record.binding?.followUp ?? null)
       : p.commandId === record.payloadId &&
         p.action === record.action &&
         p.authorizationId === record.authorizationId);

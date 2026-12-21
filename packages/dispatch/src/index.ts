@@ -78,6 +78,13 @@ export {
   scanCheckoutBoundary,
 } from "./boundary.ts";
 export {
+  CAPABILITY_IDS,
+  type Capability,
+  type CapabilityId,
+  type CapabilitySupport,
+  capabilitiesOf,
+} from "./capabilities.ts";
+export {
   type AgentEntry,
   AgentEntrySchema,
   type AgentPolicy,

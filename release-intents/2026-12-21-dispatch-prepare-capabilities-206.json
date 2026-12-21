@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "Remote approvals bound to the policy, derived by the engine: `prepare()` returns the exact unsigned grant for one job (its binding and `jobId`, each agent's effective policy digest, the secret scope by names, a fresh nonce and expiry) with what it approves for review, recording nothing; a signer no longer assembles digests, and a grant prepared before a policy change is refused as `policy-changed`. Prepared records now bind `policy` and `followUp` too, so a stored record can no longer disagree with its payload (a 0.7 record whose payload carries them is refused: prepare it again). `capabilities()` and `capabilitiesOf` describe a repository's outcomes (edit code, run checks, values, MCP tools, research, test-first, governance, CI correction, review revisions, merge) with each agent's actual support.",
+  "breaking": null,
+  "covers": []
+}

@@ -143,6 +143,26 @@ describe("exporting a prepared request", () => {
     if (!bad.ok) expect(bad.reason).toBe("prepared-payload-mismatch");
   });
 
+  test("issue #206 R2: the policy digests an authorization approves are bound into its record", () => {
+    const policy = { "claude-code": "c".repeat(64) };
+    const payload = authorization({ policy });
+    const { record, recordDigest } = exported(payload);
+    expect(record.binding?.policy).toEqual(policy);
+    expectOk(restorePrepared(record, { now: now(), recordDigest }));
+    // A store that swaps the payload's policy beside an unchanged binding is caught.
+    const swapped = {
+      ...record,
+      payload: { ...record.payload, policy: { "claude-code": "e".repeat(64) } },
+    };
+    const bad = restorePrepared(swapped as never, { now: now() });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.reason).toBe("prepared-payload-mismatch");
+    // A 0.7 record (no bound policy) whose payload carries one is refused: prepare it again.
+    const legacy = { ...record, binding: { ...record.binding, policy: undefined } };
+    const old = restorePrepared(JSON.parse(JSON.stringify(legacy)), { now: now() });
+    expect(old.ok).toBe(false);
+  });
+
   test("issue #178: the secret scope an authorization approves is bound into its record", () => {
     const secrets = { scope: "d".repeat(64), names: ["OPENROUTER_API_KEY"] };
     const payload = authorization({ secrets });

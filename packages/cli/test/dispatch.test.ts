@@ -164,6 +164,80 @@ describe("issue #206: who wrote the heartbeat, and from which configuration", ()
   });
 });
 
+describe("issue #206 (R3): dispatch capabilities", () => {
+  test("outcomes with each agent's support; checks allowed exactly; custom rules kept; locked stays locked", async () => {
+    world = createWorld();
+    withRepository(world);
+    const cfg = dispatchConfig(world);
+    const of = async () => {
+      const r = await world.cli([
+        "dispatch",
+        "capabilities",
+        "--repository",
+        "widgets",
+        "--config",
+        cfg,
+      ]);
+      expect(r.code).toBe(0);
+      return Object.fromEntries(
+        (r.json.repositories[0].capabilities as { id: string }[]).map((c) => [c.id, c]),
+      ) as Record<
+        string,
+        {
+          requested: string;
+          locked: boolean;
+          agents: { agent: string; support: string }[];
+          detail: Record<string, unknown>;
+        }
+      >;
+    };
+    let caps = await of();
+    expect(caps["run-checks"]).toMatchObject({
+      requested: "client-settings",
+      agents: [{ agent: "claude-code", support: "client-settings" }],
+    });
+    expect(caps["edit-code"]?.locked).toBe(true);
+    expect(caps.merge).toMatchObject({ requested: "person", locked: true });
+    expect(caps.governance).toMatchObject({ requested: "required", locked: true });
+    expect(caps.research?.detail.networkBoundary).toBe(false);
+
+    const config = JSON.parse(readFileSync(cfg, "utf8"));
+    config.repositories.widgets.agentPolicy = {
+      mode: "enforce",
+      commands: ["sh check.sh", "make lint"],
+      research: { webSearch: true, webFetch: false },
+    };
+    writeFileSync(cfg, JSON.stringify(config));
+    caps = await of();
+    expect(caps["run-checks"]).toMatchObject({
+      requested: "on",
+      agents: [{ agent: "claude-code", support: "enforced" }],
+    });
+    expect(caps["run-checks"]?.detail).toMatchObject({
+      declared: ["check"],
+      allowed: ["check"],
+      customRules: ["make lint"],
+    });
+    expect(caps.research).toMatchObject({
+      requested: "on",
+      agents: [{ agent: "claude-code", support: "enforced" }],
+    });
+    // A GitHub name is not a key.
+    expect(
+      (
+        await world.cli([
+          "dispatch",
+          "capabilities",
+          "--repository",
+          "acme/widgets",
+          "--config",
+          cfg,
+        ])
+      ).json.error,
+    ).toBe("usage");
+  });
+});
+
 describe("issue #206 (R1): dispatch readiness", () => {
   test("the trusted base's declared checks, by configuration key, before any authorization", async () => {
     world = createWorld();
@@ -1629,6 +1703,107 @@ describe("comforge dispatch: remote signed control in operator mode (0.3.0)", ()
     const { controlComment } = await import("@comforge/dispatch/control");
     return controlComment(envelope as never).body;
   };
+
+  test("issue #206 R2: prepare derives the policy-bound grant; signed elsewhere, it launches; a changed policy refuses it", async () => {
+    world = createWorld();
+    withRepository(world);
+    world.specIssue(TICKET);
+    const owner = await pinned();
+    const cfg = signedConfig(world, owner.key);
+    const jobId = (await world.cli(["dispatch", "scan", "--record", "--config", cfg])).json.items[0]
+      .jobId as string;
+    const prepared = await world.cli([
+      "dispatch",
+      "prepare",
+      jobId,
+      "--hours",
+      "2",
+      "--config",
+      cfg,
+    ]);
+    expect(prepared.code).toBe(0);
+    const { payload, payloadDigest, review, configRevision } = prepared.json;
+    // The engine filled every binding: the job, the policy per agent, a fresh nonce and expiry.
+    const inspected = await jobOf(world, cfg, jobId);
+    expect(payload).toMatchObject({
+      jobId,
+      repository: "acme/widgets",
+      repositoryId: REPO_ID,
+      agents: ["claude-code"],
+      policy: inspected.policy,
+    });
+    expect(payload.policy["claude-code"]).toMatch(/^[0-9a-f]{64}$/);
+    expect(payloadDigest).toMatch(/^[0-9a-f]{64}$/);
+    expect(configRevision).toBe(createHash("sha256").update(readFileSync(cfg)).digest("hex"));
+    // What is approved, for the person signing: the policy itself, by agent.
+    expect(review.policies[0]).toMatchObject({
+      agent: "claude-code",
+      digest: payload.policy["claude-code"],
+    });
+    // Nothing was recorded by preparing.
+    expect((await jobOf(world, cfg, jobId)).state).toBe("awaiting_authorization");
+
+    const { signAuthorization } = await import("@comforge/dispatch/sign");
+    const grant = path.join(world.root, "grant.json");
+    // Tampered after signing: refused, and nothing is spent.
+    const signed = signAuthorization(payload, owner.privatePem);
+    writeFileSync(
+      grant,
+      JSON.stringify({ ...signed, authorization: { ...signed.authorization, maxLaunches: 3 } }),
+    );
+    expect(
+      (await world.cli(["dispatch", "authorize", jobId, "--grant", grant, "--config", cfg])).json
+        .error,
+    ).toBe("unauthorized");
+    // An agent this dispatcher does not allow cannot even be prepared.
+    expect(
+      (await world.cli(["dispatch", "prepare", jobId, "--client", "codex", "--config", cfg])).json
+        .error,
+    ).toBe("policy-denied");
+
+    // The repository's policy changes after the grant was prepared and signed: refused.
+    const original = readFileSync(cfg, "utf8");
+    const changed = JSON.parse(original);
+    changed.repositories.widgets.agentPolicy = { mode: "enforce", commands: ["sh check.sh"] };
+    writeFileSync(cfg, JSON.stringify(changed));
+    writeFileSync(grant, JSON.stringify(signed));
+    const refused = await world.cli([
+      "dispatch",
+      "authorize",
+      jobId,
+      "--grant",
+      grant,
+      "--config",
+      cfg,
+    ]);
+    expect(refused.json.error).toBe("unauthorized");
+    expect(refused.json.detail.reason).toBe("policy-changed");
+    expect((await jobOf(world, cfg, jobId)).state).toBe("awaiting_authorization");
+
+    // Prepared again under the configuration in force, signed elsewhere: applied, and it runs.
+    const fresh = (await world.cli(["dispatch", "prepare", jobId, "--config", cfg])).json.payload;
+    expect(fresh.policy["claude-code"]).not.toBe(payload.policy["claude-code"]);
+    writeFileSync(grant, JSON.stringify(signAuthorization(fresh, owner.privatePem)));
+    const applied = await world.cli([
+      "dispatch",
+      "authorize",
+      jobId,
+      "--grant",
+      grant,
+      "--config",
+      cfg,
+    ]);
+    expect([applied.code, applied.json.state]).toEqual([0, "ready"]);
+    // A replay of the same signed grant is never applied twice.
+    expect(
+      (await world.cli(["dispatch", "authorize", jobId, "--grant", grant, "--config", cfg])).json
+        .error,
+    ).toBeDefined();
+    const run = await runOnce(world, cfg);
+    expect(run.json.job).toMatchObject({ state: "completed" });
+    // Names and digests only, nowhere a value.
+    expect(JSON.stringify(prepared.json)).not.toMatch(/PRIVATE KEY|ghp_/);
+  }, 60_000);
 
   test("an owner-signed grant posted on the issue is found by the poll and delivered, with operator-mode lifecycle authority", async () => {
     world = createWorld();
