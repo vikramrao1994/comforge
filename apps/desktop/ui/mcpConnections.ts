@@ -5,7 +5,7 @@
  * starts a server: the owner chooses, the handshake is confirmed natively, the save is reviewed.
  */
 import type { Label } from "./model.ts";
-import type { McpPolicyServer } from "./permissions.ts";
+import type { McpPolicyServer, McpRemoteAuth } from "./permissions.ts";
 
 export type McpClient = "claude-code" | "codex" | "opencode";
 export type McpScope = "user" | "local" | "project";
@@ -21,6 +21,8 @@ export interface DiscoveredServer {
   args: (string | null)[];
   envNames: string[];
   host: string | null;
+  /** dispatch 0.8.0 (R5): a remote server's URL as a policy names it (origin and path), or null. */
+  url?: string | null;
   enabled: boolean;
   compatibility: { ok: true } | { ok: false; reason: string };
   inPolicy: string | null;
@@ -28,7 +30,7 @@ export interface DiscoveredServer {
 
 export interface PolicyServerState {
   alias: string;
-  state: "present" | "command-missing";
+  state: "present" | "command-missing" | "remote";
   differsFrom: string[];
 }
 
@@ -67,7 +69,10 @@ export const SCOPE_NAME: Record<McpScope, string> = {
 const REASON: Record<string, string> = {
   "client-not-enforceable":
     "This client cannot be given exactly a repository's servers: a job there gets none.",
-  "not-stdio": "A remote server: a repository policy holds local (stdio) servers only.",
+  "not-stdio": "Not a transport the dispatcher's broker speaks.",
+  "legacy-sse": "Legacy SSE transport: not supported. Use the server's Streamable HTTP endpoint.",
+  "hidden-url":
+    "Its URL path looks like it holds a secret: add it by hand with a credential reference.",
   "command-not-found": "Its command is not installed where the dispatcher runs.",
   "hidden-arguments": "An argument looks like a secret: enter the server by hand instead.",
   "unreadable-entry": "Written in a form that is not read; nothing is guessed.",
@@ -142,19 +147,27 @@ export function policyServerFrom(
   s: DiscoveredServer,
   probe: Probe,
   chosen: readonly string[],
+  /** A remote server's sign-in, chosen by the owner (dispatch 0.8.0, R5). */
+  auth: McpRemoteAuth = { kind: "none" },
 ): McpPolicyServer | null {
-  if (!s.compatibility.ok || s.args.some((a) => a === null)) return null;
-  const command = s.resolvedCommand ?? s.command;
-  if (!command?.startsWith("/")) return null;
+  if (!s.compatibility.ok) return null;
   const tools = probe.tools.filter((t) => chosen.includes(t.name) && !refusedTool(t));
   if (tools.length === 0) return null;
+  const pins = Object.fromEntries(tools.map((t) => [t.name, t.pin]));
+  if (s.transport === "http") {
+    if (!s.url?.startsWith("https://")) return null;
+    return { url: s.url, auth, tools: tools.map((t) => t.name), readOnly: true, pins };
+  }
+  if (s.args.some((a) => a === null)) return null;
+  const command = s.resolvedCommand ?? s.command;
+  if (!command?.startsWith("/")) return null;
   return {
     command,
     args: s.args as string[],
     env: s.envNames,
     tools: tools.map((t) => t.name),
     readOnly: true,
-    pins: Object.fromEntries(tools.map((t) => [t.name, t.pin])),
+    pins,
   };
 }
 

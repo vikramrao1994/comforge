@@ -52,6 +52,28 @@ describe("#206 R4: choosing a discovered server", () => {
     expect(policyServerFrom(found({ compatibility: { ok: false, reason: "not-stdio" } }), probe, ["search"])).toBeNull();
   });
 
+  test("R5: a remote server is drafted by its URL and a sign-in by name, never a value", () => {
+    const remote = found({ transport: "http", command: null, resolvedCommand: null, args: [], envNames: [], url: "https://mcp.example/notes" });
+    const bearer = { kind: "bearer" as const, secret: "NOTES_TOKEN" };
+    expect(policyServerFrom(remote, probe, ["search"], bearer)).toEqual({
+      url: "https://mcp.example/notes",
+      auth: bearer,
+      tools: ["search"],
+      readOnly: true,
+      pins: { search: "a".repeat(64) },
+    });
+    expect(policyServerFrom({ ...remote, url: "http://mcp.example/notes" }, probe, ["search"])).toBeNull();
+    const before = config();
+    const after = setMcpServer(
+      before,
+      "widgets",
+      "notes",
+      policyServerFrom(remote, probe, ["search"], bearer) as NonNullable<ReturnType<typeof policyServerFrom>>,
+    );
+    expect(mcpOf(after.repositories.widgets).notes).toMatchObject({ url: "https://mcp.example/notes", auth: bearer });
+    expect(mcpOf(after.repositories.widgets).notes?.command).toBeUndefined();
+  });
+
   test("compatibility reads as an outcome with its reason", () => {
     expect(compatibilityOf(found()).text).toBe("Can be added");
     expect(compatibilityOf(found({ inPolicy: "notes" })).text).toBe("In this policy");

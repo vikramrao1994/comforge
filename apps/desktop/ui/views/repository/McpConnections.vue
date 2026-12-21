@@ -25,7 +25,8 @@ import {
   refusedTool,
   SCOPE_NAME,
 } from "../../mcpConnections.ts";
-import { mcpOf, setMcpServer } from "../../permissions.ts";
+import { type McpRemoteAuth, mcpOf, setMcpServer } from "../../permissions.ts";
+import ChoiceControl from "../../components/ChoiceControl.vue";
 import { useRepositoryDraft } from "../../repositoryDraft.ts";
 import { useBridge } from "../../store.ts";
 
@@ -123,7 +124,27 @@ function pick(s: DiscoveredServer) {
   alias.value = aliasFor(s.alias, aliases.value);
 }
 const pickedProbe = computed(() => (picking.value ? probeOf(keyOf(picking.value)) : undefined));
-const drafted = computed(() => (picking.value && pickedProbe.value ? policyServerFrom(picking.value, pickedProbe.value, chosen.value) : null));
+// A remote server's sign-in (dispatch 0.8.0, R5): secrets by variable name only.
+const authKind = ref<"none" | "bearer" | "oauth">("none");
+const bearerName = ref("");
+const oauth = ref({ tokenUrl: "", clientId: "", refreshSecret: "" });
+const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+const auth = computed<McpRemoteAuth | null>(() => {
+  if (authKind.value === "none") return { kind: "none" };
+  if (authKind.value === "bearer") return NAME.test(bearerName.value) ? { kind: "bearer", secret: bearerName.value } : null;
+  const o = oauth.value;
+  return o.tokenUrl.startsWith("https://") && o.clientId.trim() && NAME.test(o.refreshSecret)
+    ? { kind: "oauth", tokenUrl: o.tokenUrl, clientId: o.clientId.trim(), refreshSecret: o.refreshSecret }
+    : null;
+});
+const AUTH_KINDS = [
+  { value: "none" as const, label: "None" },
+  { value: "bearer" as const, label: "Bearer token" },
+  { value: "oauth" as const, label: "OAuth refresh" },
+];
+const drafted = computed(() =>
+  picking.value && pickedProbe.value && auth.value ? policyServerFrom(picking.value, pickedProbe.value, chosen.value, auth.value) : null,
+);
 const aliasOk = computed(() => /^[a-z][a-z0-9-]{0,31}$/.test(alias.value) && !aliases.value.includes(alias.value));
 function draftServer() {
   const d = repo.draft.value;
@@ -184,7 +205,8 @@ const argsText = (s: DiscoveredServer) => s.args.map((a) => a ?? "‹hidden›")
     <template v-if="picking">
       <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-arrow-left" @click="picking = null">All servers</UButton>
       <h3>{{ picking.alias }} <span class="muted">· {{ CLIENT_NAME[picking.client] }}, {{ SCOPE_NAME[picking.scope] }}</span></h3>
-      <p class="muted"><code>{{ picking.resolvedCommand ?? picking.command }} {{ argsText(picking) }}</code></p>
+      <p v-if="picking.transport === 'http'" class="muted"><code>{{ picking.url }}</code> · Streamable HTTP, reached by the dispatcher only; the agent never gets its credential.</p>
+      <p v-else class="muted"><code>{{ picking.resolvedCommand ?? picking.command }} {{ argsText(picking) }}</code></p>
       <p v-if="picking.envNames.length" class="muted">Needs {{ picking.envNames.join(", ") }}: give values through the dispatcher's environment; values in the client's settings are not used.</p>
       <UButton v-if="!pickedProbe" size="sm" icon="i-lucide-list-checks" :loading="probing === keyOf(picking)" :disabled="probing !== null" @click="probe(picking)">List its tools</UButton>
       <p v-if="failureOf(keyOf(picking))" class="muted">{{ failureOf(keyOf(picking)) }}</p>
@@ -203,6 +225,23 @@ const argsText = (s: DiscoveredServer) => s.args.map((a) => a ?? "‹hidden›")
           </li>
         </ul>
         <p class="pref-note">Hints are the server's own word. Each chosen tool is pinned to the schema it listed now: if it changes, the proxy refuses it until you review again.</p>
+        <template v-if="picking.transport === 'http'">
+          <p id="mcp-auth-label" class="pref-label">How the dispatcher signs in</p>
+          <ChoiceControl v-model="authKind" :items="AUTH_KINDS" labelledby="mcp-auth-label" />
+          <template v-if="authKind === 'bearer'">
+            <label for="mcp-bearer" class="pref-label">Variable holding the token</label>
+            <UInput id="mcp-bearer" class="w-full" v-model="bearerName" size="sm" placeholder="NOTES_TOKEN" spellcheck="false" autocomplete="off" />
+          </template>
+          <template v-if="authKind === 'oauth'">
+            <label for="mcp-token-url" class="pref-label">Token endpoint</label>
+            <UInput id="mcp-token-url" class="w-full" v-model="oauth.tokenUrl" size="sm" placeholder="https://auth.example/token" spellcheck="false" autocomplete="off" />
+            <label for="mcp-client-id" class="pref-label">Client id</label>
+            <UInput id="mcp-client-id" class="w-full" v-model="oauth.clientId" size="sm" spellcheck="false" autocomplete="off" />
+            <label for="mcp-refresh" class="pref-label">Variable holding the refresh token</label>
+            <UInput id="mcp-refresh" class="w-full" v-model="oauth.refreshSecret" size="sm" placeholder="NOTES_REFRESH_TOKEN" spellcheck="false" autocomplete="off" />
+          </template>
+          <p class="pref-note">Names only: give the value in Environment. It stays with the dispatcher and is sent only to this server. The server's tools are its own: a successful call says nothing about whether its answer is right.</p>
+        </template>
         <label for="mcp-alias" class="pref-label">Name in this policy</label>
         <UInput id="mcp-alias" v-model="alias" size="sm" spellcheck="false" autocomplete="off" />
         <p v-if="!aliasOk" class="muted">Lower-case letters, digits and dashes, starting with a letter, not already used.</p>

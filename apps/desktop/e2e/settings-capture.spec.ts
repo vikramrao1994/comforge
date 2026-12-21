@@ -108,7 +108,7 @@ for (const size of SIZES)
         await page.getByRole("button", { name: "Add a server" }).click();
         await settle(page);
         await shot(page, "13a-mcp-discovered", false);
-        await page.getByRole("button", { name: "Choose tools" }).click();
+        await page.getByRole("button", { name: "Choose tools" }).first().click();
         await page.getByRole("button", { name: "List its tools" }).click();
         await settle(page);
         await page.getByRole("checkbox", { name: "search_notes" }).check();
@@ -119,6 +119,19 @@ for (const size of SIZES)
         await page.locator(".save-bar").getByRole("button", { name: "Review" }).click();
         await settle(page);
         await shot(page, "13c-mcp-save-review", false);
+        // R5: a remote server, signed in by a variable's name.
+        await open(page, "settings-mcp", "repo-capabilities");
+        await page.getByRole("button", { name: "Add a server" }).click();
+        await page.getByRole("button", { name: "Choose tools" }).nth(1).click();
+        await page.getByRole("button", { name: "List its tools" }).click();
+        await settle(page);
+        await page.getByRole("checkbox", { name: "search_issues" }).check();
+        await page.getByRole("radio", { name: "OAuth refresh" }).click();
+        await page.getByLabel("Token endpoint").fill("https://auth.tracker.example/token");
+        await page.getByLabel("Client id").fill("comforge-studio");
+        await page.getByLabel("Variable holding the refresh token").fill("TRACKER_REFRESH_TOKEN");
+        await settle(page);
+        await shot(page, "13d-mcp-remote-sign-in", false);
         await open(page, "settings-mcp", "follow-up");
         await page.getByText("Tools used").click();
         await settle(page);

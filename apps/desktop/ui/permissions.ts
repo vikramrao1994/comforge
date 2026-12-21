@@ -283,8 +283,26 @@ export function setResearch(
 }
 
 /** Issue #206 R4: one MCP server of the policy, as the dispatch configuration writes it. */
+/** dispatch 0.8.0 (R5): how the dispatcher's broker signs in to a remote server; secrets by name. */
+export type McpRemoteAuth =
+  | { kind: "none" }
+  | { kind: "bearer"; secret: string }
+  | {
+      kind: "oauth";
+      tokenUrl: string;
+      clientId: string;
+      refreshSecret: string;
+      clientSecret?: string;
+      scope?: string;
+    };
+
 export interface McpPolicyServer {
-  command: string;
+  /** A local server's program; absent for a remote one. */
+  command?: string;
+  /** dispatch 0.8.0 (R5): a remote server over Streamable HTTP. */
+  url?: string;
+  auth?: McpRemoteAuth;
+  allowPrivate?: true;
   args?: string[];
   env?: string[];
   tools: string[];
@@ -311,7 +329,10 @@ export function setMcpServer(
     if (server === null) delete mcp[alias];
     else {
       mcp[alias] = {
-        command: server.command,
+        ...(server.url
+          ? { url: server.url, ...(server.auth ? { auth: server.auth } : {}) }
+          : { command: server.command }),
+        ...(server.allowPrivate ? { allowPrivate: true as const } : {}),
         ...(server.args?.length ? { args: [...server.args] } : {}),
         ...(server.env?.length ? { env: [...server.env] } : {}),
         tools: [...server.tools],

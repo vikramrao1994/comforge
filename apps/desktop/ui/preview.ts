@@ -326,8 +326,25 @@ const scenarios: Record<string, () => Fake> = {
             args: [],
             envNames: [],
             host: "mcp.tracker.example",
+            url: "https://mcp.tracker.example/mcp",
             enabled: true,
-            compatibility: { ok: false, reason: "not-stdio" },
+            compatibility: { ok: true },
+            inPolicy: null,
+          },
+          {
+            client: "claude-code",
+            scope: "user",
+            source: "~/.claude.json",
+            alias: "legacy-feed",
+            transport: "sse",
+            command: null,
+            resolvedCommand: null,
+            args: [],
+            envNames: [],
+            host: "feed.example",
+            url: null,
+            enabled: true,
+            compatibility: { ok: false, reason: "legacy-sse" },
             inPolicy: null,
           },
           {
@@ -379,6 +396,17 @@ const scenarios: Record<string, () => Fake> = {
           failure: null,
           truncated: false,
         },
+        tracker: {
+          ok: true,
+          server: { name: "tracker", version: "3.1.0" },
+          tools: [
+            { name: "search_issues", readOnlyHint: true, destructiveHint: null, pin: pin("1") },
+            { name: "get_issue", readOnlyHint: true, destructiveHint: null, pin: pin("2") },
+            { name: "close_issue", readOnlyHint: null, destructiveHint: true, pin: pin("3") },
+          ],
+          failure: null,
+          truncated: false,
+        },
         docs: {
           ok: true,
           server: { name: "docs", version: "2.0.0" },
@@ -401,6 +429,10 @@ const scenarios: Record<string, () => Fake> = {
               endedAt: "2026-12-20T09:20:00.000Z",
               tools: {
                 schema: "comforge-tool-evidence/v1",
+                method: "broker",
+                assurance: "same-user",
+                attempt: 1,
+                refusedSessions: 0,
                 servers: [
                   {
                     server: "docs",
