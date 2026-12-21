@@ -57,10 +57,8 @@ pub fn drive(handle: AppHandle) {
     let Ok(script) = std::fs::read_to_string(dir.join("journey.js")) else { return };
     std::thread::spawn(move || {
         let Some(window) = handle.get_webview_window("main") else { return };
-        // A covered window's animation frames stop: the journey is one a person can see.
-        let _ = window.set_always_on_top(true);
-        let _ = window.set_focus();
-        // A locked or sleeping screen covers every window; WebKit is asked to draw all the same.
+        // A covered window's animation frames stop; this one is asked to draw all the same, so it
+        // needs neither the focus nor the front. (A locked screen still draws nothing.)
         #[cfg(target_os = "macos")]
         let _ = window.with_webview(|webview| {
             let view = webview.inner() as *mut objc2::runtime::AnyObject;
