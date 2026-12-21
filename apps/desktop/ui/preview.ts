@@ -238,6 +238,12 @@ READINESS?.[0]?.checks.push({
   ],
 });
 if (READINESS?.[0]?.summary) Object.assign(READINESS[0].summary, { ownerPending: 1 });
+/**
+ * Issue #206 R4: what must still be live in a scenario (a pending question, an unexpired grant or
+ * budget) expires relative to when the preview loads. A fixed date made the keyboard answer
+ * journey fail once the wall clock passed it (the question showed as expired), on main too.
+ */
+const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
 const scenarios: Record<string, () => Fake> = {
   // Issue #206: a representative repository on the next engine (readiness, follow-up), with
   // bound values that are missing or unreadable in the credential store.
@@ -321,7 +327,7 @@ const scenarios: Record<string, () => Fake> = {
             source: "local",
             authorizationId: "1b4e28ba-2fa1-11d2-883f-0016d3cca427",
             delivery: "draft",
-            expiresAt: "2026-12-21T10:00:00.000Z",
+            expiresAt: inHours(22),
           },
           ci: {
             state: "failing",
@@ -339,7 +345,7 @@ const scenarios: Record<string, () => Fake> = {
             reviewers: ["reviewer-one"],
             rounds: { used: 1, authorized: 2 },
             launches: { reserved: 2, authorized: 4 },
-            expiresAt: "2026-12-23T10:00:00.000Z",
+            expiresAt: inHours(46),
             stopped: null,
             jobs: [{ jobId: round, round: 1, trigger: "ci", head, at: "2026-12-20T10:12:05.000Z" }],
           },
@@ -360,7 +366,7 @@ const scenarios: Record<string, () => Fake> = {
             source: "follow-up",
             authorizationId: "6fa459ea-ee8a-3ca4-894e-db77e160355e",
             delivery: "draft",
-            expiresAt: "2026-12-21T10:12:05.000Z",
+            expiresAt: inHours(22),
           },
           followUpOf: { root, round: 1, trigger: "ci", evidence: ["test"] },
           updatedAt: "2026-12-20T10:12:06.000Z",
@@ -458,7 +464,7 @@ const scenarios: Record<string, () => Fake> = {
             kind: "question",
             state: "pending",
             text: "The runbook references two API versions. Which should the documentation describe?",
-            expiresAt: "2026-12-21T10:00:00.000Z",
+            expiresAt: inHours(1),
           },
         }),
       ],

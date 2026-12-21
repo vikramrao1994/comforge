@@ -126,7 +126,8 @@ describe("the screens", () => {
         reviewers: null,
         rounds: { used: 1, authorized: 2 },
         launches: { reserved: 2, authorized: 4 },
-        expiresAt: "2026-12-23T10:00:00.000Z",
+        // Live for the test, whenever it runs (issue #206 R4: no wall-clock fixture).
+        expiresAt: new Date(Date.now() + 46 * 3_600_000).toISOString(),
         stopped: null,
         jobs: [{ jobId: `job-${"2".repeat(32)}`, round: 1, trigger: "ci", head: HEAD, at: "2026-12-20T10:00:05.000Z" }],
       },
