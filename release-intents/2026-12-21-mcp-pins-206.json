@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Pins @comforge/cli 0.28.0 and takes @comforge/dispatch 0.8.0 as its peer; a prepared record of the dispatch control now binds the approved policy and follow-up budget, so a stored record cannot disagree with its payload.",
+  "breaking": null,
+  "covers": [
+    "5478c3aa4f05e107d767d4032766fca261636f5c"
+  ]
+}
