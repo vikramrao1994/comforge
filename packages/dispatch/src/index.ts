@@ -452,6 +452,7 @@ export function agentRegistryFor(
     registry.register(makeDeclared(id, definition));
   return registry;
 }
+export { type EnvironmentProbe, type ProbeHost, probeEnvironment, tcpReach } from "./envProbe.ts";
 // Revision 2 (R7): a request's detail sealed to a host's pinned key, and answers sealed back.
 export {
   answerBinding,

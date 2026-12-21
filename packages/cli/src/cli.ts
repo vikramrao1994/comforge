@@ -331,6 +331,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--server",
     "--scope",
     "--timeout",
+    "--probe",
     "--delivery",
     "--hours",
     "--launches",
@@ -730,6 +731,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
           ? { grant: path.resolve(rt.cwd, str(p, "--grant") as string) }
           : {}),
         ...(str(p, "--client") !== undefined ? { client: str(p, "--client") } : {}),
+        ...(p.flags.has("--probe") ? { probe: true } : {}),
         ...(str(p, "--server") !== undefined ? { server: str(p, "--server") } : {}),
         ...(str(p, "--scope") !== undefined ? { scope: str(p, "--scope") } : {}),
         ...(int("--timeout") !== undefined ? { timeout: int("--timeout") } : {}),

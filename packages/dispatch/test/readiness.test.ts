@@ -210,3 +210,37 @@ describe("#206 R4: MCP servers in readiness", () => {
     ]);
   });
 });
+
+describe("#206 R4: the owner's network and browser probes", () => {
+  const checks: DeclaredCheck[] = [
+    { name: "e2e", run: ["bun", "run", "test"], required: true, requires: { browser: true } },
+    { name: "online", run: ["bun", "run", "test"], required: true, requires: { network: true } },
+  ];
+  const run = (probed: Parameters<typeof planReadiness>[0]["probed"]) =>
+    planReadiness({
+      checks,
+      policy: policy(),
+      agentPath: AGENT,
+      verificationPath: VERIFY,
+      verifyValues: [],
+      resolve,
+      probed,
+    }).checks.map((c) => [c.name, c.status, c.findings.map((f) => f.reason)]);
+
+  test("without a probe a declared need stays unknown, never ready", () => {
+    expect(run(null)).toEqual([
+      ["e2e", "unknown", ["browser-not-probed"]],
+      ["online", "unknown", ["network-not-probed"]],
+    ]);
+  });
+  test("a probe that found them makes them ready; one that did not names what is missing", () => {
+    expect(run({ network: "reachable", browser: "found" })).toEqual([
+      ["e2e", "ready", []],
+      ["online", "ready", []],
+    ]);
+    expect(run({ network: "unreachable", browser: "not-found" })).toEqual([
+      ["e2e", "missing", ["browser-missing"]],
+      ["online", "missing", ["network-unreachable"]],
+    ]);
+  });
+});

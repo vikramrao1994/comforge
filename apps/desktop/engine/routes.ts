@@ -228,9 +228,19 @@ export const ROUTES = {
    */
   readiness: route(
     "read",
-    z.strictObject({ repositoryKey: repositoryKey.optional(), client: agentId.optional() }),
+    z.strictObject({
+      repositoryKey: repositoryKey.optional(),
+      client: agentId.optional(),
+      // Issue #206 R4: the owner's bounded network and browser probes, only when asked.
+      probe: z.boolean().optional(),
+    }),
     (p) => ({
-      args: ["readiness", ...opt(p.repositoryKey, "--repository"), ...opt(p.client, "--client")],
+      args: [
+        "readiness",
+        ...opt(p.repositoryKey, "--repository"),
+        ...opt(p.client, "--client"),
+        ...flag(p.probe, "--probe"),
+      ],
     }),
   ),
   /** cli 0.28.0+ (issue #206 R3): a repository's capabilities as outcomes, by key. */

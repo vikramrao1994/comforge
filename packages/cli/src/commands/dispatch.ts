@@ -73,7 +73,7 @@ export const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly str
   doctor: ["--offline", "--repository"],
   policy: ["--repository", "--client"],
   // 0.28.0 (issue #206 R1): the declared checks' readiness, by configuration key.
-  readiness: ["--repository", "--client"],
+  readiness: ["--repository", "--client", "--probe"],
   // 0.28.0 (issue #206 R3): what a job may do, as outcomes, with each agent's support.
   capabilities: ["--repository"],
   // 0.28.0 (issue #206 R2): a held job whose work the lifecycle shows delivered outside it.
@@ -205,6 +205,8 @@ export interface DispatchOptions {
   requestId?: string;
   text?: string;
   client?: string;
+  /** readiness (0.28.0, issue #206 R4): the owner's bounded network and browser probes. */
+  probe?: boolean;
   /** 0.28.0 (issue #206 R4): `mcp-probe`'s server alias, and the discovered entry's scope. */
   server?: string;
   scope?: string;
@@ -1445,7 +1447,9 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
       }
       case "readiness": {
         // 0.28.0 (issue #206 R1): whether each declared check can be attempted, before any
-        // authorization. Read-only and passive: nothing is run, probed or installed.
+        // authorization. Read-only and passive: nothing is run, probed or installed, unless the
+        // owner asks with `--probe` (issue #206 R4): one connection to GitHub and a look for a
+        // browser runtime, bounded.
         if (typeof (dispatcher as { readiness?: unknown }).readiness !== "function")
           return fail("usage", "this @comforge/dispatch has no readiness: 0.8.0 or later");
         return {
@@ -1455,9 +1459,11 @@ export async function dispatch(rt: Runtime, options: DispatchOptions): Promise<C
               readiness(o: {
                 repository?: string;
                 agent?: string;
+                probe?: boolean;
               }): Promise<Record<string, unknown>>;
             }
           ).readiness({
+            ...(options.probe ? { probe: true } : {}),
             ...(options.repository ? { repository: options.repository } : {}),
             ...(options.client ? { agent: options.client } : {}),
           })),

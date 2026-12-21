@@ -59,6 +59,10 @@ export const READINESS_REASONS = [
   "network-not-probed",
   /** Declared browser runtime: not probed. */
   "browser-not-probed",
+  /** 0.8.0 (issue #206 R4): the owner's probe could not reach the network from here. */
+  "network-unreachable",
+  /** 0.8.0 (issue #206 R4): the owner's probe found no browser runtime here. */
+  "browser-missing",
 ] as const;
 export type ReadinessReason = (typeof READINESS_REASONS)[number];
 
@@ -96,6 +100,8 @@ export interface ReadinessInput {
   verifyValues: readonly string[];
   /** Injectable for tests: where a program resolves, or null. */
   resolve?: (program: string, path: string) => string | null;
+  /** 0.8.0 (issue #206 R4): what the owner's own probe found, when they ran one. */
+  probed?: { network: "reachable" | "unreachable"; browser: "found" | "not-found" } | null;
 }
 
 /**
@@ -212,7 +218,16 @@ export function planReadiness(input: ReadinessInput): {
           subject: name,
           remedy: `Bind ${name} to the verification phase (Studio: Environment), with its exact name.`,
         });
-    if (check.requires?.network)
+    if (check.requires?.network && input.probed?.network === "unreachable")
+      findings.push({
+        status: "missing",
+        reason: "network-unreachable",
+        phase: "verification",
+        subject: "network",
+        remedy:
+          "The probe could not reach GitHub from here: check the dispatcher's network and proxy settings.",
+      });
+    else if (check.requires?.network && input.probed?.network !== "reachable")
       findings.push({
         status: "unknown",
         reason: "network-not-probed",
@@ -221,7 +236,16 @@ export function planReadiness(input: ReadinessInput): {
         remedy:
           "It declares a network need, which is not probed: run it where the network is known to be reachable.",
       });
-    if (check.requires?.browser)
+    if (check.requires?.browser && input.probed?.browser === "not-found")
+      findings.push({
+        status: "missing",
+        reason: "browser-missing",
+        phase: "verification",
+        subject: "browser",
+        remedy:
+          "No browser runtime was found where verification runs: install the one the check uses (for example with its test tool's install command).",
+      });
+    else if (check.requires?.browser && input.probed?.browser !== "found")
       findings.push({
         status: "unknown",
         reason: "browser-not-probed",

@@ -92,6 +92,13 @@ for (const size of SIZES)
         await shot(page, "11-reconcile-evidence", false);
       });
 
+      test("the owner's network and browser probe", async ({ page }) => {
+        await open(page, "settings-large", "repo-readiness");
+        await page.getByRole("button", { name: "Probe network and browser" }).click();
+        await settle(page);
+        await shot(page, "15-readiness-probed");
+      });
+
       test("MCP connections and the tools a job used", async ({ page }) => {
         await open(page, "settings-mcp", "repo-capabilities");
         await page.getByText("Use MCP tools").scrollIntoViewIfNeeded();

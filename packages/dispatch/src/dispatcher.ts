@@ -68,6 +68,7 @@ import {
   verifyCommand,
 } from "./control.ts";
 import { loadDetailSigner } from "./detailSigner.ts";
+import { type ProbeHost, probeEnvironment, tcpReach } from "./envProbe.ts";
 import {
   type CloudEventLike,
   type CloudEventProducer,
@@ -323,6 +324,8 @@ export interface DispatcherOptions {
   random?: { uuid(): string; nonce(): string; fraction?(): number };
   /** Facts about the machine, for the isolation checks; default the real ones. */
   host?: HostFacts;
+  /** 0.8.0 (issue #206 R4): injectable for tests: what the owner's readiness probe reads. */
+  probeHost?: ProbeHost;
   /** Directory for per-attempt scratch files; default the OS temp directory. */
   scratchParent?: string;
   /**
@@ -6322,11 +6325,30 @@ export function createDispatcher(options: DispatcherOptions) {
    * base's declarations and this configuration (`readiness.ts`). A repository whose declarations
    * cannot be read says so (`declared: "unavailable"`); nothing is called ready from no facts.
    */
-  async function readiness(opts: { repository?: string; agent?: string } = {}) {
+  async function readiness(opts: { repository?: string; agent?: string; probe?: boolean } = {}) {
     if (opts.repository !== undefined && !config.repositories[opts.repository])
       fail("usage", `no repository ${opts.repository} in the dispatch configuration`, {
         repository: opts.repository,
       });
+    // Issue #206 R4: only when the owner asks, bounded, and reported with what it found.
+    const probed = opts.probe
+      ? await probeEnvironment(
+          options.probeHost ?? {
+            home: host.home,
+            env: options.env,
+            platform: host.platform,
+            exists: (f) => existsSync(f),
+            list: (d) => {
+              try {
+                return readdirSync(d);
+              } catch {
+                return [];
+              }
+            },
+            reach: tcpReach,
+          },
+        )
+      : null;
     const out: Record<string, unknown>[] = [];
     for (const key of Object.keys(config.repositories).sort()) {
       if (opts.repository !== undefined && key !== opts.repository) continue;
@@ -6394,11 +6416,12 @@ export function createDispatcher(options: DispatcherOptions) {
           agentPath: agentEnvironment(options.env, exe, client).PATH ?? "",
           verificationPath: options.env.PATH ?? "",
           verifyValues: p.secrets.verify,
+          probed,
         });
         out.push({ ...base, declared: "trusted-base", problem: null, ...plan });
       }
     }
-    return { schema: SCHEMAS.result, readiness: out, at: now() };
+    return { schema: SCHEMAS.result, readiness: out, ...(probed ? { probed } : {}), at: now() };
   }
 
   /**

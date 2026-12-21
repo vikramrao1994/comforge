@@ -53,7 +53,14 @@ type State =
   | { status: "read"; agents: AgentReadiness[]; at: number };
 
 const state = ref<State>({ status: "loading" });
-async function read() {
+// Issue #206 R4: a declared network or browser need is unknown until the owner probes it.
+const unprobed = computed(
+  () =>
+    state.value.status === "read" &&
+    state.value.agents.some((a) => a.checks?.some((c) => c.findings?.some((f) => f.reason === "network-not-probed" || f.reason === "browser-not-probed"))),
+);
+const probed = ref<{ network: string; browser: string; browserKind: string | null } | null>(null);
+async function read(probe = false) {
   const resolution = repo.identity.value;
   if (!resolution.ok) {
     state.value = { status: "failed", message: `${resolution.message} ${resolution.recovery}` };
@@ -61,7 +68,11 @@ async function read() {
   }
   state.value = { status: "loading" };
   try {
-    const r = await bridge.read<{ readiness?: unknown }>("readiness", { repositoryKey: resolution.key });
+    const r = await bridge.read<{ readiness?: unknown; probed?: { network: string; browser: string; browserKind: string | null } }>("readiness", {
+      repositoryKey: resolution.key,
+      ...(probe ? { probe: true } : {}),
+    });
+    if (probe) probed.value = r?.probed ?? null;
     const agents = Array.isArray(r?.readiness) ? (r.readiness as AgentReadiness[]).filter((a) => a?.repository === resolution.key) : [];
     state.value = { status: "read", agents, at: Date.now() };
   } catch (error) {
@@ -181,8 +192,13 @@ const active = computed(() =>
   <section class="pref-section" aria-labelledby="ready-heading">
     <div class="section-head">
       <h2 id="ready-heading" class="pref-heading">Checks, one by one</h2>
-      <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-refresh-cw" :disabled="state.status === 'loading'" @click="read">Check again</UButton>
+      <div class="bar">
+        <UButton v-if="unprobed || probed" size="sm" color="neutral" variant="outline" icon="i-lucide-radar" :disabled="state.status === 'loading'" @click="read(true)">Probe network and browser</UButton>
+        <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-refresh-cw" :disabled="state.status === 'loading'" @click="read()">Check again</UButton>
+      </div>
     </div>
+    <p v-if="unprobed && !probed" class="pref-note">Some checks need the network or a browser. Probing makes one connection to GitHub and looks for an installed browser here; nothing is launched.</p>
+    <p v-if="probed" class="pref-note">Probed here: network {{ probed.network }}, browser {{ probed.browser === "found" ? `found (${probed.browserKind})` : "not found" }}. A reachable network here does not prove every host a check uses is.</p>
 
     <template v-if="state.status === 'read'">
       <div v-if="totals" class="tally" role="group" aria-label="Readiness summary">

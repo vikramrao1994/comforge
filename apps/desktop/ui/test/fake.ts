@@ -375,7 +375,21 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         if (method === "readiness")
           return (
             state.readiness
-              ? { readiness: state.readiness.map((r) => ({ ...r, repository: String(params.repositoryKey ?? r.repository) })) }
+              ? params.probe
+                ? {
+                    // Issue #206 R4: as the engine would after a probe that reached the network and
+                    // found a browser: those needs are no longer unknown.
+                    probed: { network: "reachable", browser: "found", browserKind: "playwright" },
+                    readiness: state.readiness.map((r) => ({
+                      ...r,
+                      repository: String(params.repositoryKey ?? r.repository),
+                      checks: r.checks.map((c) => {
+                        const findings = c.findings.filter((f) => !/-not-probed$/.test(f.reason));
+                        return { ...c, findings, status: findings.length === 0 ? "ready" : c.status };
+                      }),
+                    })),
+                  }
+                : { readiness: state.readiness.map((r) => ({ ...r, repository: String(params.repositoryKey ?? r.repository) })) }
               : Promise.reject({ code: "usage", message: "dispatch <doctor|policy|scan|...> [JOB]", detail: {} })
           ) as never;
         return {} as never;
