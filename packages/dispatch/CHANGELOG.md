@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- Readiness and capabilities before authorization; `prepare()` derives the policy-bound unsigned grant for a job, recording nothing; prepared records bind `policy` and `followUp`; the preflight refuses declared programs missing from the agent's PATH; a result refused on delivery is redone.
+
 ## 0.7.0
 
 - Issue #198: a grant without a policy launches nothing (policy-unbound). Delivered heads' checks are classified; an owner-signed follow-up budget lets CI corrections and trusted review rounds run, one per head, each with a derived grant; follow-up stops or resumes it.

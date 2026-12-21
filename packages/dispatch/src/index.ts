@@ -433,7 +433,7 @@ export const systemProcesses: import("./ports.ts").ProcessPort = {
   terminate: (pid: number) => terminate(pid),
 };
 
-export const DISPATCH_VERSION = "0.7.0";
+export const DISPATCH_VERSION = "0.8.0";
 
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
