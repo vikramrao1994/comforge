@@ -192,7 +192,12 @@ import {
   transition,
   withEvent,
 } from "./store.ts";
-import { brokerEvidence } from "./toolEvidence.ts";
+import {
+  brokerEvidence,
+  type ToolUseSummary,
+  toolUseLine,
+  toolUseSummary,
+} from "./toolEvidence.ts";
 
 /**
  * The dispatcher: discovery, authorization, the durable queue and the supervised run of one job
@@ -241,6 +246,21 @@ const fail = (
  * The completion result as delivered: the agent's, with what it left out filled from its own
  * outcome (`outcome`, `summary`) and the usual type. Never overrides what the agent gave.
  */
+/**
+ * 0.8.0 (issue #206 R5): the completion's summary with one redacted line of tool use appended,
+ * kept within the contract's 3000 characters; unchanged without a summary to add.
+ */
+export function withToolUse(
+  completion: Record<string, unknown>,
+  use: ToolUseSummary | null,
+): Record<string, unknown> {
+  if (!use) return completion;
+  const summary = typeof completion.summary === "string" ? completion.summary : "";
+  const room = 3000 - summary.length - 2;
+  if (room < 120) return completion;
+  return { ...completion, summary: `${summary}\n\n${toolUseLine(use, Math.min(600, room))}` };
+}
+
 export function withOutcomeDefaults(
   completion: Record<string, unknown> | undefined,
   outcome: { status: "completed" | "blocked"; summary: string },
@@ -5232,6 +5252,19 @@ export function createDispatcher(options: DispatcherOptions) {
                 outcome: reported?.status ?? null,
                 failure,
                 ...(result.spawnError ? { started: false } : {}),
+                // Issue #206 R5: the attempt's tool use, as counts and short codes only.
+                ...(tools
+                  ? (() => {
+                      const t = toolUseSummary(tools);
+                      return {
+                        toolCalls: t.calls.succeeded + t.calls.failed,
+                        toolRefused: t.calls.refused,
+                        toolInterrupted: t.calls.interrupted,
+                        toolCoverage: t.coverage,
+                        toolAssurance: t.assurance,
+                      };
+                    })()
+                  : {}),
               },
             },
           ),
@@ -5462,7 +5495,16 @@ export function createDispatcher(options: DispatcherOptions) {
         initiative: prepared.initiative,
         title: outcome.title ?? c.ticket,
         // What the agent left out and its own outcome already says; the lifecycle sets identity.
-        result: withOutcomeDefaults(outcome.completion, outcome),
+        result: withToolUse(
+          withOutcomeDefaults(outcome.completion, outcome),
+          // Issue #206 R5: only when the repository opts in, and only this job's own record.
+          config.repositories[key]?.toolEvidence?.report === "summary"
+            ? (() => {
+                const ev = [...job.attempts].reverse().find((a) => a.tools)?.tools;
+                return ev ? toolUseSummary(ev, job.verifiedHead ?? null) : null;
+              })()
+            : null,
+        ),
         draft,
       };
       // The plan writes nothing: a refusal or a failure here leaves nothing to reconcile.
@@ -6183,6 +6225,11 @@ export function createDispatcher(options: DispatcherOptions) {
       // 0.4.0: the cleanup after the owner's merge, beside the delivery (never instead of it).
       // 0.4.0 (revision, R5): the newest grant receipts: applied, refused or deferred, and why.
       grants: (j.grantLog ?? []).slice(-10),
+      // 0.8.0 (issue #206 R5): the latest attempt's tool use, as a portable summary.
+      toolUse: (() => {
+        const ev = [...j.attempts].reverse().find((a) => a.tools)?.tools;
+        return ev ? toolUseSummary(ev, j.verifiedHead ?? null) : null;
+      })(),
       // 0.8.0 (issue #206 R2): where the approval stands, from the job's own records.
       approval: approvalOf({
         terminal: TERMINAL_STATES.includes(j.state),

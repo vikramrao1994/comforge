@@ -360,6 +360,15 @@ export const RepositoryEntrySchema = z
      * nothing follows a delivery (checks are read only as `recovery.ciWatchHours` says).
      */
     followUp: FollowUpConfigSchema.optional(),
+    /**
+     * 0.8.0 (issue #206 R5): whether a delivered job's completion report carries one redacted
+     * line of its MCP tool use (`summary`), or nothing (`private`, the default). The job record
+     * keeps the full evidence either way.
+     */
+    toolEvidence: z
+      .object({ report: z.enum(["private", "summary"]).default("private") })
+      .strict()
+      .optional(),
     /** 0.3.0: pinned signing keys for this repository's dispatch authorizations and commands. */
     signers: SignersSchema.optional(),
     /**

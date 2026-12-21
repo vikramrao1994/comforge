@@ -197,3 +197,105 @@ export function brokerEvidence(input: {
     truncated: input.truncated === true,
   };
 }
+
+/**
+ * 0.8.0 (issue #206 R5): the portable summary of one attempt's tool use, for status, events,
+ * the MCP dispatch control and, when the repository opts in, the completion report. Counts and
+ * names only: never arguments, results, URLs or credentials. What it does not say: whether a
+ * tool's answer was right.
+ */
+export interface ToolUseSummary {
+  schema: "comforge-tool-use-summary/v1";
+  attempt: number | null;
+  /** The head the job verified, when it has one: the summary is bound to that delivery. */
+  head: string | null;
+  policy: string | null;
+  method: "broker" | "proxy-file";
+  assurance: EvidenceAssurance;
+  /** full: every server was mediated; partial: some were not; none: nothing was mediated. */
+  coverage: "full" | "partial" | "none";
+  calls: { succeeded: number; failed: number; refused: number; interrupted: number };
+  servers: {
+    server: string;
+    coverage: "observed" | "unobserved";
+    tools: {
+      tool: string;
+      status: ToolStatus | "interrupted";
+      succeeded: number;
+      failed: number;
+      refused: number;
+      interrupted: number;
+    }[];
+  }[];
+  discarded: number;
+  refusedSessions: number;
+}
+
+export function toolUseSummary(ev: ToolEvidence, head: string | null = null): ToolUseSummary {
+  const calls = { succeeded: 0, failed: 0, refused: 0, interrupted: 0 };
+  const servers = ev.servers.map((s) => ({
+    server: s.server,
+    coverage: s.coverage,
+    tools: [...new Set([...s.authorized, ...s.used.map((u) => u.tool)])].map((tool) => {
+      const u = s.used.find((x) => x.tool === tool);
+      const row = {
+        succeeded: u?.succeeded ?? 0,
+        failed: u?.failed ?? 0,
+        refused: u?.refused ?? 0,
+        interrupted: u?.interrupted ?? 0,
+      };
+      calls.succeeded += row.succeeded;
+      calls.failed += row.failed;
+      calls.refused += row.refused;
+      calls.interrupted += row.interrupted;
+      const status =
+        s.coverage === "observed" &&
+        !u?.succeeded &&
+        !u?.failed &&
+        !u?.refused &&
+        row.interrupted > 0
+          ? ("interrupted" as const)
+          : toolStatus(s, tool);
+      return { tool, status, ...row };
+    }),
+  }));
+  const observed = ev.servers.filter((s) => s.coverage === "observed").length;
+  return {
+    schema: "comforge-tool-use-summary/v1",
+    attempt: ev.attempt ?? null,
+    head,
+    policy: ev.policy ?? null,
+    method: ev.method ?? "proxy-file",
+    assurance: ev.assurance ?? "agent-writable",
+    coverage: observed === 0 ? "none" : observed === ev.servers.length ? "full" : "partial",
+    calls,
+    servers,
+    discarded: ev.discarded,
+    refusedSessions: ev.refusedSessions ?? 0,
+  };
+}
+
+const ASSURANCE_WORDS: Record<EvidenceAssurance, string> = {
+  protected: "protected record",
+  "same-user": "same-user record, not tamper-resistant",
+  "agent-writable": "agent-writable telemetry",
+};
+
+/** One bounded, redacted line for a completion report (at most `max` characters). */
+export function toolUseLine(s: ToolUseSummary, max = 600): string {
+  const parts = s.servers.map((sv) =>
+    sv.coverage === "unobserved"
+      ? `${sv.server}: not observed`
+      : `${sv.server}: ${
+          sv.tools
+            .filter((t) => t.succeeded + t.failed + t.refused + t.interrupted > 0)
+            .map(
+              (t) =>
+                `${t.tool} ${[t.succeeded && `${t.succeeded} ok`, t.failed && `${t.failed} failed`, t.refused && `${t.refused} refused`, t.interrupted && `${t.interrupted} interrupted`].filter(Boolean).join("/")}`,
+            )
+            .join(", ") || "no tool called"
+        }`,
+  );
+  const line = `Tool use (dispatcher ${s.method === "broker" ? "broker" : "proxy file"}, ${ASSURANCE_WORDS[s.assurance]}, attempt ${s.attempt ?? "?"}${s.head ? ` at ${s.head.slice(0, 12)}` : ""}): ${parts.join("; ")}. A successful call does not mean its answer was right.`;
+  return line.length <= max ? line : `${line.slice(0, max - 1)}…`;
+}

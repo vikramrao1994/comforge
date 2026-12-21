@@ -129,6 +129,8 @@ export interface World {
   /** Comment reads, in order (`<issue>` or `<issue>@<since>`), and reads still to fail. */
   commentReads: string[];
   commentFailures: number;
+  /** Issue #206 R5: the completion results the dispatcher handed to executed deliveries. */
+  deliveredResults?: Record<string, unknown>[];
   /** Called when an executed delivery starts (before anything is pushed). */
   onDeliver?: () => Promise<void> | void;
   /** Called on every specification read (the dispatcher reads it again right before a launch). */
@@ -405,6 +407,10 @@ export function lifecycle(world: World): LifecyclePort {
         `deliver:${input.execute ? "execute" : "plan"}:${input.draft ? "draft" : "ready"}`,
       );
       if (!input.execute) return { delivery: "planned", pullRequest: null };
+      world.deliveredResults = [
+        ...(world.deliveredResults ?? []),
+        input.result as Record<string, unknown>,
+      ];
       await world.onDeliver?.();
       const step = world.lifecycle.deliverScript?.shift() ?? world.lifecycle.deliver;
       if (step === "refused")

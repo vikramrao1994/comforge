@@ -5,7 +5,12 @@ import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { JobRecord } from "../src/index.ts";
-import { brokerEvidence, toolEvidence, toolStatus } from "../src/toolEvidence.ts";
+import {
+  brokerEvidence,
+  type ToolUseSummary,
+  toolEvidence,
+  toolStatus,
+} from "../src/toolEvidence.ts";
 import { config, DIGEST, REPO, REPO_ID, rig } from "./harness.ts";
 
 // Issue #206 R4 §2: proof of tool use. Only the dispatcher's MCP proxy observes a tool call;
@@ -197,6 +202,7 @@ function fixture(
   opts: Parameters<typeof client>[1] & {
     deployment?: "attended" | "dedicated-user";
     evidence?: "telemetry" | "protected";
+    report?: "private" | "summary";
   } = {},
 ) {
   const dir = mkdtempSync(path.join(tmpdir(), "comforge-tool-evidence-"));
@@ -209,6 +215,7 @@ function fixture(
           repository: REPO,
           repositoryId: REPO_ID,
           checkout: "/nonexistent/primary/widgets",
+          ...(opts.report ? { toolEvidence: { report: opts.report } } : {}),
           agentPolicy: {
             mode: "enforce",
             commands: ["sh check.sh"],
@@ -284,6 +291,47 @@ describe("#206 R5: the dispatcher's broker carries and records each call", () =>
       fixture(["search"], { deployment: "dedicated-user", evidence: "protected" }),
     );
     expect(isolated?.tools?.assurance).toBe("protected");
+  }, 60_000);
+
+  test("portable proof: status and the attempt event carry the counts; the report only when the repository opts in", async () => {
+    const quiet = fixture(["search", "write_note"]);
+    await run(quiet);
+    expect(JSON.stringify(quiet.world.deliveredResults)).not.toContain("Tool use");
+    const status = await quiet.dispatcher.status();
+    const use = (status.jobs[0] as { toolUse?: ToolUseSummary }).toolUse;
+    expect(use).toMatchObject({
+      schema: "comforge-tool-use-summary/v1",
+      method: "broker",
+      assurance: "protected",
+      coverage: "full",
+      calls: { succeeded: 1, failed: 0, refused: 1, interrupted: 0 },
+    });
+    expect(use?.servers[0]?.tools.map((t) => [t.tool, t.status])).toEqual([
+      ["search", "succeeded"],
+      ["get", "not-used"],
+      ["slow", "not-used"],
+      ["dup", "not-used"],
+      ["write_note", "denied"],
+    ]);
+    const events = await quiet.dispatcher.events({});
+    const attemptEvent = (
+      events.events as { type: string; detail?: Record<string, unknown> }[]
+    ).find((e) => e.type === "attempt" && e.detail?.toolCalls !== undefined);
+    expect(attemptEvent?.detail).toMatchObject({
+      toolCalls: 1,
+      toolRefused: 1,
+      toolCoverage: "full",
+      toolAssurance: "protected",
+    });
+
+    const shared = fixture(["search", "write_note"], { report: "summary" });
+    await run(shared);
+    const summary = String(shared.world.deliveredResults?.at(-1)?.summary ?? "");
+    expect(summary).toContain("Tool use (dispatcher broker, protected record, attempt 1");
+    expect(summary).toContain("notes: search 1 ok, write_note 1 refused");
+    expect(summary).toContain("does not mean its answer was right");
+    expect(summary).not.toContain('"q"');
+    expect(summary.length).toBeLessThanOrEqual(3000);
   }, 60_000);
 
   test("same user: the record is labelled not tamper-resistant", async () => {
