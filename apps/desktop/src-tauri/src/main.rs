@@ -4,6 +4,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+#[cfg(feature = "proof")]
+mod proof;
 mod artifactfiles;
 mod configfile;
 mod crashlog;
@@ -57,6 +59,10 @@ impl Prompts for NativePrompts {
             .map(|files| files.into_iter().filter_map(|p| p.into_path().ok()).collect())
     }
     fn save_file(&self, suggested: &str) -> Option<PathBuf> {
+        #[cfg(feature = "proof")]
+        if let Some(file) = proof::save_to(suggested) {
+            return Some(file);
+        }
         self.0.dialog().file().set_file_name(suggested).blocking_save_file().and_then(|p| p.into_path().ok())
     }
     fn secret(&self, repository: &str, name: &str) -> Result<Option<String>> {
@@ -719,6 +725,8 @@ fn main() {
                 tray = tray.icon(icon.clone());
             }
             tray.build(&handle)?;
+            #[cfg(feature = "proof")]
+            proof::drive(handle.clone());
             Ok(())
         })
         .on_window_event(|window, event| {
