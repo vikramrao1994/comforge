@@ -97,6 +97,9 @@ export async function checkDestination(
     return "url-not-https";
   }
   if (u.username || u.password) return "url-not-https";
+  // Plain HTTP only to a private address the owner allowed: refused here, before any lookup.
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && server.allowPrivate))
+    return "url-not-https";
   const host = u.hostname.replace(/^\[|\]$/g, "");
   const addresses = isIP(host) ? [host] : await resolve(host).catch(() => [] as string[]);
   if (addresses.length === 0) return "destination-unresolved";

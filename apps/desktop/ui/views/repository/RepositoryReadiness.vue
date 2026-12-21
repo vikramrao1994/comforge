@@ -13,6 +13,7 @@ import { identity } from "../../agents.ts";
 import AgentAvatar from "../../../../website/app/components/AgentAvatar.vue";
 import AppNotice from "../../components/AppNotice.vue";
 import StatusTag from "../../components/StatusTag.vue";
+import { MCP_STATUS, type McpReadinessEntry, mcpReadinessText } from "../../mcpConnections.ts";
 import { clockTime, type Label } from "../../model.ts";
 import { type Blocker, readinessSummary, rootBlockers } from "../../blockers.ts";
 import { setChecks } from "../../permissions.ts";
@@ -45,6 +46,8 @@ interface AgentReadiness {
   launchable: boolean;
   checks: Check[];
   summary: { ready: number; blocked: number; unknown: number; optional: number } | null;
+  /** cli 0.28.0+ (issue #206 R4, R5): the policy's MCP servers for this agent. */
+  mcp?: McpReadinessEntry[];
 }
 type State =
   | { status: "loading" }
@@ -226,9 +229,16 @@ const active = computed(() =>
             </ul>
           </details>
           <p v-if="a.checks.length === 0" class="pref-row pref-description">The repository declares no check.</p>
+          <div v-for="m in a.mcp ?? []" :key="`mcp:${m.server}`" class="pref-row check-row" :data-status="m.status">
+            <span class="pref-text">
+              <span class="pref-label">MCP · {{ m.server }}</span>
+              <span class="pref-description">{{ mcpReadinessText(m, Date.now()) }}</span>
+            </span>
+            <StatusTag :label="MCP_STATUS[m.status] ?? { text: m.status, tone: 'neutral' }" />
+          </div>
         </div>
       </div>
-      <p class="pref-note">Read {{ clockTime(new Date(state.at).toISOString()) }}. Ready means nothing known stands in the way now: not that a check passes, nor that a value works with its provider. Network and browser needs are never probed.</p>
+      <p class="pref-note">Read {{ clockTime(new Date(state.at).toISOString()) }}. Ready means nothing known stands in the way now: not that a check passes, nor that a value works with its provider. Network, browser and hosted MCP servers are probed only when you ask, and a probe is not a test.</p>
     </template>
 
     <template v-else-if="state.status === 'unsupported'">

@@ -156,3 +156,16 @@ describe("#206 R4: tools used", () => {
     expect(toolUseOf({ schema: "other", servers: [] })).toBeNull();
   });
 });
+
+describe("#206 R5: hosted servers in readiness", () => {
+  test("a probe's stage is said, and an old one is stale", async () => {
+    const { mcpReadinessText } = await import("../mcpConnections.ts");
+    const at = "2026-12-21T10:00:00.000Z";
+    const m = { server: "notes", status: "ready" as const, reasons: [], env: [], probe: { stage: "ok", reason: null, tools: 2, at } };
+    expect(mcpReadinessText(m, Date.parse(at) + 60_000)).toBe("probe answered and listed its tools (2 tools)");
+    expect(mcpReadinessText(m, Date.parse(at) + 11 * 60_000)).toContain("stale: probe again");
+    expect(mcpReadinessText({ server: "x", status: "missing", reasons: ["auth-missing"], env: ["X_TOKEN"] }, 0)).toBe(
+      "its credential is not in the dispatcher's environment · names: X_TOKEN",
+    );
+  });
+});

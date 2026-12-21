@@ -135,6 +135,7 @@ import {
 } from "./model.ts";
 import {
   colonWildcardRules,
+  type EffectiveMcpServer,
   type EffectivePolicy,
   effectivePolicy,
   entryUnder,
@@ -154,7 +155,7 @@ import {
 } from "./ports.ts";
 import { firstFailure, type PreflightFinding, resolveProgram, runPreflight } from "./preflight.ts";
 import { agentPrompt, type Continuation } from "./prompt.ts";
-import { mcpReadiness, planReadiness } from "./readiness.ts";
+import { type McpServerReadiness, mcpReadiness, planReadiness, probeStage } from "./readiness.ts";
 import {
   backoffMs,
   type Checkpoint,
@@ -348,6 +349,8 @@ export interface DispatcherOptions {
   host?: HostFacts;
   /** 0.8.0 (issue #206 R4): injectable for tests: what the owner's readiness probe reads. */
   probeHost?: ProbeHost;
+  /** 0.8.0 (issue #206 R5): injectable for tests: the HTTP client and resolver of remote probes. */
+  probeRemoteIo?: { fetch?: typeof fetch; resolve?: (host: string) => Promise<string[]> };
   /** Directory for per-attempt scratch files; default the OS temp directory. */
   scratchParent?: string;
   /**
@@ -6450,6 +6453,49 @@ export function createDispatcher(options: DispatcherOptions) {
    * base's declarations and this configuration (`readiness.ts`). A repository whose declarations
    * cannot be read says so (`declared: "unavailable"`); nothing is called ready from no facts.
    */
+  /**
+   * Issue #206 R5: with the owner's `--probe`, each remote server a policy names is reached as
+   * its broker would (destination rules, credential by name, initialize and tools/list) and its
+   * stage reported. Once per server per readiness call; never a tool call.
+   */
+  const probedRemote = new Map<string, Promise<McpProbe>>();
+  async function withRemoteProbes(
+    entries: McpServerReadiness[],
+    servers: readonly EffectiveMcpServer[],
+    probe: boolean,
+  ): Promise<McpServerReadiness[]> {
+    if (!probe) return entries;
+    return Promise.all(
+      entries.map(async (e) => {
+        const sv = servers.find((x) => x.id === e.server && x.url);
+        if (!sv?.url || e.reasons.includes("auth-missing")) return e;
+        const key = JSON.stringify([sv.url, sv.auth, sv.allowPrivate]);
+        if (!probedRemote.has(key))
+          probedRemote.set(
+            key,
+            probeRemote(
+              {
+                id: sv.id,
+                url: sv.url,
+                auth: sv.auth ?? { kind: "none" },
+                ...(sv.allowPrivate ? { allowPrivate: true } : {}),
+              },
+              options.env,
+              10_000,
+              options.probeRemoteIo ?? {},
+            ),
+          );
+        const r = await (probedRemote.get(key) as Promise<McpProbe>);
+        const stage = probeStage(r.failure);
+        return {
+          ...e,
+          ...(stage === "ok" ? {} : { status: "missing" as const }),
+          probe: { stage, reason: r.failure, tools: r.tools.length, at: now() },
+        };
+      }),
+    );
+  }
+
   async function readiness(opts: { repository?: string; agent?: string; probe?: boolean } = {}) {
     if (opts.repository !== undefined && !config.repositories[opts.repository])
       fail("usage", `no repository ${opts.repository} in the dispatch configuration`, {
@@ -6518,13 +6564,17 @@ export function createDispatcher(options: DispatcherOptions) {
           launchable: p.refusals.length === 0,
           mcp:
             entry.agentPolicy?.mode === "enforce"
-              ? mcpReadiness({
-                  servers: declaredMcp,
-                  enforcement: p.mcp.enforcement,
-                  env: options.env,
-                  executable: discoveryHost().executable,
-                  secretEnv: SECRET_ENV,
-                })
+              ? await withRemoteProbes(
+                  mcpReadiness({
+                    servers: declaredMcp,
+                    enforcement: p.mcp.enforcement,
+                    env: options.env,
+                    executable: discoveryHost().executable,
+                    secretEnv: SECRET_ENV,
+                  }),
+                  p.mcp.servers,
+                  opts.probe === true,
+                )
               : [],
         };
         if (!declared) {

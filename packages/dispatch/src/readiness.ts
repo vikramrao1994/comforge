@@ -303,6 +303,31 @@ export interface McpServerReadiness {
   )[];
   /** The variable names concerned (never values). */
   env: string[];
+  /**
+   * 0.8.0 (issue #206 R5): a remote server's probe, when the owner asked for one: the stage it
+   * reached (`ok`: it listed its tools), the reason it stopped, and when. A handshake is not a
+   * test: it proves the server answers, not that a tool does what a check needs.
+   */
+  probe?: {
+    stage: "policy" | "dns" | "connect" | "auth" | "handshake" | "ok";
+    reason: string | null;
+    tools: number;
+    at: string;
+  };
+}
+
+/** The stage a remote probe stopped at, from its failure. */
+export function probeStage(
+  failure: string | null,
+): NonNullable<McpServerReadiness["probe"]>["stage"] {
+  if (!failure) return "ok";
+  const r = failure.replace(/^remote:/, "");
+  if (r === "url-not-https" || r === "destination-private" || r === "redirect-refused")
+    return "policy";
+  if (r === "destination-unresolved") return "dns";
+  if (r.startsWith("auth")) return "auth";
+  if (r === "protocol" || r === "response-too-large") return "handshake";
+  return "connect";
 }
 
 export function mcpReadiness(input: {

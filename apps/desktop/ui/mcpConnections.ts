@@ -219,3 +219,50 @@ export function policyStateOf(
     out.push({ text: "In order", tone: "ok", why: "Its command is there and nothing differs." });
   return out;
 }
+
+/** A policy server in readiness (dispatch 0.8.0): its status, reasons and, when probed, the stage. */
+export interface McpReadinessEntry {
+  server: string;
+  status: "ready" | "missing" | "unsupported" | "unverified";
+  reasons: string[];
+  env: string[];
+  probe?: { stage: string; reason: string | null; tools: number; at: string };
+}
+
+export const MCP_STATUS: Record<McpReadinessEntry["status"], Label> = {
+  ready: { text: "Ready", tone: "ok" },
+  missing: { text: "Missing", tone: "error" },
+  unsupported: { text: "Not for this agent", tone: "neutral" },
+  unverified: { text: "Not behind the proxy", tone: "warn" },
+};
+
+const MCP_REASON: Record<string, string> = {
+  "command-missing": "its command is not there",
+  "env-missing": "a variable it needs is not set",
+  "secret-env-withheld": "a secret-looking variable is never passed to it",
+  "client-not-enforceable": "this agent cannot be given exactly these servers",
+  "declared-unverified": "started as is: its tools are your word",
+  "auth-missing": "its credential is not in the dispatcher's environment",
+};
+const STAGE: Record<string, string> = {
+  ok: "answered and listed its tools",
+  policy: "refused by the destination rules",
+  dns: "its host did not resolve",
+  connect: "could not be reached",
+  auth: "refused the sign-in",
+  handshake: "did not answer as an MCP server",
+};
+/** Results older than this are shown as stale: probe again. */
+export const PROBE_STALE_MS = 10 * 60_000;
+
+export function mcpReadinessText(m: McpReadinessEntry, now: number): string {
+  const parts = m.reasons.map((r) => MCP_REASON[r] ?? r);
+  if (m.env.length) parts.push(`names: ${m.env.join(", ")}`);
+  if (m.probe) {
+    const age = now - Date.parse(m.probe.at);
+    parts.push(
+      `probe ${STAGE[m.probe.stage] ?? m.probe.stage}${m.probe.stage === "ok" ? ` (${m.probe.tools} tools)` : ""}${age > PROBE_STALE_MS ? " · stale: probe again" : ""}`,
+    );
+  }
+  return parts.join(" · ") || "nothing known stands in the way";
+}

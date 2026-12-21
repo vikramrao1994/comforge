@@ -370,3 +370,65 @@ describe("#206 R5: a remote server that goes away", () => {
     await broker.close();
   }, 30_000);
 });
+
+describe("#206 R5: readiness probes the hosted servers a policy declares, on request", () => {
+  test("stage by stage: handshake reached, a destination the policy refuses, a missing credential; nothing without --probe", async () => {
+    issued = 0;
+    callsWithFirstToken = 0;
+    const r = rig({
+      config: config({
+        repositories: {
+          widgets: {
+            repository: REPO,
+            repositoryId: REPO_ID,
+            checkout: "/nonexistent/primary/widgets",
+            agentPolicy: {
+              mode: "enforce",
+              commands: ["sh check.sh"],
+              mcp: {
+                notes: {
+                  url: `${base}/mcp`,
+                  auth: oauth(),
+                  allowPrivate: true,
+                  tools: ["search"],
+                  readOnly: true,
+                },
+                // Plain HTTP to a public host: refused by policy, never reached.
+                plain: { url: "http://mcp.example/mcp", tools: ["search"], readOnly: true },
+                keyed: {
+                  url: "https://mcp.example/mcp",
+                  auth: { kind: "bearer", secret: "KEYED_TOKEN" },
+                  tools: ["search"],
+                  readOnly: true,
+                },
+              },
+            },
+          },
+        },
+      }),
+      env: ENV,
+    });
+    const quiet = await r.dispatcher.readiness({ repository: "widgets" });
+    const quietMcp = (quiet.readiness[0] as { mcp: { probe?: unknown }[] }).mcp;
+    expect(quietMcp.every((m) => m.probe === undefined)).toBe(true);
+    const probed = await r.dispatcher.readiness({ repository: "widgets", probe: true });
+    const mcp = (
+      probed.readiness[0] as {
+        mcp: {
+          server: string;
+          status: string;
+          reasons: string[];
+          probe?: { stage: string; tools: number };
+        }[];
+      }
+    ).mcp;
+    const of = (id: string) => mcp.find((m) => m.server === id);
+    expect(of("notes")?.probe).toMatchObject({ stage: "ok", tools: 2 });
+    expect(of("notes")?.status).toBe("ready");
+    expect(of("plain")).toMatchObject({ status: "missing", probe: { stage: "policy" } });
+    // A missing credential is said before any request is made.
+    expect(of("keyed")).toMatchObject({ status: "missing", reasons: ["auth-missing"] });
+    expect(of("keyed")?.probe).toBeUndefined();
+    expect(JSON.stringify(probed)).not.toContain(REFRESH);
+  }, 60_000);
+});
