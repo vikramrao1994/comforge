@@ -42,6 +42,18 @@ engine with CLI 0.28.0, which this version bundles.
   approval; the job delivers a draft and reports it not run.
 - A configuration saved while the dispatcher runs is applied between jobs when it allows;
   otherwise "Configuration in use" names what needs a restart.
+- **MCP connections** in Capabilities: the policy's servers with their state (stale, different
+  from a client's own entry, a pinned schema that changed), and **Add a server** from what
+  Claude Code, Codex and OpenCode are configured with on this computer. Listing a server's
+  tools starts it once, after a system dialog; you choose its tools, each pinned, and save
+  them through the review. Nothing is imported or started by itself.
+- **Tools used** on a job's page: per attempt, the MCP tools the dispatcher's proxy saw it
+  call, used, failed, refused or not used; **Not observed** where nothing could see the calls.
+- **Probe network and browser** on Readiness, when a check needs them: one connection to
+  GitHub and a look for an installed browser, launching nothing.
+- **Fixed:** a heartbeat written after the application's own dispatcher ended was taken for
+  it when it named the same process id; it is now another runtime's.
+- Shorter capability and profile descriptions.
 
 ## 0.1.5
 
