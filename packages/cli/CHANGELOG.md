@@ -2,6 +2,7 @@
 
 ## 0.28.0
 
+- `dispatch reconcile`; `verify --defer` and `dispatch authorize|prepare --defer` for checks declared `defer: owner` (never PASS, draft only); `watch` takes on a safe saved configuration between jobs and reports the paths that need a restart.
 - `dispatch readiness`, `capabilities` and `prepare`; validation commands may declare `requires`; an inconsistent completion result is redone, not resent; the heartbeat names its writer and configuration; a failed `consumer update` names its step, exit, masked output and checked rollback.
 - Takes @comforge/dispatch 0.8.0 as its peer, for readiness, capabilities and prepare.
 
