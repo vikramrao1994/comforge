@@ -4,6 +4,7 @@
 
 - `reconcileDelivered()` completes a held job on the lifecycle's record of its publication at the verified head; `approval` per job; grants may defer declared checks to the owner (draft only); a running watch takes on a safe configuration between jobs; readiness matches Claude Code's rules.
 - Attempts keep the MCP tool use the proxy observed (`attempt.tools`), checked against the policy. `mcpServers()` reads each client's MCP settings; `mcpProbe()` runs the owner's tools/list handshake. Readiness gains MCP servers and opt-in network and browser probes.
+- MCP calls go through a broker in the dispatcher (records with assurance; agentPolicy.evidence: protected). Remote Streamable HTTP servers with bearer or OAuth auth by name. toolUseSummary in status and events; opt-in report line; staged readiness probes.
 - Readiness and capabilities before authorization; `prepare()` derives the policy-bound unsigned grant for a job, recording nothing; prepared records bind `policy` and `followUp`; the preflight refuses declared programs missing from the agent's PATH; a result refused on delivery is redone.
 
 ## 0.7.0
