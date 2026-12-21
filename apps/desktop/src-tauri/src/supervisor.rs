@@ -291,7 +291,11 @@ fn owner_of_fresh(status: &Value, ours: Option<&LastExit>) -> &'static str {
             Some("exited") => "stopped",
             Some("running") if runtime["sameHost"] == true => {
                 let pid = runtime["pid"].as_u64();
-                if ours.is_some_and(|o| o.pid.map(u64::from) == pid) {
+                let at = status["heartbeat"]["at"].as_str();
+                // Our reaped child's pid alive again, on a beat it wrote before it ended: the pid
+                // was reused, the beat is ours. A beat written after our child ended cannot be
+                // its own, whatever pid it names: another runtime (issue #206 R4).
+                if ours.is_some_and(|o| o.pid.map(u64::from) == pid && at.is_some_and(|a| a <= o.at.as_str())) {
                     "stopped"
                 } else {
                     "external"
@@ -544,8 +548,15 @@ while [ "$i" -lt 200 ]; do sleep 0.1; i=$((i+1)); if [ "$n" -ge 1 ] && [ -f fini
                 "runtime": { "pid": pid, "process": process, "sameHost": same, "mode": "watch" } } })
         };
         assert_eq!(state(&stopped, &writer("running", 99, true), None), "external");
-        // Our own reaped child's pid, alive again: the pid was reused, not our runtime back.
-        assert_eq!(state(&ended("2026-12-21T10:00:05Z", 99), &writer("running", 99, true), None), "stopped");
+        // Our own reaped child's pid, alive again, on the beat it wrote before it ended: the pid
+        // was reused, not our runtime back.
+        let beat_at = |at: &str, pid: u32| {
+            json!({ "enabled": true, "paused": false, "heartbeat": { "stale": false, "at": at,
+                "runtime": { "pid": pid, "process": "running", "sameHost": true, "mode": "watch" } } })
+        };
+        assert_eq!(state(&ended("2026-12-21T10:00:05Z", 99), &beat_at("2026-12-21T10:00:04.500Z", 99), None), "stopped");
+        // The same pid on a beat written after our child ended: another runtime that got the pid.
+        assert_eq!(state(&ended("2026-12-21T10:00:05Z", 99), &writer("running", 99, true), None), "external");
         // Another host or user: unobservable is unverified, neither stopped nor confirmed.
         assert_eq!(state(&stopped, &writer("unknown", 99, false), None), "unverified");
         assert_eq!(state(&stopped, &writer("running", 99, false), None), "unverified");
