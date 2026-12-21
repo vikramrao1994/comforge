@@ -44,11 +44,16 @@ async function session(socket: string, hello: unknown, messages: unknown[]) {
   });
   await new Promise((r) => conn.once("connect", r));
   conn.write(`${JSON.stringify(hello)}\n`);
+  // Each message waits for its answer (or a short grace for one that gets none): a call sent
+  // before the listing came back would be refused, rightly, and that is not what is tested.
   for (const m of messages) {
     conn.write(`${JSON.stringify(m)}\n`);
-    await Bun.sleep(150);
+    const id = (m as { id?: unknown }).id;
+    const until = Date.now() + (id === undefined ? 300 : 10_000);
+    while (Date.now() < until && !(id !== undefined && got.includes(`"id":${JSON.stringify(id)}`)))
+      await Bun.sleep(20);
   }
-  await Bun.sleep(300);
+  await Bun.sleep(200);
   conn.end();
   await closed;
   return got

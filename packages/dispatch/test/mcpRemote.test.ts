@@ -104,7 +104,8 @@ beforeAll(() => {
 });
 afterAll(() => server.stop(true));
 
-const ENV = { NOTES_REFRESH: REFRESH, PATH: process.env.PATH };
+// The credential only: the rig keeps its own PATH (its fake agent), whatever this machine has.
+const ENV = { NOTES_REFRESH: REFRESH };
 const oauth = () => ({
   kind: "oauth" as const,
   tokenUrl: `${base}/token`,
