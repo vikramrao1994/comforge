@@ -85,6 +85,13 @@ export const DispatchControlRequestSchema = z.union([
             .record(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/), z.string().regex(/^[0-9a-f]{64}$/))
             .optional(),
         /**
+         * 0.22.1 (issue #206 R2): the grant the dispatcher itself derived for this job (`payload`
+         * of `comforge dispatch prepare JOB`), signed unchanged instead of one built here. It must
+         * bind exactly the job asked for, and carry each agent's policy digest; its nonce, id and
+         * expiry are the dispatcher's. The other fields of the request must agree with it.
+         */
+        prepared: z.record(z.string(), z.unknown()).optional(),
+        /**
          * 0.22.0 (issue #198, second revision): a bounded follow-up budget for the pull request an
          * initial job delivers (CI corrections, trusted review revisions), signed into the grant.
          * The dispatcher (0.7.0) authorizes each later round from it and never beyond it.
@@ -344,7 +351,39 @@ export async function createDispatchControl(host) {
             let payload;
             let payloadDigest;
             try {
-                if (r.action === "authorize") {
+                if (r.action === "authorize" && r.prepared) {
+                    // The dispatcher's own derivation: validated, bound to exactly this request, signed as is.
+                    const p = m.prepareAuthorization(r.prepared);
+                    const a = p.authorization;
+                    const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+                    const mismatch = [
+                        ["repositoryId", repository.repositoryId],
+                        ["issue", r.issue],
+                        ["jobId", r.jobId],
+                        ["ticket", r.ticket],
+                        ["specDigest", r.specDigest],
+                        ["kind", r.kind],
+                        ["agents", r.agents],
+                    ]
+                        .filter(([k, v]) => !same(a[k], v))
+                        .map(([k]) => k);
+                    const policy = a.policy;
+                    if (!policy || r.agents.some((id) => !policy[id]))
+                        return {
+                            ...asked,
+                            reason: "invalid-request",
+                            issues: ["prepared: it binds no policy digest for every agent it names"],
+                        };
+                    if (mismatch.length > 0)
+                        return {
+                            ...asked,
+                            reason: "invalid-request",
+                            issues: mismatch.map((k) => `prepared.${k}: not the job this request names`),
+                        };
+                    payload = p.authorization;
+                    payloadDigest = p.payloadDigest;
+                }
+                else if (r.action === "authorize") {
                     const p = m.prepareAuthorization({
                         schema: m.SCHEMAS.authorization,
                         authorizationId: randomUUID(),

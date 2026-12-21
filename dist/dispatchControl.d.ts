@@ -130,6 +130,7 @@ export declare const DispatchControlRequestSchema: z.ZodUnion<readonly [z.ZodObj
         verify: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>>;
     policy: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+    prepared: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     followUp: z.ZodOptional<z.ZodObject<{
         ci: z.ZodBoolean;
         reviews: z.ZodBoolean;
@@ -393,10 +394,10 @@ export declare function createDispatchControl(host: DispatchControlHost): Promis
      * writer's own reconciliation: reads only, nothing is sent. Never submit again blind.
      */
     reconcile(principal: Principal, repositoryId: string, operationId: string): Promise<{
+        commentId?: undefined;
         ok: false;
         reason: string;
         stage?: undefined;
-        commentId?: undefined;
         dispatcher?: undefined;
     } | {
         reason?: undefined;
