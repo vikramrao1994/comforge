@@ -107,6 +107,7 @@ export interface Fake extends Bridge {
         findings: { status: string; reason: string; phase: string; subject: string; remedy: string }[];
       }[];
       summary: { ready: number; blocked: number; unknown: number; optional: number } | null;
+      mcp?: unknown[];
     }[];
     /** Issue #206 R4: the repository policy's MCP servers. */
     policyMcp?: Record<string, unknown>;

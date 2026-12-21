@@ -85,7 +85,10 @@ export function compatibilityOf(s: DiscoveredServer): Label & { why: string } {
     return {
       text: "Can be added",
       tone: "ok",
-      why: "A local server this repository's policy can hold.",
+      why:
+        s.transport === "http"
+          ? "A remote server (Streamable HTTP) the dispatcher's broker can reach for this repository."
+          : "A local server this repository's policy can hold.",
     };
   return {
     text: "Cannot be held",

@@ -160,6 +160,18 @@ const READINESS: Fake["state"]["readiness"] = [
     declared: "trusted-base",
     problem: null,
     launchable: true,
+    // Issue #206 R5: the policy's MCP servers, one probed (synthetic).
+    mcp: [
+      { server: "docs", status: "ready", reasons: [], env: [] },
+      {
+        server: "tracker",
+        status: "ready",
+        reasons: [],
+        env: [],
+        probe: { stage: "ok", reason: null, tools: 3, at: new Date().toISOString() },
+      },
+      { server: "issue-notes", status: "missing", reasons: ["auth-missing"], env: ["NOTES_TOKEN"] },
+    ],
     checks: [
       { name: "lint", required: true, status: "ready", findings: [] },
       { name: "test", required: true, status: "ready", findings: [] },

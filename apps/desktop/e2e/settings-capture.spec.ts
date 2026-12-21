@@ -97,6 +97,8 @@ for (const size of SIZES)
         await page.getByRole("button", { name: "Probe network and browser" }).click();
         await settle(page);
         await shot(page, "15-readiness-probed");
+        await page.getByText("MCP · tracker").scrollIntoViewIfNeeded();
+        await shot(page, "15b-readiness-mcp-servers", false);
       });
 
       test("MCP connections and the tools a job used", async ({ page }) => {
