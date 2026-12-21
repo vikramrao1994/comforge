@@ -341,6 +341,18 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
             ],
           } as never;
         if (method === "policyRead") return policyFile(String(params.kind)) as never;
+        // cli 0.28.0+: the engine's reconciliation evidence for a held job (synthetic).
+        if (method === "reconcilePlan")
+          return (
+            state.readiness
+              ? {
+                  jobId: params.jobId,
+                  executed: false,
+                  resolution: "completed",
+                  evidence: { lifecycleStage: "published", lifecyclePullRequest: params.pullRequest, verifiedHead: params.expectHead },
+                }
+              : Promise.reject({ code: "usage", message: "dispatch <doctor|policy|scan|...> [JOB]", detail: {} })
+          ) as never;
         // cli 0.28.0+ answers readiness; the pinned 0.27.0 refuses the action as `usage`.
         if (method === "readiness")
           return (

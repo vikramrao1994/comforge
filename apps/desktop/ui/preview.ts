@@ -221,6 +221,23 @@ const READINESS: Fake["state"]["readiness"] = [
     summary: { ready: 3, blocked: 2, unknown: 1, optional: 1 },
   },
 ];
+// Issue #206 R1: a check the repository lets an approval defer to the owner, unable to run here.
+READINESS?.[0]?.checks.push({
+  name: "native",
+  required: true,
+  status: "owner-pending",
+  findings: [
+    {
+      status: "missing",
+      reason: "program-missing",
+      phase: "verification",
+      subject: "xcodebuild",
+      remedy:
+        "Install xcodebuild where the dispatcher runs, or put its folder on the dispatcher's PATH.",
+    },
+  ],
+});
+if (READINESS?.[0]?.summary) Object.assign(READINESS[0].summary, { ownerPending: 1 });
 const scenarios: Record<string, () => Fake> = {
   // Issue #206: a representative repository on the next engine (readiness, follow-up), with
   // bound values that are missing or unreadable in the credential store.
@@ -242,6 +259,22 @@ const scenarios: Record<string, () => Fake> = {
         hours: 72,
       },
     }),
+  // A held job whose verified work was delivered by hand: the engine shows its evidence first.
+  "settings-reconcile": () => {
+    const head = "d".repeat(40);
+    const held = job({
+      state: "blocked",
+      reason: "delivery-refused",
+      authorized: true,
+      attempts: 1,
+    });
+    return fakeBridge({
+      jobs: [held],
+      records: { [held.jobId]: { verifiedHead: head, head } },
+      readiness: READINESS,
+      engine: { dispatch: "0.8.0", cli: "0.28.0" },
+    });
+  },
   // The same repository with the engine this build bundles: readiness is not available yet.
   "settings-current": () =>
     fakeBridge({

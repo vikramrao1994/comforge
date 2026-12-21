@@ -98,6 +98,22 @@ describe("root blockers", () => {
     expect(blockers[2]?.fix).toEqual({ kind: "allow-command", command: "bun run test:e2e", label: "Allow exactly this" });
   });
 
+  test("a check the approval may defer to the owner is not a blocker: the owner's to take on", () => {
+    const b = rootBlockers({
+      ...base,
+      readiness: [
+        {
+          agent: "claude-code",
+          declared: "trusted-base",
+          problem: null,
+          checks: [{ name: "native", required: true, status: "owner-pending", findings: [finding("program-missing", "xcodebuild", "verification")] }],
+        },
+      ],
+    });
+    expect(b.map((x) => [x.level, x.title])).toEqual([["manual", "native: yours to run, if you choose"]]);
+    expect(readinessSummary(b, false, true)).toBe("manual");
+  });
+
   test("a global ceiling over the route's agent is a blocker; no facts is unknown, never ready", () => {
     const capped = rootBlockers({ ...base, readiness: null, routeAgent: "codex" });
     expect(capped[0]?.title).toBe("codex is not allowed by this dispatcher");

@@ -126,7 +126,22 @@ export function rootBlockers(input: BlockerInput): Blocker[] {
         impact: `readiness for ${a.agent} is unknown (${a.problem ?? "unreadable"})`,
         fix: { kind: "tab", tab: "governance", label: "Check the setup" },
       });
-    for (const c of a.checks)
+    for (const c of a.checks) {
+      // Declared deferrable and unable to run here: not a blocker, the owner's to take on.
+      if (c.status === "owner-pending") {
+        add({
+          id: `owner:${c.name}`,
+          level: "manual",
+          title: `${c.name}: yours to run, if you choose`,
+          impact: `${c.findings.map((f) => `${f.subject} missing`).join(", ") || "it cannot run here"}; the approval can defer it to you (a draft delivery)`,
+          fix: {
+            kind: "explain",
+            label: "How",
+            text: `Tick "I'll run ${c.name} myself" when you approve, or fix it: ${c.findings[0]?.remedy ?? "make it runnable here"}`,
+          },
+        });
+        continue;
+      }
       for (const f of c.findings) {
         const cannot = `${c.name} cannot run (${PHASE(f.phase)})`;
         if (f.reason === "program-missing")
@@ -186,6 +201,7 @@ export function rootBlockers(input: BlockerInput): Blocker[] {
             fix: { kind: "tab", tab: "capabilities", label: "Review capabilities" },
           });
       }
+    }
   }
 
   if (input.activation.state === "restart-needed")

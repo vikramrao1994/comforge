@@ -74,4 +74,21 @@ for (const size of SIZES)
         await open(page, "settings-large", "approval");
         await shot(page, "08-approval-readiness");
       });
+
+      test("owner-pending checks and work delivered outside the dispatcher", async ({ page }) => {
+        await open(page, "settings-large", "repo-readiness");
+        await shot(page, "09-readiness-owner-pending");
+        await open(page, "settings-large", "approval");
+        await page.getByText("Checks you run yourself").scrollIntoViewIfNeeded();
+        await page.getByRole("checkbox", { name: "I'll run native myself" }).check();
+        await settle(page);
+        await shot(page, "10-approval-defer", false);
+        await open(page, "settings-reconcile", "blocked");
+        await page.getByText("Delivered outside the dispatcher?").click();
+        await page.getByLabel("Pull request").fill("123");
+        await page.getByRole("button", { name: "Check" }).click();
+        await settle(page);
+        await page.getByText("Delivered outside the dispatcher?").scrollIntoViewIfNeeded();
+        await shot(page, "11-reconcile-evidence", false);
+      });
     });
