@@ -258,6 +258,15 @@ job is still approved on its own.
    Attempts, the attempt timeout and how many jobs run at once apply to every repository: change
    them in **Settings → Dispatcher**.
 
+**Checks you run yourself.** When a repository declares a check `"defer": "owner"` and it cannot
+run in a job here, the approval offers **I'll run it myself**: the system dialog names it, the job
+delivers a draft at most, and the check is reported not run, never passed.
+
+**Delivered outside the dispatcher?** A held job's page lets you name the pull request you
+delivered from its governed checkout. Studio shows what the engine finds (the lifecycle's record
+at the head the job verified) before the system dialog marks the job delivered; otherwise cancel
+the job.
+
 From dispatch 0.7.0 a job's approval records the permissions it was approved under. A job approved
 before you change them is held (`policy-changed`) until you approve it again. A job approved
 before 0.7.0 recorded none, so it is held too (`policy-unbound`) until you approve it again. The

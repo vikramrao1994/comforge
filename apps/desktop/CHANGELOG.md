@@ -35,6 +35,13 @@ engine with CLI 0.28.0, which this version bundles.
   for every repository moved to Settings › Dispatcher, in hours and minutes.
 - A refused package update names the step that failed, its exit and output, and whether the
   rollback was verified.
+- **Delivered outside the dispatcher?** A held job whose verified work you delivered yourself can
+  be marked delivered, on the lifecycle's record and after the system dialog; never on a pull
+  request merely existing.
+- **Checks you run yourself**: a check the repository declares deferrable can be taken on in the
+  approval; the job delivers a draft and reports it not run.
+- A configuration saved while the dispatcher runs is applied between jobs when it allows;
+  otherwise "Configuration in use" names what needs a restart.
 
 ## 0.1.5
 

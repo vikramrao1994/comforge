@@ -352,6 +352,14 @@ is stale however recent its last beat; one on another host keeps its age as befo
 (`process: "unknown"`). Compare `configRevision` with the SHA-256 of your configuration file: a
 difference means the running dispatcher still uses an earlier one, until it restarts.
 
+A configuration saved while `watch` runs (CLI 0.28.0) is taken on at the next moment no job runs,
+when every change is reloadable: limits, retention, delivery, recovery, `enabled`, revocations, and
+each repository's command policy, research tools, test-first mode, follow-up and cleanup. Anything
+else (a repository's identity or checkout, secrets, MCP servers, agents' executables, signing keys,
+sources, events, isolation, the state directory) keeps the running configuration: the heartbeat
+lists those paths (`heartbeat.runtime.restartRequired`) until you restart it. A running job keeps
+the configuration it started with.
+
 `watch` runs without you, so it is refused until the configuration declares where it runs:
 `"isolation": { "deployment": "dedicated-user" }` or `"container"`. An agent with a shell runs as
 the dispatcher's operating-system user and can read what that user can, whatever the hooks say. So:
@@ -686,6 +694,13 @@ job as it reads it now, and accepts each nonce once.
 
    - `specDigest` is the specification digest `dispatch scan` and `dispatch inspect` print;
      `jobIdOf` gives the job id they print.
+   - With the MCP dispatch control (`createDispatchControl`), pass the dispatcher's own grant as
+     `prepared` in an `authorize` request (@comforge/mcp 0.22.1+): it is signed unchanged once it
+     is checked to bind exactly the job asked for.
+   - Where an approval stands is in each job of `dispatch status` (dispatch 0.8.0): `approval`
+     is `pending`, `rejected` (with the reason), `deferred`, `accepted`, `picked-up`, `expired`,
+     `reapproval-required` or `closed`. A signed grant posted on the issue is none of these until
+     the dispatcher reads it.
    - Rather than assembling the grant yourself, let the dispatcher derive it (CLI 0.28.0):
      `npx comforge dispatch prepare JOB [--client ID] [--hours N] [--launches N] [--delivery MODE]`
      prints `payload` (the exact unsigned grant: the job's binding and id, each agent's policy
@@ -1537,6 +1552,27 @@ what a check needs beside it, in `comforge.config.json`; nothing else is a sourc
   `unknown`, never ready.
 - `--repository` takes the configuration key (`widgets`), not `owner/name`.
 
+### Defer a check to yourself
+
+A check a job cannot run here (a toolchain the agent's machine lacks, a network it cannot reach)
+can be one you run yourself, but only if the repository's trusted configuration says so, and only
+for the approval that names it:
+
+```json [comforge.config.json (excerpt)]
+{ "validation": { "commands": [{ "name": "desktop", "run": ["bun", "run", "desktop:check"], "defer": "owner" }] } }
+```
+
+```sh
+npx comforge dispatch authorize JOB --expect-digest HEX --defer desktop --delivery draft
+```
+
+`readiness` shows such a check as `owner-pending` rather than blocking. With the approval: the
+launch preflight skips its prerequisites, verification runs every other check and records this one
+as deferred (`UNAVAILABLE`, never `PASS`), the agent is told to report a partial result naming it,
+and the job delivers a draft. A check without `"defer": "owner"`, or a `ready` delivery, is
+refused; required security and governance checks are never deferred this way. Run the check
+yourself before you take the pull request out of draft.
+
 ## See what a job may do
 
 `dispatch capabilities --repository widgets` (CLI 0.28.0) lists a repository's capabilities as
@@ -1547,6 +1583,22 @@ against the allowlist, word by word, and the rules that are not a check), `envir
 `review-revisions` and `merge` (locked: a person). A support of `unsupported` means a launch under
 that choice is refused; `client-settings` means the client's own settings decide. Comforge Studio
 and remote control planes show this answer; they do not compute their own.
+
+## Reconcile work you delivered yourself
+
+A job can stay `blocked` while its work reached a pull request another way: you ran
+`comforge deliver` from its governed checkout yourself, say. Nothing infers that from a pull
+request existing. Name it, with the head the job verified (`verifiedHead` in `dispatch inspect`):
+
+```sh
+npx comforge dispatch reconcile JOB --pr 123 --expect-head SHA            # the evidence, or why not
+npx comforge dispatch reconcile JOB --pr 123 --expect-head SHA --execute  # completed
+```
+
+It completes the job only when the lifecycle's own record shows the initiative published as that
+pull request at that head, and, while the pull request is open, GitHub shows it on the governed
+branch at that head. Anything else refuses, with the evidence it read; then `dispatch cancel JOB`
+is the safe way to close the job. Nothing is retried, launched or merged.
 
 ## When the agent asks
 

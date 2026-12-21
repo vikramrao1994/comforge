@@ -35,7 +35,9 @@ activation), R2 (policy-bound remote approvals, consumer-update failures, reconc
 | An inconsistent or unsafe completion result (`policy-denied`) was held as permanent `delivery-refused`; every retry resent the same stored result | reproduced in a CLI test with a real Git fixture | `completion-invalid` with the fields to redo; one bounded corrective launch |
 | Remote grants: dispatch 0.7 refuses one without the agents' policy digests; nothing derived them for a remote signer; the guide's signing recipe left them out; a prepared record did not bind `policy` or `followUp` | source audit, tests | `dispatch prepare`; prepared records bind both |
 | `consumer update` named a failed test only in its message, echoing the command, secret arguments included; restoration was assumed | reproduced in a test | phase, check, exit, bounded masked output, checked rollback |
-| A blocked job whose work was delivered by hand cannot be completed by any command: `recover` takes only uncertain jobs, `adopt` makes a new initiative and never touches the job | source audit | not changed: see limitations |
+| A blocked job whose work was delivered by hand cannot be completed by any command: `recover` takes only uncertain jobs, `adopt` makes a new initiative and never touches the job, and the state machine has no `blocked → completed` | source audit | `dispatch reconcile`, on the lifecycle's own record of the publication at the verified head |
+| A check a job cannot run (a missing toolchain) blocked delivery outright: publication refuses anything but PASS, even as a draft, and there was no way to name a check the owner runs instead | source audit, tests | checks declared `"defer": "owner"`, deferred only by an approval that names them: not run, never PASS, a draft at most |
+| A saved configuration reached a running `watch` only after a restart, and Studio said "restart required" for any save while it ran | source audit | `watch` takes on reloadable changes between jobs and names the paths needing a restart |
 
 ## What changed
 
@@ -54,7 +56,21 @@ activation), R2 (policy-bound remote approvals, consumer-update failures, reconc
 - **Remote approvals.** `dispatch prepare JOB` returns the exact unsigned grant and what it
   approves, recording nothing; local approval and `prepare` share one builder.
 - **Configuration in use.** The heartbeat carries the configuration revision the dispatcher loaded;
-  Studio separates saved, in use and restart needed, and says "not reported" with an older engine.
+  `watch` takes on a saved configuration between jobs when every change is reloadable
+  (`restartPaths`) and lists the paths that need a restart otherwise. Studio separates saved,
+  applying between jobs, in use and restart needed, and says "not reported" with an older engine.
+- **Reconciliation.** `dispatch reconcile JOB --pr N --expect-head SHA` completes a held job only
+  on the lifecycle's record of its publication as that pull request at the verified head, checked
+  on GitHub while it is open; Studio's job page offers it, showing the evidence before the system
+  dialog. `blocked` and `failed` reach `completed` through it alone.
+- **Deferred checks.** A validation command declared `"defer": "owner"` may be deferred by an
+  approval that names it: readiness calls it owner-pending, the preflight skips its prerequisites,
+  verification records it deferred (UNAVAILABLE, never PASS), the agent reports a partial result,
+  and the job delivers a draft. `@comforge/core`'s gate is unchanged; the CLI applies the rule.
+- **Approval states.** Each job in `status` carries `approval` (pending, rejected, deferred,
+  accepted, picked up, expired, reapproval required, closed) from its own records; the MCP dispatch
+  control signs the dispatcher's prepared grant unchanged; readiness matches Claude Code's rules
+  under the client's own settings instead of calling every command unknown.
 - **Settings.** Six tabs (Overview, Readiness, Environment, Capabilities, Governance, Automation),
   one draft and one reviewed save; dispatcher-wide limits moved to Settings › Dispatcher, in exact
   human units; an environment of four access modes, by filter, with bulk choices that never take a
@@ -71,6 +87,7 @@ activation), R2 (policy-bound remote approvals, consumer-update failures, reconc
 | Browser journeys (Playwright, Chromium and WebKit) | 188 pass; 2 fail, the same "a question is answered from the keyboard" test that fails on the base commit `f3a75899` (pre-existing, not changed here) |
 | Accessibility (axe, WCAG 2.1 AA) on every repository tab, the import sheet and Settings › Dispatcher, light and dark | no violation |
 | `bun run validate` | pass |
+| Packaged update rehearsal (`scripts/update-rehearsal.ts --from`, each installed copy built from its published tag; the candidate marked 0.1.6 for the run only) | 0.1.3 → candidate 15 of 15; 0.1.4 → candidate 15 of 15; 0.1.5 → candidate 15 of 15. Each: refusals of an older, changed, truncated, wrongly signed or mismatched update, an unreadable or missing feed and the profile held; then the installation, its signature and engine verified, the profile's files byte for byte as before. Update archive 31.9 MB |
 
 Synthetic fixtures only: no real repository, credential, provider call or packaged build was used.
 The captures are the browser preview over synthetic data, not a packaged application.
@@ -100,14 +117,19 @@ approval. Not measured: time to import on a real `.env`, and packaged startup.
   CLI 0.27.0 and says so where readiness, capabilities and the configuration in use need 0.28.0.
 - **Not reproduced on the owner's machine.** Why the owner's values read "No value stored" was not
   observed; the fix shows each value's own state, and no stored value is changed or migrated.
-- **No packaged upgrade rehearsal** from 0.1.3–0.1.5 to the candidate was run for this change.
-- **Not implemented:** reloading the configuration in a running dispatcher (a restart is named
-  instead), owner-pending deferred checks, probing network or browser, evaluating a client's own
-  allow rules under `inherit` (reported as unknown), and an MCP tool for `prepare` (the CLI and the
-  `@comforge/dispatch` API carry it).
-- **Reconciliation of work delivered by hand (R2 §3)** is not supported safely: no command binds
-  a hand-opened pull request to a verified head and a job. The safe action is to cancel the job.
-  The manual `recover` of an uncertain job also trusts the local stage without the remote head
-  check the automatic path makes; noted, not changed.
+- **The packaged rehearsal uses a throwaway key and a feed on the build machine**: it proves the
+  update path from 0.1.3–0.1.5 to this code, not the released key or the public feed.
+- **Not probed:** network and browser needs are reported unknown; no probe runs. Under the client's
+  own settings, a command the dispatcher's Claude Code rules do not allow stays unknown, since the
+  person's own client settings could still allow it; other clients' rules are not evaluated.
+- **Reconciliation needs the lifecycle's record.** A pull request opened by hand, without
+  `comforge deliver` from the governed checkout, is not reconciled (nothing binds it to the
+  verified head); cancel the job instead. The manual `recover` of an uncertain job still trusts the
+  local stage without the remote head check the automatic path makes; noted, not changed.
+- **Reload is deliberately narrow.** Only settings read afresh at each use are taken on between
+  jobs; a change to secrets, identity, keys or isolation still needs a restart, and Studio says so.
+- **The prepared grant reaches a remote control plane through its host**: `dispatch prepare` runs
+  where the dispatcher runs; the MCP dispatch control accepts its `payload`. No new MCP tool was
+  added, and no live hosted control plane was exercised.
 - **A prepared record from dispatch 0.7** whose payload carries a policy is refused after the
   upgrade (it is at most an hour old): prepare it again.
