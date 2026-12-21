@@ -69,6 +69,8 @@ describe("protocol", () => {
       retryPlan: { jobId: `job-${"a".repeat(32)}` },
       recoverPlan: { jobId: `job-${"a".repeat(32)}` },
       answerPlan: { jobId: `job-${"a".repeat(32)}`, requestId: `req-${"a".repeat(32)}`, text: "--execute" },
+      // Issue #206 R2: the reconciliation plan reads the engine's evidence and writes nothing.
+      reconcilePlan: { jobId: `job-${"a".repeat(32)}`, pullRequest: 7, expectHead: "b".repeat(40) },
     };
     const checkout = "/repositories/example";
     for (const [name, route] of Object.entries(ROUTES)) {
