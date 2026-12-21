@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.28.0
+
+- `dispatch readiness`, `capabilities` and `prepare`; validation commands may declare `requires`; an inconsistent completion result is redone, not resent; the heartbeat names its writer and configuration; a failed `consumer update` names its step, exit, masked output and checked rollback.
+- Takes @comforge/dispatch 0.8.0 as its peer, for readiness, capabilities and prepare.
+
 ## 0.27.0
 
 - Issue #198: artifacts attach in owner-grant mode. The dry run prints the batch digest and a publish-artifacts grant template; --grant FILE --execute verifies it and spends one attempt, reused by a retry of the same batch. Revoke and prune stay operator-only.
