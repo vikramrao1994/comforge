@@ -641,6 +641,27 @@ fn quit(handle: &AppHandle) {
     });
 }
 
+#[cfg(feature = "proof")]
+struct ProofView(tauri::WebviewWindow);
+#[cfg(feature = "proof")]
+impl proof::ProofWindow for ProofView {
+    fn run(&self, script: String) {
+        let _ = self.0.eval(script);
+    }
+    fn ask(&self, expression: &str, answer: Box<dyn Fn(String) + Send>) -> bool {
+        self.0.eval_with_callback(expression, answer).is_ok()
+    }
+    fn native(&self, f: Box<dyn FnOnce(*mut std::ffi::c_void) + Send>) -> bool {
+        #[cfg(target_os = "macos")]
+        return self.0.with_webview(move |webview| f(webview.inner())).is_ok();
+        #[cfg(not(target_os = "macos"))]
+        {
+            drop(f);
+            false
+        }
+    }
+}
+
 fn main() {
     if std::env::args().any(|a| a == "--self-check") {
         std::process::exit(self_check());
@@ -728,7 +749,7 @@ fn main() {
             #[cfg(feature = "proof")]
             if let Some(window) = handle.get_webview_window("main") {
                 let app = handle.clone();
-                proof::drive(window, move || app.exit(0));
+                proof::drive(ProofView(window), move || app.exit(0));
             }
             Ok(())
         })

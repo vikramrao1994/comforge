@@ -8,6 +8,16 @@ use std::path::PathBuf;
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
+/// The application's window, as `main.rs` hands it over: this file names no toolkit type.
+pub trait ProofWindow: Send + 'static {
+    /// Runs a script in the page.
+    fn run(&self, script: String);
+    /// Evaluates an expression in the page; the answer is JSON text.
+    fn ask(&self, expression: &str, answer: Box<dyn Fn(String) + Send>) -> bool;
+    /// Runs `f` on the main thread with the native web view.
+    fn native(&self, f: Box<dyn FnOnce(*mut std::ffi::c_void) + Send>) -> bool;
+}
+
 fn folder() -> Option<PathBuf> {
     std::env::var_os("COMFORGE_STUDIO_PROOF").map(PathBuf::from).filter(|p| p.is_absolute())
 }
@@ -20,12 +30,12 @@ pub fn save_to(suggested: &str) -> Option<PathBuf> {
 }
 
 #[cfg(target_os = "macos")]
-fn snapshot(window: &tauri::WebviewWindow, to: PathBuf) -> bool {
+fn snapshot(window: &impl ProofWindow, to: PathBuf) -> bool {
     use objc2::runtime::AnyObject;
     use objc2::{msg_send, rc::Retained};
     let (tx, rx) = channel::<bool>();
-    let asked = window.with_webview(move |webview| {
-        let view = webview.inner() as *mut AnyObject;
+    let asked = window.native(Box::new(move |view| {
+        let view = view as *mut AnyObject;
         let done = block2::RcBlock::new(move |image: *mut AnyObject, _error: *mut AnyObject| {
             // SAFETY: WebKit calls this once, on the main thread, with an NSImage or nil.
             let ok = !image.is_null()
@@ -43,46 +53,49 @@ fn snapshot(window: &tauri::WebviewWindow, to: PathBuf) -> bool {
         unsafe {
             let _: () = msg_send![view, takeSnapshotWithConfiguration: std::ptr::null::<AnyObject>(), completionHandler: &*done];
         }
-    });
-    asked.is_ok() && rx.recv_timeout(Duration::from_secs(10)).unwrap_or(false)
+    }));
+    asked && rx.recv_timeout(Duration::from_secs(10)).unwrap_or(false)
 }
 #[cfg(not(target_os = "macos"))]
-fn snapshot(_: &tauri::WebviewWindow, _: PathBuf) -> bool {
+fn snapshot(_: &impl ProofWindow, _: PathBuf) -> bool {
     false
 }
 
-pub fn drive(window: tauri::WebviewWindow, quit: impl FnOnce() + Send + 'static) {
+pub fn drive(window: impl ProofWindow, quit: impl FnOnce() + Send + 'static) {
     let Some(dir) = folder() else { return };
     let Ok(script) = std::fs::read_to_string(dir.join("journey.js")) else { return };
     std::thread::spawn(move || {
         // A covered window's animation frames stop; this one is asked to draw all the same, so it
         // needs neither the focus nor the front. (A locked screen still draws nothing.)
         #[cfg(target_os = "macos")]
-        let _ = window.with_webview(|webview| {
-            let view = webview.inner() as *mut objc2::runtime::AnyObject;
+        let _ = window.native(Box::new(|view| {
+            let view = view as *mut objc2::runtime::AnyObject;
             // SAFETY: this window's WKWebView, on the main thread; the setter exists since macOS 11.
             unsafe {
                 let _: () = objc2::msg_send![view, _setWindowOcclusionDetectionEnabled: false];
             }
-        });
+        }));
         std::thread::sleep(Duration::from_secs(3));
-        let _ = window.eval(script);
+        window.run(script);
         let end = Instant::now() + Duration::from_secs(420);
         let mut last = String::new();
         while Instant::now() < end {
             std::thread::sleep(Duration::from_millis(100));
             let (tx, rx) = channel();
-            let asked = window.eval_with_callback("JSON.stringify(window.__proof || null)", move |answer| {
-                let _ = tx.send(answer);
-            });
-            let Some(answer) = asked.ok().and_then(|_| rx.recv_timeout(Duration::from_secs(5)).ok()) else { continue };
+            let asked = window.ask(
+                "JSON.stringify(window.__proof || null)",
+                Box::new(move |answer| {
+                    let _ = tx.send(answer);
+                }),
+            );
+            let Some(answer) = asked.then(|| rx.recv_timeout(Duration::from_secs(5)).ok()).flatten() else { continue };
             // The callback's text is the JSON of a string that is itself JSON.
             let text = serde_json::from_str::<String>(&answer).unwrap_or(answer);
             let Ok(state) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
             last = text;
             if let Some(name) = state["snap"].as_str().filter(|n| n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')) {
                 let ok = snapshot(&window, dir.join(format!("{name}.tiff")));
-                let _ = window.eval(format!("window.__proof.snap = null; window.__proof.snapped = {ok}"));
+                window.run(format!("window.__proof.snap = null; window.__proof.snapped = {ok}"));
             }
             if state["done"] == true {
                 break;
