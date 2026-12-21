@@ -1,12 +1,13 @@
 {
   "schema": "comforge-desktop-release-intent/v1",
   "version": "0.1.7",
-  "summary": "A visual execution workspace: a job reads as one execution with one inspector, its files open in the window after their bytes are checked, the agent's question is answered in place, and the overview says at a glance who is working where.",
+  "summary": "A visual execution workspace: a job reads as one execution with one inspector, its files open in the window once their bytes are checked (mockups, PDFs and recordings too), the agent's question is answered in place, and the overview says who is working where.",
   "changes": [
     "One inspector per job (Activity, Checks, Evidence, Files, Details), its tab kept per job. Activity follows new rows only while you are at its end, with Jump to latest; a new row arrives with one short halo, never on the first read or after a reconnect.",
-    "Files: the issue's and the pull request's artifacts, read only when opened and checked against their manifest before anything is shown. HTML is an inert outline or its source, SVG its source; nothing runs or loads. Save a copy checks the digest again.",
+    "Files: the issue's and the pull request's artifacts fill the viewer once their bytes match their manifest. HTML mockups are drawn as inert pictures, PDFs page by page, recordings play; nothing in a file runs or loads. Provenance is a drawer.",
+    "Files up to 100 MB, with progress and Cancel. Save a copy checks the digest as it writes and leaves what was there if it fails; fetched files are removed when you close the viewer or the application ends.",
     "Evidence by what it is worth: verified at the exact head, not run or incomplete, failed, for another head, a protected or same-user tool record, not observed, or the agent's own report. Green only for exact-head verification and protected records.",
-    "The agent's question in one surface, with its job, attempt, request and expiry; the draft is kept when you open another job, and Cmd+Enter (Ctrl+Enter) sends it once.",
-    "Overview at a glance: who is recorded working in each repository, apart from its configured agent, with counts that open Executions narrowed to them; what needs you grouped by kind; Executions fifty rows at a time."
+    "The agent's question in one surface under its stage; the draft is kept when you open another job, Cmd+Enter (Ctrl+Enter) sends it once, and an answer whose reply was lost is said to be unknown.",
+    "Overview: one row per repository with who is recorded working, apart from its configured agent, the job to look at first, and counts that open Executions narrowed to them; what needs you grouped by kind."
   ]
 }

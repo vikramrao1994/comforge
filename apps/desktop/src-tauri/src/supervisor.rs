@@ -15,6 +15,12 @@ use std::process::{Child, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// Whether a process with this id exists: signal 0 checks, and sends nothing.
+pub fn process_exists(pid: i32) -> bool {
+    // SAFETY: no signal is delivered for signal number 0.
+    pid > 0 && (unsafe { libc::kill(pid, 0) } == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM))
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(tag = "phase", rename_all = "kebab-case")]
 pub enum Phase {

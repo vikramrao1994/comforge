@@ -21,7 +21,6 @@ import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createDispatchStore } from "@comforge/dispatch";
 
 const flag = (name: string) => {
   const i = process.argv.indexOf(name);
@@ -59,10 +58,12 @@ const config = {
 };
 const configFile = path.join(root, "dispatch.json");
 writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
-const store = createDispatchStore({ directory: stateDirectory, clock: () => Date.now() });
-const candidate = { source: "github-poll", repository, repositoryId, kind: "initial", issue, ticket: `WIDGET-${issue}`, specDigest: "0".repeat(64) };
-const { job } = await store.record(candidate as never, { priority: 0, maxQueue: 10, deadlineHours: 24 });
-await store.update(job.operationId, (j) => ({ ...j, state: "completed", reason: null, pullRequest: pr, agent: "claude-code" }));
+const seeded = spawnSync(
+  "bun",
+  [path.join(import.meta.dir, "../engine/test/seedDelivered.ts"), stateDirectory, repository, String(repositoryId), String(issue), String(pr)],
+  { encoding: "utf8" },
+);
+if (seeded.status !== 0) throw new Error(`the queue record was not seeded: ${seeded.stderr}`);
 
 const home = signedOut ? path.join(root, "home") : (process.env.HOME as string);
 mkdirSync(home, { recursive: true });

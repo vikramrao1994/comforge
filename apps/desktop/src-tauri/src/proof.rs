@@ -7,7 +7,6 @@
 use std::path::PathBuf;
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
 
 fn folder() -> Option<PathBuf> {
     std::env::var_os("COMFORGE_STUDIO_PROOF").map(PathBuf::from).filter(|p| p.is_absolute())
@@ -52,11 +51,10 @@ fn snapshot(_: &tauri::WebviewWindow, _: PathBuf) -> bool {
     false
 }
 
-pub fn drive(handle: AppHandle) {
+pub fn drive(window: tauri::WebviewWindow, quit: impl FnOnce() + Send + 'static) {
     let Some(dir) = folder() else { return };
     let Ok(script) = std::fs::read_to_string(dir.join("journey.js")) else { return };
     std::thread::spawn(move || {
-        let Some(window) = handle.get_webview_window("main") else { return };
         // A covered window's animation frames stop; this one is asked to draw all the same, so it
         // needs neither the focus nor the front. (A locked screen still draws nothing.)
         #[cfg(target_os = "macos")]
@@ -91,6 +89,6 @@ pub fn drive(handle: AppHandle) {
             }
         }
         let _ = std::fs::write(dir.join("journey.json"), last);
-        handle.exit(0);
+        quit();
     });
 }

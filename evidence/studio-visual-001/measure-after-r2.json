@@ -1,0 +1,382 @@
+{
+ "schema": "comforge-studio-audit/v1",
+ "build": "after R2",
+ "spec": "apps/desktop/e2e/visual-audit.spec.ts",
+ "rows": [
+  {
+   "kind": "journey",
+   "journey": "answer-question",
+   "clicks": 2,
+   "medianMs": 462,
+   "inputsOver16ms": 24,
+   "inputP50": 16,
+   "inputP95": 48
+  },
+  {
+   "kind": "journey",
+   "journey": "authorize",
+   "clicks": 2,
+   "medianMs": 449,
+   "inputsOver16ms": 21,
+   "inputP50": 16,
+   "inputP95": 48
+  },
+  {
+   "kind": "journey",
+   "journey": "find-blocker",
+   "clicks": 1,
+   "medianMs": 61,
+   "inputsOver16ms": 0,
+   "inputP50": 0,
+   "inputP95": 0
+  },
+  {
+   "kind": "journey",
+   "journey": "inspect-evidence",
+   "clicks": 1,
+   "medianMs": 103,
+   "inputsOver16ms": 4,
+   "inputP50": 16,
+   "inputP95": 16
+  },
+  {
+   "kind": "journey",
+   "journey": "open-artifact",
+   "clicks": 2,
+   "medianMs": 362,
+   "inputsOver16ms": 21,
+   "inputP50": 24,
+   "inputP95": 56
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "artifacts",
+   "heading": "#42 WIDGET-42",
+   "firstHeadingMs": 292,
+   "words": 324,
+   "scrollHeight": 2196,
+   "cls": 0.0008,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "evidence",
+   "heading": "#42 WIDGET-42",
+   "firstHeadingMs": 76,
+   "words": 85,
+   "scrollHeight": 781,
+   "cls": 0.0008,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "execution-blocked",
+   "heading": "#18 WIDGET-18",
+   "firstHeadingMs": 89,
+   "words": 126,
+   "scrollHeight": 943,
+   "cls": 0.0008,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "execution-running",
+   "heading": "#41 WIDGET-41",
+   "firstHeadingMs": 66,
+   "words": 114,
+   "scrollHeight": 864,
+   "cls": 0.0008,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "executions",
+   "heading": "Executions",
+   "firstHeadingMs": 61,
+   "words": 41,
+   "scrollHeight": 488,
+   "cls": 0.0008,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "large-execution",
+   "heading": "#1000 LOAD-1000",
+   "firstHeadingMs": 127,
+   "words": 83,
+   "scrollHeight": 710,
+   "cls": 0.0008,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "large-executions",
+   "heading": "Executions",
+   "firstHeadingMs": 94,
+   "words": 496,
+   "scrollHeight": 3477,
+   "cls": 0.0008,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "large-overview",
+   "heading": "Overview",
+   "firstHeadingMs": 96,
+   "words": 344,
+   "scrollHeight": 2393,
+   "cls": 0.0008,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "large-workflows",
+   "heading": "Workflows",
+   "firstHeadingMs": 112,
+   "words": 134,
+   "scrollHeight": 1238,
+   "cls": 0.0008,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "mcp",
+   "heading": "example/widgets",
+   "firstHeadingMs": 78,
+   "words": 311,
+   "scrollHeight": 1980,
+   "cls": 0.0008,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "overview",
+   "heading": "Overview",
+   "firstHeadingMs": 77,
+   "words": 78,
+   "scrollHeight": 702,
+   "cls": 0.0008,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "question",
+   "heading": "#18 WIDGET-18",
+   "firstHeadingMs": 77,
+   "words": 146,
+   "scrollHeight": 1030,
+   "cls": 0.0008,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "readiness",
+   "heading": "example/widgets",
+   "firstHeadingMs": 85,
+   "words": 376,
+   "scrollHeight": 1873,
+   "cls": 0.0008,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "settings",
+   "heading": "Settings",
+   "firstHeadingMs": 80,
+   "words": 106,
+   "scrollHeight": 721,
+   "cls": 0.0008,
+   "idleReads": 8
+  },
+  {
+   "kind": "screen",
+   "size": "narrow",
+   "screen": "workflows",
+   "heading": "Workflows",
+   "firstHeadingMs": 81,
+   "words": 73,
+   "scrollHeight": 733,
+   "cls": 0.0008,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "artifacts",
+   "heading": "#42 WIDGET-42",
+   "firstHeadingMs": 326,
+   "words": 324,
+   "scrollHeight": 2092,
+   "cls": 0.0003,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "evidence",
+   "heading": "#42 WIDGET-42",
+   "firstHeadingMs": 86,
+   "words": 85,
+   "scrollHeight": 708,
+   "cls": 0.0004,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "execution-blocked",
+   "heading": "#18 WIDGET-18",
+   "firstHeadingMs": 72,
+   "words": 126,
+   "scrollHeight": 867,
+   "cls": 0.0003,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "execution-running",
+   "heading": "#41 WIDGET-41",
+   "firstHeadingMs": 57,
+   "words": 114,
+   "scrollHeight": 788,
+   "cls": 0.0003,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "executions",
+   "heading": "Executions",
+   "firstHeadingMs": 73,
+   "words": 41,
+   "scrollHeight": 708,
+   "cls": 0.0003,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "large-execution",
+   "heading": "#1000 LOAD-1000",
+   "firstHeadingMs": 104,
+   "words": 83,
+   "scrollHeight": 708,
+   "cls": 0.0003,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "large-executions",
+   "heading": "Executions",
+   "firstHeadingMs": 88,
+   "words": 496,
+   "scrollHeight": 3493,
+   "cls": 0.0003,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "large-overview",
+   "heading": "Overview",
+   "firstHeadingMs": 91,
+   "words": 344,
+   "scrollHeight": 2325,
+   "cls": 0.0003,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "large-workflows",
+   "heading": "Workflows",
+   "firstHeadingMs": 100,
+   "words": 134,
+   "scrollHeight": 828,
+   "cls": 0.0003,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "mcp",
+   "heading": "example/widgets",
+   "firstHeadingMs": 79,
+   "words": 311,
+   "scrollHeight": 1369,
+   "cls": 0.0003,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "overview",
+   "heading": "Overview",
+   "firstHeadingMs": 305,
+   "words": 78,
+   "scrollHeight": 708,
+   "cls": 0.0005,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "question",
+   "heading": "#18 WIDGET-18",
+   "firstHeadingMs": 82,
+   "words": 146,
+   "scrollHeight": 954,
+   "cls": 0.0003,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "readiness",
+   "heading": "example/widgets",
+   "firstHeadingMs": 106,
+   "words": 376,
+   "scrollHeight": 1623,
+   "cls": 0.0003,
+   "idleReads": 6
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "settings",
+   "heading": "Settings",
+   "firstHeadingMs": 81,
+   "words": 106,
+   "scrollHeight": 708,
+   "cls": 0.0006,
+   "idleReads": 8
+  },
+  {
+   "kind": "screen",
+   "size": "standard",
+   "screen": "workflows",
+   "heading": "Workflows",
+   "firstHeadingMs": 79,
+   "words": 73,
+   "scrollHeight": 708,
+   "cls": 0.0003,
+   "idleReads": 6
+  }
+ ]
+}

@@ -61,29 +61,39 @@ the same data in the same windows.
   protected broker record), not yet, not run or incomplete, failed, for another head, telemetry
   (same-user or older records), not observed, agent-reported. Green only for exact-head
   verification and protected records. Tools call by call and advisory reviews stay one click away.
-- **Files and the viewer** (`ui/artifacts.ts`, `ArtifactsPanel.vue`, `ArtifactViewer.vue`; R1): the
-  issue's and the pull request's artifacts, listed when the tab opens (`artifacts list --issue`,
-  new `artifacts list --pr`; nothing downloaded), filtered by kind (specification, mockups,
-  reports, screenshots, recordings, test evidence, reviews) and name, as a list or a gallery whose
-  thumbnails are read only for small images, one at a time. A file is read only when opened, through
-  the published `artifacts get` into the engine's private file (bounded at 5 MB, returned as
-  base64, removed), and the window checks it again (size, SHA-256, a type its first bytes do not
-  contradict) before drawing anything. Images fit, zoom and pan; Markdown, JSON, logs and diffs are
-  text; HTML is an inert outline (parsed in an inert document after every loading element is
-  renamed, kept as words only) or its source; SVG its source; PDF, video and archives are not
-  previewed. **Save a copy** is one native command (`artifact_save`): a system save dialog, the
-  same verified read, the digest checked again in Rust, the chosen file written 0600. Bytes are kept
-  in memory only, at most 24 MB, and forgotten as soon as a newer listing withdraws them. The
-  window's content security policy is unchanged (no frame, no media source, no new connection).
+- **Files and the viewer** (`ui/artifacts.ts`, `ui/artifactTransfer.ts`, `ArtifactsPanel.vue`,
+  `ArtifactViewer.vue`, `PdfPages.vue`, `src-tauri/src/artifactfiles.rs`; R1, reworked for R2): the
+  issue's and the pull request's artifacts, listed when the tab opens (`artifacts list`; nothing
+  downloaded), filtered by kind and name, as a list or a gallery. In the viewer the file is the
+  surface: one toolbar (name, one badge, zoom, previous and next, save, GitHub, details, close), the
+  job's inputs and outputs in a list that closes, and commit, publisher, SHA-256, visibility and
+  retention in a drawer that starts closed. What is wrong with a file is said in its place.
+  - *How each kind is drawn.* An image fits and zooms; Markdown, JSON, logs and diffs are text; an
+    SVG is its source. An HTML mockup is a picture: its markup, stripped of everything that loads or
+    runs, inside an SVG given to an `<img>`, which a browser renders in its secure static mode (no
+    script, no network, no interaction); its outline and source are secondary. A PDF is drawn page
+    by page on a canvas by PDF.js, with no annotation layer, no scripting sandbox and no font or
+    network access; its worker is loaded only when a PDF is opened. A recording plays from memory.
+  - *How the bytes travel.* The published `artifacts get` writes the verified file into a private
+    directory (0700) of the application, in an engine process started for that transfer and ended
+    with it; **Cancel** ends exactly that process. The native side hashes the file as a stream,
+    answers the window with raw parts of at most 1 MiB (no base64, no JSON), and lets the file go
+    when the viewer closes, when a listing withdraws it and when the application ends. The window
+    checks the whole again (size, SHA-256, a type the first bytes do not contradict).
+  - *Saving* copies the held file into a new private file beside the chosen name, hashing as it
+    writes, flushes it and renames it; any failure leaves the chosen name as it was.
 - **The question in place** (`QuestionSurface.vue`): the agent's words (untrusted), the job,
   attempt, request and expiry, one field that grows as you type, Cmd/Ctrl+Enter to send once; the
   draft is kept per job and request (`store.drafts`) and a newer request never takes it unless the
   person chooses to answer it. The banner above it is not repeated while the question is open.
-- **The overview at a glance** (`ui/overview.ts`): one card per repository with the runners
-  recorded working, kept apart from the runner the configuration names, and its jobs by phase
-  (`phaseOf`: the inbox first, so the card and the inbox agree); a count opens Executions narrowed
-  to that repository and phase, with the narrowing shown and removable. What needs you is grouped by
-  kind, five rows each. Executions shows 50 rows at a time.
+- **The overview as a workspace** (`ui/overview.ts`): one row per repository: the runners recorded
+  working (never the one only configured), the job to look at first (the newest running one, else
+  the inbox's most urgent), and its jobs by phase (`phaseOf`: the inbox first, so the row and the
+  inbox agree); a count opens Executions narrowed to that repository and phase. What needs you is
+  grouped by kind, five rows each. Executions shows 50 rows at a time.
+- **The action beside its stage**: the banner or the question stands right under the lane; each
+  stage has its state's glyph beside its words; source and time are under "Where this comes from".
+  An answer whose reply was lost is "not known", and sending again is the person's choice.
 - **Workflows**: each job at a stage has its one next action and a Files entry.
 - **A presentation contract** (`ui/contract.ts`, `contract/presentation-v1.json`): a closed
   visual-state vocabulary derived from the canonical job state (waiting, queued, preparing,
@@ -98,9 +108,25 @@ the same data in the same windows.
   rows at a stage, retries are attempts in the Agent stage. Motion stays transitions on the shared
   tokens (the design test forbids keyframes and loops); one transition (`arrive`) was added and
   registered in `docs/contributing/desktop-frontend.md#motion`.
-- **No rendering of attached content.** The policy has `default-src 'none'`: no frame, no media,
-  no object. An HTML mockup's value is its structure and its words; an inert outline keeps them
-  without a renderer, and its source is one choice away.
+- **An attached file is never a document of the window.** R2 asked for visual mockups, PDFs and
+  video without weakening the policy. Investigated: a frame (needs `frame-src`, and trusts a
+  sandbox attribute), a second web view (a privilege boundary to maintain), a pre-rendered
+  screenshot (needs a renderer). Chosen: pictures and a canvas, which need no policy change. Video
+  has no such path: both engines refuse any media without a `media-src`, tested with an object
+  address and with `srcObject`. The policy therefore gained `media-src blob:`, which admits only
+  media the window's own code makes from checked bytes; `ui/test/design.test.ts` now holds the
+  packaged and the preview policy to their exact text.
+- **The upstream constraint on progress.** `@comforge/artifacts` (0.2.1) reads a download whole into
+  memory and verifies it before it writes, and reports no part of it. So the download itself shows
+  its size, not a percentage, and its memory (at most 100 MB, the package's own limit) belongs to a
+  process that ends with the transfer. Streaming it would change that package's contract; nothing
+  here needs it, so the package was not changed.
+- **Patterns taken from the owner's other AI surfaces**, not their code: state is an explicit
+  phase, asserted where it changes and never inferred from what is on screen; a deliberate scroll
+  always beats automation; the composer is one surface with one focus ring around the field and its
+  actions; its keyboard rule is attached to the field; motion names a transition and plays once.
+  Not taken: a chat transcript, a floating launcher, Enter to send (an answer here is a control the
+  dispatcher records, so it asks for Cmd or Ctrl) and a pulsing wait (this window has no loops).
 - **Verification twice.** The CLI verifies against the manifest; the window verifies the bytes it
   received, and refuses a type its bytes contradict (a "JPEG" that is a PNG), which the CLI does
   not check.
@@ -114,28 +140,62 @@ the same data in the same windows.
 | Activity log | rows, repeats ×N, stopped tones, older hidden, following / behind (N new), stale | `arrive` once; none on first read and reconnect; instant when reduced | `feed.test.ts`, `visual.spec.ts` |
 | Evidence | verified, pending, deferred, failed, stale, telemetry, unobserved, agent-reported | none | `evidence.test.ts` |
 | Files | trusted manifest, superseded, expired, revoked, untrusted, unmanaged | none | `artifacts.test.ts`, `visual208.test.ts` |
-| Viewer | loading (cancel), checked, refused (size, digest, type, engine), withheld, unsupported, too large, cancelled | dialog open | `visual208.test.ts`, `visual.spec.ts` |
-| Question | open, submitting, sent, answered, expired, superseded; draft kept | `state` | `visual208.test.ts`, `app.spec.ts` |
-| Overview card | working (recorded) / configured, phases, stale | none | `overview.test.ts`, `visual208.test.ts` |
+| Viewer | downloading, reading (percent), cancelled, verified, refused (size, digest, type, engine), withheld, unsupported, too large, cannot be drawn; saving | dialog and drawer open; the badge never | `visual208.test.ts`, `visual.spec.ts`, packaged proof |
+| Native files | fetched, read, released, saved, cancelled before and during, tampered, failed save, evicted, left by a dead process | none | `artifactfiles.rs` |
+| Question | open, submitting, sent, outcome unknown, refused, answered, expired, superseded; draft kept | `state` | `visual208.test.ts`, `app.spec.ts` |
+| Overview row | working (recorded) / configured, phases, stale | none | `overview.test.ts`, `visual208.test.ts` |
 | Contract | 14 visual states from 15 recorded agent states | roles only | `contract.test.ts` |
 
 ## Evidence
 
 - Unit and component tests: `apps/desktop/ui/test/{artifacts,feed,evidence,overview,contract,icons,visual208}.test.ts`
-  (all credential-free, over the recording fake); engine routes and the bounded read-back in
-  `engine/test/{engine,repository}.test.ts`; the native save (decoder, digest check, refusals
-  before any dialog) in the native tests (`cargo test` in `apps/desktop/src-tauri`).
+  (credential-free, over the recording fake); engine routes in `engine/test/`; the native file path
+  (`artifactfiles.rs`: checks, parts, cancellation, eviction, atomic save, cleanup).
 - Browser tests, WebKit and Chromium, under the packaged policy: `e2e/visual.spec.ts` (axe in both
-  themes for files, the three viewer states, the question, the execution and the large overview and
-  Executions; a hostile HTML mockup loads and runs nothing; the viewer from the keyboard returns
-  focus; the inspector's tabs; the log's following and **Jump to latest**; the arrival transition
-  and reduced motion; no sideways scroll at 760×560 and 620×520).
+  themes; a hostile mockup is drawn and loads, runs and reaches nothing, also when it is not
+  sanitized first; a PDF's link and open action do nothing; an 8 MB recording is read with
+  progress, cancelled, read again and played; keyboard, focus, following, reduced motion, narrow
+  windows).
+- Packaged proof on real files: below.
 - Measurements and captures: [`evidence/studio-visual-001/`](../../evidence/studio-visual-001/README.md).
   Screenshots (both builds, light and dark, standard and narrow) and recordings are artifacts on
   pull request #209, not committed: after (this change, both themes, 1,180×780): <https://github.com/vikramrao1994/comforge/pull/209#issuecomment-7923850098>; before (the baseline, the same
   screens): <https://github.com/vikramrao1994/comforge/pull/209#issuecomment-7923873664>; the narrow window before and after (archives) and the eight recordings
   (the question, the activity log, the files viewer, a reconnect; each with and without reduced
   motion): <https://github.com/vikramrao1994/comforge/pull/209#issuecomment-7923894717>.
+
+## Packaged proof
+
+`scripts/packaged-proof.ts` ran this tree's packaged application (macOS 26.5.1, Apple silicon,
+Studio 0.1.7, CLI 0.28.0, dispatch 0.8.0, commit `1306a644`) on issue #208 and pull request #209
+with the owner's existing GitHub sign-in. It is a build with a driver (`--features proof`, which no
+workflow enables) and an identifier of its own. Real: the bundle, its window and policy, the bridge,
+the bundled engine, GitHub. Not real: the queue's one job was seeded, a script pressed the buttons,
+and the save dialog was answered with a folder, so the dialog itself was not operated.
+
+| Step | Artifact | Observed |
+|---|---|---|
+| Issue input, Markdown | `art_03d40ba0e88ea2b4b391230c` | verified, shown, saved; SHA-256 `3686bd25…` |
+| Issue input, HTML mockup | `art_f37a75430bf22ea2b4f91496` | verified, drawn at 1,280×800, no element of the file in the window, saved; `2f38067f…` |
+| Pull request output, screenshot | `art_be6842a1c12c7377bf00b2d3` | verified, drawn at 1,180×780, saved; `b2415381…` |
+| Pull request output, PDF | `art_d46ddf6d1fb1014ca365d05b` | verified, page drawn, its words read |
+| Recording, 14.7 MB | `art_68b23ab42c848257b0d34d39` | cancelled while it downloaded (nothing kept), read again in parts, played, saved; `52a93931…` |
+| Revoked and expired files | `art_688177c0ded4612ce50e6442`, `art_48c9c19ebe0bafc3c4dfd661` | said so; not read; no save offered |
+| Offline; no GitHub sign-in | — | nothing listed, the reason named |
+
+Every saved file's size and SHA-256, computed by another program, equal its manifest's. No private
+file was left behind. Peak resident memory of the largest engine process was 91 MB (the transfer of
+the 14.7 MB recording) and of the application 143 MB; WebKit's own processes are not in that number.
+Raw reports: [`packaged/`](../../evidence/studio-visual-001/README.md).
+
+**The screen was locked** during this run, so macOS gave the window no display frames: the journey
+used a timer in their place, its times are not representative and are not quoted, and the pictures it
+took are stale frames and are not evidence. A tampered file cannot be made on GitHub; that path is
+proven by the native tests only.
+
+The runs also found three defects that the fixtures could not, fixed here: a fetched file outlived an
+application ended by the menu's Quit; a mockup's 100% was wrong in packaged WebKit; and the badge of
+one file could be seen fading over the next one.
 
 ## Measurements
 
@@ -159,6 +219,14 @@ The two increases are data that was hidden before, not prose: the running execut
 log (the baseline kept the events under a closed disclosure), and the repository card on a small
 overview. The dense screens fell by more than the 20% the specification aims for, without removing
 a warning. The narrow window measured the same way (`measure-after.json`).
+
+R2 against R1, the same way (`measure-after-r2.json`): the question 159 → 146 words and 987 → 954 px,
+the running execution 121 → 114 and 835 → 788, the blocked one 130 → 126 and 902 → 867, the large
+overview 335 → 344 (each row now names its current job) at 2,290 → 2,325 px; every other screen,
+the layout shift and the idle reads unchanged. Clicks are the same in every journey. First headings
+read slower in that run on every screen, also unchanged ones, so both builds were measured again
+interleaved, 75 loads each (`first-heading-ab.txt`): equal within noise (large overview 108 → 92 ms).
+The main script grew to 818 kB; PDF.js (500 kB and its 1.2 MB worker) loads only when a PDF opens.
 
 | Journey (five runs, median) | Clicks before → after | Time before → after |
 |---|---|---|
@@ -193,15 +261,30 @@ readiness measurements: neither path changed, and their screens measured the sam
   existing desktop release workflow; the public site's captures are bound to a recorded release, so
   the site follows 0.1.7's record.
 
+## R2, item by item
+
+| Item | State |
+|---|---|
+| The failing Linux desktop job on #209 | Fixed: two of this change's own component tests waited a fixed number of promise turns for a SHA-256 that Linux finishes later, and stopped the job before its native build. They wait for the result now; no assertion was loosened, nothing in CI changed. The native Linux build is proven by CI on the final head |
+| #207's packages, Studio 0.1.6 | Pass: published, read back, recorded; installers match |
+| Update rehearsal from 0.1.6 | Pass, 15 of 15, on the R1 build of 0.1.7; repeated on the final build before release |
+| Real artifacts in the packaged application | Pass, with the limits stated above. Not run: the native save dialog by hand; Linux |
+| Content first, metadata on demand | Pass |
+| PDF, video, visual HTML | Pass; one policy source added (`media-src blob:`) |
+| Files over 5 MB, streamed, cancelled, saved atomically | Pass up to 100 MB; no percentage while the CLI downloads (upstream) |
+| Overview, lifecycle, question | Pass |
+| Studio 0.1.7 released | Not run: after this is merged, with the owner's approval |
+| Website | Not run: its captures must name a recorded release, so it follows 0.1.7 |
+
 ## Limitations
 
-- **Fixtures, not a live run.** Every capture, measurement and recording is over the synthetic
-  fixture; the viewer has not yet opened a real GitHub artifact through a packaged build. The engine
-  route runs the published `artifacts get` unchanged.
-- **PDF and video are not previewed.** The window's policy has no frame or media source; adding one
-  for previews would widen it. They are saved with a native dialog, or opened on GitHub.
-- **The 5 MB bound** keeps one answer under the engine's 8 MiB line; larger files are opened on
-  GitHub and cannot be saved from Studio.
+- **Captures, recordings and measurements are fixtures**; the packaged proof is the only live run,
+  and only on macOS.
+- **Not every PDF or recording can be drawn.** PDF.js runs without WebAssembly and system fonts, so
+  some images and fonts may be missing; a recording needs a decoder of the system. Each says so and
+  can be saved.
+- **A mockup's picture is its first state**: a page built by its scripts is empty or partial, and
+  remote images and fonts are absent. Its outline and source remain.
 - **Unmanaged attachments are listed, never fetched:** their bytes have no manifest to check.
 - **A reconnect that reads no new row** leaves the next arrival without its halo once (it errs
   toward less motion).

@@ -222,30 +222,41 @@ for (const motion of ["no-preference", "reduce"] as const) {
     await page.waitForTimeout(1200);
   });
 
-  test(`#208 a job's files: filter, gallery, an image, an inert HTML mockup, a refusal (${label})`, async ({ page }) => {
+  test(`#208 a job's files: a mockup drawn, a PDF, a large recording cancelled then played, a refusal (${label})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: motion });
     await open(page, "artifacts", "files");
-    await page.getByRole("radio", { name: "Gallery" }).focus();
-    await page.keyboard.press("Enter");
-    await page.waitForTimeout(1200);
-    await page.getByRole("radio", { name: "List" }).focus();
-    await page.keyboard.press("Enter");
-    await press(page, /^Mockups/);
     await press(page, "Open inbox-mockup.png");
+    const viewer = page.locator("dialog.artifact-viewer");
+    const file = async (name: string) => {
+      await viewer.locator(".viewer-file", { hasText: name }).focus();
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(1500);
+    };
     await page.keyboard.press("+");
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(800);
     await page.keyboard.press("0");
-    await page.waitForTimeout(600);
-    await page.keyboard.press("ArrowLeft");
-    await page.waitForTimeout(1200);
-    await page.getByRole("radio", { name: "Source" }).focus();
+    await file("execution-focus-concept.html");
+    await viewer.getByRole("radio", { name: "Phone" }).focus();
     await page.keyboard.press("Enter");
     await page.waitForTimeout(1200);
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(600);
-    await press(page, /^All /);
-    await press(page, "Open lane.jpg");
+    await press(page, "Details and provenance", viewer);
     await page.waitForTimeout(1200);
+    await press(page, "Details and provenance", viewer);
+    await file("release-notes.pdf");
+    await page.keyboard.press("PageDown");
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => Object.assign((window as unknown as FakeWindow).__fake.state, { partMs: 450 }));
+    await file("full-walkthrough.webm");
+    await press(page, "Cancel", viewer);
+    await page.evaluate(() => Object.assign((window as unknown as FakeWindow).__fake.state, { partMs: 120 }));
+    await press(page, "Read it", viewer);
+    await page.waitForTimeout(2500);
+    await viewer.locator("video").evaluate((v) => {
+      (v as HTMLVideoElement).muted = true;
+      void (v as HTMLVideoElement).play();
+    });
+    await page.waitForTimeout(2200);
+    await file("old-mockup.png");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
   });

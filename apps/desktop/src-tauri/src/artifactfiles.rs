@@ -91,8 +91,7 @@ impl ArtifactFiles {
             let Some(pid) = name.strip_prefix(PREFIX).and_then(|r| r.split('-').next()).and_then(|p| p.parse::<i32>().ok()) else {
                 continue;
             };
-            // SAFETY: signal 0 checks for the process and sends nothing.
-            let gone = pid != std::process::id() as i32 && unsafe { libc::kill(pid, 0) } != 0;
+            let gone = pid != std::process::id() as i32 && !crate::supervisor::process_exists(pid);
             if gone && std::fs::symlink_metadata(entry.path()).is_ok_and(|m| m.is_dir()) {
                 let _ = std::fs::remove_dir_all(entry.path());
             }

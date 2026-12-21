@@ -1,0 +1,39 @@
+{
+  "schema": "comforge-packaged-proof/v1",
+  "at": "2026-12-21T22:25:30.428Z",
+  "platform": "darwin-arm64",
+  "os": "26.5.1",
+  "mode": "signed-out",
+  "repository": "vikramrao1994/comforge",
+  "issue": 208,
+  "pullRequest": 209,
+  "seeded": "the queue's one job; a script presses the buttons; the save dialog is answered with a folder of the run",
+  "exit": 0,
+  "journey": {
+    "steps": [
+      {
+        "name": "listing while signed-out",
+        "said": "Pull request #209: gh has no login (gh auth login)\nIssue #208: gh has no login (gh auth login)\n",
+        "listed": 0
+      }
+    ],
+    "done": true,
+    "failed": null,
+    "startedAt": "2026-12-21T22:23:13.541Z",
+    "visible": null,
+    "engine": "Engine: dispatch 0.8.0\ncli 0.28.0\nApp 0.1.7",
+    "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+    "policy": null,
+    "finishedAt": "2026-12-21T22:25:29.116Z"
+  },
+  "saved": [],
+  "peakMemoryMB": {
+    "application": 147,
+    "engines": [
+      67,
+      57
+    ]
+  },
+  "privateFilesLeft": 0,
+  "build": "1306a6443c2fb888429c5c041b2cf73a3d3997b4 with --features proof, identifier dev.comforge.studio.proof, signed ad hoc"
+}

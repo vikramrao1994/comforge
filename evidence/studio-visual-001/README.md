@@ -15,6 +15,15 @@ Measured on one machine (Apple M2 Pro, macOS 26.5.1) on 21 December 2026, in Chr
   person needs, the median time to the useful result, and the input events over 16 ms with their
   p50 and p95 (Event Timing).
 
+- [`measure-after-r2.json`](measure-after-r2.json): the same spec on the R2 build;
+  [`first-heading-ab.txt`](first-heading-ab.txt): the time to the first heading on the baseline and
+  the R2 build, three interleaved rounds of 25 loads per screen.
+- [`packaged/`](packaged/online-screen-locked.json): the packaged proof's reports, as
+  `apps/desktop/scripts/packaged-proof.ts` wrote them: online
+  ([`online-screen-locked.json`](packaged/online-screen-locked.json), with a timer in place of display
+  frames), [`offline.json`](packaged/offline.json) (the network denied by the macOS sandbox),
+  [`signed-out.json`](packaged/signed-out.json) (a home with no GitHub sign-in), and the
+  [`journey.js`](packaged/journey.js) they ran.
 - [`update-rehearsal.json`](update-rehearsal.json): `apps/desktop/scripts/update-rehearsal.ts
   --from <the 0.1.6 source>`: the installed copy built from `main` at #210's merge (Studio 0.1.6),
   the update this change (0.1.7), fifteen cases between the two packaged builds. The key, the feed

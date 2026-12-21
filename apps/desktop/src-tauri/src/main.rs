@@ -726,7 +726,10 @@ fn main() {
             }
             tray.build(&handle)?;
             #[cfg(feature = "proof")]
-            proof::drive(handle.clone());
+            if let Some(window) = handle.get_webview_window("main") {
+                let app = handle.clone();
+                proof::drive(window, move || app.exit(0));
+            }
             Ok(())
         })
         .on_window_event(|window, event| {

@@ -68,6 +68,11 @@ Four facts from the audit decided the shape:
    else: no shell, filesystem, HTTP or plugin capability, a content security policy without
    inline script or style, no remote content. It names a job, a repository handle or a plan; the
    native side resolves paths, builds URLs and decides.
+   *Amended for issue #208:* an attached file is never a document of this window. Its bytes reach
+   it as data, checked, and are drawn as an image (an HTML mockup inside an SVG image, which a
+   browser renders without scripts, network or interaction), on a canvas (a PDF) or by a media
+   element. The policy gained one source for that, `media-src blob:`: media the window's own code
+   made from checked bytes. Frames, objects, plugins and every remote source stay refused.
 4. **Every change is confirmed natively, with the engine's scope.** A control (authorize, answer,
    cancel, retry, recover), a configuration save, a setup write, a stop-with-cancel and a secret
    removal each open a system dialog whose text is built natively from what the engine reports.
