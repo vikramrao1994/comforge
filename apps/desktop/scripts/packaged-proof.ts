@@ -18,7 +18,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createDispatchStore } from "@comforge/dispatch";
@@ -42,7 +42,8 @@ const signedOut = process.argv.includes("--signed-out");
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-copyFileSync(need("--journey"), path.join(out, "journey.js"));
+const mode = offline ? "offline" : signedOut ? "signed-out" : "online";
+writeFileSync(path.join(out, "journey.js"), `window.__proofMode = ${JSON.stringify(mode)};\n${readFileSync(need("--journey"), "utf8")}`);
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), "comforge-studio-proof-")));
 chmodSync(root, 0o700);
 const repositoryId = Number(spawnSync("gh", ["api", `repos/${repository}`, "--jq", ".id"], { encoding: "utf8" }).stdout);
@@ -60,18 +61,8 @@ const configFile = path.join(root, "dispatch.json");
 writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
 const store = createDispatchStore({ directory: stateDirectory, clock: () => Date.now() });
 const candidate = { source: "github-poll", repository, repositoryId, kind: "initial", issue, ticket: `WIDGET-${issue}`, specDigest: "0".repeat(64) };
-const { job } = (await store.record(candidate as never, { state: "awaiting_authorization", priority: 0 } as never)) as unknown as {
-  job: { operationId: string; ledgerKey?: string };
-};
-const [recorded] = await store.list();
-if (!recorded) throw new Error(`the queue record was not seeded: ${JSON.stringify(job)}`);
-await store.update((recorded as unknown as { id?: string; operationId: string }).id ?? recorded.operationId, (j) => ({
-  ...j,
-  state: "completed",
-  reason: null,
-  pullRequest: pr,
-  agent: "claude-code",
-}));
+const { job } = await store.record(candidate as never, { priority: 0, maxQueue: 10, deadlineHours: 24 });
+await store.update(job.operationId, (j) => ({ ...j, state: "completed", reason: null, pullRequest: pr, agent: "claude-code" }));
 
 const home = signedOut ? path.join(root, "home") : (process.env.HOME as string);
 mkdirSync(home, { recursive: true });
@@ -86,6 +77,8 @@ const env = {
   COMFORGE_STUDIO_PROOF: out,
 };
 const command = offline ? ["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny network-outbound (remote ip))", exe] : [exe];
+// A sleeping display draws no frame: keep it awake while the journey runs.
+const awake = spawn("/usr/bin/caffeinate", ["-d", "-u", "-t", "480"], { stdio: "ignore" });
 const child = spawn(command[0] as string, command.slice(1), { env, stdio: "ignore" });
 
 // Resident memory, sampled: the application, and the engine processes it starts (one per lane,
@@ -115,6 +108,7 @@ const exit = await new Promise<number | null>((done) => {
   });
 });
 clearInterval(sample);
+awake.kill();
 
 const journey = existsSync(path.join(out, "journey.json")) ? JSON.parse(readFileSync(path.join(out, "journey.json"), "utf8") || "null") : null;
 const saved = existsSync(path.join(out, "saved"))
@@ -130,7 +124,7 @@ const report = {
   at: new Date().toISOString(),
   platform: `${process.platform}-${process.arch}`,
   os: spawnSync("sw_vers", ["-productVersion"], { encoding: "utf8" }).stdout.trim(),
-  mode: offline ? "offline" : signedOut ? "signed-out" : "online",
+  mode,
   repository,
   issue,
   pullRequest: pr,

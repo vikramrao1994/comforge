@@ -99,6 +99,9 @@ test("a hostile HTML mockup is drawn as a picture that runs and loads nothing; i
   await expect(picture).toBeVisible();
   // It really was drawn: the engine decoded it at the size asked for.
   await expect.poll(() => picture.evaluate((el) => [(el as HTMLImageElement).complete, (el as HTMLImageElement).naturalWidth])).toEqual([true, 1280]);
+  await activate(page, viewer.getByRole("button", { name: "Zoom in" }));
+  expect(await picture.evaluate((el) => (el as HTMLImageElement).width)).toBe(1280);
+  await activate(page, viewer.getByRole("button", { name: "Fit to the window" }));
   await activate(page, viewer.getByRole("radio", { name: "Phone" }));
   await expect.poll(() => picture.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(390);
   const stage = viewer.locator(".viewer-stage");

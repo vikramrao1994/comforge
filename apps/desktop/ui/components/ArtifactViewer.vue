@@ -142,6 +142,7 @@ function closed() {
   emit("close");
   opener?.focus();
 }
+const leaveAtOnce = (_el: Element, done: () => void) => done();
 const zoomable = computed(() => phase.value === "ready" && !drawFailed.value && (entry.value?.preview === "image" || entry.value?.preview === "pdf" || (entry.value?.preview === "html" && htmlMode.value === "picture" && !!picture.value)));
 const STEPS = ["fit", "1", "2", "4"] as const;
 const step = (by: number) => {
@@ -188,7 +189,9 @@ const json = computed(() => (entry.value?.preview === "json" ? jsonText(shownTex
 const outline = computed(() => (entry.value?.preview === "html" && htmlMode.value === "outline" ? htmlOutline(shownText.value) : []));
 const image = computed(() => (bytes.value && entry.value?.preview === "image" && entry.value.manifest ? imageAddress(bytes.value, entry.value.manifest.mime) : null));
 const picture = computed(() => (entry.value?.preview === "html" && phase.value === "ready" ? htmlPicture(text.value, pictureSize.value) : null));
-const width = computed(() => (zoom.value === "fit" || !natural.value ? undefined : natural.value * Number(zoom.value)));
+// A mockup's size is the one it was drawn at: packaged WebKit reports an SVG's size as laid out.
+const full = computed(() => (entry.value?.preview === "html" ? PICTURE_SIZES[pictureSize.value][0] : natural.value));
+const width = computed(() => (zoom.value === "fit" || !full.value ? undefined : full.value * Number(zoom.value)));
 function pictureFailed() {
   drawFailed.value = "This mockup cannot be drawn as a picture; its outline is shown.";
   htmlMode.value = "outline";
@@ -269,7 +272,8 @@ const SIZES = (Object.keys(PICTURE_SIZES) as PictureSize[]).map((value) => ({ va
         <UButton color="neutral" :variant="listOpen ? 'soft' : 'ghost'" size="sm" icon="i-lucide-panel-left" :aria-label="listOpen ? 'Hide the list of files' : 'Show the list of files'" :title="listOpen ? 'Hide files' : 'Show files'" :aria-expanded="listOpen" aria-controls="viewer-files" @click="listOpen = !listOpen" />
         <UIcon :name="KIND_GLYPHS[entry.kind]" class="viewer-kind" aria-hidden="true" />
         <h2 id="artifact-title" class="viewer-name" :title="entry.filename">{{ entry.filename }}</h2>
-        <StatusTag v-if="badge" :label="badge" />
+        <!-- One badge per file: another file's never fades out over this one. -->
+        <StatusTag v-if="badge" :key="open ?? ''" :label="badge" />
         <span class="viewer-gap" />
         <template v-if="zoomable">
           <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-zoom-out" aria-label="Zoom out" title="Zoom out (−)" :disabled="zoom === 'fit'" @click="step(-1)" />
@@ -288,7 +292,7 @@ const SIZES = (Object.keys(PICTURE_SIZES) as PictureSize[]).map((value) => ({ va
       </header>
 
       <div class="viewer-body" :data-list="listOpen || undefined" :data-details="detailsOpen || undefined">
-        <Transition name="panel">
+        <Transition name="panel" @leave="leaveAtOnce">
           <nav v-if="listOpen" id="viewer-files" class="viewer-files" aria-label="Files of this job">
             <UInput v-model="query" size="sm" icon="i-lucide-search" placeholder="Find a file" aria-label="Find a file by name or kind" />
             <section v-for="g in groups" :key="g.label" :aria-label="g.label">
@@ -356,7 +360,7 @@ const SIZES = (Object.keys(PICTURE_SIZES) as PictureSize[]).map((value) => ({ va
               <img :src="image" :alt="entry.filename" :width="width" draggable="false" @load="natural = ($event.target as HTMLImageElement).naturalWidth" />
             </div>
             <div v-else-if="entry.preview === 'html' && htmlMode === 'picture' && picture" class="viewer-canvas" :data-fit="zoom === 'fit' || undefined" tabindex="0" role="group" aria-label="Picture of the mockup" @pointerdown="pan">
-              <img :src="picture" :alt="`${entry.filename}, drawn as a picture; its outline has the words`" :width="width" draggable="false" @load="natural = ($event.target as HTMLImageElement).naturalWidth" @error="pictureFailed" />
+              <img :src="picture" :alt="`${entry.filename}, drawn as a picture; its outline has the words`" :width="width" draggable="false" @error="pictureFailed" />
             </div>
             <div v-else-if="drawFailed && entry.preview !== 'html'" class="viewer-note" role="alert">
               <UIcon name="i-lucide-file-warning" aria-hidden="true" />
@@ -377,7 +381,7 @@ const SIZES = (Object.keys(PICTURE_SIZES) as PictureSize[]).map((value) => ({ va
           </template>
         </section>
 
-        <Transition name="panel">
+        <Transition name="panel" @leave="leaveAtOnce">
           <aside v-if="detailsOpen" id="viewer-details" class="viewer-facts" aria-label="Details and provenance">
             <dl class="facts">
               <template v-for="[k, v] in facts" :key="k">

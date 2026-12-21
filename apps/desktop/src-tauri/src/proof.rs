@@ -57,6 +57,9 @@ pub fn drive(handle: AppHandle) {
     let Ok(script) = std::fs::read_to_string(dir.join("journey.js")) else { return };
     std::thread::spawn(move || {
         let Some(window) = handle.get_webview_window("main") else { return };
+        // A covered window's animation frames stop: the journey is one a person can see.
+        let _ = window.set_always_on_top(true);
+        let _ = window.set_focus();
         std::thread::sleep(Duration::from_secs(3));
         let _ = window.eval(script);
         let end = Instant::now() + Duration::from_secs(420);

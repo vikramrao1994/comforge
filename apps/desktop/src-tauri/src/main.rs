@@ -4,8 +4,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
-#[cfg(feature = "proof")]
-mod proof;
 mod artifactfiles;
 mod configfile;
 mod crashlog;
@@ -14,6 +12,8 @@ mod envfiles;
 mod error;
 mod plans;
 mod profile;
+#[cfg(feature = "proof")]
+mod proof;
 mod secrets;
 mod supervisor;
 mod tools;
@@ -800,6 +800,15 @@ fn main() {
             update_download,
             update_install,
         ])
-        .run(context)
-        .expect("the application could not start");
+        .build(context)
+        .expect("the application could not start")
+        .run(|handle, event| {
+            // Every way out (the window's close, the menu's Quit, the system's): no engine and no
+            // fetched file outlives the application.
+            if let tauri::RunEvent::Exit = event {
+                if let Some(app) = handle.try_state::<Arc<App>>() {
+                    app.engines_shutdown();
+                }
+            }
+        });
 }

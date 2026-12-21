@@ -145,6 +145,15 @@ describe("files of a job", () => {
     expect(viewer().open).toBe(true);
   });
 
+  test("a withdrawn file never carries the badge of the one shown before it", async () => {
+    await files();
+    await openFile("inbox-mockup.png");
+    expect(viewer().querySelector(".viewer-bar .pill")?.textContent).toContain("Verified");
+    ([...viewer().querySelectorAll(".viewer-file")].find((b) => b.getAttribute("title") === "old-mockup.png") as HTMLButtonElement).click();
+    await settle();
+    expect([...viewer().querySelectorAll(".viewer-bar .pill")].map((p) => p.textContent?.trim())).toEqual(["Revoked"]);
+  });
+
   test.each([
     ["old-mockup.png", /Revoked/],
     ["expired-trace.log", /retention ran out/],
