@@ -51,6 +51,13 @@ export const POLL_MS = 4000;
 export const SLOW_READ_MS = 60_000;
 /** A repository's description (the engine's offline doctor, ~0.5 s each) is fresh this long. */
 export const REPOSITORY_FRESH_MS = 60_000;
+/**
+ * Issue #214: a refresh with no answer for this long shows what is on screen as out of date; after
+ * the second bound (longer than the native side's own limits for its reads) its answer is taken as
+ * lost and the next refresh starts. Before, one lost answer stopped every later refresh for good.
+ */
+export const LATE_MS = 15_000;
+export const LOST_MS = 150_000;
 
 /** One configured repository as last read: kept across screens, shown at once with its age. */
 export interface RepositoryEntry {
@@ -105,7 +112,13 @@ export const useDispatcher = defineStore("dispatcher", {
     /** Configured repositories as last described, by configuration key. */
     repositories: {} as Record<string, RepositoryEntry>,
     timer: null as ReturnType<typeof setInterval> | null,
+    /** Whether this window has had its first answer; a window drawn again asks again. */
+    begun: false,
     refreshing: false,
+    /** When the running refresh began (ms since the epoch): which one is running, and for how long. */
+    refreshBegan: 0,
+    /** Controls sent and not answered yet, by job (issue #214): after a reload, their outcome is unknown. */
+    sending: {} as Record<string, string>,
     /** A refresh was asked for while one was reading: read once more after it, never in parallel. */
     again: false,
     /** The jobs list's filter, kept when a job is opened and the person comes back. */
@@ -118,7 +131,8 @@ export const useDispatcher = defineStore("dispatcher", {
     scroll: {} as Record<string, number>,
     /**
      * Issue #208: answers being written, by `jobId:requestId`: kept when the person moves to another
-     * job and back, never sent on their own, and never offered to another request. In memory only.
+     * job and back, never sent on their own, and never offered to another request. In this
+     * session only (session.ts keeps them across a reload of the interface).
      */
     drafts: {} as Record<string, string>,
     /** Issue #208: the inspector tab last open on each job, kept across visits. */
@@ -166,9 +180,23 @@ export const useDispatcher = defineStore("dispatcher", {
       this.lastError = wrapped;
       return wrapped;
     },
+    /**
+     * Issue #214: before the window is drawn again: what was read is dropped and read anew (it may be
+     * why the drawing failed). What the person wrote and where they were stays.
+     */
+    forgetReads() {
+      Object.assign(this, { boot: null, runtime: null, status: null, config: null, update: null });
+      Object.assign(this, { events: [], cursor: null, repositories: {}, journalRead: false });
+      Object.assign(this, { lastError: null, refreshing: false, refreshBegan: 0, again: false });
+    },
+    /** The first read of all. A failure is shown, and the next refresh tries again. */
     async init() {
-      const b = useBridge();
-      this.boot = await b.bootstrap();
+      this.begun = false;
+      await this.refresh();
+    },
+    async begin() {
+      const boot = await useBridge().bootstrap();
+      this.boot = boot;
       // The last run stopped on a panic: said once, with the sanitized record in Settings › Advanced.
       if (this.boot.lastCrash)
         useFeedback().notify({
@@ -179,9 +207,10 @@ export const useDispatcher = defineStore("dispatcher", {
             "What it recorded (a category, never a message or your data) is in Settings › Advanced.",
           action: { label: "Open", target: { name: "settings", query: "advanced" } },
         });
-      await this.refresh();
+      await this.loadConfig();
+      this.begun = true;
       if (!this.configured) this.route = { name: "setup" };
-      else if (this.boot.focusJob) this.route = { name: "job", jobId: this.boot.focusJob };
+      else if (boot.focusJob) this.route = { name: "job", jobId: boot.focusJob };
     },
     /** Reads the update state. A failure keeps what was shown: updates never block the rest. */
     async refreshUpdate() {
@@ -280,23 +309,31 @@ export const useDispatcher = defineStore("dispatcher", {
      * reads once more when the first ends, so a control's outcome is never shown a poll late.
      */
     async refresh() {
+      const now = Date.now();
       if (this.refreshing) {
-        this.again = true;
-        return;
+        if (now - this.refreshBegan >= LATE_MS) this.stale = true;
+        if (now - this.refreshBegan < LOST_MS) {
+          this.again = true;
+          return;
+        }
       }
       this.refreshing = true;
+      this.refreshBegan = now;
       try {
         do {
           this.again = false;
           await this.readOnce();
-        } while (this.again);
+        } while (this.again && this.refreshBegan === now);
       } finally {
-        this.refreshing = false;
+        // A refresh taken as lost that ends after all does not end the one that replaced it.
+        if (this.refreshBegan === now) this.refreshing = false;
       }
     },
     async readOnce() {
       const b = useBridge();
+      const began = this.refreshBegan;
       try {
+        if (!this.begun) await this.begin();
         const now = Date.now();
         // The update state is read with every refresh while Settings shows it or an operation runs.
         const updateLive =
@@ -311,6 +348,7 @@ export const useDispatcher = defineStore("dispatcher", {
           await this.loadConfig();
         if (this.configured) {
           const status = await b.read<StatusResult>("status");
+          if (this.refreshBegan !== began) return;
           if (!same(status, this.status)) this.status = status;
           await this.pullEvents();
           this.settleUncertain();
@@ -318,9 +356,11 @@ export const useDispatcher = defineStore("dispatcher", {
         }
         this.stale = false;
         this.lastRefreshed = new Date().toISOString();
-      } catch {
+      } catch (error) {
         // Keep what was shown, and say it may be old. A stale snapshot never reads as "stopped".
         this.stale = true;
+        // Nothing was ever shown: the reason is said, not only that it is old (issue #214).
+        if (!this.begun) this.fail(error);
       }
     },
     async pullEvents() {
@@ -428,12 +468,16 @@ export const useDispatcher = defineStore("dispatcher", {
       if (this.busy !== null) return null;
       this.busy = action;
       this.lastError = null;
+      const jobId = typeof params.jobId === "string" ? params.jobId : null;
+      if (jobId) this.sending[jobId] = new Date().toISOString();
       try {
         const done = await useBridge().control(action, params);
+        if (jobId) delete this.sending[jobId];
         await this.refresh();
         return done.result;
       } catch (error) {
         const e = this.fail(error);
+        if (jobId) delete this.sending[jobId];
         if (
           (e.code === "engine-timeout" || e.code === "engine-lost") &&
           typeof params.jobId === "string"

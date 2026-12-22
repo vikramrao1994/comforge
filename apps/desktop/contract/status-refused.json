@@ -1,0 +1,58 @@
+{
+  "jobId": "job-11111111111111111111111111111111",
+  "repository": "example/widgets",
+  "kind": "initial",
+  "ticket": "WIDGET-18",
+  "issue": 18,
+  "pullRequest": null,
+  "state": "blocked",
+  "reason": "preflight-failed",
+  "agent": null,
+  "attempts": 0,
+  "authorized": false,
+  "authorization": null,
+  "policy": {
+    "claude-code": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "reviewedHead": null,
+  "checkpoint": null,
+  "notBefore": null,
+  "launches": null,
+  "intervention": null,
+  "secrets": null,
+  "nextAction": {
+    "code": "fix-then-retry",
+    "detail": "the validation command needs cargo: add its directory"
+  },
+  "activity": {
+    "last": {
+      "type": "transition",
+      "at": "2026-12-18T10:00:00.000Z",
+      "reason": "authorization-missing"
+    },
+    "secondsSinceLast": 60,
+    "running": null
+  },
+  "preflight": {
+    "check": "validation-commands",
+    "reason": "preflight-failed",
+    "source": "configuration",
+    "retryable": false,
+    "remediation": "the validation command needs cargo: add its directory",
+    "at": "2026-12-18T10:00:00.000Z"
+  },
+  "needsOwner": true,
+  "recovery": null,
+  "checks": null,
+  "ci": null,
+  "followUp": null,
+  "followUpOf": null,
+  "grants": [],
+  "toolUse": null,
+  "approval": {
+    "state": "pending",
+    "reason": null
+  },
+  "cleanup": null,
+  "updatedAt": "2026-12-18T10:00:00.000Z"
+}

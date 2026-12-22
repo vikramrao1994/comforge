@@ -79,6 +79,7 @@ own small actions are icon actions. Muted words on a tint take the toned step, s
 | `PreferenceRow` | one preference on one row (#201) | label, optional one-line description, the control aligned at the end, at least 44 px; a boolean is a `role="switch"` named by its label; it shows what the native side saved, busy while a save is in flight, never flipped first |
 | `ChoiceControl` | a small exclusive choice (#201) | a segmented radio group, one tab stop, arrows choose; two to four short options, a longer list is a select |
 | `EventTimeline` | recorded events, newest first, bounded | rows read after mount slide in once; none animate on mount |
+| `ViewBoundary` | a screen that cannot be drawn (#214) | keyed by its screen, so leaving clears it; catches drawing only, never a handler |
 | `EmptyState`, `SkeletonRows` | empty, unknown and loading | an empty inbox says "nothing needs you" only after a successful read; skeletons keep the rows' geometry and never pulse |
 | `FlowStepper` | the stages of setup and of a policy edit | a stage is done only when what it needs holds now; the base branch is never claimed |
 | `IconAction` | an icon-only row action (delete, inspect, open on GitHub, refresh) | one glyph and weight per action, a required name that is also the tooltip, focus kept while pending; never a region's primary action |
@@ -170,6 +171,25 @@ The others, in words:
 
 Writes: one at a time (a second is refused before any native call), each control sent once,
 native confirmation for every change (decision 0015); a Vue screen is a review, never the authority.
+
+## When the window fails
+
+Vue draws nothing in place of a component whose drawing threw. In the shell that is a blank window
+(issue #214), so every failure has an owner:
+
+| What fails | Who answers | What the person sees |
+|---|---|---|
+| one job's record | `jobStatus` (`presentation.ts`) | one row: "Record not readable" |
+| a screen | `ViewBoundary` | a notice in the sheet; navigation and status strip stay |
+| the shell | `window.ts`, `fallback.ts` (plain elements, no component) | "Studio could not draw this window", with the ways back |
+| the page itself (ended, hanging, empty) | `src-tauri/src/window.rs` | the page loaded again, bounded; then a native question |
+
+An exception in a handler or a promise changes nothing that is drawn and is only noted. `health.ts`
+keeps what is noted: the kind of error, its place in the bundle, the component and the screen, never
+a message. `session.ts` keeps the place and the drafts across a reload; recovery only reads. A field
+of an engine record is typed from what the engine writes: `contract/status-refused.json` is the pinned
+engine's own answer, kept true by `engine/test/statusContract.test.ts` and drawn by the window's tests.
+A hand-written record repeats the mistake it should catch.
 
 ## Motion
 

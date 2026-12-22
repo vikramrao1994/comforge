@@ -179,6 +179,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [desktop-workflow-003](reports/desktop-workflow-003.md),
 [studio-settings-001](reports/studio-settings-001.md),
 [studio-visual-001](reports/studio-visual-001.md),
+[studio-blank-window-001](reports/studio-blank-window-001.md),
 [docs-rendering-001](reports/docs-rendering-001.md),
 [docs-skill-001](reports/docs-skill-001.md),
 [homepage-004](reports/homepage-004.md),

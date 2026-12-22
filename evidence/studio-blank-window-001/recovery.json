@@ -1,0 +1,265 @@
+{
+ "schema": "comforge-recovery-proof/v1",
+ "at": "2026-12-22T13:26:02.791Z",
+ "build": "this tree",
+ "platform": "darwin-arm64",
+ "os": "26.5.1",
+ "results": [
+  {
+   "name": "record",
+   "seconds": 30,
+   "firstShellMs": 2874,
+   "looks": [
+    {
+     "fallback": false,
+     "frames": 2,
+     "h1": "Overview",
+     "hidden": false,
+     "shell": true,
+     "strip": "Dispatcher\nNot listening\n2 need you\nRead 14:24\n",
+     "text": 555
+    },
+    {
+     "fallback": false,
+     "frames": 3,
+     "h1": "Overview",
+     "hidden": false,
+     "shell": true,
+     "strip": "Dispatcher\nNot listening\n2 need you\nRead 14:24\n",
+     "text": 555
+    },
+    {
+     "fallback": false,
+     "frames": 4,
+     "h1": "Overview",
+     "hidden": false,
+     "shell": true,
+     "strip": "Dispatcher\nNot listening\n2 need you\nRead 14:24\n",
+     "text": 555
+    },
+    {
+     "fallback": false,
+     "frames": 5,
+     "h1": "Overview",
+     "hidden": false,
+     "shell": true,
+     "strip": "Dispatcher\nNot listening\n2 need you\nRead 14:24\n",
+     "text": 555
+    },
+    {
+     "fallback": false,
+     "frames": 6,
+     "h1": "Overview",
+     "hidden": false,
+     "shell": true,
+     "strip": "Dispatcher\nNot listening\n2 need you\nRead 14:24\n",
+     "text": 555
+    },
+    {
+     "fallback": false,
+     "frames": 7,
+     "h1": "Overview",
+     "hidden": false,
+     "shell": true,
+     "strip": "Dispatcher\nNot listening\n2 need you\nRead 14:24\n",
+     "text": 555
+    }
+   ],
+   "drawing": true,
+   "blank": false,
+   "ok": true,
+   "processesLeft": 0,
+   "privateFilesLeft": 0
+  },
+  {
+   "name": "renderer",
+   "seconds": 32,
+   "strip": "Dispatcher\nRunning outside this app\n2 need you\nRead 14:24\n",
+   "recovered": [
+    {
+     "killed": 81892,
+     "next": 81930,
+     "ms": 152,
+     "h1": "Executions"
+    },
+    {
+     "killed": 81930,
+     "next": 81932,
+     "ms": 2193,
+     "h1": "Executions"
+    },
+    {
+     "killed": 81932,
+     "next": 81945,
+     "ms": 10109,
+     "h1": "Executions"
+    }
+   ],
+   "enginesUntouched": true,
+   "dispatcherAlive": true,
+   "recordUnchanged": true,
+   "askedAfterThree": 1,
+   "ok": true,
+   "processesLeft": 0,
+   "privateFilesLeft": 0
+  },
+  {
+   "name": "unresponsive",
+   "seconds": 49,
+   "ms": 43347,
+   "pid": 81893,
+   "next": 81999,
+   "log": [
+    "no-answer",
+    "page-ended",
+    "reload"
+   ],
+   "ok": true,
+   "processesLeft": 0,
+   "privateFilesLeft": 0
+  },
+  {
+   "name": "drawing",
+   "seconds": 18,
+   "fallbackMs": 2470,
+   "staysUntilChosen": true,
+   "detailsHoldNoWords": true,
+   "drawnAgainMs": 52,
+   "log": [
+    {
+     "at": "2026-12-22T13:24:58.699Z",
+     "component": "StatusStrip",
+     "error": "TypeError",
+     "event": "error",
+     "route": "inbox",
+     "source": "draw",
+     "version": "0.1.8",
+     "where": "index-Da9egf6Z.js:1:16181"
+    },
+    {
+     "at": "2026-12-22T13:24:58.699Z",
+     "component": "InboxView",
+     "error": "TypeError",
+     "event": "error",
+     "route": "inbox",
+     "source": "view",
+     "version": "0.1.8",
+     "where": "index-Da9egf6Z.js:1:16181"
+    }
+   ],
+   "ok": true,
+   "processesLeft": 0,
+   "privateFilesLeft": 0
+  },
+  {
+   "name": "empty",
+   "seconds": 23,
+   "blankFirst": true,
+   "ms": 18215,
+   "log": [
+    "empty",
+    "reload"
+   ],
+   "ok": true,
+   "processesLeft": 0,
+   "privateFilesLeft": 0
+  },
+  {
+   "name": "launches",
+   "seconds": 40,
+   "launches": 8,
+   "samples": [
+    {
+     "shellMs": 1660,
+     "blank": false
+    },
+    {
+     "shellMs": 1697,
+     "blank": false
+    },
+    {
+     "shellMs": 1667,
+     "blank": false
+    },
+    {
+     "shellMs": 1682,
+     "blank": false
+    },
+    {
+     "shellMs": 1697,
+     "blank": false
+    },
+    {
+     "shellMs": 1700,
+     "blank": false
+    },
+    {
+     "shellMs": 1697,
+     "blank": false
+    },
+    {
+     "shellMs": 1683,
+     "blank": false
+    }
+   ],
+   "ok": true,
+   "processesLeft": 0,
+   "privateFilesLeft": 0
+  },
+  {
+   "name": "engine",
+   "seconds": 47,
+   "ended": {
+    "seen": {
+     "fallback": false,
+     "frames": 3,
+     "h1": "Overview",
+     "hidden": false,
+     "shell": true,
+     "strip": "Dispatcher\nNot listening\n2 need you\nRead 14:25\n",
+     "text": 555
+    },
+    "strip": "Dispatcher\nNot listening\n2 need you\nRead 14:25\n",
+    "engines": 1
+   },
+   "stopped": {
+    "seen": {
+     "fallback": false,
+     "frames": 4,
+     "h1": "Overview",
+     "hidden": false,
+     "shell": true,
+     "strip": "Dispatcher\nNot listening\n2 need you\nOut of date · last read 14:25",
+     "text": 581
+    },
+    "strip": "Dispatcher\nNot listening\n2 need you\nOut of date · last read 14:25"
+   },
+   "back": {
+    "seen": {
+     "fallback": false,
+     "frames": 5,
+     "h1": "Overview",
+     "hidden": false,
+     "shell": true,
+     "strip": "Dispatcher\nNot listening\n2 need you\nRead 14:25\n",
+     "text": 555
+    },
+    "strip": "Dispatcher\nNot listening\n2 need you\nRead 14:25\n"
+   },
+   "ok": true,
+   "processesLeft": 0,
+   "privateFilesLeft": 0
+  },
+  {
+   "name": "suspended",
+   "seconds": 50,
+   "stoppedMs": 38000,
+   "drawnMs": 52,
+   "samePage": true,
+   "log": [],
+   "ok": true,
+   "processesLeft": 0,
+   "privateFilesLeft": 0
+  }
+ ]
+}

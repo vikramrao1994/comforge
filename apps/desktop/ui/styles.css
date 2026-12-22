@@ -95,6 +95,14 @@ strong { color: var(--ui-text-highlighted); }
 .page { max-width: var(--desk-content); padding: var(--desk-space-5) var(--desk-space-6) var(--desk-space-6); }
 .page > section, .page > .panel, .page > .rows, .page > .banner, .page > .split, .page > details { margin-top: var(--desk-space-5); }
 
+/* Before the window draws, and when it cannot (index.html, fallback.ts; issue #214): centred on the
+   canvas, in the shared type and chips, with nothing that needs a component. */
+[data-window-start] { display: grid; place-items: center; height: 100vh; margin: 0; color: var(--ui-text-muted); }
+.window-fallback { max-width: 40rem; margin: 0 auto; padding: 15vh var(--desk-space-5) var(--desk-space-5); }
+.window-fallback .bar { display: flex; flex-wrap: wrap; gap: var(--desk-space-2); }
+.window-fallback .chip { padding: var(--desk-space-2) var(--desk-space-4); font: inherit; font-weight: 500; cursor: pointer; }
+.window-fallback .chip-primary { background: var(--ui-primary); color: var(--ui-text-inverted); }
+
 /* The status strip: the dispatcher's state and what needs the person, once, in the top bar. */
 .strip { display: flex; align-items: center; gap: var(--desk-space-3); font-size: var(--desk-text-meta); color: var(--ui-text-muted); min-width: 0; }
 .strip .count { font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -1,0 +1,75 @@
+{
+ "schema": "comforge-recovery-proof/v1",
+ "at": "2026-12-22T13:17:20.775Z",
+ "build": "before",
+ "platform": "darwin-arm64",
+ "os": "26.5.1",
+ "results": [
+  {
+   "name": "record",
+   "seconds": 31,
+   "firstShellMs": 4116,
+   "looks": [
+    {
+     "fallback": false,
+     "frames": 2,
+     "h1": "Overview",
+     "hidden": false,
+     "shell": true,
+     "strip": "Dispatcher\nNot listening\n0 need you\nRead 14:16\n",
+     "text": 261
+    },
+    {
+     "fallback": false,
+     "frames": 3,
+     "h1": null,
+     "hidden": false,
+     "shell": false,
+     "strip": null,
+     "text": 0
+    },
+    {
+     "fallback": false,
+     "frames": 4,
+     "h1": null,
+     "hidden": false,
+     "shell": false,
+     "strip": null,
+     "text": 0
+    },
+    {
+     "fallback": false,
+     "frames": 5,
+     "h1": null,
+     "hidden": false,
+     "shell": false,
+     "strip": null,
+     "text": 0
+    },
+    {
+     "fallback": false,
+     "frames": 6,
+     "h1": null,
+     "hidden": false,
+     "shell": false,
+     "strip": null,
+     "text": 0
+    },
+    {
+     "fallback": false,
+     "frames": 7,
+     "h1": null,
+     "hidden": false,
+     "shell": false,
+     "strip": null,
+     "text": 0
+    }
+   ],
+   "drawing": true,
+   "blank": true,
+   "ok": false,
+   "processesLeft": 0,
+   "privateFilesLeft": 0
+  }
+ ]
+}

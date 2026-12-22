@@ -59,7 +59,35 @@ export function isFinished(job: JobSummary): boolean {
   return !awaitingReview(job);
 }
 
+/** Told of a record that could not be read (health.ts notes it); this module itself does nothing with it. */
+let unreadable: (error: unknown) => void = () => {};
+export const onUnreadable = (tell: (error: unknown) => void) => {
+  unreadable = tell;
+};
+
+/**
+ * What a job's record says. Issue #214: one record this version cannot read costs its own row,
+ * never the window: it is said to be unknown, which is what it is.
+ */
 export function jobStatus(job: JobSummary): JobStatus {
+  try {
+    return readStatus(job);
+  } catch (error) {
+    unreadable(error);
+    return {
+      label: { text: "Record not readable", tone: "warn" },
+      phase: "unknown",
+      headline:
+        "This version of Studio could not read this job's record. The job itself is not affected.",
+      reason: null,
+      code: null,
+      next: "Read it with `comforge dispatch inspect`, or update Studio.",
+      action: null,
+    };
+  }
+}
+
+function readStatus(job: JobSummary): JobStatus {
   const label = jobLabel(job);
   const why = explain(job.reason);
   const status = (
@@ -158,7 +186,8 @@ export function jobStatus(job: JobSummary): JobStatus {
     case "blocked": {
       // Issue #206 R3: the precise cause, not "blocked": a launch refused before it started names
       // what was missing, and says that no launch was used; a changed policy needs a new approval.
-      const finding = (job.preflight ?? []).find((f) => f.remediation);
+      const remedy =
+        typeof job.preflight?.remediation === "string" ? job.preflight.remediation : "";
       if (job.reason === "policy-changed" || job.reason === "policy-unbound")
         return status(
           "stopped",
@@ -166,10 +195,10 @@ export function jobStatus(job: JobSummary): JobStatus {
           { kind: "review-approval", label: "Review approval" },
           "Review what is in force now and approve again; the old approval is never widened.",
         );
-      if (job.reason === "preflight-failed" && finding?.remediation)
+      if (job.reason === "preflight-failed" && remedy)
         return status(
           "stopped",
-          `Not started: ${finding.remediation.replace(/^./, (c) => c.toUpperCase())}`,
+          `Not started: ${remedy.replace(/^./, (c) => c.toUpperCase())}`,
           { kind: "retry", label: "Retry" },
           "No launch was used. Fix it (Repository › Readiness names every blocker), then retry: the approval stays as it was.",
         );

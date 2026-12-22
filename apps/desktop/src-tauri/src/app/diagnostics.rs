@@ -52,6 +52,7 @@ impl App {
             "events": part("events", json!({ "limit": 200 })),
             "delivery": part("deliveryStatus", json!({})),
             "configuration": config,
+            "window": self.window.entries(),
         });
         let text = serde_json::to_string_pretty(&redact(&report, &home, &known)).expect("a report serializes");
         use std::os::unix::fs::OpenOptionsExt;

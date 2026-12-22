@@ -18,6 +18,7 @@ mod secrets;
 mod supervisor;
 mod tools;
 mod update;
+mod window;
 
 use app::{App, EngineInfo, Prefs, Prompts};
 use engine::{base_env, verify_tree, EngineClient, Launcher};
@@ -614,6 +615,104 @@ fn update_install(app: Shared, handle: AppHandle) -> Result<Value> {
     handle.restart()
 }
 
+/// The window's recovery (window.rs decides, this does it): shared by the page's end, the look every
+/// few seconds and the tray's "Reload window".
+struct Watch {
+    /// The wall clock: its gap tells that the computer slept (`Instant` stops during a sleep).
+    began: std::time::SystemTime,
+    recovery: std::sync::Mutex<window::Recovery>,
+}
+
+impl Watch {
+    fn act(&self, handle: &AppHandle, why: &'static str, decide: impl FnOnce(&mut window::Recovery, Duration) -> window::Step) {
+        let Some(app) = handle.try_state::<Arc<App>>().map(|a| a.inner().clone()) else { return };
+        let step = decide(&mut self.recovery.lock().unwrap(), self.began.elapsed().unwrap_or_default());
+        let handle = handle.clone();
+        match step {
+            window::Step::Nothing => {}
+            window::Step::Reload(wait) => {
+                app.window.add(why, &Value::Null);
+                std::thread::spawn(move || {
+                    std::thread::sleep(wait);
+                    #[cfg(target_os = "macos")]
+                    if why == "no-answer" && end_page(&handle) {
+                        return; // Its end is reported, and that loads the page.
+                    }
+                    reload(&handle, "reload");
+                });
+            }
+            window::Step::Ask => {
+                app.window.add(why, &Value::Null);
+                app.window.add("asked", &Value::Null);
+                std::thread::spawn(move || {
+                    let again = app.prompts.confirm(
+                        "Comforge Studio's window keeps failing",
+                        "It was loaded again three times and failed each time.\n\nThe dispatcher and its jobs are not affected. You can load the window again now, or later from the Comforge Studio icon in the menu bar or tray (Reload window). What happened is in the diagnostics export (Export diagnostics, beside it).",
+                        "Reload window",
+                    );
+                    if again {
+                        handle.state::<Watch>().recovery.lock().unwrap().chosen();
+                        reload(&handle, "chosen");
+                    }
+                });
+            }
+        }
+    }
+}
+
+/// Ends the hanging page's process; false when that was not possible.
+#[cfg(target_os = "macos")]
+fn end_page(handle: &AppHandle) -> bool {
+    let Some(view) = handle.get_webview_window("main") else { return false };
+    let recovery = handle.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let asked = view.with_webview(move |view| {
+        recovery.state::<Watch>().recovery.lock().unwrap().ending(true);
+        let ended = window::end_page(view.inner());
+        recovery.state::<Watch>().recovery.lock().unwrap().ending(ended);
+        let _ = tx.send(ended);
+    });
+    asked.is_ok() && rx.recv_timeout(Duration::from_secs(5)).unwrap_or(false)
+}
+
+/// Loads the page again. Nothing else changes: the runtime, the engines and the controls in flight
+/// are this process's own.
+fn reload(handle: &AppHandle, why: &str) {
+    handle.state::<Arc<App>>().window.add(why, &Value::Null);
+    if let Some(window) = handle.get_webview_window("main") {
+        let _ = window.reload();
+    }
+}
+
+/// Asks the page every few seconds what is on the screen, and only while a person can see it.
+fn watch_window(handle: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(window::EVERY);
+        let Some(view) = handle.get_webview_window("main") else { continue };
+        let app = handle.state::<Arc<App>>().inner().clone();
+        #[cfg(feature = "proof")]
+        let in_view = proof::in_view;
+        #[cfg(not(feature = "proof"))]
+        let in_view = || view.is_focused().unwrap_or(false) && view.is_visible().unwrap_or(false) && !view.is_minimized().unwrap_or(true);
+        let seen = if in_view() {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let _ = view.eval_with_callback(window::QUESTION, move |answer| {
+                let _ = tx.send(answer);
+            });
+            match rx.recv_timeout(window::ANSWER) {
+                Ok(answer) => app.window.answer(&answer),
+                // It went behind another window or to sleep while it was asked: not judged.
+                Err(_) if !in_view() => window::Seen::Away,
+                Err(_) => window::Seen::NoAnswer,
+            }
+        } else {
+            window::Seen::Away
+        };
+        let why = if seen == window::Seen::Empty { "empty" } else { "no-answer" };
+        handle.state::<Watch>().act(&handle, why, |r, now| r.seen(now, seen));
+    });
+}
+
 fn show(handle: &AppHandle) {
     if let Some(window) = handle.get_webview_window("main") {
         let _ = window.show();
@@ -651,6 +750,9 @@ impl proof::ProofWindow for ProofView {
     fn ask(&self, expression: &str, answer: Box<dyn Fn(String) + Send>) -> bool {
         self.0.eval_with_callback(expression, answer).is_ok()
     }
+    fn front(&self, front: bool) {
+        let _ = if front { self.0.unminimize().and_then(|_| self.0.set_focus()) } else { self.0.minimize() };
+    }
     fn native(&self, f: Box<dyn FnOnce(*mut std::ffi::c_void) + Send>) -> bool {
         #[cfg(target_os = "macos")]
         return self.0.with_webview(move |webview| f(webview.inner())).is_ok();
@@ -672,17 +774,37 @@ fn main() {
             std::process::exit(headless_update(install, context));
         }
     }
-    let mut builder = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|handle, _args, _cwd| show(handle)))
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_opener::init());
+    let mut builder = tauri::Builder::default();
+    // The proof runs several copies at once, each with a profile of its own.
+    if !cfg!(feature = "proof") {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|handle, _args, _cwd| show(handle)));
+    }
+    builder = builder.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_notification::init()).plugin(tauri_plugin_opener::init());
     // The updater exists only in a build that carries the owner's verification key. Its own
     // window commands stay unreachable either way: the capability file grants none of them.
     if env!("COMFORGE_UPDATER") == "provisioned" {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }
+    // A page process that ended draws nothing and cannot say so. Tauri's own answer is to load the
+    // page again at once, every time; ours is bounded (window.rs). Linux has no such event: there the
+    // look every few seconds finds it.
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.on_web_content_process_terminate(|view| {
+            let handle = view.app_handle();
+            handle.state::<Watch>().act(handle, "page-ended", |r, now| r.page_ended(now));
+        });
+    }
     builder
+        .manage(Watch { began: std::time::SystemTime::now(), recovery: Default::default() })
+        .on_page_load(|view, payload| {
+            // A page loaded anew forgot the files it had open.
+            if payload.event() == tauri::webview::PageLoadEvent::Started {
+                if let Some(app) = view.try_state::<Arc<App>>() {
+                    app.files.page_loaded();
+                }
+            }
+        })
         .setup(|tauri_app| {
             let handle = tauri_app.handle().clone();
             let config_dir = handle.path().app_config_dir()?;
@@ -714,6 +836,7 @@ fn main() {
                 credentials: Default::default(),
                 files: artifactfiles::ArtifactFiles::new(&std::env::temp_dir()),
                 last_crash,
+                window: window::Log::open(config_dir.join("window-health.json")),
             });
             tauri_app.manage(state.clone());
             // Automatic checks: once shortly after the start, then at a long interval, and only
@@ -733,11 +856,22 @@ fn main() {
             });
 
             let open = MenuItem::with_id(&handle, "open", "Open Comforge Studio", true, None::<&str>)?;
+            let again = MenuItem::with_id(&handle, "reload", "Reload window", true, None::<&str>)?;
+            let export = MenuItem::with_id(&handle, "export", "Export diagnostics", true, None::<&str>)?;
             let stop = MenuItem::with_id(&handle, "quit", "Stop after active jobs and quit", true, None::<&str>)?;
-            let menu = Menu::with_items(&handle, &[&open, &stop])?;
+            let menu = Menu::with_items(&handle, &[&open, &again, &export, &stop])?;
             let mut tray = TrayIconBuilder::with_id("main").tooltip("Comforge Studio").menu(&menu).on_menu_event(|handle, event| {
                 match event.id().as_ref() {
                     "open" => show(handle),
+                    "reload" => {
+                        handle.state::<Watch>().recovery.lock().unwrap().chosen();
+                        reload(handle, "chosen");
+                        show(handle);
+                    }
+                    "export" => {
+                        let app = handle.state::<Arc<App>>().inner().clone();
+                        std::thread::spawn(move || app.export_diagnostics());
+                    }
                     "quit" => quit(handle),
                     _ => {}
                 }
@@ -746,6 +880,7 @@ fn main() {
                 tray = tray.icon(icon.clone());
             }
             tray.build(&handle)?;
+            watch_window(handle.clone());
             #[cfg(feature = "proof")]
             if let Some(window) = handle.get_webview_window("main") {
                 let app = handle.clone();

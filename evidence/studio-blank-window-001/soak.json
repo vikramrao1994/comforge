@@ -1,0 +1,469 @@
+{
+ "schema": "comforge-recovery-proof/v1",
+ "at": "2026-12-22T14:11:18.734Z",
+ "build": "this tree",
+ "platform": "darwin-arm64",
+ "os": "26.5.1",
+ "results": [
+  {
+   "name": "soak",
+   "seconds": 851,
+   "minutes": 14,
+   "samePage": true,
+   "log": [],
+   "samples": [
+    {
+     "atSeconds": 0,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 69,
+     "applicationMB": 91,
+     "enginesMB": 67
+    },
+    {
+     "atSeconds": 15,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 67,
+     "applicationMB": 91,
+     "enginesMB": 47
+    },
+    {
+     "atSeconds": 30,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 66,
+     "applicationMB": 84,
+     "enginesMB": 47
+    },
+    {
+     "atSeconds": 45,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 57,
+     "applicationMB": 84,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 60,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 61,
+     "applicationMB": 84,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 76,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 84,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 91,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 84,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 106,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 59,
+     "applicationMB": 84,
+     "enginesMB": 37
+    },
+    {
+     "atSeconds": 121,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 61,
+     "applicationMB": 84,
+     "enginesMB": 37
+    },
+    {
+     "atSeconds": 136,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 61,
+     "applicationMB": 84,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 151,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 84,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 166,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 84,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 181,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 65,
+     "applicationMB": 84,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 196,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 64,
+     "applicationMB": 84,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 212,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 64,
+     "applicationMB": 83,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 227,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 64,
+     "applicationMB": 83,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 242,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 63,
+     "applicationMB": 83,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 257,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 64,
+     "applicationMB": 83,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 272,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 64,
+     "applicationMB": 82,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 287,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 63,
+     "applicationMB": 82,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 302,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 82,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 317,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 64,
+     "applicationMB": 82,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 333,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 63,
+     "applicationMB": 84,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 348,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 84,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 363,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 84,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 378,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 61,
+     "applicationMB": 84,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 393,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 84,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 408,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 83,
+     "enginesMB": 40
+    },
+    {
+     "atSeconds": 423,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 59,
+     "applicationMB": 81,
+     "enginesMB": 40
+    },
+    {
+     "atSeconds": 438,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 59,
+     "applicationMB": 81,
+     "enginesMB": 40
+    },
+    {
+     "atSeconds": 453,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 59,
+     "applicationMB": 81,
+     "enginesMB": 40
+    },
+    {
+     "atSeconds": 469,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 61,
+     "applicationMB": 81,
+     "enginesMB": 40
+    },
+    {
+     "atSeconds": 484,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 61,
+     "applicationMB": 82,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 499,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 61,
+     "applicationMB": 82,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 514,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 85,
+     "enginesMB": 37
+    },
+    {
+     "atSeconds": 529,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 65,
+     "applicationMB": 84,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 544,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 63,
+     "applicationMB": 84,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 559,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 84,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 574,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 61,
+     "applicationMB": 84,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 590,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 53,
+     "applicationMB": 80,
+     "enginesMB": 37
+    },
+    {
+     "atSeconds": 605,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 59,
+     "applicationMB": 82,
+     "enginesMB": 37
+    },
+    {
+     "atSeconds": 620,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 58,
+     "applicationMB": 82,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 635,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 61,
+     "applicationMB": 82,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 650,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 64,
+     "applicationMB": 82,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 665,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 64,
+     "applicationMB": 82,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 680,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 65,
+     "applicationMB": 82,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 695,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 64,
+     "applicationMB": 82,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 711,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 65,
+     "applicationMB": 82,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 726,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 60,
+     "applicationMB": 82,
+     "enginesMB": 38
+    },
+    {
+     "atSeconds": 741,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 60,
+     "applicationMB": 82,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 756,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 82,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 771,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 82,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 786,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 82,
+     "enginesMB": 39
+    },
+    {
+     "atSeconds": 801,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 63,
+     "applicationMB": 83,
+     "enginesMB": 40
+    },
+    {
+     "atSeconds": 817,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 62,
+     "applicationMB": 83,
+     "enginesMB": 40
+    },
+    {
+     "atSeconds": 832,
+     "drawn": true,
+     "hidden": false,
+     "pageMB": 63,
+     "applicationMB": 82,
+     "enginesMB": 40
+    }
+   ],
+   "ok": true,
+   "processesLeft": 0,
+   "privateFilesLeft": 0
+  }
+ ]
+}

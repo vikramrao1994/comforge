@@ -446,6 +446,9 @@ see one dispatcher, not two.
 
 | Symptom | Cause | Fix |
 |---|---|---|
+| The window is completely blank (0.1.6, 0.1.7), about ten seconds after it opens | a job in the queue whose launch was refused; the window read its finding wrongly (fixed in 0.1.8). The dispatcher and its jobs are not affected | [update by hand](#upgrade-uninstall-and-roll-back) to 0.1.8 or later. To work in the meantime, use `comforge dispatch status` in a terminal |
+| "Studio could not draw this window" or "This screen could not be drawn" | a defect in the window, contained; no job was changed | **Try again**, then **Reload interface**. If it comes back, **Export diagnostics** and attach the file to a bug report |
+| The window loads again by itself, or Studio asks whether to load it again | its page process ended or stopped answering; Studio loads it at most three times in ten minutes | nothing to do the first time. If it repeats: tray icon → **Export diagnostics**, then **Reload window** |
 | "the bundled engine does not match this build" (`engine-integrity`) | a file inside the application was changed, added or removed | reinstall the application from a verified download |
 | `engine-version`, `engine-protocol` | the bundled engine is not the release this build pins | reinstall; do not replace files inside the application |
 | Start refused with `doctor-failed` | a readiness check failed (an agent not signed in, a checkout that is not a Git repository) | fix what the listed check names, run the readiness check again |

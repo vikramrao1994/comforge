@@ -579,7 +579,7 @@ test("no workflow builds the packaged proof's driver (issue #208): it is a featu
     expect(text).not.toMatch(/--features|--all-features|COMFORGE_STUDIO_PROOF/);
   }
   const cargo = readFileSync(path.join(import.meta.dir, "../src-tauri/Cargo.toml"), "utf8");
-  expect(cargo).toContain('proof = ["dep:objc2", "dep:block2"]');
+  expect(cargo).toContain('proof = ["dep:block2"]');
   expect(cargo).not.toMatch(/^default\s*=/m);
 });
 

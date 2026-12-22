@@ -6,6 +6,32 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.8
+
+The window that went completely blank (issue #214), and a way back from any window that fails. A
+developer preview, like 0.1.7. Nothing gains authority, and no command was added.
+
+- **The cause**: a job whose launch the dispatcher refused carries one finding (what was missing and
+  how to fix it). Studio 0.1.6 and 0.1.7 read that finding as a list. The exception it raised froze
+  the first screen and, when the next status differed from the last, removed everything from the
+  window: about ten seconds after the start, each time, for as long as that job was in the queue. The
+  dispatcher and its jobs were not affected. The finding's remedy is now shown on the job.
+- **A failure costs what failed**: a record this version cannot read is one row that says so; a screen
+  that cannot be drawn is replaced by a notice and the navigation stays; a window that cannot be
+  drawn says so, with **Try again**, **Reload interface**, **Copy details** and **Export diagnostics**.
+- **A page that ended or hangs** is loaded again: at once when its process ended (macOS), after about
+  45 seconds without an answer, after about 20 when it shows nothing. At most three times in ten
+  minutes, then Studio asks. Only a window in front of you is judged, and never across a sleep.
+- **Loading the window again only reads.** Your place, the inspector's tab and the answers you were
+  writing are kept for this session; a control that was on its way comes back as unknown and is never
+  sent again; files fetched for the old page are removed. The dispatcher and its jobs are not touched.
+- **Tray menu**: **Reload window** and **Export diagnostics**, for a window that cannot offer them.
+- **Diagnostics** list the last 50 events of the window: the kind of error, its place in the code, the
+  component and the screen; never a message, a path or your data. The file stays on this computer.
+- **A start or a refresh whose answer never came** no longer stops every later one: what is shown is
+  marked out of date, and reading goes on.
+- The record of a crash is now also kept on a new profile, whose folder did not exist yet.
+
 ## 0.1.7
 
 A visual execution workspace: a job reads as one execution with one inspector, its files open in

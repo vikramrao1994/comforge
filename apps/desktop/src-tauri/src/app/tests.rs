@@ -110,6 +110,7 @@ fn rig() -> Rig {
         credentials: Default::default(),
         files: crate::artifactfiles::ArtifactFiles::new(&root),
         last_crash: None,
+        window: crate::window::Log::open(root.join("app/window-health.json")),
     };
     std::fs::create_dir_all(root.join("app")).unwrap();
     std::fs::set_permissions(root.join("app"), std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -335,9 +336,11 @@ fn a_secret_value_never_leaves_the_store_except_into_the_runtime() {
     std::fs::write(&file, serde_json::to_string_pretty(&config).unwrap()).unwrap();
     let export = r.root.join("export.json");
     *r.script.file.lock().unwrap() = Some(export.clone());
+    r.app.window.add("page-ended", &Value::Null);
     r.app.export_diagnostics().unwrap();
     let exported = std::fs::read_to_string(&export).unwrap();
     assert!(exported.contains("CFDS_WIDGETS__API_KEY"), "names are diagnostics");
+    assert!(exported.contains("page-ended"), "what happened to the window is in the export (issue #214)");
     assert!(!exported.contains("canary"));
     assert!(!exported.contains(r.root.to_str().unwrap()), "personal paths are shortened");
     assert_eq!(std::fs::metadata(&export).unwrap().permissions().mode() & 0o777, 0o600);
