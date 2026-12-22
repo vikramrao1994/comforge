@@ -5,7 +5,7 @@
 | | Supported | Tested in CI |
 |---|---|---|
 | Node.js | ≥ 22.18 (`engines` of every package) | 22, 24, 26 on Ubuntu and macOS |
-| Bun | ≥ 1.4 | 1.4.1 on Ubuntu and macOS |
+| Bun | ≥ 1.4 | 1.4.5 on Ubuntu and macOS |
 | OS | macOS, Linux | Ubuntu, macOS |
 | Windows | **refused** with `unsupported-platform` | refusal is tested (`packages/cli/test`) |
 | Git | ≥ 2.30 on `PATH` | the runner's |

@@ -121,7 +121,7 @@ jobs:
           fetch-depth: 0 # the release planner reads history
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.1
+          bun-version: 1.4.5 # not below 1.4.3: docs/contributing/ci.md#the-bun-version
       - name: Install
         run: bun install --frozen-lockfile && bun run harness:install && bun run release:candidates ensure
       # The architecture engine's Rust analyzer reads the desktop crate with `cargo metadata`; the
@@ -195,7 +195,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: env.MODE != 'none'
         with:
-          bun-version: 1.4.1
+          bun-version: 1.4.5 # not below 1.4.3: docs/contributing/ci.md#the-bun-version
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: env.MODE != 'none'
         with:
@@ -208,7 +208,8 @@ jobs:
       # The plan runs its groups as separate Bun processes, as `bun run test` does: a single
       # process that has spawned thousands of git children on macOS stops observing child exits,
       # and every later spawn then waits out its timeout (the harness prints `ps` at each bound;
-      # no child is left running). An unreadable plan runs every test (tooling/ci/runTests.ts).
+      # no child is left running). Bun 1.4.3 fixed a cause of that on Linux and macOS
+      # (oven-sh/bun#44581); the groups stay. An unreadable plan runs every test (tooling/ci/runTests.ts).
       - name: Tests (the classifier's plan)
         if: env.MODE != 'none'
         env:
@@ -240,7 +241,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: env.MODE != 'none'
         with:
-          bun-version: 1.4.1
+          bun-version: 1.4.5 # not below 1.4.3: docs/contributing/ci.md#the-bun-version
       - name: Install
         if: env.MODE != 'none'
         run: bun install --frozen-lockfile && bun run release:candidates ensure
@@ -286,7 +287,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: env.MODE != 'none'
         with:
-          bun-version: 1.4.1
+          bun-version: 1.4.5 # not below 1.4.3: docs/contributing/ci.md#the-bun-version
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: env.MODE != 'none'
         with:
