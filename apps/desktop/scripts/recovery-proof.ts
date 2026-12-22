@@ -3,6 +3,7 @@
  * then with faults put in from outside. macOS only, on demand, never in CI.
  *
  *   bun scripts/recovery-proof.ts <app executable> --out <dir> [--only name,name] [--before]
+ *       bun scripts/recovery-proof.ts <app executable> --out <dir> --only soak --minutes 20
  *
  * The application is this tree built with `--features proof` (src-tauri/src/proof.rs) and an
  * identifier of its own. Real: the bundle, its window and policy, WebKit and its processes, the
@@ -64,6 +65,8 @@ class Studio {
     const seeded = spawnSync("bun", [path.join(import.meta.dir, "../engine/test/seedRefused.ts"), path.join(this.root, "queue")], { encoding: "utf8" });
     if (seeded.status !== 0) throw new Error(`not seeded: ${seeded.stderr}`);
     this.seed = JSON.parse(seeded.stdout);
+    // The configured checkout is a Git repository, as a real one is.
+    spawnSync("git", ["init", "-q", path.join(this.root, "queue/widgets")]);
     const home = path.join(this.root, "home");
     mkdirSync(home);
     // No notification: a job one names would be opened when the window comes in front.
@@ -341,6 +344,38 @@ const scenarios: Record<string, (s: Studio) => Promise<Record<string, unknown>>>
     return { launches: samples.length, samples, ok: samples.every((x) => x.shellMs !== null && !x.blank) };
   },
 };
+
+/** Left open for `--minutes`, on request only: what is drawn and the memory it holds, every 15 s. */
+const soak = async (s: Studio) => {
+  const minutes = Number(flag("--minutes") ?? 15);
+  await s.open();
+  await s.until(drawnShell, 20_000);
+  s.inView();
+  const page = (await s.ask<number>("process")) as number;
+  const rss = (pids: number[]) =>
+    Math.round(
+      spawnSync("ps", ["-o", "rss=", "-p", pids.join(",")], { encoding: "utf8" })
+        .stdout.split("\n")
+        .reduce((n, l) => n + Number(l), 0) / 1024,
+    );
+  const samples: { atSeconds: number; drawn: boolean; hidden: boolean; pageMB: number; applicationMB: number; enginesMB: number }[] = [];
+  const from = Date.now();
+  while (Date.now() - from < minutes * 60_000) {
+    const seen = (await s.seen()) as Seen;
+    samples.push({
+      atSeconds: Math.round((Date.now() - from) / 1000),
+      drawn: drawnShell(seen),
+      hidden: seen.hidden,
+      pageMB: rss([page]),
+      applicationMB: rss(s.processes(/comforge-desktop$/)),
+      enginesMB: rss(s.processes(/main\.ts serve/)),
+    });
+    await sleep(15_000);
+  }
+  const same = (await s.ask<number>("process")) === page;
+  return { minutes, samePage: same, log: s.log(), samples, ok: same && samples.every((x) => x.drawn) && s.log().length === 0 };
+};
+if (only?.includes("soak")) scenarios.soak = soak;
 
 mkdirSync(out, { recursive: true });
 const names = Object.keys(scenarios).filter((n) => (before ? n === "record" : (only?.includes(n) ?? true)));

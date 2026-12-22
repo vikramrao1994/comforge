@@ -21,6 +21,13 @@ pub fn process_exists(pid: i32) -> bool {
     pid > 0 && (unsafe { libc::kill(pid, 0) } == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM))
 }
 
+/// Ends one process of this user at once: the window's page process, when it hangs (window.rs, issue
+/// #214). Never this process, never a group (a pid of 1 or less).
+pub fn end_process(pid: i32) -> bool {
+    // SAFETY: a signal to one process id.
+    pid > 1 && pid != std::process::id() as i32 && unsafe { libc::kill(pid, libc::SIGKILL) } == 0
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(tag = "phase", rename_all = "kebab-case")]
 pub enum Phase {

@@ -131,8 +131,7 @@ pub fn end_page(view: *mut std::ffi::c_void) -> bool {
             0
         }
     };
-    // SAFETY: a signal to the page's own process; never to a group (a pid above 1).
-    pid > 1 && pid != std::process::id() as i32 && unsafe { libc::kill(pid, libc::SIGKILL) } == 0
+    crate::supervisor::end_process(pid)
 }
 
 const SCHEMA: &str = "comforge-studio-window-log/v1";

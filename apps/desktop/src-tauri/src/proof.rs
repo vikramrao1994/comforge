@@ -96,6 +96,20 @@ fn always_draw(window: &impl ProofWindow) {
             let _: () = objc2::msg_send![view, _setWindowOcclusionDetectionEnabled: false];
         }
     }));
+    // WebKit remembers what it saw when the window opened, which may be behind others or on another
+    // desktop. Hiding and showing the view makes it look again.
+    #[cfg(target_os = "macos")]
+    {
+        std::thread::sleep(Duration::from_millis(1200));
+        let _ = window.native(Box::new(|view| {
+            let view = view as *mut objc2::runtime::AnyObject;
+            // SAFETY: NSView's own setter, on the main thread.
+            unsafe {
+                let _: () = objc2::msg_send![view, setHidden: true];
+                let _: () = objc2::msg_send![view, setHidden: false];
+            }
+        }));
+    }
     #[cfg(not(target_os = "macos"))]
     let _ = window;
 }

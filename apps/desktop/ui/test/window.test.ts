@@ -5,23 +5,18 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, getActivePinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import refusedStatus from "../../contract/status-refused.json";
 import App from "../App.vue";
 import { describe as describeError, health, note, resetHealth, type WindowError } from "../health.ts";
 import { jobStatus } from "../presentation.ts";
 import { LATE_MS, LOST_MS, POLL_MS, useBridge, useDispatcher } from "../store.ts";
+import type { JobSummary } from "../types.ts";
 import ui from "../ui.ts";
 import { openWindow } from "../window.ts";
 import { type Fake, fakeBridge, job } from "./fake.ts";
 
-/** One finding, as `comforge dispatch status` writes it (engine/test/window-contract.test.ts). */
-const FINDING = {
-  check: "validation-commands",
-  reason: "authorization-exhausted",
-  source: "configuration",
-  retryable: false,
-  remediation: "add the program's directory",
-  at: "2026-12-18T10:00:00.000Z",
-};
+/** The job as the pinned engine reports it (engine/test/statusContract.test.ts keeps the file true). */
+const REFUSED = refusedStatus as JobSummary;
 
 const shown: { close(): void }[] = [];
 beforeEach(() => {
@@ -67,7 +62,7 @@ describe("a record that blanked the window", () => {
   test("a blocked job with a launch finding stays on a drawn screen, poll after poll", async () => {
     const pinia = createPinia();
     setActivePinia(pinia);
-    const refused = job({ state: "blocked", reason: "authorization-exhausted", preflight: FINDING });
+    const refused = REFUSED;
     const bridge = fakeBridge({ jobs: [refused] });
     useBridge(bridge);
     const errors: unknown[] = [];
@@ -83,6 +78,14 @@ describe("a record that blanked the window", () => {
     expect(wrapper.find(".rail").exists()).toBe(true);
     expect(wrapper.find("[data-job]").exists()).toBe(true);
     wrapper.unmount();
+  });
+});
+
+describe("a refused launch, as the engine reports it", () => {
+  test("says what was missing and that no launch was used", () => {
+    const s = jobStatus(REFUSED);
+    expect(s.headline).toBe("Not started: The validation command needs cargo: add its directory");
+    expect(s.next).toContain("No launch was used");
   });
 });
 
