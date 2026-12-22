@@ -60,6 +60,25 @@ describe("release.yml", () => {
   });
 });
 
+describe("the Bun each job runs", () => {
+  const bunOf = (f: string, job: string) => String(load(f).jobs[job]?.steps.find((s) => s.uses?.startsWith("oven-sh/setup-bun@"))?.with?.["bun-version"]);
+  test("a job that runs the repository's suites has the lost child exit fixed (oven-sh/bun#44581, 1.4.3)", () => {
+    const suites = ["ci.yml", "release.yml"].flatMap((f) =>
+      Object.entries(load(f).jobs)
+        .filter(([, job]) => job.steps.some((s) => /bun test --isolate|tooling\/ci\/runTests\.ts|release:rehearse/.test(s.run ?? "")))
+        .map(([name]) => [f, name] as const),
+    );
+    expect(suites.map(([, name]) => name).sort()).toEqual(["candidate", "checks", "rehearsal", "test", "worker-user"]);
+    for (const [f, name] of suites) expect([name, Bun.semver.satisfies(bunOf(f, name), ">=1.4.3")]).toEqual([name, true]);
+    expect(new Set(suites.map(([f, name]) => bunOf(f, name))).size).toBe(1);
+  });
+  test("the desktop jobs run exactly the runtime the application ships", () => {
+    const { comforge } = JSON.parse(readFileSync(path.join(REPO, "apps/desktop/package.json"), "utf8")) as { comforge: { runtime: string } };
+    expect(bunOf("ci.yml", "desktop")).toBe(comforge.runtime);
+    for (const job of Object.keys(load("desktop-release.yml").jobs)) expect([job, bunOf("desktop-release.yml", job)]).toEqual([job, comforge.runtime]);
+  });
+});
+
 describe("ci.yml", () => {
   const wf = load("ci.yml");
   const needs = (job: string) => [wf.jobs[job]?.needs ?? []].flat();

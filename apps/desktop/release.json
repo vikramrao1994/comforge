@@ -8,6 +8,7 @@
     "Files up to 100 MB, with progress and Cancel. Save a copy checks the digest as it writes and leaves what was there if it fails; fetched files are removed when you close the viewer or the application ends.",
     "Evidence by what it is worth: verified at the exact head, not run or incomplete, failed, for another head, a protected or same-user tool record, not observed, or the agent's own report. Green only for exact-head verification and protected records.",
     "The agent's question in one surface under its stage; the draft is kept when you open another job, Cmd+Enter (Ctrl+Enter) sends it once, and an answer whose reply was lost is said to be unknown.",
-    "Overview: one row per repository with who is recorded working, apart from its configured agent, the job to look at first, and counts that open Executions narrowed to them; what needs you grouped by kind."
+    "Overview: one row per repository with who is recorded working, apart from its configured agent, the job to look at first, and counts that open Executions narrowed to them; what needs you grouped by kind.",
+    "The window's content security policy gained one source, media-src blob:, so that a recording whose bytes were checked can play. Nothing else in it changed."
   ]
 }

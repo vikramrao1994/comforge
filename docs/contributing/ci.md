@@ -322,6 +322,20 @@ The command prints nothing when Cloudflare skipped the build.
 Rollback is Cloudflare's: redeploy an earlier version from the project's deployments list, or
 revert the commit on `main`.
 
+## The Bun version
+
+The jobs that run the repository's suites (`checks`, `test`, `worker-user`), the release rehearsal
+and the release candidate build use Bun 1.4.5, and never a version below 1.4.3. Before 1.4.3,
+`spawnSync` could miss that its child had exited: with `--isolate`, objects of an earlier test file
+were released on the loop the call waits on, and the call then waited until its timeout, or for
+ever ([oven-sh/bun#44581](https://github.com/oven-sh/bun/pull/44581)). In CI that was a test which
+starts `git` and stops until its limit, on one Linux job, at another test each time.
+
+The desktop jobs stay at the version `apps/desktop/package.json` pins as `comforge.runtime`: the
+build copies the Bun it runs under into the application and refuses any other. Raise it there, in
+`ci.yml` and in `desktop-release.yml` together, with a Studio release.
+`tests/release/workflowPolicy.test.ts` holds both rules.
+
 ## Changing the routing
 
 1. Add or move a row in `categorize` (`tooling/ci/impact.ts`) and in the table above. The pull

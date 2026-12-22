@@ -265,6 +265,14 @@ readiness measurements: neither path changed, and their screens measured the sam
 - **Studio 0.1.7** (this change) is released after 0.1.6, from this pull request's merge, through the
   existing desktop release workflow; the public site's captures are bound to a recorded release, so
   the site follows 0.1.7's record.
+- **The first commit that carried 0.1.7** (`1dc95a08`, the merge of #209) did not release: in
+  each of the first two CI attempts one Linux test job stopped at a test that starts child
+  processes, a different one each time; the third was cancelled. The job ran Bun 1.4.1, whose `spawnSync` can miss that its
+  child exited; the logs fit that defect, and Bun fixed it in 1.4.3
+  ([ci.md](../contributing/ci.md#the-bun-version)). The suites run on 1.4.5 now. A release belongs
+  to the commit that last changed `release.json`, so the same change adds a line to it that was
+  missing (the content security policy) and carries 0.1.7 again. The application's code and the Bun
+  it ships (1.4.1) are the same.
 
 ## R2, item by item
 
