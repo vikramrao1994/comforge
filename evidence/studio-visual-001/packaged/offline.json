@@ -1,6 +1,6 @@
 {
   "schema": "comforge-packaged-proof/v1",
-  "at": "2026-12-21T23:12:56.879Z",
+  "at": "2026-12-22T01:35:57.762Z",
   "platform": "darwin-arm64",
   "os": "26.5.1",
   "mode": "offline",
@@ -13,28 +13,28 @@
     "steps": [
       {
         "name": "listing while offline",
-        "said": "Pull request #209: git fetch failed: fatal: unable to access 'https://github.com/vikramrao1994/comforge.git/': Failed to connect to github.com port 443 after 21 ms: Couldn't connect to server\nIssue #208: git fetch failed: fatal: unable to access 'https://github.com/vikramrao1994/comforge.git/': Failed to connect to github.com port 443 after 3 ms: Couldn't connect to server\n",
+        "said": "Issue #208: git fetch failed: fatal: unable to access 'https://github.com/vikramrao1994/comforge.git/': Failed to connect to github.com port 443 after 2 ms: Couldn't connect to server\nPull request #209: git fetch failed: fatal: unable to access 'https://github.com/vikramrao1994/comforge.git/': Failed to connect to github.com port 443 after 1 ms: Couldn't connect to server\n",
         "listed": 0
       }
     ],
     "done": true,
     "failed": null,
-    "startedAt": "2026-12-21T23:12:49.500Z",
+    "startedAt": "2026-12-22T01:35:51.303Z",
     "visible": null,
     "clock": "timer (the screen was locked: no display frames)",
     "engine": "Engine: dispatch 0.8.0\ncli 0.28.0\nApp 0.1.7",
     "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
     "policy": null,
-    "finishedAt": "2026-12-21T23:12:56.709Z"
+    "finishedAt": "2026-12-22T01:35:57.590Z"
   },
   "saved": [],
   "peakMemoryMB": {
-    "application": 145,
+    "application": 131,
     "engines": [
-      55,
+      54,
       54
     ]
   },
   "privateFilesLeft": 0,
-  "build": "fa081fea058b8d76ca8a46a086701e652f3230d7 with --features proof, identifier dev.comforge.studio.proof, signed ad hoc"
+  "build": "27647222d8bb7a64c76ae045c97de178a75a8c81 with --features proof, identifier dev.comforge.studio.proof, signed ad hoc"
 }

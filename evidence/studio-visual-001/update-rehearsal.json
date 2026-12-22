@@ -238,8 +238,8 @@
     }
   ],
   "archive": {
-    "bytes": 55613712,
-    "sha256": "93eebffacc7d438d3e2e48c7b4ec32a28e2aafcadcf0063af04616214e0251ed"
+    "bytes": 32489369,
+    "sha256": "d61fdd92ff2e200ecb030e0a8346a450f6e215855e35166162584d9928c8bb46"
   },
   "note": "Throwaway keys, a feed on this machine over plain HTTP and a next version number made for this run. Nothing was published; this says nothing about the released key or the public feed.",
   "ok": true

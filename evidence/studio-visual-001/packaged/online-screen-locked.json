@@ -1,6 +1,6 @@
 {
   "schema": "comforge-packaged-proof/v1",
-  "at": "2026-12-21T23:07:08.714Z",
+  "at": "2026-12-22T01:35:47.078Z",
   "platform": "darwin-arm64",
   "os": "26.5.1",
   "mode": "online",
@@ -13,13 +13,13 @@
     "steps": [
       {
         "name": "listed",
-        "files": 82,
+        "files": 139,
         "downloaded": 0
       },
       {
         "name": "issue input, Markdown",
         "file": "studio-visual-storyboard-and-acceptance.md",
-        "ms": 2997,
+        "ms": 2996,
         "badge": "Verified",
         "artifact": "art_03d40ba0e88ea2b4b391230c",
         "sha256": "3686bd25afffacd0181010ad6c140f8aa3852c38343a23843a4faa252d294147",
@@ -34,13 +34,13 @@
         "file": "studio-visual-storyboard-and-acceptance.md",
         "saved": true,
         "said": "Saved studio-visual-storyboard-and-acceptance.md3.6 KB, checked again as it was written.",
-        "ms": 1000
+        "ms": 1002
       },
       {
         "name": "issue input, HTML mockup as a picture",
         "widthAt100Percent": 1280,
         "file": "studio-execution-focus-concept.html",
-        "ms": 2998,
+        "ms": 2065,
         "badge": "Verified",
         "drawn": [
           1280,
@@ -59,12 +59,12 @@
         "file": "studio-execution-focus-concept.html",
         "saved": true,
         "said": "Saved studio-execution-focus-concept.html5.6 KB, checked again as it was written.",
-        "ms": 999
+        "ms": 1000
       },
       {
         "name": "pull request output, a screenshot",
         "file": "after-large-overview-dark-standard.png",
-        "ms": 4000,
+        "ms": 2996,
         "badge": "Verified",
         "drawn": [
           1180,
@@ -82,18 +82,18 @@
         "file": "after-large-overview-dark-standard.png",
         "saved": true,
         "said": "Saved after-large-overview-dark-standard.png131.1 KB, checked again as it was written.",
-        "ms": 2408
+        "ms": 1000
       },
       {
         "name": "moved between files with the arrow keys",
         "next": "after-large-overview-light-standard.png",
         "back": "after-large-overview-dark-standard.png",
-        "fromMemoryMs": 0
+        "fromMemoryMs": 1
       },
       {
         "name": "a PDF, drawn",
         "file": "proof-document.pdf",
-        "ms": 8253,
+        "ms": 3000,
         "badge": "Verified",
         "pages": "Page 1 of 1",
         "darkPixels": 14606,
@@ -108,26 +108,23 @@
       {
         "name": "cancelled a large download",
         "file": "proof-recording.webm",
-        "ms": 5213,
+        "ms": 1001,
         "said": "Not read\nThe transfer was cancelled; nothing was kept.\n"
       },
       {
         "name": "a recording over 5 MB, played",
         "file": "proof-recording.webm",
-        "ms": 15545,
+        "ms": 4000,
         "badge": "Verified",
         "video": [
           1180,
           780
         ],
         "seconds": 132,
-        "playedTo": 0.42,
-        "progressShown": [
-          54,
-          95
-        ],
-        "longestFrameMs": 5431,
-        "frames": 4,
+        "playedTo": 0.97,
+        "progressShown": [],
+        "longestFrameMs": 1001,
+        "frames": 5,
         "artifact": "art_68b23ab42c848257b0d34d39",
         "sha256": "52a939314fb2e80638649d6ac23bc2a983afd8f280a1bb8da3311b3325bda918",
         "sizeAndType": "14.7 MB · video/webm",
@@ -140,7 +137,7 @@
         "file": "proof-recording.webm",
         "saved": true,
         "said": "Saved proof-recording.webm14.7 MB, checked again as it was written.",
-        "ms": 866
+        "ms": 1001
       },
       {
         "name": "a revoked file",
@@ -163,13 +160,13 @@
     ],
     "done": true,
     "failed": null,
-    "startedAt": "2026-12-21T23:05:27.980Z",
+    "startedAt": "2026-12-22T01:34:55.249Z",
     "visible": null,
     "clock": "timer (the screen was locked: no display frames)",
     "engine": "Engine: dispatch 0.8.0\ncli 0.28.0\nApp 0.1.7",
     "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
     "policy": null,
-    "finishedAt": "2026-12-21T23:07:07.270Z"
+    "finishedAt": "2026-12-22T01:35:46.458Z"
   },
   "saved": [
     {
@@ -194,18 +191,19 @@
     }
   ],
   "peakMemoryMB": {
-    "application": 145,
+    "application": 137,
     "engines": [
-      77,
+      76,
+      65,
+      64,
+      64,
+      63,
       62,
-      60,
-      60,
-      59,
-      59,
-      59,
-      54
+      61,
+      61,
+      55
     ]
   },
   "privateFilesLeft": 0,
-  "build": "fa081fea058b8d76ca8a46a086701e652f3230d7 with --features proof, identifier dev.comforge.studio.proof, signed ad hoc"
+  "build": "27647222d8bb7a64c76ae045c97de178a75a8c81 with --features proof, identifier dev.comforge.studio.proof, signed ad hoc"
 }
