@@ -44,8 +44,8 @@ const steps = [
   },
   {
     title: "Review the pull request",
-    text: "Work that passed verification arrives as a draft pull request on GitHub. Reviewing and merging it is yours: the application never merges, approves or pushes for you.",
-    captures: [],
+    text: "Work that passed verification arrives as a draft pull request on GitHub. The files of the issue and the pull request (mockups, screenshots, PDFs, recordings) open in the window, checked against their manifests first. Reviewing and merging it is yours: the application never merges, approves or pushes for you.",
+    captures: ["file-viewer"],
   },
 ];
 const limits = [

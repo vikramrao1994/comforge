@@ -1,0 +1,155 @@
+{
+  "schema": "comforge-desktop-release/v1",
+  "version": "0.1.7",
+  "tag": "desktop/v0.1.7",
+  "commit": "04697eb1c132318f111bd197fca4135f7c045862",
+  "channel": "preview",
+  "published": "2026-12-22T11:11:47+01:00",
+  "summary": "A visual execution workspace: a job reads as one execution with one inspector, its files open in the window once their bytes are checked (mockups, PDFs and recordings too), the agent's question is answered in place, and the overview says who is working where.",
+  "changes": [
+    "One inspector per job (Activity, Checks, Evidence, Files, Details), its tab kept per job. Activity follows new rows only while you are at its end, with Jump to latest; a new row arrives with one short halo, never on the first read or after a reconnect.",
+    "Files: the issue's and the pull request's artifacts fill the viewer once their bytes match their manifest. HTML mockups are drawn as inert pictures, PDFs page by page, recordings play; nothing in a file runs or loads. Provenance is a drawer.",
+    "Files up to 100 MB, with progress and Cancel. Save a copy checks the digest as it writes and leaves what was there if it fails; fetched files are removed when you close the viewer or the application ends.",
+    "Evidence by what it is worth: verified at the exact head, not run or incomplete, failed, for another head, a protected or same-user tool record, not observed, or the agent's own report. Green only for exact-head verification and protected records.",
+    "The agent's question in one surface under its stage; the draft is kept when you open another job, Cmd+Enter (Ctrl+Enter) sends it once, and an answer whose reply was lost is said to be unknown.",
+    "Overview: one row per repository with who is recorded working, apart from its configured agent, the job to look at first, and counts that open Executions narrowed to them; what needs you grouped by kind.",
+    "The window's content security policy gained one source, media-src blob:, so that a recording whose bytes were checked can play. Nothing else in it changed."
+  ],
+  "platforms": [
+    {
+      "target": "aarch64-apple-darwin",
+      "os": "macOS (Apple silicon)",
+      "support": "supported",
+      "signing": "adhoc",
+      "label": "supported; ad-hoc signed, not notarized (macOS asks before it opens it)"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "os": "Linux (x86-64)",
+      "support": "preview",
+      "signing": "unsigned",
+      "label": "preview; no code signature (verify the checksum)"
+    }
+  ],
+  "candidates": [
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.7",
+      "commit": "04697eb1c132318f111bd197fca4135f7c045862",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.28.0",
+          "@comforge/dispatch": "0.8.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "6020cb961b918c7c12257b6d1b50988c0872354e8bb410f25f33366ec693e756"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.7-aarch64-apple-darwin-adhoc-preview.dmg",
+          "sha256": "9b57814c7bdc87cc40b821ab7885d2e8965c23e95e31e8696a395a97424d6d66",
+          "bytes": 31710813
+        }
+      ],
+      "update": {
+        "name": "comforge-dispatcher-0.1.7-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "sha256": "18b1be8b5fc9c4210dd8deb247727d37993b9948fe275528d0967fc75468d7ca",
+        "bytes": 32489267,
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bkNLVysyQ0xYVGkrV0dqczBXVTYxUWQyR1dYMnlzUGhESWdrU2xVd2Q5UnUrcjlVVjgwWHhQQ0lQZ2wrZW5KZjFyVzlPUmE3OHI5NkY4cy9UcHFxY2dBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTM2ODY1CWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuNwpOOE1Ubld1R2Q0N3pycE9FMlQ0YU9Ba0RIekVJYTVXNnVEWVVYS1FlbmlGZFVpWHNKSGQ5NElnSkE0bnE1OFdKQXFVUTNmYVViR2RBWVZUTWZYSFFCdz09Cg=="
+      }
+    },
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.7",
+      "commit": "04697eb1c132318f111bd197fca4135f7c045862",
+      "target": "x86_64-unknown-linux-gnu",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.28.0",
+          "@comforge/dispatch": "0.8.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "9677e16c7f6c9dfbe44696d0c09184524ea9f861bbd9a8da77da29d3afab1676"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.7-x86_64-unknown-linux-gnu-preview.deb",
+          "sha256": "be12bc2f321d6603953c030a4b164d57ab1b5c94cf05425a5b3dab1442083dd0",
+          "bytes": 44511088
+        },
+        {
+          "name": "comforge-dispatcher-0.1.7-x86_64-unknown-linux-gnu-preview.AppImage",
+          "sha256": "8bec9c2567b65af428a05513147fe0b01c23f16aab7c04f9fab44e857dc0d083",
+          "bytes": 124566008
+        }
+      ]
+    }
+  ],
+  "installChecks": [
+    {
+      "schema": "comforge-desktop-install-check/v1",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "image": {
+        "name": "comforge-dispatcher-0.1.7-aarch64-apple-darwin-adhoc-preview.dmg",
+        "sha256": "9b57814c7bdc87cc40b821ab7885d2e8965c23e95e31e8696a395a97424d6d66",
+        "bytes": 31710813
+      },
+      "application": {
+        "identifier": "dev.comforge.dispatcher",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 1532,
+        "infoPlistBound": true,
+        "hardenedRuntime": true
+      },
+      "runtime": {
+        "identifier": "comforge-runtime-555549444c4c440755553144a14e3ddc7a476075",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 0,
+        "infoPlistBound": false,
+        "hardenedRuntime": true
+      },
+      "selfCheck": {
+        "desktop": "0.1.7",
+        "signing": "adhoc",
+        "verification": "verified",
+        "ok": true
+      },
+      "updateArchive": {
+        "name": "comforge-dispatcher-0.1.7-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "application": {
+          "identifier": "dev.comforge.dispatcher",
+          "kind": "adhoc",
+          "team": null,
+          "sealedFiles": 1532,
+          "infoPlistBound": true,
+          "hardenedRuntime": true
+        }
+      }
+    }
+  ],
+  "feed": {
+    "version": "0.1.7",
+    "notes": "A visual execution workspace: a job reads as one execution with one inspector, its files open in the window once their bytes are checked (mockups, PDFs and recordings too), the agent's question is answered in place, and the overview says who is working where.\n- One inspector per job (Activity, Checks, Evidence, Files, Details), its tab kept per job. Activity follows new rows only while you are at its end, with Jump to latest; a new row arrives with one short halo, never on the first read or after a reconnect.\n- Files: the issue's and the pull request's artifacts fill the viewer once their bytes match their manifest. HTML mockups are drawn as inert pictures, PDFs page by page, recordings play; nothing in a file runs or loads. Provenance is a drawer.\n- Files up to 100 MB, with progress and Cancel. Save a copy checks the digest as it writes and leaves what was there if it fails; fetched files are removed when you close the viewer or the application ends.\n- Evidence by what it is worth: verified at the exact head, not run or incomplete, failed, for another head, a protected or same-user tool record, not observed, or the agent's own report. Green only for exact-head verification and protected records.\n- The agent's question in one surface under its stage; the draft is kept when you open another job, Cmd+Enter (Ctrl+Enter) sends it once, and an answer whose reply was lost is said to be unknown.\n- Overview: one row per repository with who is recorded working, apart from its configured agent, the job to look at first, and counts that open Executions narrowed to them; what needs you grouped by kind.\n- The window's content security policy gained one source, media-src blob:, so that a recording whose bytes were checked can play. Nothing else in it changed.",
+    "pub_date": "2026-12-22T11:11:47+01:00",
+    "platforms": {
+      "darwin-aarch64": {
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bkNLVysyQ0xYVGkrV0dqczBXVTYxUWQyR1dYMnlzUGhESWdrU2xVd2Q5UnUrcjlVVjgwWHhQQ0lQZ2wrZW5KZjFyVzlPUmE3OHI5NkY4cy9UcHFxY2dBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTM2ODY1CWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuNwpOOE1Ubld1R2Q0N3pycE9FMlQ0YU9Ba0RIekVJYTVXNnVEWVVYS1FlbmlGZFVpWHNKSGQ5NElnSkE0bnE1OFdKQXFVUTNmYVViR2RBWVZUTWZYSFFCdz09Cg==",
+        "url": "https://github.com/vikramrao1994/comforge/releases/download/desktop/v0.1.7/comforge-dispatcher-0.1.7-aarch64-apple-darwin-adhoc-preview.app.tar.gz"
+      }
+    }
+  }
+}

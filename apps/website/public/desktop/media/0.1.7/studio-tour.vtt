@@ -17,29 +17,41 @@ Approve one launch. Nothing starts without it.
 The job, as its execution: each stage as the dispatcher records it.
 
 5
-00:00:17.200 --> 00:00:21.700
+00:00:17.200 --> 00:00:21.800
 The agent runs in its own checkout; its face lights only while it works.
 
 6
-00:00:21.800 --> 00:00:30.900
+00:00:21.800 --> 00:00:31.000
 Verification on the exact commit, then delivery.
 
 7
-00:00:31.000 --> 00:00:36.700
+00:00:31.000 --> 00:00:36.800
 A draft pull request. Merging it is yours.
 
 8
-00:00:36.800 --> 00:00:41.300
+00:00:36.900 --> 00:00:41.400
 An agent's question stops the job and waits for you.
 
 9
-00:00:41.400 --> 00:00:46.800
+00:00:41.500 --> 00:00:46.900
 Its text is the agent's own, marked untrusted. Your answer is bound to that one request.
 
 10
-00:00:46.800 --> 00:00:53.800
-A check before launch failed: no agent was started, and the job says what to fix.
+00:00:46.900 --> 00:00:49.900
+Files: what the issue and the pull request carry, by kind.
 
 11
-00:00:53.800 --> 00:01:02.300
+00:00:49.900 --> 00:00:53.800
+Checked against its manifest, then shown. An HTML mockup is a picture: nothing in it runs.
+
+12
+00:00:53.900 --> 00:00:57.000
+A PDF is drawn page by page, read only.
+
+13
+00:00:57.100 --> 00:01:04.000
+A check before launch failed: no agent was started, and the job says what to fix.
+
+14
+00:01:04.100 --> 00:01:12.600
 Workflows: every stage, who decides it, and the jobs and agents at each.

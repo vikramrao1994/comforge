@@ -262,17 +262,22 @@ readiness measurements: neither path changed, and their screens measured the sam
   checksum files. The release refused twice first: a Linux test job on that commit hung and was
   cancelled, so the CI gate was red; it published after the owner re-ran that job and then the
   release.
-- **Studio 0.1.7** (this change) is released after 0.1.6, from this pull request's merge, through the
-  existing desktop release workflow; the public site's captures are bound to a recorded release, so
-  the site follows 0.1.7's record.
+- **Studio 0.1.7** is published from `04697eb1`, the merge of #212:
+  <https://github.com/vikramrao1994/comforge/releases/tag/desktop%2Fv0.1.7>. Its record is the
+  release's own, byte for byte, and its four installers match both the record and the published
+  checksum files.
 - **The first commit that carried 0.1.7** (`1dc95a08`, the merge of #209) did not release: in
   each of the first two CI attempts one Linux test job stopped at a test that starts child
-  processes, a different one each time; the third was cancelled. The job ran Bun 1.4.1, whose `spawnSync` can miss that its
-  child exited; the logs fit that defect, and Bun fixed it in 1.4.3
+  processes, a different one each time; the third was cancelled. The job ran Bun 1.4.1, whose
+  `spawnSync` can miss that its child exited; the logs fit that defect, and Bun fixed it in 1.4.3
   ([ci.md](../contributing/ci.md#the-bun-version)). The suites run on 1.4.5 now. A release belongs
-  to the commit that last changed `release.json`, so the same change adds a line to it that was
-  missing (the content security policy) and carries 0.1.7 again. The application's code and the Bun
-  it ships (1.4.1) are the same.
+  to the commit that last changed `release.json`, so #212 added a line to it that was missing
+  (the content security policy) and so carried 0.1.7 again. CI passed on that commit at the first
+  attempt. The application's code and the Bun it ships (1.4.1) are the same.
+- **The website** shows 0.1.7: its captures and its tour are taken from the release commit's own
+  sources (`apps/website/scripts/capture-desktop.ts 0.1.7 --video`), over the application's
+  synthetic data. A picture of the file viewer joins the captures, and the tour gains a chapter in
+  which a job's files are opened. The 0.1.5 captures and tour are removed.
 
 ## R2, item by item
 
@@ -286,8 +291,8 @@ readiness measurements: neither path changed, and their screens measured the sam
 | PDF, video, visual HTML | Pass; one policy source added (`media-src blob:`) |
 | Files over 5 MB, streamed, cancelled, saved atomically | Pass up to 100 MB; no percentage while the CLI downloads (upstream) |
 | Overview, lifecycle, question | Pass |
-| Studio 0.1.7 released | Not run: after this is merged, with the owner's approval |
-| Website | Not run: its captures must name a recorded release, so it follows 0.1.7 |
+| Studio 0.1.7 released | Pass: published, installers match the record and the checksums |
+| Website | Pass: captures and tour of 0.1.7, the file viewer among them; 24 captures in 1,961 kB |
 
 ## Limitations
 
