@@ -22,7 +22,7 @@ const MISSED: u32 = 3;
 const EMPTY: u32 = 2;
 const RELOADS: usize = 3;
 const PERIOD: Duration = Duration::from_secs(600);
-/// The page's own question: answered with `ui/health.ts`'s facts, or null while it loads.
+/// The page's own question: answered with the health module's facts, or null while it loads.
 pub const QUESTION: &str = "typeof window.__studioHealth === 'function' ? window.__studioHealth() : null";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -141,7 +141,7 @@ const EVENTS: &[&str] = &["page-ended", "no-answer", "empty", "reload", "asked",
 
 /// What happened to the window: the last `KEEP` events, in a private file of this computer. It
 /// leaves it only in a diagnostics export the person writes. Every field is validated against what
-/// the page may report (ui/health.ts): the page is not trusted to keep words out of it.
+/// the page may report (its health module): the page is not trusted to keep words out of it.
 pub struct Log {
     file: PathBuf,
     entries: Mutex<Vec<Value>>,

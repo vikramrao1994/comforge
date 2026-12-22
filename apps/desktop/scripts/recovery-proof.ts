@@ -3,7 +3,7 @@
  * then with faults put in from outside. macOS only, on demand, never in CI.
  *
  *   bun scripts/recovery-proof.ts <app executable> --out <dir> [--only name,name] [--before]
- *       bun scripts/recovery-proof.ts <app executable> --out <dir> --only soak --minutes 20
+ *       bun scripts/recovery-proof.ts <app executable> --out <dir> --only soak --minutes 14
  *
  * The application is this tree built with `--features proof` (src-tauri/src/proof.rs) and an
  * identifier of its own. Real: the bundle, its window and policy, WebKit and its processes, the
@@ -345,9 +345,9 @@ const scenarios: Record<string, (s: Studio) => Promise<Record<string, unknown>>>
   },
 };
 
-/** Left open for `--minutes`, on request only: what is drawn and the memory it holds, every 15 s. */
+/** Left open for `--minutes` (at most 14: the driver leaves after 15), on request only: what is drawn and the memory it holds, every 15 s. */
 const soak = async (s: Studio) => {
-  const minutes = Number(flag("--minutes") ?? 15);
+  const minutes = Number(flag("--minutes") ?? 14);
   await s.open();
   await s.until(drawnShell, 20_000);
   s.inView();

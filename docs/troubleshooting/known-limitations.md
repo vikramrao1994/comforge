@@ -77,6 +77,10 @@
   one. The pictures of it on the website are its released window over synthetic data, not a
   recording of a run ([guide](../guides/dispatcher-desktop.md),
   [decision 0016](../decisions/0016-desktop-release-and-updates.md#consequences)).
+- **The desktop window's recovery is not the same everywhere.** On macOS a page process that ended is
+  noticed at once and a hanging one is ended and replaced. On Linux both are noticed only when the
+  page in front of you does not answer, and it is then loaded again; that path has not been tried
+  with a real failure on Linux ([report](../reports/studio-blank-window-001.md#limitations)).
 - **Local dispatch recovery has edges it does not cross.** A launch whose process was never
   recorded, a live agent process, a remote branch or pull request that is not at the verified
   head, and a GitHub write that stays unknown all stay `uncertain` for the owner. A usage limit,
