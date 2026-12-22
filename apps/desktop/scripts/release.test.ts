@@ -582,3 +582,10 @@ test("no workflow builds the packaged proof's driver (issue #208): it is a featu
   expect(cargo).toContain('proof = ["dep:objc2", "dep:block2"]');
   expect(cargo).not.toMatch(/^default\s*=/m);
 });
+
+test("the bundled engine installs the published packages and zod, nothing of the window's (issue #208)", () => {
+  // `dependencies` is what build-engine.ts installs into the engine. PDF.js there brought a native
+  // canvas library with it, which the engine never used and the AppImage's packer refused.
+  const { dependencies } = JSON.parse(readFileSync(path.join(import.meta.dir, "../package.json"), "utf8")) as { dependencies: Record<string, string> };
+  expect(Object.keys(dependencies).filter((name) => !name.startsWith("@comforge/"))).toEqual(["zod"]);
+});

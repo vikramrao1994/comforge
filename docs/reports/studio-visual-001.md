@@ -270,7 +270,7 @@ readiness measurements: neither path changed, and their screens measured the sam
 
 | Item | State |
 |---|---|
-| The failing Linux desktop job on #209 | Fixed: two of this change's own component tests waited a fixed number of promise turns for a SHA-256 that Linux finishes later, and stopped the job before its native build. They wait for the result now; no assertion was loosened, nothing in CI changed. The native Linux build is proven by CI on the final head |
+| The failing Linux desktop job on #209 | Fixed: two of this change's own component tests waited a fixed number of promise turns for a SHA-256 that Linux finishes later, and stopped the job before its native build. They wait for the result now; no assertion was loosened, nothing in CI changed. On the next head the job reached its AppImage and failed there: `pdfjs-dist` was a dependency instead of a development one, so the bundled engine carried it and a native canvas library whose musl build the packer cannot resolve. It is out of the engine, and a test holds the engine to its own packages. The native Linux build is proven by CI on the final head |
 | #207's packages, Studio 0.1.6 | Pass: published, read back, recorded; installers match |
 | Update rehearsal from 0.1.6 | Pass, 15 of 15, on the final code of 0.1.7 |
 | Real artifacts in the packaged application | Pass, with the limits stated above. Not run: the native save dialog by hand; Linux |

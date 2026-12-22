@@ -10,7 +10,6 @@
         "@comforge/dispatch": "0.8.0",
         "@comforge/knowledge": "0.1.2",
         "@comforge/validation": "0.7.1",
-        "pdfjs-dist": "6.5.438",
         "zod": "4.6.6",
       },
       "devDependencies": {
@@ -26,6 +25,7 @@
         "@vitejs/plugin-vue": "6.1.2",
         "@vue/test-utils": "2.6.0",
         "happy-dom": "21.0.4",
+        "pdfjs-dist": "6.5.438",
         "pinia": "4.1.1",
         "tailwindcss": "4.3.5",
         "typescript": "5",
