@@ -116,6 +116,9 @@ the same data in the same windows.
   address and with `srcObject`. The policy therefore gained `media-src blob:`, which admits only
   media the window's own code makes from checked bytes; `ui/test/design.test.ts` now holds the
   packaged and the preview policy to their exact text.
+- **One new dependency in the window: `pdfjs-dist` 6.5.438** (Apache-2.0), pinned exactly. Neither
+  system web view draws a PDF without a frame or its own viewer. `tests/repository/desktopPolicy.test.ts`
+  names the packages the window may import; it admits this one in `PdfPages.vue` only.
 - **The upstream constraint on progress.** `@comforge/artifacts` (0.2.1) reads a download whole into
   memory and verifies it before it writes, and reports no part of it. So the download itself shows
   its size, not a percentage, and its memory (at most 100 MB, the package's own limit) belongs to a
