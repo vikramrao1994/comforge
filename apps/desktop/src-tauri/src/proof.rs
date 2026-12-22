@@ -16,10 +16,17 @@ pub trait ProofWindow: Send + 'static {
     fn ask(&self, expression: &str, answer: Box<dyn Fn(String) + Send>) -> bool;
     /// Runs `f` on the main thread with the native web view.
     fn native(&self, f: Box<dyn FnOnce(*mut std::ffi::c_void) + Send>) -> bool;
+    /// Brings the window in front, or minimises it.
+    fn front(&self, front: bool);
 }
 
 fn folder() -> Option<PathBuf> {
     std::env::var_os("COMFORGE_STUDIO_PROOF").map(PathBuf::from).filter(|p| p.is_absolute())
+}
+
+/// Whether the window counts as looked at: the proof says so in a file and takes nobody's focus.
+pub fn in_view() -> bool {
+    folder().is_some_and(|d| d.join("in-view").exists())
 }
 
 /// Where a save goes instead of asking: the journey's own folder, under the suggested name.
@@ -61,20 +68,92 @@ fn snapshot(_: &impl ProofWindow, _: PathBuf) -> bool {
     false
 }
 
+/// The page's own process, so the proof can end it from outside.
+#[cfg(target_os = "macos")]
+fn page_process(window: &impl ProofWindow) -> i32 {
+    let (tx, rx) = channel::<i32>();
+    let _ = window.native(Box::new(move |view| {
+        let view = view as *mut objc2::runtime::AnyObject;
+        // SAFETY: this window's WKWebView, on the main thread; the getter takes nothing.
+        let _ = tx.send(unsafe { objc2::msg_send![view, _webProcessIdentifier] });
+    }));
+    rx.recv_timeout(Duration::from_secs(5)).unwrap_or(0)
+}
+#[cfg(not(target_os = "macos"))]
+fn page_process(_: &impl ProofWindow) -> i32 {
+    0
+}
+
+/// Draws although the window is covered.
+fn always_draw(window: &impl ProofWindow) {
+    // A covered window's animation frames stop; this one is asked to draw all the same, so it
+    // needs neither the focus nor the front. (A locked screen still draws nothing.)
+    #[cfg(target_os = "macos")]
+    let _ = window.native(Box::new(|view| {
+        let view = view as *mut objc2::runtime::AnyObject;
+        // SAFETY: this window's WKWebView, on the main thread; the setter exists since macOS 11.
+        unsafe {
+            let _: () = objc2::msg_send![view, _setWindowOcclusionDetectionEnabled: false];
+        }
+    }));
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
+}
+
+/// The recovery proof (issue #214, scripts/recovery-proof.ts): commands from a file, one at a time,
+/// because a script in the page does not outlive the page. `ask-N.json` in, `answer-N.json` out.
+fn obey(window: impl ProofWindow, dir: PathBuf, quit: impl FnOnce()) {
+    always_draw(&window);
+    let end = Instant::now() + Duration::from_secs(900);
+    let mut n = 1;
+    while Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(50));
+        let Ok(text) = std::fs::read_to_string(dir.join(format!("ask-{n}.json"))) else { continue };
+        let Ok(ask) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
+        let value = ask["value"].as_str().unwrap_or_default().to_owned();
+        let answer = match ask["do"].as_str().unwrap_or_default() {
+            "run" => {
+                window.run(value);
+                serde_json::json!(true)
+            }
+            "page" => {
+                let (tx, rx) = channel();
+                let asked = window.ask(
+                    &value,
+                    Box::new(move |a| {
+                        let _ = tx.send(a);
+                    }),
+                );
+                let got = asked.then(|| rx.recv_timeout(Duration::from_secs(4)).ok()).flatten();
+                got.map_or(serde_json::json!("no-answer"), |a| serde_json::from_str(&a).unwrap_or(serde_json::json!(a)))
+            }
+            "snapshot" => serde_json::json!(snapshot(&window, dir.join(format!("{value}.tiff")))),
+            "process" => serde_json::json!(page_process(&window)),
+            "front" => {
+                window.front(value != "no");
+                serde_json::json!(true)
+            }
+            "quit" => break,
+            _ => serde_json::Value::Null,
+        };
+        let part = dir.join(format!("answer-{n}.part"));
+        if std::fs::write(&part, serde_json::json!({ "answer": answer }).to_string()).is_ok() {
+            let _ = std::fs::rename(part, dir.join(format!("answer-{n}.json")));
+        }
+        n += 1;
+    }
+    quit();
+}
+
 pub fn drive(window: impl ProofWindow, quit: impl FnOnce() + Send + 'static) {
     let Some(dir) = folder() else { return };
+    if dir.join("obey").exists() {
+        std::thread::spawn(move || obey(window, dir, quit));
+        return;
+    }
     let Ok(script) = std::fs::read_to_string(dir.join("journey.js")) else { return };
     std::thread::spawn(move || {
-        // A covered window's animation frames stop; this one is asked to draw all the same, so it
-        // needs neither the focus nor the front. (A locked screen still draws nothing.)
-        #[cfg(target_os = "macos")]
-        let _ = window.native(Box::new(|view| {
-            let view = view as *mut objc2::runtime::AnyObject;
-            // SAFETY: this window's WKWebView, on the main thread; the setter exists since macOS 11.
-            unsafe {
-                let _: () = objc2::msg_send![view, _setWindowOcclusionDetectionEnabled: false];
-            }
-        }));
+        always_draw(&window);
         std::thread::sleep(Duration::from_secs(3));
         window.run(script);
         let end = Instant::now() + Duration::from_secs(420);

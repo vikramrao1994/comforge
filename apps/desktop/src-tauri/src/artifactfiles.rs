@@ -42,6 +42,8 @@ struct Transfer {
     active: Option<(String, Arc<EngineClient>)>,
     /// Cancelled before they started, or while they ran.
     cancelled: Vec<String>,
+    /// Which page asked: a transfer an earlier page started is of no use to this one (#214).
+    page: u64,
 }
 
 pub struct ArtifactFiles {
@@ -105,12 +107,29 @@ impl ArtifactFiles {
         }
     }
 
+    /// The page was loaded anew and forgot its tokens: the transfer it waited for ends, and every
+    /// file held for it is removed.
+    pub fn page_loaded(&self) {
+        {
+            let mut t = self.transfer.lock().unwrap();
+            t.page += 1;
+            t.cancelled.clear();
+            if let Some((_, engine)) = &t.active {
+                engine.shutdown();
+            }
+        }
+        for k in self.kept.lock().unwrap().drain(..) {
+            let _ = std::fs::remove_file(k.path);
+        }
+    }
+
     pub fn fetch(&self, launcher: &Launcher, request: &str, mut params: Value) -> Result<Value> {
+        let page = self.transfer.lock().unwrap().page;
         let _turn = self.turn.lock().unwrap();
         let engine = Arc::new(EngineClient::new(launcher.clone()));
         {
             let mut t = self.transfer.lock().unwrap();
-            if t.cancelled.iter().any(|r| r == request) {
+            if t.page != page || t.cancelled.iter().any(|r| r == request) {
                 t.cancelled.retain(|r| r != request);
                 return Err(cancelled());
             }
@@ -127,7 +146,7 @@ impl ArtifactFiles {
         let was_cancelled = {
             let mut t = self.transfer.lock().unwrap();
             t.active = None;
-            let hit = t.cancelled.iter().any(|r| r == request);
+            let hit = t.page != page || t.cancelled.iter().any(|r| r == request);
             t.cancelled.retain(|r| r != request);
             hit
         };
@@ -369,6 +388,31 @@ mod tests {
         assert_eq!(running.join().unwrap().unwrap_err().code, "cancelled");
         assert!(at.elapsed() < Duration::from_secs(5));
         assert_eq!(held(&files), 1, "only the earlier file is held");
+    }
+
+    #[test]
+    fn a_page_loaded_anew_leaves_no_file_and_no_transfer_of_the_page_before() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = Arc::new(ArtifactFiles::new(dir.path()));
+        let quick = engine(dir.path(), "hello", manifest("hello"), ":");
+        files.fetch(&quick, "r1", json!({})).unwrap();
+        let slow_dir = dir.path().join("slow");
+        std::fs::create_dir(&slow_dir).unwrap();
+        let slow = engine(&slow_dir, "hello", manifest("hello"), "exec sleep 30");
+        let running = {
+            let files = files.clone();
+            std::thread::spawn(move || files.fetch(&slow, "slow", json!({})))
+        };
+        while files.transfer.lock().unwrap().active.is_none() {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        std::thread::sleep(Duration::from_millis(300));
+        let at = Instant::now();
+        files.page_loaded();
+        assert_eq!(running.join().unwrap().unwrap_err().code, "cancelled");
+        assert!(at.elapsed() < Duration::from_secs(5));
+        assert_eq!(held(&files), 0);
+        assert!(files.fetch(&quick, "slow", json!({})).is_ok(), "the new page's own transfer runs");
     }
 
     #[test]

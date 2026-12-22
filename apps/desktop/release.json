@@ -1,14 +1,13 @@
 {
   "schema": "comforge-desktop-release-intent/v1",
-  "version": "0.1.7",
-  "summary": "A visual execution workspace: a job reads as one execution with one inspector, its files open in the window once their bytes are checked (mockups, PDFs and recordings too), the agent's question is answered in place, and the overview says who is working where.",
+  "version": "0.1.8",
+  "summary": "Fixes the window that went completely blank: a job whose launch the dispatcher had refused was read wrongly and took the whole window with it. A window that cannot be drawn now says so and offers a way back, and a window whose process ends or hangs is loaded again, a bounded number of times.",
   "changes": [
-    "One inspector per job (Activity, Checks, Evidence, Files, Details), its tab kept per job. Activity follows new rows only while you are at its end, with Jump to latest; a new row arrives with one short halo, never on the first read or after a reconnect.",
-    "Files: the issue's and the pull request's artifacts fill the viewer once their bytes match their manifest. HTML mockups are drawn as inert pictures, PDFs page by page, recordings play; nothing in a file runs or loads. Provenance is a drawer.",
-    "Files up to 100 MB, with progress and Cancel. Save a copy checks the digest as it writes and leaves what was there if it fails; fetched files are removed when you close the viewer or the application ends.",
-    "Evidence by what it is worth: verified at the exact head, not run or incomplete, failed, for another head, a protected or same-user tool record, not observed, or the agent's own report. Green only for exact-head verification and protected records.",
-    "The agent's question in one surface under its stage; the draft is kept when you open another job, Cmd+Enter (Ctrl+Enter) sends it once, and an answer whose reply was lost is said to be unknown.",
-    "Overview: one row per repository with who is recorded working, apart from its configured agent, the job to look at first, and counts that open Executions narrowed to them; what needs you grouped by kind.",
-    "The window's content security policy gained one source, media-src blob:, so that a recording whose bytes were checked can play. Nothing else in it changed."
+    "The cause: a blocked job with a finding from before its launch (in 0.1.6 and 0.1.7). The window froze on its first screen, then went blank a few seconds later, while the dispatcher worked on. No job was affected. The finding's remedy, never shown before, now is.",
+    "One record this version cannot read is one row that says so. A screen that cannot be drawn keeps the navigation. A window that cannot be drawn offers Try again, Reload interface, Copy details and Export diagnostics.",
+    "macOS: a window whose process ended is loaded again at once, one that stops answering within about 45 seconds; at most three times in ten minutes, then Studio asks. Linux: it is loaded again when it does not answer.",
+    "Loading the window again only reads. Your place and the answers you were writing are kept, and a control that was on its way is shown as unknown, never sent again.",
+    "The tray menu has Reload window and Export diagnostics. The export lists what happened to the window: kinds of error and places in the code, never a message or your data.",
+    "A start or a refresh whose answer never came no longer stops every later one."
   ]
 }

@@ -135,6 +135,8 @@ pub struct App {
     pub credentials: Mutex<()>,
     /// The sanitized record the last run left when it stopped on a panic (crashlog.rs), if any.
     pub last_crash: Option<Value>,
+    /// What happened to the window itself (issue #214), for the diagnostics export.
+    pub window: crate::window::Log,
 }
 
 pub fn now_iso() -> String {
@@ -225,7 +227,7 @@ impl App {
                 "supported": os == "macos" || os == "linux",
             },
             "prefs": self.prefs(),
-            "focusJob": self.focus_job.lock().unwrap().take(),
+            "focusJob": self.focus_job(),
             "lastCrash": self.last_crash,
         })
     }

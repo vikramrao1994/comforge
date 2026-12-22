@@ -12,11 +12,19 @@ impl App {
             let at = view["process"]["code"].to_string();
             self.notify_app("runtime", &at);
         }
-        // A job a notification named is opened only once the window is in front again: a person
-        // working in the window is never moved to another screen by a refresh.
-        let focus = if self.prompts.window_focused() { self.focus_job.lock().unwrap().take() } else { None };
-        view["focusJob"] = json!(focus);
+        view["focusJob"] = json!(self.focus_job());
         view
+    }
+
+    /// The job a notification named, once, and only when the window is in front again: a person
+    /// working in the window is never moved to another screen by a refresh, nor by a page that was
+    /// loaded again (issue #214).
+    pub fn focus_job(&self) -> Option<String> {
+        if self.prompts.window_focused() {
+            self.focus_job.lock().unwrap().take()
+        } else {
+            None
+        }
     }
 
     pub fn runtime_start(&self) -> Result<Value> {

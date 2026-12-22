@@ -94,9 +94,13 @@ pub fn install(file: PathBuf) {
 /// Writes the record privately. Whatever is at its name (a file, a link) is removed first, then
 /// the file is created exclusively: an exclusive create fails on any name that exists, a link
 /// included, so a link planted in between is never followed.
-fn write(file: &Path, value: &Value) {
+pub fn write(file: &Path, value: &Value) {
     use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+    // On a new profile nothing has made the application's folder yet: without it, nothing was kept.
+    if let Some(folder) = file.parent().filter(|f| !f.exists()) {
+        let _ = std::fs::DirBuilder::new().recursive(true).mode(0o700).create(folder);
+    }
     let _ = std::fs::remove_file(file);
     if let Ok(mut out) = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(file) {
         let _ = out.write_all(value.to_string().as_bytes());
