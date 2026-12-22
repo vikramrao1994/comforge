@@ -3,48 +3,49 @@
   "media": [
     {
       "id": "studio-tour",
-      "title": "Comforge Studio 0.1.5: a tour",
-      "summary": "A job approved and followed to its pull request, a question answered, a blocked job, the workflow lane.",
+      "title": "Comforge Studio 0.1.7: a tour",
+      "summary": "A job approved and followed to its pull request, a question answered, a job's files opened, a blocked job, the workflow lane.",
       "kind": "fixture-recording",
       "statement": "The released window's interface, recorded from the release commit's own sources over the application's synthetic test data: not the packaged application on a desktop, and no real repository, account or run.",
       "release": {
-        "version": "0.1.5",
-        "tag": "desktop/v0.1.5",
-        "commit": "7ce1a56d9449ddb16cf87ef6d58b42022ae2f754"
+        "version": "0.1.7",
+        "tag": "desktop/v0.1.7",
+        "commit": "04697eb1c132318f111bd197fca4135f7c045862"
       },
       "recording": {
         "script": "apps/website/scripts/capture-desktop.ts",
-        "renderer": "WebKit (Playwright 1.65.2), 1180×780 CSS pixels, recorded at 1062×702; H.264 (libx264, CRF 24), 30 frames a second",
+        "renderer": "WebKit (Playwright 1.65.2), 1180×780 CSS pixels, recorded at 1180×780; H.264 (libx264, CRF 30), 30 frames a second",
         "scenarios": [
           "inbox",
           "question",
+          "artifacts",
           "inbox (blocked)",
           "inbox (workflows)"
         ],
-        "timing": "Real time, without editing inside a take; the pauses between actions are the script's, and the three takes are joined at their chapters.",
+        "timing": "Real time, without editing inside a take; the pauses between actions are the script's, and the four takes are joined at their chapters.",
         "theme": "light",
         "audio": "none"
       },
       "video": {
-        "file": "desktop/media/0.1.5/studio-tour.mp4",
-        "sha256": "2c8a65e34abc1e08de5a8e3bf44b00ce4427f2efd2ff693cc1aa6db3cda6d49c",
-        "bytes": 972721,
+        "file": "desktop/media/0.1.7/studio-tour.mp4",
+        "sha256": "cd5166c4931abd7b8ac5f17a22d72541202bdce03431c8b4226f63482e4f4376",
+        "bytes": 1036399,
         "mime": "video/mp4",
-        "width": 1062,
-        "height": 702,
-        "duration": 65.1
+        "width": 1180,
+        "height": 780,
+        "duration": 72.6
       },
       "poster": {
-        "file": "desktop/media/0.1.5/studio-tour-poster.webp",
-        "sha256": "ddd46013df37c81345152450d7d6c1c75f948fc30e9994883ed5721d99bff7cf",
-        "bytes": 76658,
+        "file": "desktop/media/0.1.7/studio-tour-poster.webp",
+        "sha256": "434b9ed12f272354ed3c90d76ad2690bfedcec8307ca8f891e08453bffcd732c",
+        "bytes": 85644,
         "width": 2360,
         "height": 1560
       },
       "captions": {
-        "file": "desktop/media/0.1.5/studio-tour.vtt",
-        "sha256": "2580124f048a415d343adae3c5414c94f00c229753a85c92653d67eac82c264f",
-        "bytes": 1114,
+        "file": "desktop/media/0.1.7/studio-tour.vtt",
+        "sha256": "5bda7ae80821563b9bfcc1eea87d0b38c6a56c0dbbcd8e035cc81de64b59c609",
+        "bytes": 1406,
         "lang": "en"
       },
       "chapters": [
@@ -71,17 +72,22 @@
         {
           "id": "question",
           "title": "Answer the agent",
-          "start": 36.8
+          "start": 36.9
+        },
+        {
+          "id": "files",
+          "title": "Open what the job works from",
+          "start": 46.9
         },
         {
           "id": "blocked",
           "title": "A blocked job says why",
-          "start": 46.8
+          "start": 57.1
         },
         {
           "id": "workflows",
           "title": "The workflow, stage by stage",
-          "start": 53.8
+          "start": 64.1
         }
       ],
       "transcript": [
@@ -107,37 +113,52 @@
         },
         {
           "start": 17.2,
-          "end": 21.7,
+          "end": 21.8,
           "text": "The agent runs in its own checkout; its face lights only while it works."
         },
         {
           "start": 21.8,
-          "end": 30.9,
+          "end": 31,
           "text": "Verification on the exact commit, then delivery."
         },
         {
           "start": 31,
-          "end": 36.7,
+          "end": 36.8,
           "text": "A draft pull request. Merging it is yours."
         },
         {
-          "start": 36.8,
-          "end": 41.3,
+          "start": 36.9,
+          "end": 41.4,
           "text": "An agent's question stops the job and waits for you."
         },
         {
-          "start": 41.4,
-          "end": 46.8,
+          "start": 41.5,
+          "end": 46.9,
           "text": "Its text is the agent's own, marked untrusted. Your answer is bound to that one request."
         },
         {
-          "start": 46.8,
+          "start": 46.9,
+          "end": 49.9,
+          "text": "Files: what the issue and the pull request carry, by kind."
+        },
+        {
+          "start": 49.9,
           "end": 53.8,
+          "text": "Checked against its manifest, then shown. An HTML mockup is a picture: nothing in it runs."
+        },
+        {
+          "start": 53.9,
+          "end": 57,
+          "text": "A PDF is drawn page by page, read only."
+        },
+        {
+          "start": 57.1,
+          "end": 64,
           "text": "A check before launch failed: no agent was started, and the job says what to fix."
         },
         {
-          "start": 53.8,
-          "end": 62.3,
+          "start": 64.1,
+          "end": 72.6,
           "text": "Workflows: every stage, who decides it, and the jobs and agents at each."
         }
       ],

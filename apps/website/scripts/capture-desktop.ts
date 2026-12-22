@@ -45,8 +45,8 @@ const record = JSON.parse(readFileSync(recordFile, "utf8")) as {
 
 const VIEWPORT = { width: 1180, height: 780 };
 const SCALE = 2;
-/** WebP quality: legible text at a size the budget holds for every screen (0.82 until 0.1.5). */
-const QUALITY = 0.76;
+/** WebP quality: legible text at a size the budget holds for every screen (0.82 until 0.1.5, 0.76 until 0.1.7). */
+const QUALITY = 0.68;
 /** Longer than the window's longest view transition, so a picture is of the screen at rest. */
 const SETTLE_MS = 900;
 
@@ -65,16 +65,16 @@ const activate = async (page: Page, name: string | RegExp) => {
   await page.getByRole("button", { name }).first().focus();
   await page.keyboard.press("Enter");
 };
-// The screens of Comforge Studio 0.1.5 (#201: Overview, Workflows, Executions, Repositories,
-// Settings). A capture id keeps its name while the screen it shows exists, so pages need not change.
+// The screens of Comforge Studio (#201: Overview, Workflows, Executions, Repositories, Settings;
+// #208: a job's files in the viewer). A capture id keeps its name while the screen it shows exists, so pages need not change.
 const SHOTS: Shot[] = [
   {
     id: "inbox",
     scenario: "inbox",
     heading: "Overview",
-    alt: "The overview: a job that needs approval and a blocked job first, with a running job and one that reached a pull request.",
+    alt: "The overview: one row for the repository with its current job and counts, then the jobs that need a person (an approval, a blocked job, a pull request to review), then the running job.",
     shows:
-      "The overview puts what needs a person first: an approval and a blocked job, above a running job and one that reached a pull request.",
+      "The overview says who is working where, one row per repository, then puts what needs a person first: an approval, a blocked job and a pull request to review.",
   },
   {
     id: "workflows",
@@ -90,9 +90,9 @@ const SHOTS: Shot[] = [
     scenario: "inbox",
     view: "running",
     heading: "WIDGET-41",
-    alt: "A running job: the agent with its recorded state, and the execution as stages from specification to cleanup, the agent stage in progress.",
+    alt: "A running job: the agent with its recorded state, and the execution as stages from specification to cleanup, the agent stage in progress, above its activity log.",
     shows:
-      "A job is shown as its execution: the agent and its recorded state, and each stage as recorded, reached or not yet reached.",
+      "A job is shown as its execution: the agent and its recorded state, each stage as recorded, and below them the dispatcher's own log of who did what.",
   },
   {
     id: "approval",
@@ -111,6 +111,20 @@ const SHOTS: Shot[] = [
     alt: "A job waiting for an answer: the agent's question, marked as untrusted text from the agent, with a field for the person's answer.",
     shows:
       "An agent's question stops the job and waits. Its text is marked as the agent's own; the answer is bound to that one request.",
+  },
+  {
+    id: "file-viewer",
+    scenario: "artifacts",
+    view: "files",
+    act: async (page) => {
+      await activate(page, "Open execution-focus-concept.html");
+      await page.locator('dialog.artifact-viewer .viewer-stage[aria-busy="false"]').waitFor();
+      await page.getByRole("img", { name: /drawn as a picture/ }).waitFor();
+    },
+    heading: "WIDGET-42",
+    alt: "The file viewer over a job: an HTML mockup drawn as a picture that fills the window, with one toolbar above it and the job's other files beside it.",
+    shows:
+      "A job's files open in the window, each checked against its manifest first. An HTML mockup is drawn as a picture: nothing in it runs or loads.",
   },
   {
     id: "blocked",
@@ -273,6 +287,12 @@ try {
       // A view changes with a short transition (0.1.5 and later): the picture is of the screen at
       // rest, after the fonts and the transition have settled.
       await page.evaluate(() => document.fonts.ready);
+      // The dispatcher's state is read once more after the first paint: a picture is of the state
+      // read, not of the check in progress (a scenario with no dispatcher never shows it).
+      await page
+        .getByText("Checking…", { exact: true })
+        .first()
+        .waitFor({ state: "hidden", timeout: 10_000 });
       await page.waitForTimeout(SETTLE_MS);
       const png = await page.screenshot({ type: "png" });
       await context.close();
@@ -361,17 +381,17 @@ try {
           id: "studio-tour",
           title: `Comforge Studio ${version}: a tour`,
           summary:
-            "A job approved and followed to its pull request, a question answered, a blocked job, the workflow lane.",
+            "A job approved and followed to its pull request, a question answered, a job's files opened, a blocked job, the workflow lane.",
           kind: "fixture-recording",
           statement:
             "The released window's interface, recorded from the release commit's own sources over the application's synthetic test data: not the packaged application on a desktop, and no real repository, account or run.",
           release: { version: record.version, tag: record.tag, commit: record.commit },
           recording: {
             script: "apps/website/scripts/capture-desktop.ts",
-            renderer: `WebKit (Playwright ${playwright}), ${TOUR_VIEWPORT.width}×${TOUR_VIEWPORT.height} CSS pixels, recorded at ${tour.width}×${tour.height}; H.264 (libx264, CRF 24), 30 frames a second`,
-            scenarios: ["inbox", "question", "inbox (blocked)", "inbox (workflows)"],
+            renderer: `WebKit (Playwright ${playwright}), ${TOUR_VIEWPORT.width}×${TOUR_VIEWPORT.height} CSS pixels, recorded at ${tour.width}×${tour.height}; H.264 (libx264, CRF 30), 30 frames a second`,
+            scenarios: ["inbox", "question", "artifacts", "inbox (blocked)", "inbox (workflows)"],
             timing:
-              "Real time, without editing inside a take; the pauses between actions are the script's, and the three takes are joined at their chapters.",
+              "Real time, without editing inside a take; the pauses between actions are the script's, and the four takes are joined at their chapters.",
             theme: "light",
             audio: "none",
           },

@@ -6,8 +6,8 @@
  * (apps/desktop/e2e/record.spec.ts does the same); nothing here touches a repository, an account or
  * an agent, and nothing is drawn or generated.
  *
- * Three takes, each one continuous: a job approved and followed to its pull request; an agent's
- * question answered; a blocked job and the workflow lane. ffmpeg trims each take's page load and
+ * Four takes, each one continuous: a job approved and followed to its pull request; an agent's
+ * question answered; a job's files opened (#208); a blocked job and the workflow lane. ffmpeg trims each take's page load and
  * joins them into one H.264 MP4 without sound. The chapters start where the takes and the
  * actions recorded them; the captions are written from the same cues as the transcript.
  */
@@ -166,6 +166,39 @@ export async function recordTour(browser: Browser, base: string, work: string) {
     };
   });
 
+  const files = await take(browser, dir, "files", async (page, mark) => {
+    await open(page, base, "artifacts", "files");
+    await page.getByRole("tab", { name: /^Files/ }).evaluate((el) => el.scrollIntoView());
+    await page.waitForTimeout(400);
+    const at = mark();
+    await page.waitForTimeout(2600);
+    const ready = page.locator('dialog.artifact-viewer .viewer-stage[aria-busy="false"]');
+    await press(page, "Open execution-focus-concept.html");
+    await ready.waitFor();
+    const mockup = mark();
+    await page.waitForTimeout(3600);
+    const other = page.locator("dialog.artifact-viewer .viewer-file", {
+      hasText: "release-notes.pdf",
+    });
+    await other.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    await ready.waitFor();
+    const pdf = mark();
+    await page.waitForTimeout(3200);
+    return {
+      chapters: [{ id: "files", title: "Open what the job works from", at }],
+      cues: [
+        { at, text: "Files: what the issue and the pull request carry, by kind." },
+        {
+          at: mockup,
+          text: "Checked against its manifest, then shown. An HTML mockup is a picture: nothing in it runs.",
+        },
+        { at: pdf, text: "A PDF is drawn page by page, read only." },
+      ],
+    };
+  });
+
   const c = await take(browser, dir, "c", async (page, mark) => {
     await open(page, base, "inbox", "blocked");
     const at = mark();
@@ -198,7 +231,7 @@ export async function recordTour(browser: Browser, base: string, work: string) {
   });
 
   // Join: each take from its first chapter, re-encoded alike, then concatenated without re-encoding.
-  const takes = [a, b, c];
+  const takes = [a, b, files, c];
   const segments: string[] = [];
   let offset = 0;
   const chapters: { id: string; title: string; start: number }[] = [];
@@ -213,6 +246,9 @@ export async function recordTour(browser: Browser, base: string, work: string) {
       t.trim.toFixed(3),
       "-i",
       t.file,
+      // The recorder runs on after the last action: cut there, or every later chapter starts early.
+      "-t",
+      (t.duration - t.trim).toFixed(3),
       "-vf",
       `crop=${box.width}:${box.height}:0:0,fps=30,format=yuv420p`,
       "-c:v",
@@ -220,7 +256,8 @@ export async function recordTour(browser: Browser, base: string, work: string) {
       "-preset",
       "slow",
       "-crf",
-      "24",
+      // 30, not 24 (0.1.5): the tour with its files chapter stays under the repository's 1 MiB file limit.
+      "30",
       "-tune",
       "stillimage",
       "-an",
