@@ -54,7 +54,9 @@ pub struct Recovery {
     last: Option<Duration>,
     /// Asked, and nothing was drawn since: not asked twice for one failure.
     asked: bool,
+    /// Only macOS reports the end of a page's process.
     /// The page's process is being ended by `end_page`: its end is this recovery's own, not a new one.
+    #[cfg(any(target_os = "macos", test))]
     ending: bool,
 }
 
@@ -79,6 +81,7 @@ impl Recovery {
     }
 
     /// The page's process ended: by itself, or because `end_page` ended it.
+    #[cfg(any(target_os = "macos", test))]
     pub fn page_ended(&mut self, now: Duration) -> Step {
         if std::mem::take(&mut self.ending) {
             return Step::Reload(Duration::ZERO);
@@ -86,6 +89,7 @@ impl Recovery {
         self.failed(now)
     }
 
+    #[cfg(any(target_os = "macos", test))]
     pub fn ending(&mut self, ending: bool) {
         self.ending = ending;
     }
