@@ -7,6 +7,7 @@ import CommandPalette from "./components/CommandPalette.vue";
 import ErrorNotice from "./components/ErrorNotice.vue";
 import StatusStrip from "./components/StatusStrip.vue";
 import ToastStack from "./components/ToastStack.vue";
+import ViewBoundary from "./components/ViewBoundary.vue";
 import { useFeedback } from "./feedback.ts";
 import { signingLabel } from "./model.ts";
 import { type RouteName, useDispatcher } from "./store.ts";
@@ -68,10 +69,12 @@ const view = computed(() => views[store.route.name]);
 const leaveAtOnce = (_el: Element, done: () => void) => done();
 const viewKey = computed(() => `${store.route.name}:${store.route.jobId ?? ""}:${store.route.repositoryKey ?? ""}:${store.route.handle ?? ""}:${store.route.query ?? ""}`);
 
-onMounted(async () => {
+onMounted(() => {
   window.addEventListener("keydown", onKey);
-  await store.init();
+  // Polling starts with the shell, not after the first answer: a start that fails is tried again by
+  // the next refresh, and the strip says what is not known (issue #214).
   store.startPolling();
+  void store.init();
 });
 // The timer belongs to this component: it is cleared when the shell goes away.
 onBeforeUnmount(() => {
@@ -156,7 +159,7 @@ watch(viewKey, async (next, previous) => {
               <ErrorNotice v-if="store.boot?.engineProblem" :error="{ ...store.boot.engineProblem, detail: {} }" />
               <ErrorNotice :error="store.lastError" />
               <UAlert v-if="store.notice" class="my-3" color="neutral" variant="subtle" icon="i-lucide-info" role="status" :description="store.notice" />
-              <component :is="view" />
+              <ViewBoundary><component :is="view" /></ViewBoundary>
             </div>
           </Transition>
         </main>

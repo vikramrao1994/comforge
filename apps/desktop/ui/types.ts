@@ -140,7 +140,15 @@ export interface JobSummary {
   launches: { used: number; authorized: number; remaining: number } | null;
   intervention: Intervention | null;
   nextAction: { code: string; detail: string | null } | null;
-  preflight: { check?: string; reason?: string; remediation?: string }[] | null;
+  /** The last refused launch's one finding (`dispatch status`), not a list (issue #214). */
+  preflight: {
+    check?: string;
+    reason?: string;
+    source?: string;
+    retryable?: boolean;
+    remediation?: string;
+    at?: string;
+  } | null;
   needsOwner: boolean;
   grants: { outcome: string; reason?: string; at?: string }[];
   cleanup: { state?: string } | string | null;

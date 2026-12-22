@@ -636,3 +636,28 @@ test("actions: no visible button label ends in an ellipsis, and main actions car
         .count(),
     ]).not.toEqual([name, 0]);
 });
+
+test("a refused launch in a status that changes on every read never blanks the window (#214)", async ({ page }) => {
+  await open(page, "refused");
+  const reads = (await calls(page)).length;
+  // Three more refreshes: 0.1.7 was blank after the second.
+  await expect.poll(async () => (await calls(page)).length, { timeout: 20_000 }).toBeGreaterThan(reads + 8);
+  await expect(page.locator(".rail")).toBeVisible();
+  await expect(page.locator("[data-job]")).toBeVisible();
+});
+
+for (const scheme of ["light", "dark"] as const)
+  test(`a shell that cannot be drawn says so and is drawn again from the keyboard (#214), ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    const violations = await open(page, "broken");
+    await expect(page.locator("h1")).toHaveText("Studio could not draw this window");
+    await expect(page.locator("h1")).toBeFocused();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect(violations).toEqual([]);
+    await shot(page, `fallback-${scheme}`);
+    // The screenshot's own injected style is refused and logged; what follows is the window's.
+    violations.length = 0;
+    await activate(page, page.getByRole("button", { name: "Try again" }));
+    await expect(page.locator("h1")).toHaveText("Overview");
+    expect(violations).toEqual([]);
+  });

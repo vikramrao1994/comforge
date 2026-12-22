@@ -5,13 +5,13 @@
  */
 import { createPinia } from "pinia";
 import { createApp } from "vue";
-import App from "./App.vue";
 import Gallery from "./gallery/Gallery.vue";
 import { useBridge, useDispatcher } from "./store.ts";
 import "./styles.css";
 import { artifactSet } from "./test/artifactFixtures.ts";
 import { event, type Fake, fakeBridge, job, update } from "./test/fake.ts";
 import ui from "./ui.ts";
+import { openWindow } from "./window.ts";
 
 const id = (n: number) => `job-${String(n).repeat(32)}`;
 // Issue #198: a repository's discovered development files, by name only (synthetic).
@@ -258,6 +258,40 @@ if (READINESS?.[0]?.summary) Object.assign(READINESS[0].summary, { ownerPending:
  */
 const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
 const scenarios: Record<string, () => Fake> = {
+  // Issue #214: a launch the dispatcher refused, in a status that is new on every read (as in life).
+  refused: () => {
+    const refused = job({
+      state: "blocked",
+      reason: "preflight-failed",
+      preflight: {
+        check: "validation-commands",
+        reason: "preflight-failed",
+        remediation: "the validation command needs cargo: add its directory",
+      },
+    });
+    const fake = fakeBridge({ jobs: [refused] });
+    const read = fake.read.bind(fake);
+    let n = 0;
+    fake.read = ((method: string, params?: Record<string, unknown>) => {
+      n += 1;
+      fake.state.jobs = [
+        { ...refused, updatedAt: new Date(Date.UTC(2026, 11, 18) + n).toISOString() },
+      ];
+      return read(method, params);
+    }) as Fake["read"];
+    return fake;
+  },
+  // Issue #214: a first answer the shell cannot draw, then a good one.
+  broken: () => {
+    const fake = fakeBridge();
+    const good = fake.bootstrap.bind(fake);
+    let n = 0;
+    fake.bootstrap = async () => {
+      n += 1;
+      return n === 1 ? ({ ...(await good()), platform: null } as never) : good();
+    };
+    return fake;
+  },
   // Issue #206: a representative repository on the next engine (readiness, follow-up), with
   // bound values that are missing or unreadable in the credential store.
   "settings-large": () =>
@@ -634,13 +668,11 @@ const scenarios: Record<string, () => Fake> = {
         cleanup: state === "completed" ? { state: "awaiting-merge" } : null,
         preflight:
           state === "blocked"
-            ? [
-                {
-                  check: "validation-commands",
-                  reason: "the validation command is not permitted by policy",
-                  remediation: "permit it in the repository's settings",
-                },
-              ]
+            ? {
+                check: "validation-commands",
+                reason: "the validation command is not permitted by policy",
+                remediation: "permit it in the repository's settings",
+              }
             : null,
         updatedAt: new Date(Date.UTC(2026, 11, 18, 10, 0, 0) - i * 60_000).toISOString(),
       });
@@ -708,13 +740,11 @@ const scenarios: Record<string, () => Fake> = {
           ticket: "WIDGET-18",
           state: "blocked",
           reason: "preflight-failed",
-          preflight: [
-            {
-              check: "validation-commands",
-              reason: "the validation command is not permitted by policy",
-              remediation: "permit it in the repository's settings, or change the command",
-            },
-          ],
+          preflight: {
+            check: "validation-commands",
+            reason: "the validation command is not permitted by policy",
+            remediation: "permit it in the repository's settings, or change the command",
+          },
           updatedAt: "2026-12-18T09:50:00.000Z",
         }),
         job({
@@ -842,12 +872,11 @@ const bridge = (scenarios[params.get("scenario") ?? "inbox"] ?? scenarios.inbox)
 // state through the fake (`__fake`), as the engine's records would change.
 Object.assign(window, { __calls: bridge.calls, __fake: bridge });
 useBridge(bridge);
-const pinia = createPinia();
 const view = params.get("view");
-createApp(view === "gallery" ? Gallery : App)
-  .use(pinia)
-  .use(ui)
-  .mount("#app");
+const root = document.getElementById("app") as HTMLElement;
+// The window opens as main.ts opens it; the gallery is components alone.
+const pinia = view === "gallery" ? createPinia() : openWindow(root, { version: "0.0.0" }).pinia;
+if (view === "gallery") createApp(Gallery).use(pinia).use(ui).mount(root);
 // A screen to open first, for the browser tests and screenshots (synthetic data only).
 const first = (state: string) => bridge.state.jobs.find((j) => j.state === state)?.jobId;
 if (view === "jobs") useDispatcher(pinia).go({ name: "jobs" });

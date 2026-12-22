@@ -129,13 +129,11 @@ describe("a job's precise blocker", () => {
     const s = jobStatus(
       blocked({
         reason: "preflight-failed",
-        preflight: [
-          {
-            check: "validation-commands",
-            reason: "preflight-failed",
-            remediation: "the validation command desktop needs cargo, which is not on the agent's PATH: add its directory",
-          },
-        ],
+        preflight: {
+          check: "validation-commands",
+          reason: "preflight-failed",
+          remediation: "the validation command desktop needs cargo, which is not on the agent's PATH: add its directory",
+        },
       }),
     );
     expect(s.headline).toBe("Not started: The validation command desktop needs cargo, which is not on the agent's PATH: add its directory");

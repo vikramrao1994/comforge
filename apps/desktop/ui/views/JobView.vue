@@ -222,12 +222,10 @@ function primary() {
             :tone="tone"
             :headline="stoppedReason ?? status.headline"
             :why="null"
-            :next="merged.preflight?.length ? null : status.next"
+            :next="merged.preflight?.remediation ? null : status.next"
             :code="merged.reason ? `${merged.reason}${detail ? ` · ${detail}` : ''}` : null"
           >
-            <ul v-if="merged.preflight?.length">
-              <li v-for="(finding, i) in merged.preflight" :key="i">{{ finding.check }}: {{ finding.reason }}<template v-if="finding.remediation"> — {{ finding.remediation }}</template></li>
-            </ul>
+            <p v-if="merged.preflight?.remediation">{{ merged.preflight.check }}: {{ merged.preflight.reason }} — {{ merged.preflight.remediation }}</p>
             <!-- The action's consequences stay at the action (#201, R11), in one line each. -->
             <p v-if="budget && (status.action?.kind === 'retry' || status.action?.kind === 'review-approval')" class="muted">
               Launches: {{ budget.text }}.<template v-if="record?.resumeAt === 'verify'"> Resumes at verification: no launch.</template><template v-else-if="budget.exhausted && status.action?.kind === 'retry'"> A retry needing a launch is refused.</template>
