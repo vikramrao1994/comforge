@@ -108,6 +108,7 @@ fn rig() -> Rig {
         sign_in: Default::default(),
         updates: crate::update::Updates::unavailable(env!("CARGO_PKG_VERSION"), "a test build does not update"),
         credentials: Default::default(),
+        files: crate::artifactfiles::ArtifactFiles::new(&root),
         last_crash: None,
     };
     std::fs::create_dir_all(root.join("app")).unwrap();
@@ -1287,4 +1288,30 @@ fn a_read_lane_request_starts_its_own_engine_and_leaves_the_authority_lane_alone
     // Both end together (before an update replaces the bundle, and at quit).
     r.app.engines_shutdown();
     assert!(!r.app.engine.connected() && !r.app.reads.connected());
+}
+
+#[test]
+fn an_artifact_fetch_names_a_known_repository_a_real_id_and_nothing_else() {
+    let r = rig();
+    let id = "art_0123456789abcdef01234567";
+    for (target, number, id, request) in [
+        ("commit", 7, id, "r1"),
+        ("issue", 0, id, "r1"),
+        ("issue", 7, "../art", "r1"),
+        ("issue", 7, "art_0123456789ABCDEF01234567", "r1"),
+        ("issue", 7, id, ""),
+        ("issue", 7, id, "a/b"),
+    ] {
+        assert_eq!(r.app.artifact_fetch("h", target, number, id, request).unwrap_err().code, "params-invalid", "{target} {number} {id}");
+    }
+    assert_eq!(r.app.artifact_fetch("not-a-handle", "issue", 7, id, "r1").unwrap_err().code, "repository-unknown");
+    // A save needs a file fetched in this session: no dialog opens for anything else.
+    *r.script.file.lock().unwrap() = Some(r.root.join("never.bin"));
+    assert_eq!(r.app.artifact_save("not-a-token", "a.png").unwrap_err().code, "artifact-released");
+    assert!(!r.root.join("never.bin").exists());
+    use super::repositories::suggested_name;
+    assert_eq!(suggested_name("../../etc/passwd"), "passwd");
+    assert_eq!(suggested_name(".hidden"), "hidden");
+    assert_eq!(suggested_name("a\u{0}b\nc.png"), "abc.png");
+    assert_eq!(suggested_name("/"), "artifact");
 }

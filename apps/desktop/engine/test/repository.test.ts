@@ -184,6 +184,24 @@ describe("specifications, artifacts, knowledge and reviews", () => {
     expect(ROUTES.artifactsList.argv({ checkout: "/r", issue: 7 } as never).args).toEqual(["artifacts", "list", "--issue", "7"]);
   });
 
+  test("issue #208: the viewer lists a pull request's files; one verified artifact goes to a file the native side names", () => {
+    expect(ROUTES.artifactsListPull.argv({ checkout: "/r", pr: 9 } as never).args).toEqual(["artifacts", "list", "--pr", "9"]);
+    const good = { checkout: "/r", target: "pull", number: 9, id: "art_0123456789abcdef01234567", output: "/private/dir/file" };
+    expect(ROUTES.artifactsFetch.argv(ROUTES.artifactsFetch.params.parse(good) as never).args).toEqual([
+      "artifacts",
+      "get",
+      "--pr",
+      "9",
+      "art_0123456789abcdef01234567",
+      "--output",
+      "/private/dir/file",
+    ]);
+    for (const id of ["../x", "art_0123", "--output", "art_0123456789ABCDEF01234567"])
+      expect(ROUTES.artifactsFetch.params.safeParse({ ...good, id }).success).toBe(false);
+    for (const output of ["relative", "/a/../b", "--output", "/a\0b"]) expect(ROUTES.artifactsFetch.params.safeParse({ ...good, output }).success).toBe(false);
+    expect(ROUTES.artifactsFetch.params.safeParse({ ...good, target: "commit" }).success).toBe(false);
+  });
+
   test("an owner's grant for one attachment batch is passed as a file, only to the write", () => {
     const p = { checkout: "/r", issue: 7, files: ["/picked/a.png"], purpose: "input" };
     const envelope = { grant: { scope: "x" }, keyId: "0123456789abcdef", signature: "s" };

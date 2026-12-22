@@ -6,6 +6,7 @@
  */
 import { computed } from "vue";
 import EmptyState from "../components/EmptyState.vue";
+import { PHASE_LABELS } from "../overview.ts";
 import JobRow from "../components/JobRow.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
 import { filterJobs, freshness, type JobScope, scopeCounts } from "../presentation.ts";
@@ -20,6 +21,13 @@ const SCOPES: { value: JobScope; label: string }[] = [
   { value: "all", label: "All" },
 ];
 const fresh = computed(() => freshness(store));
+// Issue #208: a long list shows a page at a time (the store keeps how many, with the filter).
+const PAGE = 50;
+const page = computed(() => shown.value.slice(0, store.jobFilter.limit ?? PAGE));
+const narrowed = computed(() => [store.jobFilter.repository, store.jobFilter.phase ? PHASE_LABELS[store.jobFilter.phase] : null].filter(Boolean).join(" · "));
+const clearNarrowing = () => {
+  store.jobFilter = { ...store.jobFilter, repository: null, phase: null };
+};
 </script>
 
 <template>
@@ -50,6 +58,10 @@ const fresh = computed(() => freshness(store));
       </div>
     </div>
   </div>
+  <p v-if="narrowed" class="filter-chip">
+    <span class="muted">Showing</span> <b>{{ narrowed }}</b>
+    <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-x" :aria-label="`Stop showing only ${narrowed}`" @click="clearNarrowing" />
+  </p>
   <section aria-label="Executions">
     <SkeletonRows v-if="fresh === 'loading' && store.configured" :rows="4" label="Reading the queue…" />
     <div v-else-if="!store.configured" class="rows"><EmptyState title="No jobs yet" body="Finish the setup to see jobs." /></div>
@@ -59,12 +71,13 @@ const fresh = computed(() => freshness(store));
         :body="store.jobs.length === 0 ? 'Jobs appear when the dispatcher finds an issue it may work on.' : 'Change the search, or show finished or all jobs.'"
         icon="i-lucide-search"
       >
-        <UButton v-if="store.jobs.length && (store.jobFilter.query || store.jobFilter.scope !== 'all')" color="neutral" variant="outline" @click="store.jobFilter = { scope: 'all', query: '' }">Show all jobs</UButton>
+        <UButton v-if="store.jobs.length && (store.jobFilter.query || store.jobFilter.scope !== 'all' || narrowed)" color="neutral" variant="outline" @click="store.jobFilter = { scope: 'all', query: '' }">Show all jobs</UButton>
       </EmptyState>
     </div>
     <TransitionGroup v-else tag="div" name="list" class="rows">
-      <JobRow v-for="job in shown" :key="job.jobId" :job="job" :selected="store.returnTo === job.jobId" />
+      <JobRow v-for="job in page" :key="job.jobId" :job="job" :selected="store.returnTo === job.jobId" />
     </TransitionGroup>
+    <UButton v-if="shown.length > page.length" color="neutral" variant="outline" size="sm" class="mt-2" icon="i-lucide-chevrons-down" @click="store.jobFilter = { ...store.jobFilter, limit: page.length + PAGE }">Show {{ Math.min(PAGE, shown.length - page.length) }} more of {{ shown.length - page.length }}</UButton>
     <p v-if="fresh === 'stale'" class="muted">The last refresh failed: this list is what was read at the last successful refresh.</p>
   </section>
 </template>

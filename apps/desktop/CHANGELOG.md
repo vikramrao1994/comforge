@@ -6,6 +6,46 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.7
+
+A visual execution workspace: a job reads as one execution with one inspector, its files open in
+the window, the agent's question is answered in place, and the overview says at a glance who is
+working where. A developer preview, like 0.1.6. Nothing gains authority: every action is the
+dispatcher's own control, confirmed natively as before.
+
+- **One inspector per job**: Activity, Checks, Evidence, Files and Details, one at a time, the tab
+  kept per job. Activity is the dispatcher's journal as a log (who acted, when, in which attempt,
+  repeats counted on one row); it follows new rows only while you are at its end, and **Jump to
+  latest** brings you back. A new row arrives with one short halo, never on the first read or after
+  a reconnect; reduced motion makes it instant.
+- **Files**: the specification issue's and the pull request's artifacts, by kind and name, as a
+  list or a gallery, each with what it is worth (trusted manifest, superseded, expired, revoked,
+  untrusted, or unmanaged and never verified). A file is read only when you open it and checked
+  against its manifest (size, SHA-256, a type its bytes do not contradict) before it is shown.
+- **The file fills the viewer**: one toolbar, the job's other files beside it, and everything about
+  its provenance in a drawer (I). Images zoom and pan; an HTML mockup is drawn as a picture in which
+  nothing runs, loads or can be used, with its outline and source one choice away; a PDF is drawn
+  page by page, read only; a recording plays with its controls. The window's content security
+  policy gained `media-src blob:` for that, and nothing else.
+- **Large files**: up to 100 MB (the published CLI's limit), read in parts with progress and
+  **Cancel**. **Save a copy** checks the digest as it writes a private file beside the chosen one,
+  then renames it: a save that fails leaves what was there. Fetched files are removed when you
+  close the viewer and however the application ends.
+- **Evidence by what it is worth**: verified at the exact head, not run or incomplete, failed, for
+  another head, a protected or a same-user tool record, not observed, or the agent's own report.
+  Green only for exact-head verification and protected records.
+- **The agent's question** in one surface: its words, its job, attempt, request and expiry, one
+  answer field that grows as you type, Cmd+Enter (Ctrl+Enter) to send once; the draft is kept when
+  you open another job, and a newer question never takes it without you choosing to answer it.
+- **Overview as a workspace**: one row per repository with who is recorded working (never the agent
+  that is only configured), the job to look at first and its jobs by phase; a count opens Executions
+  showing only those jobs. What needs you is grouped by kind, a few rows each. Executions shows fifty
+  rows at a time.
+- **The action beside its stage**: what is happening and the one action stand right under the stage
+  they are about; every stage says its state with a glyph and words; where a fact was read from is on
+  demand. An answer whose reply was lost is said to be unknown, never offered as unsent.
+- **Workflows**: each job at a stage has its one next action and a Files entry.
+
 ## 0.1.6
 
 Repository settings that work by their route, say what stands in the way, and describe outcomes.

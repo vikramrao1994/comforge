@@ -57,7 +57,9 @@ pub enum Lane {
 }
 
 /// The methods the read lane answers: each only reads (files, git, GitHub), never writes.
-pub const READ_LANE: &[&str] = &["repositoryDoctor", "hooksStatus", "policyRead", "artifactsList", "reviewList", "doctor"];
+/// An artifact's bytes are not here: they have a process of their own (artifactfiles.rs).
+pub const READ_LANE: &[&str] =
+    &["repositoryDoctor", "hooksStatus", "policyRead", "artifactsList", "artifactsListPull", "reviewList", "doctor"];
 
 pub fn lane(method: &str) -> Lane {
     if READ_LANE.contains(&method) {

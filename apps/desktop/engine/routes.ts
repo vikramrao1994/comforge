@@ -104,6 +104,7 @@ const specArgs = (p: z.infer<typeof specParams>): Argv => ({
 });
 
 // ── Artifacts: the published `comforge artifacts`, files chosen in the native picker only ──
+const artifactId = z.string().regex(/^art_[0-9a-f]{24}$/, "an artifact id");
 /** A file the native side resolved from a handle the person picked: absolute, no parent segment. */
 const pickedFile = checkout;
 const purpose = z.enum(["input", "output", "evidence", "review", "reference"]);
@@ -564,6 +565,41 @@ export const ROUTES = {
   artifactsList: repositoryRoute("read", z.strictObject({ checkout, issue: issueNumber }), (p) => ({
     args: ["artifacts", "list", "--issue", String(p.issue)],
   })),
+  /** Issue #208: a pull request's artifact manifests and unmanaged attachments; nothing is downloaded. */
+  artifactsListPull: repositoryRoute(
+    "read",
+    z.strictObject({ checkout, pr: issueNumber }),
+    (p) => ({
+      args: ["artifacts", "list", "--pr", String(p.pr)],
+    }),
+  ),
+  /**
+   * Issue #208: one artifact, verified by the published `artifacts get` (size and SHA-256 against
+   * its trusted manifest; refused when revoked, expired or untrusted) and written to `output`: a
+   * new file in the native side's own private directory, named by the native side. The window
+   * cannot reach this route. The bytes never travel in the answer.
+   */
+  artifactsFetch: repositoryRoute(
+    "read",
+    z.strictObject({
+      checkout,
+      target: z.enum(["issue", "pull"]),
+      number: issueNumber,
+      id: artifactId,
+      output: pickedFile,
+    }),
+    (p) => ({
+      args: [
+        "artifacts",
+        "get",
+        p.target === "issue" ? "--issue" : "--pr",
+        String(p.number),
+        p.id,
+        "--output",
+        p.output,
+      ],
+    }),
+  ),
   /** A pull request's advisory reviews, with integrity, provenance and staleness. Never an approval. */
   reviewList: repositoryRoute("read", z.strictObject({ checkout, pr: issueNumber }), (p) => ({
     args: ["review", "list", String(p.pr)],

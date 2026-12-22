@@ -346,10 +346,67 @@ OpenCode, or another runner under its own name), never a sign that it is install
 using a given model. A delivered pull request whose checks are pending or cannot be judged is not shown as
 done, and a stage in progress while no dispatcher listens says it is not advancing.
 
+What is happening and the one action you can take stand right under the stages; where each fact was
+read from is under **Where this comes from**. Below, one inspector holds the rest of the job, one tab at a time, and keeps the tab
+you chose for each job: **Activity** (the dispatcher's journal as a log, oldest first: who acted,
+when and in which attempt, repeated events counted on one row; it follows new rows only while you
+are at its end, and **Jump to latest** brings you back), **Checks** (validation, the pull
+request, its head, the checks and cleanup, each on its own), **Evidence** (what each piece is
+worth: verified at the exact head, not run or incomplete, failed, for another head, a protected
+or a same-user tool record, not observed, or only what the agent says of itself), **Files** and
+**Details** (the job's identifiers, its authorization and the end of the agent's output).
+
+When the agent asks a question, the question is the call to action: its words (untrusted text),
+the job, attempt and request it belongs to and when it expires, and one answer field. The answer
+is kept if you open another job and come back, Cmd+Enter (Ctrl+Enter) sends it once, and a newer
+question never takes it without you choosing to answer that one. If no reply comes back after you
+send, Studio says it does not know whether the answer arrived and does not send it again by itself.
+
+**Overview** has one row per repository: who is recorded working now (never the agent that is only
+configured), the job to look at first, and how many jobs need you, are working, waiting, stopped or done;
+a count opens **Executions** showing only those jobs. What needs you is grouped by kind, a few
+rows each.
+
 **Workflows** shows the lifecycle every job follows for one repository as a lane of stages, each
 with a short label and how many jobs are at it; choose a stage to see who or what decides it, what
 the repository's configuration says about it (names only), and the jobs at it with their agents. It changes nothing; a repository's agent, permissions and
 follow-up are changed under **Repositories**.
+
+### View a job's files
+
+**Files** lists the specification issue's and the pull request's artifacts when you open the tab
+(nothing is downloaded to list them), filtered by kind or name, as a list or a gallery. Each row
+says what the file is worth: a trusted manifest, superseded, expired, revoked, untrusted, or an
+attachment a person dropped into the issue with no manifest (never verified, never read here).
+Opening a file reads it through `comforge artifacts get`, which checks it against its manifest,
+and Studio checks the bytes twice more, natively and in the window (size, SHA-256 and a type the
+bytes do not contradict), before it shows anything.
+
+The file fills the viewer. One toolbar has its name, whether it is verified, zoom, previous and
+next, **Save a copy**, its issue or pull request on GitHub, and **Details and provenance** (I): the
+commit, publisher, full SHA-256, visibility and retention. The job's other files are a list beside
+it, inputs and outputs apart, which you can filter or close.
+
+| File | How it is shown |
+|---|---|
+| Image | fitted to the window; zoom with + and −, 0 fits, drag or scroll to move |
+| HTML mockup | a picture at a window's, a phone's or a long page's size: nothing in it runs, loads or can be used; its outline and its source are one choice away |
+| PDF | page by page, read only: its links, forms, attachments and scripts do not exist here |
+| Recording | a player with its controls, from memory; a format this computer cannot decode says so |
+| Markdown, JSON, logs, diffs | text; an SVG is shown as its source |
+| Anything else | not opened: save a copy and open it with an application you trust |
+
+A large file shows its size while it downloads and its progress while it is read; **Cancel** ends
+the transfer and keeps nothing. Previews stop at 5 MB for text, 20 MB for images, 50 MB for PDFs
+and 100 MB for recordings; any file up to 100 MB, the published CLI's own limit, can be saved.
+**Save a copy** asks where in a system dialog, writes a private temporary file beside it while
+checking the digest, and only then gives it the name you chose: a save that fails leaves what was
+there. Fetched files live in a private directory that is emptied when you close the viewer and when
+the application ends.
+
+Arrow keys move between files and Escape returns to the row you opened. A file whose listing later
+says it is revoked or expired is let go, never shown again. A matching checksum says who published
+the bytes, not that they are safe to run. Workflow rows have the same **Files** entry.
 
 ## Search knowledge
 

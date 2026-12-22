@@ -178,6 +178,7 @@ native confirmation for every change (decision 0015); a Vue screen is a review, 
 | `view-enter-*` | `--motion-fast`, standard | a new screen fades in; the old one is removed at once (its leave ends immediately) |
 | `state-*` (shared) | `--motion-base`, standard | a status changes in place, only when its words change |
 | `list-move`, `list-enter-*` | `--motion-base`, standard | rows arrive or reorder after a recorded change; a leaving row goes at once |
+| `arrive-enter-*` | `--motion-slow`, standard | a newly recorded activity row arrives with one finite halo; never on the first read or the read after a reconnect (`.feed-quiet`), never repeated by a refresh |
 | `.switch`, `.switch-thumb` | `--motion-fast`, standard | a preference switch changes, after the native side saved it |
 | `.agent-avatar .eye` | `--motion-base`, standard | an agent's recorded state becomes or stops being an observed activity (running, verifying); once, never a pulse |
 | `.chip` (shared) | `--motion-fast`, standard | a button presses |

@@ -88,6 +88,8 @@ describe("protocol", () => {
               ...(name === "specPublishPlan" ? { ticket: "DEMO-1", title: "A title", body: "--execute" } : {}),
               ...(name === "artifactsPlan" ? { issue: 7, files: ["/tmp/a.md"], purpose: "input" } : {}),
               ...(name === "artifactsList" ? { issue: 7 } : {}),
+              ...(name === "artifactsListPull" ? { pr: 7 } : {}),
+              ...(name === "artifactsFetch" ? { target: "issue", number: 7, id: "art_0123456789abcdef01234567", output: "/private/dir/file" } : {}),
               ...(name === "reviewList" ? { pr: 7 } : {}),
             }
           : {};

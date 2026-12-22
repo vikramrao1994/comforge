@@ -77,6 +77,7 @@ impl App {
             "knowledgeGet",
             "policyRead",
             "artifactsList",
+            "artifactsListPull",
             "reviewList",
         ];
         if !READS.contains(&method) || !params.is_object() {
@@ -86,6 +87,35 @@ impl App {
         params["checkout"] = json!(checkout.to_string_lossy());
         self.ready()?;
         Ok(self.client(method).call(method, params, NETWORK_TIMEOUT)?.result)
+    }
+
+    /// Issue #208: fetches one artifact into the application's private directory, verified by the
+    /// engine and again here, and answers with a token for it. `request` names this transfer, so
+    /// the window can cancel exactly it. Nothing is written in the checkout or on GitHub.
+    pub fn artifact_fetch(&self, handle: &str, target: &str, number: u64, id: &str, request: &str) -> Result<Value> {
+        if !matches!(target, "issue" | "pull") || number == 0 {
+            return Err(AppError::new("params-invalid", "an artifact is on an issue or a pull request"));
+        }
+        let hex = |s: &str| s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+        if !(id.len() == 28 && id.starts_with("art_") && hex(&id[4..])) {
+            return Err(AppError::new("params-invalid", "not an artifact id"));
+        }
+        if request.is_empty() || request.len() > 64 || !request.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+            return Err(AppError::new("params-invalid", "not a transfer request"));
+        }
+        let checkout = self.workspace.resolve(handle)?;
+        self.ready()?;
+        let params = json!({ "checkout": checkout.to_string_lossy(), "target": target, "number": number, "id": id });
+        self.files.fetch(&self.info.launcher, request, params)
+    }
+
+    /// Saves a fetched file where the person chooses, after the native save dialog.
+    pub fn artifact_save(&self, token: &str, filename: &str) -> Result<Value> {
+        self.files.check(token)?;
+        let Some(file) = self.prompts.save_file(&suggested_name(filename)) else {
+            return Err(AppError::new("cancelled", "nothing was saved"));
+        };
+        self.files.save(token, &file)
     }
 
     fn plan_methods(kind: &str) -> Result<(&'static str, &'static str)> {
@@ -379,4 +409,16 @@ pub fn relaxations(preview: &Value) -> String {
         "{lead}\n{}\nA relaxation needs the owner's review before it is merged.\n\n",
         if relaxed.is_empty() { "• the engine could not classify the change".to_owned() } else { relaxed.join("\n") }
     )
+}
+
+/// A name for the save dialog: the artifact's file name without any directory, control
+/// character or leading dot, bounded; the person can still change it.
+pub fn suggested_name(filename: &str) -> String {
+    let base = filename.rsplit(['/', '\\']).next().unwrap_or("");
+    let clean: String = base.chars().filter(|c| !c.is_control()).collect::<String>().trim_start_matches('.').chars().take(200).collect();
+    if clean.trim().is_empty() {
+        "artifact".to_owned()
+    } else {
+        clean
+    }
 }

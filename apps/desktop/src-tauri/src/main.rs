@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod artifactfiles;
 mod configfile;
 mod crashlog;
 mod engine;
@@ -11,6 +12,8 @@ mod envfiles;
 mod error;
 mod plans;
 mod profile;
+#[cfg(feature = "proof")]
+mod proof;
 mod secrets;
 mod supervisor;
 mod tools;
@@ -56,6 +59,10 @@ impl Prompts for NativePrompts {
             .map(|files| files.into_iter().filter_map(|p| p.into_path().ok()).collect())
     }
     fn save_file(&self, suggested: &str) -> Option<PathBuf> {
+        #[cfg(feature = "proof")]
+        if let Some(file) = proof::save_to(suggested) {
+            return Some(file);
+        }
         self.0.dialog().file().set_file_name(suggested).blocking_save_file().and_then(|p| p.into_path().ok())
     }
     fn secret(&self, repository: &str, name: &str) -> Result<Option<String>> {
@@ -486,6 +493,27 @@ fn repository_read(app: Shared, handle: String, method: String, params: Value) -
     app.repository_read(&handle, &method, params)
 }
 #[tauri::command(async)]
+fn artifact_fetch(app: Shared, handle: String, target: String, number: u64, id: String, request: String) -> Result<Value> {
+    app.artifact_fetch(&handle, &target, number, &id, &request)
+}
+/// One bounded part of a fetched file, as raw bytes: no base64 and no JSON around them.
+#[tauri::command(async)]
+fn artifact_read(app: Shared, token: String, offset: u64) -> Result<tauri::ipc::Response> {
+    app.files.read(&token, offset).map(tauri::ipc::Response::new)
+}
+#[tauri::command(async)]
+fn artifact_cancel(app: Shared, request: String) {
+    app.files.cancel(&request);
+}
+#[tauri::command(async)]
+fn artifact_release(app: Shared, token: String) {
+    app.files.release(&token);
+}
+#[tauri::command(async)]
+fn artifact_save(app: Shared, token: String, filename: String) -> Result<Value> {
+    app.artifact_save(&token, &filename)
+}
+#[tauri::command(async)]
 fn repository_preview(app: Shared, handle: String, kind: String, params: Value) -> Result<Value> {
     app.repository_preview(&handle, &kind, params)
 }
@@ -613,6 +641,27 @@ fn quit(handle: &AppHandle) {
     });
 }
 
+#[cfg(feature = "proof")]
+struct ProofView(tauri::WebviewWindow);
+#[cfg(feature = "proof")]
+impl proof::ProofWindow for ProofView {
+    fn run(&self, script: String) {
+        let _ = self.0.eval(script);
+    }
+    fn ask(&self, expression: &str, answer: Box<dyn Fn(String) + Send>) -> bool {
+        self.0.eval_with_callback(expression, answer).is_ok()
+    }
+    fn native(&self, f: Box<dyn FnOnce(*mut std::ffi::c_void) + Send>) -> bool {
+        #[cfg(target_os = "macos")]
+        return self.0.with_webview(move |webview| f(webview.inner())).is_ok();
+        #[cfg(not(target_os = "macos"))]
+        {
+            drop(f);
+            false
+        }
+    }
+}
+
 fn main() {
     if std::env::args().any(|a| a == "--self-check") {
         std::process::exit(self_check());
@@ -663,6 +712,7 @@ fn main() {
                 sign_in: Default::default(),
                 updates,
                 credentials: Default::default(),
+                files: artifactfiles::ArtifactFiles::new(&std::env::temp_dir()),
                 last_crash,
             });
             tauri_app.manage(state.clone());
@@ -696,6 +746,11 @@ fn main() {
                 tray = tray.icon(icon.clone());
             }
             tray.build(&handle)?;
+            #[cfg(feature = "proof")]
+            if let Some(window) = handle.get_webview_window("main") {
+                let app = handle.clone();
+                proof::drive(ProofView(window), move || app.exit(0));
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -740,6 +795,11 @@ fn main() {
             repository_open,
             repository_identity,
             repository_read,
+            artifact_fetch,
+            artifact_read,
+            artifact_cancel,
+            artifact_release,
+            artifact_save,
             repository_preview,
             repository_apply,
             repository_rebuild_knowledge,
@@ -764,6 +824,15 @@ fn main() {
             update_download,
             update_install,
         ])
-        .run(context)
-        .expect("the application could not start");
+        .build(context)
+        .expect("the application could not start")
+        .run(|handle, event| {
+            // Every way out (the window's close, the menu's Quit, the system's): no engine and no
+            // fetched file outlives the application.
+            if let tauri::RunEvent::Exit = event {
+                if let Some(app) = handle.try_state::<Arc<App>>() {
+                    app.engines_shutdown();
+                }
+            }
+        });
 }

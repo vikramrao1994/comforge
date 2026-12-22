@@ -76,7 +76,11 @@ const leaveAtOnce = (_el: Element, done: () => void) => done();
             <AgentIdentity :presence="presence(j, [], { configured, stale: store.stale })" :size="24" />
             <span class="ref">#{{ j.issue ?? "?" }} {{ j.ticket ?? "" }}</span>
             <StatusTag :label="jobStatus(j).label" />
-            <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-eye" :aria-label="`Open execution #${j.issue ?? '?'} ${j.ticket ?? ''}`" @click="open(j.jobId)">Open</UButton>
+            <span class="flow-job-actions">
+              <UButton v-if="jobStatus(j).action?.kind === 'review-approval'" size="xs" icon="i-lucide-shield-check" :aria-label="`Review approval: #${j.issue ?? '?'} ${j.ticket ?? ''}`" @click="store.go({ name: 'approval', jobId: j.jobId })">Review</UButton>
+              <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-paperclip" :aria-label="`Files of #${j.issue ?? '?'} ${j.ticket ?? ''}`" title="Files: the specification's and the pull request's" @click="store.go({ name: 'job', jobId: j.jobId, query: 'files' })" />
+              <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-eye" :aria-label="`Open execution #${j.issue ?? '?'} ${j.ticket ?? ''}`" @click="open(j.jobId)">Open</UButton>
+            </span>
           </li>
           <li v-if="current.jobs.length > 8" class="muted">and {{ current.jobs.length - 8 }} more under Executions</li>
         </ul>

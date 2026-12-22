@@ -1,0 +1,40 @@
+{
+  "schema": "comforge-packaged-proof/v1",
+  "at": "2026-12-22T01:35:57.762Z",
+  "platform": "darwin-arm64",
+  "os": "26.5.1",
+  "mode": "offline",
+  "repository": "vikramrao1994/comforge",
+  "issue": 208,
+  "pullRequest": 209,
+  "seeded": "the queue's one job; a script presses the buttons; the save dialog is answered with a folder of the run",
+  "exit": 0,
+  "journey": {
+    "steps": [
+      {
+        "name": "listing while offline",
+        "said": "Issue #208: git fetch failed: fatal: unable to access 'https://github.com/vikramrao1994/comforge.git/': Failed to connect to github.com port 443 after 2 ms: Couldn't connect to server\nPull request #209: git fetch failed: fatal: unable to access 'https://github.com/vikramrao1994/comforge.git/': Failed to connect to github.com port 443 after 1 ms: Couldn't connect to server\n",
+        "listed": 0
+      }
+    ],
+    "done": true,
+    "failed": null,
+    "startedAt": "2026-12-22T01:35:51.303Z",
+    "visible": null,
+    "clock": "timer (the screen was locked: no display frames)",
+    "engine": "Engine: dispatch 0.8.0\ncli 0.28.0\nApp 0.1.7",
+    "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+    "policy": null,
+    "finishedAt": "2026-12-22T01:35:57.590Z"
+  },
+  "saved": [],
+  "peakMemoryMB": {
+    "application": 131,
+    "engines": [
+      54,
+      54
+    ]
+  },
+  "privateFilesLeft": 0,
+  "build": "27647222d8bb7a64c76ae045c97de178a75a8c81 with --features proof, identifier dev.comforge.studio.proof, signed ad hoc"
+}

@@ -9,6 +9,7 @@ import App from "./App.vue";
 import Gallery from "./gallery/Gallery.vue";
 import { useBridge, useDispatcher } from "./store.ts";
 import "./styles.css";
+import { artifactSet } from "./test/artifactFixtures.ts";
 import { event, type Fake, fakeBridge, job, update } from "./test/fake.ts";
 import ui from "./ui.ts";
 
@@ -599,6 +600,104 @@ const scenarios: Record<string, () => Fake> = {
         },
       }),
     }),
+  // Issue #208: the large fixture, the same on the baseline and the candidate: 120 jobs in three
+  // repositories, in every state the queue records, and 1 200 events (ten per job). Synthetic.
+  large: () => {
+    const REPOS = ["example/widgets", "example/billing", "example/docs"] as const;
+    const STATES = [
+      ["running", null],
+      ["completed", null],
+      ["awaiting_authorization", "authorization-missing"],
+      ["blocked", "preflight-failed"],
+      ["ready", null],
+      ["verifying", null],
+      ["failed", "agent-failed"],
+      ["completed", null],
+      ["delivering", null],
+      ["cancelled", "cancelled"],
+    ] as const;
+    const jobs = Array.from({ length: 120 }, (_, i) => {
+      const [state, reason] = STATES[i % STATES.length] as (typeof STATES)[number];
+      const n = 1000 + i;
+      return job({
+        jobId: `job-${String(n).padStart(32, "0")}`,
+        repository: REPOS[i % REPOS.length] as string,
+        issue: n,
+        ticket: `LOAD-${n}`,
+        state,
+        reason,
+        authorized: state !== "awaiting_authorization",
+        attempts:
+          state === "awaiting_authorization" || state === "ready" ? 0 : 1 + (i % 3 === 0 ? 1 : 0),
+        agent: state === "awaiting_authorization" ? null : "claude-code",
+        pullRequest: state === "completed" ? 2000 + i : null,
+        cleanup: state === "completed" ? { state: "awaiting-merge" } : null,
+        preflight:
+          state === "blocked"
+            ? [
+                {
+                  check: "validation-commands",
+                  reason: "the validation command is not permitted by policy",
+                  remediation: "permit it in the repository's settings",
+                },
+              ]
+            : null,
+        updatedAt: new Date(Date.UTC(2026, 11, 18, 10, 0, 0) - i * 60_000).toISOString(),
+      });
+    });
+    const events = jobs.flatMap((j, i) =>
+      Array.from({ length: 10 }, (_, k) =>
+        event(j.jobId, k + 1, {
+          repository: j.repository,
+          ticket: j.ticket,
+          at: new Date(Date.UTC(2026, 11, 18, 8, 0, 0) + i * 30_000 + k * 1_000).toISOString(),
+          ...(k === 0
+            ? { type: "discovered" }
+            : k === 2
+              ? { type: "authorized" }
+              : k === 4
+                ? { type: "attempt" }
+                : { from: "ready", to: "claimed" }),
+        }),
+      ),
+    );
+    return fakeBridge({
+      jobs,
+      events,
+      extraRepositories: {
+        billing: { repository: "example/billing", repositoryId: 4343, checkout: "/work/billing" },
+        docs: { repository: "example/docs", repositoryId: 4444, checkout: "/work/docs" },
+      },
+    });
+  },
+  // Issue #208 R1: a delivered job whose issue and pull request carry files: inputs (Markdown,
+  // a hostile HTML mockup, an image), test evidence, a report, a recording, a PDF, and every
+  // refusal the viewer must name (superseded, revoked, expired, untrusted, corrupted, a declared
+  // type the bytes contradict, too large, unmanaged). Synthetic bytes only.
+  artifacts: () =>
+    fakeBridge({
+      jobs: [
+        job({
+          jobId: id(4),
+          issue: 42,
+          ticket: "WIDGET-42",
+          reason: null,
+          state: "completed",
+          authorized: true,
+          attempts: 1,
+          agent: "claude-code",
+          pullRequest: 57,
+          cleanup: { state: "awaiting-merge" },
+        }),
+      ],
+      artifacts: artifactSet(),
+      events: [
+        event(id(4), 1, { type: "discovered" }),
+        event(id(4), 2, { type: "authorized" }),
+        event(id(4), 3, { type: "attempt" }),
+        event(id(4), 4, { from: "delivering", to: "completed" }),
+      ],
+    }),
   inbox: () =>
     fakeBridge({
       jobs: [
@@ -774,6 +873,9 @@ if (view === "workflows") useDispatcher(pinia).go({ name: "workflows" });
 if (view === "repositories") useDispatcher(pinia).go({ name: "repositories" });
 if (view === "running") useDispatcher(pinia).go({ name: "job", jobId: first("running") });
 if (view === "follow-up") useDispatcher(pinia).go({ name: "job", jobId: first("completed") });
+// Issue #208: a job's files, opened from the specification or the execution.
+if (view === "files")
+  useDispatcher(pinia).go({ name: "job", jobId: first("completed"), query: "files" });
 if (view === "follow-up-round") useDispatcher(pinia).go({ name: "job", jobId: first("ready") });
 if (view === "setup") useDispatcher(pinia).go({ name: "setup" });
 if (view === "blocked")

@@ -57,10 +57,10 @@ describe("the window's design", () => {
     }
   });
 
-  test("every transition the window names is defined, by the website (state) or the window (view, list, panel)", () => {
+  test("every transition the window names is defined, by the website (state) or the window (view, list, panel, arrive)", () => {
     const css = `${MAIN_CSS}\n${text("ui/styles.css")}`;
     const names = new Set(sources.flatMap((s) => [...s.text.matchAll(/<Transition(?:Group)?\b[^>]*\bname="([a-z-]+)"/g)].map((m) => m[1] as string)));
-    expect([...names].sort()).toEqual(["list", "panel", "state", "view"]);
+    expect([...names].sort()).toEqual(["arrive", "list", "panel", "state", "view"]);
     for (const name of names) expect([name, css.includes(`.${name}-enter-active`)]).toEqual([name, true]);
   });
 
@@ -79,5 +79,16 @@ describe("the window's design", () => {
     expect(MAIN_CSS).toMatch(/--motion-slow: 520ms/);
     expect(MAIN_CSS).toMatch(/--motion-ease-standard: cubic-bezier\(0\.4, 0, 0\.2, 1\)/);
     expect(MAIN_CSS).toMatch(/--motion-ease-entrance: cubic-bezier\(0\.16, 1, 0\.3, 1\)/);
+  });
+
+  test("the content security policy is exactly this, in the package and in the preview (issue #208 added media-src blob:, nothing else)", () => {
+    const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src blob:; font-src 'self';";
+    const packaged =
+      Object.values(import.meta.glob("../../src-tauri/tauri.conf.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>)[0] ?? "";
+    const preview = Object.values(import.meta.glob("../../preview.html", { query: "?raw", import: "default", eager: true }) as Record<string, string>)[0] ?? "";
+    expect(packaged).toContain(
+      `"${policy} connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"`,
+    );
+    expect(preview).toContain(`"${policy} object-src 'none'; base-uri 'none'; form-action 'none'"`);
   });
 });

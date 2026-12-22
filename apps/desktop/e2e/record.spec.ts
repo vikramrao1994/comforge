@@ -177,3 +177,96 @@ for (const motion of ["no-preference", "reduce"] as const) {
     await page.waitForTimeout(1500);
   });
 }
+
+// ── Issue #208: the execution focus, files, the question, a reconnect ───────────────────────
+const events = (from: number, count: number) =>
+  `(() => { const f = window.__fake; const j = f.state.jobs.find((x) => x.state === "running"); for (let i = 0; i < ${count}; i += 1) f.state.events.push({ eventId: j.jobId + ":" + (${from} + i), jobId: j.jobId, sequence: ${from} + i, at: new Date(Date.now() + i * 1000).toISOString(), type: "transition", repository: j.repository, ticket: j.ticket, from: "step-" + (${from} + i), to: "step-" + (${from} + i + 1) }); })()`;
+
+for (const motion of ["no-preference", "reduce"] as const) {
+  const label = motion === "reduce" ? "reduced motion" : "motion";
+  test(`#208 the agent asks, the answer is written, kept, sent once and recorded (${label})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page, "inbox", "running");
+    const id = await page.evaluate(
+      () => (window as unknown as FakeWindow).__fake.state.jobs.find((j) => (j as unknown as { state: string }).state === "running")?.jobId,
+    );
+    await record(
+      page,
+      `(${JOB})(${JSON.stringify(id)}, { reason: "awaiting-answer", intervention: { requestId: "req-${"7".repeat(32)}", kind: "question", state: "pending", text: "Two API versions are documented. Which one should the guide describe?", expiresAt: new Date(Date.now() + 3600000).toISOString() } })`,
+    );
+    await page.locator("#answer").focus();
+    await page.keyboard.type("Version 2, the one the importer calls.", { delay: 25 });
+    await page.waitForTimeout(600);
+    await press(page, /^Overview/);
+    await page.waitForTimeout(800);
+    await press(page, /^Answer: /);
+    await page.waitForTimeout(800);
+    await page.locator("#answer").focus();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await page.waitForTimeout(1200);
+    await record(page, `(${JOB})(${JSON.stringify(id)}, { reason: null, intervention: null })`);
+    await page.waitForTimeout(1200);
+  });
+
+  test(`#208 the activity log follows new rows until the person scrolls back, then counts them (${label})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page, "inbox", "running");
+    await page.getByRole("tab", { name: /^Activity/ }).scrollIntoViewIfNeeded();
+    await record(page, events(100, 14));
+    await page.locator(".feed-scroll").focus();
+    await page.keyboard.press("Home");
+    await page.waitForTimeout(600);
+    await record(page, events(200, 3));
+    await page.waitForTimeout(800);
+    await press(page, /Jump to latest/);
+    await page.waitForTimeout(1200);
+  });
+
+  test(`#208 a job's files: a mockup drawn, a PDF, a large recording cancelled then played, a refusal (${label})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page, "artifacts", "files");
+    await press(page, "Open inbox-mockup.png");
+    const viewer = page.locator("dialog.artifact-viewer");
+    const file = async (name: string) => {
+      await viewer.locator(".viewer-file", { hasText: name }).focus();
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(1500);
+    };
+    await page.keyboard.press("+");
+    await page.waitForTimeout(800);
+    await page.keyboard.press("0");
+    await file("execution-focus-concept.html");
+    await viewer.getByRole("radio", { name: "Phone" }).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(1200);
+    await press(page, "Details and provenance", viewer);
+    await page.waitForTimeout(1200);
+    await press(page, "Details and provenance", viewer);
+    await file("release-notes.pdf");
+    await page.keyboard.press("PageDown");
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => Object.assign((window as unknown as FakeWindow).__fake.state, { partMs: 450 }));
+    await file("full-walkthrough.webm");
+    await press(page, "Cancel", viewer);
+    await page.evaluate(() => Object.assign((window as unknown as FakeWindow).__fake.state, { partMs: 120 }));
+    await press(page, "Read it", viewer);
+    await page.waitForTimeout(2500);
+    await viewer.locator("video").evaluate((v) => {
+      (v as HTMLVideoElement).muted = true;
+      void (v as HTMLVideoElement).play();
+    });
+    await page.waitForTimeout(2200);
+    await file("old-mockup.png");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(800);
+  });
+
+  test(`#208 offline, then reconnected: out of date said once, nothing shown as working (${label})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page, "large");
+    await record(page, `window.__fake.state.fail["read:status"] = { code: "engine-lost", message: "the engine stopped", detail: {} }`);
+    await page.waitForTimeout(1200);
+    await record(page, `window.__fake.state.fail["read:status"] = undefined`);
+    await page.waitForTimeout(1200);
+  });
+}

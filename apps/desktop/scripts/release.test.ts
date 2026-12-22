@@ -572,3 +572,20 @@ describe("what a release says about itself", () => {
     expect(packages.find((p) => p.name === "comforge-desktop")?.checksum).toBeNull();
   });
 });
+
+test("no workflow builds the packaged proof's driver (issue #208): it is a feature only a person's own build enables", () => {
+  for (const workflow of ["ci.yml", "desktop-release.yml", "release.yml"]) {
+    const text = readFileSync(path.join(import.meta.dir, "../../../.github/workflows", workflow), "utf8");
+    expect(text).not.toMatch(/--features|--all-features|COMFORGE_STUDIO_PROOF/);
+  }
+  const cargo = readFileSync(path.join(import.meta.dir, "../src-tauri/Cargo.toml"), "utf8");
+  expect(cargo).toContain('proof = ["dep:objc2", "dep:block2"]');
+  expect(cargo).not.toMatch(/^default\s*=/m);
+});
+
+test("the bundled engine installs the published packages and zod, nothing of the window's (issue #208)", () => {
+  // `dependencies` is what build-engine.ts installs into the engine. PDF.js there brought a native
+  // canvas library with it, which the engine never used and the AppImage's packer refused.
+  const { dependencies } = JSON.parse(readFileSync(path.join(import.meta.dir, "../package.json"), "utf8")) as { dependencies: Record<string, string> };
+  expect(Object.keys(dependencies).filter((name) => !name.startsWith("@comforge/"))).toEqual(["zod"]);
+});

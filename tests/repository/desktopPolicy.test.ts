@@ -185,6 +185,14 @@ describe("the desktop window's Vue components", () => {
       ].map((m) => m[1] ?? m[2] ?? m[3] ?? ""),
     );
   };
+  /**
+   * A package one component may use and no other (issue #208): PDF.js, in the component that draws a
+   * PDF's pages on a canvas. It reads an attached file, so its reach is kept to that file: no
+   * annotation layer, no scripting sandbox, no network (docs/reports/studio-visual-001.md).
+   */
+  const ONLY_IN: Record<string, ReadonlySet<string>> = {
+    "apps/desktop/ui/components/PdfPages.vue": new Set(["pdfjs-dist", "pdfjs-dist/legacy/build/pdf.mjs"]),
+  };
   const ALLOWED_PACKAGES = new Set(["vue", "pinia"]);
 
   test("import only the window's own modules, Vue, Pinia and the website files declared as desktop inputs", () => {
@@ -197,7 +205,8 @@ describe("the desktop window's Vue components", () => {
           const target = path.relative(REPO, path.resolve(path.dirname(file), specifier));
           // Outside the window, only the website files the CI router declares as desktop inputs.
           if (!target.startsWith("apps/desktop/ui/") && !DESKTOP_WEBSITE_INPUTS.includes(target)) offending.push(`${path.relative(REPO, file)} → ${specifier}`);
-        } else if (!ALLOWED_PACKAGES.has(specifier)) offending.push(`${path.relative(REPO, file)} → ${specifier}`);
+        } else if (!ALLOWED_PACKAGES.has(specifier) && !ONLY_IN[path.relative(REPO, file)]?.has(specifier))
+          offending.push(`${path.relative(REPO, file)} → ${specifier}`);
       }
     }
     expect(offending).toEqual([]);

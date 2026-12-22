@@ -1,0 +1,153 @@
+{
+  "schema": "comforge-desktop-release/v1",
+  "version": "0.1.6",
+  "tag": "desktop/v0.1.6",
+  "commit": "f4797cd86437dd5ff35eaa95ebdfc2788f7c9d26",
+  "channel": "preview",
+  "published": "2026-12-21T21:12:59+01:00",
+  "summary": "Repository settings that work by their route and say what stands in the way: readiness before you approve, capabilities as outcomes, MCP connections with a record of what tools were used, on the engine with CLI 0.28.0.",
+  "changes": [
+    "Fixed: a repository's effective policy and doctor failed (0.1.4, 0.1.5) for every route whose key is not its GitHub name; every value said “No value stored” when the credential store refused to read one; “Started outside this application” after you stopped the dispatcher.",
+    "Readiness before you approve: one list of what stands in the way (programs, commands not permitted, values, network and browser needs, a dispatcher on an earlier configuration), each with its impact and one fix; approval waits while a required check cannot run.",
+    "Capabilities as outcomes, with each agent's actual support; Environment as one list with four access modes; repository tabs Overview, Readiness, Environment, Capabilities, Governance, Automation.",
+    "MCP connections: the policy's servers with their state, Add a server from Claude Code, Codex and OpenCode (stdio or a remote Streamable HTTP server signed in by a variable's name), each tool chosen and pinned through the review.",
+    "Tools used on a job: per attempt, what the dispatcher's broker saw, and what the record is worth: protected, same-user and not tamper-resistant, or older agent-writable telemetry."
+  ],
+  "platforms": [
+    {
+      "target": "aarch64-apple-darwin",
+      "os": "macOS (Apple silicon)",
+      "support": "supported",
+      "signing": "adhoc",
+      "label": "supported; ad-hoc signed, not notarized (macOS asks before it opens it)"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "os": "Linux (x86-64)",
+      "support": "preview",
+      "signing": "unsigned",
+      "label": "preview; no code signature (verify the checksum)"
+    }
+  ],
+  "candidates": [
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.6",
+      "commit": "f4797cd86437dd5ff35eaa95ebdfc2788f7c9d26",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.28.0",
+          "@comforge/dispatch": "0.8.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "749bb235b7a027aa2ccb7c96878a9f27092d8c02900b2fc431335a0a0cb509f2"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.6-aarch64-apple-darwin-adhoc-preview.dmg",
+          "sha256": "a6ab47314de507bf8036697ca4bc77a1521679d00b39074e0b1be28479cdb868",
+          "bytes": 31188039
+        }
+      ],
+      "update": {
+        "name": "comforge-dispatcher-0.1.6-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "sha256": "01b8d5ef9880cff6a6295f12a2d41d83ac3deac0fe8a93b4e54ff9d7991911a2",
+        "bytes": 31962713,
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bkxkZm1SWkxaNXJ0V0lhNkVzYUtXK1RINStyV05QSk9MTmF1TTltQk5IK05UZ2Z3NENQdkNTa2xDdUpLTUtOczZmdjNOWkhlNEFuemV1RzhwdXd2OVFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODg3ODEwCWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuNgpvTUliSmFiMFp1dmx2enNMSlg5bGZ1OXVXaTliMEkxbmU2djBVL0k5am9hcXcwT3FmaHhoYXN5T1c1cTJIemU4QURTVzRiR1hwclBvZjIwbkVRRnhCdz09Cg=="
+      }
+    },
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.6",
+      "commit": "f4797cd86437dd5ff35eaa95ebdfc2788f7c9d26",
+      "target": "x86_64-unknown-linux-gnu",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.28.0",
+          "@comforge/dispatch": "0.8.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "zod": "4.6.6"
+        },
+        "integrity": "8108bd550dcfcdb4f8ea2d224252fc42085d8b8d29364fdc548682c5c2d342cc"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.6-x86_64-unknown-linux-gnu-preview.deb",
+          "sha256": "969527c044fac2f9bd2cf1051ddf90e53eef0c710a2bdc1d77fd7db0603357f2",
+          "bytes": 43979520
+        },
+        {
+          "name": "comforge-dispatcher-0.1.6-x86_64-unknown-linux-gnu-preview.AppImage",
+          "sha256": "6ffe997e29d73b51b3350d2eaa0aced8ddd89f7c2ef4dd0d36a5ab894b2b1146",
+          "bytes": 124033528
+        }
+      ]
+    }
+  ],
+  "installChecks": [
+    {
+      "schema": "comforge-desktop-install-check/v1",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "image": {
+        "name": "comforge-dispatcher-0.1.6-aarch64-apple-darwin-adhoc-preview.dmg",
+        "sha256": "a6ab47314de507bf8036697ca4bc77a1521679d00b39074e0b1be28479cdb868",
+        "bytes": 31188039
+      },
+      "application": {
+        "identifier": "dev.comforge.dispatcher",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 1532,
+        "infoPlistBound": true,
+        "hardenedRuntime": true
+      },
+      "runtime": {
+        "identifier": "comforge-runtime-555549444c4c440755553144a14e3ddc7a476075",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 0,
+        "infoPlistBound": false,
+        "hardenedRuntime": true
+      },
+      "selfCheck": {
+        "desktop": "0.1.6",
+        "signing": "adhoc",
+        "verification": "verified",
+        "ok": true
+      },
+      "updateArchive": {
+        "name": "comforge-dispatcher-0.1.6-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "application": {
+          "identifier": "dev.comforge.dispatcher",
+          "kind": "adhoc",
+          "team": null,
+          "sealedFiles": 1532,
+          "infoPlistBound": true,
+          "hardenedRuntime": true
+        }
+      }
+    }
+  ],
+  "feed": {
+    "version": "0.1.6",
+    "notes": "Repository settings that work by their route and say what stands in the way: readiness before you approve, capabilities as outcomes, MCP connections with a record of what tools were used, on the engine with CLI 0.28.0.\n- Fixed: a repository's effective policy and doctor failed (0.1.4, 0.1.5) for every route whose key is not its GitHub name; every value said “No value stored” when the credential store refused to read one; “Started outside this application” after you stopped the dispatcher.\n- Readiness before you approve: one list of what stands in the way (programs, commands not permitted, values, network and browser needs, a dispatcher on an earlier configuration), each with its impact and one fix; approval waits while a required check cannot run.\n- Capabilities as outcomes, with each agent's actual support; Environment as one list with four access modes; repository tabs Overview, Readiness, Environment, Capabilities, Governance, Automation.\n- MCP connections: the policy's servers with their state, Add a server from Claude Code, Codex and OpenCode (stdio or a remote Streamable HTTP server signed in by a variable's name), each tool chosen and pinned through the review.\n- Tools used on a job: per attempt, what the dispatcher's broker saw, and what the record is worth: protected, same-user and not tamper-resistant, or older agent-writable telemetry.",
+    "pub_date": "2026-12-21T21:12:59+01:00",
+    "platforms": {
+      "darwin-aarch64": {
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bkxkZm1SWkxaNXJ0V0lhNkVzYUtXK1RINStyV05QSk9MTmF1TTltQk5IK05UZ2Z3NENQdkNTa2xDdUpLTUtOczZmdjNOWkhlNEFuemV1RzhwdXd2OVFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODg3ODEwCWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuNgpvTUliSmFiMFp1dmx2enNMSlg5bGZ1OXVXaTliMEkxbmU2djBVL0k5am9hcXcwT3FmaHhoYXN5T1c1cTJIemU4QURTVzRiR1hwclBvZjIwbkVRRnhCdz09Cg==",
+        "url": "https://github.com/vikramrao1994/comforge/releases/download/desktop/v0.1.6/comforge-dispatcher-0.1.6-aarch64-apple-darwin-adhoc-preview.app.tar.gz"
+      }
+    }
+  }
+}

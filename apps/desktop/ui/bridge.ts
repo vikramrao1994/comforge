@@ -54,6 +54,27 @@ export interface Bridge {
   /** The native file picker: handles, names and sizes of the files chosen; refusals by reason. */
   artifactPick(): Promise<{ files: PickedFile[]; refused: { code: string; message: string }[] }>;
   repositoryRebuildKnowledge(handle: string): Promise<Json>;
+  /**
+   * Issue #208: fetches one artifact into the application's private directory, verified by the
+   * published CLI and by the native side, and answers with a token for it. `request` names the
+   * transfer for `artifactCancel`. The window never learns or names a path.
+   */
+  artifactFetch(
+    handle: string,
+    target: "issue" | "pull",
+    number: number,
+    id: string,
+    request: string,
+  ): Promise<{ token: string; bytes: number; sha256: string }>;
+  /** At most 1 MiB of a fetched file from `offset`, as raw bytes; empty at its end. */
+  artifactRead(token: string, offset: number): Promise<ArrayBuffer>;
+  artifactCancel(request: string): Promise<unknown>;
+  artifactRelease(token: string): Promise<unknown>;
+  /** Saves a fetched file where the person chooses in the native dialog, its digest checked again. */
+  artifactSave(
+    token: string,
+    filename: string,
+  ): Promise<{ saved: boolean; bytes: number; sha256: string }>;
   secretSet(repositoryKey: string, name: string): Promise<{ account: string }>;
   /**
    * Each bound account's state in the credential store (issue #206): never a value. A 0.1.5
@@ -137,6 +158,12 @@ export function nativeBridge(invoke: Invoke): Bridge {
       call("repository_apply", { planId, digest, envelope: envelope ?? null }),
     artifactPick: () => call("artifact_pick"),
     repositoryRebuildKnowledge: (handle) => call("repository_rebuild_knowledge", { handle }),
+    artifactFetch: (handle, target, number, id, request) =>
+      call("artifact_fetch", { handle, target, number, id, request }),
+    artifactRead: (token, offset) => call("artifact_read", { token, offset }),
+    artifactCancel: (request) => call("artifact_cancel", { request }),
+    artifactRelease: (token) => call("artifact_release", { token }),
+    artifactSave: (token, filename) => call("artifact_save", { token, filename }),
     secretSet: (repositoryKey, name) => call("secret_set", { repositoryKey, name }),
     secretStatus: (accounts) => call("secret_status", { accounts }),
     secretDelete: (account) => call("secret_delete", { account }),

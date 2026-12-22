@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { Label } from "../model.ts";
 
-defineProps<{ label: Label }>();
+// `still`: changes at once, for a verdict that must never be seen beside the one before it (the
+// viewer's badge, issue #208).
+defineProps<{ label: Label; still?: boolean }>();
 // The shared design language's badge, as a pill (styles.css `.pill`): a glyph and words in the
 // tone's hue, so the status is never told by colour alone. Keyed on its words, inside the
 // website's shared `<Transition name="state">`: it moves only when the status really changed,
@@ -16,7 +18,10 @@ const icon = {
 </script>
 
 <template>
-  <Transition name="state" mode="out-in">
+  <span v-if="still" class="pill" :data-tone="label.tone" :data-status="label.text">
+    <UIcon :name="icon[label.tone]" class="size-3.5 shrink-0" aria-hidden="true" />{{ label.text }}
+  </span>
+  <Transition v-else name="state" mode="out-in">
     <span :key="`${label.tone}:${label.text}`" class="pill" :data-tone="label.tone" :data-status="label.text">
       <UIcon :name="icon[label.tone]" class="size-3.5 shrink-0" aria-hidden="true" />{{ label.text }}
     </span>

@@ -509,11 +509,13 @@ dependencies = [
 
 [[package]]
 name = "comforge-desktop"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
+ "block2",
  "fs2",
  "keyring",
  "libc",
+ "objc2",
  "serde",
  "serde_json",
  "sha2 0.10.9",
