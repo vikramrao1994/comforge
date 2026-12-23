@@ -22,6 +22,8 @@ let task: PDFDocumentLoadingTask | null = null;
 let doc: PDFDocumentProxy | null = null;
 let drawing: RenderTask | null = null;
 let run = 0;
+let worker: Worker | null = null;
+let closed = false;
 
 async function draw() {
   const mine = ++run;
@@ -51,8 +53,11 @@ async function draw() {
 onMounted(async () => {
   try {
     const pdf = await import("pdfjs-dist/legacy/build/pdf.mjs");
-    pdf.GlobalWorkerOptions.workerPort ??= new Worker(new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url), { type: "module" });
+    if (closed) return;
+    // This viewer's own worker, ended with it: PDF.js keeps a shared one, and its memory, for good.
+    worker = new Worker(new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url), { type: "module" });
     const loading = pdf.getDocument({
+      worker: pdf.PDFWorker.create({ port: worker }),
       data: props.bytes.slice(),
       disableFontFace: true,
       useSystemFonts: false,
@@ -75,8 +80,14 @@ onMounted(async () => {
 watch([page, () => props.zoom], draw);
 onBeforeUnmount(() => {
   run += 1;
+  closed = true;
   drawing?.cancel();
-  void task?.destroy();
+  const ending = worker;
+  void Promise.resolve(task?.destroy())
+    .catch(() => {})
+    .finally(() => ending?.terminate());
+  // A canvas keeps its pixels until it is collected; one of no size keeps none.
+  if (canvas.value) canvas.value.width = canvas.value.height = 0;
 });
 const go = (step: number) => {
   page.value = Math.min(pages.value, Math.max(1, page.value + step));

@@ -47,7 +47,7 @@ const state = computed(() =>
     answering: answering.value,
     submitting: store.busy === "answer",
     sent: sent.value,
-    now: Date.parse(store.lastRefreshed ?? "") || Date.now(),
+    now: Math.max(Date.parse(store.lastRefreshed ?? "") || 0, store.clock) || Date.now(),
   }),
 );
 const writable = computed(() => state.value === "open" || state.value === "submitting" || state.value === "superseded");

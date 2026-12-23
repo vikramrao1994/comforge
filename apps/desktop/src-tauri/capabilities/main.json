@@ -10,6 +10,7 @@
     "allow-bootstrap",
     "allow-engine-read",
     "allow-runtime-state",
+    "allow-changes-listen",
     "allow-runtime-start",
     "allow-runtime-pause",
     "allow-runtime-stop",

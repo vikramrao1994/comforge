@@ -174,6 +174,8 @@ export function mergeEvents(
       seen.add(event.eventId);
       merged.push(event);
     }
+  // Nothing new: the same list, so nothing drawn from it is computed again (issue #211).
+  if (merged.length === known.length && known.length <= keep) return known as DispatchEvent[];
   merged.sort((a, b) => b.at.localeCompare(a.at) || b.sequence - a.sequence);
   return merged.slice(0, keep);
 }

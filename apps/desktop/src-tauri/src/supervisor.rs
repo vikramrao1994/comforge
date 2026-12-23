@@ -77,6 +77,8 @@ pub struct Supervisor {
     inner: Arc<Mutex<Inner>>,
     /// How long after a cancel request the child may still run before it is killed.
     pub kill_after: Duration,
+    /// Told when the child's phase changed, so nobody has to ask on a clock (issue #211).
+    pub on_change: Arc<std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>>,
 }
 
 impl Default for Supervisor {
@@ -106,6 +108,7 @@ impl Supervisor {
                 last_pid: None,
             })),
             kill_after,
+            on_change: Arc::default(),
         }
     }
 
@@ -170,6 +173,12 @@ impl Supervisor {
         drop(g);
 
         let lines = self.inner.clone();
+        let (told, reaped) = (self.on_change.clone(), self.on_change.clone());
+        let tell = |to: &std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>| {
+            if let Some(tell) = to.get() {
+                tell();
+            }
+        };
         std::thread::spawn(move || {
             let mut reader = BufReader::new(stdout);
             let mut line = String::new();
@@ -198,6 +207,8 @@ impl Supervisor {
                     }
                     _ => {}
                 }
+                drop(g);
+                tell(&told);
             }
         });
 
@@ -231,6 +242,8 @@ impl Supervisor {
                     if let Some(mut lock) = g.lock.take() {
                         lock.clear(&at);
                     }
+                    drop(g);
+                    tell(&reaped);
                     break;
                 }
                 Err(_) => {}

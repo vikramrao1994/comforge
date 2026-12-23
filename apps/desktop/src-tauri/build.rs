@@ -6,6 +6,7 @@ const COMMANDS: &[&str] = &[
     "bootstrap",
     "engine_read",
     "runtime_state",
+    "changes_listen",
     "runtime_start",
     "runtime_pause",
     "runtime_stop",

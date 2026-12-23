@@ -13,6 +13,12 @@ impl App {
             self.notify_app("runtime", &at);
         }
         view["focusJob"] = json!(self.focus_job());
+        // Issue #211: whether a change of the record is said as it happens (`changes_listen`). False,
+        // the window reads on its short interval, as it did.
+        let directory = config.as_ref().filter(|_| configured).and_then(|c| c["stateDirectory"].as_str()).map(Path::new);
+        view["live"] = json!(self.changes.follow(directory));
+        // The queue as just read for the state above, so the window need not ask for it again.
+        view["record"] = status.unwrap_or(Value::Null);
         view
     }
 

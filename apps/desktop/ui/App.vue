@@ -5,24 +5,14 @@ import SiteLogo from "../../website/app/components/SiteLogo.vue";
 import ActivityPanel from "./components/ActivityPanel.vue";
 import CommandPalette from "./components/CommandPalette.vue";
 import ErrorNotice from "./components/ErrorNotice.vue";
+import SkeletonRows from "./components/SkeletonRows.vue";
 import StatusStrip from "./components/StatusStrip.vue";
 import ToastStack from "./components/ToastStack.vue";
 import ViewBoundary from "./components/ViewBoundary.vue";
 import { useFeedback } from "./feedback.ts";
 import { signingLabel } from "./model.ts";
 import { type RouteName, useDispatcher } from "./store.ts";
-import ApprovalView from "./views/ApprovalView.vue";
-import HealthView from "./views/HealthView.vue";
-import InboxView from "./views/InboxView.vue";
-import JobsView from "./views/JobsView.vue";
-import JobView from "./views/JobView.vue";
-import KnowledgeView from "./views/KnowledgeView.vue";
-import RepositoriesView from "./views/RepositoriesView.vue";
-import RepositoryView from "./views/RepositoryView.vue";
-import SettingsView from "./views/SettingsView.vue";
-import SetupView from "./views/SetupView.vue";
-import SpecView from "./views/SpecView.vue";
-import WorkflowsView from "./views/WorkflowsView.vue";
+import { loadView, loadViews, views } from "./views.ts";
 
 const store = useDispatcher();
 const feedback = useFeedback();
@@ -66,8 +56,19 @@ const section = computed<RouteName>(() => {
   if (n === "new") return "inbox";
   return n;
 });
-const views = { inbox: InboxView, jobs: JobsView, job: JobView, approval: ApprovalView, repositories: RepositoriesView, repository: RepositoryView, setup: SetupView, settings: SettingsView, new: SpecView, knowledge: KnowledgeView, health: HealthView, workflows: WorkflowsView };
 const view = computed(() => views[store.route.name]);
+/** The screen whose code could not be read, if that is the one to show. */
+const unread = ref<RouteName | null>(null);
+async function open(name: RouteName) {
+  try {
+    unread.value = null;
+    await loadView(name);
+  } catch {
+    unread.value = name;
+  }
+}
+// A screen restored from before a reload may be another than the overview.
+void open(store.route.name);
 const leaveAtOnce = (_el: Element, done: () => void) => done();
 const viewKey = computed(() => `${store.route.name}:${store.route.jobId ?? ""}:${store.route.repositoryKey ?? ""}:${store.route.handle ?? ""}:${store.route.query ?? ""}`);
 
@@ -76,11 +77,16 @@ onMounted(() => {
   // Polling starts with the shell, not after the first answer: a start that fails is tried again by
   // the next refresh, and the strip says what is not known (issue #214).
   store.startPolling();
-  void store.init();
+  void store.init().finally(() => {
+    // The first screen is drawn: the others' code is read now, when nothing waits for it.
+    ahead = setTimeout(() => void loadViews(), 200);
+  });
 });
+let ahead: ReturnType<typeof setTimeout> | undefined;
 // The timer belongs to this component: it is cleared when the shell goes away.
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKey);
+  clearTimeout(ahead);
   store.stopPolling();
 });
 // Leaving a screen keeps its scroll position; coming back to a list restores it, and moves focus
@@ -88,7 +94,11 @@ onBeforeUnmount(() => {
 // reader announces where it is.
 watch(viewKey, async (next, previous) => {
   if (main.value) store.scroll[previous] = main.value.scrollTop;
+  // Nothing to wait for once a screen's code was read, which is nearly always.
+  if (!view.value) await open(store.route.name);
   await nextTick();
+  // The person went on while it was read: the later screen has the focus.
+  if (viewKey.value !== next) return;
   const list = store.route.name === "inbox" || store.route.name === "jobs";
   if (main.value) main.value.scrollTop = list ? (store.scroll[next] ?? 0) : 0;
   const row = list && store.returnTo ? main.value?.querySelector<HTMLElement>(`[data-job="${CSS.escape(store.returnTo)}"] [data-open]`) : null;
@@ -161,7 +171,13 @@ watch(viewKey, async (next, previous) => {
               <ErrorNotice v-if="store.boot?.engineProblem" :error="{ ...store.boot.engineProblem, detail: {} }" />
               <ErrorNotice :error="store.lastError" />
               <UAlert v-if="store.notice" class="my-3" color="neutral" variant="subtle" icon="i-lucide-info" role="status" :description="store.notice" />
-              <ViewBoundary><component :is="view" /></ViewBoundary>
+              <ViewBoundary v-if="view"><component :is="view" /></ViewBoundary>
+              <template v-else-if="unread === store.route.name">
+                <h1 tabindex="-1">This screen could not be opened</h1>
+                <p>Its part of the application could not be read. No job was changed.</p>
+                <UButton icon="i-lucide-rotate-ccw" @click="open(store.route.name)">Try again</UButton>
+              </template>
+              <SkeletonRows v-else />
             </div>
           </Transition>
         </main>

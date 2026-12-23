@@ -28,6 +28,8 @@ fs2 = "0.4"
 libc = "0.2"
 keyring = { version = "3", features = ["apple-native", "sync-secret-service", "crypto-rust"] }
 tauri-plugin-updater = "2"
+# Tells when the dispatcher's state directory changed (src/changes.rs).
+notify = { version = "8", default-features = false, features = ["macos_fsevent"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
