@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0
+
+- An authorization can bind a launch's model, effort and token limits; attempts keep the usage their client reported, and `estimate` forecasts from comparable launches. A held job can be taken over by a person and returned: nothing launches meanwhile, and its head is verified as usual.
+
 ## 0.8.0
 
 - `reconcileDelivered()` completes a held job on the lifecycle's record of its publication at the verified head; `approval` per job; grants may defer declared checks to the owner (draft only); a running watch takes on a safe configuration between jobs; readiness matches Claude Code's rules.
