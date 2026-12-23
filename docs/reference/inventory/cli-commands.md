@@ -2,7 +2,7 @@
 
 <a id="cli-commands-comforgecli-0182"></a>
 
-# CLI commands (`@comforge/cli` 0.28.0)
+# CLI commands (`@comforge/cli` 0.29.0)
 
 Global flags: `--agent`, `--compact`, `--cwd`, `--help`, `--json`, `--summary`, `--version`.
 
