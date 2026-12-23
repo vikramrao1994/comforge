@@ -2,9 +2,10 @@
 /**
  * Agent and model of one approval (issue #216, R2): what the client documents and the configuration
  * allows, and what the launch may use. A choice is bound into the approval; it changes no
- * permission. With an engine that has none of this, nothing is shown.
+ * permission. With an engine that has none of this, nothing is shown. A choice is for one job and
+ * one client: another of either starts again from no choice, and late answers are dropped.
  */
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import {
   type Choice,
   type ClientOptions,
@@ -13,6 +14,7 @@ import {
   estimateWords,
   modelItems,
   modelNote,
+  NO_CHOICE,
   profileParams,
 } from "../profiles.ts";
 import { useBridge } from "../store.ts";
@@ -30,15 +32,27 @@ const LIMITS = [
   { label: "32,000 per response", value: 32000 },
 ];
 
-async function readOptions() {
+let generation = 0;
+let asked = 0;
+/** Another job or client: nothing of the one before is shown or approved. */
+async function start() {
+  const mine = ++asked;
+  generation++;
+  options.value = null;
+  estimate.value = null;
+  problem.value = null;
+  choice.value = { ...NO_CHOICE };
+  let found: ClientOptions | null = null;
   try {
     const r = await bridge.read<{ clients: ClientOptions[] }>("launchOptions", { client: props.client });
-    options.value = r.clients?.find((c) => c.client === props.client) ?? null;
+    found = r.clients?.find((c) => c.client === props.client) ?? null;
   } catch {
-    options.value = null;
+    // An engine without this, or a client it does not know: there is nothing to choose.
   }
+  if (mine !== asked) return;
+  options.value = found;
+  if (found) await readEstimate();
 }
-let generation = 0;
 async function readEstimate() {
   const mine = ++generation;
   try {
@@ -52,10 +66,7 @@ async function readEstimate() {
     problem.value = (error as { message?: string }).message ?? "The engine did not answer.";
   }
 }
-onMounted(async () => {
-  await readOptions();
-  if (options.value) await readEstimate();
-});
+watch(() => [props.jobId, props.client], start, { immediate: true });
 watch(
   () => [choice.value.model, choice.value.effort, choice.value.maxOutputTokens],
   () => options.value && void readEstimate(),

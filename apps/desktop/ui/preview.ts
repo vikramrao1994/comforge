@@ -924,7 +924,12 @@ const heldByHand = (taken: boolean) => () => {
     handoffs: {
       [jobId]: {
         handoff: HANDOFF(taken),
-        returnPlan: { head: NEWER, changed: true, outcome: "with-completion" },
+        returnPlan: {
+          head: NEWER,
+          changed: true,
+          outcome: "with-completion",
+          next: { step: "verify", spendsLaunch: false },
+        },
       },
     },
   });

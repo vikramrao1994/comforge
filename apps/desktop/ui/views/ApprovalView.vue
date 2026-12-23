@@ -280,7 +280,7 @@ async function approve() {
       <USelect id="delivery" v-model="delivery" :items="DELIVERY" class="w-full" />
     </div>
 
-    <LaunchProfile v-if="canChoose && agentId" :key="agentId" v-model="choice" :job-id="jobId" :client="agentId" />
+    <LaunchProfile v-if="canChoose && agentId" v-model="choice" :job-id="jobId" :client="agentId" />
 
     <div v-if="readiness && readiness !== 'unsupported' && readiness.ownerPending.length" class="panel" role="group" aria-labelledby="owner-pending">
       <h3 id="owner-pending">Checks you run yourself (optional)</h3>

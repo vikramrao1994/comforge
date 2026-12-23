@@ -38,6 +38,7 @@ interface ReturnPlan {
   head: string;
   changed: boolean;
   outcome: string;
+  next: { step: string; spendsLaunch: boolean };
 }
 type Client = "claude-code" | "codex" | "generic";
 const CLIENTS: { value: Client; label: string }[] = [
@@ -166,8 +167,8 @@ async function save() {
         </template>
         <AppNotice v-if="returnProblem" tone="warn">{{ returnProblem }}</AppNotice>
         <div v-if="back" class="panel">
-          <p>{{ back.changed ? `Commits up to ${back.head.slice(0, 12)} are verified by the repository's checks on the next retry, without another launch.` : "Nothing was committed: the job waits for its earlier reason again." }}</p>
-          <p v-if="back.changed && back.outcome !== 'with-completion'" class="muted">Your agent left no completion result, so a delivery will ask for one after verification.</p>
+          <p>{{ back.next.step === "verify" ? `Commits up to ${back.head.slice(0, 12)} are verified by the repository's checks on the next retry, without another launch.` : "Nothing was committed: the job waits for its earlier reason again." }}</p>
+          <p v-if="back.changed && back.outcome !== 'with-completion'" class="muted">Your agent left no outcome, so nothing can be delivered after verification. Ask it for the last step of the prompt, then choose Return to the dispatcher again.</p>
           <div class="bar"><UButton icon="i-lucide-check" :disabled="store.busy !== null" @click="giveBack">Return at {{ back.head.slice(0, 12) }}…</UButton></div>
         </div>
       </template>

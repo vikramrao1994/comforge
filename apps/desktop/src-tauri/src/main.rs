@@ -11,6 +11,7 @@ mod engine;
 mod envfiles;
 mod error;
 mod plans;
+mod privatefile;
 mod profile;
 #[cfg(feature = "proof")]
 mod proof;

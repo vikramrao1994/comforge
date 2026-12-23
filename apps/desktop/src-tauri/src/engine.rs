@@ -22,6 +22,11 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 const MANIFEST: &str = include_str!("../../package.json");
 
 pub fn pinned(package: &str) -> String {
+    // Tests only: `tooling/desktop-candidate.ts` runs them over an engine that is not released yet.
+    #[cfg(test)]
+    if let Some(v) = crate::app::candidate_pin(package) {
+        return v;
+    }
     serde_json::from_str::<Value>(MANIFEST).ok().and_then(|m| m["dependencies"][package].as_str().map(str::to_owned)).unwrap_or_default()
 }
 

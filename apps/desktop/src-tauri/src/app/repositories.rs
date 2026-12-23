@@ -93,9 +93,10 @@ impl App {
         let checkout = self.workspace.resolve(handle)?;
         params["checkout"] = json!(checkout.to_string_lossy());
         self.ready()?;
+        let asked = params["repositoryKey"].as_str().map(str::to_owned);
         let result = self.client(method).call(method, params, NETWORK_TIMEOUT)?.result;
         if method == "auditPlan" {
-            self.audit.remember(handle, &result["plan"]);
+            self.audit.remember(handle, asked.as_deref(), &result["plan"]);
         }
         Ok(result)
     }

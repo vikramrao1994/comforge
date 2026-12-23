@@ -5,10 +5,12 @@
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { h, reactive, ref } from "vue";
 import App from "../App.vue";
 import { useAudits } from "../auditStore.ts";
 import { askedScopes, auditScopes, category, filtered, notSelectable, reasonWords, SCOPES, supportsAudits } from "../audits.ts";
-import { type ClientOptions, estimateWords, modelItems, NO_CHOICE, profileParams, usageWords } from "../profiles.ts";
+import LaunchProfile from "../components/LaunchProfile.vue";
+import { type Choice, type ClientOptions, estimateWords, modelItems, NO_CHOICE, profileParams, usageWords } from "../profiles.ts";
 import { loadDraft } from "../spec.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import ui from "../ui.ts";
@@ -302,8 +304,9 @@ describe("a held job in the person's own terminal", () => {
     vi.unstubAllGlobals();
     await click("Return to the dispatcher…");
     expect(wrapper.text()).toContain("the checkout has uncommitted changes");
-    entry.returnPlan = { head: NEWER, changed: true, outcome: "none" };
+    entry.returnPlan = { head: NEWER, changed: true, outcome: "none", next: { step: "verify", spendsLaunch: false } };
     await click("Return to the dispatcher…");
+    expect(wrapper.text()).toContain("Your agent left no outcome, so nothing can be delivered");
     expect(bridge.count("control:returnJob")).toBe(0);
     await click(/^Return at/);
     expect(bridge.calls.find((c) => c.name === "control:returnJob")?.args[0]).toEqual({ jobId: held.jobId, expectHead: NEWER });
@@ -326,5 +329,105 @@ describe("the model of one approval", () => {
     wrapper.unmount();
     await open({ engine: { cli: "0.28.0", dispatch: "0.8.0" } }, { name: "approval", jobId: asking.jobId });
     expect(wrapper.text()).not.toContain("Agent and model");
+  });
+
+  /** The component alone, over an engine whose answers arrive when the test says. */
+  function profileOf(props: { jobId: string; client: string }) {
+    const waiting: { method: string; params: Record<string, unknown>; answer: (v: unknown) => void; refuse: (e: unknown) => void }[] = [];
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    useBridge({
+      read: (method: string, params: Record<string, unknown>) => new Promise((answer, refuse) => waiting.push({ method, params, answer, refuse })),
+    } as never);
+    const choice = ref<Choice>({ ...NO_CHOICE });
+    const shown = reactive({ ...props });
+    wrapper = mount(
+      {
+        render: () =>
+          h(LaunchProfile, {
+            ...shown,
+            modelValue: choice.value,
+            "onUpdate:modelValue": (v: Choice) => {
+              choice.value = v;
+            },
+          }),
+      },
+      { global: { plugins: [pinia, ui] } },
+    );
+    const next = async (method: string, value: unknown, at = 0) => {
+      const [call] = waiting.splice(
+        waiting.findIndex((w, i) => w.method === method && i >= at),
+        1,
+      );
+      call?.answer(value);
+      await flushPromises();
+      return call?.params;
+    };
+    return { choice, shown, waiting, next };
+  }
+  const CODEX_OPTIONS = {
+    ...CLAUDE_OPTIONS,
+    client: "codex",
+    title: "Codex",
+    efforts: ["minimal"],
+    model: { ...(CLAUDE_OPTIONS.model as object), policy: "pinned", default: "codex-model" },
+    budget: { maxOutputTokens: "unsupported", maxThinkingTokens: "unsupported" },
+  };
+  const both = { clients: [CLAUDE_OPTIONS, CODEX_OPTIONS] };
+  const total = (p50: number) => ({
+    estimate: { ...ESTIMATE, expectedTotal: { p50, p90: p50 * 2, sampleCount: 6, lowerBounds: 0, window: "90 days", confidence: "low" }, unavailable: null },
+  });
+
+  test("another agent starts from no choice, with its own options and estimate", async () => {
+    const p = profileOf({ jobId: "job-1", client: "claude-code" });
+    await p.next("launchOptions", both);
+    await p.next("estimate", total(1000));
+    p.choice.value = { model: "model-large", effort: "high", maxOutputTokens: 8000 };
+    await flushPromises();
+    expect(await p.next("estimate", total(2000))).toMatchObject({ model: "model-large", effort: "high", maxOutputTokens: 8000 });
+    expect(wrapper.text()).toContain("2.0k–4.0k tokens");
+
+    p.shown.client = "codex";
+    await flushPromises();
+    // Nothing of Claude Code's is left while Codex's options are read.
+    expect(p.choice.value).toEqual(NO_CHOICE);
+    expect(wrapper.text()).not.toContain("tokens");
+    await p.next("launchOptions", both);
+    expect(await p.next("estimate", total(3000))).toEqual({ jobId: "job-1", client: "codex" });
+    expect(wrapper.text()).toContain("Model for Codex");
+    expect(wrapper.text()).toContain("The configuration pins codex-model");
+    expect(wrapper.text()).not.toContain("Output limit");
+
+    p.shown.client = "unknown-client";
+    await flushPromises();
+    await p.next("launchOptions", both);
+    expect([wrapper.text(), p.waiting.length]).toEqual(["", 0]);
+  });
+
+  test("answers for the agent, the choice or the job before are dropped, whenever they come", async () => {
+    const p = profileOf({ jobId: "job-1", client: "claude-code" });
+    p.shown.client = "codex";
+    await flushPromises();
+    // Codex answers first; Claude Code's late options change nothing.
+    await p.next("launchOptions", both, 1);
+    await p.next("launchOptions", { clients: [CLAUDE_OPTIONS] });
+    expect(wrapper.text()).toContain("Model for Codex");
+    // A late estimate of the job before.
+    p.shown.jobId = "job-2";
+    await flushPromises();
+    await p.next("launchOptions", both);
+    await p.next("estimate", total(5000), 1);
+    await p.next("estimate", total(9000));
+    expect(wrapper.text()).toContain("5.0k–10.0k tokens");
+  });
+
+  test("an account's access to a model is unknown, and the starting context is not the total", async () => {
+    const p = profileOf({ jobId: "job-1", client: "claude-code" });
+    await p.next("launchOptions", both);
+    await p.next("estimate", { estimate: ESTIMATE });
+    expect(wrapper.text()).toContain("Whether your account may use a model is known only when it runs");
+    expect(wrapper.text()).toContain("Starting context~7.1k–11.4k tokens");
+    expect(wrapper.text()).toContain("Expected totalNot available");
+    expect(wrapper.text()).toContain("Not a limit on the whole run");
   });
 });

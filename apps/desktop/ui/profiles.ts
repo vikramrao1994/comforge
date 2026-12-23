@@ -88,7 +88,7 @@ export function estimateWords(e: Estimate | null): { context: string; total: str
       ? `~${range(e.initialContext.low, e.initialContext.high)} (${e.initialContext.method}, from the text)`
       : "Not available: the specification was not read",
     total: e?.expectedTotal
-      ? `${range(e.expectedTotal.p50, e.expectedTotal.p90)}, half to nine in ten of ${e.expectedTotal.sampleCount} comparable launches${e.expectedTotal.lowerBounds ? ` (${e.expectedTotal.lowerBounds} cut short, so at least that)` : ""}`
+      ? `${range(e.expectedTotal.p50, e.expectedTotal.p90)}, half to nine in ten of ${e.expectedTotal.sampleCount} comparable launches${e.expectedTotal.lowerBounds ? ` (${e.expectedTotal.lowerBounds} cut short, which does not change it)` : ""}`
       : `Not available: ${e?.unavailable ?? "nothing to compare with"}`,
   };
 }

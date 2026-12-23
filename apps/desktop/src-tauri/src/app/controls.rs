@@ -173,8 +173,8 @@ impl App {
                 if head.is_empty() || params["expectHead"].as_str() != Some(head) {
                     return Err(AppError::new("stale", "the checkout changed since you opened it; look again"));
                 }
-                let what = if plan["changed"] == true {
-                    "The new commits are verified by the repository's own checks on the next retry, without another launch. Nothing your agent reported counts as a pass."
+                let what = if plan["next"]["step"] == "verify" {
+                    "The committed work is verified by the repository's own checks on the next retry, without another launch. Nothing your agent reported counts as a pass."
                 } else {
                     "Nothing was committed: the job waits for the reason it stopped before."
                 };

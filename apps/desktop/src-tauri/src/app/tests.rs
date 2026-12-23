@@ -9,13 +9,13 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 #[derive(Default)]
-struct Script {
-    answer: AtomicBool,
-    asked: Mutex<Vec<(String, String)>>,
+pub(super) struct Script {
+    pub(super) answer: AtomicBool,
+    pub(super) asked: Mutex<Vec<(String, String)>>,
     notified: Mutex<Vec<String>>,
     opened: Mutex<Vec<String>>,
     folder: Mutex<Option<PathBuf>>,
-    file: Mutex<Option<PathBuf>>,
+    pub(super) file: Mutex<Option<PathBuf>>,
     files: Mutex<Option<Vec<PathBuf>>>,
     focused: AtomicBool,
     secret: Mutex<Option<String>>,
@@ -92,7 +92,15 @@ fn rig() -> Rig {
         env,
     };
     let script = Arc::new(Script::default());
-    let app = App {
+    let app = app_over(launcher, &root, script.clone());
+    Rig { app, script, root, _keep: keep }
+}
+
+/// The application over an engine, with its own state under `root` and a scripted person.
+pub(super) fn app_over(launcher: Launcher, root: &Path, script: Arc<Script>) -> App {
+    std::fs::create_dir_all(root.join("app")).unwrap();
+    std::fs::set_permissions(root.join("app"), std::fs::Permissions::from_mode(0o700)).unwrap();
+    App {
         engine: EngineClient::new(launcher.clone()),
         reads: EngineClient::new(launcher.clone()),
         audits: EngineClient::new(launcher.clone()),
@@ -101,7 +109,7 @@ fn rig() -> Rig {
         supervisor: Supervisor::new(Duration::from_secs(5)),
         workspace: Workspace::default(),
         store: Box::new(MemoryStore::default()),
-        prompts: Box::new(Fake(script.clone())),
+        prompts: Box::new(Fake(script)),
         profile_lock: root.join("app/profile.lock"),
         prefs_file: root.join("app/preferences.json"),
         notified: Default::default(),
@@ -110,13 +118,10 @@ fn rig() -> Rig {
         sign_in: Default::default(),
         updates: crate::update::Updates::unavailable(env!("CARGO_PKG_VERSION"), "a test build does not update"),
         credentials: Default::default(),
-        files: crate::artifactfiles::ArtifactFiles::new(&root),
+        files: crate::artifactfiles::ArtifactFiles::new(root),
         last_crash: None,
         window: crate::window::Log::open(root.join("app/window-health.json")),
-    };
-    std::fs::create_dir_all(root.join("app")).unwrap();
-    std::fs::set_permissions(root.join("app"), std::fs::Permissions::from_mode(0o700)).unwrap();
-    Rig { app, script, root, _keep: keep }
+    }
 }
 
 fn jobs(app: &App) -> Vec<Value> {
@@ -1369,7 +1374,7 @@ fn an_audit_starts_only_from_a_plan_made_here_for_that_repository() {
     let other = r.app.workspace.register(checkout);
     let app = Arc::new(r.app);
     assert_eq!(audits::start(&app, &handle, PLAN).unwrap_err().code, "plan-unknown");
-    app.audit.remember(&handle, &audit_plan(PLAN, "static-only"));
+    app.audit.remember(&handle, None, &audit_plan(PLAN, "static-only"));
     assert_eq!(audits::start(&app, "repo-nobody", PLAN).unwrap_err().code, "repository-unknown");
     if other != handle {
         assert_eq!(audits::start(&app, &other, PLAN).unwrap_err().code, "plan-unknown");
@@ -1388,7 +1393,7 @@ fn a_deep_audit_is_confirmed_in_the_engines_words_and_declining_starts_nothing()
     let r = rig();
     let handle = r.app.workspace.register(go_repository(&r.root));
     let app = Arc::new(r.app);
-    app.audit.remember(&handle, &audit_plan(PLAN, "verified-read-only"));
+    app.audit.remember(&handle, None, &audit_plan(PLAN, "verified-read-only"));
     assert_eq!(audits::start(&app, &handle, PLAN).unwrap_err().code, "cancelled");
     assert_eq!(app.audit.state()["state"], "idle");
     let asked = r.script.asked.lock().unwrap().clone();
@@ -1423,4 +1428,45 @@ fn a_takeover_asks_nothing_when_the_engine_refuses_its_plan() {
     }
     assert!(r.script.asked.lock().unwrap().is_empty());
     assert!(r.app.handoff_save(&id, "generic").is_err());
+}
+
+/// Issue #216 (R3): the context pack is this job's handoff or nothing, and names no place here.
+fn handoff_answer() -> Value {
+    let checkout = "/home-of/someone/work \"x\"";
+    let git = "/Volumes/repo/.git/worktrees/x";
+    json!({ "ready": true, "prompt": format!("Worktree: {checkout}; see {git}/a and /home-of/someone/.config"),
+        "handoff": { "schema": "comforge-manual-handoff/v1", "jobId": "job-1", "checkout": checkout, "gitDirectory": git, "dirtySummary": { "paths": ["a.ts"] } } })
+}
+
+#[test]
+fn a_context_pack_names_no_place_on_this_computer_and_keeps_its_facts() {
+    let text = audits::context_pack(&handoff_answer(), "job-1", "/home-of/someone").unwrap();
+    // A quote in the folder's name is escaped in JSON: replaced before that, so still found.
+    assert!(!text.contains("someone") && !text.contains("/Volumes"), "{text}");
+    let pack: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(pack["prompt"], "Worktree: <worktree>; see <git directory>/a and ~/.config");
+    assert_eq!(pack["handoff"]["dirtySummary"]["paths"][0], "a.ts");
+    assert_eq!(pack.as_object().unwrap().len(), 4);
+}
+
+#[test]
+fn an_answer_that_is_not_this_jobs_handoff_is_not_saved() {
+    let code = |v: Value| audits::context_pack(&v, "job-1", "/home-of/someone").unwrap_err().code;
+    assert_eq!(code(json!({ "handoff": null, "prompt": null, "ready": false })), "not-found");
+    for (at, value) in [
+        ("schema", json!("other/v1")),
+        ("jobId", json!("job-2")),
+        ("checkout", json!("relative")),
+        ("checkout", Value::Null),
+        ("gitDirectory", json!("x")),
+    ] {
+        let mut v = handoff_answer();
+        v["handoff"][at] = value;
+        assert_eq!(code(v), "handoff-invalid", "{at}");
+    }
+    for (at, value) in [("prompt", json!(7)), ("ready", Value::Null)] {
+        let mut v = handoff_answer();
+        v[at] = value;
+        assert_eq!(code(v), "handoff-invalid", "{at}");
+    }
 }

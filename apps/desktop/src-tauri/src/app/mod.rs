@@ -270,4 +270,8 @@ mod updates;
 use {config::widenings, connections::clean_title, controls::retry_summary, diagnostics::redact};
 
 #[cfg(test)]
+mod candidate;
+#[cfg(test)]
+pub use candidate::pin as candidate_pin;
+#[cfg(test)]
 mod tests;
