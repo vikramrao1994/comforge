@@ -151,6 +151,19 @@ total, each screen holding one task. Time to an actionable blocker: before, a mi
 a denied command surfaced only when a job's launch was refused; now Readiness lists it before any
 approval. Not measured: time to import on a real `.env`, and packaged startup.
 
+## Correction in 0.1.9
+
+From 0.1.6 to 0.1.8 the packaged application refused four of the reads this report describes:
+`readiness`, `capabilities`, `mcpServers` and `reconcilePlan` were routes of the engine, but not on the
+native side's list of reads (`engine::READ_METHODS`). Readiness said "Unknown" for every repository, and
+an approval did not name the checks that cannot run. The evidence above did not show it: the window's
+tests answer from a fake that refuses nothing, and the engine's tests do not pass through the native side.
+
+Studio 0.1.9 answers them (#217). `ui/test/reads.test.ts` looks up every read the window makes in the
+native lists, and a native test sends the four to the pinned engine. Published on 23 December 2026 from
+`3705f6e4` as [`desktop/v0.1.9`](https://github.com/vikramrao1994/comforge/releases/tag/desktop%2Fv0.1.9);
+its four installers match the release record (`releases/desktop/0.1.9.json`) and both checksum files.
+
 ## Limitations
 
 - **Release order.** The packages are versioned in this pull request. Studio's pins, lockfile and
