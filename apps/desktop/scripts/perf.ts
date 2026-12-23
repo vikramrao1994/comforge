@@ -345,6 +345,7 @@ async function launch(exe: string, seeded: string, options: { navigation: boolea
       await studio.ask("run", `__probe.watch = [${JSON.stringify(target.operationId)}]; document.body.toggleAttribute("data-probe")`);
       const seen: number[] = [];
       let missed = 0;
+      let firstCalls: unknown[] = [];
       for (let i = 0; i < options.events; i += 1) {
         await sleep(300 + ((i * 977) % 4000));
         const before = (await studio.page<unknown[]>("__probe.rows")).length;
@@ -356,9 +357,17 @@ async function launch(exe: string, seeded: string, options: { navigation: boolea
           await sleep(100);
           rows = await studio.page<{ at: number }[]>("__probe.rows");
         }
+        // What the page asked for around the first change: it comes soon after the start.
+        if (i === 0) {
+          const calls = (await studio.page<Probe>(PROBE)).calls;
+          firstCalls = calls
+            .filter((c) => c.at > committed - 1500)
+            .map((c) => ({ command: c.command, at: Math.round(c.at - committed), ms: Math.round(c.ms ?? -1) }));
+        }
         if (rows.length > before) seen.push((rows[before] as { at: number }).at - committed);
         else missed += 1;
       }
+      row.firstEventCalls = firstCalls;
       row.eventToDocument = { ...summary(seen), missed, samples: seen.map((v) => Math.round(v)) };
     }
     if (options.idle > 0) {

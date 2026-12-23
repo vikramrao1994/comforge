@@ -110,6 +110,19 @@ describe("when the native side says that the record changed", () => {
   });
 });
 
+test("a read put off while hidden does not hold back what changes once the window is seen", async () => {
+  const store = await opened({ live: true });
+  visible("hidden");
+  bridge.say?.("record");
+  await pass(100);
+  visible("visible");
+  await pass(1);
+  bridge.state.jobs = [job({ state: "completed", updatedAt: time(9) })];
+  bridge.say?.("record");
+  await pass(10);
+  expect(store.jobs[0]?.state).toBe("completed");
+});
+
 test("where nobody says when it changes, and after a failed read, it reads every four seconds", async () => {
   const store = await opened();
   let before = reads();
@@ -171,6 +184,74 @@ describe("the journal", () => {
     expect(store.events[0]?.sequence).toBe(3000);
     expect(store.moreEvents).toBe(false);
   });
+});
+
+describe("a journal page that fails", () => {
+  /** The second page asked for from now on is refused, once. */
+  const failSecond = () => {
+    const read = bridge.read;
+    let pages = 0;
+    bridge.read = ((method: string, params: never) => {
+      if (method === "events") pages += 1;
+      if (method === "events" && pages === 2) return Promise.reject({ code: "engine-timeout", message: "late", detail: {} });
+      return read(method as never, params);
+    }) as never;
+  };
+  test("loses nothing of a backlog: what was read is kept, the rest is read next, each is news once", async () => {
+    const store = await opened({ live: true, jobs: [job({ jobId: id(1), updatedAt: time(0) })], events: [event(id(1), 1, { at: time(0) })] });
+    for (let s = 2; s <= 401; s += 1) bridge.state.events.push(event(id(1), s, { at: time(s) }));
+    failSecond();
+    bridge.say?.("record");
+    await pass(1);
+    expect(store.stale).toBe(true);
+    await pass(POLL_MS * 2);
+    expect(store.stale).toBe(false);
+    expect(store.events).toHaveLength(401);
+    expect(gaps(store.events)).toEqual([]);
+  });
+  test("of the first read begins that read again", async () => {
+    setActivePinia(createPinia());
+    bridge = fakeBridge({
+      live: true,
+      jobs: [job({ jobId: id(1), updatedAt: time(300) })],
+      events: Array.from({ length: 300 }, (_, s) => event(id(1), s + 1, { at: time(s) })),
+    });
+    useBridge(bridge);
+    failSecond();
+    const store = useDispatcher();
+    store.startPolling();
+    await store.init();
+    expect(store.stale).toBe(true);
+    await pass(POLL_MS);
+    expect(store.stale).toBe(false);
+    expect(store.events).toHaveLength(300);
+  });
+});
+
+test("a burst larger than the window holds is news once, however often it is read again", async () => {
+  const store = await opened({ live: true, jobs: [job({ updatedAt: time(0) })], events: [event(id(0), 1, { at: time(0) })] });
+  const notify = vi.spyOn(useFeedback(), "notify");
+  const waiting = { type: "transition", from: "discovered", to: "awaiting_authorization" };
+  for (let n = 1; n <= 700; n += 1) bridge.state.events.push(event(id(n), 1, { ...waiting, at: time(10) }));
+  bridge.say?.("record");
+  await pass(1000);
+  const [news, held] = [notify.mock.calls.length, toRaw(store.events)];
+  expect(news).toBeGreaterThan(0);
+  for (let i = 0; i < 5; i += 1) {
+    bridge.say?.("record");
+    await pass(100);
+  }
+  expect(notify.mock.calls.length).toBe(news);
+  expect(toRaw(store.events)).toBe(held);
+});
+
+test("after the shell went away a signal reads nothing", async () => {
+  const store = await opened({ live: true });
+  store.stopPolling();
+  const before = reads();
+  bridge.say?.("record");
+  await pass(60_000);
+  expect(reads()).toBe(before);
 });
 
 describe("an unchanged answer", () => {

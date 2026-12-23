@@ -421,4 +421,61 @@ mod tests {
         drop(files);
         assert!(!root.exists());
     }
+
+    /// Costs of one file on this computer (issue #211), on demand:
+    /// `cargo test --release --features proof artifact_costs -- --ignored --nocapture`. The engine is
+    /// a stand-in that copies a local file: no download is in these numbers, only this side's work.
+    #[test]
+    #[ignore = "a measurement, not a check"]
+    fn artifact_costs() {
+        let ms = |t: Instant| t.elapsed().as_micros() as f64 / 1000.0;
+        for mb in [1usize, 5, 20, 50, 100] {
+            let dir = tempfile::tempdir().unwrap();
+            let body: Vec<u8> = (0..mb * 1024 * 1024).map(|i| (i * 31 % 251) as u8).collect();
+            let source = dir.path().join("source");
+            std::fs::write(&source, &body).unwrap();
+            let named = json!({ "bytes": body.len(), "sha256": sha256_hex(&body) });
+            let launcher = engine(dir.path(), "", named, &format!("cp '{}' \"$out\"; out=/dev/null", source.display()));
+            let files = ArtifactFiles::new(dir.path());
+            for run in 0..10 {
+                let t = Instant::now();
+                let got = files.fetch(&launcher, &format!("r{run}"), json!({})).unwrap();
+                let fetch = ms(t);
+                let token = got["token"].as_str().unwrap();
+                let (t, mut at, mut slowest) = (Instant::now(), 0u64, 0f64);
+                loop {
+                    let part = Instant::now();
+                    let bytes = files.read(token, at).unwrap();
+                    slowest = slowest.max(ms(part));
+                    if bytes.is_empty() {
+                        break;
+                    }
+                    at += bytes.len() as u64;
+                }
+                let read = ms(t);
+                let t = Instant::now();
+                files.save(token, &dir.path().join("saved")).unwrap();
+                println!(
+                    "COST {}",
+                    json!({ "mb": mb, "run": run, "fetchAndCheckMs": fetch, "readMs": read, "slowestPartMs": slowest, "saveMs": ms(t) })
+                );
+                files.release(token);
+            }
+            assert_eq!(held(&files), 0);
+        }
+        // Cancelling while the engine works: from the request to the refusal, with nothing kept.
+        for run in 0..30 {
+            let dir = tempfile::tempdir().unwrap();
+            let files = Arc::new(ArtifactFiles::new(dir.path()));
+            let launcher = engine(dir.path(), "x", manifest("x"), "sleep 20;");
+            let waiting = files.clone();
+            let transfer = std::thread::spawn(move || waiting.fetch(&launcher, "one", json!({})).unwrap_err().code);
+            std::thread::sleep(Duration::from_millis(250));
+            let t = Instant::now();
+            files.cancel("one");
+            assert_eq!(transfer.join().unwrap(), "cancelled");
+            println!("COST {}", json!({ "run": run, "cancelMs": ms(t) }));
+            assert_eq!(held(&files), 0);
+        }
+    }
 }

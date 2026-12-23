@@ -83,9 +83,14 @@ onBeforeUnmount(() => {
   closed = true;
   drawing?.cancel();
   const ending = worker;
+  // A file that keeps the parser busy never lets it answer: then the worker is ended without it.
+  const late = setTimeout(() => ending?.terminate(), 1000);
   void Promise.resolve(task?.destroy())
     .catch(() => {})
-    .finally(() => ending?.terminate());
+    .finally(() => {
+      clearTimeout(late);
+      ending?.terminate();
+    });
   // A canvas keeps its pixels until it is collected; one of no size keeps none.
   if (canvas.value) canvas.value.width = canvas.value.height = 0;
 });

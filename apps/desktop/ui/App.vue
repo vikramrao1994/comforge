@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from "vue";
 // The website's own mark, reused as it is: one implementation of the logo for both surfaces.
 import SiteLogo from "../../website/app/components/SiteLogo.vue";
 import ActivityPanel from "./components/ActivityPanel.vue";
@@ -57,14 +57,14 @@ const section = computed<RouteName>(() => {
   return n;
 });
 const view = computed(() => views[store.route.name]);
-/** The screen whose code could not be read, if that is the one to show. */
-const unread = ref<RouteName | null>(null);
+/** The screens whose code could not be read. */
+const unread = shallowReactive(new Set<RouteName>());
 async function open(name: RouteName) {
   try {
-    unread.value = null;
+    unread.delete(name);
     await loadView(name);
   } catch {
-    unread.value = name;
+    unread.add(name);
   }
 }
 // A screen restored from before a reload may be another than the overview.
@@ -172,7 +172,7 @@ watch(viewKey, async (next, previous) => {
               <ErrorNotice :error="store.lastError" />
               <UAlert v-if="store.notice" class="my-3" color="neutral" variant="subtle" icon="i-lucide-info" role="status" :description="store.notice" />
               <ViewBoundary v-if="view"><component :is="view" /></ViewBoundary>
-              <template v-else-if="unread === store.route.name">
+              <template v-else-if="unread.has(store.route.name)">
                 <h1 tabindex="-1">This screen could not be opened</h1>
                 <p>Its part of the application could not be read. No job was changed.</p>
                 <UButton icon="i-lucide-rotate-ccw" @click="open(store.route.name)">Try again</UButton>

@@ -11,6 +11,8 @@ mod crashlog;
 mod engine;
 mod envfiles;
 mod error;
+#[cfg(target_os = "macos")]
+mod nearby;
 mod plans;
 mod privatefile;
 mod profile;
@@ -975,6 +977,12 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // In front again: a job named by a notification is opened now, not at the next slow read.
+            if let WindowEvent::Focused(true) = event {
+                if let Some(app) = window.try_state::<Arc<App>>() {
+                    app.changes.say(changes::Change::Record);
+                }
+            }
             let WindowEvent::CloseRequested { api, .. } = event else { return };
             let handle = window.app_handle().clone();
             let app = handle.state::<Arc<App>>().inner().clone();

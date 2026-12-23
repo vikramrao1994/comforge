@@ -4,7 +4,7 @@
  * keeping an old answer looking current.
  */
 import { defineStore } from "pinia";
-import { toRaw } from "vue";
+import { markRaw, toRaw } from "vue";
 import { newActivity, toastsFor } from "./activity.ts";
 import { type Bridge, type Change, isNativeError, type Json, type NativeError } from "./bridge.ts";
 import { useFeedback } from "./feedback.ts";
@@ -154,6 +154,8 @@ export const useDispatcher = defineStore("dispatcher", {
     nudge: null as ReturnType<typeof setTimeout> | null,
     /** The journal had more than one refresh reads: the next one goes on from the cursor itself. */
     moreEvents: false,
+    /** Events taken within the last OVERLAP_MS before the cursor, with their times. */
+    taken: markRaw(new Map<string, string>()),
     /** The time as of the last tick, for what is shown as expired. */
     clock: 0,
     /** A refresh was asked for while one was reading: read once more after it, never in parallel. */
@@ -226,6 +228,7 @@ export const useDispatcher = defineStore("dispatcher", {
       Object.assign(this, { events: [], cursor: null, repositories: {}, journalRead: false });
       Object.assign(this, { lastError: null, refreshing: false, refreshBegan: 0, again: false });
       Object.assign(this, { changedSince: false, moreEvents: false, refreshEnded: 0 });
+      this.taken.clear();
     },
     /** The first read of all. A failure is shown, and the next refresh tries again. */
     async init() {
@@ -360,6 +363,11 @@ export const useDispatcher = defineStore("dispatcher", {
       }
       this.refreshing = true;
       this.refreshBegan = now;
+      // This read answers what was said until now. A read put off while the window was hidden must
+      // not hold back what is said once it is seen again.
+      if (this.nudge) clearTimeout(this.nudge);
+      this.nudge = null;
+      this.changedSince = false;
       try {
         do {
           this.again = false;
@@ -371,7 +379,8 @@ export const useDispatcher = defineStore("dispatcher", {
           this.refreshing = false;
           this.refreshEnded = Date.now();
           this.refreshCost = this.refreshEnded - now;
-          if (this.changedSince || this.moreEvents) this.readSoon();
+          // After a failed read the next tick tries again, never at once: it may fail for long.
+          if (!this.stale && (this.changedSince || this.moreEvents)) this.readSoon();
         }
       }
     },
@@ -380,6 +389,7 @@ export const useDispatcher = defineStore("dispatcher", {
      * while the last one read is not late.
      */
     changed(change: Change) {
+      if (!this.timer) return;
       if (change === "heartbeat" && this.runtime?.heartbeat?.stale === false) return;
       if (this.refreshing) this.changedSince = true;
       else this.readSoon();
@@ -391,7 +401,8 @@ export const useDispatcher = defineStore("dispatcher", {
      * no more often than it polled.
      */
     readSoon() {
-      if (this.nudge) return;
+      // Nobody reads on a clock any more (the shell went away): nor on a signal.
+      if (this.nudge || !this.timer) return;
       const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
       const pause = hidden ? POLL_MS : Math.min(POLL_MS, this.refreshCost);
       this.nudge = setTimeout(
@@ -441,48 +452,62 @@ export const useDispatcher = defineStore("dispatcher", {
       }
     },
     async pullEvents() {
-      const known = new Set(this.events.map((e) => e.eventId));
-      const read = this.cursor === null ? await this.newestEvents() : await this.laterEvents();
-      const held = mergeEvents(toRaw(this.events), read, HELD_EVENTS);
-      if (held !== toRaw(this.events)) this.events = held;
-      this.observe(known, read);
+      if (this.cursor === null) await this.newestEvents();
+      else await this.laterEvents();
     },
-    /** One page of the journal after `since`; the cursor only ever moves forward. */
     async eventPage(since: string | null, limit: number): Promise<EventsPage> {
       const params: Json = { limit, ...(since ? { since } : {}) };
-      const page = await useBridge().read<EventsPage>("events", params);
-      const at = page.nextCursor;
-      if (at && (this.cursor === null || at > this.cursor)) this.cursor = at;
-      return page;
+      return await useBridge().read<EventsPage>("events", params);
+    },
+    /**
+     * Takes what was read and, only with it, moves the cursor to where the reading came: a page that
+     * failed is read again and no event before the cursor was ever left out. What was taken a
+     * moment ago and is read again (`overlapped`) is neither merged nor news a second time.
+     */
+    take(read: readonly DispatchEvent[], reached: string | null) {
+      const known = new Set(this.events.map((e) => e.eventId));
+      const taken = toRaw(this.taken);
+      const fresh = read.filter((e) => !taken.has(e.eventId));
+      const held = mergeEvents(toRaw(this.events), fresh, HELD_EVENTS);
+      if (held !== toRaw(this.events)) this.events = held;
+      if (reached && (this.cursor === null || reached > this.cursor)) this.cursor = reached;
+      const from = this.cursor === null ? "" : overlapped(this.cursor);
+      for (const e of fresh) taken.set(e.eventId, e.at);
+      for (const [id, at] of taken) if (`${at}|` < from) taken.delete(id);
+      this.observe(known, fresh);
     },
     /**
      * What was recorded since the last read, with a moment before the cursor: a job's event can be
      * recorded after a later one of another job. At most PAGES pages; the next refresh goes on.
      */
-    async laterEvents(): Promise<DispatchEvent[]> {
+    async laterEvents() {
       const from = this.cursor as string;
       let since: string | null = this.moreEvents ? from : overlapped(from);
+      let more = true;
       const read: DispatchEvent[] = [];
-      this.moreEvents = false;
-      for (let n = 1; ; n += 1) {
-        const page = await this.eventPage(since, PAGE);
-        read.push(...page.events);
-        since = page.nextCursor;
-        if (!page.more) return read;
-        if (n === PAGES) {
-          this.moreEvents = true;
-          return read;
+      try {
+        for (let n = 0; n < PAGES && more; n += 1) {
+          const page = await this.eventPage(since, PAGE);
+          read.push(...page.events);
+          since = page.nextCursor;
+          more = page.more;
         }
+      } finally {
+        // Also when a page failed: the pages before it are whole, and the next refresh goes on.
+        this.take(read, since);
+        this.moreEvents = more && since !== null && since >= from;
       }
     },
     /**
      * The newest of the journal, as much as the window holds, however long it is: from the last
      * changed jobs, then from twice as many while that is too little. A look further back counts
-     * only when it reached what was read before it, so no hole is ever left between the two.
+     * only when it reached what was read before it, so no hole is ever left between the two. When a
+     * page fails nothing is taken, and the next refresh begins again.
      */
-    async newestEvents(): Promise<DispatchEvent[]> {
+    async newestEvents() {
       const read = new Map<string, DispatchEvent>();
       let floor: string | null = null;
+      let reached: string | null = null;
       for (let jobs = NEWEST_JOBS; ; jobs *= 2) {
         const start = this.sinceNewest(jobs);
         const pass: DispatchEvent[] = [];
@@ -495,14 +520,15 @@ export const useDispatcher = defineStore("dispatcher", {
           );
           pass.push(...page.events);
           since = page.nextCursor;
+          if (since && (reached === null || since > reached)) reached = since;
           whole = !page.more || (floor !== null && since !== null && since >= floor);
         }
         if (whole || floor === null) for (const e of pass) read.set(e.eventId, e);
-        if (!whole) {
-          this.moreEvents = floor === null;
-          return [...read.values()];
+        if (!whole || start === null || read.size >= HELD_EVENTS) {
+          this.moreEvents = !whole && floor === null;
+          this.take([...read.values()], reached);
+          return;
         }
-        if (start === null || read.size >= HELD_EVENTS) return [...read.values()];
         floor = start;
       }
     },
@@ -570,6 +596,7 @@ export const useDispatcher = defineStore("dispatcher", {
     async replayEvents() {
       this.cursor = null;
       this.moreEvents = false;
+      this.taken.clear();
       this.events = [];
       await this.pullEvents();
     },

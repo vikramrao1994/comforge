@@ -10,9 +10,10 @@
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Everything written within this time is one signal: a burst is at most fifty a second.
 const GATHER: Duration = Duration::from_millis(20);
@@ -44,13 +45,31 @@ struct Watched {
     /// The directory itself, not its name: one made anew under the same name is watched anew.
     inode: (u64, u64),
     _watcher: RecommendedWatcher,
+    #[cfg(target_os = "macos")]
+    _nearby: Option<crate::nearby::Nearby>,
 }
 
 pub struct Changes {
     listener: Arc<Mutex<Option<Listener>>>,
     signals: Mutex<Sender<Change>>,
     watched: Mutex<Option<Watched>>,
-    broken: Arc<std::sync::atomic::AtomicBool>,
+    broken: Arc<AtomicBool>,
+    /// The directory that could not be watched, and when.
+    refused: Mutex<Option<((u64, u64), Instant)>>,
+}
+
+/// After a directory could not be watched (the system's limit, say), how long until it is tried again:
+/// trying walks the whole directory and takes every watch that is left from other programs.
+const AGAIN: Duration = Duration::from_secs(300);
+
+/// What the watcher reported, and whether it must be made anew: after an error, and after it missed
+/// something, for on Linux a directory made meanwhile would never be watched.
+fn heard(event: notify::Result<Event>, broken: &AtomicBool) -> Option<Change> {
+    let change = event.map_or(Some(Change::Lost), |e| meaning(&e));
+    if change == Some(Change::Lost) {
+        broken.store(true, Ordering::SeqCst);
+    }
+    change
 }
 
 /// What one file-system event means here. Reading is not a change: the engine's own reads must not
@@ -82,7 +101,7 @@ impl Default for Changes {
         let listener: Arc<Mutex<Option<Listener>>> = Arc::default();
         let to = listener.clone();
         std::thread::spawn(move || gather(rx, to));
-        Self { listener, signals: Mutex::new(tx), watched: Mutex::default(), broken: Arc::default() }
+        Self { listener, signals: Mutex::new(tx), watched: Mutex::default(), broken: Arc::default(), refused: Mutex::default() }
     }
 }
 
@@ -100,7 +119,6 @@ impl Changes {
     /// Watches this directory from now on, and says whether it does. Called with every refresh: it
     /// costs one look at the directory while nothing changed.
     pub fn follow(&self, directory: Option<&Path>) -> bool {
-        use std::sync::atomic::Ordering;
         let mut watched = self.watched.lock().unwrap();
         let now = directory.and_then(|d| std::fs::metadata(d).ok().filter(|m| m.is_dir()).map(|m| (d.to_path_buf(), (m.dev(), m.ino()))));
         let Some((path, inode)) = now else {
@@ -112,17 +130,17 @@ impl Changes {
             return true;
         }
         *watched = None;
+        let mut refused = self.refused.lock().unwrap();
+        if refused.is_some_and(|(which, at)| which == inode && at.elapsed() < AGAIN) {
+            return false;
+        }
+        *refused = Some((inode, Instant::now()));
         let signals = self.signals.lock().unwrap().clone();
+        #[cfg(target_os = "macos")]
+        let nearby = crate::nearby::Nearby::watch(&path, signals.clone());
         let failed = self.broken.clone();
         let made = notify::recommended_watcher(move |event: notify::Result<Event>| {
-            let change = match event {
-                Ok(event) => meaning(&event),
-                Err(_) => {
-                    failed.store(true, Ordering::SeqCst);
-                    Some(Change::Lost)
-                }
-            };
-            if let Some(change) = change {
+            if let Some(change) = heard(event, &failed) {
                 let _ = signals.send(change);
             }
         });
@@ -130,7 +148,14 @@ impl Changes {
         if watcher.watch(&path, RecursiveMode::Recursive).is_err() {
             return false;
         }
-        *watched = Some(Watched { path, inode, _watcher: watcher });
+        *refused = None;
+        *watched = Some(Watched {
+            path,
+            inode,
+            _watcher: watcher,
+            #[cfg(target_os = "macos")]
+            _nearby: nearby,
+        });
         true
     }
 }
@@ -138,7 +163,6 @@ impl Changes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Instant;
 
     fn rig() -> (Changes, Receiver<Change>, tempfile::TempDir) {
         let changes = Changes::default();
@@ -209,6 +233,28 @@ mod tests {
         assert_eq!(next(&rx), Some(Change::Record));
         let more = std::iter::from_fn(|| rx.recv_timeout(Duration::from_millis(300)).ok()).count();
         assert!(more as u128 <= took.as_millis() / 20 + 2, "{more} signals in {took:?}");
+    }
+
+    #[test]
+    fn a_watch_that_missed_something_or_failed_is_made_anew_and_one_refused_is_not_tried_at_once() {
+        let (changes, rx, dir) = rig();
+        assert!(changes.follow(Some(dir.path())));
+        settle(&rx);
+        let missed = Event::new(EventKind::Other).set_flag(notify::event::Flag::Rescan);
+        for event in [Ok(missed), Err(notify::Error::generic("gone"))] {
+            assert_eq!(heard(event, &changes.broken), Some(Change::Lost));
+            assert!(changes.broken.load(Ordering::SeqCst));
+            assert!(changes.follow(Some(dir.path())));
+            assert!(!changes.broken.load(Ordering::SeqCst), "made anew");
+        }
+        settle(&rx);
+        std::fs::write(dir.path().join("x"), "").unwrap();
+        assert_eq!(next(&rx), Some(Change::Record));
+        let m = std::fs::metadata(dir.path()).unwrap();
+        *changes.refused.lock().unwrap() = Some(((m.dev(), m.ino()), Instant::now()));
+        changes.broken.store(true, Ordering::SeqCst);
+        assert!(!changes.follow(Some(dir.path())));
+        assert!(!changes.follow(Some(dir.path())));
     }
 
     #[test]
