@@ -583,9 +583,18 @@ test("no workflow builds the packaged proof's driver (issue #208): it is a featu
   expect(cargo).not.toMatch(/^default\s*=/m);
 });
 
-test("the bundled engine installs the published packages and zod, nothing of the window's (issue #208)", () => {
+test("the bundled engine installs the published packages, zod and the analyzers' parsers, nothing of the window's (issues #208, #216)", () => {
   // `dependencies` is what build-engine.ts installs into the engine. PDF.js there brought a native
   // canvas library with it, which the engine never used and the AppImage's packer refused.
   const { dependencies } = JSON.parse(readFileSync(path.join(import.meta.dir, "../package.json"), "utf8")) as { dependencies: Record<string, string> };
-  expect(Object.keys(dependencies).filter((name) => !name.startsWith("@comforge/"))).toEqual(["zod"]);
+  expect(Object.keys(dependencies).filter((name) => !name.startsWith("@comforge/"))).toEqual([
+    "tree-sitter-go",
+    "tree-sitter-rust",
+    "ts-morph",
+    "web-tree-sitter",
+    "zod",
+  ]);
+  // The grammars' prebuilt add-ons are such libraries too: only their WebAssembly is staged.
+  const build = readFileSync(path.join(import.meta.dir, "build-engine.ts"), "utf8");
+  expect(build).toContain('name.endsWith(".node")) throw');
 });

@@ -1,5 +1,5 @@
 /**
- * `bun tooling/desktop-candidate.ts [--live]` — Comforge Studio's native layer over the *candidate*
+ * `bun tooling/desktop-candidate.ts [--published] [--live]` — Comforge Studio's native layer over the *candidate*
  * CLI and dispatcher (issue #216, R3).
  *
  * Studio pins published packages, so its ordinary native tests run over the last release. This
@@ -7,6 +7,9 @@
  * copy of Studio's engine, seeds synthetic repositories, and runs the ignored `candidate_*` tests:
  * an audit from plan to comparison, a deep one, and a held job continued in a terminal, returned,
  * verified and delivered to a GitHub fake.
+ *
+ * With `--published` nothing is packed: the engine is the one `build-engine.ts` stages for the
+ * application, from the pinned npm releases.
  *
  * Without `--live` the agent client is a script. With it, the deep audit and the terminal are the
  * Claude Code installed here, signed in as you (the audit on Haiku, the terminal on Sonnet). Not part of CI.
@@ -41,6 +44,7 @@ import { compileDistribution, distributionManifest, packStaged } from "./release
 const REPO = path.resolve(import.meta.dir, "..");
 const DESKTOP = path.join(REPO, "apps/desktop");
 const live = process.argv.includes("--live");
+const published = process.argv.includes("--published");
 const LIVE_MODEL = "haiku";
 const TERMINAL_MODEL = "sonnet";
 const work = realpathSync(mkdtempSync(path.join(tmpdir(), "comforge-candidate-")));
@@ -55,9 +59,15 @@ function run(cmd: string, args: string[], cwd: string, env = process.env): strin
   return r.stdout;
 }
 
-/** Studio's engine with the two candidates in place of the pinned releases. */
+/** Studio's engine: the staged one, or a copy with the two candidates in place of the pinned releases. */
 function stageEngine(): { engine: string; packages: Record<string, string> } {
   const engine = path.join(work, "engine");
+  if (published) {
+    run(process.execPath, ["scripts/build-engine.ts"], DESKTOP);
+    cpSync(path.join(DESKTOP, "src-tauri/resources/engine"), engine, { recursive: true });
+    const { packages } = JSON.parse(readFileSync(path.join(engine, "integrity.json"), "utf8"));
+    return { engine, packages };
+  }
   mkdirSync(path.join(engine, "engine"), { recursive: true });
   for (const f of readdirSync(path.join(DESKTOP, "engine")))
     if (f.endsWith(".ts"))
