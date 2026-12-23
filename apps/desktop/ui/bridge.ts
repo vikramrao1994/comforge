@@ -75,6 +75,16 @@ export interface Bridge {
     token: string,
     filename: string,
   ): Promise<{ saved: boolean; bytes: number; sha256: string }>;
+  /**
+   * Issue #216: starts an audit planned in this session, in a process of its own, and answers at
+   * once. With an agent, the native side asks first, in the engine's words.
+   */
+  auditStart(handle: string, planId: string): Promise<{ started: boolean }>;
+  /** The audit this application runs now, or how the last one ended. */
+  auditState(): Promise<AuditProcess>;
+  auditCancel(handle: string, runId: string): Promise<Json>;
+  /** Saves a job's handoff (facts and text, without local paths) where the person chooses. */
+  handoffSave(jobId: string, client: string): Promise<{ saved: boolean; bytes: number }>;
   secretSet(repositoryKey: string, name: string): Promise<{ account: string }>;
   /**
    * Each bound account's state in the credential store (issue #206): never a value. A 0.1.5
@@ -127,6 +137,14 @@ export interface Bridge {
   updateInstall(): Promise<Json>;
 }
 
+export interface AuditProcess {
+  state: "idle" | "running" | "ended";
+  planId?: string;
+  handle?: string;
+  run?: { runId: string; state: string } | null;
+  problem?: NativeError | null;
+}
+
 export type SignInState = {
   state: "none" | "waiting" | "done" | "failed";
   code?: string;
@@ -164,6 +182,10 @@ export function nativeBridge(invoke: Invoke): Bridge {
     artifactCancel: (request) => call("artifact_cancel", { request }),
     artifactRelease: (token) => call("artifact_release", { token }),
     artifactSave: (token, filename) => call("artifact_save", { token, filename }),
+    auditStart: (handle, planId) => call("audit_start", { handle, planId }),
+    auditState: () => call("audit_state"),
+    auditCancel: (handle, runId) => call("audit_cancel", { handle, runId }),
+    handoffSave: (jobId, client) => call("handoff_save", { jobId, client }),
     secretSet: (repositoryKey, name) => call("secret_set", { repositoryKey, name }),
     secretStatus: (accounts) => call("secret_status", { accounts }),
     secretDelete: (account) => call("secret_delete", { account }),

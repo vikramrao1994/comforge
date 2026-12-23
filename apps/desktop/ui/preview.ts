@@ -9,6 +9,15 @@ import Gallery from "./gallery/Gallery.vue";
 import { useBridge, useDispatcher } from "./store.ts";
 import "./styles.css";
 import { artifactSet } from "./test/artifactFixtures.ts";
+import {
+  CLAUDE_OPTIONS,
+  ESTIMATE,
+  fakeAudits,
+  HANDOFF,
+  NEWER,
+  report,
+  run,
+} from "./test/auditFixtures.ts";
 import { event, type Fake, fakeBridge, job, update } from "./test/fake.ts";
 import ui from "./ui.ts";
 import { openWindow } from "./window.ts";
@@ -866,6 +875,91 @@ const scenarios: Record<string, () => Fake> = {
   },
 };
 
+// Issue #216: Repository Health, a held job continued by hand, and an approval's model.
+const AUDITS = { cli: "0.29.0", dispatch: "0.9.0" };
+const audited = (over: Parameters<typeof run>[1] = {}, noReport = false) => {
+  const r = run(1, over);
+  const older = run(2, {
+    commit: NEWER,
+    current: false,
+    mode: "quick",
+    startedAt: "2026-12-21T16:05:00.000Z",
+    counts: { high: 1, medium: 2 },
+  });
+  return () =>
+    fakeBridge({
+      engine: AUDITS,
+      launchOptions: [CLAUDE_OPTIONS],
+      audit: fakeAudits({
+        runs: [r, older],
+        reports: noReport ? {} : { [r.runId]: report(r) },
+        frozen: true,
+      }),
+    });
+};
+const heldByHand = (taken: boolean) => () => {
+  const jobId = id(3);
+  return fakeBridge({
+    engine: AUDITS,
+    jobs: [
+      job({
+        jobId,
+        state: "blocked",
+        reason: taken ? "manual-takeover" : "agent-usage-limit",
+        authorized: true,
+        attempts: 2,
+        agent: "claude-code",
+        ...(taken
+          ? {
+              manual: {
+                state: "active" as const,
+                takenAt: "2026-12-23T09:50:00.000Z",
+                head: NEWER,
+                returnedAt: null,
+              },
+            }
+          : {}),
+      }),
+    ],
+    handoffs: {
+      [jobId]: {
+        handoff: HANDOFF(taken),
+        returnPlan: { head: NEWER, changed: true, outcome: "with-completion" },
+      },
+    },
+  });
+};
+Object.assign(scenarios, {
+  health: audited(),
+  "health-empty": () =>
+    fakeBridge({ engine: AUDITS, launchOptions: [CLAUDE_OPTIONS], audit: fakeAudits() }),
+  "health-running": audited({
+    state: "running",
+    endedAt: null,
+    hasReport: false,
+    counts: {},
+    checks: run(1).checks.map((c, i, all) =>
+      i === all.length - 1 ? { id: c.id, scope: c.scope, state: "running" } : c,
+    ),
+  }),
+  "health-failed": audited(
+    { state: "failed", reasonCode: "INTERRUPTED", hasReport: false, counts: {} },
+    true,
+  ),
+  "health-cancelled": audited({
+    state: "cancelled",
+    reasonCode: "CANCELLED",
+    current: false,
+    refCommit: NEWER,
+    checks: run(1).checks.map((c, i) => (i > 4 ? { ...c, state: "cancelled" as const } : c)),
+  }),
+  "health-old-engine": () => fakeBridge({ engine: { cli: "0.28.0", dispatch: "0.8.0" } }),
+  "handoff-offered": heldByHand(false),
+  "handoff-taken": heldByHand(true),
+  "approval-model": () =>
+    fakeBridge({ engine: AUDITS, launchOptions: [CLAUDE_OPTIONS], estimate: ESTIMATE }),
+});
+
 const params = new URLSearchParams(location.search);
 const bridge = (scenarios[params.get("scenario") ?? "inbox"] ?? scenarios.inbox)?.() as Fake;
 // The browser tests read what the window asked (`__calls`); the recordings change the synthetic
@@ -906,6 +1000,7 @@ if (view === "follow-up") useDispatcher(pinia).go({ name: "job", jobId: first("c
 if (view === "files")
   useDispatcher(pinia).go({ name: "job", jobId: first("completed"), query: "files" });
 if (view === "follow-up-round") useDispatcher(pinia).go({ name: "job", jobId: first("ready") });
+if (view === "health") useDispatcher(pinia).go({ name: "health", repositoryKey: "widgets" });
 if (view === "setup") useDispatcher(pinia).go({ name: "setup" });
 if (view === "blocked")
   useDispatcher(pinia).go({

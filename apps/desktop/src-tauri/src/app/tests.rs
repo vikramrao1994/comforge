@@ -95,6 +95,8 @@ fn rig() -> Rig {
     let app = App {
         engine: EngineClient::new(launcher.clone()),
         reads: EngineClient::new(launcher.clone()),
+        audits: EngineClient::new(launcher.clone()),
+        audit: Default::default(),
         info: EngineInfo { launcher, verification: "development".into(), problem: None },
         supervisor: Supervisor::new(Duration::from_secs(5)),
         workspace: Workspace::default(),
@@ -1338,4 +1340,87 @@ fn an_artifact_fetch_names_a_known_repository_a_real_id_and_nothing_else() {
     assert_eq!(suggested_name(".hidden"), "hidden");
     assert_eq!(suggested_name("a\u{0}b\nc.png"), "abc.png");
     assert_eq!(suggested_name("/"), "artifact");
+}
+
+/// Issue #216: what may start an audit. The pinned engine has no audit yet: it says so itself, and
+/// the plans here are given as the newer engine answers them.
+fn audit_plan(id: &str, isolation: &str) -> Value {
+    json!({ "id": id, "repositoryKey": "widgets", "commit": "c".repeat(40), "isolation": isolation,
+        "effectivePolicy": "An agent reads only that copy.", "agent": { "client": "claude-code", "model": "sonnet" } })
+}
+const PLAN: &str = "aud-plan-00000000000000000000000000000001";
+
+fn ended(app: &App) -> Value {
+    for _ in 0..200 {
+        let s = app.audit.state();
+        if s["state"] == "ended" {
+            return s;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("the audit did not end");
+}
+
+#[test]
+fn an_audit_starts_only_from_a_plan_made_here_for_that_repository() {
+    let r = rig();
+    let checkout = go_repository(&r.root);
+    let handle = r.app.workspace.register(checkout.clone());
+    let other = r.app.workspace.register(checkout);
+    let app = Arc::new(r.app);
+    assert_eq!(audits::start(&app, &handle, PLAN).unwrap_err().code, "plan-unknown");
+    app.audit.remember(&handle, &audit_plan(PLAN, "static-only"));
+    assert_eq!(audits::start(&app, "repo-nobody", PLAN).unwrap_err().code, "repository-unknown");
+    if other != handle {
+        assert_eq!(audits::start(&app, &other, PLAN).unwrap_err().code, "plan-unknown");
+    }
+    // A quick audit starts no agent, so nothing is asked.
+    audits::start(&app, &handle, PLAN).unwrap();
+    assert!(r.script.asked.lock().unwrap().is_empty());
+    let s = ended(&app);
+    // The pinned engine's own answer, kept for the window: never a run that did not happen.
+    assert!(s["run"].is_null() && s["problem"]["code"].is_string(), "{s}");
+    app.engines_shutdown();
+}
+
+#[test]
+fn a_deep_audit_is_confirmed_in_the_engines_words_and_declining_starts_nothing() {
+    let r = rig();
+    let handle = r.app.workspace.register(go_repository(&r.root));
+    let app = Arc::new(r.app);
+    app.audit.remember(&handle, &audit_plan(PLAN, "verified-read-only"));
+    assert_eq!(audits::start(&app, &handle, PLAN).unwrap_err().code, "cancelled");
+    assert_eq!(app.audit.state()["state"], "idle");
+    let asked = r.script.asked.lock().unwrap().clone();
+    assert_eq!(asked[0].0, "Start a deep audit");
+    for words in ["claude-code with sonnet", "An agent reads only that copy.", "your own account", "authorizes nothing"] {
+        assert!(asked[0].1.contains(words), "{}", asked[0].1);
+    }
+}
+
+#[test]
+fn an_audit_has_its_own_process_and_the_window_cannot_run_or_cancel_one_as_a_read() {
+    use crate::engine::{lane, Lane};
+    assert_eq!((lane("auditRun"), lane("auditPlan")), (Lane::Audits, Lane::Audits));
+    assert_eq!((lane("auditStatus"), lane("auditCancel")), (Lane::Reads, Lane::Authority));
+    let r = rig();
+    let handle = r.app.workspace.register(go_repository(&r.root));
+    for method in ["auditRun", "auditCancel"] {
+        assert_eq!(r.app.repository_read(&handle, method, json!({})).unwrap_err().code, "method-not-allowed");
+        assert_eq!(r.app.engine_read(method, json!({})).unwrap_err().code, "method-not-allowed");
+        assert_eq!(r.app.control_submit(method, json!({})).unwrap_err().code, "method-not-allowed");
+    }
+}
+
+/// Issue #216 (R2): the pinned engine knows no takeover yet: refused before any dialog.
+#[test]
+fn a_takeover_asks_nothing_when_the_engine_refuses_its_plan() {
+    let r = rig();
+    r.script.answer.store(true, Ordering::SeqCst);
+    let id = jobs(&r.app)[0]["jobId"].as_str().unwrap().to_owned();
+    for action in ["takeover", "returnJob"] {
+        assert!(r.app.control_submit(action, json!({ "jobId": id, "expectHead": "a".repeat(40) })).is_err());
+    }
+    assert!(r.script.asked.lock().unwrap().is_empty());
+    assert!(r.app.handoff_save(&id, "generic").is_err());
 }

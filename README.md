@@ -150,6 +150,10 @@ change that relaxes any of these policies blocks until the owner accepts it for 
 These are checks, not a sandbox, so run them on a CI runner the agent does not control.
 [Guide and threat model](docs/guides/secure-agent-changes.md)
 
+**They find what is worth fixing.** `comforge audit` (cli 0.29.0) reads one commit and reports findings
+with their evidence, and what it did not check. It gives no score and changes nothing. Selected findings
+become a specification you edit. [Guide](docs/guides/audit-repository.md)
+
 **They hand each other files, not descriptions of files.** A revision supersedes the earlier
 mockup. Storage is GitHub's own (issue artifacts, attachments, release assets), so there is no
 service to run. [Guide](docs/guides/exchange-artifacts.md) · [demo](docs/demos/artifact-exchange.md)

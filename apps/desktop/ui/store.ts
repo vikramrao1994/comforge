@@ -32,6 +32,7 @@ export type RouteName =
   | "settings"
   | "new"
   | "knowledge"
+  | "health"
   | "workflows";
 export interface Route {
   name: RouteName;

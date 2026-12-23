@@ -676,12 +676,15 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `DetailSignatureSchema` | schema | — |
 | `DispatchConfigSchema` | schema | — |
 | `DispatchError` | class | — |
+| `ESTIMATE_SCHEMA` | constant | — |
 | `EVENT_DATA_VERSION` | constant | The `data.schemaVersion` of every Comforge dispatch CloudEvent. |
 | `EnqueueSchema` | schema | The external trigger input (`dispatch enqueue`, an n8n node, a CI step): typed identifiers only. |
 | `ExecutableRefusal` | class | — |
 | `FAILURE_CLASSES` | constant | Bounded recovery: what kind of failure a reason is, what the dispatcher may do about it by itself, and when. |
 | `FollowUpConfigSchema` | schema | 0.7.0: a repository's follow-up setting (`repositories.<key>.followUp`). |
 | `FollowUpGrantSchema` | schema | 0.7.0: the follow-up budget an owner signs into one authorization (`Authorization.followUp`). |
+| `HANDOFF_CLIENTS` | constant | — |
+| `HANDOFF_SCHEMA` | constant | 0.9.0 (issue #216, R2): a held job (or a read-only audit) handed to a person's own terminal agent. |
 | `HELD_STATES` | constant | States a job waits in: an owner command leaves them (`retry` for blocked and failed, `recover` for uncertain). |
 | `INPUTS_SCHEMA` | constant | Verified artifact handoff: the files an owner's authorization names as inputs of one job, read by the supervisor (never by the agent, which holds no GitHub c… |
 | `INPUT_EXTENSIONS` | constant | The only types an input may have: documents, data and images an agent reads. |
@@ -697,6 +700,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `LIFECYCLE_REFUSAL_EVENT_TYPE` | constant | A lifecycle action that was refused or failed, from the lifecycle's own refusal audit (kept apart from the initiative's record, which a refusal never changes). |
 | `LIFECYCLE_STEPS` | constant | What happened, from a closed set. |
 | `LOOKBACK_MS` | constant | How far behind its cursor a reader looks again. |
+| `LaunchProfileSchema` | schema | — |
 | `LeaseLost` | class | Thrown to a holder whose lease is gone: it must stop, and touches nothing more. |
 | `LifecycleDataSchema` | schema | — |
 | `LifecycleError` | class | A lifecycle refusal (`code` is the lifecycle's error code) or failure, typed. |
@@ -712,12 +716,15 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `MAX_LAUNCHES` | constant | — |
 | `MAX_PREPARED_LIFETIME_MS` | constant | How long a prepared request may wait for its approval, at most: an approval is a person's, in minutes. |
 | `MAX_SECRETS` | constant | — |
+| `MIN_SAMPLES` | constant | — |
 | `MIN_WEBHOOK_KEY_BYTES` | constant | The shortest signing key delivery accepts, in bytes. |
+| `ManualHandoffSchema` | schema | — |
 | `McpServerSchema` | schema | — |
 | `NO_POLICY_SUPPORT` | constant | — |
 | `OUTCOME_JSON_SCHEMA` | constant | The JSON Schema an agent client validates its final answer against. |
 | `OUTCOME_LINE` | constant | The line an agent may print to report its outcome when the client has no structured output. |
 | `OWNER_SCHEMA` | constant | One state directory per repository on this account (issue #175, AUTH-07). |
+| `ObservedUsageSchema` | schema | — |
 | `OutcomeSchema` | schema | What the agent reports at the end. |
 | `PORTS_VERSION` | constant | The dispatcher's seams, versioned with the package. |
 | `PREFLIGHT_CHECKS` | constant | 0.4.0 (issue #175 revision, R2): the launch preflight, in the launch's own context: the governed checkout the agent will work in, the PATH and policy it will… |
@@ -726,12 +733,14 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `PREPARED_SCHEMA` | constant | The schema of a portable prepared request, and the domain separator of its digest. |
 | `PREPARED_VERSION` | constant | The record format this build writes and reads. |
 | `PROBE_MAX_TOOLS` | constant | — |
+| `PROFILE_REFUSALS` | constant | — |
 | `PROVIDER_FAILURES` | constant | Why a provider refused a run, when the client's failure says so. |
 | `PROXY_REFUSAL` | constant | — |
 | `PinnedKeySchema` | schema | An Ed25519 public key the owner pinned, by its Comforge key id. |
 | `PreparedBindingSchema` | schema | What a record states about the work, independently of the payload it carries. |
 | `PreparedRequestSchema` | schema | One prepared control request, as a record any host can store. |
 | `PreparedRequesterSchema` | schema | The authenticated requester and the admission context observed when the request was prepared. |
+| `ProfileRefusal` | class | — |
 | `READINESS_REASONS` | constant | — |
 | `READINESS_STATUSES` | constant | 0.8.0 (issue #206, R1): whether a repository's declared checks can be *attempted* by a job of this dispatcher, before anyone authorizes it. |
 | `REASONS` | constant | Stable reason codes on a job, an event or a refusal. |
@@ -758,6 +767,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `answerSigningBytes` | function | — |
 | `answersInComment` | function | Answer envelopes in a comment body: candidates for `verifyAnswer`, nothing more. |
 | `approvalOf` | function | — |
+| `approximateTokens` | function | Two and a half to four characters per token covers English prose and code; it is a range. |
 | `backoffMs` | function | Capped exponential backoff with jitter: `base * 2^(n-1)`, at most `cap`, spread by up to `±jitter` of itself. |
 | `bindAuthorization` | function | Checks that an authorization names exactly this candidate: repository (name and id), ticket, issue, specification digest, kind, and for a revision the pull r… |
 | `brokerEvidence` | function | 0.8.0 (issue #206 R5): the evidence of one attempt from its broker's records. |
@@ -789,6 +799,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `deliverWebhooks` | function | One delivery pass over every target: events after each target's cursor, oldest first, in scope. |
 | `detailEventKey` | function | — |
 | `detailSigningKeyId` | function | The id of a dispatcher's detail-signing public key: SHA-256 of its SPKI DER, 16 hex digits. |
+| `dirtySummaryOf` | function | `git status --porcelain=v1 -z` as counts and a few paths. |
 | `discoverMcpServers` | function | Reads every client's MCP configuration for one repository checkout. |
 | `discoveredLaunch` | function | What an owner's handshake starts for one discovered server: its resolved command and its arguments as written (hidden ones included: they go to the process, … |
 | `discoveredRemote` | function | 0.8.0 (issue #206 R5): a discovered remote server's URL as a policy would name it (origin and path), for the owner's handshake. |
@@ -796,6 +807,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `entryUnder` | function | The client settings a launch uses under a policy: `enforce` replaces PATH and variables. |
 | `envelopeDigestOf` | function | The SHA-256 of an envelope's canonical form: its identity in records and replay checks. |
 | `envelopesInComment` | function | Extracts envelopes from a comment body: a fenced `json` block preceded by the marker comment. |
+| `estimateTokens` | function | — |
 | `eventKey` | function | The journal's total order (time, job, sequence): the key a cursor names. |
 | `eventMatches` | function | — |
 | `exportPrepared` | function | The portable record of one prepared request, and the digest of its exact bytes. |
@@ -809,6 +821,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `generateSealKeys` | function | A new recipient key pair (PEM), for a host or a dispatcher. |
 | `gitTracked` | function | Git's own answer, in the fresh checkout, with a minimal environment. |
 | `githubPollSource` | function | Polls one repository's tracker. |
+| `handoffId` | function | — |
+| `handoffText` | function | One line of text from outside: control characters and secret-shaped values gone, bounded. |
 | `heartbeatEvent` | function | A dispatcher heartbeat: not a journal event; its id is unique per instant. |
 | `hookWords` | function | A hook's command as words: the project-dir variable filled in, quotes and assignments dropped. |
 | `inputFromManifest` | function | The authorized input for a managed artifact, from its manifest (as `comforge artifacts list` or `@comforge/artifacts`' `list` reports it): what a host puts i… |
@@ -854,21 +868,27 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `probeEnvironment` | function | — |
 | `probeRemote` | function | 0.8.0 (issue #206 R5): the owner's handshake with a remote server, made by the dispatcher as its broker would: initialize and tools/list, under a deadline. |
 | `probeResult` | function | — |
+| `profileEnvironment` | function | The variables a profile's limits set, by the adapter's own fixed names. |
+| `profileHolds` | function | Whether an approved profile still holds: the same client, options and configuration, and a choice they allow. |
+| `profileOptions` | function | What may be chosen for one client now: its documented options within the trusted configuration. |
 | `providerFailureIn` | function | Reads a failed run's text for a provider refusal. |
 | `readRegular` | function | A file an agent could have written, read safely: a regular file only (never a link, a FIFO or a device, which would block or never end), opened without follo… |
 | `readSecretFile` | function | Reads an operator env file: a regular file (never a link), owned by this user, readable by nobody else, outside every configured and governed checkout. |
 | `redactDeep` | function | Masks every exact value in every string of a JSON-like structure. |
 | `refusalEventKey` | function | — |
 | `releaseRepositories` | function | Gives up what `stateDirectory` holds; another directory's entries are left as they are. |
+| `renderHandoff` | function | The text to paste. |
 | `repositoryEntry` | function | The repository entry for an `owner/name`, case-insensitively; null when not allowlisted. |
 | `requestIdFor` | function | A request's id: stable for one attempt's one request. |
 | `resolveDispatchKeys` | function | The keys a signed authorization or command of one repository is verified against. |
 | `resolveExecutable` | function | The real path of the client executable: the configured absolute path, or the first match on PATH. |
+| `resolveProfile` | function | The profile a request makes, or a typed refusal. |
 | `resolveProgram` | function | Where a program word resolves: on the agent's PATH, or (with a slash) in the checkout. |
 | `resolveSecrets` | function | The launch's secrets: checked against the client, the grant and the control plane, then resolved fresh from their source. |
 | `restartPaths` | function | — |
 | `restorePrepared` | function | Reads one persisted record back as the exact request it was. |
 | `runPreflight` | function | — |
+| `runSupervised` | function | — |
 | `safeInputName` | function | Why a name is unsafe, or null when it is one safe file name. |
 | `scanCheckoutBoundary` | function | — |
 | `scopeApproved` | function | Whether a grant approves exactly this scope (null scope: nothing needs approving). |
@@ -894,6 +914,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `toolEvidence` | function | Builds the evidence for one attempt from the proxy's record (null: no record was written). |
 | `toolSchemaDigest` | function | The digest a pin is compared with: SHA-256 of the canonical JSON of a tool's input schema. |
 | `toolStatus` | function | — |
+| `totalTokens` | function | Every token a run was billed or metered for: reasoning is inside output, so not added. |
 | `validOutcome` | function | — |
 | `validateEnvelope` | function | Validates a signed envelope exactly as a dispatcher would (form, key, signature, lifetime), without binding it to a job: what a host checks before publishing… |
 | `verifyAnswer` | function | Form, key, signature and lifetime: binding to a request is the dispatcher's. |
@@ -1060,6 +1081,13 @@ Every runtime export of every published subpath. Types are exported alongside an
 | Export | Kind | Summary |
 |---|---|---|
 | `ARTIFACT_BATCH_SCHEMA` | constant | The schema of the digest a `publish-artifacts` grant binds (`batch`). |
+| `AUDIT_CONFIG_FILE` | constant | `comforge.audit.json` (optional): the indicators a repository chose for itself. |
+| `AUDIT_SCHEMAS` | constant | — |
+| `AUDIT_SCOPES` | constant | Repository health audits: the versioned records (issue #216). |
+| `AuditComparisonSchema` | schema | — |
+| `AuditConfigSchema` | schema | — |
+| `AuditPlanSchema` | schema | — |
+| `AuditReportSchema` | schema | — |
 | `BRIEF_EXPANSIONS` | constant | Sections `brief` leaves out unless named in `expand`; each is one `status` call away. |
 | `BRIEF_SCHEMA` | constant | — |
 | `CLI_CAPABILITIES` | constant | Capabilities the CLI can use; each maps to exactly one @comforge/github write kind. |
@@ -1089,11 +1117,13 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `artifactBatchDigest` | function | The digest of one exact attachment: destination, operation, publication options and every planned file (name, type, size, SHA-256, storage and visibility). |
 | `artifactReadable` | function | Whether `file` may be read remotely under the trusted configuration's artifact policy. |
 | `assertCompletionLinkUnambiguous` | function | Refuses a body whose completion-link block is ambiguous: a marker twice, an end before its begin, a lone marker, or blocks in two namespaces (an earlier name… |
+| `auditCloudEvent` | function | An event as CloudEvents 1.0. |
 | `brief` | function | The resume essentials of one initiative in one read: where it is, what its checkout holds, whether the recorded validation, publication and completion are of… |
 | `capabilities` | function | — |
 | `checkManifest` | function | The generic checks: schema, triggers unique across categories, referenced files present. |
 | `classifyIntent` | function | Classifies a task. |
 | `cleanup` | function | — |
+| `compareReports` | function | What changed between two runs of one repository. |
 | `complete` | function | — |
 | `completionLinkBlock` | function | The completion-link block of a body, or null. |
 | `completionProtocol` | function | — |
@@ -1107,12 +1137,14 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `detectSecrets` | function | — |
 | `discussionProtocol` | function | The discussion-comment wire format, bound to the trusted configuration. |
 | `doctor` | function | — |
+| `draftRemediation` | function | — |
 | `governanceCommands` | constant | The same commands over a supplied governance context (a checkout-free host). |
 | `init` | function | — |
 | `intentClasses` | function | The classes in force: the defaults, with a repository's additions and replacements merged. |
 | `issueComments` | function | — |
 | `main` | function | Runs one invocation; returns the exit status. |
 | `migrate` | function | — |
+| `openAudits` | function | — |
 | `openContext` | function | — |
 | `parseArgs` | function | — |
 | `parseConfig` | function | — |

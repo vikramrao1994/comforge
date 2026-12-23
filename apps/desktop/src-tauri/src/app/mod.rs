@@ -116,6 +116,10 @@ pub struct App {
     /// The read lane (#201, R2): a second engine process for reads that write nothing
     /// (`engine::READ_LANE`), started when first needed, so they never hold the authority lane.
     pub reads: EngineClient,
+    /// The audit process (issue #216), started when an audit is first planned.
+    pub audits: EngineClient,
+    /// Plans made in this session and the audit running now (audits.rs).
+    pub audit: audits::Audits,
     pub info: EngineInfo,
     pub supervisor: Supervisor,
     pub workspace: Workspace,
@@ -185,13 +189,15 @@ impl App {
         match crate::engine::lane(method) {
             crate::engine::Lane::Reads => &self.reads,
             crate::engine::Lane::Authority => &self.engine,
+            crate::engine::Lane::Audits => &self.audits,
         }
     }
 
-    /// Ends both engine processes (before the bundle is replaced, and when the application quits).
+    /// Ends every engine process (before the bundle is replaced, and when the application quits).
     pub fn engines_shutdown(&self) {
         self.engine.shutdown();
         self.reads.shutdown();
+        self.audits.shutdown();
         self.files.clear();
     }
 
@@ -240,13 +246,17 @@ impl App {
         if !params.is_object() {
             return Err(AppError::new("params-invalid", "parameters must be an object"));
         }
-        let timeout =
-            if matches!(method, "doctor" | "readiness" | "reconcilePlan" | "scanPreview") { NETWORK_TIMEOUT } else { READ_TIMEOUT };
+        let timeout = if matches!(method, "doctor" | "readiness" | "reconcilePlan" | "scanPreview" | "estimate" | "handoff") {
+            NETWORK_TIMEOUT
+        } else {
+            READ_TIMEOUT
+        };
         self.ready()?;
         Ok(self.client(method).call(method, params, timeout)?.result)
     }
 }
 
+pub mod audits;
 mod config;
 mod connections;
 mod controls;

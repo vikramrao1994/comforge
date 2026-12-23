@@ -1,0 +1,31 @@
+{
+  "schema": "comforge-audit-comparison/v1",
+  "previousRunId": "aud-run-c9e2acc14aa51853f67d14318a41ab31",
+  "currentRunId": "aud-run-9001c00de0eaf637a96db361d809720a",
+  "previousCommit": "477fa58967b09b38a559883cce6063b3160b1165",
+  "currentCommit": "83bf1c53f53f44e323e9a7d64b83bcf4dc210a0c",
+  "comparable": false,
+  "introduced": [],
+  "persistent": [
+    "0d082e68ab585f6f9782a5981faa53c24b75390749cb0e396aa8adb66e658bba",
+    "10e0f2478c5fae0a7b2204807e90b2b88cb1c11f184e42eaa7f4ea96db949517",
+    "21f4f87350de527d69a300e4b61f16fcbf343a015580bdd90096162ef2ddaabf",
+    "3d41e6efe689cf68523f8fad3349cba296f29cf65d5c8c9865d38deca573a502",
+    "4bd0df4fe20b32bc70793fba1e3002f37b85ef356ec74943a59e17e4287c3ef3",
+    "56a5a9afcbeeab50c642444f4dc1622d6b95092bb8e4cccc24d7def6e6cca2b2",
+    "67cfc0cf28f85c9be4611c9f0fd76942863366ef79b932be6a58abc8e53ebc86",
+    "68c93ef8044d8ca33659346d46478d0a933124191e1ad25284e53bd5a10c39fd",
+    "e6d71a4185bbdde6a0d5c406d568b627894027fe4a2a83ae8e30cfcf39556c2c"
+  ],
+  "resolved": [
+    "37de553fa33f69bba7e652002bec72cc1f7f580f5bf0ee0bb8fb92b095af4cf0",
+    "4c9332ced8d0067b8d80ba1b45fb024a657874064cb2de2f4e492d528204f108",
+    "c60c1a17d774a3d8555ca004388b453d1a0bce2793df14bab963a855027b4e39",
+    "e3192ca781c8613319ca0dd4200d5b6777ff6e6f21f66f605730f018d4eb652c",
+    "f560e820a015a41e3feebcfec305c479ed095d9e274da5b1581a585e60f18f66"
+  ],
+  "unknown": [],
+  "reasons": {
+    "security.change": "PREVIOUS_INCOMPLETE"
+  }
+}

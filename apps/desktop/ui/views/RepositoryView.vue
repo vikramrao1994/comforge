@@ -11,6 +11,7 @@
 import { computed, nextTick, onMounted, ref } from "vue";
 import AppNotice from "../components/AppNotice.vue";
 import StatusTag from "../components/StatusTag.vue";
+import { AUDIT_LABEL, auditScopes } from "../audits.ts";
 import { type Label, clockTime } from "../model.ts";
 import { readiness } from "../presentation.ts";
 import { provideRepositoryDraft } from "../repositoryDraft.ts";
@@ -165,7 +166,11 @@ const leaveAtOnce = (_el: Element, done: () => void) => done();
         {{ onboarding.repository.defaultBranch ?? "base branch unknown" }}<template v-if="inferred"> (inferred, not confirmed by the remote)</template>
       </p>
     </div>
-    <StatusTag :label="stateLabel" />
+    <div class="bar">
+      <StatusTag :label="stateLabel" />
+      <!-- Issue #216: the audit starts from where the person is; the scope is preselected, never widened. -->
+      <UButton v-if="key" color="neutral" variant="outline" icon="i-lucide-stethoscope" @click="store.go({ name: 'health', repositoryKey: key, query: auditScopes(tab) })">{{ AUDIT_LABEL[tab] ?? "Audit repository" }}</UButton>
+    </div>
   </div>
   <AppNotice v-if="problem" tone="error">{{ problem }}</AppNotice>
   <AppNotice v-if="key && !repo.identity.value.ok" tone="error">{{ repo.identity.value.message }} {{ repo.identity.value.recovery }}</AppNotice>

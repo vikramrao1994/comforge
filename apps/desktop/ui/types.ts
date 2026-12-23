@@ -160,6 +160,19 @@ export interface JobSummary {
   followUp?: FollowUpView | null;
   /** dispatch 0.7.0+: on a follow-up round's job, where its authority comes from. */
   followUpOf?: { root: string; round: number; trigger: "ci" | "review"; evidence: string[] } | null;
+  /** dispatch 0.9.0+ (issue #216, R2): a person continues the job in their own terminal. */
+  manual?: {
+    state: "active" | "returned";
+    takenAt: string;
+    head: string;
+    returnedAt: string | null;
+  } | null;
+  /** dispatch 0.9.0+: the model, effort and limits its approval names. */
+  profile?: { client: string; modelId?: string; effort?: string } | null;
+  /** dispatch 0.9.0+: the last launch's token usage, as its client reported it. */
+  usage?:
+    | (import("./profiles.ts").Observed & { attempt: number; requestedModel: string | null })
+    | null;
 }
 
 export interface JobChecks {

@@ -111,6 +111,14 @@
         "bun test --isolate packages/artifacts/test packages/cli/test/artifacts.test.ts packages/mcp/test/artifacts.test.ts"
       ]
     },
+    "repository-health": {
+      "label": "Repository health audits (`comforge audit`)",
+      "triggers": ["audit", "repository health", "health audit", "audit finding", "deep audit", "audit report", "snapshot reader"],
+      "files": ["packages/cli/src/audit", "packages/cli/src/commands/audit.ts", "packages/cli/test/audit.test.ts"],
+      "skills": ["contributor-package-development", "contributor-security-changes"],
+      "docs": ["docs/guides/audit-repository.md", "docs/decisions/0017-repository-health-audits.md", "docs/reference/cli.md"],
+      "validation": ["bun test --isolate packages/cli/test/audit.test.ts packages/cli/test/auditDeep.test.ts packages/cli/test/auditLifecycle.test.ts"]
+    },
     "local-dispatch": {
       "label": "@comforge/dispatch: the optional local agent dispatcher",
       "triggers": [

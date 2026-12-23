@@ -514,6 +514,23 @@ fn artifact_release(app: Shared, token: String) {
 fn artifact_save(app: Shared, token: String, filename: String) -> Result<Value> {
     app.artifact_save(&token, &filename)
 }
+/// Starts a planned audit in the audit process and answers at once (issue #216).
+#[tauri::command(async)]
+fn audit_start(app: Shared, handle: String, plan_id: String) -> Result<Value> {
+    app::audits::start(app.inner(), &handle, &plan_id)
+}
+#[tauri::command(async)]
+fn audit_state(app: Shared) -> Value {
+    app.audit.state()
+}
+#[tauri::command(async)]
+fn audit_cancel(app: Shared, handle: String, run_id: String) -> Result<Value> {
+    app.audit_cancel(&handle, &run_id)
+}
+#[tauri::command(async)]
+fn handoff_save(app: Shared, job_id: String, client: String) -> Result<Value> {
+    app.handoff_save(&job_id, &client)
+}
 #[tauri::command(async)]
 fn repository_preview(app: Shared, handle: String, kind: String, params: Value) -> Result<Value> {
     app.repository_preview(&handle, &kind, params)
@@ -821,6 +838,8 @@ fn main() {
             let state = Arc::new(App {
                 engine: EngineClient::new(info.launcher.clone()),
                 reads: EngineClient::new(info.launcher.clone()),
+                audits: EngineClient::new(info.launcher.clone()),
+                audit: Default::default(),
                 info,
                 supervisor: supervisor::Supervisor::default(),
                 workspace: plans::Workspace::default(),
@@ -935,6 +954,10 @@ fn main() {
             artifact_cancel,
             artifact_release,
             artifact_save,
+            audit_start,
+            audit_state,
+            audit_cancel,
+            handoff_save,
             repository_preview,
             repository_apply,
             repository_rebuild_knowledge,

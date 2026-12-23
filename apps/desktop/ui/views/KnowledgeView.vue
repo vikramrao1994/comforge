@@ -182,6 +182,8 @@ async function rebuild(key: string) {
       <h1 tabindex="-1">Knowledge</h1>
       <p class="lead">Committed decisions, reports and guides. Read-only; no model is called.</p>
     </div>
+    <!-- Issue #216: one repository's documents, checked against its source. -->
+    <UButton v-if="selected.length === 1" color="neutral" variant="outline" icon="i-lucide-stethoscope" @click="store.go({ name: 'health', repositoryKey: selected[0], query: 'audit:documentation' })">Audit documentation</UButton>
   </div>
 
   <EmptyState v-if="!repositories.length" title="No repository to search yet" body="Knowledge is read from the repositories this application routes. Add one in Repositories." icon="i-lucide-book-open">

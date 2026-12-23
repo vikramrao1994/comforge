@@ -35,8 +35,11 @@ pub const READ_METHODS: &[&str] = &[
     "configValidate",
     "deliveryStatus",
     "doctor",
+    "estimate",
     "events",
+    "handoff",
     "inspect",
+    "launchOptions",
     "lifecycleEvents",
     "mcpServers",
     "policy",
@@ -44,8 +47,10 @@ pub const READ_METHODS: &[&str] = &[
     "reconcilePlan",
     "recoverPlan",
     "retryPlan",
+    "returnPlan",
     "scanPreview",
     "status",
+    "takeoverPlan",
     "versions",
 ];
 
@@ -59,6 +64,10 @@ pub const READ_METHODS: &[&str] = &[
 pub enum Lane {
     Authority,
     Reads,
+    /// Issue #216: planning and running an audit, for minutes at a time, in a process of its own.
+    /// It writes only the audit's state, outside every repository; cancelling is not here, so a
+    /// running audit cannot hold it back.
+    Audits,
 }
 
 /// The methods the read lane answers: each only reads (files, git, GitHub), never writes.
@@ -74,10 +83,23 @@ pub const READ_LANE: &[&str] = &[
     "capabilities",
     "mcpServers",
     "readiness",
+    // Issue #216: an audit's records are read while it runs. (Reading a run whose process is gone
+    // records that it was interrupted: the audit's own state, by compare-and-swap.)
+    "auditList",
+    "auditStatus",
+    "auditReport",
+    "auditCompare",
+    "auditDraft",
+    "auditHandoff",
+    "estimate",
+    "handoff",
+    "launchOptions",
 ];
 
 pub fn lane(method: &str) -> Lane {
-    if READ_LANE.contains(&method) {
+    if matches!(method, "auditPlan" | "auditRun") {
+        Lane::Audits
+    } else if READ_LANE.contains(&method) {
         Lane::Reads
     } else {
         Lane::Authority

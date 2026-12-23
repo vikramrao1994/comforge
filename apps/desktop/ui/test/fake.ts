@@ -74,6 +74,13 @@ export interface Fake extends Bridge {
     /** What the native side knows about updates, and what the next check finds. */
     update: UpdateState;
     offers: boolean;
+    /** Issue #216: the repository's audits; absent: the engine has no `comforge audit`. */
+    audit?: import("./auditFixtures.ts").FakeAudits;
+    /** Issue #216 (R2): a held job's handoff, and what returning it would do, by job id. */
+    handoffs?: Record<string, { handoff: Json; returnPlan?: Json | { code: string; message: string; detail: Json } }>;
+    /** Issue #216 (R2): what each client lets the person choose, and an estimate. */
+    launchOptions?: Json[];
+    estimate?: Json;
     /** The specification digest `inspect` reports (a change makes an open review stale). */
     digest?: string;
     /** More of a job's record, by job id, merged into what `inspect` returns (delivery, heads…). */
@@ -364,6 +371,14 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
               { id: "isolation", status: "warn", detail: "attended" },
             ],
           } as never;
+        if (method === "launchOptions") return { clients: (state.launchOptions ?? []).filter((c) => c.client === params.client) } as never;
+        if (method === "estimate") return { estimate: state.estimate ?? null } as never;
+        if (method === "handoff" || method === "returnPlan") {
+          const h = state.handoffs?.[String(params.jobId)];
+          const answer = method === "handoff" ? h?.handoff : h?.returnPlan;
+          if (!answer || "code" in answer) return Promise.reject(answer ?? { code: "usage", message: `no ${method}`, detail: {} }) as never;
+          return answer as never;
+        }
         if (method === "policyRead") return policyFile(String(params.kind)) as never;
         // cli 0.28.0+: the engine's reconciliation evidence for a held job (synthetic).
         if (method === "reconcilePlan")
@@ -463,6 +478,10 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
             },
           } as never;
         if (method === "policyRead") return policyFile(String(params.kind)) as never;
+        if (method.startsWith("audit")) {
+          if (!state.audit) return Promise.reject({ code: "usage", message: "unknown command audit", detail: {} }) as never;
+          return state.audit.read(method, params) as never;
+        }
         if (method === "knowledgeStatus") return { kind: "status", freshness: freshness(), index: { documents: 214, sections: 3110 } } as never;
         if (method === "knowledgeSearch") return knowledgeSearch(String(params.query)) as never;
         if (method === "knowledgeGet") return knowledgeGet(String(params.path), params.section as string | undefined) as never;
@@ -618,6 +637,18 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         if (!bytes) return Promise.reject({ code: "artifact-released", message: "the file is not held any more; open it again", detail: {} }) as never;
         return { saved: true, bytes: bytes.length, sha256: "" };
       }),
+    auditStart: (handle, planId) =>
+      record("auditStart", [handle, planId], () => {
+        state.audit?.start(planId);
+        return { started: true };
+      }),
+    auditState: () => record("auditState", [], () => state.audit?.state() ?? { state: "idle" as const }),
+    auditCancel: (handle, runId) =>
+      record("auditCancel", [handle, runId], () => {
+        state.audit?.cancel(runId);
+        return {};
+      }),
+    handoffSave: (jobId, client) => record("handoffSave", [jobId, client], () => ({ saved: true, bytes: 1200 })),
     secretSet: (key, name) => record("secretSet", [key, name], () => ({ account: `CFDS_${key.toUpperCase()}__${name}` })),
     secretStatus: (accounts) =>
       record("secretStatus", [accounts], () =>

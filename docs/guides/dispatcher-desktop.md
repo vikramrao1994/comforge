@@ -408,6 +408,40 @@ Arrow keys move between files and Escape returns to the row you opened. A file w
 says it is revoked or expired is let go, never shown again. A matching checksum says who published
 the bytes, not that they are safe to run. Workflow rows have the same **Files** entry.
 
+## Audit a repository's health
+
+**Repository Health** shows what one commit's checks found, with evidence, and what was not checked
+([how audits work](audit-repository.md)). It needs a version that bundles cli 0.29.0; an earlier one
+says so.
+
+1. Choose **Audit repository**, there or on a repository's page. The tabs Readiness, Capabilities and
+   Governance, and Knowledge, preselect their own category.
+2. Choose the categories, and **Quick** (fixed checks) or **Deep** (also an agent that can only read a
+   copy of the commit). The panel shows the commit, what will be read and which checks cannot run. A
+   deep audit is confirmed in a system dialog.
+3. Open a finding for its lines, why it matters and a suggested change.
+4. Select findings and choose **Preview remediation**. Edit the draft, then continue to **New
+   specification**, where publishing is reviewed and confirmed as usual. It authorizes no work.
+5. After the work is delivered, audit again and compare the two under **History**.
+
+An audit goes on when you leave the screen, and closing the application ends it.
+
+## Continue a stopped job in your own terminal
+
+On a blocked or failed job, **Continue manually…** shows the checkout, its head, uncommitted changes and
+the prompt for Claude Code, Codex or another agent. **Take over…** asks in a system dialog. Then copy the
+prompt, work and commit in your terminal, and choose **Return to the dispatcher…**. **Retry** verifies
+your commits without another launch
+([what is checked](local-dispatch.md#continue-a-held-job-in-your-own-terminal)).
+
+**Save context pack** writes the same facts to a file, without this computer's paths.
+
+## Choose a model when you approve
+
+**Agent and model** on the approval screen offers the models your configuration allows, with an estimate
+of the starting context. The expected total appears only after five comparable launches
+([details](local-dispatch.md#choose-the-model-for-one-launch)).
+
 ## Search knowledge
 
 **Knowledge** (in the command palette, ⌘K or Ctrl+K, and a repository's Governance tab) searches the committed decisions, reports and guides of up to three repositories,

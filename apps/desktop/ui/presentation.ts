@@ -97,6 +97,9 @@ function readStatus(job: JobSummary): JobStatus {
     next: string | null = why?.next ?? null,
   ): JobStatus => ({ label, phase, headline, reason: why, code: job.reason, next, action });
 
+  /** Issue #216: the checkout is the person's until they return it; no control of ours is next. */
+  const byHand = () => status("needs-you", "You are continuing this job in your own terminal.");
+
   if (job.cancelRequested && (isActive(job) || job.state === "uncertain"))
     return status(
       "waiting",
@@ -184,6 +187,7 @@ function readStatus(job: JobSummary): JobStatus {
       return status("done", "Completed.", null, null);
     }
     case "blocked": {
+      if (job.manual?.state === "active") return byHand();
       // Issue #206 R3: the precise cause, not "blocked": a launch refused before it started names
       // what was missing, and says that no launch was used; a changed policy needs a new approval.
       const remedy =
@@ -208,6 +212,7 @@ function readStatus(job: JobSummary): JobStatus {
       });
     }
     case "failed":
+      if (job.manual?.state === "active") return byHand();
       return status("stopped", "Failed.", { kind: "retry", label: "Retry" });
     case "uncertain":
       return status(

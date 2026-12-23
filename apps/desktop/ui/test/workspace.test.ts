@@ -230,7 +230,7 @@ describe("the command palette", () => {
   const context = { repositories: [{ key: "widgets", repository: "example/widgets" }], jobs: [job({ jobId: J, ticket: "WIDGET-42" })] };
   test("every item is a place to go; nothing approves, publishes or writes", () => {
     const all = [...commands("", context), ...commands("widget", context), ...commands("approve", context)];
-    const routes = ["inbox", "workflows", "jobs", "knowledge", "repositories", "settings", "new", "repository", "job"];
+    const routes = ["inbox", "workflows", "jobs", "knowledge", "health", "repositories", "settings", "new", "repository", "job"];
     for (const c of all) expect(routes).toContain(c.target.name);
     expect(all.some((c) => /approve|publish|authorize|merge/i.test(c.label) && c.group !== "Knowledge")).toBe(false);
   });

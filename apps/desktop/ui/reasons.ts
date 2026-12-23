@@ -11,6 +11,18 @@ export interface Reason {
 }
 
 const REASONS: Record<string, Reason> = {
+  "manual-takeover": {
+    summary: "You are continuing this job in your own terminal.",
+    next: "Commit your work, then return the job so its head is verified.",
+  },
+  "manual-returned": {
+    summary: "You returned this job. Its head is not verified yet.",
+    next: "Retry: the repository's checks run on it, without another launch.",
+  },
+  "profile-changed": {
+    summary: "The model or options approved for this job are not allowed any more.",
+    next: "Review the approval and choose again.",
+  },
   "awaiting-authorization": {
     summary: "Waiting for your approval.",
     next: "Review the approval and authorize it, or leave it.",

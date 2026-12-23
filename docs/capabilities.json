@@ -65,6 +65,21 @@
       "limits": "docs/concepts/agent-security.md#what-this-does-not-do"
     },
     {
+      "id": "repository-health",
+      "label": "Audit a repository's health",
+      "packages": [
+        "@comforge/cli"
+      ],
+      "cli": [
+        "audit"
+      ],
+      "mcp": [],
+      "guide": "docs/guides/audit-repository.md",
+      "demos": [],
+      "recipes": [],
+      "limits": "docs/guides/audit-repository.md"
+    },
+    {
       "id": "artifacts",
       "label": "Exchange verified files between agents",
       "packages": [

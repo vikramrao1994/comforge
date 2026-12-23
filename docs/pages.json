@@ -163,6 +163,16 @@
       "keywords": ["desktop", "application", "gui", "tauri", "dispatcher", "inbox", "approve", "install", "tray", "unsigned", "update", "damaged", "notarized", "checksum", "download"]
     },
     {
+      "source": "docs/guides/audit-repository.md",
+      "label": "Audit a repository's health",
+      "group": "guides",
+      "type": "how-to",
+      "task": "audit-repository",
+      "audience": ["agent-user", "maintainer"],
+      "interfaces": ["cli", "typescript"],
+      "keywords": ["audit", "health", "findings", "broken links", "stale docs", "coverage", "compare", "remediation", "deep audit", "n8n"]
+    },
+    {
       "source": "docs/guides/exchange-artifacts.md",
       "label": "Exchange files",
       "group": "guides",
@@ -344,6 +354,7 @@
     { "source": "docs/decisions/0014-local-dispatch.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0015-dispatcher-desktop.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0016-desktop-release-and-updates.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0017-repository-health-audits.md", "group": "project", "sub": "decisions", "type": "explanation" },
 
     { "source": "docs/reports/documentation-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/documentation-002.md", "group": "project", "sub": "reports", "type": "evidence" },
@@ -380,6 +391,7 @@
     { "source": "docs/reports/studio-settings-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/studio-visual-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/studio-blank-window-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/repo-health-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/website-experience-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/desktop-permissions-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/dispatch-findings-001.md", "group": "project", "sub": "reports", "type": "evidence" },
