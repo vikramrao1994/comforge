@@ -128,6 +128,18 @@ The browser suite ran once as a whole: 258 passed, and two tests timed out becau
 seven minutes during them. Both passed when run again. A first soak of 20 minutes failed for a reason of
 its own: the proof's driver closes the application after 15.
 
+## Release
+
+Studio 0.1.8 was published on 22 December 2026 from `d6fa7fbb`, the merge of #215, as
+[`desktop/v0.1.8`](https://github.com/vikramrao1994/comforge/releases/tag/desktop%2Fv0.1.8): a
+pre-release, signed ad hoc and not notarized, as before. Its four installers were downloaded and match
+the release record and both checksum files. The record is `releases/desktop/0.1.8.json`; the website's
+download and the update feed follow it. The captures and the tour on the website are still those of
+0.1.7: the screens they show did not change.
+
+The first CI run of #215 failed on Linux: helpers that only macOS uses were unused code there. They are
+now built on macOS only.
+
 ## Limitations
 
 - **A real sleep, a locked screen and a closed lid were not tried on purpose.** The suspended scenario
