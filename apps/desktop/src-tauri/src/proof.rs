@@ -24,6 +24,21 @@ fn folder() -> Option<PathBuf> {
     std::env::var_os("COMFORGE_STUDIO_PROOF").map(PathBuf::from).filter(|p| p.is_absolute())
 }
 
+/// Notes when a native step of the start was reached, in epoch milliseconds, for scripts/perf.ts.
+pub fn mark(step: &str) {
+    use std::io::Write;
+    let Some(file) = folder().filter(|d| d.join("probe").exists()).map(|d| d.join("marks")) else { return };
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_micros()).unwrap_or(0) as f64 / 1000.0;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(file) {
+        let _ = writeln!(f, "{step} {at}");
+    }
+}
+
+/// The performance probe (issue #211, scripts/perf.ts): only when the run asks for it.
+pub fn probe() -> Option<String> {
+    folder().filter(|d| d.join("probe").exists()).map(|_| include_str!("probe.js").to_owned())
+}
+
 /// Whether the window counts as looked at: the proof says so in a file and takes nobody's focus.
 pub fn in_view() -> bool {
     folder().is_some_and(|d| d.join("in-view").exists())
