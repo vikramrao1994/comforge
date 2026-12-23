@@ -153,7 +153,11 @@ export function codexUsage(stdout: string): ObservedUsage {
   };
 }
 
-/** OpenCode: each finished step states its tokens; a step repeated by id is counted once. */
+/**
+ * OpenCode: each finished step states its tokens; a step repeated by id is counted once. Its
+ * `output` is the visible text only, with reasoning beside it: added here, so that reasoning is part
+ * of output for every client.
+ */
 export function opencodeUsage(stdout: string): ObservedUsage {
   const steps = new Map<string, Fields>();
   let last = "";
@@ -164,12 +168,17 @@ export function opencodeUsage(stdout: string): ObservedUsage {
     if (part.type !== "step-finish" || !part.tokens) continue;
     const t = part.tokens as Record<string, unknown>;
     const cache = (t.cache ?? {}) as Record<string, unknown>;
+    const visible = count(t.output);
+    const reasoning = count(t.reasoning);
     steps.set(
       typeof part.id === "string" ? part.id : `#${steps.size}`,
       defined({
         input: count(t.input),
-        output: count(t.output),
-        reasoning: count(t.reasoning),
+        output:
+          visible === undefined && reasoning === undefined
+            ? undefined
+            : (visible ?? 0) + (reasoning ?? 0),
+        reasoning,
         cacheRead: count(cache.read),
         cacheWrite: count(cache.write),
       }),
@@ -218,7 +227,7 @@ export interface TokenEstimate {
     p50: number;
     p90: number;
     sampleCount: number;
-    /** Of them, how many were cut short: their usage is a lower bound, so the forecast is too. */
+    /** Of them, how many were cut short. The forecast is the same however far they would have gone. */
     lowerBounds: number;
     window: string;
     method: string;
@@ -234,6 +243,24 @@ export interface TokenEstimate {
 /** Nearest-rank percentile of a sorted, non-empty list. */
 const percentile = (sorted: readonly number[], p: number): number =>
   sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)] as number;
+
+/**
+ * A percentile where some totals are only lower bounds. It is one number when it is the same
+ * whether those launches used no more than was seen or any amount more; otherwise it is not known.
+ */
+function boundedPercentile(samples: readonly UsageSample[], p: number): number | null {
+  const at = (cutShort: (total: number) => number) =>
+    percentile(
+      samples
+        .map(({ usage: u }) =>
+          u.completeness === "lower-bound" ? cutShort(totalTokens(u)) : totalTokens(u),
+        )
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+      p,
+    );
+  const least = at((total) => total);
+  return least === at(() => Number.POSITIVE_INFINITY) ? least : null;
+}
 
 /** Two and a half to four characters per token covers English prose and code; it is a range. */
 export function approximateTokens(characters: number): { low: number; high: number } {
@@ -260,9 +287,13 @@ export function estimateTokens(input: {
       s.usage.completeness !== "unavailable" &&
       Date.parse(s.endedAt) >= since,
   );
-  const totals = like.map((s) => totalTokens(s.usage)).sort((a, b) => a - b);
   const lowerBounds = like.filter((s) => s.usage.completeness === "lower-bound").length;
-  const enough = totals.length >= MIN_SAMPLES;
+  const complete = like.length - lowerBounds;
+  const enough = complete >= MIN_SAMPLES;
+  const p50 = enough ? boundedPercentile(like, 0.5) : null;
+  const p90 = enough ? boundedPercentile(like, 0.9) : null;
+  const known = p50 !== null && p90 !== null;
+  const cut = lowerBounds > 0 ? `; ${lowerBounds} more cut short, so only a lower bound` : "";
   return {
     schema: ESTIMATE_SCHEMA,
     modelId: input.modelId,
@@ -270,20 +301,22 @@ export function estimateTokens(input: {
       input.characters === null
         ? null
         : { ...approximateTokens(input.characters), method: "approximation" },
-    expectedTotal: enough
+    expectedTotal: known
       ? {
-          p50: percentile(totals, 0.5),
-          p90: percentile(totals, 0.9),
-          sampleCount: totals.length,
+          p50,
+          p90,
+          sampleCount: like.length,
           lowerBounds,
           window: `${SAMPLE_WINDOW_DAYS} days`,
           method: "nearest-rank percentiles of past launches, failed ones included",
-          confidence: totals.length >= 20 && lowerBounds === 0 ? "medium" : "low",
+          confidence: like.length >= 20 && lowerBounds === 0 ? "medium" : "low",
         }
       : null,
-    unavailable: enough
+    unavailable: known
       ? null
-      : `${totals.length} comparable launch${totals.length === 1 ? "" : "es"} in ${SAMPLE_WINDOW_DAYS} days; ${MIN_SAMPLES} are needed`,
+      : enough
+        ? `${lowerBounds} of ${like.length} comparable launches were cut short, and how far they would have gone changes the answer`
+        : `${complete} comparable complete launch${complete === 1 ? "" : "es"} in ${SAMPLE_WINDOW_DAYS} days; ${MIN_SAMPLES} are needed${cut}`,
     observed: input.observed ?? null,
     assumptions: [
       "The starting context is estimated from the text the dispatcher gives the agent, at 2.5 to 4 characters per token. No tokenizer of the model is used.",

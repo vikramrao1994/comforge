@@ -820,6 +820,10 @@
         "type": "string",
         "maxLength": 1024
       },
+      "gitDirectory": {
+        "type": "string",
+        "maxLength": 1024
+      },
       "checkpoint": {
         "type": "string",
         "minLength": 1,

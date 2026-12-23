@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import {
   dirtySummaryOf,
   handoffText,
@@ -247,6 +249,20 @@ describe("handoff", () => {
     expect(world.heads.get(checkout)?.sha).toBe(HEAD_2);
   });
 
+  test("an approval that expired meanwhile delivers nothing: the work is kept for a new one", async () => {
+    const { r, world, jobId, checkout } = await held("exit-1");
+    await take(r, jobId);
+    r.clock.now += 30 * 24 * 3_600_000;
+    world.heads.set(checkout, { sha: HEAD_2, clean: true });
+    world.tree = { outcome: claim() };
+    await r.dispatcher.giveBack({ jobId, expectHead: HEAD_2, execute: true });
+    const launches = world.launchedAgents.length;
+    expect(await code(r.dispatcher.retry(jobId, { execute: true }))).toBe("authorization-expired");
+    await r.dispatcher.runOnce({ execute: true });
+    expect([world.launchedAgents.length, world.pushes]).toEqual([launches, 0]);
+    expect((await r.store.get(jobId))?.head).toBe(HEAD_2);
+  });
+
   test("returned unchanged, the job is held for its earlier reason again", async () => {
     const { r, jobId } = await held("exit-1");
     await take(r, jobId);
@@ -257,6 +273,71 @@ describe("handoff", () => {
       manual: { state: "returned" },
     });
     expect(await code(r.dispatcher.giveBack({ jobId, execute: true }))).toBe("not-taken");
+  });
+
+  test("work returned without its outcome is verified, then waits; describing it delivers it without a launch", async () => {
+    const { r, world, jobId, checkout } = await held("exit-1", { limits: { maxAttempts: 3 } });
+    await take(r, jobId);
+    world.heads.set(checkout, { sha: HEAD_2, clean: true });
+    await r.dispatcher.giveBack({ jobId, expectHead: HEAD_2, execute: true });
+    await r.dispatcher.retry(jobId, { execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    expect(await r.store.get(jobId)).toMatchObject({
+      state: "blocked",
+      reason: "agent-no-outcome",
+      verifiedHead: HEAD_2,
+    });
+    // Taken again, only to write the outcome: no commit is added.
+    const launches = world.launchedAgents.length;
+    await take(r, jobId);
+    world.tree = { outcome: claim() };
+    expect(await r.dispatcher.giveBack({ jobId, execute: false })).toMatchObject({
+      changed: false,
+      outcome: "with-completion",
+      next: { step: "verify", spendsLaunch: false },
+    });
+    await r.dispatcher.giveBack({ jobId, expectHead: HEAD_2, execute: true });
+    await r.dispatcher.retry(jobId, { execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    expect(await r.store.get(jobId)).toMatchObject({ state: "completed", verifiedHead: HEAD_2 });
+    expect([world.launchedAgents.length, world.pushes]).toEqual([launches, 1]);
+  });
+
+  test("a takeover puts the verified specification where the prompt says, and a return removes it", async () => {
+    const world = newWorld();
+    world.agent.script = ["exit-1"];
+    world.gitDir = path.join(world.root, "gitdir");
+    mkdirSync(world.gitDir);
+    world.specificationText = { title: "Widget", body: "A negative size is refused." };
+    const r = rig({ world, config: config() });
+    await r.dispatcher.scan({ record: true });
+    const jobId = (await r.store.list())[0]?.operationId as string;
+    await r.dispatcher.authorize({ jobId, expectDigest: DIGEST });
+    await r.dispatcher.runOnce({ execute: true });
+    const file = path.join(world.gitDir, "comforge-dispatch", "specification.md");
+    // The agent's own copy went with its attempt.
+    expect(existsSync(file)).toBe(false);
+    await take(r, jobId);
+    expect(readFileSync(file, "utf8")).toContain("A negative size is refused.");
+    expect((await r.dispatcher.handoff({ jobId })).prompt).toContain(file);
+    await r.dispatcher.giveBack({ jobId, expectHead: HEAD, execute: true });
+    expect(existsSync(file)).toBe(false);
+
+    // A specification edited since the approval is not passed on as the approved one.
+    const issue = [...world.issues.values()][0] as { digest: string | null };
+    issue.digest = DIGEST_2;
+    await take(r, jobId);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  test("a description of no work at all resumes nothing", async () => {
+    const { r, world, jobId } = await held("exit-1");
+    await take(r, jobId);
+    world.tree = { outcome: claim() };
+    expect(await r.dispatcher.giveBack({ jobId, execute: false })).toMatchObject({
+      changed: false,
+      next: { step: "as-before", spendsLaunch: true },
+    });
   });
 
   test("a cancel still ends a job a person has", async () => {
@@ -410,6 +491,22 @@ describe("the prompt", () => {
       "Which colour",
     ])
       expect(h).not.toContain(secret as string);
+  });
+
+  test("the prompt says where the verified specification is and where the outcome goes", () => {
+    const git = "/work/repo/.git/worktrees/demo-1";
+    const text = renderHandoff(record({ gitDirectory: git }), "claude-code");
+    for (const name of [
+      "comforge-dispatch/specification.md",
+      "comforge-dispatch/completion-template.json",
+      "comforge-manual-outcome.json",
+    ])
+      expect(text).toContain(`\`${git}/${name}\``);
+    // Without it, the command that finds it: in a worktree `.git` is a file.
+    expect(renderHandoff(record(), "codex")).toContain(
+      "the path `git rev-parse --git-path comforge-manual-outcome.json` prints",
+    );
+    expect(ManualHandoffSchema.safeParse(record({ gitDirectory: "../x" })).success).toBe(false);
   });
 
   test("a read-only audit's prompt never asks for an edit or a commit", () => {

@@ -1781,8 +1781,9 @@ If `agents.clients.<id>.model` is set, that model is pinned. To allow a choice, 
 | OpenCode | `--model provider/model` | none | none |
 
 `estimate` gives a starting context approximated from the text, and an expected total only from five or
-more comparable launches of this dispatcher. After a launch, the job shows what its client reported.
-An interrupted run is a lower bound.
+more comparable launches of this dispatcher that finished. After a launch, the job shows what its client
+reported. An interrupted run is a lower bound and never counts as a total: where it could change the
+forecast, there is none, and the reason is given.
 
 ## Continue a held job in your own terminal
 
@@ -1803,9 +1804,14 @@ comforge dispatch retry job-… --execute                   # verifies and deliv
 - Until you return the job, neither `retry`, recovery nor a new authorization starts anything in it.
 - The prompt is not a restriction. Your client uses its own permissions, and the repository's Comforge
   gates apply as usual. No credential, grant or earlier answer is in it.
-- Your agent can leave its completion result in the file
-  `git rev-parse --git-path comforge-manual-outcome.json` names. It is used as the delivery's text only.
-  The commit itself is verified like any other.
+- `takeover` puts the verified specification and the completion's shape in the checkout's Git directory,
+  and the prompt names both files. `return` removes them.
+- The prompt's last step is an outcome file, `comforge-manual-outcome.json` in the same Git directory.
+  Clients protect that directory, so yours may ask you to allow it. It is used as the delivery's text
+  only. The commit itself is verified like any other.
+- Without that file, the work is verified and then waits (`agent-no-outcome`). Take the job over again,
+  have the file written, and return it: that needs no new commit and no launch.
+- An approval that expired meanwhile delivers nothing. The commits are kept; authorize the job again.
 - If you delivered with `comforge deliver` yourself, use
   [`dispatch reconcile`](#reconcile-work-you-delivered-yourself) instead.
 

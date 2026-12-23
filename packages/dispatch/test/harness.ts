@@ -133,6 +133,8 @@ export interface World {
   deliveredResults?: Record<string, unknown>[];
   /** Called when an executed delivery starts (before anything is pushed). */
   onDeliver?: () => Promise<void> | void;
+  /** The verified title and body the tracker answers with; without it, none. */
+  specificationText?: { title: string; body: string };
   /** Called on every specification read (the dispatcher reads it again right before a launch). */
   onSpecificationRead?: () => Promise<void> | void;
   keys: TrustedKey[];
@@ -291,6 +293,7 @@ export function tracker(world: World): TrackerPort {
             digest: i.digest,
             isPullRequest: false,
             ...(i.publisher ? { publisher: i.publisher } : {}),
+            ...(world.specificationText ? { text: world.specificationText } : {}),
           }
         : {
             issue,

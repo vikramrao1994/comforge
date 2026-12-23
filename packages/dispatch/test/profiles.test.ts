@@ -227,10 +227,13 @@ describe("observed usage", () => {
       });
     expect(opencodeUsage([step("a"), step("a"), step("b")].join("\n"))).toMatchObject({
       input: 10,
-      output: 4,
+      // Reasoning is beside the visible output there, and part of output here: counted once.
+      output: 6,
+      reasoning: 2,
       cacheRead: 6,
       completeness: "complete",
     });
+    expect(totalTokens(opencodeUsage(step("a")))).toBe(11);
   });
 });
 
@@ -268,13 +271,34 @@ describe("estimates", () => {
       expect(estimate([...four, other]).expectedTotal).toBeNull();
   });
 
-  test("percentiles of comparable launches, interrupted ones included and named", () => {
-    const samples = [10, 20, 30, 40, 100].map((n) => sample(n));
-    samples[4] = sample(100, { usage: { output: 100, models: [], completeness: "lower-bound" } });
-    expect(estimate(samples).expectedTotal).toMatchObject({
+  const cutShort = (n: number) =>
+    sample(n, { usage: { output: n, models: [], completeness: "lower-bound" } });
+  test("percentiles of comparable complete launches", () => {
+    expect(estimate([10, 20, 30, 40, 100].map((n) => sample(n))).expectedTotal).toMatchObject({
       p50: 30,
       p90: 100,
       sampleCount: 5,
+      lowerBounds: 0,
+      confidence: "low",
+    });
+  });
+
+  test("an interrupted launch is never a total: it counts only where it cannot change the answer", () => {
+    // Four complete ones are four, however many were cut short.
+    const few = estimate([...[10, 20, 30, 40].map((n) => sample(n)), cutShort(100)]);
+    expect(few.expectedTotal).toBeNull();
+    expect(few.unavailable).toContain("4 comparable complete launches");
+    expect(few.unavailable).toContain("1 more cut short");
+    // The ninth of ten is not known when one that stopped early might have been it.
+    const ten = Array.from({ length: 9 }, (_, i) => sample((i + 1) * 10));
+    const early = estimate([...ten, cutShort(5)]);
+    expect(early.expectedTotal).toBeNull();
+    expect(early.unavailable).toContain("1 of 10");
+    // One that had already used more than the rest is above both, whatever it would have reached.
+    expect(estimate([...ten, cutShort(500)]).expectedTotal).toMatchObject({
+      p50: 50,
+      p90: 90,
+      sampleCount: 10,
       lowerBounds: 1,
       confidence: "low",
     });
