@@ -144,6 +144,26 @@ fn the_window_can_read_but_cannot_reach_a_control_or_an_unlisted_method() {
     assert_eq!(r.app.control_submit("status", json!({})).unwrap_err().code, "method-not-allowed");
 }
 
+/// Issue #206: what the readiness, capabilities and MCP screens read. They were not on the list, so
+/// each of those screens was refused, and the approval's warning about a check that cannot run was
+/// silently missing.
+#[test]
+fn the_window_reads_readiness_capabilities_and_mcp_servers_from_the_real_engine() {
+    let r = rig();
+    let key = json!({ "repositoryKey": "widgets" });
+    let readiness = r.app.engine_read("readiness", key.clone()).unwrap();
+    assert_eq!(readiness["readiness"][0]["repository"], "widgets");
+    let capabilities = r.app.engine_read("capabilities", key.clone()).unwrap();
+    assert_eq!(capabilities["repositories"][0]["repository"], "widgets");
+    assert!(r.app.engine_read("mcpServers", key).unwrap()["discovery"]["servers"].is_array());
+    // Reached the engine, which refuses it for its own reason: this job was never verified.
+    let id = jobs(&r.app)[0]["jobId"].clone();
+    let e = r.app.engine_read("reconcilePlan", json!({ "jobId": id, "pullRequest": 7, "expectHead": "a".repeat(40) })).unwrap_err();
+    assert_ne!(e.code, "method-not-allowed");
+    // A read starts nothing and asks nobody.
+    assert!(r.script.asked.lock().unwrap().is_empty());
+}
+
 /// Issue #206 R2: marking a job delivered shows the engine's own evidence, and a refused plan
 /// (here: the pinned engine has no `reconcile`, or a job that is not held) asks nothing at all.
 #[test]
@@ -1254,6 +1274,7 @@ fn only_reads_that_write_nothing_run_on_the_read_lane() {
         "scanPreview",
         "retryPlan",
         "answerPlan",
+        "reconcilePlan",
         "authorize",
         "retry",
         "recover",

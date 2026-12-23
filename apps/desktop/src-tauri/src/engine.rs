@@ -26,9 +26,11 @@ pub fn pinned(package: &str) -> String {
 }
 
 /// Read methods the window may call directly. Every other engine method is a control and goes
-/// through `control_submit`, behind a native confirmation.
+/// through `control_submit`, behind a native confirmation. The window's tests look up every name it
+/// asks for in this list: four were missing from 0.1.6 to 0.1.8 (issue #206).
 pub const READ_METHODS: &[&str] = &[
     "answerPlan",
+    "capabilities",
     "configRead",
     "configValidate",
     "deliveryStatus",
@@ -36,7 +38,10 @@ pub const READ_METHODS: &[&str] = &[
     "events",
     "inspect",
     "lifecycleEvents",
+    "mcpServers",
     "policy",
+    "readiness",
+    "reconcilePlan",
     "recoverPlan",
     "retryPlan",
     "scanPreview",
@@ -58,8 +63,18 @@ pub enum Lane {
 
 /// The methods the read lane answers: each only reads (files, git, GitHub), never writes.
 /// An artifact's bytes are not here: they have a process of their own (artifactfiles.rs).
-pub const READ_LANE: &[&str] =
-    &["repositoryDoctor", "hooksStatus", "policyRead", "artifactsList", "artifactsListPull", "reviewList", "doctor"];
+pub const READ_LANE: &[&str] = &[
+    "repositoryDoctor",
+    "hooksStatus",
+    "policyRead",
+    "artifactsList",
+    "artifactsListPull",
+    "reviewList",
+    "doctor",
+    "capabilities",
+    "mcpServers",
+    "readiness",
+];
 
 pub fn lane(method: &str) -> Lane {
     if READ_LANE.contains(&method) {

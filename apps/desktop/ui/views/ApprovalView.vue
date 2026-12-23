@@ -56,6 +56,8 @@ const agentId = computed<string | null>(() => {
 const policyProblem = ref<string | null>(null);
 /** cli 0.28.0+: the declared checks' readiness for this repository and agent, before approval. */
 const readiness = ref<{ blocked: number; unknown: number; names: string[]; ownerPending: string[] } | "unsupported" | null>(null);
+/** Why readiness was not read: said, never left to look like "nothing is wrong". */
+const readinessProblem = ref<string | null>(null);
 /** Issue #206 R1: owner-pending checks the owner takes on themselves with this approval. */
 const deferrals = ref<string[]>([]);
 const engineReady = computed(() => {
@@ -106,6 +108,7 @@ async function readScope() {
   const routed = resolution.value;
   policy.value = null;
   readiness.value = null;
+  readinessProblem.value = null;
   if (!routed.ok) return;
   try {
     policy.value = await bridge.read("policy", { repositoryKey: routed.key, ...(agentId.value ? { client: agentId.value } : {}) });
@@ -128,7 +131,8 @@ async function readScope() {
       ownerPending: checks.filter((c) => c.status === "owner-pending").map((c) => c.name),
     };
   } catch (error) {
-    readiness.value = (error as { code?: string }).code === "usage" ? "unsupported" : null;
+    if ((error as { code?: string }).code === "usage") readiness.value = "unsupported";
+    else readinessProblem.value = (error as { message?: string }).message ?? "The engine did not answer.";
   }
 }
 onMounted(() => read(true));
@@ -215,6 +219,9 @@ async function approve() {
     why="A launch would be refused before it starts. Fix what Readiness names, then review again."
   >
     <template #actions><UButton v-if="resolution.ok" color="neutral" variant="outline" @click="store.go({ name: 'repository', repositoryKey: resolution.key, query: 'readiness' })">Open readiness</UButton></template>
+  </StateBanner>
+  <StateBanner v-else-if="readinessProblem" tone="warn" headline="Whether the required checks can run here was not read." :why="`${readinessProblem} You can approve; a check that cannot run would stop the launch before it starts.`">
+    <template #actions><UButton color="neutral" variant="outline" @click="readScope">Read again</UButton></template>
   </StateBanner>
 
   <p v-if="!candidate" class="muted">Reading the job…</p>
