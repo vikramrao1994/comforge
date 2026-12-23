@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.29.0
+
+- `comforge audit` reads one commit's health as findings with evidence and coverage, never a score; `--mode deep` adds an agent limited to a snapshot reader. `dispatch options`, `estimate`, `handoff`, `takeover` and `return` choose a launch's model and continue a held job by hand.
+- Takes @comforge/dispatch 0.9.0 as its optional peer.
+
 ## 0.28.0
 
 - `dispatch reconcile`; `verify --defer` and `dispatch authorize|prepare --defer` for checks declared `defer: owner` (never PASS, draft only); `watch` takes on a safe saved configuration between jobs and reports the paths that need a restart.
