@@ -3,6 +3,7 @@
 ## 0.9.0
 
 - An authorization can bind a launch's model, effort and token limits; attempts keep the usage their client reported, and `estimate` forecasts from comparable launches. A held job can be taken over by a person and returned: nothing launches meanwhile, and its head is verified as usual.
+- Issue #216 revision: a takeover writes the verified specification beside the checkout and the prompt names it; work returned without an outcome can be described later without a launch; an interrupted launch is never forecast as a total; OpenCode's reasoning tokens count as output.
 
 ## 0.8.0
 
