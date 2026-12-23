@@ -6,6 +6,21 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.9
+
+Four reads the application refused to its own window (issue #206). A developer preview, like 0.1.8.
+
+- **Readiness, Capabilities and MCP connections** were never on the native side's list of reads, so from
+  0.1.6 to 0.1.8 each answered "that is not a read operation of this application" and Readiness said
+  **Unknown** for every repository. Nothing was wrong with the repositories.
+- **The approval screen** reads readiness too: it names the required checks that cannot run here and
+  does not offer the approval then, as 0.1.6 meant it to. When readiness cannot be read it says so, with
+  **Read again**; before, one row said "Not read".
+- **Marking a job delivered** by an existing pull request reads the engine's evidence first; that read
+  was refused as well.
+- All four only read, and no permission was added. A test now looks up every read the window makes in the
+  native side's own list.
+
 ## 0.1.8
 
 The window that went completely blank (issue #214), and a way back from any window that fails. A

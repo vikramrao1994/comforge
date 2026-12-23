@@ -223,7 +223,8 @@ none of it changes this decision.
 - **Two engine lanes, one authority.** The engine answers one request at a time, so a slow read
   held every request behind it. A second engine process, the read lane (`engine::READ_LANE`),
   answers only reads that write nothing anywhere: the dispatcher's doctor, a repository's doctor,
-  hook status, policy reads, artifact and review lists. Every control, plan, apply, configuration
+  hook status, policy reads, artifact and review lists, and since 0.1.9 readiness, capabilities and the
+  configured MCP servers. Every control, plan, apply, configuration
   and knowledge operation and the queue's own reads stay on the one authority lane, in order, so no
   two changes ever run at once. The read lane is the same verified engine with the same launcher
   and environment; it starts when first needed and ends with the authority lane (before an update

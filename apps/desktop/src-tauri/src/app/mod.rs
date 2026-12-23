@@ -240,7 +240,8 @@ impl App {
         if !params.is_object() {
             return Err(AppError::new("params-invalid", "parameters must be an object"));
         }
-        let timeout = if matches!(method, "doctor" | "scanPreview") { NETWORK_TIMEOUT } else { READ_TIMEOUT };
+        let timeout =
+            if matches!(method, "doctor" | "readiness" | "reconcilePlan" | "scanPreview") { NETWORK_TIMEOUT } else { READ_TIMEOUT };
         self.ready()?;
         Ok(self.client(method).call(method, params, timeout)?.result)
     }
