@@ -104,6 +104,9 @@ const CLASS_OF: Readonly<Record<Reason, FailureClass>> = {
   "follow-up-expired": "permanent",
   "follow-up-exhausted": "permanent",
   "authorization-invalid": "permanent",
+  "manual-takeover": "permanent",
+  "manual-returned": "permanent",
+  "profile-changed": "permanent",
   "command-invalid": "permanent",
   "input-missing": "permanent",
   // Other bytes than the authorized ones, or bytes no agent may be handed: a person looks.

@@ -85,6 +85,16 @@ import {
   type FollowUpState,
   nextRound,
 } from "./followUp.ts";
+import {
+  dirtySummaryOf,
+  HANDOFF_SCHEMA,
+  type HandoffClient,
+  handoffId,
+  handoffText,
+  type ManualHandoff,
+  ManualHandoffSchema,
+  renderHandoff,
+} from "./handoff.ts";
 import { clearStagedInputs, inputSetDigest, stageInputs } from "./inputs.ts";
 import {
   AnswerRefusal,
@@ -127,6 +137,7 @@ import {
   type JobState,
   jobIdFor,
   NEEDS_NEW_GRANT,
+  OutcomeSchema,
   type Reason,
   SCHEMAS,
   streamKey,
@@ -154,6 +165,16 @@ import {
   type TriggerSource,
 } from "./ports.ts";
 import { firstFailure, type PreflightFinding, resolveProgram, runPreflight } from "./preflight.ts";
+import {
+  asksForProfile,
+  type LaunchProfile,
+  ProfileRefusal,
+  type ProfileRequest,
+  profileEnvironment,
+  profileHolds,
+  profileOptions,
+  resolveProfile,
+} from "./profiles.ts";
 import { agentPrompt, type Continuation } from "./prompt.ts";
 import { type McpServerReadiness, mcpReadiness, planReadiness, probeStage } from "./readiness.ts";
 import {
@@ -186,6 +207,7 @@ import {
   isoAt,
   type JobRecord,
   LeaseLost,
+  type ManualState,
   type PendingCommand,
   restate,
   StoreConflict,
@@ -199,6 +221,7 @@ import {
   toolUseLine,
   toolUseSummary,
 } from "./toolEvidence.ts";
+import { estimateTokens, totalTokens, type UsageSample } from "./usage.ts";
 
 /**
  * The dispatcher: discovery, authorization, the durable queue and the supervised run of one job
@@ -783,6 +806,25 @@ export function createDispatcher(options: DispatcherOptions) {
 
   const MAX_JOBS_PER_STREAM = 10;
 
+  /**
+   * Issue #216: the other job whose checkout a person is working in, when this one would use the
+   * same: one ticket of one repository has one governed checkout, whatever the kind of work.
+   */
+  async function handHeld(job: JobRecord): Promise<JobRecord | null> {
+    return (
+      (await store.list()).find(
+        (o) =>
+          o.operationId !== job.operationId &&
+          o.manual?.state === "active" &&
+          !TERMINAL_STATES.includes(o.state) &&
+          sameCheckout(o, job),
+      ) ?? null
+    );
+  }
+  const sameCheckout = (a: JobRecord, b: JobRecord): boolean =>
+    a.candidate.repositoryId === b.candidate.repositoryId &&
+    a.candidate.ticket === b.candidate.ticket;
+
   /** Records a verified candidate (once), supersedes older work of its stream, seeks authorization. */
   async function ingest(candidate: Candidate, entry: RepositoryEntry, _ports: RepositoryPorts) {
     const all = await store.list();
@@ -811,10 +853,14 @@ export function createDispatcher(options: DispatcherOptions) {
       "blocked",
       "failed",
     ];
+    // Issue #216: a job a person continues by hand is theirs until they return it; the newer work
+    // waits beside it (`handHeld`), and the return is judged like any other.
+    const replaceable = (j: JobRecord) =>
+      supersedable.includes(j.state) && j.manual?.state !== "active";
     for (const other of stream)
-      if (other.operationId !== id && supersedable.includes(other.state))
+      if (other.operationId !== id && replaceable(other))
         await write(other.operationId, (j) =>
-          supersedable.includes(j.state)
+          replaceable(j)
             ? {
                 ...planned(transition(j, "superseded", now(), "superseded", { by: id })),
                 supersededBy: id,
@@ -1698,6 +1744,22 @@ export function createDispatcher(options: DispatcherOptions) {
         { authorizationId: a.authorizationId, agents: changed.join(",") },
       );
     }
+    // Issue #216: a model, effort or limit the configuration does not allow now, likewise.
+    const profiled = a.profile ? options.agents.get(a.profile.client) : null;
+    if (a.profile && (!profiled || !profileHolds(config, profiled, a.profile))) {
+      await recordGrant(job.operationId, {
+        authorizationId: a.authorizationId,
+        keyId: accepted.source.kind === "signed" ? accepted.source.keyId : null,
+        via: accepted.source.kind === "local" ? "local" : accepted.source.via,
+        outcome: "refused",
+        reason: "profile-changed",
+      });
+      throw new AuthorizationRefusal(
+        "profile-changed",
+        "the authorization names a model, effort or limit that is not allowed here now",
+        { authorizationId: a.authorizationId, agent: a.profile.client },
+      );
+    }
     // Refused before its nonce is spent: the same grant can still be applied by an explicit replace.
     const current = liveGrant(job);
     const via: GrantReceipt["via"] =
@@ -1931,6 +1993,8 @@ export function createDispatcher(options: DispatcherOptions) {
     if (!r || r.action === "none" || !r.nextRetryAt || Date.parse(r.nextRetryAt) > clock())
       return false;
     if (job.state !== "blocked" && job.state !== "failed") return false;
+    // Issue #216: a person has this job's checkout: nothing automatic touches it.
+    if (job.manual?.state === "active") return false;
     let stop: Reason | null = budget(job);
     if (!stop && !job.authorization) stop = "authorization-missing";
     if (!stop && job.authorization)
@@ -1949,6 +2013,7 @@ export function createDispatcher(options: DispatcherOptions) {
     await store.index(job.operationId);
     await write(job.operationId, (j) => {
       if (j.state !== "blocked" && j.state !== "failed") return null;
+      if (j.manual?.state === "active") return null;
       if (!j.recovery || j.recovery.nextRetryAt !== r.nextRetryAt) return null;
       if (j.cancelRequested)
         return planned(transition(j, "cancelled", now(), "cancelled-by-owner"));
@@ -2554,6 +2619,7 @@ export function createDispatcher(options: DispatcherOptions) {
       expiresAt: new Date(expires),
       ...(a.policy ? { policy: a.policy } : {}),
       ...(a.secrets ? { secrets: a.secrets } : {}),
+      ...(a.profile ? { profile: a.profile } : {}),
     });
     await write(job.operationId, (j) =>
       j.followUpOf
@@ -3492,6 +3558,22 @@ export function createDispatcher(options: DispatcherOptions) {
    * are now, a fresh nonce and id. One builder for the local approval and for `prepare` (issue
    * #206 R2), so a remote signer never assembles digests itself.
    */
+  /** The profile a person asked for, checked against the client and the configuration. */
+  function profileFor(agent: string, request: ProfileRequest): LaunchProfile {
+    const adapter = options.agents.get(agent);
+    if (!adapter || !config.agents.allowed.includes(agent))
+      return fail("policy-denied", `agent ${agent} is not allowed here`, {
+        reason: "profile-client-unknown",
+      });
+    try {
+      return resolveProfile(config, adapter, request);
+    } catch (error) {
+      if (error instanceof ProfileRefusal)
+        return fail("policy-denied", error.message, { reason: error.reason, agent });
+      throw error;
+    }
+  }
+
   function draftGrant(
     job: JobRecord,
     entry: RepositoryEntry,
@@ -3510,6 +3592,8 @@ export function createDispatcher(options: DispatcherOptions) {
       };
       /** Already checked against the declared checks (`deferrable`). */
       deferrals?: string[];
+      /** 0.9.0 (issue #216, R2): the model, effort and limits for the grant's one agent. */
+      profile?: ProfileRequest;
     },
   ): Authorization {
     const c = job.candidate;
@@ -3549,7 +3633,16 @@ export function createDispatcher(options: DispatcherOptions) {
         ...(f.reviewers?.length ? { reviewers: [...f.reviewers] } : {}),
       };
     }
+    let profile: LaunchProfile | undefined;
+    if (asksForProfile(input.profile)) {
+      if (agents.length !== 1)
+        fail("usage", "a model, effort or token limit is for one agent: name one client", {
+          reason: "profile-needs-one-agent",
+        });
+      profile = profileFor(agents[0] as string, input.profile as ProfileRequest);
+    }
     return localAuthorization(c, {
+      ...(profile ? { profile } : {}),
       ...(input.deferrals?.length ? { deferrals: input.deferrals } : {}),
       authorizationId: random.uuid(),
       nonce: random.nonce(),
@@ -3619,6 +3712,8 @@ export function createDispatcher(options: DispatcherOptions) {
   async function prepare(input: {
     jobId: string;
     deferrals?: string[];
+    /** 0.9.0 (issue #216, R2). */
+    profile?: ProfileRequest;
     agents?: string[];
     maxLaunches?: number;
     delivery?: DeliveryMode;
@@ -3680,6 +3775,7 @@ export function createDispatcher(options: DispatcherOptions) {
       review: {
         policies: review,
         followUp: payload.followUp ?? null,
+        profile: payload.profile ?? null,
         readiness: checks
           ? (checks.readiness as { agent: string; summary: unknown }[])
               .filter((r) => payload.agents.includes(r.agent))
@@ -3694,6 +3790,8 @@ export function createDispatcher(options: DispatcherOptions) {
     jobId?: string;
     /** 0.8.0 (issue #206 R1): checks the owner defers to themselves (local approval). */
     deferrals?: string[];
+    /** 0.9.0 (issue #216, R2): the model, effort and token limits (local approval). */
+    profile?: ProfileRequest;
     repository?: string;
     issue?: number;
     pullRequest?: number;
@@ -3866,6 +3964,8 @@ export function createDispatcher(options: DispatcherOptions) {
     // One job held back (its repository at its limit, or a lost race) does not stall the rest.
     for (const next of ready) {
       if ((next.authorization?.authorization.inputs?.length ?? 0) > 0 && busy.length > 0) continue;
+      // A person has that checkout: this job waits, queued as it is.
+      if (await handHeld(next)) continue;
       const found = entryOf(next.candidate.repository);
       const claimed = await store.claim(next.operationId, {
         global: config.limits.globalConcurrent,
@@ -4299,6 +4399,29 @@ export function createDispatcher(options: DispatcherOptions) {
    * agent's work complete and kept in its checkout) only verification or delivery. Issue #181
    * (4): a step that is not a launch needs no launch from the authorization.
    */
+  /**
+   * The newest description of the job's work: the last attempt that gave a completion, or what a
+   * person's agent left when the job was returned after it. Commits a person returned without a
+   * completion are described by nobody: an older one is about other work.
+   */
+  function describedBy(j: JobRecord): AgentOutcome | null {
+    const attempt = [...j.attempts].reverse().find((a) => a.outcome?.completion !== undefined);
+    const m = j.manual;
+    const manualIsNewer =
+      m?.state === "returned" &&
+      m.returnedAt !== null &&
+      (!attempt?.endedAt || Date.parse(m.returnedAt) >= Date.parse(attempt.endedAt));
+    if (manualIsNewer) {
+      if (m.outcome?.completion !== undefined) return m.outcome;
+      if (m.returnedHead !== m.head) return null;
+    }
+    return attempt?.outcome ?? null;
+  }
+
+  /** Whether someone worked in the job's checkout: an agent's launch, or a person's takeover. */
+  const hasWork = (j: JobRecord): boolean =>
+    j.attempts.length > 0 || j.manual?.state === "returned";
+
   function nextStep(job: JobRecord): RecoveryAction {
     const answering = answerPending(job);
     const verifyLeft = job.resumeAt === "verify";
@@ -4306,7 +4429,7 @@ export function createDispatcher(options: DispatcherOptions) {
       (rc.enabled || answering || verifyLeft) &&
       job.initiative !== null &&
       job.checkout !== null &&
-      job.attempts.length > 0;
+      hasWork(job);
     if (continued && verifyLeft) return "verify";
     if (continued && job.recovery && job.recovery.action !== "none") return job.recovery.action;
     return "launch";
@@ -4495,7 +4618,7 @@ export function createDispatcher(options: DispatcherOptions) {
       const resumeHead = verifyLeft ? job.head : null;
       const resumed =
         (rc.enabled || answering || verifyLeft) && job.initiative !== null && job.checkout !== null;
-      const continued = resumed && job.attempts.length > 0;
+      const continued = resumed && hasWork(job);
       step = nextStep(job);
       // The recovery's own deadline holds when the step runs, not only when it was scheduled.
       if (
@@ -4603,6 +4726,9 @@ export function createDispatcher(options: DispatcherOptions) {
           });
       }
 
+      // Issue #216: taken over by a person since this job was claimed. Asked after the claim is
+      // recorded, as `takeover` asks after its own write: one of the two always sees the other.
+      if (await handHeld(job)) return await move("blocked", "manual-takeover", { other: true });
       // 2. The governed checkout, through the lifecycle (or the one this job already has).
       await move("preparing");
       let prepared: { initiative: string; checkout: string };
@@ -4694,6 +4820,19 @@ export function createDispatcher(options: DispatcherOptions) {
             retryable: true,
             remediation:
               "the repository's agent policy changed after this job was authorized; review it and authorize the job again",
+            detail: { agent: pre.adapter.id },
+          });
+        // Issue #216: the approved model, effort and limits are still what is allowed here.
+        const approvedProfile = job.authorization?.authorization.profile;
+        if (approvedProfile && !profileHolds(config, pre.adapter, approvedProfile))
+          return await preflightFailed({
+            check: "policy",
+            ok: false,
+            reason: "profile-changed",
+            source: "authorization",
+            retryable: true,
+            remediation:
+              "the models or options allowed for this client changed after this job was authorized; choose again and authorize the job again",
             detail: { agent: pre.adapter.id },
           });
         const under = entryUnder(pre.client, policyAt);
@@ -4805,9 +4944,7 @@ export function createDispatcher(options: DispatcherOptions) {
       if (settingsBefore.length > 0)
         return await move("blocked", "agent-settings-changed", { files: settingsBefore.length });
 
-      let outcome: AgentOutcome | null =
-        [...job.attempts].reverse().find((a) => a.outcome?.completion !== undefined)?.outcome ??
-        null;
+      let outcome: AgentOutcome | null = describedBy(job);
       if (pre !== null && agentId !== null) {
         const agent = agentId;
         // 3. Recheck right before the launch, then launch once.
@@ -4970,6 +5107,8 @@ export function createDispatcher(options: DispatcherOptions) {
         if (inputDir) staged = inputDir;
         const n = job.attempts.length + 1;
         const attemptId = `${id}:a${n}`;
+        const profile = job.authorization?.authorization.profile;
+        const requestedModel = profile?.modelId ?? pre.client.model ?? null;
         const previous = job.attempts.at(-1);
         const continuation: Continuation | undefined =
           continued && previous
@@ -5008,11 +5147,22 @@ export function createDispatcher(options: DispatcherOptions) {
           outputDigest: null,
           outputTail: null,
           ...(continuation ? { continuation: true } : {}),
+          model: requestedModel,
+          ...(profile
+            ? {
+                profile: {
+                  ...(profile.modelId ? { modelId: profile.modelId } : {}),
+                  ...(profile.effort ? { effort: profile.effort } : {}),
+                  ...(profile.budget ? { budget: profile.budget } : {}),
+                },
+              }
+            : {}),
         };
         // Built first: a prompt or launch that cannot be made spends no launch.
         scratch = mkdtempSync(path.join(options.scratchParent ?? tmpdir(), "comforge-dispatch-"));
         const policy = policyAt ?? effectivePolicy(config, key, pre.adapter, prepared.checkout);
-        const client = entryUnder(pre.client, policy);
+        const base = entryUnder(pre.client, policy);
+        const client = profile?.modelId ? { ...base, model: profile.modelId } : base;
         const mcpEnv = Object.fromEntries(
           policy.mcp.servers
             .flatMap((sv) => sv.env)
@@ -5078,6 +5228,7 @@ export function createDispatcher(options: DispatcherOptions) {
           cwd: prepared.checkout,
           scratch,
           entry: client,
+          ...(profile ? { profile } : {}),
           ...(before.gitWritable ? { gitWritable: before.gitWritable } : {}),
         });
         for (const [name, content] of Object.entries(launch.files ?? {}))
@@ -5138,6 +5289,8 @@ export function createDispatcher(options: DispatcherOptions) {
               COMFORGE_DISPATCH_JOB: id,
               COMFORGE_DISPATCH_ATTEMPT: attemptId,
             }),
+            // Issue #216: the approved token limits, by the adapter's own fixed names.
+            ...profileEnvironment(pre.adapter, profile),
             // Issue #178: exactly the approved names (none reserved or the dispatcher's own).
             ...secretValues,
           },
@@ -5187,6 +5340,13 @@ export function createDispatcher(options: DispatcherOptions) {
         const finding = ownFailure ? (pre.adapter.classifyFailure?.(result) ?? null) : null;
         const failure = finding?.kind ?? null;
         const tail = `${result.stdout}\n${result.stderr}`.trim().slice(-SUMMARY_TAIL);
+        // Issue #216: counts and model names only; a parser that fails loses the usage, not the run.
+        let usage: Attempt["usage"];
+        try {
+          usage = result.spawnError ? undefined : pre.adapter.readUsage?.(result);
+        } catch {
+          usage = { models: [], completeness: "unavailable", reason: "unreadable" };
+        }
         // Issue #206 R4: tool use as the MCP proxy observed it (never what the agent reports).
         // Issue #206 R5: what the broker carried; protected only when the agent runs under
         // another OS identity than the dispatcher.
@@ -5228,6 +5388,7 @@ export function createDispatcher(options: DispatcherOptions) {
                       outputTail: tail.length > 0 ? tail : null,
                       ...(failure ? { failure } : {}),
                       ...(tools ? { tools } : {}),
+                      ...(usage ? { usage } : {}),
                       // The spawn failed: nothing ran (issue #175 revision, R2).
                       ...(result.spawnError ? { started: false } : {}),
                     }
@@ -5724,6 +5885,10 @@ export function createDispatcher(options: DispatcherOptions) {
       fail("conflict", `${jobId} has a cancel pending: cancel it, or recover it`, {
         reason: "cancel-requested",
       });
+    if (job.manual?.state === "active")
+      fail("conflict", `${jobId} is continued by hand: return it first (dispatch return)`, {
+        reason: "manual-takeover",
+      });
     const found = entryOf(job.candidate.repository);
     const ports = portsFor(found.key, found.entry);
     // Issue #181 (4): what the retry runs. The agent's work complete and kept (a verification
@@ -5772,12 +5937,17 @@ export function createDispatcher(options: DispatcherOptions) {
         duplicate = true;
         return null;
       }
-      if ((cur.state !== "blocked" && cur.state !== "failed") || cur.cancelRequested)
+      const manual = cur.manual?.state === "active";
+      if ((cur.state !== "blocked" && cur.state !== "failed") || cur.cancelRequested || manual)
         return command
           ? command.mark(
               cur,
               "refused",
-              cur.cancelRequested ? "cancel-requested" : `state-${cur.state}`,
+              cur.cancelRequested
+                ? "cancel-requested"
+                : manual
+                  ? "manual-takeover"
+                  : `state-${cur.state}`,
             )
           : null;
       moved = true;
@@ -6003,7 +6173,13 @@ export function createDispatcher(options: DispatcherOptions) {
       if (!["blocked", "failed", "uncertain"].includes(cur.state)) return null;
       return planned({
         ...transition(
-          { ...cur, pullRequest: opts.pullRequest },
+          {
+            ...cur,
+            pullRequest: opts.pullRequest,
+            ...(cur.manual?.state === "active"
+              ? { manual: { ...cur.manual, state: "returned" as const, returnedAt: now() } }
+              : {}),
+          },
           "completed",
           now(),
           "reconciled-by-owner",
@@ -6020,6 +6196,451 @@ export function createDispatcher(options: DispatcherOptions) {
     return { jobId, executed: true, evidence, resolution: "completed", state: j.state };
   }
 
+  // --- a person's own terminal (0.9.0, issue #216 R2) -------------------------------------
+
+  type TakeoverProblem = { code: string; message: string };
+
+  /**
+   * Why a job cannot be taken over now, from its record and its process. An empty list is the
+   * only yes: nothing is assumed ended, and an unresolved delivery comes first.
+   */
+  function takeoverProblems(j: JobRecord): TakeoverProblem[] {
+    const out: TakeoverProblem[] = [];
+    const add = (code: string, message: string) => out.push({ code, message });
+    if (j.manual?.state === "active") add("already-taken", "the job is already continued by hand");
+    if (ACTIVE_STATES.includes(j.state))
+      add("job-active", "the dispatcher is working on this job: cancel it or let it stop first");
+    else if (j.state === "uncertain")
+      add("job-uncertain", "what the last step did is not known: recover the job first");
+    else if (j.state !== "blocked" && j.state !== "failed")
+      add("job-not-held", `only a blocked or failed job is taken over; this one is ${j.state}`);
+    if (j.lease) add("lease-held", "a dispatcher still holds the job's lease");
+    if (j.cancelRequested)
+      add("cancel-requested", "a cancel is pending: cancel or recover the job");
+    const last = j.attempts.at(-1);
+    if (last?.process && options.processes.alive(last.process))
+      add("process-running", "the agent's process still runs");
+    else if (last && last.phase !== "exited")
+      add("process-unknown", "it is not recorded that the last agent process ended");
+    if (!j.initiative || !j.checkout)
+      add("no-checkout", "no governed checkout exists yet: there is no work to continue");
+    if (TERMINAL_STATES.includes(j.state) && j.manual?.state === "active")
+      add("job-ended", `the job is ${j.state}: there is nothing to continue`);
+    if (j.checkpoint === "delivery-started")
+      add("delivery-unresolved", "a delivery had started: reconcile it before continuing");
+    return out;
+  }
+
+  /** The checkout as it is, or why it cannot be read safely. */
+  async function manualTree(j: JobRecord) {
+    const found = entryOf(j.candidate.repository);
+    const ports = portsFor(found.key, found.entry);
+    const problems: TakeoverProblem[] = [];
+    if (!j.checkout || !j.initiative)
+      return { ports, problems, head: null, tree: null, stage: null };
+    if (j.gitDirs && j.gitFingerprint && gitFingerprint(j.gitDirs) !== j.gitFingerprint)
+      problems.push({
+        code: "checkout-tampered",
+        message:
+          "the checkout's Git configuration or hooks changed: review them before any Git command",
+      });
+    const invalid = await validateCheckout(
+      { initiative: j.initiative, checkout: j.checkout },
+      found.entry,
+      ports,
+    ).catch(() => "unreadable");
+    if (invalid) problems.push({ code: "checkout-invalid", message: `the checkout is ${invalid}` });
+    if (problems.length > 0) return { ports, problems, head: null, tree: null, stage: null };
+    if (!ports.lifecycle.workingTree) {
+      problems.push({
+        code: "unsupported",
+        message: "this lifecycle cannot describe a checkout for a handoff",
+      });
+      return { ports, problems, head: null, tree: null, stage: null };
+    }
+    try {
+      const head = await ports.lifecycle.head(j.checkout);
+      const tree = await ports.lifecycle.workingTree(j.checkout, j.baseHead ?? head.sha);
+      const stage = await ports.lifecycle.status(j.initiative);
+      return { ports, problems, head, tree, stage };
+    } catch {
+      problems.push({ code: "checkout-unreadable", message: "the checkout could not be read" });
+      return { ports, problems, head: null, tree: null, stage: null };
+    }
+  }
+
+  /**
+   * What a person's terminal agent needs to continue a held job, as typed facts and one text.
+   * Reads only. The text is ready to paste only once the job was taken over: before that the
+   * dispatcher may still work in the same checkout, and the text says so in its first line.
+   */
+  async function handoff(input: { jobId: string; client?: HandoffClient }) {
+    const job = (await store.get(input.jobId)) ?? fail("not-found", `no job ${input.jobId}`);
+    const key = keyOf(job);
+    if (key === null)
+      return fail("conflict", "this job's repository is not in the configuration any more");
+    const { problems: unsafe, head, tree, stage } = await manualTree(job);
+    const problems = [
+      ...takeoverProblems(job).filter((p) => p.code !== "already-taken"),
+      ...unsafe,
+    ];
+    if (stage && (stage.stage === "published" || stage.stage === "completed") && !job.manual)
+      problems.push({
+        code: "already-published",
+        message: "the lifecycle records this initiative as published: reconcile the delivery first",
+      });
+    const taken = job.manual?.state === "active" && HELD_STATES.includes(job.state);
+    const candidateSha = head?.sha ?? job.head ?? job.baseHead ?? null;
+    if (!job.checkout || candidateSha === null)
+      return {
+        schema: SCHEMAS.result,
+        jobId: job.operationId,
+        ready: false,
+        taken,
+        handoff: null,
+        prompt: null,
+        takeover: { possible: false, problems },
+        at: now(),
+      };
+    const verification = job.recovery?.verification ?? null;
+    const verified = job.verifiedHead ?? null;
+    const moved = job.head !== null && head !== null && head.sha !== job.head;
+    const next = nextAction(job);
+    const facts = {
+      schema: HANDOFF_SCHEMA as typeof HANDOFF_SCHEMA,
+      repositoryKey: key,
+      repository: job.candidate.repository,
+      repositoryId: job.candidate.repositoryId,
+      ticket: job.candidate.ticket,
+      issue: job.candidate.issue,
+      ...(job.pullRequest || job.candidate.revision
+        ? { pullRequest: job.pullRequest ?? (job.candidate.revision?.pullRequest as number) }
+        : {}),
+      jobId: job.operationId,
+      ...(job.initiative ? { initiative: job.initiative } : {}),
+      specificationDigest: job.candidate.specDigest,
+      baseSha: job.baseHead ?? candidateSha,
+      candidateSha,
+      checkout: job.checkout,
+      checkpoint: job.checkpoint ?? job.state,
+      attempt: startedAttempts(job),
+      maxAttempts: config.limits.maxAttempts,
+      reasonCode: (taken ? job.manual?.previousReason : job.reason) ?? job.state,
+      dirtySummary: dirtySummaryOf(tree?.status ?? ""),
+      validation: {
+        status:
+          verified !== null && verified === candidateSha
+            ? ("pass" as const)
+            : verification === "FAIL"
+              ? ("fail" as const)
+              : verification === "UNAVAILABLE"
+                ? ("incomplete" as const)
+                : ("not-run" as const),
+        ...(verified !== null ? { head: verified } : {}),
+      },
+      artifactRefs: (job.authorization?.authorization.inputs ?? [])
+        .slice(0, 20)
+        .map((i) => ({ id: i.id, sha256: i.sha256 })),
+      knowledgeRefs: [],
+      excerpts: job.preflight?.last ? [handoffText(job.preflight.last.remediation)] : [],
+      recovery: handoffText(
+        taken
+          ? "continue the task, commit, then return the job in Comforge so the head is verified"
+          : `${next?.code ?? "inspect"}${next?.detail ? ` (${next.detail})` : ""}`,
+        300,
+      ),
+      readOnly: false,
+    };
+    const record: ManualHandoff = ManualHandoffSchema.parse({
+      ...facts,
+      id: handoffId(facts),
+      createdAt: now(),
+      state: head === null || (moved && !taken) ? "stale" : "preview",
+    });
+    const ready = taken && unsafe.length === 0;
+    const text = renderHandoff(record, input.client ?? "generic");
+    return {
+      schema: SCHEMAS.result,
+      jobId: job.operationId,
+      ready,
+      taken,
+      handoff: record,
+      prompt: ready
+        ? text
+        : `DIAGNOSTIC ONLY. This job has not been handed over (${problems.map((p) => p.code).join(", ") || "take it over in Comforge first"}). Read it; do not start work from it.\n\n${text}`,
+      takeover: { possible: !taken && problems.length === 0, problems },
+      at: now(),
+    };
+  }
+
+  /**
+   * The owner continues a held job by hand. Only with its process ended, its lease released, no
+   * delivery unresolved and the head the person was shown. From then on nothing launches for the
+   * job until `giveBack`; the checkout is left exactly as it is.
+   */
+  async function takeover(input: { jobId: string; expectHead?: string; execute: boolean }) {
+    const plan = await handoff({ jobId: input.jobId });
+    if (plan.taken)
+      fail("conflict", "the job is already continued by hand", { reason: "already-taken" });
+    if (!plan.takeover.possible)
+      fail("conflict", plan.takeover.problems[0]?.message ?? "the job cannot be taken over", {
+        reason: plan.takeover.problems[0]?.code ?? "unknown",
+        problems: plan.takeover.problems.map((p) => p.code),
+      });
+    const record = plan.handoff as ManualHandoff;
+    if (input.expectHead !== undefined && input.expectHead !== record.candidateSha)
+      fail("stale", "the checkout's head is not the one you were shown: look again", {
+        expected: input.expectHead,
+        actual: record.candidateSha,
+      });
+    if (!input.execute)
+      return {
+        jobId: input.jobId,
+        executed: false,
+        head: record.candidateSha,
+        handoffId: record.id,
+      };
+    if (input.expectHead === undefined)
+      fail("usage", "name the head you were shown (--expect-head)");
+    if ((await store.activeHoldings()).some((h) => h.jobId === input.jobId))
+      fail("conflict", "the dispatcher has not released this job yet: try again", {
+        reason: "slot-held",
+      });
+    let refused: string | null = null;
+    const j = await write(input.jobId, (cur) => {
+      // The same questions inside the swap: a claim or a retry in between wins.
+      refused = takeoverProblems(cur)[0]?.code ?? null;
+      if (refused) return null;
+      const manual: ManualState = {
+        state: "active",
+        handoffId: record.id,
+        takenAt: now(),
+        head: record.candidateSha,
+        previousReason: cur.reason,
+        returnedAt: null,
+        returnedHead: null,
+        outcome: null,
+      };
+      const held: JobRecord = {
+        ...cur,
+        manual,
+        head: record.candidateSha,
+        // Nothing automatic stays scheduled.
+        recovery: cur.recovery ? { ...cur.recovery, action: "none", nextRetryAt: null } : null,
+        notBefore: null,
+        ...(cur.intervention?.state === "pending"
+          ? { intervention: { ...cur.intervention, state: "superseded" as const } }
+          : {}),
+      };
+      return restate(held, "manual-takeover", now(), { handoff: record.id }) ?? held;
+    });
+    if (refused)
+      fail("conflict", "the job changed while it was being taken over: look again", {
+        reason: refused,
+      });
+    // Another job of the same ticket may have been claimed meanwhile: it was first.
+    if (
+      (await store.list()).some(
+        (o) =>
+          o.operationId !== input.jobId &&
+          (ACTIVE_STATES.includes(o.state) || o.state === "uncertain") &&
+          sameCheckout(o, j),
+      )
+    ) {
+      await write(input.jobId, (cur) => {
+        if (cur.manual?.handoffId !== record.id || cur.manual.state !== "active") return null;
+        const back = { ...cur, manual: null };
+        return cur.manual.previousReason
+          ? (restate(back, cur.manual.previousReason, now()) ?? back)
+          : back;
+      });
+      fail("conflict", "another job is working in this checkout", { reason: "checkout-in-use" });
+    }
+    // What an earlier manual run left is not this one's.
+    const ports = portsFor(record.repositoryKey, entryOf(j.candidate.repository).entry);
+    if (j.checkout) await ports.lifecycle.clearManualOutcome?.(j.checkout).catch(() => {});
+    return {
+      jobId: input.jobId,
+      executed: true,
+      state: j.state,
+      head: record.candidateSha,
+      handoffId: record.id,
+    };
+  }
+
+  /**
+   * The owner returns a job. The checkout is read again: it must be clean, still descend from
+   * where the job started, and hold the same Git configuration. Nothing the person's agent says is
+   * taken as success: a new head is verified by the ordinary verification on the next retry, which
+   * spends no launch. A job returned unchanged is held for its earlier reason again.
+   */
+  async function giveBack(input: { jobId: string; expectHead?: string; execute: boolean }) {
+    const job = (await store.get(input.jobId)) ?? fail("not-found", `no job ${input.jobId}`);
+    if (job.manual?.state !== "active")
+      fail("conflict", "the job is not continued by hand", { reason: "not-taken" });
+    if (job.state !== "blocked" && job.state !== "failed")
+      fail("conflict", `the job is ${job.state}: it cannot be returned`, { reason: "job-ended" });
+    const manual = job.manual as ManualState;
+    const { problems, head, tree } = await manualTree(job);
+    if (problems.length > 0 || !head || !tree)
+      return fail("conflict", problems[0]?.message ?? "the checkout could not be read", {
+        reason: problems[0]?.code ?? "checkout-unreadable",
+      });
+    if (!tree.descends)
+      fail("conflict", "the head no longer descends from where this job started", {
+        reason: "history-rewritten",
+        baseHead: job.baseHead ?? null,
+      });
+    if (!head.clean) {
+      const d = dirtySummaryOf(tree.status);
+      fail(
+        "conflict",
+        "the checkout has uncommitted changes: commit or remove them, then return it",
+        {
+          reason: "dirty",
+          tracked: d.tracked,
+          untracked: d.untracked,
+          paths: d.paths,
+        },
+      );
+    }
+    if (input.expectHead !== undefined && input.expectHead !== head.sha)
+      fail("stale", "the checkout's head is not the one you were shown: look again", {
+        expected: input.expectHead,
+        actual: head.sha,
+      });
+    let outcome: AgentOutcome | null = null;
+    if (tree.outcome !== null)
+      try {
+        const parsed = OutcomeSchema.safeParse(JSON.parse(tree.outcome));
+        if (parsed.success && parsed.data.status === "completed") outcome = parsed.data;
+      } catch {
+        // Not an outcome: the delivery then asks for one.
+      }
+    const changed = head.sha !== manual.head;
+    const next = changed
+      ? { step: "verify", spendsLaunch: false }
+      : { step: "as-before", spendsLaunch: job.resumeAt !== "verify" };
+    const result = {
+      jobId: input.jobId,
+      head: head.sha,
+      changed,
+      outcome: outcome ? (outcome.completion ? "with-completion" : "without-completion") : "none",
+      next,
+    };
+    if (!input.execute) return { ...result, executed: false };
+    if (input.expectHead === undefined)
+      fail("usage", "name the head you are returning (--expect-head)");
+    let lost = false;
+    const j = await write(input.jobId, (cur) => {
+      lost = cur.manual?.state !== "active" || cur.manual.takenAt !== manual.takenAt;
+      if (lost) return null;
+      const back: JobRecord = {
+        ...cur,
+        head: head.sha,
+        manual: {
+          ...manual,
+          state: "returned",
+          returnedAt: now(),
+          returnedHead: head.sha,
+          outcome,
+        },
+        ...(changed ? { resumeAt: "verify" as const } : {}),
+        // Returned as it was, the agent's question can be answered again until it expires.
+        ...(!changed &&
+        manual.previousReason === "awaiting-answer" &&
+        cur.intervention?.state === "superseded" &&
+        cur.intervention.answer === null
+          ? { intervention: { ...cur.intervention, state: "pending" as const } }
+          : {}),
+      };
+      const reason = changed ? "manual-returned" : (manual.previousReason ?? "manual-returned");
+      return restate(back, reason, now(), { head: head.sha, changed }) ?? back;
+    });
+    if (lost) fail("conflict", "the job changed meanwhile: look again", { reason: "not-taken" });
+    return { ...result, executed: true, state: j.state };
+  }
+
+  /** 0.9.0 (issue #216, R2): what each allowed client documents and the configuration allows. */
+  function launchOptions(opts: { agent?: string } = {}) {
+    const clients = config.agents.allowed
+      .filter((id) => opts.agent === undefined || id === opts.agent)
+      .flatMap((id) => {
+        const adapter = options.agents.get(id);
+        return adapter ? [profileOptions(config, adapter)] : [];
+      });
+    return { schema: SCHEMAS.result, clients, at: now() };
+  }
+
+  /**
+   * 0.9.0 (issue #216, R2): what a launch of this job may use, before it is authorized, beside what
+   * its earlier launches did. The forecast comes from this dispatcher's own past launches only.
+   */
+  async function estimate(input: { jobId: string; agent?: string; profile?: ProfileRequest }) {
+    const job = (await store.get(input.jobId)) ?? fail("not-found", `no job ${input.jobId}`);
+    const { key, entry } = entryOf(job.candidate.repository);
+    const agent = input.agent ?? agentFor(config, entry);
+    const profile = profileFor(agent, input.profile ?? {});
+    const spec = await portsFor(key, entry)
+      .tracker.specification(job.candidate.issue)
+      .catch(() => null);
+    const text =
+      spec?.text && spec.digestMatches && spec.digest === job.candidate.specDigest
+        ? spec.text
+        : null;
+    const characters = text
+      ? text.title.length +
+        text.body.length +
+        agentPrompt(job.candidate, {
+          initiative: job.initiative ?? job.candidate.ticket,
+          structuredOutput: true,
+        }).length
+      : null;
+    const model = profile.modelId ?? config.agents.clients[agent]?.model ?? null;
+    const samples: UsageSample[] = [];
+    for (const j of await store.list())
+      for (const a of j.attempts)
+        if (a.usage && a.endedAt)
+          samples.push({
+            repositoryId: j.candidate.repositoryId,
+            client: a.agent,
+            model: a.model ?? null,
+            kind: j.candidate.kind,
+            checkpoint: a.continuation ? "continuation" : "first",
+            endedAt: a.endedAt,
+            usage: a.usage,
+          });
+    const last = [...job.attempts].reverse().find((a) => a.usage);
+    return {
+      schema: SCHEMAS.result,
+      jobId: job.operationId,
+      client: agent,
+      profile,
+      estimate: estimateTokens({
+        characters,
+        modelId: model,
+        like: {
+          repositoryId: job.candidate.repositoryId,
+          client: agent,
+          model,
+          kind: job.candidate.kind,
+          checkpoint: hasWork(job) ? "continuation" : "first",
+        },
+        samples,
+        observed: last?.usage ?? null,
+        now: clock(),
+      }),
+      launches: job.attempts.map((a) => ({
+        attempt: a.n,
+        client: a.agent,
+        requestedModel: a.model ?? null,
+        usage: a.usage ?? null,
+        total: a.usage && a.usage.completeness !== "unavailable" ? totalTokens(a.usage) : null,
+      })),
+      at: now(),
+    };
+  }
+
   // --- reads ----------------------------------------------------------------------------
 
   /**
@@ -6028,6 +6649,8 @@ export function createDispatcher(options: DispatcherOptions) {
    */
   function nextAction(j: JobRecord): { code: string; detail: string | null } | null {
     const automatic = j.recovery && j.recovery.action !== "none" && j.recovery.nextRetryAt !== null;
+    if (j.manual?.state === "active" && HELD_STATES.includes(j.state))
+      return { code: "return-manual", detail: j.manual.takenAt };
     switch (j.state) {
       case "discovered":
       case "awaiting_authorization":
@@ -6191,6 +6814,22 @@ export function createDispatcher(options: DispatcherOptions) {
       // 0.4.0 (revision, R5): what is needed next, and what the job last did (never its output).
       nextAction: nextAction(j),
       activity: activityOf(j),
+      // 0.9.0 (issue #216, R2): a takeover, the approved launch profile and the last launch's usage.
+      manual: j.manual
+        ? {
+            state: j.manual.state,
+            takenAt: j.manual.takenAt,
+            head: j.manual.head,
+            returnedAt: j.manual.returnedAt,
+          }
+        : null,
+      profile: j.authorization?.authorization.profile ?? null,
+      usage: (() => {
+        const last = [...j.attempts].reverse().find((a) => a.usage);
+        return last?.usage
+          ? { attempt: last.n, requestedModel: last.model ?? null, ...last.usage }
+          : null;
+      })(),
       preflight: j.preflight?.last ?? null,
       /** Whether the job waits for a person: nothing automatic is scheduled for it. */
       needsOwner:
@@ -7284,6 +7923,11 @@ export function createDispatcher(options: DispatcherOptions) {
     mcpServers,
     mcpProbe,
     reconcileDelivered,
+    handoff,
+    takeover,
+    giveBack,
+    launchOptions,
+    estimate,
     answer,
     followUp,
     isolation: () => isolationReport(config, host),

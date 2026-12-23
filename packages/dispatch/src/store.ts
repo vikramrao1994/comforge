@@ -19,8 +19,10 @@ import {
   streamKey,
   TERMINAL_STATES,
 } from "./model.ts";
+import type { LaunchProfile } from "./profiles.ts";
 import type { Checkpoint, RecoveryState } from "./recovery.ts";
 import type { ToolEvidence } from "./toolEvidence.ts";
+import type { ObservedUsage } from "./usage.ts";
 
 /**
  * The dispatcher's durable state, on a `@comforge/ledger` ledger (files by default): one record per
@@ -108,6 +110,27 @@ export interface Attempt {
    * each server's coverage. Absent: the attempt had no MCP servers (or predates 0.8.0).
    */
   tools?: ToolEvidence;
+  /** 0.9.0 (issue #216, R2): what it was asked to run with; absent: the configured default. */
+  profile?: Pick<LaunchProfile, "modelId" | "effort" | "budget">;
+  /** 0.9.0: the model the launch requested (its profile's or the configuration's); null: none. */
+  model?: string | null;
+  /** 0.9.0: the token usage the client reported: counts and model names, never text. */
+  usage?: ObservedUsage;
+}
+
+/** 0.9.0 (issue #216, R2): a held job a person continues in a terminal of their own. */
+export interface ManualState {
+  state: "active" | "returned";
+  handoffId: string;
+  takenAt: string;
+  /** The checkout's head when it was taken. */
+  head: string;
+  /** Why the job was held then: restored when it is returned unchanged. */
+  previousReason: Reason | null;
+  returnedAt: string | null;
+  returnedHead: string | null;
+  /** What the person's agent claims, for the delivery's completion; never proof of anything. */
+  outcome: AgentOutcome | null;
 }
 
 /** Attempts that actually started (a failed spawn is not one): what the attempt limit counts. */
@@ -290,6 +313,8 @@ export interface JobRecord extends LedgerRecord {
    * only its verification is left (verification credentials were missing after the launch).
    */
   resumeAt?: "verify" | null;
+  /** 0.9.0 (issue #216, R2): the manual takeover, if there was one (the newest). */
+  manual?: ManualState | null;
   preflight?: {
     failures: number;
     last: {
@@ -499,6 +524,9 @@ export function transition(
       "invalid-transition",
       `${job.operationId}: ${job.state} → ${to} is not allowed`,
     );
+  // A person works in this job's checkout: nothing may queue a launch into it, whatever asks.
+  if (to === "ready" && job.manual?.state === "active")
+    throw new StoreConflict("manual-takeover", `${job.operationId} is continued by hand`);
   const next: JobRecord = {
     ...job,
     state: to,

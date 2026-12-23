@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "`comforge audit` reads one commit's health as findings with evidence and coverage, never a score; `--mode deep` adds an agent limited to a snapshot reader. `dispatch options`, `estimate`, `handoff`, `takeover` and `return` choose a launch's model and continue a held job by hand.",
+  "breaking": null,
+  "covers": []
+}

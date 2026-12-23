@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "An authorization can bind a launch's model, effort and token limits; attempts keep the usage their client reported, and `estimate` forecasts from comparable launches. A held job can be taken over by a person and returned: nothing launches meanwhile, and its head is verified as usual.",
+  "breaking": null,
+  "covers": []
+}
