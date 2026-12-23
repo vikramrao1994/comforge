@@ -47,7 +47,7 @@ the read broker; run, report and comparison records.
 | CloudEvents | partly | `audit events --format cloudevents`, stable ids; Comforge sends nothing |
 | Safe retry | partly | finished checks are reused by commit and rules; an interrupted run is planned again, not resumed |
 | MCP | not done | no audit tool; the reason is in decision 0017 |
-| Studio users can run it | after publication | [What waits for the release](#what-waits-for-the-release) |
+| Studio users can run it | with Studio 0.1.10 | [What waits for the release](#what-waits-for-the-release) |
 
 ## Fixture matrix
 
@@ -146,7 +146,7 @@ hand, not in CI: with a scripted agent client (13 s), and once more with `--live
 | No total from interrupted launches; no double counting | done | `profiles.test.ts` | recorded shapes |
 | Requested and observed model, shown apart | already there | the job's page | |
 | Product page | text only | `apps/website/tests/e2e/desktop.spec.ts` | pictures there must be of a release |
-| Packages published, compatible Studio released, packaged smoke test over them | not done | [after publication](#what-waits-for-the-release) | |
+| Packages published, compatible Studio released, packaged smoke test over them | packages done; Studio 0.1.10 prepared | [the release](#what-waits-for-the-release) | |
 
 The live handover, last of seven runs: the client read the specification, completed the page the dead
 agent had left half written, committed it, and left its outcome. The dispatcher verified that commit with
@@ -168,17 +168,20 @@ cache-read and 14k cache-write tokens.
 
 ## What waits for the release
 
-Studio bundles published packages only. Its screens are in this change and say that the engine has no
-audits until a version with cli 0.29.0 and dispatch 0.9.0 is bundled. The bridge was run against this
-change's packages: plan, a run seen from a second process, report, compare, draft and handoff. After the
-packages are published, one records change will:
+dispatch 0.9.0, cli 0.29.0 and mcp 0.23.1 were published on 2026-12-23. Each tarball was read back file by
+file against its Git release and its provenance ([records](../../releases/records/)). Studio 0.1.10 then
+moved to them, in a change of its own:
 
-1. raise the pins and the lockfile, and add the analyzers' optional packages (`ts-morph` and the grammars),
-   without which an architecture check of TypeScript, Rust or Go is `incomplete` in Studio;
-2. release Studio with its changelog;
-3. move the product page's "Coming in a later version" into its walkthrough, with captures and a tour of
-   that release;
-4. run the packaged-application smoke test over the published engine, in Studio's release workflow.
+| Item | State | Evidence |
+|---|---|---|
+| Exact pins and lockfile, with the parsers for TypeScript, Rust and Go | done | the staged engine; an architecture finding in the run below |
+| Native layer over the published packages | done | `bun tooling/desktop-candidate.ts --published`: audit, deep audit, comparison, handover and return; one launch, one pull request. The agent is a script and GitHub a fake |
+| Packaged application, built on one Mac | done | its engine verifies, three altered copies are refused, the seal is intact; no window was opened, and no disk image was made (Finder did not answer) |
+| Packaged application on every platform, with a window | in the release workflow | it must pass there before anything is published |
+| Captures and tour on the product page | after Studio 0.1.10 is published | they are made from the published release's commit |
+
+The grammar packages also hold prebuilt native add-ons for six platforms and their C sources. Nothing loads
+them, so the engine is staged without them, and the build refuses any native add-on.
 
 ## Limits
 
@@ -191,5 +194,5 @@ packages are published, one records change will:
 - A model's availability to an account is unknown until it runs. A forecast needs five comparable launches,
   so a new installation shows none.
 - Studio's screens were tested over synthetic data in browser engines, and its native layer over the
-  candidate packages. The two together, in a packaged build, wait for the published packages.
+  published packages. No test drives the two together in a packaged build.
 - The live terminal client ran non-interactively. A person's session differs in who answers its questions.
