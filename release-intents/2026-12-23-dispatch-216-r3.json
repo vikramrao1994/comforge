@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "patch",
+  "summary": "Issue #216 revision: a takeover writes the verified specification beside the checkout and the prompt names it; work returned without an outcome can be described later without a launch; an interrupted launch is never forecast as a total; OpenCode's reasoning tokens count as output.",
+  "breaking": null,
+  "covers": [
+    "f1cead14f15f9c832e7332a5c050fdcf6a769373"
+  ]
+}

@@ -12,6 +12,7 @@ import { useFeedback } from "./feedback.ts";
 import { signingLabel } from "./model.ts";
 import { type RouteName, useDispatcher } from "./store.ts";
 import ApprovalView from "./views/ApprovalView.vue";
+import HealthView from "./views/HealthView.vue";
 import InboxView from "./views/InboxView.vue";
 import JobsView from "./views/JobsView.vue";
 import JobView from "./views/JobView.vue";
@@ -54,6 +55,7 @@ const nav: { name: RouteName; label: string; icon: string }[] = [
   { name: "inbox", label: "Overview", icon: "i-lucide-layout-dashboard" },
   { name: "workflows", label: "Workflows", icon: "i-lucide-workflow" },
   { name: "jobs", label: "Executions", icon: "i-lucide-list-checks" },
+  { name: "health", label: "Repository Health", icon: "i-lucide-stethoscope" },
   { name: "repositories", label: "Repositories", icon: "i-lucide-folder-git-2" },
   { name: "settings", label: "Settings", icon: "i-lucide-settings" },
 ];
@@ -64,7 +66,7 @@ const section = computed<RouteName>(() => {
   if (n === "new") return "inbox";
   return n;
 });
-const views = { inbox: InboxView, jobs: JobsView, job: JobView, approval: ApprovalView, repositories: RepositoriesView, repository: RepositoryView, setup: SetupView, settings: SettingsView, new: SpecView, knowledge: KnowledgeView, workflows: WorkflowsView };
+const views = { inbox: InboxView, jobs: JobsView, job: JobView, approval: ApprovalView, repositories: RepositoriesView, repository: RepositoryView, setup: SetupView, settings: SettingsView, new: SpecView, knowledge: KnowledgeView, health: HealthView, workflows: WorkflowsView };
 const view = computed(() => views[store.route.name]);
 const leaveAtOnce = (_el: Element, done: () => void) => done();
 const viewKey = computed(() => `${store.route.name}:${store.route.jobId ?? ""}:${store.route.repositoryKey ?? ""}:${store.route.handle ?? ""}:${store.route.query ?? ""}`);

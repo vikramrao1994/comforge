@@ -123,7 +123,9 @@ export function controlsFor(job: JobSummary): string[] {
   const out: string[] = [];
   if (job.state === "awaiting_authorization" || job.state === "discovered") out.push("authorize");
   if (job.intervention?.state === "pending") out.push("answer");
-  if (job.state === "blocked" || job.state === "failed") out.push("retry");
+  // A job a person continues by hand is not retried until it is returned (issue #216).
+  if ((job.state === "blocked" || job.state === "failed") && job.manual?.state !== "active")
+    out.push("retry");
   if (job.state === "uncertain") out.push("recover");
   if (!["completed", "cancelled", "superseded"].includes(job.state) && !job.cancelRequested)
     out.push("cancel");

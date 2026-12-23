@@ -256,3 +256,12 @@ test("the header carries the five ways in, by keyboard, and marks where you are"
   ])
     await expect(footer.getByRole("link", { name })).toHaveCount(1);
 });
+
+test("what no download has yet is said to be in none, with its limits", async ({ page }) => {
+  await page.goto("/desktop");
+  const next = page.getByTestId("desktop-next");
+  await expect(next).toContainText(`not in version ${latest.version}`);
+  await expect(next.getByRole("listitem")).toHaveCount(3);
+  await expect(next).toContainText("never a score");
+  await expect(next).toContainText("restricts nothing and grants nothing");
+});

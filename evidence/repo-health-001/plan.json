@@ -1,0 +1,169 @@
+{
+  "schema": "comforge-audit-plan/v1",
+  "id": "aud-plan-0695c5bc485b1617e33677963a6715e4",
+  "repositoryKey": "widgets",
+  "ref": "HEAD",
+  "commit": "477fa58967b09b38a559883cce6063b3160b1165",
+  "tree": "1b90aef8bc8318f0ec79729802ee2534a954d2f8",
+  "base": "477fa58967b09b38a559883cce6063b3160b1165",
+  "configDigest": "3fac6601b21d90a4b74bd7fc2a223efde6f11980acf648e2f6b786c0fe4489eb",
+  "mode": "quick",
+  "scopes": [
+    "documentation",
+    "architecture",
+    "validation",
+    "security",
+    "agent-readiness",
+    "maintainability",
+    "performance"
+  ],
+  "dirty": false,
+  "files": 18,
+  "checks": [
+    {
+      "id": "documentation.readme",
+      "scope": "documentation",
+      "title": "A README at the root",
+      "requires": [],
+      "availability": "available"
+    },
+    {
+      "id": "documentation.links",
+      "scope": "documentation",
+      "title": "Internal links and heading anchors",
+      "requires": [
+        "Markdown files"
+      ],
+      "availability": "available"
+    },
+    {
+      "id": "documentation.commands",
+      "scope": "documentation",
+      "title": "Documented package scripts exist",
+      "requires": [
+        "package.json",
+        "Markdown files"
+      ],
+      "availability": "available"
+    },
+    {
+      "id": "documentation.decisions",
+      "scope": "documentation",
+      "title": "Decision records",
+      "requires": [
+        "numbered decision records"
+      ],
+      "availability": "available"
+    },
+    {
+      "id": "security.tree",
+      "scope": "security",
+      "title": "Credentials, agent permissions and workflows in the tree",
+      "requires": [
+        "@comforge/validation"
+      ],
+      "availability": "available"
+    },
+    {
+      "id": "security.change",
+      "scope": "security",
+      "title": "Policy weakened against the trusted base",
+      "requires": [
+        "a security policy on the trusted base",
+        "@comforge/validation"
+      ],
+      "availability": "not-applicable",
+      "reasonCode": "SAME_AS_BASE"
+    },
+    {
+      "id": "architecture.policy",
+      "scope": "architecture",
+      "title": "Architecture policy: boundaries, cycles, ownership",
+      "requires": [
+        "comforge.architecture.json",
+        "@comforge/validation"
+      ],
+      "availability": "available"
+    },
+    {
+      "id": "architecture.hygiene",
+      "scope": "architecture",
+      "title": "Repository hygiene policy",
+      "requires": [
+        "comforge.hygiene.json",
+        "@comforge/validation"
+      ],
+      "availability": "not-applicable",
+      "reasonCode": "POLICY_MISSING"
+    },
+    {
+      "id": "validation.commands",
+      "scope": "validation",
+      "title": "Configured validation commands",
+      "requires": [
+        "comforge.config.json"
+      ],
+      "availability": "available"
+    },
+    {
+      "id": "validation.ci",
+      "scope": "validation",
+      "title": "Continuous integration runs tests",
+      "requires": [],
+      "availability": "available"
+    },
+    {
+      "id": "validation.tests",
+      "scope": "validation",
+      "title": "Tests exist, assert and are not narrowed",
+      "requires": [
+        "source files"
+      ],
+      "availability": "available"
+    },
+    {
+      "id": "validation.tdd",
+      "scope": "validation",
+      "title": "Test-first policy",
+      "requires": [
+        "comforge.config.json"
+      ],
+      "availability": "available"
+    },
+    {
+      "id": "agent-readiness.onboarding",
+      "scope": "agent-readiness",
+      "title": "Setup, skills, hooks and policies (doctor)",
+      "requires": [],
+      "availability": "available"
+    },
+    {
+      "id": "agent-readiness.instructions",
+      "scope": "agent-readiness",
+      "title": "Agent instructions",
+      "requires": [],
+      "availability": "available"
+    },
+    {
+      "id": "maintainability.indicators",
+      "scope": "maintainability",
+      "title": "Configured size and duplication indicators",
+      "requires": [
+        "comforge.audit.json (maintainability)"
+      ],
+      "availability": "available"
+    },
+    {
+      "id": "performance.budgets",
+      "scope": "performance",
+      "title": "Declared budgets against committed measurements",
+      "requires": [
+        "comforge.audit.json (performance.budgets)"
+      ],
+      "availability": "available"
+    }
+  ],
+  "effectivePolicy": "Files of one commit, copied to a private folder and read by fixed checks. No repository command, network, GitHub request or secret.",
+  "isolation": "static-only",
+  "createdAt": "2026-12-23T15:01:59.585Z"
+}

@@ -1738,7 +1738,9 @@ user configuration (for Codex an isolated home that still keeps its sign-in; for
 configuration given whole on launch) and tests against each client's real behaviour. That work
 is not done.
 
-## Reconcile work you delivered yourself## Reconcile work you delivered yourself
+<a id="reconcile-work-you-delivered-yourself-reconcile-work-you-delivered-yourself"></a>
+
+## Reconcile work you delivered yourself
 
 A job can stay `blocked` while its work reached a pull request another way: you ran
 `comforge deliver` from its governed checkout yourself, say. Nothing infers that from a pull
@@ -1753,6 +1755,65 @@ It completes the job only when the lifecycle's own record shows the initiative p
 pull request at that head, and, while the pull request is open, GitHub shows it on the governed
 branch at that head. Anything else refuses, with the evidence it read; then `dispatch cancel JOB`
 is the safe way to close the job. Nothing is retried, launched or merged.
+
+## Choose the model for one launch
+
+```sh
+comforge dispatch options --client claude-code
+comforge dispatch estimate job-… --model sonnet
+comforge dispatch authorize job-… --expect-digest <hex> --model sonnet --effort high
+```
+
+With dispatch 0.9.0, an approval can name a model, an effort and token limits for its one agent. They
+are part of the authorization: if the configuration or the client's options change before the launch, it
+stops with `profile-changed` and nothing is spent. A profile changes no permission.
+
+If `agents.clients.<id>.model` is set, that model is pinned. To allow a choice, list the models:
+
+```json
+{ "agents": { "clients": { "claude-code": { "model": "opus", "models": ["opus", "sonnet"] } } } }
+```
+
+| Client | Model | Effort | Token limits |
+|---|---|---|---|
+| Claude Code | `--model` | `low` to `max` | per response, by its documented variables |
+| Codex | `--model` | `low`, `medium`, `high` | none |
+| OpenCode | `--model provider/model` | none | none |
+
+`estimate` gives a starting context approximated from the text, and an expected total only from five or
+more comparable launches of this dispatcher that finished. After a launch, the job shows what its client
+reported. An interrupted run is a lower bound and never counts as a total: where it could change the
+forecast, there is none, and the reason is given.
+
+## Continue a held job in your own terminal
+
+When a job stops (a usage limit, a crash, a blocker you would rather fix yourself), continue in the
+same checkout:
+
+```sh
+comforge dispatch handoff job-… --client claude-code      # look: why it stopped, what is there
+comforge dispatch takeover job-… --expect-head <sha> --execute
+comforge dispatch handoff job-… --client claude-code      # now the prompt is ready to paste
+# work in the checkout, commit with the ticket trailer, leave it clean
+comforge dispatch return job-… --expect-head <new sha> --execute
+comforge dispatch retry job-… --execute                   # verifies and delivers; no launch
+```
+
+- `takeover` is refused while the agent's process may still run, a lease is held or a delivery is
+  unresolved. Uncommitted work is kept as it is.
+- Until you return the job, neither `retry`, recovery nor a new authorization starts anything in it.
+- The prompt is not a restriction. Your client uses its own permissions, and the repository's Comforge
+  gates apply as usual. No credential, grant or earlier answer is in it.
+- `takeover` puts the verified specification and the completion's shape in the checkout's Git directory,
+  and the prompt names both files. `return` removes them.
+- The prompt's last step is an outcome file, `comforge-manual-outcome.json` in the same Git directory.
+  Clients protect that directory, so yours may ask you to allow it. It is used as the delivery's text
+  only. The commit itself is verified like any other.
+- Without that file, the work is verified and then waits (`agent-no-outcome`). Take the job over again,
+  have the file written, and return it: that needs no new commit and no launch.
+- An approval that expired meanwhile delivers nothing. The commits are kept; authorize the job again.
+- If you delivered with `comforge deliver` yourself, use
+  [`dispatch reconcile`](#reconcile-work-you-delivered-yourself) instead.
 
 ## When the agent asks
 

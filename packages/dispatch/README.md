@@ -161,6 +161,18 @@ await dispatcher.scan({ record: true });
   `-enqueue/v1`, `-outcome/v1` and `-config/v1`. A field is only ever added, as optional; a change
   in meaning is a new version.
 
+## Model, usage and a person's own terminal
+
+From 0.9.0 an authorization can bind a launch `profile`: a model, an effort and per-response token
+limits for its one agent, within `agents.clients.<id>.model` and `models`. It is checked again at the
+launch. Each attempt keeps the usage its client reported, and `estimate` forecasts only from five or more
+comparable launches.
+
+`handoff` describes a held job for an agent a person starts, `takeover` gives them the checkout once no
+process, lease or delivery is unresolved, and `giveBack` returns it. Until then nothing launches for the
+job. The returned head is verified like any other
+([guide](https://github.com/vikramrao1994/comforge/blob/main/docs/guides/local-dispatch.md#continue-a-held-job-in-your-own-terminal)).
+
 ## Recovery
 
 Off unless `recovery.enabled`. With it, a job that stopped is classed (`failureClassOf`:

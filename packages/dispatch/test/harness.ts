@@ -133,6 +133,8 @@ export interface World {
   deliveredResults?: Record<string, unknown>[];
   /** Called when an executed delivery starts (before anything is pushed). */
   onDeliver?: () => Promise<void> | void;
+  /** The verified title and body the tracker answers with; without it, none. */
+  specificationText?: { title: string; body: string };
   /** Called on every specification read (the dispatcher reads it again right before a launch). */
   onSpecificationRead?: () => Promise<void> | void;
   keys: TrustedKey[];
@@ -197,6 +199,10 @@ export interface World {
   settingsChanged: string[][];
   /** A Git directory the fake checkout reports, and a write the fake agent makes into it. */
   gitDir: string | null;
+  /** Issue #216 (R2): the checkout as a person left it; absent: no uncommitted change. */
+  tree?: { status?: string; descends?: boolean; outcome?: string | null };
+  /** Issue #216 (R2): an embedder whose lifecycle cannot describe a checkout. */
+  noWorkingTree?: boolean;
   tamperGit: boolean;
   alive: Set<number>;
   root: string;
@@ -287,6 +293,7 @@ export function tracker(world: World): TrackerPort {
             digest: i.digest,
             isPullRequest: false,
             ...(i.publisher ? { publisher: i.publisher } : {}),
+            ...(world.specificationText ? { text: world.specificationText } : {}),
           }
         : {
             issue,
@@ -362,6 +369,19 @@ export function lifecycle(world: World): LifecyclePort {
     async agentSettingsChanged() {
       return world.settingsChanged.shift() ?? [];
     },
+    ...(world.noWorkingTree
+      ? {}
+      : {
+          async workingTree(checkout: string) {
+            const clean = world.heads.get(checkout)?.clean !== false;
+            return {
+              status: world.tree?.status ?? (clean ? "" : " M src/widget.ts\0?? notes.txt\0"),
+              branch: "agent/demo",
+              descends: world.tree?.descends ?? true,
+              outcome: world.tree?.outcome ?? null,
+            };
+          },
+        }),
     ...(world.validation !== undefined
       ? { validationCommands: async () => world.validation ?? [] }
       : {}),

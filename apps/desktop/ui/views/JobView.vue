@@ -23,6 +23,9 @@ import { useBridge, useDispatcher } from "../store.ts";
 import JobEvidence from "./job/JobEvidence.vue";
 import ToolsUsed from "./job/ToolsUsed.vue";
 import JobFollowUp from "./job/JobFollowUp.vue";
+import JobHandoff from "./job/JobHandoff.vue";
+import { supportsAudits } from "../audits.ts";
+import { usageWords } from "../profiles.ts";
 
 const store = useDispatcher();
 const bridge = useBridge();
@@ -96,6 +99,10 @@ const run = computed(() =>
         stale: store.stale,
       })
     : null,
+);
+// Issue #216 (R2): a held job can be continued in the person's own terminal (dispatch 0.9.0+).
+const canHandOff = computed(
+  () => supportsAudits(store.boot?.engine?.versions) && ["blocked", "failed", "uncertain"].includes(merged.value?.state ?? ""),
 );
 const attempt = computed(() => record.value?.attempts?.at(-1) ?? null);
 // Issue #206 R4: attempts that carry the proxy's observed tool use (dispatch 0.8.0+).
@@ -240,6 +247,8 @@ function primary() {
 
           <ReconcileDelivery v-if="['blocked', 'failed', 'uncertain'].includes(merged.state)" :job-id="jobId" :verified-head="record?.verifiedHead ?? null" />
 
+          <JobHandoff v-if="canHandOff" :job="merged" />
+
           <QuestionSurface v-if="asked && merged" :job="merged" :agent="agent" />
           </div>
         </template>
@@ -319,6 +328,12 @@ function primary() {
             <dd>{{ budget?.text ?? "none authorized" }}</dd>
             <dt>Agent</dt>
             <dd>{{ attempt?.agent ?? merged.agent ?? "not started" }} {{ attempt?.agentVersion ?? "" }}</dd>
+            <template v-if="merged.usage || merged.profile">
+              <dt>Model</dt>
+              <dd>{{ merged.usage?.requestedModel ?? merged.profile?.modelId ?? "client default" }}<template v-if="merged.usage?.models.length"> · the client used {{ merged.usage.models.join(", ") }}</template></dd>
+              <dt>Tokens used</dt>
+              <dd>{{ usageWords(merged.usage) }}</dd>
+            </template>
             <dt>Last attempt</dt>
             <dd>{{ attempt ? `${attempt.phase}, started ${shortTime(attempt.startedAt)}` : "none" }}</dd>
           </dl>

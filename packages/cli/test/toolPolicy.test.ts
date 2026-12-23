@@ -468,6 +468,10 @@ describe("the local dispatcher: readable by an agent, never steered by one", () 
     ["comforge dispatch run --once", "dispatch-control"],
     ["comforge dispatch watch --execute", "dispatch-control"],
     ["comforge dispatch resume", "dispatch-control"],
+    ["comforge dispatch takeover job-1 --expect-head abc --execute", "dispatch-control"],
+    ["comforge dispatch return job-1 --execute", "dispatch-control"],
+    // Issue #216: a deep audit starts another agent on the owner's account.
+    ["comforge audit run --plan-id p --execute", "dispatch-control"],
     ["comforge dispatch pause", "dispatch-control"],
     ["comforge dispatch cancel job-1", "dispatch-control"],
     ["comforge dispatch retry job-1 --execute", "dispatch-control"],

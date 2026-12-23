@@ -10,7 +10,10 @@
 import { computed, onMounted, ref, watch } from "vue";
 import AppNotice from "../components/AppNotice.vue";
 import StateBanner from "../components/StateBanner.vue";
+import LaunchProfile from "../components/LaunchProfile.vue";
 import StatusTag from "../components/StatusTag.vue";
+import { supportsAudits } from "../audits.ts";
+import { type Choice, NO_CHOICE, profileParams } from "../profiles.ts";
 import { byIdentity } from "../identity.ts";
 import { jobLabel } from "../model.ts";
 import { atLeast, NEEDS } from "../permissions.ts";
@@ -64,6 +67,10 @@ const engineReady = computed(() => {
   const v = store.boot?.engine?.versions;
   return atLeast(v?.dispatch, NEEDS.dispatch) && atLeast(v?.cli, NEEDS.cli);
 });
+/** Issue #216 (R2): the model, effort and limit chosen for this approval's one agent. */
+const choice = ref<Choice>({ ...NO_CHOICE });
+const canChoose = computed(() => supportsAudits(store.boot?.engine?.versions));
+const chosen = computed(() => (canChoose.value ? profileParams(choice.value) : {}));
 const canCorrect = computed(() => followUpSetting.value?.ci === "correct");
 const canReview = computed(() => followUpSetting.value?.reviews === "authorized");
 const offerFollowUp = computed(() => engineReady.value && record.value?.candidate?.kind === "initial" && (canCorrect.value || canReview.value));
@@ -183,6 +190,8 @@ async function approve() {
     delivery: deferrals.value.length && delivery.value === "ready" ? "draft" : delivery.value,
     ...(deferrals.value.length ? { deferrals: deferrals.value } : {}),
     ...(followUp.value ? { followUp: followUp.value } : {}),
+    // A choice is for exactly one agent, so the approval names it.
+    ...(Object.keys(chosen.value).length && agentId.value ? { ...chosen.value, clients: [agentId.value] } : {}),
   });
   if (done) {
     store.go({ name: "job", jobId: jobId.value });
@@ -270,6 +279,8 @@ async function approve() {
       <label for="delivery">Delivery</label>
       <USelect id="delivery" v-model="delivery" :items="DELIVERY" class="w-full" />
     </div>
+
+    <LaunchProfile v-if="canChoose && agentId" v-model="choice" :job-id="jobId" :client="agentId" />
 
     <div v-if="readiness && readiness !== 'unsupported' && readiness.ownerPending.length" class="panel" role="group" aria-labelledby="owner-pending">
       <h3 id="owner-pending">Checks you run yourself (optional)</h3>

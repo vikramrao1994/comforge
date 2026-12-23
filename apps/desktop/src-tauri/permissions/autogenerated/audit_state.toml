@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-audit-state"
+description = "Enables the audit_state command without any pre-configured scope."
+commands.allow = ["audit_state"]
+
+[[permission]]
+identifier = "deny-audit-state"
+description = "Denies the audit_state command without any pre-configured scope."
+commands.deny = ["audit_state"]

@@ -11,6 +11,7 @@ import type { Route, useDispatcher } from "./store.ts";
 const KEY = "comforge.studio.window.v1";
 const MAX = 256 * 1024;
 const ROUTES = [
+  "health",
   "inbox",
   "jobs",
   "job",

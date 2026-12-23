@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Pins @comforge/cli 0.29.0 and takes @comforge/dispatch 0.9.0 as its optional peer.",
+  "breaking": null,
+  "covers": ["05fa2528679f776dbb3a943674944ff77d36645e"]
+}

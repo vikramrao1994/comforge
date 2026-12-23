@@ -73,7 +73,13 @@ describe("protocol", () => {
       reconcilePlan: { jobId: `job-${"a".repeat(32)}`, pullRequest: 7, expectHead: "b".repeat(40) },
       // Issue #206 R4: discovery reads files; the handshake is a control, never a read.
       mcpServers: { repositoryKey: "widgets" },
+      // Issue #216: an estimate, a handoff and the takeover's plans write nothing.
+      estimate: { jobId: `job-${"a".repeat(32)}`, model: "sonnet", effort: "low" },
+      handoff: { jobId: `job-${"a".repeat(32)}`, client: "codex" },
+      takeoverPlan: { jobId: `job-${"a".repeat(32)}` },
+      returnPlan: { jobId: `job-${"a".repeat(32)}` },
     };
+    const run = `aud-run-${"a".repeat(32)}`;
     const checkout = "/repositories/example";
     for (const [name, route] of Object.entries(ROUTES)) {
       if (route.kind !== "read") continue;
@@ -91,6 +97,10 @@ describe("protocol", () => {
               ...(name === "artifactsListPull" ? { pr: 7 } : {}),
               ...(name === "artifactsFetch" ? { target: "issue", number: 7, id: "art_0123456789abcdef01234567", output: "/private/dir/file" } : {}),
               ...(name === "reviewList" ? { pr: 7 } : {}),
+              ...(name === "auditPlan" ? { scopes: ["security"], mode: "deep", model: "sonnet" } : {}),
+              ...(["auditStatus", "auditReport", "auditHandoff"].includes(name) ? { runId: run } : {}),
+              ...(name === "auditDraft" ? { runId: run, findings: ["b".repeat(64)] } : {}),
+              ...(name === "auditCompare" ? { from: run, to: run } : {}),
             }
           : {};
       const { args } = route.argv(route.params.parse(sample[name] ?? base) as never);

@@ -739,3 +739,34 @@ dialog.artifact-viewer::backdrop { background: rgb(2 6 23 / 0.35); }
 .inbox-group-head { display: flex; align-items: center; gap: var(--desk-space-1); margin: 0 0 var(--desk-space-2); font-size: var(--desk-text-meta); font-weight: 600; color: var(--ui-text-toned); }
 .filter-chip { display: inline-flex; align-items: center; gap: var(--desk-space-1); }
 .flow-job-actions { display: inline-flex; align-items: center; gap: var(--desk-space-1); }
+
+/* ── Repository Health (issue #216) ────────────────────────────────────────────────────────── */
+.audit-line { margin-top: var(--desk-space-3); display: flex; align-items: center; gap: var(--desk-space-3); flex-wrap: wrap; color: var(--ui-text-toned); font-size: var(--desk-text-meta); }
+.health-tiles { list-style: none; margin: var(--desk-space-4) 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: var(--desk-space-2); }
+.health-tile { display: grid; gap: var(--desk-space-1); justify-items: start; align-content: start; width: 100%; height: 100%; text-align: left; padding: var(--desk-space-3); border-radius: var(--radius-group); background: var(--surface-inset); }
+button.health-tile { cursor: pointer; }
+button.health-tile:hover { background: var(--surface-row-hover); }
+button.health-tile[aria-pressed="true"] { background: var(--surface-row-current); box-shadow: inset 0 -2px 0 var(--ui-primary); }
+.health-tile small { color: var(--ui-text-toned); }
+.health-tile-name { display: inline-flex; align-items: center; gap: var(--desk-space-2); font-weight: 600; color: var(--ui-text-highlighted); }
+.finding-list { list-style: none; margin: var(--desk-space-2) 0 0; padding: 0; }
+.finding { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--desk-space-1) var(--desk-space-3); align-items: start; padding: var(--desk-space-3) 0; }
+.finding + .finding { border-top: 1px solid var(--border-subtle); }
+.finding-open { display: grid; gap: 1px; min-width: 0; text-align: left; cursor: pointer; }
+.finding-title { font-weight: 500; color: var(--ui-text-highlighted); overflow-wrap: anywhere; }
+.finding-open:hover .finding-title { text-decoration: underline; }
+.finding-meta { font-size: var(--desk-text-meta); color: var(--ui-text-toned); overflow-wrap: anywhere; }
+.finding-body { grid-column: 2 / -1; display: grid; gap: var(--desk-space-2); overflow-wrap: anywhere; }
+.finding-body p { margin: 0; }
+.finding-evidence .code-surface { margin-top: var(--desk-space-1); max-height: 14rem; overflow: auto; }
+.audit-setup { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: var(--desk-space-5); }
+.audit-progress { width: 100%; height: 0.375rem; appearance: none; border: 0; border-radius: 999px; overflow: hidden; background: var(--surface-inset); }
+.audit-progress::-webkit-progress-bar { background: var(--ui-bg-accented); }
+.audit-progress::-webkit-progress-value { background: var(--ui-primary); transition: width var(--motion-base) var(--motion-ease-standard); }
+.audit-step { display: inline-flex; align-items: center; gap: var(--desk-space-2); }
+.evidence-row[aria-current] .evidence-title, .evidence-row[aria-current] .finding-title { font-weight: 600; }
+.handoff { margin-top: var(--desk-space-3); padding-top: var(--desk-space-3); border-top: 1px solid var(--border-subtle); }
+.handoff h3 { margin: 0; font-size: var(--desk-text-section); }
+.handoff-prompt { max-height: 18rem; overflow: auto; white-space: pre-wrap; }
+@media (max-width: 860px) { .audit-setup { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .audit-progress::-webkit-progress-value { transition: none; } }

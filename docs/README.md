@@ -14,7 +14,7 @@ repository takes a few minutes and needs no account or credential.
 | **Set up a repository** with your agent | [set up a repository](getting-started/onboarding.md) | [setup prompt](https://comforge.dev/start) |
 | **Use Comforge with a coding agent** (Claude Code, Codex, OpenCode) | [set up your agent](integrations/README.md) | [search your decisions](guides/find-decisions.md) · [govern agent writes](guides/govern-writes.md) |
 | **Integrate the TypeScript SDK** in your own program | [use the SDK](integrations/typescript.md) | [hybrid retrieval](guides/hybrid-retrieval.md) · [API reference](reference/api.md) |
-| **Protect your repository** from changes that weaken it | [block security regressions](guides/secure-agent-changes.md) | [enforce architecture](guides/enforce-architecture.md) |
+| **Protect your repository** from changes that weaken it | [block security regressions](guides/secure-agent-changes.md) | [enforce architecture](guides/enforce-architecture.md), [audit a repository's health](guides/audit-repository.md) |
 | **Find and verify evidence** of what was decided and delivered | [search your decisions](guides/find-decisions.md) | [verify evidence](guides/verify-evidence.md) · [exchange files](guides/exchange-artifacts.md) |
 
 Deciding whether it fits? Read the [overview](getting-started/overview.md) and
@@ -180,6 +180,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [studio-settings-001](reports/studio-settings-001.md),
 [studio-visual-001](reports/studio-visual-001.md),
 [studio-blank-window-001](reports/studio-blank-window-001.md),
+[repo-health-001](reports/repo-health-001.md),
 [docs-rendering-001](reports/docs-rendering-001.md),
 [docs-skill-001](reports/docs-skill-001.md),
 [homepage-004](reports/homepage-004.md),

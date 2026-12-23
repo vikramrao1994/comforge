@@ -13,6 +13,14 @@ import {
   sessionAvailability,
 } from "./commands/agent.ts";
 import { ARTIFACT_ACTIONS, type ArtifactAction, artifacts } from "./commands/artifacts.ts";
+import {
+  AUDIT_ACTION_FLAGS,
+  AUDIT_ACTIONS,
+  AUDIT_COMMON_FLAGS,
+  type AuditAction,
+  audit,
+  renderAudit,
+} from "./commands/audit.ts";
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.ts";
 import { completionStatus, completionTemplate, readResultFile } from "./commands/delivery.ts";
 import {
@@ -176,6 +184,17 @@ const VALUE_FLAGS = new Set([
   "--follow-up-launches",
   "--follow-up-hours",
   "--follow-up-reviewers",
+  "--scopes",
+  "--ref",
+  "--plan-id",
+  "--run-id",
+  "--from",
+  "--to",
+  "--findings",
+  "--model",
+  "--effort",
+  "--max-output-tokens",
+  "--max-thinking-tokens",
 ]);
 
 export function parseArgs(argv: readonly string[]): Parsed {
@@ -233,6 +252,25 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--other-servers",
   ],
   schema: [],
+  audit: [
+    "--config",
+    "--repository",
+    "--scopes",
+    "--ref",
+    "--mode",
+    "--model",
+    "--effort",
+    "--plan-id",
+    "--execute",
+    "--run-id",
+    "--limit",
+    "--from",
+    "--to",
+    "--since",
+    "--format",
+    "--findings",
+    "--client",
+  ],
   start: ["--issue", "--expect-digest", "--no-provision", "--reopen", "--tdd"],
   tdd: [
     "--criterion",
@@ -365,6 +403,10 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--request",
     "--register",
     "--remove",
+    "--model",
+    "--effort",
+    "--max-output-tokens",
+    "--max-thinking-tokens",
   ],
 };
 const GLOBAL_FLAGS = [
@@ -773,11 +815,52 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         ...(str(p, "--register") !== undefined
           ? { register: path.resolve(rt.cwd, str(p, "--register") as string) }
           : {}),
+        ...(str(p, "--model") !== undefined ? { model: str(p, "--model") } : {}),
+        ...(str(p, "--effort") !== undefined ? { effort: str(p, "--effort") } : {}),
+        ...(int("--max-output-tokens") !== undefined
+          ? { maxOutputTokens: int("--max-output-tokens") }
+          : {}),
+        ...(int("--max-thinking-tokens") !== undefined
+          ? { maxThinkingTokens: int("--max-thinking-tokens") }
+          : {}),
         offline: p.flags.has("--offline"),
         ...(str(p, "--request") !== undefined
           ? { request: path.resolve(rt.cwd, str(p, "--request") as string) }
           : {}),
         stdin: () => readFileSync(0, "utf8"),
+      });
+    }
+    case "audit": {
+      const action = p.positional[0] ?? "";
+      if (!(AUDIT_ACTIONS as readonly string[]).includes(action) || p.positional.length !== 1)
+        fail("usage", `audit <${AUDIT_ACTIONS.join("|")}>`);
+      const allowed = [...AUDIT_COMMON_FLAGS, ...AUDIT_ACTION_FLAGS[action as AuditAction]];
+      for (const flag of p.flags.keys())
+        if (!GLOBAL_FLAGS.includes(flag) && !(allowed as string[]).includes(flag))
+          fail("usage", `${flag} is not an option of audit ${action}`, { flag, action });
+      const text = (flag: string, name: string) =>
+        str(p, flag) !== undefined ? { [name]: str(p, flag) } : {};
+      return audit(rt, {
+        action: action as AuditAction,
+        ...(str(p, "--config") !== undefined
+          ? { config: path.resolve(rt.cwd, str(p, "--config") as string) }
+          : {}),
+        ...text("--repository", "repository"),
+        ...(p.flags.has("--scopes") ? { scopes: strs(p, "--scopes") } : {}),
+        ...text("--ref", "ref"),
+        ...text("--mode", "mode"),
+        ...text("--model", "model"),
+        ...text("--effort", "effort"),
+        ...text("--plan-id", "planId"),
+        ...text("--run-id", "runId"),
+        ...text("--from", "from"),
+        ...text("--to", "to"),
+        ...(p.flags.has("--limit") ? { limit: intArg(str(p, "--limit"), "--limit") } : {}),
+        ...text("--since", "since"),
+        ...text("--format", "format"),
+        ...(p.flags.has("--findings") ? { findings: strs(p, "--findings") } : {}),
+        ...text("--client", "client"),
+        execute: p.flags.has("--execute"),
       });
     }
     case "knowledge": {
@@ -1155,6 +1238,7 @@ export function renderHuman(command: string, result: Record<string, unknown>): s
   if (command === "hygiene" || command === "architecture") return renderValidation(command, result);
   if (command === "security") return renderSecurity(result);
   if (command === "dispatch") return renderDispatch(result);
+  if (command === "audit") return renderAudit(result);
   const lines = [`comforge ${command}`];
   for (const [key, value] of Object.entries(result)) {
     if (value === undefined) continue;

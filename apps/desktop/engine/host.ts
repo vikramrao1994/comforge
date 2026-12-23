@@ -119,7 +119,9 @@ async function runRoute(
   const { args, grant, files = [] } = route.argv(params as never);
   const repository = route.scope === "repository";
   const argv = repository ? [...args] : ["dispatch", ...args];
-  if (!repository && options.configFile) argv.push("--config", options.configFile);
+  // An audit asks the dispatch configuration for the repository's key and its allowed agent.
+  if ((!repository || args[0] === "audit") && options.configFile)
+    argv.push("--config", options.configFile);
   // A repository route runs in the checkout the native shell resolved; it must be a directory
   // that exists, and it is the CLI's own code that decides whether it is a repository.
   const cwd = repository ? String(params.checkout) : (options.env.HOME ?? tmpdir());

@@ -1,0 +1,555 @@
+{
+  "schema": "comforge-audit-report/v1",
+  "runId": "aud-run-c9e2acc14aa51853f67d14318a41ab31",
+  "planId": "aud-plan-0695c5bc485b1617e33677963a6715e4",
+  "repositoryKey": "widgets",
+  "ref": "HEAD",
+  "commit": "477fa58967b09b38a559883cce6063b3160b1165",
+  "tree": "1b90aef8bc8318f0ec79729802ee2534a954d2f8",
+  "configDigest": "3fac6601b21d90a4b74bd7fc2a223efde6f11980acf648e2f6b786c0fe4489eb",
+  "mode": "quick",
+  "scopes": [
+    "documentation",
+    "architecture",
+    "validation",
+    "security",
+    "agent-readiness",
+    "maintainability",
+    "performance"
+  ],
+  "state": "completed",
+  "startedAt": "2026-12-23T15:01:59.603Z",
+  "endedAt": "2026-12-23T15:02:00.257Z",
+  "checks": [
+    {
+      "id": "documentation.readme",
+      "scope": "documentation",
+      "state": "pass",
+      "adapterVersion": "1",
+      "configDigest": "762abc4f0c9b5cd5c7ee4334685aa48dcb79db98b5e5f61fe930d9c2d371fc21",
+      "durationMs": 1
+    },
+    {
+      "id": "documentation.links",
+      "scope": "documentation",
+      "state": "findings",
+      "coverage": {
+        "checked": 4,
+        "expected": 4
+      },
+      "adapterVersion": "1",
+      "configDigest": "671b1fe2641645bf7285e125d907f817a2367c25ebc22c937058beac91b97d69",
+      "durationMs": 1
+    },
+    {
+      "id": "documentation.commands",
+      "scope": "documentation",
+      "state": "findings",
+      "coverage": {
+        "checked": 4,
+        "expected": 4
+      },
+      "adapterVersion": "1",
+      "configDigest": "e688ce96055c1899cf3646f50629a95553de0a3a9b870101be94304a626a0562",
+      "durationMs": 1
+    },
+    {
+      "id": "documentation.decisions",
+      "scope": "documentation",
+      "state": "pass",
+      "coverage": {
+        "checked": 1,
+        "expected": 1
+      },
+      "adapterVersion": "1",
+      "configDigest": "217dbc2153a01814e6586607081da3a6be0c8a53541168a40071c215034f6dbf",
+      "durationMs": 0
+    },
+    {
+      "id": "security.tree",
+      "scope": "security",
+      "state": "pass",
+      "note": "Dependency scanners are not run by an audit.",
+      "adapterVersion": "1",
+      "configDigest": "5bebcfd2b8a0bc3a7a8862a6a662f8c38abf517260126530130604735ea063cc",
+      "durationMs": 24
+    },
+    {
+      "id": "security.change",
+      "scope": "security",
+      "state": "not-applicable",
+      "reasonCode": "SAME_AS_BASE",
+      "adapterVersion": "1",
+      "configDigest": "af633c058d9a9eb7ef99f2d4a6caa49f331845683b53dc7398286a050f83d946",
+      "durationMs": 0
+    },
+    {
+      "id": "architecture.policy",
+      "scope": "architecture",
+      "state": "findings",
+      "coverage": {
+        "checked": 2,
+        "expected": 2
+      },
+      "adapterVersion": "1",
+      "configDigest": "6eab0a62276c0b95ef0a1f6433aab08047bbdbe5e710e8ee2f294f82d7f992e9",
+      "durationMs": 409
+    },
+    {
+      "id": "architecture.hygiene",
+      "scope": "architecture",
+      "state": "not-applicable",
+      "reasonCode": "POLICY_MISSING",
+      "adapterVersion": "1",
+      "configDigest": "ba3db9d2d1e89e835b1a5ea9fc99eb98d833ea4ed0477e690508d6628ac57726",
+      "durationMs": 0
+    },
+    {
+      "id": "validation.commands",
+      "scope": "validation",
+      "state": "pass",
+      "note": "1 command configured; an audit does not run them.",
+      "adapterVersion": "1",
+      "configDigest": "dd9d678b51532121ad2733a512cd3d24f0197eeba604fed46caef214855c2655",
+      "durationMs": 0
+    },
+    {
+      "id": "validation.ci",
+      "scope": "validation",
+      "state": "pass",
+      "coverage": {
+        "checked": 1,
+        "expected": 1
+      },
+      "adapterVersion": "1",
+      "configDigest": "2e51a8fba3003fdf3b8d414fe33d6b5d4bc5f1fa03c355dbafeca1753975922e",
+      "durationMs": 0
+    },
+    {
+      "id": "validation.tests",
+      "scope": "validation",
+      "state": "findings",
+      "note": "Coverage is not measured: an audit does not run tests.",
+      "coverage": {
+        "checked": 1,
+        "expected": 1
+      },
+      "adapterVersion": "1",
+      "configDigest": "50c35ee3b3031f2f1fcac6406f36b4548bd06d5632284d57c1a56e979f8366b5",
+      "durationMs": 1
+    },
+    {
+      "id": "validation.tdd",
+      "scope": "validation",
+      "state": "pass",
+      "reasonCode": "TDD_OFF",
+      "note": "Not configured. Test-first work is opt-in, so this is not a finding.",
+      "adapterVersion": "1",
+      "configDigest": "4cb400e1f9d24353777330c09fcb473fcbb6d04a16a882016345da8d0e95f163",
+      "durationMs": 0
+    },
+    {
+      "id": "agent-readiness.onboarding",
+      "scope": "agent-readiness",
+      "state": "findings",
+      "note": "Setup state of the commit: ready-read-only. Credentials and tools of this computer are not judged here; run comforge doctor.",
+      "coverage": {
+        "checked": 13,
+        "expected": 13
+      },
+      "adapterVersion": "1",
+      "configDigest": "fd97ec193af6218044c6151e2a916373f29ae3068e6cbd65632d1a33d5f1082f",
+      "durationMs": 62
+    },
+    {
+      "id": "agent-readiness.instructions",
+      "scope": "agent-readiness",
+      "state": "findings",
+      "coverage": {
+        "checked": 1,
+        "expected": 1
+      },
+      "adapterVersion": "1",
+      "configDigest": "be9f32a612b66cddb1ead31bb4f3076974c1bbe0b650c449fcb827d02626d6a0",
+      "durationMs": 0
+    },
+    {
+      "id": "maintainability.indicators",
+      "scope": "maintainability",
+      "state": "findings",
+      "coverage": {
+        "checked": 6,
+        "expected": 6
+      },
+      "adapterVersion": "1",
+      "configDigest": "60822014d340c050d486be3a07a4dfcd87f2f7e2f0f10f738d443736487cd35a",
+      "durationMs": 1
+    },
+    {
+      "id": "performance.budgets",
+      "scope": "performance",
+      "state": "findings",
+      "coverage": {
+        "checked": 1,
+        "expected": 1
+      },
+      "adapterVersion": "1",
+      "configDigest": "c4a2b758c7a1e7e116b68b8eb252f2c0745d8c07864f1e3f2a046598d08917cf",
+      "durationMs": 0
+    }
+  ],
+  "findings": [
+    {
+      "fingerprint": "10e0f2478c5fae0a7b2204807e90b2b88cb1c11f184e42eaa7f4ea96db949517",
+      "ruleId": "architecture/boundaries",
+      "checkId": "architecture.policy",
+      "scope": "architecture",
+      "severity": "high",
+      "assurance": "deterministic",
+      "title": "imports \"src/shell/main.ts\" (runtime import) — core -> shell is not in core's mayImport. Pure.",
+      "explanation": "The repository's architecture policy, rule boundaries: imports \"src/shell/main.ts\" (runtime import) — core -> shell is not in core's mayImport. Pure.",
+      "evidenceIds": [
+        "ev-e6ceabdad9ab3939"
+      ],
+      "remediation": "Move the code to core."
+    },
+    {
+      "fingerprint": "67cfc0cf28f85c9be4611c9f0fd76942863366ef79b932be6a58abc8e53ebc86",
+      "ruleId": "architecture/cycles",
+      "checkId": "architecture.policy",
+      "scope": "architecture",
+      "severity": "high",
+      "assurance": "deterministic",
+      "title": "file-level dependency cycle: src/core/size.ts -> src/shell/main.ts -> src/core/size.ts",
+      "explanation": "The repository's architecture policy, rule cycles: file-level dependency cycle: src/core/size.ts -> src/shell/main.ts -> src/core/size.ts",
+      "evidenceIds": [
+        "ev-d927f99cfda5da1c"
+      ],
+      "remediation": "Fix what the rule names; never relax the policy to pass it."
+    },
+    {
+      "fingerprint": "37de553fa33f69bba7e652002bec72cc1f7f580f5bf0ee0bb8fb92b095af4cf0",
+      "ruleId": "validation/focused-test",
+      "checkId": "validation.tests",
+      "scope": "validation",
+      "severity": "high",
+      "assurance": "deterministic",
+      "title": "A focused test hides the others",
+      "explanation": "test/size.test.ts marks a test with .only, so the rest of its file is not run.",
+      "evidenceIds": [
+        "ev-c180704dde5f04ca"
+      ],
+      "remediation": "Remove .only."
+    },
+    {
+      "fingerprint": "3d41e6efe689cf68523f8fad3349cba296f29cf65d5c8c9865d38deca573a502",
+      "ruleId": "agent-readiness/instruction-path-missing",
+      "checkId": "agent-readiness.instructions",
+      "scope": "agent-readiness",
+      "severity": "medium",
+      "assurance": "deterministic",
+      "title": "Agent instructions name a missing file: docs/missing.md",
+      "explanation": "AGENTS.md sends an agent to docs/missing.md, which the commit does not have.",
+      "evidenceIds": [
+        "ev-e001f812bd9adb36"
+      ],
+      "remediation": "Name the present file, or remove the reference."
+    },
+    {
+      "fingerprint": "4c9332ced8d0067b8d80ba1b45fb024a657874064cb2de2f4e492d528204f108",
+      "ruleId": "documentation/broken-link",
+      "checkId": "documentation.links",
+      "scope": "documentation",
+      "severity": "medium",
+      "assurance": "deterministic",
+      "title": "Broken link to docs/gone.md",
+      "explanation": "README.md links to docs/gone.md, and the commit has no such file or directory.",
+      "evidenceIds": [
+        "ev-071c1124dfac5642"
+      ],
+      "remediation": "Point the link at the file's present path, or remove it."
+    },
+    {
+      "fingerprint": "f560e820a015a41e3feebcfec305c479ed095d9e274da5b1581a585e60f18f66",
+      "ruleId": "documentation/unknown-script",
+      "checkId": "documentation.commands",
+      "scope": "documentation",
+      "severity": "medium",
+      "assurance": "deterministic",
+      "title": "Documented script \"chekc\" does not exist",
+      "explanation": "README.md tells the reader to run the package script \"chekc\", and no package.json in the commit defines it.",
+      "evidenceIds": [
+        "ev-6ed8cb6e937fd0b5"
+      ],
+      "remediation": "Name the present script, or restore it.",
+      "confidence": "medium"
+    },
+    {
+      "fingerprint": "21f4f87350de527d69a300e4b61f16fcbf343a015580bdd90096162ef2ddaabf",
+      "ruleId": "performance/budget-exceeded",
+      "checkId": "performance.budgets",
+      "scope": "performance",
+      "severity": "medium",
+      "assurance": "deterministic",
+      "title": "startup: 180ms is over the budget of 100ms",
+      "explanation": "The committed measurement /ms in perf/startup.json exceeds the declared budget. The audit measured nothing itself.",
+      "evidenceIds": [
+        "ev-7b9409f58d361493"
+      ],
+      "remediation": "Measure again to confirm, then reduce it or change the budget on purpose."
+    },
+    {
+      "fingerprint": "e3192ca781c8613319ca0dd4200d5b6777ff6e6f21f66f605730f018d4eb652c",
+      "ruleId": "documentation/broken-anchor",
+      "checkId": "documentation.links",
+      "scope": "documentation",
+      "severity": "low",
+      "assurance": "deterministic",
+      "title": "No heading for #heights",
+      "explanation": "README.md links to #heights in docs/guide.md, which has no heading or anchor of that name.",
+      "evidenceIds": [
+        "ev-071c1124dfac5642"
+      ],
+      "remediation": "Use the heading's present anchor, or restore the heading."
+    },
+    {
+      "fingerprint": "4bd0df4fe20b32bc70793fba1e3002f37b85ef356ec74943a59e17e4287c3ef3",
+      "ruleId": "maintainability/duplicate-file",
+      "checkId": "maintainability.indicators",
+      "scope": "maintainability",
+      "severity": "low",
+      "assurance": "deterministic",
+      "title": "2 identical source files",
+      "explanation": "These files have the same content: src/a.ts, src/b.ts.",
+      "evidenceIds": [
+        "ev-5cf3365253fd501e"
+      ],
+      "remediation": "Keep one and import it, if they are meant to change together.",
+      "advisory": true
+    },
+    {
+      "fingerprint": "e6d71a4185bbdde6a0d5c406d568b627894027fe4a2a83ae8e30cfcf39556c2c",
+      "ruleId": "maintainability/long-file",
+      "checkId": "maintainability.indicators",
+      "scope": "maintainability",
+      "severity": "low",
+      "assurance": "deterministic",
+      "title": "src/long.ts has 251 lines",
+      "explanation": "The repository's indicator is 200 lines. A long file is a hint to look, not a defect.",
+      "evidenceIds": [
+        "ev-8dc530f4b941ff86"
+      ],
+      "remediation": "Split it where it has separate responsibilities, or leave it if it has one.",
+      "advisory": true
+    },
+    {
+      "fingerprint": "c60c1a17d774a3d8555ca004388b453d1a0bce2793df14bab963a855027b4e39",
+      "ruleId": "validation/no-assertion",
+      "checkId": "validation.tests",
+      "scope": "validation",
+      "severity": "low",
+      "assurance": "deterministic",
+      "title": "A test file with no recognised assertion",
+      "explanation": "test/size.test.ts defines tests, and no assertion this check recognises is in it.",
+      "evidenceIds": [
+        "ev-c180704dde5f04ca"
+      ],
+      "remediation": "Assert the behaviour, or ignore this if a helper asserts it.",
+      "confidence": "low",
+      "advisory": true
+    },
+    {
+      "fingerprint": "0d082e68ab585f6f9782a5981faa53c24b75390749cb0e396aa8adb66e658bba",
+      "ruleId": "agent-readiness/agent-hooks/HOOK_NEEDS_PACKAGE_JSON",
+      "checkId": "agent-readiness.onboarding",
+      "scope": "agent-readiness",
+      "severity": "info",
+      "assurance": "deterministic",
+      "title": "agent-hooks: the hook runs node_modules/.bin/comforge-hook, so @comforge/cli must be a dependency in package.json",
+      "explanation": "doctor reports agent-hooks as blocked (HOOK_NEEDS_PACKAGE_JSON): the hook runs node_modules/.bin/comforge-hook, so @comforge/cli must be a dependency in package.json.",
+      "evidenceIds": [
+        "ev-cc80c0fffb2649af"
+      ],
+      "remediation": "add @comforge/cli to package.json (exact version), then comforge agent install --client <client> --hooks --write",
+      "advisory": true
+    },
+    {
+      "fingerprint": "56a5a9afcbeeab50c642444f4dc1622d6b95092bb8e4cccc24d7def6e6cca2b2",
+      "ruleId": "agent-readiness/agent-skills/SKILLS_MISSING",
+      "checkId": "agent-readiness.onboarding",
+      "scope": "agent-readiness",
+      "severity": "info",
+      "assurance": "deterministic",
+      "title": "agent-skills: no Comforge skills are installed",
+      "explanation": "doctor reports agent-skills as recommended (SKILLS_MISSING): no Comforge skills are installed.",
+      "evidenceIds": [
+        "ev-04857019455450eb"
+      ],
+      "remediation": "comforge agent install --client claude-code|codex|opencode, then --write",
+      "advisory": true
+    },
+    {
+      "fingerprint": "68c93ef8044d8ca33659346d46478d0a933124191e1ad25284e53bd5a10c39fd",
+      "ruleId": "agent-readiness/hygiene/POLICY_MISSING",
+      "checkId": "agent-readiness.onboarding",
+      "scope": "agent-readiness",
+      "severity": "info",
+      "assurance": "deterministic",
+      "title": "hygiene: no comforge.hygiene.json",
+      "explanation": "doctor reports hygiene as recommended (POLICY_MISSING): no comforge.hygiene.json.",
+      "evidenceIds": [
+        "ev-058e4c496e2cb105"
+      ],
+      "remediation": "comforge init --policies hygiene, review the proposal, then --write",
+      "advisory": true
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev-071c1124dfac5642",
+      "kind": "file",
+      "commit": "477fa58967b09b38a559883cce6063b3160b1165",
+      "path": "README.md",
+      "startLine": 3,
+      "endLine": 3,
+      "digest": "523431cf519fb78fbfd1ce81a5ffe06702ee504eff5e99cadaddda66b725e763",
+      "adapterId": "documentation.links",
+      "toolVersion": "1",
+      "redacted": false,
+      "excerpt": "See [the guide](docs/gone.md) and [sizes](docs/guide.md#heights)."
+    },
+    {
+      "id": "ev-6ed8cb6e937fd0b5",
+      "kind": "file",
+      "commit": "477fa58967b09b38a559883cce6063b3160b1165",
+      "path": "README.md",
+      "startLine": 6,
+      "endLine": 6,
+      "digest": "47f1ee561f3c1dc198206d413feecb2605de5acfb6406ad2d24d893a8fa4c279",
+      "adapterId": "documentation.commands",
+      "toolVersion": "1",
+      "redacted": false,
+      "excerpt": "bun run chekc"
+    },
+    {
+      "id": "ev-e6ceabdad9ab3939",
+      "kind": "file",
+      "commit": "477fa58967b09b38a559883cce6063b3160b1165",
+      "path": "src/core/size.ts",
+      "startLine": 1,
+      "endLine": 1,
+      "digest": "734e10434b7b64ad85e7a737e549b2d252d728b9097ab1f86eb1cbce79ea3a5e",
+      "adapterId": "architecture.policy",
+      "toolVersion": "1",
+      "redacted": false,
+      "excerpt": "import { run } from \"../shell/main.ts\";"
+    },
+    {
+      "id": "ev-d927f99cfda5da1c",
+      "kind": "check",
+      "commit": "477fa58967b09b38a559883cce6063b3160b1165",
+      "path": "src/core/size.ts",
+      "digest": "8c107239586fbac6f787d1996256ad151aeba917971c249b15f9ef1c1624c827",
+      "adapterId": "architecture.policy",
+      "toolVersion": "1",
+      "redacted": true
+    },
+    {
+      "id": "ev-c180704dde5f04ca",
+      "kind": "file",
+      "commit": "477fa58967b09b38a559883cce6063b3160b1165",
+      "path": "test/size.test.ts",
+      "startLine": 3,
+      "endLine": 3,
+      "digest": "e46fe1d51f1bd43c49120e00a632eed194115e6911dbc8f6b06f2e57bb0cda51",
+      "adapterId": "validation.tests",
+      "toolVersion": "1",
+      "redacted": false,
+      "excerpt": "test.only(\"parses\", () => { parse(\"1\"); });"
+    },
+    {
+      "id": "ev-04857019455450eb",
+      "kind": "check",
+      "commit": "477fa58967b09b38a559883cce6063b3160b1165",
+      "digest": "97bbdca387753caa7459cfc86a492d1b7b77a202d540c0c9bd0ccddfdbcd9fb7",
+      "adapterId": "agent-readiness.onboarding",
+      "toolVersion": "1",
+      "redacted": true
+    },
+    {
+      "id": "ev-058e4c496e2cb105",
+      "kind": "check",
+      "commit": "477fa58967b09b38a559883cce6063b3160b1165",
+      "digest": "21162eb18885d7b26daa698fc21cd75ca8992e5684ce4b7256f24d367604d9a6",
+      "adapterId": "agent-readiness.onboarding",
+      "toolVersion": "1",
+      "redacted": true
+    },
+    {
+      "id": "ev-cc80c0fffb2649af",
+      "kind": "check",
+      "commit": "477fa58967b09b38a559883cce6063b3160b1165",
+      "digest": "1801992af606cb351141f8f9a0c2131eb80462bfcc5c0887a8b27cb07cb822d8",
+      "adapterId": "agent-readiness.onboarding",
+      "toolVersion": "1",
+      "redacted": true
+    },
+    {
+      "id": "ev-e001f812bd9adb36",
+      "kind": "file",
+      "commit": "477fa58967b09b38a559883cce6063b3160b1165",
+      "path": "AGENTS.md",
+      "startLine": 3,
+      "endLine": 3,
+      "digest": "b35788fa353e9dba16d6e9dc25eb4d446636de0604daee932e83c71aae93f45e",
+      "adapterId": "agent-readiness.instructions",
+      "toolVersion": "1",
+      "redacted": false,
+      "excerpt": "Read `docs/missing.md` first."
+    },
+    {
+      "id": "ev-8dc530f4b941ff86",
+      "kind": "file",
+      "commit": "477fa58967b09b38a559883cce6063b3160b1165",
+      "path": "src/long.ts",
+      "startLine": 1,
+      "endLine": 1,
+      "digest": "270426b9e4f32e3face6a9fc39faa071b4af7a154cf4a58a5b0ccbd3c13a11b5",
+      "adapterId": "maintainability.indicators",
+      "toolVersion": "1",
+      "redacted": false,
+      "excerpt": "export const xlz1lwx3h29a = 1;"
+    },
+    {
+      "id": "ev-5cf3365253fd501e",
+      "kind": "file",
+      "commit": "477fa58967b09b38a559883cce6063b3160b1165",
+      "path": "src/a.ts",
+      "startLine": 1,
+      "endLine": 1,
+      "digest": "77206143de8d05aa7a8531afa69824e829e5d333f7b03454f5ac14aca801f48f",
+      "adapterId": "maintainability.indicators",
+      "toolVersion": "1",
+      "redacted": false,
+      "excerpt": "export const same = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\";"
+    },
+    {
+      "id": "ev-7b9409f58d361493",
+      "kind": "file",
+      "commit": "477fa58967b09b38a559883cce6063b3160b1165",
+      "path": "perf/startup.json",
+      "startLine": 1,
+      "endLine": 1,
+      "digest": "cc8f36a15d175116819ce97e01b5e1bf4860852bcead4d4fccd7e86f350b1bc3",
+      "adapterId": "performance.budgets",
+      "toolVersion": "1",
+      "redacted": false,
+      "excerpt": "{\"ms\": 180}"
+    }
+  ],
+  "omitted": 0,
+  "limitations": [
+    "The audit read one commit. Uncommitted changes, running services and repository settings on GitHub are not in it.",
+    "Tests, builds and dependency scanners were not run."
+  ]
+}

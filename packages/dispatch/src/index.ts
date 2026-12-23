@@ -438,7 +438,7 @@ export const systemProcesses: import("./ports.ts").ProcessPort = {
   terminate: (pid: number) => terminate(pid),
 };
 
-export const DISPATCH_VERSION = "0.8.0";
+export const DISPATCH_VERSION = "0.9.0";
 
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
@@ -453,6 +453,17 @@ export function agentRegistryFor(
   return registry;
 }
 export { type EnvironmentProbe, type ProbeHost, probeEnvironment, tcpReach } from "./envProbe.ts";
+export {
+  dirtySummaryOf,
+  HANDOFF_CLIENTS,
+  HANDOFF_SCHEMA,
+  type HandoffClient,
+  handoffId,
+  handoffText,
+  type ManualHandoff,
+  ManualHandoffSchema,
+  renderHandoff,
+} from "./handoff.ts";
 // Revision 2 (R7): a request's detail sealed to a host's pinned key, and answers sealed back.
 export {
   answerBinding,
@@ -516,7 +527,21 @@ export {
   type RemoteServer,
   type RemoteSession,
 } from "./mcpRemote.ts";
+export {
+  type LaunchProfile,
+  LaunchProfileSchema,
+  PROFILE_REFUSALS,
+  type ProfileOptions,
+  ProfileRefusal,
+  type ProfileRequest,
+  type ProfileSupport,
+  profileEnvironment,
+  profileHolds,
+  profileOptions,
+  resolveProfile,
+} from "./profiles.ts";
 export { generateSealKeys, openSeal, SEAL_ALG, SealError, type Sealed, sealKeyId } from "./seal.ts";
+export { runSupervised } from "./supervisor.ts";
 export {
   brokerEvidence,
   type EvidenceAssurance,
@@ -528,3 +553,14 @@ export {
   toolEvidence,
   toolStatus,
 } from "./toolEvidence.ts";
+export {
+  approximateTokens,
+  ESTIMATE_SCHEMA,
+  estimateTokens,
+  MIN_SAMPLES,
+  type ObservedUsage,
+  ObservedUsageSchema,
+  type TokenEstimate,
+  totalTokens,
+  type UsageSample,
+} from "./usage.ts";

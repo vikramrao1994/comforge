@@ -20,6 +20,7 @@ import {
   TicketId,
   WORK_KINDS,
 } from "./model.ts";
+import { type LaunchProfile, LaunchProfileSchema } from "./profiles.ts";
 
 /**
  * Dispatch authorization: the owner's decision that one exact unit of work may be run by a local
@@ -135,9 +136,17 @@ export const AuthorizationSchema = z
       .min(1)
       .max(8)
       .optional(),
+    /**
+     * 0.9.0 (issue #216, R2), optional: the model, effort and token limits this grant approves for
+     * its one agent. It selects and never permits. Checked again at the launch; a dispatcher
+     * before 0.9.0 refuses a grant that names one. Absent: the configured default.
+     */
+    profile: LaunchProfileSchema.optional(),
   })
   .strict()
   .superRefine((a, ctx) => {
+    if (a.profile && (a.agents.length !== 1 || a.agents[0] !== a.profile.client))
+      ctx.addIssue({ code: "custom", message: "a launch profile is for the grant's one agent" });
     if ((a.kind === "revision") !== (a.revision !== undefined))
       ctx.addIssue({
         code: "custom",
@@ -361,6 +370,8 @@ export function localAuthorization(
     expiresAt?: Date;
     /** 0.8.0 (issue #206 R1): the checks the owner defers to themselves (declared deferrable). */
     deferrals?: readonly string[];
+    /** 0.9.0 (issue #216, R2): the model, effort and limits the person chose. */
+    profile?: LaunchProfile;
   },
 ): Authorization {
   const hours = Math.min(Math.max(options.hours, 1), 7 * 24);
@@ -392,6 +403,7 @@ export function localAuthorization(
     ).toISOString(),
     ...(options.followUp ? { followUp: { ...options.followUp } } : {}),
     ...(options.deferrals?.length ? { deferrals: [...options.deferrals] } : {}),
+    ...(options.profile ? { profile: options.profile } : {}),
     ...(options.secrets
       ? {
           secrets: {

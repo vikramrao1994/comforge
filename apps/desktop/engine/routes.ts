@@ -207,6 +207,45 @@ const delivery = z.enum(["none", "draft", "ready"]);
 /** A signed envelope is opaque here: the pinned engine verifies it. Only its size is bounded. */
 const envelope = z.record(z.string(), z.unknown());
 
+// ── Repository health audits (issue #216, cli 0.29.0+): the published `comforge audit` ──────
+const auditPlanId = z.string().regex(/^aud-plan-[0-9a-f]{32}$/, "an audit plan id");
+const auditRunId = z.string().regex(/^aud-run-[0-9a-f]{32}$/, "an audit run id");
+const auditScope = z.enum([
+  "documentation",
+  "architecture",
+  "validation",
+  "security",
+  "agent-readiness",
+  "maintainability",
+  "performance",
+]);
+/** A model name as the CLI takes one: never a flag, a path or a shell word. */
+const modelName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/#-]{0,79}$/, "a model name");
+const effortName = z.string().regex(/^[a-z]{2,12}$/, "an effort level");
+const tokenLimit = z.number().int().min(1024).max(1_000_000);
+const handoffClient = z.enum(["claude-code", "codex", "generic"]);
+/** Every audit route names the key the configuration gives this checkout: the CLI checks it. */
+const audited = { checkout, repositoryKey: repositoryKey.optional() };
+const keyed = (p: { repositoryKey?: string | undefined }) => opt(p.repositoryKey, "--repository");
+/** The model, effort and limits of one launch (issue #216, R2; cli 0.29.0+). */
+const profile = {
+  model: modelName.optional(),
+  effort: effortName.optional(),
+  maxOutputTokens: tokenLimit.optional(),
+  maxThinkingTokens: tokenLimit.optional(),
+};
+const profileArgs = (p: {
+  model?: string | undefined;
+  effort?: string | undefined;
+  maxOutputTokens?: number | undefined;
+  maxThinkingTokens?: number | undefined;
+}) => [
+  ...opt(p.model, "--model"),
+  ...opt(p.effort, "--effort"),
+  ...opt(p.maxOutputTokens, "--max-output-tokens"),
+  ...opt(p.maxThinkingTokens, "--max-thinking-tokens"),
+];
+
 export const ROUTES = {
   doctor: route(
     "read",
@@ -351,6 +390,7 @@ export const ROUTES = {
           .min(1)
           .max(8)
           .optional(),
+        ...profile,
         /** CLI 0.27.0+ (issue #198, second revision): a follow-up budget for an initial job. */
         followUp: z
           .strictObject({
@@ -381,6 +421,7 @@ export const ROUTES = {
         ...opt(p.launches, "--launches"),
         ...flag(p.replace, "--replace"),
         ...opt(p.deferrals?.join(","), "--defer"),
+        ...profileArgs(p),
         ...(p.followUp
           ? [
               "--follow-up",
@@ -417,6 +458,28 @@ export const ROUTES = {
     grant: p.envelope,
   })),
   cancel: route("control", z.strictObject({ jobId }), (p) => ({ args: ["cancel", p.jobId] })),
+  /** cli 0.29.0+ (issue #216, R2): what each client documents and the configuration allows. */
+  launchOptions: route("read", z.strictObject({ client: agentId.optional() }), (p) => ({
+    args: ["options", ...opt(p.client, "--client")],
+  })),
+  /** What a launch of this job may use, from its text and this dispatcher's own past launches. */
+  estimate: route(
+    "read",
+    z.strictObject({ jobId, client: agentId.optional(), ...profile }),
+    (p) => ({ args: ["estimate", p.jobId, ...opt(p.client, "--client"), ...profileArgs(p)] }),
+  ),
+  /** The typed facts and the text for a person's own terminal. Reads only. */
+  handoff: route("read", z.strictObject({ jobId, client: handoffClient.optional() }), (p) => ({
+    args: ["handoff", p.jobId, ...opt(p.client, "--client")],
+  })),
+  takeoverPlan: route("read", z.strictObject({ jobId }), (p) => ({ args: ["takeover", p.jobId] })),
+  returnPlan: route("read", z.strictObject({ jobId }), (p) => ({ args: ["return", p.jobId] })),
+  takeover: route("control", z.strictObject({ jobId, expectHead: head }), (p) => ({
+    args: ["takeover", p.jobId, "--expect-head", p.expectHead, "--execute"],
+  })),
+  returnJob: route("control", z.strictObject({ jobId, expectHead: head }), (p) => ({
+    args: ["return", p.jobId, "--expect-head", p.expectHead, "--execute"],
+  })),
   /** cli 0.28.0+ (issue #206 R2): completes a held job on the lifecycle's record of its delivery. */
   reconcile: route(
     "control",
@@ -604,6 +667,94 @@ export const ROUTES = {
   reviewList: repositoryRoute("read", z.strictObject({ checkout, pr: issueNumber }), (p) => ({
     args: ["review", "list", String(p.pr)],
   })),
+  /**
+   * Issue #216. A plan pins one commit and says which checks can run; it writes only the audit's
+   * own state, outside the repository. Nothing of the repository runs.
+   */
+  auditPlan: repositoryRoute(
+    "read",
+    z
+      .strictObject({
+        ...audited,
+        scopes: z.array(auditScope).min(1).max(7),
+        mode: z.enum(["quick", "deep"]),
+        ref: branch.optional(),
+        model: modelName.optional(),
+        effort: effortName.optional(),
+      })
+      .refine((p) => p.mode === "deep" || (p.model === undefined && p.effort === undefined), {
+        message: "a model or an effort is for a deep audit",
+      }),
+    (p) => ({
+      args: [
+        "audit",
+        "plan",
+        "--scopes",
+        p.scopes.join(","),
+        "--mode",
+        p.mode,
+        ...opt(p.ref, "--ref"),
+        ...opt(p.model, "--model"),
+        ...opt(p.effort, "--effort"),
+        ...keyed(p),
+      ],
+    }),
+  ),
+  /**
+   * Runs a plan, in the native side's own audit process. A control: the native side starts only a
+   * plan made in this session, and asks first when it starts an agent.
+   */
+  auditRun: repositoryRoute(
+    "control",
+    z.strictObject({ ...audited, planId: auditPlanId, deep: z.boolean().optional() }),
+    (p) => ({
+      args: ["audit", "run", "--plan-id", p.planId, ...flag(p.deep, "--execute"), ...keyed(p)],
+    }),
+  ),
+  auditCancel: repositoryRoute(
+    "control",
+    z.strictObject({ ...audited, runId: auditRunId }),
+    (p) => ({ args: ["audit", "cancel", "--run-id", p.runId, ...keyed(p)] }),
+  ),
+  auditList: repositoryRoute(
+    "read",
+    z.strictObject({ ...audited, limit: z.number().int().min(1).max(50).optional() }),
+    (p) => ({ args: ["audit", "list", ...opt(p.limit, "--limit"), ...keyed(p)] }),
+  ),
+  auditStatus: repositoryRoute("read", z.strictObject({ ...audited, runId: auditRunId }), (p) => ({
+    args: ["audit", "status", "--run-id", p.runId, ...keyed(p)],
+  })),
+  auditReport: repositoryRoute("read", z.strictObject({ ...audited, runId: auditRunId }), (p) => ({
+    args: ["audit", "report", "--run-id", p.runId, ...keyed(p)],
+  })),
+  auditCompare: repositoryRoute(
+    "read",
+    z.strictObject({ ...audited, from: auditRunId, to: auditRunId }),
+    (p) => ({ args: ["audit", "compare", "--from", p.from, "--to", p.to, ...keyed(p)] }),
+  ),
+  /** A specification text from the findings selected: publishing it is `specPublish`, later. */
+  auditDraft: repositoryRoute(
+    "read",
+    z.strictObject({ ...audited, runId: auditRunId, findings: z.array(digest).min(1).max(20) }),
+    (p) => ({
+      args: [
+        "audit",
+        "draft",
+        "--run-id",
+        p.runId,
+        "--findings",
+        p.findings.join(","),
+        ...keyed(p),
+      ],
+    }),
+  ),
+  auditHandoff: repositoryRoute(
+    "read",
+    z.strictObject({ ...audited, runId: auditRunId, client: handoffClient.optional() }),
+    (p) => ({
+      args: ["audit", "handoff", "--run-id", p.runId, ...opt(p.client, "--client"), ...keyed(p)],
+    }),
+  ),
   /** Rebuilds the derived index file from committed documents. */
   knowledgeRebuild: repositoryRoute("control", z.strictObject({ checkout }), () => ({
     args: ["knowledge", "index", "--rebuild"],

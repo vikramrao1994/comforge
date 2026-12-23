@@ -1,0 +1,1052 @@
+{
+  "plan": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "schema": {
+        "type": "string",
+        "const": "comforge-audit-plan/v1"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^aud-plan-[0-9a-f]{32}$"
+      },
+      "repositoryKey": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+      },
+      "ref": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255
+      },
+      "commit": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{40}$"
+      },
+      "tree": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{40}$"
+      },
+      "base": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "configDigest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "quick",
+          "deep"
+        ]
+      },
+      "scopes": {
+        "minItems": 1,
+        "maxItems": 7,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "documentation",
+            "architecture",
+            "validation",
+            "security",
+            "agent-readiness",
+            "maintainability",
+            "performance"
+          ]
+        }
+      },
+      "dirty": {
+        "type": "boolean"
+      },
+      "files": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "checks": {
+        "maxItems": 32,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*){1,2}$"
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "documentation",
+                "architecture",
+                "validation",
+                "security",
+                "agent-readiness",
+                "maintainability",
+                "performance"
+              ]
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "requires": {
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "availability": {
+              "type": "string",
+              "enum": [
+                "available",
+                "blocked",
+                "not-applicable"
+              ]
+            },
+            "reasonCode": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+            }
+          },
+          "required": [
+            "id",
+            "scope",
+            "title",
+            "requires",
+            "availability"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "effectivePolicy": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "isolation": {
+        "type": "string",
+        "enum": [
+          "static-only",
+          "verified-read-only",
+          "unavailable"
+        ]
+      },
+      "agent": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effort": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "client",
+          "model",
+          "effort"
+        ],
+        "additionalProperties": false
+      },
+      "createdAt": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+      }
+    },
+    "required": [
+      "schema",
+      "id",
+      "repositoryKey",
+      "ref",
+      "commit",
+      "tree",
+      "base",
+      "configDigest",
+      "mode",
+      "scopes",
+      "dirty",
+      "files",
+      "checks",
+      "effectivePolicy",
+      "isolation",
+      "createdAt"
+    ],
+    "additionalProperties": false
+  },
+  "report": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "schema": {
+        "type": "string",
+        "const": "comforge-audit-report/v1"
+      },
+      "runId": {
+        "type": "string",
+        "pattern": "^aud-run-[0-9a-f]{32}$"
+      },
+      "planId": {
+        "type": "string",
+        "pattern": "^aud-plan-[0-9a-f]{32}$"
+      },
+      "repositoryKey": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+      },
+      "ref": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255
+      },
+      "commit": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{40}$"
+      },
+      "tree": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{40}$"
+      },
+      "configDigest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "quick",
+          "deep"
+        ]
+      },
+      "scopes": {
+        "minItems": 1,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "documentation",
+            "architecture",
+            "validation",
+            "security",
+            "agent-readiness",
+            "maintainability",
+            "performance"
+          ]
+        }
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "planned",
+          "running",
+          "completed",
+          "incomplete",
+          "failed",
+          "cancelled"
+        ]
+      },
+      "startedAt": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+      },
+      "endedAt": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+      },
+      "checks": {
+        "maxItems": 32,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*){1,2}$"
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "documentation",
+                "architecture",
+                "validation",
+                "security",
+                "agent-readiness",
+                "maintainability",
+                "performance"
+              ]
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "running",
+                "pass",
+                "findings",
+                "incomplete",
+                "not-applicable",
+                "not-checked",
+                "failed",
+                "cancelled"
+              ]
+            },
+            "reasonCode": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 600
+            },
+            "coverage": {
+              "type": "object",
+              "properties": {
+                "checked": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "expected": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "checked",
+                "expected"
+              ],
+              "additionalProperties": false
+            },
+            "adapterVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "configDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "durationMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cached": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "scope",
+            "state"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "findings": {
+        "maxItems": 500,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "fingerprint": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "ruleId": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._:/-]{0,159}$"
+            },
+            "checkId": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*){1,2}$"
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "documentation",
+                "architecture",
+                "validation",
+                "security",
+                "agent-readiness",
+                "maintainability",
+                "performance"
+              ]
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "critical",
+                "high",
+                "medium",
+                "low",
+                "info"
+              ]
+            },
+            "assurance": {
+              "type": "string",
+              "enum": [
+                "deterministic",
+                "agent-reported",
+                "confirmed",
+                "unverified"
+              ]
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "explanation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "evidenceIds": {
+              "minItems": 1,
+              "maxItems": 16,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "remediation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "confidence": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ]
+            },
+            "advisory": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "fingerprint",
+            "ruleId",
+            "checkId",
+            "scope",
+            "severity",
+            "assurance",
+            "title",
+            "explanation",
+            "evidenceIds",
+            "remediation"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "evidence": {
+        "maxItems": 1000,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^ev-[0-9a-f]{16}$"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "file",
+                "check",
+                "knowledge",
+                "review"
+              ]
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "path": {
+              "type": "string"
+            },
+            "startLine": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000
+            },
+            "endLine": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "adapterId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "toolVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "redacted": {
+              "type": "boolean"
+            },
+            "excerpt": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "commit",
+            "digest",
+            "adapterId",
+            "toolVersion",
+            "redacted"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "omitted": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "rejected": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "usage": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "clientVersion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "models": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "input": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "output": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "cacheRead": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "cacheWrite": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "reasoning": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "completeness": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "lower-bound",
+              "unavailable"
+            ]
+          }
+        },
+        "required": [
+          "client",
+          "clientVersion",
+          "models",
+          "completeness"
+        ],
+        "additionalProperties": false
+      },
+      "limitations": {
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      }
+    },
+    "required": [
+      "schema",
+      "runId",
+      "planId",
+      "repositoryKey",
+      "ref",
+      "commit",
+      "tree",
+      "configDigest",
+      "mode",
+      "scopes",
+      "state",
+      "startedAt",
+      "checks",
+      "findings",
+      "evidence",
+      "omitted",
+      "limitations"
+    ],
+    "additionalProperties": false
+  },
+  "comparison": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "schema": {
+        "type": "string",
+        "const": "comforge-audit-comparison/v1"
+      },
+      "previousRunId": {
+        "type": "string",
+        "pattern": "^aud-run-[0-9a-f]{32}$"
+      },
+      "currentRunId": {
+        "type": "string",
+        "pattern": "^aud-run-[0-9a-f]{32}$"
+      },
+      "previousCommit": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{40}$"
+      },
+      "currentCommit": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{40}$"
+      },
+      "comparable": {
+        "type": "boolean"
+      },
+      "introduced": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "persistent": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "resolved": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "unknown": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "reasons": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+        }
+      }
+    },
+    "required": [
+      "schema",
+      "previousRunId",
+      "currentRunId",
+      "previousCommit",
+      "currentCommit",
+      "comparable",
+      "introduced",
+      "persistent",
+      "resolved",
+      "unknown",
+      "reasons"
+    ],
+    "additionalProperties": false
+  },
+  "handoff": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "schema": {
+        "type": "string",
+        "const": "comforge-manual-handoff/v1"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^ho-[0-9a-f]{32}$"
+      },
+      "repositoryKey": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+      },
+      "repository": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.-]{1,100}\\/[A-Za-z0-9_.-]{1,100}$"
+      },
+      "repositoryId": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991
+      },
+      "ticket": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,79}$"
+      },
+      "issue": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991
+      },
+      "pullRequest": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991
+      },
+      "jobId": {
+        "type": "string",
+        "pattern": "^job-[0-9a-f]{32}$"
+      },
+      "auditRunId": {
+        "type": "string",
+        "pattern": "^aud-run-[0-9a-f]{32}$"
+      },
+      "initiative": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "specificationDigest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "baseSha": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{40}$"
+      },
+      "candidateSha": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{40}$"
+      },
+      "checkout": {
+        "type": "string",
+        "maxLength": 1024
+      },
+      "gitDirectory": {
+        "type": "string",
+        "maxLength": 1024
+      },
+      "checkpoint": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+      },
+      "attempt": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "maxAttempts": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "reasonCode": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      },
+      "dirtySummary": {
+        "type": "object",
+        "properties": {
+          "tracked": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "untracked": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "paths": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            }
+          }
+        },
+        "required": [
+          "tracked",
+          "untracked",
+          "paths"
+        ],
+        "additionalProperties": false
+      },
+      "validation": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "incomplete",
+              "not-run"
+            ]
+          },
+          "head": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "receiptDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "artifactRefs": {
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "sha256"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "knowledgeRefs": {
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "section": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "excerpts": {
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        }
+      },
+      "recovery": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      },
+      "readOnly": {
+        "type": "boolean"
+      },
+      "createdAt": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "preview",
+          "exported",
+          "stale"
+        ]
+      }
+    },
+    "required": [
+      "schema",
+      "id",
+      "repositoryKey",
+      "baseSha",
+      "candidateSha",
+      "checkout",
+      "checkpoint",
+      "reasonCode",
+      "dirtySummary",
+      "validation",
+      "artifactRefs",
+      "knowledgeRefs",
+      "excerpts",
+      "recovery",
+      "readOnly",
+      "createdAt",
+      "state"
+    ],
+    "additionalProperties": false
+  },
+  "launchProfile": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "client": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+      },
+      "modelId": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#-]{0,79}$"
+      },
+      "effort": {
+        "type": "string",
+        "pattern": "^[a-z]{2,12}$"
+      },
+      "budget": {
+        "type": "object",
+        "properties": {
+          "maxOutputTokens": {
+            "type": "integer",
+            "minimum": 1024,
+            "maximum": 1000000
+          },
+          "maxThinkingTokens": {
+            "type": "integer",
+            "minimum": 1024,
+            "maximum": 1000000
+          }
+        },
+        "additionalProperties": false
+      },
+      "source": {
+        "type": "string",
+        "enum": [
+          "repository-default",
+          "owner-selection"
+        ]
+      },
+      "capabilityDigest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "required": [
+      "client",
+      "source",
+      "capabilityDigest"
+    ],
+    "additionalProperties": false
+  }
+}

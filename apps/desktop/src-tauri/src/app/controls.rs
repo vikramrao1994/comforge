@@ -19,6 +19,11 @@ pub fn retry_summary(checks: &Value) -> String {
     format!("It resumes at: {step}. {launch}{attempts}\nThe engine checks the authorization and the attempt limit again before it queues the job.")
 }
 
+/// Text from the window inside a native dialog: one line, bounded.
+fn truncate_line(text: &str, max: usize) -> String {
+    text.chars().filter(|c| !c.is_control()).take(max).collect()
+}
+
 impl App {
     fn job_scope(&self, job_id: &str) -> Result<(Value, String)> {
         let job = self.read("inspect", json!({ "jobId": job_id }))?["job"].clone();
@@ -61,6 +66,22 @@ impl App {
                     params["delivery"].as_str().unwrap_or("draft"),
                     params["hours"].as_u64().unwrap_or(24),
                 );
+                // Issue #216 (R2): the model and limits chosen for this approval's one agent.
+                let mut chosen = Vec::new();
+                for (key, label) in [
+                    ("model", "model"),
+                    ("effort", "effort"),
+                    ("maxOutputTokens", "output tokens per response, at most"),
+                    ("maxThinkingTokens", "thinking tokens per response, at most"),
+                ] {
+                    let v = &params[key];
+                    if let Some(text) = v.as_str().map(str::to_owned).or_else(|| v.as_u64().map(|n| n.to_string())) {
+                        chosen.push(format!("{label}: {}", truncate_line(&text, 80)));
+                    }
+                }
+                if !chosen.is_empty() {
+                    message.push_str(&format!("\n\nChosen for this approval: {}. It changes no permission.", chosen.join("; ")));
+                }
                 // Issue #206 R1: checks the person takes on themselves are named: not run, never PASS.
                 if let Some(d) = params["deferrals"].as_array().filter(|d| !d.is_empty()) {
                     let names = d.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
@@ -134,6 +155,30 @@ impl App {
                     e["lifecycleStage"].as_str().unwrap_or("published"),
                 );
                 ("Mark the job delivered", text, "Mark delivered")
+            }
+            "takeover" => {
+                let (_, scope) = self.job_scope(&job_id)?;
+                // The engine's own questions first: a refusal is shown as it is, nothing is asked.
+                let plan = self.read("takeoverPlan", json!({ "jobId": job_id }))?;
+                let head = plan["head"].as_str().unwrap_or("");
+                if head.is_empty() || params["expectHead"].as_str() != Some(head) {
+                    return Err(AppError::new("stale", "the checkout changed since you opened it; look again"));
+                }
+                ("Continue this job by hand", format!("{scope}\n\nThe agent's process has ended and its checkout is kept as it is, at {}…. The dispatcher starts nothing for this job until you return it.\n\nYour terminal agent works under its own permissions: Studio does not restrict it, and this gives it no authority.", &head[..head.len().min(12)]), "Continue by hand")
+            }
+            "returnJob" => {
+                let (_, scope) = self.job_scope(&job_id)?;
+                let plan = self.read("returnPlan", json!({ "jobId": job_id }))?;
+                let head = plan["head"].as_str().unwrap_or("");
+                if head.is_empty() || params["expectHead"].as_str() != Some(head) {
+                    return Err(AppError::new("stale", "the checkout changed since you opened it; look again"));
+                }
+                let what = if plan["next"]["step"] == "verify" {
+                    "The committed work is verified by the repository's own checks on the next retry, without another launch. Nothing your agent reported counts as a pass."
+                } else {
+                    "Nothing was committed: the job waits for the reason it stopped before."
+                };
+                ("Return this job", format!("{scope}\n\nReturn it to the dispatcher at {}…? {what}", &head[..head.len().min(12)]), "Return")
             }
             "followUp" => {
                 let (_, scope) = self.job_scope(&job_id)?;

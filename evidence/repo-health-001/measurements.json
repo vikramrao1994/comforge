@@ -1,0 +1,100 @@
+{
+  "machine": {
+    "cpu": "Apple M2 Pro",
+    "cores": 10,
+    "memoryGb": 17,
+    "os": "darwin 25.5.0",
+    "bun": "1.4.1"
+  },
+  "fixture": {
+    "files": 5,
+    "doctorBefore": {
+      "samples": 3,
+      "medianMs": 115,
+      "minMs": 113,
+      "maxMs": 200,
+      "cpuMs": 160,
+      "rssMb": 56
+    },
+    "doctorAfter": {
+      "samples": 3,
+      "medianMs": 118,
+      "minMs": 116,
+      "maxMs": 137,
+      "cpuMs": 150,
+      "rssMb": 57
+    },
+    "plan": {
+      "samples": 3,
+      "medianMs": 155,
+      "minMs": 155,
+      "maxMs": 202,
+      "cpuMs": 190,
+      "rssMb": 70
+    },
+    "quickCold": {
+      "samples": 3,
+      "medianMs": 344,
+      "minMs": 341,
+      "maxMs": 378,
+      "cpuMs": 400,
+      "rssMb": 83
+    },
+    "quickWarm": {
+      "samples": 3,
+      "medianMs": 267,
+      "minMs": 259,
+      "maxMs": 271,
+      "cpuMs": 300,
+      "rssMb": 74
+    }
+  },
+  "comforge": {
+    "files": 2700,
+    "doctorBefore": {
+      "samples": 3,
+      "medianMs": 578,
+      "minMs": 577,
+      "maxMs": 693,
+      "cpuMs": 300,
+      "rssMb": 59
+    },
+    "doctorAfter": {
+      "samples": 3,
+      "medianMs": 552,
+      "minMs": 535,
+      "maxMs": 553,
+      "cpuMs": 270,
+      "rssMb": 61
+    },
+    "plan": {
+      "samples": 3,
+      "medianMs": 771,
+      "minMs": 732,
+      "maxMs": 867,
+      "cpuMs": 820,
+      "rssMb": 143
+    },
+    "quickCold": {
+      "samples": 3,
+      "medianMs": 4085,
+      "minMs": 4073,
+      "maxMs": 4214,
+      "cpuMs": 6730,
+      "rssMb": 655
+    },
+    "quickWarm": {
+      "samples": 3,
+      "medianMs": 826,
+      "minMs": 809,
+      "maxMs": 850,
+      "cpuMs": 900,
+      "rssMb": 147
+    }
+  },
+  "cancelMs": [
+    198,
+    194,
+    205
+  ]
+}

@@ -79,6 +79,13 @@ impl App {
             "artifactsList",
             "artifactsListPull",
             "reviewList",
+            "auditPlan",
+            "auditList",
+            "auditStatus",
+            "auditReport",
+            "auditCompare",
+            "auditDraft",
+            "auditHandoff",
         ];
         if !READS.contains(&method) || !params.is_object() {
             return Err(AppError::new("method-not-allowed", "that is not a repository read of this application"));
@@ -86,7 +93,12 @@ impl App {
         let checkout = self.workspace.resolve(handle)?;
         params["checkout"] = json!(checkout.to_string_lossy());
         self.ready()?;
-        Ok(self.client(method).call(method, params, NETWORK_TIMEOUT)?.result)
+        let asked = params["repositoryKey"].as_str().map(str::to_owned);
+        let result = self.client(method).call(method, params, NETWORK_TIMEOUT)?.result;
+        if method == "auditPlan" {
+            self.audit.remember(handle, asked.as_deref(), &result["plan"]);
+        }
+        Ok(result)
     }
 
     /// Issue #208: fetches one artifact into the application's private directory, verified by the

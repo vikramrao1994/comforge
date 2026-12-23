@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.1
+
+- Pins @comforge/cli 0.29.0 and takes @comforge/dispatch 0.9.0 as its optional peer.
+
 ## 0.23.0
 
 - An `authorize` request of the dispatch control may carry `prepared`, the grant `comforge dispatch prepare` derived: signed unchanged after a check that it binds exactly the job asked for and a policy digest for every agent.

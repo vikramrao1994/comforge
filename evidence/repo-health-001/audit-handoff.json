@@ -1,0 +1,41 @@
+{
+  "schema": "comforge-manual-handoff/v1",
+  "id": "ho-64004b99e7c2c0e30818951792e568a2",
+  "repositoryKey": "widgets",
+  "auditRunId": "aud-run-c9e2acc14aa51853f67d14318a41ab31",
+  "baseSha": "477fa58967b09b38a559883cce6063b3160b1165",
+  "candidateSha": "477fa58967b09b38a559883cce6063b3160b1165",
+  "checkout": "/work/widgets",
+  "checkpoint": "audit-completed",
+  "reasonCode": "completed",
+  "dirtySummary": {
+    "tracked": 0,
+    "untracked": 0,
+    "paths": []
+  },
+  "validation": {
+    "status": "not-run"
+  },
+  "artifactRefs": [],
+  "knowledgeRefs": [],
+  "excerpts": [
+    "[high, deterministic] imports \"src/shell/main.ts\" (runtime import) — core -> shell is not in core's mayImport. Pure. (src/core/size.ts:1)",
+    "[high, deterministic] file-level dependency cycle: src/core/size.ts -> src/shell/main.ts -> src/core/size.ts (src/core/size.ts)",
+    "[high, deterministic] A focused test hides the others (test/size.test.ts:3)",
+    "[medium, deterministic] Agent instructions name a missing file: docs/missing.md (AGENTS.md:3)",
+    "[medium, deterministic] Broken link to docs/gone.md (README.md:3)",
+    "[medium, deterministic] Documented script \"chekc\" does not exist (README.md:6)",
+    "[medium, deterministic] startup: 180ms is over the budget of 100ms (perf/startup.json:1)",
+    "[low, deterministic] No heading for #heights (README.md:3)",
+    "[low, deterministic] 2 identical source files (src/a.ts:1)",
+    "[low, deterministic] src/long.ts has 251 lines (src/long.ts:1)",
+    "[low, deterministic] A test file with no recognised assertion (test/size.test.ts:3)",
+    "[info, deterministic] agent-hooks: the hook runs node_modules/.bin/comforge-hook, so @comforge/cli must be a dependency in package.json",
+    "[info, deterministic] agent-skills: no Comforge skills are installed",
+    "[info, deterministic] hygiene: no comforge.hygiene.json"
+  ],
+  "recovery": "check the findings against the source at that commit and report which hold",
+  "readOnly": true,
+  "createdAt": "2026-12-23T15:02:01.037Z",
+  "state": "stale"
+}

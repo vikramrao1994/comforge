@@ -44,6 +44,13 @@ const PLACES: Command[] = [
     target: { name: "knowledge" },
   },
   {
+    id: "go:health",
+    group: "Go to",
+    label: "Repository Health",
+    hint: "Audit a repository, findings with evidence",
+    target: { name: "health" },
+  },
+  {
     id: "go:repositories",
     group: "Go to",
     label: "Repositories",

@@ -239,6 +239,30 @@ missing or invalid policy. Warnings never fail. `--json` prints the report
 message and remediation, plus coverage per analyzer. It has no timing or host detail, so two runs
 over the same tree and policy are byte-identical.
 
+## Repository health audits
+
+cli 0.29.0+ ([guide](../guides/audit-repository.md)). An audit reads one pinned commit and writes only its own state under
+the user's state directory. Every action also takes two options:
+
+- `audit … --config FILE`: the dispatch configuration that gives the repository its key and its allowed agent.
+- `audit … --repository KEY`: refused unless that configuration gives this checkout exactly that key.
+
+| Command | What it does | Writes |
+|---|---|---|
+| `audit plan [--scopes A,B] [--ref REF] [--mode quick\|deep] [--model NAME] [--effort LEVEL]` | Pins the commit and lists each check as `available`, `blocked` or `not-applicable`. Scopes: `documentation`, `architecture`, `validation`, `security`, `agent-readiness`, `maintainability`, `performance` (default: all). `--model` and `--effort` are for `deep` | the audit's own state |
+| `audit run --plan-id ID [--execute]` | Runs the plan. `deep` needs `--execute`, because it starts an agent on your model account. Exit 0 when every applicable check finished (findings included), 4 otherwise | the audit's own state |
+| `audit status --run-id ID` / `audit list [--limit N]` | A run with each check's state, and `current` (whether the ref still names that commit) | nothing |
+| `audit report --run-id ID` | The `comforge-audit-report/v1` record: checks, findings, evidence, limitations | nothing |
+| `audit compare --from ID --to ID` | `introduced`, `persistent`, `resolved` and `unknown` fingerprints, with the reason for each check that cannot be compared | nothing |
+| `audit cancel --run-id ID` | Stops a run at its next check, or ends its agent | the audit's own state |
+| `audit events --run-id ID [--since N] [--format journal\|cloudevents]` | The run's journal after sequence `N` | nothing |
+| `audit draft --run-id ID --findings FINGERPRINT[,…]` | A specification text from up to 20 findings; an `unverified` one is refused | nothing |
+| `audit handoff --run-id ID [--client claude-code\|codex\|generic]` | A read-only prompt for your own terminal agent (needs `@comforge/dispatch` 0.9.0) | nothing |
+
+The agent hooks deny an agent `audit run --execute`. Check states: `pass`, `findings`, `incomplete`,
+`not-applicable`, `not-checked`, `failed`, `cancelled`. Assurance: `deterministic`, `agent-reported`,
+`confirmed`, `unverified`.
+
 ## Artifact exchange
 
 Exchanges files on issues and pull requests: native GitHub storage first (attachments for images
@@ -295,6 +319,12 @@ published.
 | `dispatch capabilities [--repository KEY]` | (dispatch 0.8.0+, CLI 0.28.0+) a repository's capabilities as outcomes (`edit-code`, `run-checks`, `environment-values`, `mcp-tools`, `research`, `test-first`, `governance`, `correct-ci`, `review-revisions`, `merge`): what is `requested`, whether it is `locked`, and each allowed agent's `support` (`enforced`, `client-settings`, `acknowledged-unenforced`, `unsupported`, `not-applicable`) | nothing |
 | `dispatch prepare JOB [--client ID[,ID]] [--delivery MODE] [--hours N] [--launches N] [--follow-up ci,reviews ...]` | (dispatch 0.8.0+, CLI 0.28.0+) the exact unsigned grant for one job, derived from this dispatcher's configuration: `payload` (binding, `jobId`, each agent's policy digest, the secret scope by names, a fresh nonce and expiry), `payloadDigest` (SHA-256 of the signed bytes), `review` (each agent's effective policy, the follow-up budget, the declared checks' readiness) and `configRevision`. A remote owner signs `payload` unchanged; `authorize --grant` or a control comment checks it again on arrival | nothing |
 | `dispatch reconcile JOB --pr N --expect-head SHA [--execute]` | (dispatch 0.8.0+, CLI 0.28.0+) completes a held job (`blocked`, `failed`, `uncertain`) whose verified work a person delivered outside the dispatcher, never on a pull request merely existing: the job has a verified head and `--expect-head` names it, the lifecycle's own record shows the initiative published as pull request `N` at that head, and a pull request still open on the governed branch is that one at that head on GitHub. A plan without `--execute`; with it, the job is `completed` (`reconciled-by-owner`, `delivery.result: complete`). Anything else refuses (`conflict`), and the safe action is `cancel` | the job ledger (with `--execute`) |
+| `dispatch options [--client ID]` | (dispatch 0.9.0+, CLI 0.29.0+) what may be chosen for a launch, per allowed client: the configured default model, the `policy` (`pinned`, `list` or `any`), the efforts and token limits the client documents. `access` is always `unknown`: only a run shows whether the account may use a model | nothing |
+| `dispatch estimate JOB [--client ID] [--model NAME] [--effort LEVEL] [--max-output-tokens N] [--max-thinking-tokens N]` | (dispatch 0.9.0+, CLI 0.29.0+) the starting context as a labelled approximation, the expected total (`p50`, `p90`) from at least five comparable launches in 90 days or the reason there is none, and what this job's launches used as their clients reported it (`complete`, `lower-bound` or `unavailable`). Tokens are not a price or a quota | nothing |
+| `dispatch authorize ... --model NAME --effort LEVEL --max-output-tokens N --max-thinking-tokens N` (also `prepare`) | (dispatch 0.9.0+, CLI 0.29.0+) the launch profile the grant binds (`profile`), for exactly one agent. A model the configuration pins is not overridden; an option the client does not document is refused. The token limits bound one response, not the run. Checked again at the launch (`profile-changed`) | the job ledger (authorize) |
+| `dispatch handoff JOB [--client claude-code\|codex\|generic]` | (dispatch 0.9.0+, CLI 0.29.0+) a held job as typed facts (`comforge-manual-handoff/v1`) and a prompt for your own terminal agent. `takeover.problems` says why it cannot be taken over. Until it is taken over the prompt starts with `DIAGNOSTIC ONLY` | nothing |
+| `dispatch takeover JOB [--expect-head SHA] [--execute]` | (dispatch 0.9.0+, CLI 0.29.0+) you continue a `blocked` or `failed` job by hand. Refused while its process may run, its lease is held or a delivery is unresolved. Nothing launches for the job until it is returned (`manual-takeover`). A plan without `--execute`, which needs `--expect-head` | the job ledger (with `--execute`) |
+| `dispatch return JOB [--expect-head SHA] [--execute]` | (dispatch 0.9.0+, CLI 0.29.0+) returns it. The checkout must be clean and still descend from the job's base. New commits are verified on the next `retry`, without a launch; nothing your agent claimed counts as a pass | the job ledger (with `--execute`) |
 | `dispatch scan [--record]` | discovers eligible work and says what would be queued; `--record` queues it (`awaiting_authorization`). With `bootstrap: "preview"` the first recording scan of a repository queues nothing, except (dispatch 0.4.0+, with `authorization.issueComments`) a specification whose thread already holds an owner-signed authorization accepted for exactly it: that one is queued and its authorization applied in the same scan (`reason: "owner-approved"`). With `authorization.issueComments` (dispatch 0.3.0+), a recording scan also reads the issues of open jobs for owner-signed authorizations and commands and reports each under `controls` ([remote control](../guides/local-dispatch.md#control-it-from-your-own-control-plane)) | the job ledger, with `--record` |
 | `dispatch authorize JOB --expect-digest HEX` / `--expect-head SHA` | the owner's local approval of exactly this job: the specification digest (initial) or reviewed head (revision) the owner read. `--repository OWNER/NAME --issue N` or `--pr N` names the work instead of a job | the job ledger |
 | `dispatch authorize ... --grant FILE` | accepts an owner-signed authorization (`comforge-dispatch-authorization/v1`) instead, verified against the keys pinned for the repository (`signers`), or without pins its committed owner-grant keys; its nonce is spent | the job ledger |

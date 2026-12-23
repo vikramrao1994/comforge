@@ -46,7 +46,8 @@ describe("@comforge/cli dependency boundary", () => {
 
   test("the executables are the only modules with a shebang and side effects at load", () => {
     // cli.ts is `comforge`; hook.ts is `comforge-hook`, kept apart so a hook loads only the policy.
-    const EXECUTABLES = ["cli.ts", "hook.ts"];
+    // audit/brokerBin.ts is the deep audit's snapshot reader, started by the agent's client.
+    const EXECUTABLES = ["cli.ts", "hook.ts", "audit/brokerBin.ts"];
     for (const f of EXECUTABLES)
       expect(readFileSync(path.join(SRC, f), "utf8").startsWith("#!/usr/bin/env node\n")).toBe(
         true,

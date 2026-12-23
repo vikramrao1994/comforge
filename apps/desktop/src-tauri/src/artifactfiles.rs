@@ -54,7 +54,7 @@ pub struct ArtifactFiles {
     kept: Mutex<Vec<Kept>>,
 }
 
-fn random_name() -> Result<String> {
+pub fn random_name() -> Result<String> {
     let mut b = [0u8; 16];
     File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut b)).map_err(|e| io("no randomness for a private name", e))?;
     Ok(b.iter().map(|x| format!("{x:02x}")).collect())
@@ -241,27 +241,14 @@ impl ArtifactFiles {
     /// then renamed over the chosen name. A failure at any step leaves the chosen name as it was.
     pub fn save(&self, token: &str, to: &Path) -> Result<Value> {
         let (path, bytes, sha256) = self.find(token, |k| Ok((k.path.clone(), k.bytes, k.sha256.clone())))?;
-        let folder = to.parent().filter(|p| p.is_dir()).ok_or_else(|| AppError::new("not-found", "the chosen folder is not there"))?;
-        let partial = folder.join(format!(".comforge-{}.partial", random_name()?));
-        let written = (|| {
-            let mut from = File::open(&path).map_err(|e| io("the fetched file could not be read", e))?;
-            let mut out = std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(&partial)
-                .map_err(|e| io("the file could not be written", e))?;
-            let (n, digest) = copy_hashed(&mut from, &mut out, bytes).map_err(|e| io("the file could not be written", e))?;
+        let mut from = File::open(&path).map_err(|e| io("the fetched file could not be read", e))?;
+        crate::privatefile::replace(to, |out| {
+            let (n, digest) = copy_hashed(&mut from, out, bytes).map_err(|e| io("the file could not be written", e))?;
             if n != bytes || digest != sha256 {
                 return Err(AppError::new("artifact-integrity", "the bytes changed since they were checked; nothing was saved"));
             }
-            out.sync_all().map_err(|e| io("the file could not be written", e))?;
-            std::fs::rename(&partial, to).map_err(|e| io("the file could not be put in place", e))
-        })();
-        if let Err(e) = written {
-            let _ = std::fs::remove_file(&partial);
-            return Err(e);
-        }
+            Ok(())
+        })?;
         Ok(json!({ "saved": true, "bytes": bytes, "sha256": sha256 }))
     }
 
