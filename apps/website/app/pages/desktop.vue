@@ -56,6 +56,31 @@ const limits = [
   "Agents sign in with their own interactive programs; the application shows the command and checks again.",
   "No build provenance attestation is made yet: verify downloads by checksum.",
 ];
+// Built and tested, in no release yet: said as that, without a picture (captures are of a release).
+// The change that releases them moves them into `steps`, with captures.
+const next = [
+  {
+    title: "Repository Health",
+    text: "Audit one exact commit across documentation, architecture, tests, security and more. Findings come with their evidence and with what could not be checked, never a score. The ones you select become a specification draft; publishing and approving it stay separate decisions.",
+    limit: "It runs none of your tests or builds. The optional agent investigation needs Claude Code, and its findings are claims to check.",
+    to: "/docs/guides/audit-repository",
+    label: "How audits work",
+  },
+  {
+    title: "Continue a stopped job yourself",
+    text: "Take a job over in your own terminal agent, with a prompt that says where it stopped. The dispatcher starts nothing there until you return it, and then verifies your commits like any others.",
+    limit: "Your terminal agent works under its own permissions. The prompt restricts nothing and grants nothing.",
+    to: "/docs/guides/local-dispatch#continue-a-held-job-in-your-own-terminal",
+    label: "Continue a held job",
+  },
+  {
+    title: "Choose the model, see the usage",
+    text: "Pick the model, effort and output limit when you approve, within what your configuration allows. The job then shows which model its client used and the tokens it reported.",
+    limit: "Tokens are not a price or a quota. A forecast appears only after five comparable launches that finished.",
+    to: "/docs/guides/local-dispatch#choose-the-model-for-one-launch",
+    label: "Models and estimates",
+  },
+];
 const link = "font-medium text-highlighted underline underline-offset-4";
 </script>
 
@@ -166,6 +191,19 @@ const link = "font-medium text-highlighted underline underline-offset-4";
           </div>
         </li>
       </ol>
+    </section>
+
+    <section id="next" class="mt-16 scroll-mt-20" aria-labelledby="next-title" data-testid="desktop-next">
+      <h2 id="next-title" class="text-2xl font-bold text-highlighted">Coming in a later version</h2>
+      <p class="mt-3 max-w-3xl text-muted">Built and tested, but not in version {{ latest.version }} or any other download yet.</p>
+      <ul class="mt-6 grid gap-8 border-t border-default pt-6 lg:grid-cols-3">
+        <li v-for="n in next" :key="n.title">
+          <h3 class="text-lg font-semibold text-highlighted">{{ n.title }}</h3>
+          <p class="mt-2 text-muted">{{ n.text }}</p>
+          <p class="mt-2 text-sm text-muted">{{ n.limit }}</p>
+          <p class="mt-3 text-sm"><NuxtLink :to="n.to" :class="link">{{ n.label }}</NuxtLink></p>
+        </li>
+      </ul>
     </section>
 
     <section id="connections" class="mt-16 scroll-mt-20" aria-labelledby="connections-title">

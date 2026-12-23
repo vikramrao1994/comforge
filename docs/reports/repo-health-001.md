@@ -8,7 +8,8 @@ continue a held job in one's own terminal, and a model chosen and bound at appro
 An audit is evidence. It approves nothing, starts no job, publishes nothing and gives no score.
 
 Specification: issue #216 (digest `5ca67e7f…`), with the owner's revisions R1 (implement directly, no
-separate audit and design checkpoint) and R2 (manual continuation, model selection and token estimates).
+separate audit and design checkpoint), R2 (manual continuation, model selection and token estimates) and
+R3 ([targeted verification and safety](#revision-r3-the-native-application-over-the-candidate-packages)).
 The three input artifacts (a static mockup and two contracts) were pulled and verified by SHA-256. Base
 `3705f6e4`. Machine: Apple M2 Pro, macOS. Design and rejected alternatives:
 [decision 0017](../decisions/0017-repository-health-audits.md).
@@ -124,6 +125,47 @@ late comparison have a regression test.
 Two more were found by this change's own tests: `git status` ran a program that `core.fsmonitor` named, and
 the CLI's public types needed the optional dispatch package.
 
+## Revision R3: the native application over the candidate packages
+
+R3 asked for proof with the real native layer and a real terminal client, and for four fixes.
+[`tooling/desktop-candidate.ts`](../../tooling/desktop-candidate.ts) packs cli 0.29.0 and dispatch 0.9.0
+as they would be published, installs them into a copy of Studio's engine, and drives Studio's native
+routes over them. The person's dialogs are scripted; repositories and GitHub are synthetic. It is run by
+hand, not in CI: with a scripted agent client (13 s), and once more with `--live`.
+
+| Requirement | State | Evidence | Real or synthetic |
+|---|---|---|---|
+| Plan, run, progress, findings, draft, comparison, new session | done | `candidate_audit` | real engine and native layer |
+| Key named on run and cancel; wrong key or repository, moved head, second start, rerouted checkout | done | `candidate_audit` | real engine and native layer |
+| Deep audit: native confirmation, declined, unapproved, cancelled, isolation unavailable, secrets withheld | done | `candidate_deep`; `auditDeep.test.ts` | scripted agent; `--live`: Claude Code 2.1.276 on Haiku |
+| Job taken over, continued, returned, verified, delivered once, no second launch | done | `candidate_takeover`, `candidate_return` | scripted; `--live`: Claude Code 2.1.276 on Sonnet, non-interactive. GitHub is a fake |
+| Active lease, uncertain effect, changed head, expired approval | done | `handoff.test.ts` | fakes |
+| Read-only handoff of an audit | done | `candidate_audit`, `handoff.test.ts` | real engine |
+| Context pack written privately and atomically | done | `privatefile.rs`, `tests.rs` | real files |
+| Another agent or job clears the choice; late answers dropped | done | `health.test.ts`: two of its three new tests fail on the earlier component | real component, fake engine |
+| No total from interrupted launches; no double counting | done | `profiles.test.ts` | recorded shapes |
+| Requested and observed model, shown apart | already there | the job's page | |
+| Product page | text only | `apps/website/tests/e2e/desktop.spec.ts` | pictures there must be of a release |
+| Packages published, compatible Studio released, packaged smoke test over them | not done | [after publication](#what-waits-for-the-release) | |
+
+The live handover, last of seven runs: the client read the specification, completed the page the dead
+agent had left half written, committed it, and left its outcome. The dispatcher verified that commit with
+the repository's own check and opened one pull request on the fake. Seven runs are not a success rate:
+each of the first six changed the product or the tool.
+
+| Found by running it | Now |
+|---|---|
+| The prompt linked the issue and did not say to read it; one agent invented the behaviour | the takeover writes the verified specification beside the prompt's other files, and the prompt starts there |
+| The prompt's last step was easy to miss, and gave a command where a path was needed | it is a numbered step with literal paths |
+| Clients refuse to write in the Git directory without a person's yes | the prompt and the guide say so; the live run allowed that one file |
+| Work returned without an outcome could be delivered only by another agent launch | take it over again, add the outcome, return it: no commit and no launch |
+| The live client's `comforge` read the person's own dispatcher queue (read only; nothing changed) | the tool gives it empty configuration and state folders |
+
+Also fixed: OpenCode reports reasoning beside its output, not inside it, so its totals were too low.
+
+The numbers of that run's deep audit, on a small repository: 3 claims; 1.4k input, 4.4k output, 95k
+cache-read and 14k cache-write tokens.
+
 ## What waits for the release
 
 Studio bundles published packages only. Its screens are in this change and say that the engine has no
@@ -134,7 +176,9 @@ packages are published, one records change will:
 1. raise the pins and the lockfile, and add the analyzers' optional packages (`ts-morph` and the grammars),
    without which an architecture check of TypeScript, Rust or Go is `incomplete` in Studio;
 2. release Studio with its changelog;
-3. update the product page and its captures, which show released versions only.
+3. move the product page's "Coming in a later version" into its walkthrough, with captures and a tour of
+   that release;
+4. run the packaged-application smoke test over the published engine, in Studio's release workflow.
 
 ## Limits
 
@@ -146,4 +190,6 @@ packages are published, one records change will:
 - The manual terminal is the person's own: neither the prompt nor Comforge restricts it.
 - A model's availability to an account is unknown until it runs. A forecast needs five comparable launches,
   so a new installation shows none.
-- Studio's screens were tested over synthetic data in browser engines, not in a packaged build.
+- Studio's screens were tested over synthetic data in browser engines, and its native layer over the
+  candidate packages. The two together, in a packaged build, wait for the published packages.
+- The live terminal client ran non-interactively. A person's session differs in who answers its questions.
