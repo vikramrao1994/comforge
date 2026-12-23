@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { AGENT_CLIENTS, agentInstall } from "./agentAssets.js";
 import { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION, sessionAvailability, } from "./commands/agent.js";
 import { ARTIFACT_ACTIONS, artifacts } from "./commands/artifacts.js";
+import { AUDIT_ACTION_FLAGS, AUDIT_ACTIONS, AUDIT_COMMON_FLAGS, audit, renderAudit, } from "./commands/audit.js";
 import { CONSUMER_ACTIONS, consumer } from "./commands/consumer.js";
 import { completionStatus, completionTemplate, readResultFile } from "./commands/delivery.js";
 import { DISPATCH_ACTION_FLAGS, DISPATCH_ACTIONS, dispatch, renderDispatch, } from "./commands/dispatch.js";
@@ -127,6 +128,17 @@ const VALUE_FLAGS = new Set([
     "--follow-up-launches",
     "--follow-up-hours",
     "--follow-up-reviewers",
+    "--scopes",
+    "--ref",
+    "--plan-id",
+    "--run-id",
+    "--from",
+    "--to",
+    "--findings",
+    "--model",
+    "--effort",
+    "--max-output-tokens",
+    "--max-thinking-tokens",
 ]);
 export function parseArgs(argv) {
     const positional = [];
@@ -186,6 +198,25 @@ const KNOWN_FLAGS = {
         "--other-servers",
     ],
     schema: [],
+    audit: [
+        "--config",
+        "--repository",
+        "--scopes",
+        "--ref",
+        "--mode",
+        "--model",
+        "--effort",
+        "--plan-id",
+        "--execute",
+        "--run-id",
+        "--limit",
+        "--from",
+        "--to",
+        "--since",
+        "--format",
+        "--findings",
+        "--client",
+    ],
     start: ["--issue", "--expect-digest", "--no-provision", "--reopen", "--tdd"],
     tdd: [
         "--criterion",
@@ -318,6 +349,10 @@ const KNOWN_FLAGS = {
         "--request",
         "--register",
         "--remove",
+        "--model",
+        "--effort",
+        "--max-output-tokens",
+        "--max-thinking-tokens",
     ],
 };
 const GLOBAL_FLAGS = [
@@ -712,11 +747,51 @@ export async function runCommand(p, rt) {
                 ...(str(p, "--register") !== undefined
                     ? { register: path.resolve(rt.cwd, str(p, "--register")) }
                     : {}),
+                ...(str(p, "--model") !== undefined ? { model: str(p, "--model") } : {}),
+                ...(str(p, "--effort") !== undefined ? { effort: str(p, "--effort") } : {}),
+                ...(int("--max-output-tokens") !== undefined
+                    ? { maxOutputTokens: int("--max-output-tokens") }
+                    : {}),
+                ...(int("--max-thinking-tokens") !== undefined
+                    ? { maxThinkingTokens: int("--max-thinking-tokens") }
+                    : {}),
                 offline: p.flags.has("--offline"),
                 ...(str(p, "--request") !== undefined
                     ? { request: path.resolve(rt.cwd, str(p, "--request")) }
                     : {}),
                 stdin: () => readFileSync(0, "utf8"),
+            });
+        }
+        case "audit": {
+            const action = p.positional[0] ?? "";
+            if (!AUDIT_ACTIONS.includes(action) || p.positional.length !== 1)
+                fail("usage", `audit <${AUDIT_ACTIONS.join("|")}>`);
+            const allowed = [...AUDIT_COMMON_FLAGS, ...AUDIT_ACTION_FLAGS[action]];
+            for (const flag of p.flags.keys())
+                if (!GLOBAL_FLAGS.includes(flag) && !allowed.includes(flag))
+                    fail("usage", `${flag} is not an option of audit ${action}`, { flag, action });
+            const text = (flag, name) => str(p, flag) !== undefined ? { [name]: str(p, flag) } : {};
+            return audit(rt, {
+                action: action,
+                ...(str(p, "--config") !== undefined
+                    ? { config: path.resolve(rt.cwd, str(p, "--config")) }
+                    : {}),
+                ...text("--repository", "repository"),
+                ...(p.flags.has("--scopes") ? { scopes: strs(p, "--scopes") } : {}),
+                ...text("--ref", "ref"),
+                ...text("--mode", "mode"),
+                ...text("--model", "model"),
+                ...text("--effort", "effort"),
+                ...text("--plan-id", "planId"),
+                ...text("--run-id", "runId"),
+                ...text("--from", "from"),
+                ...text("--to", "to"),
+                ...(p.flags.has("--limit") ? { limit: intArg(str(p, "--limit"), "--limit") } : {}),
+                ...text("--since", "since"),
+                ...text("--format", "format"),
+                ...(p.flags.has("--findings") ? { findings: strs(p, "--findings") } : {}),
+                ...text("--client", "client"),
+                execute: p.flags.has("--execute"),
             });
         }
         case "knowledge": {
@@ -1051,6 +1126,8 @@ export function renderHuman(command, result) {
         return renderSecurity(result);
     if (command === "dispatch")
         return renderDispatch(result);
+    if (command === "audit")
+        return renderAudit(result);
     const lines = [`comforge ${command}`];
     for (const [key, value] of Object.entries(result)) {
         if (value === undefined)

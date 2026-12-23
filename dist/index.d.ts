@@ -3,6 +3,10 @@
  * injectable runtime (working directory, environment, clock, fetch, child processes).
  */
 export { ARTIFACT_BATCH_SCHEMA, artifactAttachGrant, artifactBatchDigest, type BatchFile, type BatchTarget, } from "./artifactBatch.ts";
+export { AUDIT_CONFIG_FILE, type AuditConfig, AuditConfigSchema } from "./audit/config.ts";
+export { AUDIT_SCHEMAS, AUDIT_SCOPES, type AuditCheck, type AuditComparison, AuditComparisonSchema, type AuditEvent, type AuditEvidence, type AuditFinding, type AuditPlan, AuditPlanSchema, type AuditReport, AuditReportSchema, type AuditScope, auditCloudEvent, compareReports, } from "./audit/contracts.ts";
+export { type AuditOptions, type Audits, openAudits } from "./audit/engine.ts";
+export { draftRemediation, type RemediationDraft } from "./audit/remediation.ts";
 export { main, parseArgs, renderHuman, runCommand } from "./cli.ts";
 export { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION, sessionAvailability, } from "./commands/agent.ts";
 export { assertCompletionLinkUnambiguous, complete, completionLinkBlock, deliver, publish, recover, withCompletionLink, } from "./commands/delivery.ts";

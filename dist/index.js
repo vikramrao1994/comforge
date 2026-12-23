@@ -3,6 +3,10 @@
  * injectable runtime (working directory, environment, clock, fetch, child processes).
  */
 export { ARTIFACT_BATCH_SCHEMA, artifactAttachGrant, artifactBatchDigest, } from "./artifactBatch.js";
+export { AUDIT_CONFIG_FILE, AuditConfigSchema } from "./audit/config.js";
+export { AUDIT_SCHEMAS, AUDIT_SCOPES, AuditComparisonSchema, AuditPlanSchema, AuditReportSchema, auditCloudEvent, compareReports, } from "./audit/contracts.js";
+export { openAudits } from "./audit/engine.js";
+export { draftRemediation } from "./audit/remediation.js";
 export { main, parseArgs, renderHuman, runCommand } from "./cli.js";
 export { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION, sessionAvailability, } from "./commands/agent.js";
 export { assertCompletionLinkUnambiguous, complete, completionLinkBlock, deliver, publish, recover, withCompletionLink, } from "./commands/delivery.js";

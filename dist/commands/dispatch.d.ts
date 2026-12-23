@@ -11,7 +11,7 @@ import { type CommandResult } from "./lifecycle.ts";
  * watch, retry, recover). `scan --record` and `enqueue` only queue work, which runs nothing until
  * the owner authorizes it; `authorize`, `cancel`, `pause` and `resume` are the owner's direct acts.
  */
-export declare const DISPATCH_ACTIONS: readonly ["doctor", "policy", "readiness", "prepare", "capabilities", "reconcile", "mcp", "mcp-probe", "scan", "authorize", "answer", "run", "watch", "status", "inspect", "events", "pause", "resume", "cancel", "recover", "retry", "enqueue", "adapter", "follow-up"];
+export declare const DISPATCH_ACTIONS: readonly ["doctor", "policy", "readiness", "prepare", "capabilities", "reconcile", "mcp", "mcp-probe", "scan", "authorize", "answer", "run", "watch", "status", "inspect", "events", "pause", "resume", "cancel", "recover", "retry", "enqueue", "adapter", "follow-up", "options", "estimate", "handoff", "takeover", "return"];
 export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
 /** The flags each action takes (besides `--config` and the global ones). */
 export declare const DISPATCH_ACTION_FLAGS: Readonly<Record<DispatchAction, readonly string[]>>;
@@ -40,6 +40,11 @@ export interface DispatchOptions {
     server?: string;
     scope?: string;
     timeout?: number;
+    /** 0.29.0 (issue #216, R2): the launch profile a person chooses. */
+    model?: string;
+    effort?: string;
+    maxOutputTokens?: number;
+    maxThinkingTokens?: number;
     delivery?: string;
     hours?: number;
     launches?: number;

@@ -33,7 +33,7 @@ import type { CommandResult } from "./lifecycle.ts";
  * tooling sets it in each version PR (tooling/release/packages.ts `versionConstant`), and
  * test/version.test.ts fails when it differs from package.json.
  */
-export const PACKAGE_VERSION = "0.28.0";
+export const PACKAGE_VERSION = "0.29.0";
 
 /** What each command does, for `--help`, `capabilities` and documentation. One table, one truth. */
 export const COMMANDS = [
@@ -179,7 +179,7 @@ export const COMMANDS = [
   {
     name: "dispatch",
     usage:
-      "dispatch <doctor|policy|readiness|prepare|capabilities|reconcile|scan|authorize|answer|run|watch|status|inspect|events|pause|resume|cancel|recover|retry|enqueue> [JOB] [--config FILE] [--record] [--repository KEY (doctor, policy, readiness, capabilities) or OWNER/NAME (authorize, enqueue)] [--issue N] [--pr N] [--expect-digest HEX] [--expect-head SHA] [--grant FILE] [--client ID] [--delivery none|draft|ready] [--hours N] [--launches N] [--once] [--execute] [--max-cycles N] [--since CURSOR] [--limit N] [--terminate] [--confirm] [--offline] [--request FILE]",
+      "dispatch <doctor|policy|readiness|prepare|capabilities|options|estimate|handoff|takeover|return|reconcile|scan|authorize|answer|run|watch|status|inspect|events|pause|resume|cancel|recover|retry|enqueue> [JOB] [--config FILE] [--record] [--repository KEY (doctor, policy, readiness, capabilities) or OWNER/NAME (authorize, enqueue)] [--issue N] [--pr N] [--expect-digest HEX] [--expect-head SHA] [--grant FILE] [--client ID] [--delivery none|draft|ready] [--hours N] [--launches N] [--model NAME] [--effort LEVEL] [--max-output-tokens N] [--max-thinking-tokens N] [--once] [--execute] [--max-cycles N] [--since CURSOR] [--limit N] [--terminate] [--confirm] [--offline] [--request FILE]",
     summary:
       "The optional local dispatcher (@comforge/dispatch): queue owner-authorized issues and revisions, run a locally signed-in agent in the governed checkout, verify and deliver through this lifecycle. Off until its local configuration enables it; never merges.",
     writes:
@@ -209,6 +209,16 @@ export const COMMANDS = [
     summary:
       "Security policy for agent-made changes (optional @comforge/validation): agent permissions, MCP endpoints, workflow permissions and checks, secrets, protected paths, optional scanners. check judges a change by the trusted base's policy; incomplete facts exit 4, never a pass. Never changes a file.",
     writes: "none",
+    dryRunByDefault: false,
+  },
+  {
+    name: "audit",
+    usage:
+      "audit plan [--scopes A,B] [--ref REF] [--mode quick|deep] [--model NAME] [--effort LEVEL] | audit run --plan-id ID [--execute] | audit <status|report|cancel> --run-id ID | audit list [--limit N] | audit compare --from ID --to ID | audit events --run-id ID [--since N] [--format journal|cloudevents] | audit draft --run-id ID --findings A,B | audit handoff --run-id ID [--client claude-code|codex|generic]",
+    summary:
+      "Repository health of one exact commit: documentation, architecture, validation, security, agent readiness, maintainability and performance, as findings with evidence and coverage. Never a score, and incomplete facts are never a pass. deep adds an agent that can only read a snapshot (needs --execute). draft writes a specification text from selected findings; it publishes nothing.",
+    writes:
+      "the audit's own state under the user's state directory; never the repository or GitHub",
     dryRunByDefault: false,
   },
   {
@@ -550,7 +560,7 @@ function lifecycleReadiness(
   return { ready: blockers.length === 0, blockers, notes };
 }
 
-const resolvesNextToCli = (specifier: string): boolean => {
+export const resolvesNextToCli = (specifier: string): boolean => {
   try {
     import.meta.resolve(specifier);
     return true;

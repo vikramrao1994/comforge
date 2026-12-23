@@ -58,7 +58,14 @@ export const DISPATCH_ACTIONS = [
     "enqueue",
     "adapter",
     "follow-up",
+    // 0.29.0 (issue #216, R2): the launch profile, its estimate, and a person's own terminal.
+    "options",
+    "estimate",
+    "handoff",
+    "takeover",
+    "return",
 ];
+const PROFILE_FLAGS = ["--model", "--effort", "--max-output-tokens", "--max-thinking-tokens"];
 /** The flags each action takes (besides `--config` and the global ones). */
 export const DISPATCH_ACTION_FLAGS = {
     doctor: ["--offline", "--repository"],
@@ -73,6 +80,7 @@ export const DISPATCH_ACTION_FLAGS = {
     "mcp-probe": ["--repository", "--server", "--client", "--scope", "--timeout"],
     // 0.28.0 (issue #206 R2): the engine-derived unsigned grant for one job, for a remote signer.
     prepare: [
+        ...PROFILE_FLAGS,
         "--defer",
         "--client",
         "--delivery",
@@ -86,6 +94,7 @@ export const DISPATCH_ACTION_FLAGS = {
     ],
     scan: ["--record"],
     authorize: [
+        ...PROFILE_FLAGS,
         "--repository",
         "--issue",
         "--pr",
@@ -132,8 +141,15 @@ export const DISPATCH_ACTION_FLAGS = {
     enqueue: ["--request"],
     adapter: ["--register", "--remove", "--execute"],
     "follow-up": ["--stop", "--resume"],
+    options: ["--client"],
+    estimate: ["--client", ...PROFILE_FLAGS],
+    handoff: ["--client"],
+    takeover: ["--expect-head", "--execute"],
+    return: ["--expect-head", "--execute"],
 };
 const PACKAGE = "@comforge/dispatch";
+/** Where a person's own agent may leave its outcome (issue #216, R2): in the Git directory. */
+const MANUAL_OUTCOME = "comforge-manual-outcome.json";
 /** Where the agent clients read project settings (permissions, hooks, environment). */
 const AGENT_SETTINGS_PATHS = [
     ".claude",
@@ -170,6 +186,18 @@ async function load() {
             return fail("usage", `${PACKAGE} is not installed. It is optional: npm install --save-exact ${PACKAGE} (or: bun add --exact ${PACKAGE})`, { reason: "dispatch-not-installed", package: PACKAGE });
         throw error;
     }
+}
+/** The launch profile the flags ask for; undefined when none is given. */
+function profileOf(options) {
+    const p = {
+        ...(options.model !== undefined ? { modelId: options.model } : {}),
+        ...(options.effort !== undefined ? { effort: options.effort } : {}),
+        ...(options.maxOutputTokens !== undefined ? { maxOutputTokens: options.maxOutputTokens } : {}),
+        ...(options.maxThinkingTokens !== undefined
+            ? { maxThinkingTokens: options.maxThinkingTokens }
+            : {}),
+    };
+    return Object.keys(p).length > 0 ? p : undefined;
 }
 /** The follow-up budget `authorize` asks for, from its flags; undefined without `--follow-up`. */
 function followUpOf(options) {
@@ -598,6 +626,42 @@ function ports(d, rt, entry) {
                 gitWritable: [gitDir, ...["objects", "refs", "logs"].map((d) => `${commonDir}/${d}`)],
                 gitDirs: gitDir === commonDir ? [gitDir] : [gitDir, commonDir],
             };
+        },
+        async workingTree(checkout, since) {
+            const status = safeGit(checkout, [
+                "--no-optional-locks",
+                "status",
+                "--porcelain=v1",
+                "-z",
+                "--untracked-files=normal",
+            ]);
+            if (status.status !== 0)
+                throw new d.LifecycleError("failed", "git-failed", "the checkout could not be read");
+            const branch = safeGit(checkout, ["symbolic-ref", "--quiet", "--short", "HEAD"]);
+            const descends = safeGit(checkout, ["merge-base", "--is-ancestor", since, "HEAD"]);
+            const at = safeGit(checkout, [
+                "rev-parse",
+                "--path-format=absolute",
+                "--git-path",
+                MANUAL_OUTCOME,
+            ]);
+            return {
+                status: status.stdout,
+                branch: branch.status === 0 ? branch.stdout.trim() : null,
+                descends: descends.status === 0,
+                // A regular file of bounded size, read without following a link.
+                outcome: at.status === 0 ? d.readRegular(at.stdout.trim(), 262_144) : null,
+            };
+        },
+        async clearManualOutcome(checkout) {
+            const at = safeGit(checkout, [
+                "rev-parse",
+                "--path-format=absolute",
+                "--git-path",
+                MANUAL_OUTCOME,
+            ]);
+            if (at.status === 0)
+                rmSync(at.stdout.trim(), { force: true });
         },
         async agentSettingsChanged(initiative) {
             const record = await ctx.state.get(initiative);
@@ -1472,7 +1536,44 @@ export async function dispatch(rt, options) {
                     ...(options.replace ? { replace: true } : {}),
                     ...(followUpOf(options) ? { followUp: followUpOf(options) } : {}),
                     ...(options.defer ? { deferrals: options.defer.split(",").filter(Boolean) } : {}),
+                    ...(profileOf(options) ? { profile: profileOf(options) } : {}),
                 });
+            }
+            case "options":
+            case "estimate":
+            case "handoff":
+            case "takeover":
+            case "return": {
+                if (typeof dispatcher.handoff !== "function")
+                    return fail("usage", `this @comforge/dispatch has no ${options.action}: 0.9.0 or later`);
+                const act = async () => {
+                    if (options.action === "options")
+                        return dispatcher.launchOptions(options.client ? { agent: options.client } : {});
+                    if (options.action === "estimate")
+                        return dispatcher.estimate({
+                            jobId: needJob(),
+                            ...(options.client ? { agent: options.client } : {}),
+                            ...(profileOf(options) ? { profile: profileOf(options) } : {}),
+                        });
+                    if (options.action === "handoff") {
+                        const client = options.client ?? "generic";
+                        if (!d.HANDOFF_CLIENTS.includes(client))
+                            fail("usage", `--client is ${d.HANDOFF_CLIENTS.join(", ")}`);
+                        return dispatcher.handoff({
+                            jobId: needJob(),
+                            client: client,
+                        });
+                    }
+                    const input = {
+                        jobId: needJob(),
+                        ...(options.expectHead ? { expectHead: options.expectHead } : {}),
+                        execute: options.execute === true,
+                    };
+                    return options.action === "takeover"
+                        ? dispatcher.takeover(input)
+                        : dispatcher.giveBack(input);
+                };
+                return { action: options.action, ...(await act()) };
             }
             case "mcp":
             case "mcp-probe": {
@@ -1543,6 +1644,7 @@ export async function dispatch(rt, options) {
                     ...(options.launches !== undefined ? { maxLaunches: options.launches } : {}),
                     ...(followUpOf(options) ? { followUp: followUpOf(options) } : {}),
                     ...(options.defer ? { deferrals: options.defer.split(",").filter(Boolean) } : {}),
+                    ...(profileOf(options) ? { profile: profileOf(options) } : {}),
                 });
                 // The configuration revision the grant was prepared from: a signer can tell it is current.
                 return { action: "prepare", ...prepared, configRevision };

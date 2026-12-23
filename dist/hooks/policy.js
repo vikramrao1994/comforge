@@ -653,6 +653,9 @@ const DISPATCH_CONTROL = new Set([
     "retry",
     "recover",
     "enqueue",
+    // Issue #216 (R2): a person takes a job into their own terminal, and returns it.
+    "takeover",
+    "return",
 ]);
 /**
  * The local dispatcher: an agent may read it, never steer it. Fail safe and position-free, because
@@ -689,6 +692,9 @@ function classifyComforge(words) {
         else if (!w.startsWith("--") || w === "--write" || w === "--hooks")
             rest.push(w);
     }
+    // Issue #216: a deep audit starts another agent on the owner's model account.
+    if (rest[0] === "audit" && words.slice(at + 1).some((w) => w === "--execute"))
+        return finding("dispatch-control", "audit run --execute");
     if (rest[0] !== "agent" || !rest.includes("--write"))
         return null;
     if (rest[1] === "hooks" || (rest[1] === "install" && rest.includes("--hooks")))
