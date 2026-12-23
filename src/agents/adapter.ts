@@ -3,7 +3,9 @@ import path from "node:path";
 import type { AgentEntry } from "../config.ts";
 import { type AgentOutcome, OutcomeSchema, SCHEMAS, SECRET_ENV } from "../model.ts";
 import type { EffectivePolicy, PolicySupport } from "../policy.ts";
+import type { LaunchProfile, ProfileSupport } from "../profiles.ts";
 import type { ProcessResult } from "../supervisor.ts";
+import type { ObservedUsage } from "../usage.ts";
 
 /**
  * An agent adapter: how one locally installed coding-agent client is checked and launched
@@ -55,6 +57,11 @@ export interface AgentCapabilities {
    * keys from its environment for its own model calls cannot keep the two apart).
    */
   secrets?: { clientLogin: readonly string[] };
+  /**
+   * 0.9.0 (issue #216, R2): the model, effort and token options the client documents. Absent: a
+   * launch uses the client's own defaults and a request for anything else is refused.
+   */
+  profile?: ProfileSupport;
 }
 
 export interface LaunchInput {
@@ -71,6 +78,8 @@ export interface LaunchInput {
    * the policy's PATH and variables.
    */
   policy?: EffectivePolicy;
+  /** 0.9.0: the approved model, effort and limits, already checked against `capabilities.profile`. */
+  profile?: LaunchProfile;
   /** Values of the variables the policy's MCP servers name (never a secret-looking name). */
   mcpEnv?: Readonly<Record<string, string>>;
   /** Revision 2 (R8): how to start the dispatcher's MCP proxy (its runtime and script). */
@@ -190,6 +199,8 @@ export interface AgentAdapter {
    * lost sign-in, an outage. Null when the failure is anything else or cannot be told.
    */
   classifyFailure?(result: ProcessResult): ProviderFailureFinding | null;
+  /** 0.9.0, optional: the token usage the client reported for the run. Counts only. */
+  readUsage?(result: ProcessResult): ObservedUsage;
 }
 
 /** `1.2.3` comparison; anything unparsable compares as older (fail closed). */

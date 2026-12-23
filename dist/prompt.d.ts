@@ -69,6 +69,8 @@ export declare const ContinuationSchema: z.ZodObject<{
         "isolation-unsupported": "isolation-unsupported";
         known: "known";
         "lease-lost": "lease-lost";
+        "manual-returned": "manual-returned";
+        "manual-takeover": "manual-takeover";
         "max-attempts": "max-attempts";
         "no-change": "no-change";
         "not-an-initiative": "not-an-initiative";
@@ -81,6 +83,7 @@ export declare const ContinuationSchema: z.ZodObject<{
         "prepare-failed": "prepare-failed";
         "prepare-refused": "prepare-refused";
         "process-unknown": "process-unknown";
+        "profile-changed": "profile-changed";
         "publisher-untrusted": "publisher-untrusted";
         "pull-request-closed": "pull-request-closed";
         "queue-full": "queue-full";

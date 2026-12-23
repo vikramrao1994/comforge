@@ -352,6 +352,16 @@ export const REASONS = [
      * lifecycle's own record of its publication at the job's verified head (`dispatch reconcile`).
      */
     "reconciled-by-owner",
+    /**
+     * 0.9.0 (issue #216, R2; added, never renamed). `manual-takeover`: the owner continues the held
+     * job in a terminal of their own; the dispatcher starts nothing for it until it is returned.
+     * `manual-returned`: it was returned; its head is verified like any other. `profile-changed`:
+     * the model, effort or limits the authorization approved are not what the configuration and the
+     * client allow now.
+     */
+    "manual-takeover",
+    "manual-returned",
+    "profile-changed",
 ];
 // --- outcome ------------------------------------------------------------------------------
 /**

@@ -382,6 +382,11 @@ export const AgentEntrySchema = z
     /** Absolute path of the client executable; resolved on PATH (and reported by `doctor`) when absent. */
     executable: AbsolutePath.optional(),
     model: ModelName.optional(),
+    /**
+     * 0.9.0 (issue #216, R2): the models a launch may choose from. Absent, a configured `model` is
+     * pinned (nothing else can be chosen) and without one any name the client takes is accepted.
+     */
+    models: z.array(ModelName).min(1).max(32).optional(),
     /** Claude Code: the tools allowed without a prompt (anything else is denied, never asked). */
     allowedTools: z.array(ToolRule).max(64).optional(),
     /** Sign-in methods accepted; the default accepts only the client's own subscription sign-in. */

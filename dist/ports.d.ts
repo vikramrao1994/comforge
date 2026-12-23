@@ -228,6 +228,21 @@ export interface LifecyclePort {
         gitDirs?: string[];
     }>;
     /**
+     * Optional (0.9.0, issue #216 R2): what a handoff to a person's terminal shows, read without
+     * running anything the checkout's configuration names: the changed paths
+     * (`git status --porcelain=v1 -z`), the branch, whether the head still descends from `since`,
+     * and the outcome file a manual agent may leave in the Git directory (untrusted, bounded text).
+     * Absent: a job cannot be handed over or returned.
+     */
+    workingTree?(checkout: string, since: string): Promise<{
+        status: string;
+        branch: string | null;
+        descends: boolean;
+        outcome: string | null;
+    }>;
+    /** Optional (0.9.0): removes that outcome file, so that a later takeover never reads an old one. */
+    clearManualOutcome?(checkout: string): Promise<void>;
+    /**
      * Agent client settings in the checkout that differ from the initiative's trusted base
      * (`.claude/`, `.codex/`, `.opencode/`, `opencode.json`): the client would run under them.
      */

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { FollowUpGrantSchema, MAX_FOLLOW_UP_MS } from "./followUp.js";
 import { InputSetSchema, inputsBelongTo } from "./inputs.js";
 import { AgentId, GitHubId, IsoTime, JOB_ID, jobIdFor, Positive, RepositoryName, SCHEMAS, Sha40, Sha64, TicketId, WORK_KINDS, } from "./model.js";
+import { LaunchProfileSchema } from "./profiles.js";
 /**
  * Dispatch authorization: the owner's decision that one exact unit of work may be run by a local
  * agent. It is a separate authority from the lifecycle's write authorization (operator mode or
@@ -115,9 +116,17 @@ export const AuthorizationSchema = z
         .min(1)
         .max(8)
         .optional(),
+    /**
+     * 0.9.0 (issue #216, R2), optional: the model, effort and token limits this grant approves for
+     * its one agent. It selects and never permits. Checked again at the launch; a dispatcher
+     * before 0.9.0 refuses a grant that names one. Absent: the configured default.
+     */
+    profile: LaunchProfileSchema.optional(),
 })
     .strict()
     .superRefine((a, ctx) => {
+    if (a.profile && (a.agents.length !== 1 || a.agents[0] !== a.profile.client))
+        ctx.addIssue({ code: "custom", message: "a launch profile is for the grant's one agent" });
     if ((a.kind === "revision") !== (a.revision !== undefined))
         ctx.addIssue({
             code: "custom",
@@ -299,6 +308,7 @@ export function localAuthorization(candidate, options) {
         expiresAt: (options.expiresAt ?? new Date(options.now.getTime() + hours * 3_600_000)).toISOString(),
         ...(options.followUp ? { followUp: { ...options.followUp } } : {}),
         ...(options.deferrals?.length ? { deferrals: [...options.deferrals] } : {}),
+        ...(options.profile ? { profile: options.profile } : {}),
         ...(options.secrets
             ? {
                 secrets: {

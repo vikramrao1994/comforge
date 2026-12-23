@@ -319,6 +319,7 @@ export type RepositoryEntry = z.infer<typeof RepositoryEntrySchema>;
 export declare const AgentEntrySchema: z.ZodObject<{
     executable: z.ZodOptional<z.ZodString>;
     model: z.ZodOptional<z.ZodString>;
+    models: z.ZodOptional<z.ZodArray<z.ZodString>>;
     allowedTools: z.ZodOptional<z.ZodArray<z.ZodString>>;
     acceptedAuthMethods: z.ZodOptional<z.ZodArray<z.ZodString>>;
     acceptUnverifiedAuth: z.ZodDefault<z.ZodBoolean>;
@@ -546,6 +547,7 @@ export declare const DispatchConfigSchema: z.ZodObject<{
         clients: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
             executable: z.ZodOptional<z.ZodString>;
             model: z.ZodOptional<z.ZodString>;
+            models: z.ZodOptional<z.ZodArray<z.ZodString>>;
             allowedTools: z.ZodOptional<z.ZodArray<z.ZodString>>;
             acceptedAuthMethods: z.ZodOptional<z.ZodArray<z.ZodString>>;
             acceptUnverifiedAuth: z.ZodDefault<z.ZodBoolean>;

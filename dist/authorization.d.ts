@@ -1,6 +1,7 @@
 import { Buffer } from "node:buffer";
 import { z } from "zod";
 import { type Candidate, type Reason } from "./model.ts";
+import { type LaunchProfile } from "./profiles.ts";
 /**
  * Dispatch authorization: the owner's decision that one exact unit of work may be run by a local
  * agent. It is a separate authority from the lifecycle's write authorization (operator mode or
@@ -89,6 +90,20 @@ export declare const AuthorizationSchema: z.ZodObject<{
         reviewers: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>>;
     deferrals: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    profile: z.ZodOptional<z.ZodObject<{
+        client: z.ZodString;
+        modelId: z.ZodOptional<z.ZodString>;
+        effort: z.ZodOptional<z.ZodString>;
+        budget: z.ZodOptional<z.ZodObject<{
+            maxOutputTokens: z.ZodOptional<z.ZodNumber>;
+            maxThinkingTokens: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strict>>;
+        source: z.ZodEnum<{
+            "owner-selection": "owner-selection";
+            "repository-default": "repository-default";
+        }>;
+        capabilityDigest: z.ZodString;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type Authorization = z.infer<typeof AuthorizationSchema>;
 export declare const EnvelopeSchema: z.ZodObject<{
@@ -186,6 +201,8 @@ export declare function localAuthorization(candidate: Candidate, options: {
     expiresAt?: Date;
     /** 0.8.0 (issue #206 R1): the checks the owner defers to themselves (declared deferrable). */
     deferrals?: readonly string[];
+    /** 0.9.0 (issue #216, R2): the model, effort and limits the person chose. */
+    profile?: LaunchProfile;
 }): Authorization;
 /** The marker of a signed authorization posted as an issue comment. */
 export declare const COMMENT_MARKER = "comforge-dispatch-authorization:v1";

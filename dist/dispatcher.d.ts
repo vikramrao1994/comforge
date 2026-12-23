@@ -4,6 +4,7 @@ import { type DispatchConfig, type RepositoryEntry } from "./config.ts";
 import { type Command } from "./control.ts";
 import { type ProbeHost } from "./envProbe.ts";
 import { type CloudEventProducer, type DeliveryReport, type WebhookStateStore } from "./events.ts";
+import { type HandoffClient } from "./handoff.ts";
 import { type HostFacts } from "./isolation.ts";
 import { type LifecycleCloudEvent, type LifecycleRefusalCloudEvent } from "./lifecycle.ts";
 import { type McpClient } from "./mcpDiscovery.ts";
@@ -11,6 +12,7 @@ import { type McpProbe } from "./mcpProbe.ts";
 import { type Candidate, type JobState, type Reason } from "./model.ts";
 import { type EffectivePolicy } from "./policy.ts";
 import { type CandidateRef, type EventSink, type ProcessPort, type RepositoryPorts, type TriggerSource } from "./ports.ts";
+import { type ProfileRequest } from "./profiles.ts";
 import { type SecretProvider } from "./secrets.ts";
 import { type DispatchEvent, type DispatchStore, type GrantReceipt, type JobRecord } from "./store.ts";
 import { type ToolUseSummary } from "./toolEvidence.ts";
@@ -189,6 +191,8 @@ export declare function createDispatcher(options: DispatcherOptions): {
         jobId?: string;
         /** 0.8.0 (issue #206 R1): checks the owner defers to themselves (local approval). */
         deferrals?: string[];
+        /** 0.9.0 (issue #216, R2): the model, effort and token limits (local approval). */
+        profile?: ProfileRequest;
         repository?: string;
         issue?: number;
         pullRequest?: number;
@@ -245,7 +249,7 @@ export declare function createDispatcher(options: DispatcherOptions): {
             issue: number;
             pullRequest: number | null;
             state: "awaiting_authorization" | "blocked" | "cancelled" | "claimed" | "completed" | "delivering" | "discovered" | "failed" | "preparing" | "ready" | "running" | "superseded" | "uncertain" | "verifying";
-            reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
+            reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
             agent: string | null;
             attempts: number;
             authorized: boolean;
@@ -298,7 +302,7 @@ export declare function createDispatcher(options: DispatcherOptions): {
                 last: {
                     type: "attempt" | "authorized" | "discovered" | "note" | "transition";
                     at: string;
-                    reason?: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | undefined;
+                    reason?: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | undefined;
                 } | null;
                 secondsSinceLast: number | null;
                 running: {
@@ -309,6 +313,35 @@ export declare function createDispatcher(options: DispatcherOptions): {
                     elapsedSeconds: number;
                 } | null;
             };
+            manual: {
+                state: "active" | "returned";
+                takenAt: string;
+                head: string;
+                returnedAt: string | null;
+            } | null;
+            profile: {
+                client: string;
+                modelId?: string | undefined;
+                effort?: string | undefined;
+                budget?: {
+                    maxOutputTokens?: number | undefined;
+                    maxThinkingTokens?: number | undefined;
+                } | undefined;
+                source: "owner-selection" | "repository-default";
+                capabilityDigest: string;
+            } | null;
+            usage: {
+                input?: number | undefined;
+                output?: number | undefined;
+                cacheRead?: number | undefined;
+                cacheWrite?: number | undefined;
+                reasoning?: number | undefined;
+                models: string[];
+                completeness: "complete" | "lower-bound" | "unavailable";
+                reason?: string | undefined;
+                attempt: number;
+                requestedModel: string | null;
+            } | null;
             preflight: {
                 check: string;
                 reason: string;
@@ -324,8 +357,8 @@ export declare function createDispatcher(options: DispatcherOptions): {
                 action: "deliver" | "launch" | "none" | "verify";
                 automatic: number;
                 nextRetryAt: string | null;
-                stopped: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
-                reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved";
+                stopped: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
+                reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved";
                 agent: string | null;
                 giveUpAt: string;
             } | null;
@@ -391,7 +424,7 @@ export declare function createDispatcher(options: DispatcherOptions): {
             issue: number;
             pullRequest: number | null;
             state: "awaiting_authorization" | "blocked" | "cancelled" | "claimed" | "completed" | "delivering" | "discovered" | "failed" | "preparing" | "ready" | "running" | "superseded" | "uncertain" | "verifying";
-            reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
+            reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
             agent: string | null;
             attempts: number;
             authorized: boolean;
@@ -444,7 +477,7 @@ export declare function createDispatcher(options: DispatcherOptions): {
                 last: {
                     type: "attempt" | "authorized" | "discovered" | "note" | "transition";
                     at: string;
-                    reason?: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | undefined;
+                    reason?: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | undefined;
                 } | null;
                 secondsSinceLast: number | null;
                 running: {
@@ -455,6 +488,35 @@ export declare function createDispatcher(options: DispatcherOptions): {
                     elapsedSeconds: number;
                 } | null;
             };
+            manual: {
+                state: "active" | "returned";
+                takenAt: string;
+                head: string;
+                returnedAt: string | null;
+            } | null;
+            profile: {
+                client: string;
+                modelId?: string | undefined;
+                effort?: string | undefined;
+                budget?: {
+                    maxOutputTokens?: number | undefined;
+                    maxThinkingTokens?: number | undefined;
+                } | undefined;
+                source: "owner-selection" | "repository-default";
+                capabilityDigest: string;
+            } | null;
+            usage: {
+                input?: number | undefined;
+                output?: number | undefined;
+                cacheRead?: number | undefined;
+                cacheWrite?: number | undefined;
+                reasoning?: number | undefined;
+                models: string[];
+                completeness: "complete" | "lower-bound" | "unavailable";
+                reason?: string | undefined;
+                attempt: number;
+                requestedModel: string | null;
+            } | null;
             preflight: {
                 check: string;
                 reason: string;
@@ -470,8 +532,8 @@ export declare function createDispatcher(options: DispatcherOptions): {
                 action: "deliver" | "launch" | "none" | "verify";
                 automatic: number;
                 nextRetryAt: string | null;
-                stopped: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
-                reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved";
+                stopped: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
+                reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved";
                 agent: string | null;
                 giveUpAt: string;
             } | null;
@@ -537,7 +599,7 @@ export declare function createDispatcher(options: DispatcherOptions): {
             issue: number;
             pullRequest: number | null;
             state: "awaiting_authorization" | "blocked" | "cancelled" | "claimed" | "completed" | "delivering" | "discovered" | "failed" | "preparing" | "ready" | "running" | "superseded" | "uncertain" | "verifying";
-            reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
+            reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
             agent: string | null;
             attempts: number;
             authorized: boolean;
@@ -590,7 +652,7 @@ export declare function createDispatcher(options: DispatcherOptions): {
                 last: {
                     type: "attempt" | "authorized" | "discovered" | "note" | "transition";
                     at: string;
-                    reason?: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | undefined;
+                    reason?: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | undefined;
                 } | null;
                 secondsSinceLast: number | null;
                 running: {
@@ -601,6 +663,35 @@ export declare function createDispatcher(options: DispatcherOptions): {
                     elapsedSeconds: number;
                 } | null;
             };
+            manual: {
+                state: "active" | "returned";
+                takenAt: string;
+                head: string;
+                returnedAt: string | null;
+            } | null;
+            profile: {
+                client: string;
+                modelId?: string | undefined;
+                effort?: string | undefined;
+                budget?: {
+                    maxOutputTokens?: number | undefined;
+                    maxThinkingTokens?: number | undefined;
+                } | undefined;
+                source: "owner-selection" | "repository-default";
+                capabilityDigest: string;
+            } | null;
+            usage: {
+                input?: number | undefined;
+                output?: number | undefined;
+                cacheRead?: number | undefined;
+                cacheWrite?: number | undefined;
+                reasoning?: number | undefined;
+                models: string[];
+                completeness: "complete" | "lower-bound" | "unavailable";
+                reason?: string | undefined;
+                attempt: number;
+                requestedModel: string | null;
+            } | null;
             preflight: {
                 check: string;
                 reason: string;
@@ -616,8 +707,8 @@ export declare function createDispatcher(options: DispatcherOptions): {
                 action: "deliver" | "launch" | "none" | "verify";
                 automatic: number;
                 nextRetryAt: string | null;
-                stopped: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
-                reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved";
+                stopped: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
+                reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved";
                 agent: string | null;
                 giveUpAt: string;
             } | null;
@@ -866,7 +957,7 @@ export declare function createDispatcher(options: DispatcherOptions): {
             issue: number;
             pullRequest: number | null;
             state: "awaiting_authorization" | "blocked" | "cancelled" | "claimed" | "completed" | "delivering" | "discovered" | "failed" | "preparing" | "ready" | "running" | "superseded" | "uncertain" | "verifying";
-            reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
+            reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
             agent: string | null;
             attempts: number;
             authorized: boolean;
@@ -919,7 +1010,7 @@ export declare function createDispatcher(options: DispatcherOptions): {
                 last: {
                     type: "attempt" | "authorized" | "discovered" | "note" | "transition";
                     at: string;
-                    reason?: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | undefined;
+                    reason?: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | undefined;
                 } | null;
                 secondsSinceLast: number | null;
                 running: {
@@ -930,6 +1021,35 @@ export declare function createDispatcher(options: DispatcherOptions): {
                     elapsedSeconds: number;
                 } | null;
             };
+            manual: {
+                state: "active" | "returned";
+                takenAt: string;
+                head: string;
+                returnedAt: string | null;
+            } | null;
+            profile: {
+                client: string;
+                modelId?: string | undefined;
+                effort?: string | undefined;
+                budget?: {
+                    maxOutputTokens?: number | undefined;
+                    maxThinkingTokens?: number | undefined;
+                } | undefined;
+                source: "owner-selection" | "repository-default";
+                capabilityDigest: string;
+            } | null;
+            usage: {
+                input?: number | undefined;
+                output?: number | undefined;
+                cacheRead?: number | undefined;
+                cacheWrite?: number | undefined;
+                reasoning?: number | undefined;
+                models: string[];
+                completeness: "complete" | "lower-bound" | "unavailable";
+                reason?: string | undefined;
+                attempt: number;
+                requestedModel: string | null;
+            } | null;
             preflight: {
                 check: string;
                 reason: string;
@@ -945,8 +1065,8 @@ export declare function createDispatcher(options: DispatcherOptions): {
                 action: "deliver" | "launch" | "none" | "verify";
                 automatic: number;
                 nextRetryAt: string | null;
-                stopped: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
-                reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved";
+                stopped: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved" | null;
+                reason: "agent-auth-lost" | "agent-auth-missing" | "agent-auth-unaccepted" | "agent-blocked" | "agent-cancelled" | "agent-cooldown" | "agent-exit" | "agent-no-outcome" | "agent-provider-outage" | "agent-settings-changed" | "agent-timeout" | "agent-unavailable" | "agent-unsupported-version" | "agent-usage-limit" | "answered" | "authorization-conflict" | "authorization-exhausted" | "authorization-expired" | "authorization-invalid" | "authorization-mismatch" | "authorization-missing" | "authorization-replayed" | "authorization-revoked" | "auto-retry" | "awaiting-answer" | "base-not-allowed" | "bootstrap-preview" | "cancelled-by-owner" | "checkout-invalid" | "checkout-tampered" | "checkout-unsafe" | "ci-failing" | "ci-infrastructure" | "ci-passing" | "ci-unknown" | "command-invalid" | "completion-invalid" | "deadline-passed" | "delivery-incomplete" | "delivery-not-authorized" | "delivery-refused" | "delivery-unverified" | "disabled" | "evidence-unprotected" | "follow-up-exhausted" | "follow-up-expired" | "follow-up-queued" | "follow-up-resumed" | "follow-up-skipped" | "follow-up-stopped" | "fork" | "head-moved" | "input-changed" | "input-missing" | "input-revoked" | "input-unavailable" | "input-unsafe" | "isolation-unsupported" | "known" | "lease-lost" | "manual-returned" | "manual-takeover" | "max-attempts" | "no-change" | "not-an-initiative" | "paused" | "policy-changed" | "policy-unbound" | "policy-unenforceable" | "policy-widened" | "preflight-failed" | "prepare-failed" | "prepare-refused" | "process-unknown" | "profile-changed" | "publisher-untrusted" | "pull-request-closed" | "queue-full" | "reconciled-by-owner" | "recovered" | "recovery-deadline" | "recovery-exhausted" | "remote-diverged" | "remote-unreadable" | "repository-mismatch" | "retried" | "review-changed" | "review-missing" | "review-not-actionable" | "secrets-missing" | "secrets-refused" | "secrets-unapproved" | "specification-changed" | "specification-closed" | "superseded" | "verify-failed" | "verify-unavailable" | "writes-unresolved";
                 agent: string | null;
                 giveUpAt: string;
             } | null;
@@ -1055,6 +1175,8 @@ export declare function createDispatcher(options: DispatcherOptions): {
     prepare: (input: {
         jobId: string;
         deferrals?: string[];
+        /** 0.9.0 (issue #216, R2). */
+        profile?: ProfileRequest;
         agents?: string[];
         maxLaunches?: number;
         delivery?: DeliveryMode;
@@ -1119,6 +1241,17 @@ export declare function createDispatcher(options: DispatcherOptions): {
                 reviewers?: string[] | undefined;
             } | undefined;
             deferrals?: string[] | undefined;
+            profile?: {
+                client: string;
+                modelId?: string | undefined;
+                effort?: string | undefined;
+                budget?: {
+                    maxOutputTokens?: number | undefined;
+                    maxThinkingTokens?: number | undefined;
+                } | undefined;
+                source: "owner-selection" | "repository-default";
+                capabilityDigest: string;
+            } | undefined;
         };
         payloadDigest: string;
         review: {
@@ -1167,6 +1300,17 @@ export declare function createDispatcher(options: DispatcherOptions): {
                 launches: number;
                 expiresAt: string;
                 reviewers?: string[] | undefined;
+            } | null;
+            profile: {
+                client: string;
+                modelId?: string | undefined;
+                effort?: string | undefined;
+                budget?: {
+                    maxOutputTokens?: number | undefined;
+                    maxThinkingTokens?: number | undefined;
+                } | undefined;
+                source: "owner-selection" | "repository-default";
+                capabilityDigest: string;
             } | null;
             readiness: {
                 agent: string;
@@ -1222,6 +1366,172 @@ export declare function createDispatcher(options: DispatcherOptions): {
         evidence: Record<string, unknown>;
         resolution: string;
         state: "awaiting_authorization" | "blocked" | "cancelled" | "claimed" | "completed" | "delivering" | "discovered" | "failed" | "preparing" | "ready" | "running" | "superseded" | "uncertain" | "verifying";
+    }>;
+    handoff: (input: {
+        jobId: string;
+        client?: HandoffClient;
+    }) => Promise<{
+        schema: "comforge-dispatch-result/v1";
+        jobId: string;
+        ready: boolean;
+        taken: boolean;
+        handoff: null;
+        prompt: null;
+        takeover: {
+            possible: boolean;
+            problems: {
+                code: string;
+                message: string;
+            }[];
+        };
+        at: string;
+    } | {
+        schema: "comforge-dispatch-result/v1";
+        jobId: string;
+        ready: boolean;
+        taken: boolean;
+        handoff: {
+            schema: "comforge-manual-handoff/v1";
+            id: string;
+            repositoryKey: string;
+            repository?: string | undefined;
+            repositoryId?: number | undefined;
+            ticket?: string | undefined;
+            issue?: number | undefined;
+            pullRequest?: number | undefined;
+            jobId?: string | undefined;
+            auditRunId?: string | undefined;
+            initiative?: string | undefined;
+            specificationDigest?: string | undefined;
+            baseSha: string;
+            candidateSha: string;
+            checkout: string;
+            gitDirectory?: string | undefined;
+            checkpoint: string;
+            attempt?: number | undefined;
+            maxAttempts?: number | undefined;
+            reasonCode: string;
+            dirtySummary: {
+                tracked: number;
+                untracked: number;
+                paths: string[];
+            };
+            validation: {
+                status: "fail" | "incomplete" | "not-run" | "pass";
+                head?: string | undefined;
+                receiptDigest?: string | undefined;
+            };
+            artifactRefs: {
+                id: string;
+                sha256: string;
+            }[];
+            knowledgeRefs: {
+                path: string;
+                section?: string | undefined;
+            }[];
+            excerpts: string[];
+            recovery: string;
+            readOnly: boolean;
+            createdAt: string;
+            state: "exported" | "preview" | "stale";
+        };
+        prompt: string;
+        takeover: {
+            possible: boolean;
+            problems: {
+                code: string;
+                message: string;
+            }[];
+        };
+        at: string;
+    }>;
+    takeover: (input: {
+        jobId: string;
+        expectHead?: string;
+        execute: boolean;
+    }) => Promise<{
+        state?: undefined;
+        jobId: string;
+        executed: boolean;
+        head: string;
+        handoffId: string;
+    } | {
+        jobId: string;
+        executed: boolean;
+        state: "awaiting_authorization" | "blocked" | "cancelled" | "claimed" | "completed" | "delivering" | "discovered" | "failed" | "preparing" | "ready" | "running" | "superseded" | "uncertain" | "verifying";
+        head: string;
+        handoffId: string;
+    }>;
+    giveBack: (input: {
+        jobId: string;
+        expectHead?: string;
+        execute: boolean;
+    }) => Promise<{
+        jobId: string;
+        head: string;
+        changed: boolean;
+        outcome: string;
+        next: {
+            step: string;
+            spendsLaunch: boolean;
+        };
+        executed: boolean;
+    } | {
+        jobId: string;
+        head: string;
+        changed: boolean;
+        outcome: string;
+        next: {
+            step: string;
+            spendsLaunch: boolean;
+        };
+        executed: boolean;
+        state: "awaiting_authorization" | "blocked" | "cancelled" | "claimed" | "completed" | "delivering" | "discovered" | "failed" | "preparing" | "ready" | "running" | "superseded" | "uncertain" | "verifying";
+    }>;
+    launchOptions: (opts?: {
+        agent?: string;
+    }) => {
+        schema: "comforge-dispatch-result/v1";
+        clients: import("./profiles.ts").ProfileOptions[];
+        at: string;
+    };
+    estimate: (input: {
+        jobId: string;
+        agent?: string;
+        profile?: ProfileRequest;
+    }) => Promise<{
+        schema: "comforge-dispatch-result/v1";
+        jobId: string;
+        client: string;
+        profile: {
+            client: string;
+            modelId?: string | undefined;
+            effort?: string | undefined;
+            budget?: {
+                maxOutputTokens?: number | undefined;
+                maxThinkingTokens?: number | undefined;
+            } | undefined;
+            source: "owner-selection" | "repository-default";
+            capabilityDigest: string;
+        };
+        estimate: import("./usage.ts").TokenEstimate;
+        launches: {
+            attempt: number;
+            client: string;
+            requestedModel: string | null;
+            usage: {
+                input?: number | undefined;
+                output?: number | undefined;
+                cacheRead?: number | undefined;
+                cacheWrite?: number | undefined;
+                reasoning?: number | undefined;
+                models: string[];
+                completeness: "complete" | "lower-bound" | "unavailable";
+                reason?: string | undefined;
+            } | null;
+            total: number | null;
+        }[];
+        at: string;
     }>;
     answer: (input: {
         jobId: string;

@@ -43,7 +43,7 @@ export const systemProcesses = {
     alive,
     terminate: (pid) => terminate(pid),
 };
-export const DISPATCH_VERSION = "0.8.0";
+export const DISPATCH_VERSION = "0.9.0";
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
  * (`agents.adapters`). Declared adapters are data from the trusted local configuration only.
@@ -55,6 +55,7 @@ export function agentRegistryFor(config) {
     return registry;
 }
 export { probeEnvironment, tcpReach } from "./envProbe.js";
+export { dirtySummaryOf, HANDOFF_CLIENTS, HANDOFF_SCHEMA, handoffId, handoffText, ManualHandoffSchema, renderHandoff, } from "./handoff.js";
 // Revision 2 (R7): a request's detail sealed to a host's pinned key, and answers sealed back.
 export { answerBinding, DETAIL_SIGNATURE_ALG, DetailSignatureSchema, detailEventKey, detailSigningKeyId, generateDetailSigningKeys, INTERVENTION_DETAIL_EVENT_TYPE, interventionBinding, interventionDetailEvent, openInterventionDetail, parseInterventionDetailEvent, sealAnswerText, } from "./intervention.js";
 export { BROKER_HELLO, startMcpBroker, } from "./mcpBroker.js";
@@ -63,5 +64,8 @@ export { PROBE_MAX_TOOLS, probeRemote, probeResult, } from "./mcpProbe.js";
 // Revision 2 (R8): the host-owned MCP proxy that enforces a repository policy's tool allowlist.
 export { createMcpProxy, PROXY_REFUSAL, toolSchemaDigest, } from "./mcpProxy.js";
 export { checkDestination, openRemoteSession, privateAddress, RemoteMcpError, } from "./mcpRemote.js";
+export { LaunchProfileSchema, PROFILE_REFUSALS, ProfileRefusal, profileEnvironment, profileHolds, profileOptions, resolveProfile, } from "./profiles.js";
 export { generateSealKeys, openSeal, SEAL_ALG, SealError, sealKeyId } from "./seal.js";
+export { runSupervised } from "./supervisor.js";
 export { brokerEvidence, TOOL_EVIDENCE_MAX_LINES, toolEvidence, toolStatus, } from "./toolEvidence.js";
+export { approximateTokens, ESTIMATE_SCHEMA, estimateTokens, MIN_SAMPLES, ObservedUsageSchema, totalTokens, } from "./usage.js";

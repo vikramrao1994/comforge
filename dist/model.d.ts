@@ -178,7 +178,15 @@ export declare const REASONS: readonly ["authorization-missing", "authorization-
  * 0.8.0 (issue #206 R2): the owner reconciled work delivered outside the dispatcher, on the
  * lifecycle's own record of its publication at the job's verified head (`dispatch reconcile`).
  */
-"reconciled-by-owner"];
+"reconciled-by-owner", 
+/**
+ * 0.9.0 (issue #216, R2; added, never renamed). `manual-takeover`: the owner continues the held
+ * job in a terminal of their own; the dispatcher starts nothing for it until it is returned.
+ * `manual-returned`: it was returned; its head is verified like any other. `profile-changed`:
+ * the model, effort or limits the authorization approved are not what the configuration and the
+ * client allow now.
+ */
+"manual-takeover", "manual-returned", "profile-changed"];
 export type Reason = (typeof REASONS)[number];
 /**
  * What the agent reports at the end. Evidence only: the dispatcher never trusts it for success.

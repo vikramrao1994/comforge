@@ -60,6 +60,9 @@ export function withEvent(job, at, event) {
 export function transition(job, to, at, reason = null, detail = null) {
     if (!canTransition(job.state, to))
         throw new StoreConflict("invalid-transition", `${job.operationId}: ${job.state} → ${to} is not allowed`);
+    // A person works in this job's checkout: nothing may queue a launch into it, whatever asks.
+    if (to === "ready" && job.manual?.state === "active")
+        throw new StoreConflict("manual-takeover", `${job.operationId} is continued by hand`);
     const next = {
         ...job,
         state: to,

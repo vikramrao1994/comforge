@@ -29,18 +29,22 @@ export { type Attempt, CLEANUP_STATES, type CleanupState, type CleanupStateName,
 export type { ProcessResult, ProcessSpec, } from "./supervisor.ts";
 /** The default process port: real processes, process groups, pid and start-time identity. */
 export declare const systemProcesses: import("./ports.ts").ProcessPort;
-export declare const DISPATCH_VERSION = "0.8.0";
+export declare const DISPATCH_VERSION = "0.9.0";
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
  * (`agents.adapters`). Declared adapters are data from the trusted local configuration only.
  */
 export declare function agentRegistryFor(config: import("./config.ts").DispatchConfig): import("./agents/adapter.ts").AgentRegistry;
 export { type EnvironmentProbe, type ProbeHost, probeEnvironment, tcpReach } from "./envProbe.ts";
+export { dirtySummaryOf, HANDOFF_CLIENTS, HANDOFF_SCHEMA, type HandoffClient, handoffId, handoffText, type ManualHandoff, ManualHandoffSchema, renderHandoff, } from "./handoff.ts";
 export { answerBinding, DETAIL_SIGNATURE_ALG, type DetailRefusal, type DetailSignature, DetailSignatureSchema, detailEventKey, detailSigningKeyId, generateDetailSigningKeys, INTERVENTION_DETAIL_EVENT_TYPE, type InterventionDetailEvent, interventionBinding, interventionDetailEvent, openInterventionDetail, parseInterventionDetailEvent, sealAnswerText, } from "./intervention.ts";
 export { BROKER_HELLO, type BrokerRecord, type BrokerRemoteServer, type BrokerStdioServer, type McpBroker, startMcpBroker, } from "./mcpBroker.ts";
 export { codexServers, type DiscoveredMcpServer, type DiscoveryHost, discoveredLaunch, discoveredRemote, discoverMcpServers, type McpClient, type McpDiscovery, type PolicyServerState, shownArg, } from "./mcpDiscovery.ts";
 export { type McpProbe, PROBE_MAX_TOOLS, type ProbedTool, probeRemote, probeResult, } from "./mcpProbe.ts";
 export { createMcpProxy, type McpProxy, type McpProxyPolicy, PROXY_REFUSAL, toolSchemaDigest, } from "./mcpProxy.ts";
 export { checkDestination, openRemoteSession, privateAddress, type RemoteAuth, RemoteMcpError, type RemoteRefusal, type RemoteServer, type RemoteSession, } from "./mcpRemote.ts";
+export { type LaunchProfile, LaunchProfileSchema, PROFILE_REFUSALS, type ProfileOptions, ProfileRefusal, type ProfileRequest, type ProfileSupport, profileEnvironment, profileHolds, profileOptions, resolveProfile, } from "./profiles.ts";
 export { generateSealKeys, openSeal, SEAL_ALG, SealError, type Sealed, sealKeyId } from "./seal.ts";
+export { runSupervised } from "./supervisor.ts";
 export { brokerEvidence, type EvidenceAssurance, type ServerToolEvidence, TOOL_EVIDENCE_MAX_LINES, type ToolEvidence, type ToolStatus, type ToolUse, toolEvidence, toolStatus, } from "./toolEvidence.ts";
+export { approximateTokens, ESTIMATE_SCHEMA, estimateTokens, MIN_SAMPLES, type ObservedUsage, ObservedUsageSchema, type TokenEstimate, totalTokens, type UsageSample, } from "./usage.ts";

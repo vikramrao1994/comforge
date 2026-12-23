@@ -1,4 +1,5 @@
 import { OUTCOME_JSON_SCHEMA } from "../model.js";
+import { asInterrupted, claudeUsage, codexUsage, opencodeUsage, } from "../usage.js";
 import { COMMON_PROVIDER_PATTERNS, firstSemver, outcomeFromText, providerFailureIn, validOutcome, } from "./adapter.js";
 /**
  * A failed run's own error text: stderr only. Standard output carries the agent's words and the
@@ -7,6 +8,13 @@ import { COMMON_PROVIDER_PATTERNS, firstSemver, outcomeFromText, providerFailure
 const fromStderr = (result) => {
     const kind = providerFailureIn(result.stderr.slice(-8192), COMMON_PROVIDER_PATTERNS);
     return kind ? { kind, evidence: "text" } : null;
+};
+/** A run ended from outside, or whose output was cut, reported less than it used. */
+const usageOf = (result, read) => {
+    const u = read(result.stdout);
+    return result.timedOut || result.cancelled
+        ? asInterrupted(u, "the run was ended before it finished")
+        : u;
 };
 /**
  * The three clients' headless contracts, as their installed command-line help documents them.
@@ -156,6 +164,16 @@ export const claudeCode = {
         },
         // 0.5.0 (issue #178): its sign-in stays the subscription's; Anthropic's variables would change it.
         secrets: { clientLogin: ["^ANTHROPIC_", "^CLAUDE_"] },
+        // 0.9.0 (issue #216): `--model` and `--effort`, and its documented per-response limits.
+        profile: {
+            model: true,
+            aliases: ["fable", "opus", "sonnet", "haiku"],
+            efforts: ["low", "medium", "high", "xhigh", "max"],
+            budget: {
+                maxOutputTokens: "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
+                maxThinkingTokens: "MAX_THINKING_TOKENS",
+            },
+        },
     },
     versionArgs: ["--version"],
     parseVersion: firstSemver,
@@ -201,6 +219,7 @@ export const claudeCode = {
                 "--json-schema",
                 JSON.stringify(OUTCOME_JSON_SCHEMA),
                 ...(input.entry.model ? ["--model", input.entry.model] : []),
+                ...(input.profile?.effort ? ["--effort", input.profile.effort] : []),
                 // Enforced: the project's settings (the base's own, checked unchanged; its hooks run),
                 // never the user's or a local file's; exactly the policy's MCP servers, none of the
                 // checkout's or the user's.
@@ -253,6 +272,7 @@ export const claudeCode = {
         }
         return fromStderr(result);
     },
+    readUsage: (result) => usageOf(result, claudeUsage),
 };
 /**
  * Codex CLI, headless (`codex exec`), signed in with the person's ChatGPT account.
@@ -282,6 +302,8 @@ export const codex = {
         policy: { commands: "sandbox", mcp: "none", userSettings: "always" },
         // 0.5.0 (issue #178): OpenAI's and Codex's own variables could replace its ChatGPT sign-in.
         secrets: { clientLogin: ["^OPENAI_", "^CODEX_"] },
+        // 0.9.0 (issue #216): `--model`, and the reasoning effort its `exec` help names. No limits.
+        profile: { model: true, aliases: [], efforts: ["low", "medium", "high"], budget: {} },
     },
     versionArgs: ["--version"],
     parseVersion: firstSemver,
@@ -316,6 +338,9 @@ export const codex = {
                 // A linked worktree's index, objects and refs live outside it: writable for commits only.
                 ...(input.gitWritable ?? []).flatMap((dir) => ["--add-dir", dir]),
                 ...(input.entry.model ? ["--model", input.entry.model] : []),
+                ...(input.profile?.effort
+                    ? ["-c", `model_reasoning_effort="${input.profile.effort}"`]
+                    : []),
                 "-",
             ],
             stdin: input.prompt,
@@ -339,6 +364,10 @@ export const codex = {
         return outcomeFromText(result.stdout);
     },
     classifyFailure: fromStderr,
+    readUsage: (result) => {
+        const u = usageOf(result, codexUsage);
+        return result.truncated ? asInterrupted(u, "part of the output was not kept") : u;
+    },
 };
 /**
  * OpenCode, headless (`opencode run`). Its sign-in can only be listed by a command that also
@@ -361,6 +390,8 @@ export const opencode = {
         cancellation: "process-group",
         interactive: false,
         intervention: "checkpoint",
+        // 0.9.0 (issue #216): `--model provider/model`; it documents no effort or limit option here.
+        profile: { model: true, aliases: [], efforts: [], budget: {} },
     },
     versionArgs: ["--version"],
     parseVersion: firstSemver,
@@ -400,5 +431,9 @@ export const opencode = {
         return outcomeFromText(result.stdout);
     },
     classifyFailure: fromStderr,
+    readUsage: (result) => {
+        const u = usageOf(result, opencodeUsage);
+        return result.truncated ? asInterrupted(u, "part of the output was not kept") : u;
+    },
 };
 export const BUILT_IN_AGENTS = [claudeCode, codex, opencode];
