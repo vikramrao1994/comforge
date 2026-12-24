@@ -1,0 +1,162 @@
+{
+  "schema": "comforge-desktop-release/v1",
+  "version": "0.1.11",
+  "tag": "desktop/v0.1.11",
+  "commit": "1500c02419f5695476de850fcfd603c8874f4888",
+  "channel": "preview",
+  "published": "2026-12-24T11:48:01+01:00",
+  "summary": "Studio shows a change when the dispatcher records it, instead of up to four seconds later, starts faster and does almost nothing while nothing happens.",
+  "changes": [
+    "A job's new state, a question or an approval appears as it is recorded. Where the computer cannot say that the record changed, Studio reads every four seconds, as before.",
+    "Starting is faster: the bundled engine is verified, every file as before, while the window is prepared, and screens other than Overview are read when they are needed.",
+    "While nothing changes, Studio reads twice a minute instead of fifteen times, and the second engine process ends after a minute without use.",
+    "A long history opens with its newest events instead of working up from the oldest, and an event recorded late is no longer missed.",
+    "Changing screens no longer uses up memory on macOS, and closing a PDF ends the process that read it.",
+    "One window command was added: it only tells the window that the record changed. No permission to change anything was added."
+  ],
+  "platforms": [
+    {
+      "target": "aarch64-apple-darwin",
+      "os": "macOS (Apple silicon)",
+      "support": "supported",
+      "signing": "adhoc",
+      "label": "supported; ad-hoc signed, not notarized (macOS asks before it opens it)"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "os": "Linux (x86-64)",
+      "support": "preview",
+      "signing": "unsigned",
+      "label": "preview; no code signature (verify the checksum)"
+    }
+  ],
+  "candidates": [
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.11",
+      "commit": "1500c02419f5695476de850fcfd603c8874f4888",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.29.0",
+          "@comforge/dispatch": "0.9.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "tree-sitter-go": "0.25.0",
+          "tree-sitter-rust": "0.24.0",
+          "ts-morph": "28.0.0",
+          "web-tree-sitter": "0.27.2",
+          "zod": "4.6.6"
+        },
+        "integrity": "9abe7edb75beafadb9171a65a799b3cf13040abf9af1e75403c99da7101406d0"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.11-aarch64-apple-darwin-adhoc-preview.dmg",
+          "sha256": "56974bb8a51b75bac724adce1d1800646e8e5490b5dedce83e585b747e81a991",
+          "bytes": 36213521
+        }
+      ],
+      "update": {
+        "name": "comforge-dispatcher-0.1.11-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "sha256": "52a32d99ff427e761a40b9b33a10ec241abb4e99754bea0798e3bc5636f4f496",
+        "bytes": 37002513,
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bk0xQUZCdG5uYnoydFpvR201Yk05bUk4eE9xY0NkN1BuYVZ3Y1dLUVJkT29pS3RWWXZ2dnFuQWZlQzR2WGxXRStnVitad3BvY3MxK21vM0FKa1ZLK2dzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTExNTIzCWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMTEKcWtuU3dUY1NvcHJtK3IxWEVEN3N2blZCK0xPUzBPdThTWTlFVVhzWHlJOWxadXJ2ZXJXc2RkcWtDWldyakVsY2xYQXBPU1FQQkJWdmgzUTRiQ2t4QVE9PQo="
+      }
+    },
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.11",
+      "commit": "1500c02419f5695476de850fcfd603c8874f4888",
+      "target": "x86_64-unknown-linux-gnu",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.29.0",
+          "@comforge/dispatch": "0.9.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "tree-sitter-go": "0.25.0",
+          "tree-sitter-rust": "0.24.0",
+          "ts-morph": "28.0.0",
+          "web-tree-sitter": "0.27.2",
+          "zod": "4.6.6"
+        },
+        "integrity": "e9018400c1d4ed8e57f4e644c2745b8529b1795e0c34624b415881d18670f340"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.11-x86_64-unknown-linux-gnu-preview.deb",
+          "sha256": "0a172766b4ac6461874819e2a8ae85d917acf774e83f40dbf204934032eb8acb",
+          "bytes": 49027702
+        },
+        {
+          "name": "comforge-dispatcher-0.1.11-x86_64-unknown-linux-gnu-preview.AppImage",
+          "sha256": "b16e509d30e2ec1cb9343796b64fcde94003334121b7cd7cf0c1cb51eb068bca",
+          "bytes": 128670200
+        }
+      ]
+    }
+  ],
+  "installChecks": [
+    {
+      "schema": "comforge-desktop-install-check/v1",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "image": {
+        "name": "comforge-dispatcher-0.1.11-aarch64-apple-darwin-adhoc-preview.dmg",
+        "sha256": "56974bb8a51b75bac724adce1d1800646e8e5490b5dedce83e585b747e81a991",
+        "bytes": 36213521
+      },
+      "application": {
+        "identifier": "dev.comforge.dispatcher",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 1810,
+        "infoPlistBound": true,
+        "hardenedRuntime": true
+      },
+      "runtime": {
+        "identifier": "comforge-runtime-555549444c4c440755553144a14e3ddc7a476075",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 0,
+        "infoPlistBound": false,
+        "hardenedRuntime": true
+      },
+      "selfCheck": {
+        "desktop": "0.1.11",
+        "signing": "adhoc",
+        "verification": "verified",
+        "ok": true
+      },
+      "updateArchive": {
+        "name": "comforge-dispatcher-0.1.11-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "application": {
+          "identifier": "dev.comforge.dispatcher",
+          "kind": "adhoc",
+          "team": null,
+          "sealedFiles": 1810,
+          "infoPlistBound": true,
+          "hardenedRuntime": true
+        }
+      }
+    }
+  ],
+  "feed": {
+    "version": "0.1.11",
+    "notes": "Studio shows a change when the dispatcher records it, instead of up to four seconds later, starts faster and does almost nothing while nothing happens.\n- A job's new state, a question or an approval appears as it is recorded. Where the computer cannot say that the record changed, Studio reads every four seconds, as before.\n- Starting is faster: the bundled engine is verified, every file as before, while the window is prepared, and screens other than Overview are read when they are needed.\n- While nothing changes, Studio reads twice a minute instead of fifteen times, and the second engine process ends after a minute without use.\n- A long history opens with its newest events instead of working up from the oldest, and an event recorded late is no longer missed.\n- Changing screens no longer uses up memory on macOS, and closing a PDF ends the process that read it.\n- One window command was added: it only tells the window that the record changed. No permission to change anything was added.",
+    "pub_date": "2026-12-24T11:48:01+01:00",
+    "platforms": {
+      "darwin-aarch64": {
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bk0xQUZCdG5uYnoydFpvR201Yk05bUk4eE9xY0NkN1BuYVZ3Y1dLUVJkT29pS3RWWXZ2dnFuQWZlQzR2WGxXRStnVitad3BvY3MxK21vM0FKa1ZLK2dzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTExNTIzCWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMTEKcWtuU3dUY1NvcHJtK3IxWEVEN3N2blZCK0xPUzBPdThTWTlFVVhzWHlJOWxadXJ2ZXJXc2RkcWtDWldyakVsY2xYQXBPU1FQQkJWdmgzUTRiQ2t4QVE9PQo=",
+        "url": "https://github.com/vikramrao1994/comforge/releases/download/desktop/v0.1.11/comforge-dispatcher-0.1.11-aarch64-apple-darwin-adhoc-preview.app.tar.gz"
+      }
+    }
+  }
+}
