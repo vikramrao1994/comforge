@@ -102,6 +102,11 @@ function around(here: Here): Command[] {
         "audit:documentation,architecture,validation,security,agent-readiness,maintainability,performance",
     }),
     to("findings", `Findings of ${here.name}`, "The newest audit", { name: "health", ...at }),
+    to("focus", `Findings of ${here.name}, one at a time`, "The newest audit, item by item", {
+      name: "health",
+      ...at,
+      query: "focus",
+    }),
     to("rules", `Rules of ${here.name}`, "What each does and what runs it", {
       name: "repository",
       ...at,
@@ -142,6 +147,8 @@ export function commands(
     jobs: readonly JobSummary[];
     local?: { handle: string; name: string }[];
     here?: Here | null;
+    /** How many jobs need the person. */
+    waiting?: number;
   },
   limit = 18,
 ): Command[] {
@@ -171,10 +178,21 @@ export function commands(
       hint: j.state.replaceAll("_", " "),
       target: { name: "job", jobId: j.jobId },
     }));
-  const all = [...here, ...PLACES, ...repos, ...jobs];
+  const waiting: Command[] = context.waiting
+    ? [
+        {
+          id: "here:next",
+          group: "Here",
+          label: "What needs you, one at a time",
+          hint: `${context.waiting} waiting`,
+          target: { name: "inbox", query: "focus" },
+        },
+      ]
+    : [];
+  const all = [...waiting, ...here, ...PLACES, ...repos, ...jobs];
   const found = q
     ? all.filter((c) => matches(q, `${c.label} ${c.hint ?? ""} ${c.group}`))
-    : [...here, ...PLACES, ...repos.slice(0, 3), ...jobs.slice(0, 3)];
+    : [...waiting, ...here, ...PLACES, ...repos.slice(0, 3), ...jobs.slice(0, 3)];
   // A query can always become a knowledge search: a place to go, with the words filled in.
   if (q.length >= 2 && q.length <= 200 && !q.startsWith("-"))
     found.push({

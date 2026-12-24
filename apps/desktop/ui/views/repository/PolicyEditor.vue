@@ -32,6 +32,7 @@ import {
 import { useBridge, useDispatcher } from "../../store.ts";
 
 const props = defineProps<{ handle: string }>();
+const emit = defineEmits<{ editing: [boolean] }>();
 const store = useDispatcher();
 const bridge = useBridge();
 
@@ -162,12 +163,13 @@ const verdict = computed<Label | null>(() => {
   return { text: "Effect unknown", tone: "warn" };
 });
 const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.value?.preview?.classification ?? ""));
+// The screen around it draws its own button quietly meanwhile.
+watch(() => dirty.value || preview.value !== null, (now) => emit("editing", now));
 </script>
 
 <template>
-  <section class="panel" aria-labelledby="policy-editor">
+  <section aria-labelledby="policy-editor">
     <div class="row">
-      <h2 id="policy-editor">Policies and configuration</h2>
       <USelect v-model="kind" :items="KINDS" aria-label="Policy file" />
     </div>
     <p class="muted">
@@ -303,7 +305,7 @@ const relaxes = computed(() => ["relaxed", "mixed", "unknown"].includes(preview.
       </details>
 
       <div class="bar">
-        <UButton :disabled="store.busy !== null || !dirty" @click="review" icon="i-lucide-eye">Preview changes</UButton>
+        <UButton :color="dirty ? 'primary' : 'neutral'" :variant="dirty ? 'solid' : 'outline'" :disabled="store.busy !== null || !dirty" @click="review" icon="i-lucide-eye">Preview changes</UButton>
         <UButton color="neutral" variant="outline" :disabled="!dirty" @click="load">Discard</UButton>
       </div>
     </template>

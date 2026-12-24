@@ -5,11 +5,12 @@
  * and asks no network, and works the same whether a dispatcher runs or not.
  */
 import { computed, onBeforeUnmount, ref } from "vue";
+import NextStep from "../../components/NextStep.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import { supportsAudits } from "../../audits.ts";
 import { useAudits } from "../../auditStore.ts";
 import { runtimeLabel } from "../../model.ts";
-import { type Facts, nextStep, type Task, tasks } from "../../workspace.ts";
+import { type Facts, nextStep, stepBlock, type Task, tasks } from "../../workspace.ts";
 import { useDispatcher } from "../../store.ts";
 import type { RepositoryHandle } from "../../types.ts";
 import { type Place, placeId, useWorkspace } from "../../workspaceStore.ts";
@@ -36,6 +37,7 @@ function open(task: Task) {
   else emit("open", task.target.tab, task.target.focus);
 }
 const pending = ref(false);
+const block = computed(() => stepBlock(facts.value, pending.value, !props.handle || audits.running || audits.planning || audits.elsewhere !== null));
 let here = true;
 onBeforeUnmount(() => {
   here = false;
@@ -61,13 +63,7 @@ const waiting = computed(() => store.inbox.filter((i) => jobs.value.some((j) => 
 </script>
 
 <template>
-  <section v-if="step" class="next-step" aria-labelledby="next-step">
-    <div>
-      <h2 id="next-step">{{ step.title }}</h2>
-      <p>{{ step.why }}</p>
-    </div>
-    <UButton :icon="step.icon" :loading="pending" :disabled="!handle || pending || audits.running || audits.planning || audits.elsewhere !== null" @click="act">{{ step.action }}</UButton>
-  </section>
+  <NextStep v-if="block" :block="block" @act="act" />
   <ul class="task-grid" aria-label="What to do here">
     <li v-for="t in list" :key="t.id">
       <button type="button" class="task" @click="open(t)">

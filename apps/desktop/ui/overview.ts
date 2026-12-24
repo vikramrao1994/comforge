@@ -6,7 +6,9 @@
  * phase (presentation.ts `phaseOf`: the inbox first); a count opens Executions filtered by that repository and
  * phase. "Needs you" is grouped by kind, most urgent first, a few rows each.
  */
+import { action, type Block, type BlockState } from "./blocks.ts";
 import { type InboxCategory, type InboxItem, inbox, type Phase, phaseOf } from "./presentation.ts";
+import type { Route } from "./store.ts";
 import type { JobSummary } from "./types.ts";
 
 export const PHASES: Phase[] = ["needs-you", "active", "waiting", "stopped", "done", "unknown"];
@@ -127,4 +129,161 @@ export function inboxGroups(items: readonly InboxItem[], size: number): InboxGro
     else g.hidden += 1;
   }
   return groups;
+}
+
+// ── The one next step (issue #223, R1) ───────────────────────────────────────────────────────
+
+/** Where an action leads: a screen, the pull request in the browser, or the dispatcher's start. */
+export type Go = Route | "pull" | "start" | "focus";
+export interface RowAction {
+  label: string;
+  icon: string;
+  go: Exclude<Go, "start" | "focus">;
+}
+/** The one action that moves a job on, by why it needs the person: a row and the focus view say the same. */
+export function rowAction(category: InboxCategory | undefined, jobId: string): RowAction | null {
+  const job: Route = { name: "job", jobId };
+  switch (category) {
+    case "approval":
+      return {
+        label: "Review approval",
+        icon: "i-lucide-shield-check",
+        go: { name: "approval", jobId },
+      };
+    case "question":
+      return { label: "Answer", icon: "i-lucide-message-circle-question", go: job };
+    case "blocked":
+      return { label: "Resolve", icon: "i-lucide-triangle-alert", go: job };
+    case "checks":
+      return { label: "See checks", icon: "i-lucide-eye", go: job };
+    case "review":
+      return { label: "Open PR", icon: "i-lucide-git-pull-request", go: "pull" };
+    default:
+      return null;
+  }
+}
+const CONSEQUENCE: Record<InboxCategory, string> = {
+  approval: "Opens the review. Nothing is approved until you confirm it there.",
+  question: "Opens the question. The agent waits until you answer or it expires.",
+  blocked: "Opens the job. Nothing is retried by itself.",
+  checks: "Opens the job.",
+  review: "Opens GitHub. Merging stays yours.",
+};
+const STATE: Record<InboxCategory, BlockState> = {
+  approval: "needs-input",
+  question: "needs-input",
+  blocked: "blocked",
+  checks: "failed",
+  review: "complete",
+};
+
+export interface Step {
+  block: Block;
+  go: Record<string, Go>;
+}
+export interface OverviewFacts {
+  inbox: readonly InboxItem[];
+  configured: boolean;
+  stale: boolean;
+  /** The dispatcher's state. */
+  runtime: string;
+  /** Unfinished work of this window, newest kind first: a specification, a draft beside findings. */
+  drafts: { id: string; label: string; route: Route }[];
+  /** The repository opened last. */
+  last: { name: string; route: Route } | null;
+}
+export const refOf = (j: JobSummary) => `#${j.issue ?? "?"} ${j.ticket ?? ""}`.trim();
+
+/**
+ * What helps most now, from what was read: what waits for the person, then a dispatcher that ended
+ * by itself, then the person's own unfinished work, then the place they were. Null when none of it is known.
+ */
+export function overviewStep(f: OverviewFacts): Step | null {
+  const resume = f.drafts.map((d) => action(d.id, d.label, { icon: "i-lucide-file-text" }));
+  const go: Record<string, Go> = Object.fromEntries(f.drafts.map((d) => [d.id, d.route]));
+  const top = f.inbox[0];
+  const move = top && rowAction(top.category, top.job.jobId);
+  if (top && move) {
+    const { job } = top;
+    return {
+      block: {
+        id: "overview",
+        role: "attention",
+        state: STATE[top.category],
+        label: `${refOf(job)}: ${top.status.label.text.toLowerCase()}`,
+        detail: top.status.reason?.summary ?? top.status.headline,
+        source: { repositoryId: job.repository, recordId: job.jobId, trust: "engine" },
+        primaryAction: action("item", move.label, {
+          icon: move.icon,
+          consequence: CONSEQUENCE[top.category],
+          needsAuthorisation: top.category === "approval",
+        }),
+        secondaryActions: [
+          ...(f.inbox.length > 1
+            ? [action("focus", "One at a time", { icon: "i-lucide-eye" })]
+            : []),
+          ...resume.slice(0, 1),
+        ],
+        ...(f.stale
+          ? { staleReason: "From the last read that worked. The queue could not be read since." }
+          : {}),
+      },
+      go: { ...go, item: move.go, focus: "focus" },
+    };
+  }
+  if (f.configured && f.runtime === "crashed")
+    return {
+      block: {
+        id: "overview",
+        role: "recovery",
+        state: "failed",
+        label: "The dispatcher stopped unexpectedly",
+        detail: "It is not restarted by itself. Look at the jobs below first, then start it again.",
+        primaryAction: action("start", "Start listening", { icon: "i-lucide-play" }),
+        secondaryActions: resume.slice(0, 1),
+      },
+      go: { ...go, start: "start" },
+    };
+  const [first] = f.drafts;
+  if (first)
+    return {
+      block: {
+        id: "overview",
+        role: "handoff",
+        state: "idle",
+        label: first.label,
+        detail: "Not published. It is as you left it, on this computer.",
+        source: { repositoryId: "", trust: "window" },
+        primaryAction: action(first.id, "Open the draft", { icon: "i-lucide-file-text" }),
+      },
+      go,
+    };
+  // A queue that was not read says nothing about what is next.
+  if (f.stale) return null;
+  if (f.configured && f.runtime === "stopped")
+    return {
+      block: {
+        id: "overview",
+        role: "action",
+        state: "idle",
+        label: "The dispatcher is not listening",
+        detail: "Nothing needs you. Start it to find new work; you still approve each job.",
+        primaryAction: action("start", "Start listening", { icon: "i-lucide-play" }),
+        secondaryActions: f.last ? [action("last", `Open ${f.last.name}`)] : [],
+      },
+      go: { start: "start", ...(f.last ? { last: f.last.route } : {}) },
+    };
+  if (f.last)
+    return {
+      block: {
+        id: "overview",
+        role: "handoff",
+        state: "idle",
+        label: f.last.name,
+        detail: "The repository you were in last. Audit it, read its rules, search its decisions.",
+        primaryAction: action("last", "Open repository", { icon: "i-lucide-folder-git-2" }),
+      },
+      go: { last: f.last.route },
+    };
+  return null;
 }

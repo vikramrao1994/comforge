@@ -6,6 +6,8 @@
  */
 import AppNotice from "../components/AppNotice.vue";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { action, type Block } from "../blocks.ts";
+import NextStep from "../components/NextStep.vue";
 import FlowStepper, { type FlowStep } from "../components/FlowStepper.vue";
 import StatusTag from "../components/StatusTag.vue";
 import { addRepository, setDefaultAgent } from "../draft.ts";
@@ -73,6 +75,16 @@ async function toggle(event: Event) {
   dispatcher.value = (event.target as HTMLDetailsElement).open;
   await begin();
 }
+const folder = computed<Block>(() => ({
+  id: "open-folder",
+  role: "action",
+  state: "idle",
+  label: "Choose its folder",
+  detail: "Any Git repository you have cloned. Nothing in it is run or changed, and no account is needed.",
+  primaryAction: action("open", "Choose a folder", { icon: "i-lucide-folder-open", availability: store.busy !== null ? "unavailable" : "available" }),
+}));
+/** The stage the dispatcher's part is at has the solid button; the folder's is quiet while it is open. */
+const stage = computed(() => (dispatcher.value ? (steps.value.find((s) => s.state === "current")?.name ?? null) : null));
 async function openFolder() {
   const chosen = await workspace.choose();
   if (chosen) store.go({ name: "repository", handle: chosen.handle });
@@ -156,13 +168,7 @@ async function start() {
       <p class="lead">Audit it, read its rules and search its decisions. All of it stays on this computer.</p>
     </div>
   </div>
-  <section class="next-step" aria-labelledby="open-folder">
-    <div>
-      <h2 id="open-folder">Choose its folder</h2>
-      <p>Any Git repository you have cloned. Nothing in it is run or changed, and no account is needed.</p>
-    </div>
-    <UButton icon="i-lucide-folder-open" :disabled="store.busy !== null" @click="openFolder">Choose a folder</UButton>
-  </section>
+  <NextStep :block="folder" :quiet="stage !== null" @act="openFolder" />
   <section v-if="workspace.unrouted.length" aria-labelledby="opened-before">
     <h2 id="opened-before">Opened before</h2>
     <div class="rows">
@@ -198,7 +204,7 @@ async function start() {
         </div>
         <AppNotice v-if="signIn?.state === 'failed'" tone="warn">{{ signIn.remedy }}</AppNotice>
         <div class="bar">
-          <UButton :disabled="store.busy !== null || signIn?.state === 'waiting'" @click="startSignIn" icon="i-lucide-github">Sign in with GitHub</UButton>
+          <UButton :disabled="store.busy !== null || signIn?.state === 'waiting'" @click="startSignIn" :color="stage === 'GitHub' ? 'primary' : 'neutral'" :variant="stage === 'GitHub' ? 'solid' : 'outline'" icon="i-lucide-github">Sign in with GitHub</UButton>
           <UButton color="neutral" variant="outline" @click="checkGithub">Check again</UButton>
         </div>
       </template>
@@ -229,7 +235,7 @@ async function start() {
           <dd>{{ picked.branch ?? "detached" }}</dd>
         </dl>
         <div class="bar">
-          <UButton :disabled="!picked.repository || store.busy !== null" @click="addRoute" icon="i-lucide-folder-plus">Add this repository</UButton>
+          <UButton :color="stage === 'Repository' ? 'primary' : 'neutral'" :variant="stage === 'Repository' ? 'solid' : 'outline'" :disabled="!picked.repository || store.busy !== null" @click="addRoute" icon="i-lucide-folder-plus">Add this repository</UButton>
           <UButton color="neutral" variant="outline" @click="picked = null">Dismiss</UButton>
         </div>
         <small v-if="!picked.repository">Only a repository with a GitHub remote can be dispatched.</small>
@@ -266,7 +272,7 @@ async function start() {
       </ul>
       <div class="bar">
         <UButton color="neutral" variant="outline" :disabled="!store.configured || store.busy !== null" @click="readiness">Run readiness check</UButton>
-        <UButton :disabled="!doctor || failed.length > 0 || store.busy !== null || store.runtime?.state === 'listening'" @click="start">Start listening</UButton>
+        <UButton :disabled="!doctor || failed.length > 0 || store.busy !== null || store.runtime?.state === 'listening'" :color="stage === 'Start' ? 'primary' : 'neutral'" :variant="stage === 'Start' ? 'solid' : 'outline'" @click="start">Start listening</UButton>
       </div>
       <small v-if="!doctor">Start is available once the readiness check has run without a failed check.</small>
     </div>

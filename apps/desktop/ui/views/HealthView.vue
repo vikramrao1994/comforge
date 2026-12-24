@@ -9,6 +9,7 @@ import AppNotice from "../components/AppNotice.vue";
 import CopyForAgent from "../components/CopyForAgent.vue";
 import EmptyState from "../components/EmptyState.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
+import FocusFrame from "../components/FocusFrame.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
 import StatusTag from "../components/StatusTag.vue";
 import {
@@ -29,7 +30,8 @@ import {
   severityLabel,
   supportsAudits,
 } from "../audits.ts";
-import { type AuditTab, MOST_SELECTED, useAudits } from "../auditStore.ts";
+import { type AuditTab, saveChoices } from "../auditSession.ts";
+import { MOST_SELECTED, useAudits } from "../auditStore.ts";
 import { shortTime } from "../model.ts";
 import { usageWords } from "../profiles.ts";
 import { useDispatcher } from "../store.ts";
@@ -135,6 +137,12 @@ async function focusOn(id: string) {
 }
 
 const remediating = ref(audits.drafting !== null);
+// A draft that came back with its repository (another one chosen, or a reload) is shown again.
+watch(() => audits.place, () => {
+  remediating.value = audits.drafting !== null;
+});
+// Choices and words only, for a reload of the window: kept while this screen can change them.
+watch(() => JSON.stringify(audits.choices()), () => saveChoices(audits.choices()), { flush: "post" });
 const preview = () => {
   remediating.value = true;
   return focusOn("remediation-title");
@@ -176,6 +184,33 @@ async function openSetup(scopes?: Scope[]) {
 }
 /** The same scopes at what the ref names now. */
 const again = () => openSetup(run.value?.scopes);
+// ── One finding at a time (issue #223, R1): the same list, filter and choice ────────────────────
+const place0 = computed(() => shown.value.findIndex((f) => f.fingerprint === current.value?.fingerprint));
+const focusing = computed(() => audits.focus && !live.value && current.value !== null);
+const step = (by: -1 | 1) => {
+  const next = shown.value[place0.value + by];
+  if (next) audits.finding = next.fingerprint;
+};
+function oneAtATime() {
+  audits.finding = current.value?.fingerprint ?? null;
+  audits.tab = "findings";
+  audits.focus = true;
+}
+async function leaveFocus() {
+  audits.focus = false;
+  await nextTick();
+  if (current.value) await focusOn(`finding-${current.value.fingerprint}`);
+}
+if (store.route.query === "focus") audits.focus = true;
+/** Whose button is the solid one: one task at a time has it, and the others are drawn quietly. */
+const lead = computed<"draft" | "setup" | "selection" | "audit" | "finding" | null>(() => {
+  if (remediating.value) return "draft";
+  if (setup.value) return "setup";
+  if (live.value || starting.value) return null;
+  if (audits.selected.length && !focusing.value) return "selection";
+  if (!run.value?.hasReport || !run.value.current) return "audit";
+  return audits.tab === "findings" && current.value ? "finding" : null;
+});
 const busy = computed(() => audits.running || audits.planning || audits.elsewhere !== null || !audits.handle);
 const ready = computed(() => Boolean(chosen.value) && engineReady.value && !audits.unsupported);
 
@@ -217,9 +252,9 @@ onBeforeUnmount(() => {
     <div class="bar">
       <UButton v-if="audits.handle" color="neutral" variant="ghost" icon="i-lucide-folder-git-2" @click="store.go(home)">Open repository</UButton>
       <USelect v-if="repositories.length > 1" v-model="chosen" :items="repositories" aria-label="Repository" />
-      <template v-if="ready && !setup">
+      <template v-if="ready && !setup && !focusing">
         <UButton id="choose-checks" color="neutral" variant="outline" icon="i-lucide-scan-search" :disabled="busy" @click="openSetup()">Choose checks</UButton>
-        <UButton icon="i-lucide-play" :loading="starting" :disabled="busy" @click="audits.quick()">Run quick audit</UButton>
+        <UButton icon="i-lucide-play" :color="lead === 'audit' ? 'primary' : 'neutral'" :variant="lead === 'audit' ? 'solid' : 'outline'" :loading="starting" :disabled="busy" @click="audits.quick()">Run quick audit</UButton>
       </template>
     </div>
   </div>
@@ -263,6 +298,12 @@ onBeforeUnmount(() => {
         <template v-if="!run.hasReport"> It has no report.</template>
       </AppNotice>
 
+      <FocusFrame v-if="focusing && current" name="Findings" :at="place0" :total="shown.length" :before="place0 > 0" :after="place0 < shown.length - 1" @previous="step(-1)" @next="step(1)" @leave="leaveFocus">
+        <p v-if="shown.length !== findings?.length" class="pref-note">Only those the filter shows, of {{ findings?.length }}.</p>
+        <AuditRemediation v-if="remediating" @close="closeDraft" />
+        <FindingInspector v-else :key="current.fingerprint" :finding="current" :run="run" :evidence="evidenceOf(current)" lead @draft="draft(current.fingerprint)" />
+      </FocusFrame>
+      <template v-else>
       <HealthMatrix :run="run" :findings="findings" :chosen="audits.filter.scope" @choose="(s) => { audits.filter.scope = audits.filter.scope === s ? 'all' : s; audits.tab = 'findings'; }" />
 
       <AuditRemediation v-if="remediating" @close="closeDraft" />
@@ -301,6 +342,7 @@ onBeforeUnmount(() => {
                   @click="audits.filter.severity = audits.filter.severity === s.severity ? 'all' : s.severity"
                 >{{ severityLabel(s.severity).text }} <span class="tab-count">{{ s.count }}</span></UButton>
               </div>
+              <UButton v-if="shown.length > 1" color="neutral" variant="outline" size="sm" icon="i-lucide-eye" @click="oneAtATime">One at a time</UButton>
             </div>
             <p v-if="report?.omitted" class="pref-note">{{ report.omitted }} more finding{{ report.omitted === 1 ? " was" : "s were" }} left out of the report by the engine's limit. Audit fewer categories to see them.</p>
             <p v-if="!report" class="muted">{{ run.hasReport ? "Reading the report…" : "There is no report to show." }}</p>
@@ -331,12 +373,12 @@ onBeforeUnmount(() => {
                   <StatusTag :label="severityLabel(f.severity)" still />
                 </li>
               </TransitionGroup>
-              <FindingInspector v-if="current" :key="current.fingerprint" :finding="current" :run="run" :evidence="evidenceOf(current)" @draft="draft(current.fingerprint)" />
+              <FindingInspector v-if="current" :key="current.fingerprint" :finding="current" :run="run" :evidence="evidenceOf(current)" :lead="lead === 'finding'" @draft="draft(current.fingerprint)" />
             </div>
             <div v-if="audits.selected.length" class="save-bar" role="region" aria-label="Selected findings">
               <p><strong>{{ audits.selected.length }} finding{{ audits.selected.length === 1 ? "" : "s" }} selected</strong><template v-if="full">, the most one draft takes</template></p>
               <UButton color="neutral" variant="ghost" @click="clearSelection">Clear</UButton>
-              <UButton icon="i-lucide-file-text" @click="preview">Draft from selection</UButton>
+              <UButton icon="i-lucide-file-text" :color="lead === 'selection' ? 'primary' : 'neutral'" :variant="lead === 'selection' ? 'solid' : 'outline'" @click="preview">Draft from selection</UButton>
             </div>
           </div>
           <div v-else-if="audits.tab === 'checks'" id="audit-panel-checks" key="checks" role="tabpanel" aria-labelledby="audit-tab-checks" class="inspector-panel">
@@ -370,6 +412,7 @@ onBeforeUnmount(() => {
           </div>
         </Transition>
       </section>
+      </template>
     </template>
   </template>
 </template>

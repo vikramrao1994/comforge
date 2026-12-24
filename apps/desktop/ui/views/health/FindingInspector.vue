@@ -11,7 +11,7 @@ import { useAudits } from "../../auditStore.ts";
 import { copyText } from "../../copy.ts";
 import { findingText, withoutHome } from "../../evidenceText.ts";
 
-const props = defineProps<{ finding: Finding; run: Run; evidence: Evidence[] }>();
+const props = defineProps<{ finding: Finding; run: Run; evidence: Evidence[]; lead?: boolean }>();
 const emit = defineEmits<{ draft: [] }>();
 const refusal = computed(() => notSelectable(props.finding));
 const copy = () =>
@@ -33,7 +33,7 @@ const copy = () =>
     </div>
     <p><strong>Suggested change.</strong> {{ finding.remediation }}</p>
     <div class="bar">
-      <UButton size="sm" icon="i-lucide-file-text" :disabled="refusal !== null" :title="refusal ?? undefined" @click="emit('draft')">Draft specification</UButton>
+      <UButton size="sm" :color="lead ? 'primary' : 'neutral'" :variant="lead ? 'solid' : 'outline'" icon="i-lucide-file-text" :disabled="refusal !== null" :title="refusal ?? undefined" @click="emit('draft')">Draft specification</UButton>
       <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-copy" @click="copy">Copy evidence</UButton>
     </div>
     <p v-if="refusal" class="pref-note">{{ refusal }}</p>

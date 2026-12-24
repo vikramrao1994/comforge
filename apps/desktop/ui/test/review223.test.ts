@@ -90,6 +90,7 @@ const health = (n: number) => ({ name: "health", handle: `repo-${n}` }) as const
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
+  sessionStorage.clear();
 });
 afterEach(() => {
   wrapper?.unmount();

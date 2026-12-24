@@ -6,6 +6,7 @@
  * each is there again when they come back to it.
  */
 import { defineStore } from "pinia";
+import { type AuditTab, type Drafting, type Left, savedChoices } from "./auditSession.ts";
 import {
   type AuditPlan,
   type Comparison,
@@ -31,29 +32,7 @@ export interface AuditRequest {
   model?: string;
   effort?: string;
 }
-export type AuditTab = "findings" | "checks" | "evidence" | "history";
-
 const NO_FILTER: FindingFilter = { scope: "all", severity: "all", query: "" };
-/** What the person had open in a repository they left: choices only, never an answer. */
-interface Left {
-  open: string | null;
-  tab: AuditTab;
-  filter: FindingFilter;
-  selected: string[];
-  finding: string | null;
-  drafting: Drafting | null;
-}
-/** A draft being edited beside the findings: the person's words, kept until they close it. */
-export interface Drafting {
-  /** The run and the findings it was made from. */
-  run: string;
-  from: string[];
-  ticket: string;
-  title: string;
-  body: string;
-  risk: string;
-  edited: boolean;
-}
 /** The engine drafts from at most this many findings. */
 export const MOST_SELECTED = 20;
 /** An audit started here that goes on while another repository is on screen. */
@@ -78,7 +57,7 @@ export const useAudits = defineStore("audits", {
     head: null as string | null,
     /** Its folder, only to take it out of text that is copied. */
     folder: null as string | null,
-    left: {} as Record<string, Left>,
+    left: savedChoices() as Record<string, Left>,
     runs: [] as Run[],
     total: 0,
     /** The run on screen; the newest one unless the person chose another. */
@@ -90,6 +69,8 @@ export const useAudits = defineStore("audits", {
     /** The finding the inspector shows. */
     finding: null as string | null,
     drafting: null as Drafting | null,
+    /** One finding at a time (issue #223, R1): the same list, filter and choice. */
+    focus: false,
     /** The runs were read: only then can "never audited" be said. */
     listed: false,
     /** The plan whose folder had uncommitted changes when it was made. */
@@ -156,19 +137,19 @@ export const useAudits = defineStore("audits", {
         action: { label: "Open", target: what.route },
       });
     },
+    /** What was chosen in every repository, this one included: for the way back, and across a reload. */
+    choices(): Record<string, Left> {
+      if (!this.place) return { ...this.left };
+      const { open, tab, filter, selected, finding, drafting, focus } = this;
+      return {
+        ...this.left,
+        [this.place]: { open, tab, filter, selected, finding, drafting, focus },
+      };
+    },
     /** Another repository: what was open is kept for the way back, everything read is dropped. */
     leave(place: string) {
       this.stop();
-      const left = { ...this.left };
-      if (this.place)
-        left[this.place] = {
-          open: this.open,
-          tab: this.tab,
-          filter: this.filter,
-          selected: this.selected,
-          finding: this.finding,
-          drafting: this.drafting,
-        };
+      const left = this.choices();
       const elsewhere = this.running && this.place ? this.asElsewhere() : this.elsewhere;
       this.$reset();
       this.place = place;

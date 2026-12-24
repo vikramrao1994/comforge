@@ -777,7 +777,14 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 
 /* ── A repository's workspace (issue #223): one next step, six things to do, rules and domains ───── */
 .next-step { display: flex; align-items: center; justify-content: space-between; gap: var(--desk-space-4); flex-wrap: wrap; padding: var(--desk-space-4); border-radius: var(--radius-group); background: var(--surface-inset); border-left: 3px solid var(--ui-primary); }
-.next-step > div { flex: 1 1 20rem; min-width: 0; }
+.next-step[data-tone="warn"] { border-left-color: var(--ui-warning); }
+.next-step[data-tone="error"] { border-left-color: var(--ui-error); }
+.next-step[data-role="status"] { border-left-color: var(--ui-border-accented); }
+.next-step > div:first-child { flex: 1 1 20rem; min-width: 0; }
+.next-step .next-kicker { display: flex; align-items: center; gap: var(--desk-space-1); margin: 0 0 2px; font-size: var(--desk-text-label); font-weight: 600; color: var(--ui-text-toned); }
+.next-step .next-note, .next-step .next-stale { font-size: var(--desk-text-meta); }
+.next-step .next-stale { display: flex; align-items: center; gap: var(--desk-space-1); }
+.next-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-2); }
 .next-step h2 { margin: 0; }
 .next-step p { margin: var(--desk-space-1) 0 0; color: var(--ui-text-toned); }
 .task-grid { list-style: none; margin: var(--desk-space-4) 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--desk-space-2); }
@@ -789,6 +796,22 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .task-verb { grid-row: 4; display: inline-flex; align-items: center; gap: var(--desk-space-1); font-size: var(--desk-text-meta); font-weight: 500; color: var(--ui-text-highlighted); }
 .task-verb > :last-child { transition: transform var(--motion-fast) var(--motion-ease-standard); }
 .task:hover .task-verb > :last-child, .task:focus-visible .task-verb > :last-child { transform: translateX(2px); }
+/* One item at a time: a reading width, the way on and back above it. */
+.focus-frame { display: grid; gap: var(--desk-space-3); max-width: 46rem; margin-top: var(--desk-space-3); }
+.focus-frame:focus { outline: none; }
+.focus-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-2); }
+.focus-place { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ui-text-highlighted); }
+.focus-bar [aria-disabled="true"] { opacity: 0.5; cursor: default; }
+.focus-hint { margin: 0; font-size: var(--desk-text-meta); color: var(--ui-text-toned); }
+/* A part on request: its name and what it holds now are always there. */
+.fold { margin-top: var(--desk-space-2); }
+.fold > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-2) var(--desk-space-3); padding: var(--desk-space-2) 0; list-style: none; }
+.fold > summary::before { content: ""; width: 0.45rem; height: 0.45rem; margin: 0 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform var(--motion-fast) var(--motion-ease-standard); }
+.fold[open] > summary::before { transform: rotate(45deg); }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary h2 { margin: 0; font-size: var(--desk-text-section); }
+.fold > summary small { flex: 1 1 14rem; color: var(--ui-text-toned); }
+.fold-body { padding: var(--desk-space-2) 0 var(--desk-space-3); }
 .workspace-runs { margin-bottom: var(--desk-space-5); }
 .setup-dispatcher > summary { padding: var(--desk-space-2) 0; }
 .setup-dispatcher > summary h2 { display: inline; }

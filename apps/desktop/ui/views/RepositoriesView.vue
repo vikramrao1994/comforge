@@ -39,6 +39,8 @@ const summary = (row: RepositoryEntry) => {
   return [r.languages.join(", ") || "no language detected", r.layout === "monorepo" ? "monorepo" : null, branch].filter(Boolean).join(" · ");
 };
 
+/** The first repository that waits for a step has the solid button; with none, adding one has. */
+const lead = computed(() => rows.value.find((r) => readiness(r.onboarding, r.problem).action.primary)?.key ?? null);
 async function add() {
   const picked = await workspace.choose();
   if (!picked) return;
@@ -58,7 +60,7 @@ async function add() {
     </div>
     <div class="bar">
       <IconAction action="refresh" label="Read every repository again" :pending="checking" @click="store.describeRepositories(true)" />
-      <UButton :disabled="store.busy !== null" icon="i-lucide-folder-open" @click="add">Add repository</UButton>
+      <UButton :color="lead ? 'neutral' : 'primary'" :variant="lead ? 'outline' : 'solid'" :disabled="store.busy !== null" icon="i-lucide-folder-open" @click="add">Add repository</UButton>
     </div>
   </div>
   <section aria-label="Repositories">
@@ -74,8 +76,8 @@ async function add() {
           <StatusTag :label="readiness(row.onboarding, row.problem).label" />
           <UButton
             size="sm"
-            :color="readiness(row.onboarding, row.problem).action.primary ? 'primary' : 'neutral'"
-            :variant="readiness(row.onboarding, row.problem).action.primary ? 'solid' : 'outline'"
+            :color="lead === row.key ? 'primary' : 'neutral'"
+            :variant="lead === row.key ? 'solid' : 'outline'"
             :aria-label="`${readiness(row.onboarding, row.problem).action.label}: ${row.name}`"
             @click="store.go({ name: 'repository', repositoryKey: row.key, query: readiness(row.onboarding, row.problem).action.tab })"
           >

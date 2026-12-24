@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * One job, one row: who it is, what is happening in words, its status, and (in the inbox) the one
- * action that moves it. The action stays visible at every window width; its accessible name
+ * action that moves it, drawn quietly: the one solid button is the next step's. The action stays visible at every window width; its accessible name
  * carries the job, so a list of "Review approval" buttons is still a list of different things.
  */
 import { computed } from "vue";
+import { refOf, rowAction } from "../overview.ts";
 import { type InboxCategory, jobStatus } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { JobSummary } from "../types.ts";
@@ -27,27 +28,13 @@ const detailLine = computed(() => {
   const pull = props.job.pullRequest && status.value.action?.kind !== "open-pull-request" ? `PR #${props.job.pullRequest}` : null;
   return [reason, pull].filter(Boolean).join(" · ") || null;
 });
-const ref_ = computed(() => `#${props.job.issue ?? "?"} ${props.job.ticket ?? ""}`.trim());
-const action = computed(() => {
-  switch (props.category) {
-    case "approval":
-      return { label: "Review approval", icon: "i-lucide-shield-check", go: () => store.go({ name: "approval", jobId: props.job.jobId }) };
-    case "question":
-      return { label: "Answer", icon: "i-lucide-message-circle-question", go: () => store.go({ name: "job", jobId: props.job.jobId }) };
-    case "blocked":
-      return { label: "Resolve", icon: "i-lucide-triangle-alert", go: () => store.go({ name: "job", jobId: props.job.jobId }) };
-    case "checks":
-      return { label: "See checks", icon: "i-lucide-eye", go: () => store.go({ name: "job", jobId: props.job.jobId }) };
-    case "review":
-      return {
-        label: "Open PR",
-        icon: "i-lucide-git-pull-request",
-        go: () => void useBridge().openLink("pull", props.job.repository, props.job.pullRequest as number).catch(store.fail),
-      };
-    default:
-      return null;
-  }
-});
+const ref_ = computed(() => refOf(props.job));
+const action = computed(() => rowAction(props.category, props.job.jobId));
+function act() {
+  const to = action.value?.go;
+  if (to === "pull") void useBridge().openLink("pull", props.job.repository, props.job.pullRequest as number).catch(store.fail);
+  else if (to) store.go(to);
+}
 </script>
 
 <template>
@@ -62,7 +49,7 @@ const action = computed(() => {
     <div v-if="detailLine" class="what">{{ detailLine }}</div>
     <div class="end">
       <StatusTag :label="status.label" />
-      <UButton v-if="action" :color="category === 'review' ? 'neutral' : 'primary'" :variant="category === 'review' ? 'outline' : 'solid'" :icon="action.icon" :aria-label="`${action.label}: ${ref_}`" @click="action.go">{{ action.label }}</UButton>
+      <UButton v-if="action" color="neutral" variant="outline" :icon="action.icon" :aria-label="`${action.label}: ${ref_}`" @click="act">{{ action.label }}</UButton>
     </div>
   </div>
 </template>

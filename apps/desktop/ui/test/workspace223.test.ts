@@ -147,7 +147,7 @@ describe("the front page", () => {
     const none = { counts: {} };
     expect(state(facts({ audit: { ...done, ...none } }), "health")).toEqual({ text: "No finding", tone: "ok" });
     expect(state(facts({ audit: { ...done, ...none, state: "incomplete" } }), "health")?.tone).toBe("warn");
-    expect(state(facts({ audit: { ...done, ...none, current: false } }), "health")).toEqual({ text: "Out of date", tone: "warn" });
+    expect(state(facts({ audit: { ...done, ...none, current: false } }), "health")).toMatchObject({ text: "Out of date", tone: "warn", state: "stale" });
     expect(state(facts({ audit: { ...done, ...none, hasReport: false, state: "failed" } }), "health")?.tone).toBe("error");
     expect(state(facts({ audits: false }), "health")?.text).toBe("Not available");
   });
@@ -226,7 +226,7 @@ test("the palette offers what can be done here, each a place that starts nothing
     here: { key: null, handle: "repo-7", name: "local" },
   });
   const here = items.filter((c) => c.group === "Here");
-  expect(here).toHaveLength(6);
+  expect(here).toHaveLength(7);
   for (const c of here) expect(c.target.handle).toBe("repo-7");
   expect(here[0]?.target.query).toMatch(/^audit:/);
   expect(commands("on this computer", { repositories: [], jobs: [], local: [{ handle: "repo-7", name: "local" }] })[0]?.target).toEqual({

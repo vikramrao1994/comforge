@@ -2,23 +2,30 @@
 /**
  * The inbox: what needs the person, one row per job, most urgent first, the action on the row.
  * The dispatcher's state and counts are in the status strip, once; this screen does not repeat
- * them. An empty list says "nothing needs you" only when the queue was read; otherwise it says it
+ * them. Above the list, the one next step: the first of what waits, else the person's own unfinished
+ * work; "one at a time" shows the same list item by item. An empty list says "nothing needs you" only when the queue was read; otherwise it says it
  * does not know.
  */
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
 import { identity } from "../agents.ts";
+import { openDraft } from "../auditSession.ts";
 import EmptyState from "../components/EmptyState.vue";
-import { CATEGORY_LABELS, inboxGroups, PHASE_LABELS, PHASES, type RepositoryCard, repositoryCards } from "../overview.ts";
+import InboxFocus from "../components/InboxFocus.vue";
+import NextStep from "../components/NextStep.vue";
+import { CATEGORY_LABELS, inboxGroups, overviewStep, PHASE_LABELS, PHASES, type RepositoryCard, repositoryCards } from "../overview.ts";
 import { jobStatus, type Phase } from "../presentation.ts";
 import JobRow from "../components/JobRow.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
 import { emptyInbox, freshness, isFinished } from "../presentation.ts";
 import { isActive, runtimeLabel } from "../model.ts";
+import { isDirty, loadDraft } from "../spec.ts";
 import { useBridge, useDispatcher } from "../store.ts";
+import { localName, useWorkspace } from "../workspaceStore.ts";
 
 const store = useDispatcher();
 const bridge = useBridge();
+const workspace = useWorkspace();
 const fresh = computed(() => freshness(store));
 const empty = computed(() => emptyInbox(fresh.value, store.configured));
 const inProgress = computed(() =>
@@ -33,10 +40,10 @@ const recent = computed(() =>
     .slice(0, 5),
 );
 const state = computed(() => store.runtime?.state ?? "unknown");
-// Issue #208: each repository at a glance, and what needs you grouped by kind, five rows each.
+// Issue #208: each repository at a glance, and what needs you grouped by kind, three rows each.
 const cards = computed(() => repositoryCards(store.jobs, store.config?.config ?? null, { stale: store.stale }));
 const showCards = computed(() => cards.value.length > 0 && store.jobs.length > 0);
-const GROUP = 5;
+const GROUP = 3;
 const expanded = ref<Record<string, boolean>>({});
 const groups = computed(() => inboxGroups(store.inbox, Number.POSITIVE_INFINITY).map((g) => ({ ...g, shown: expanded.value[g.category] ? g.items : g.items.slice(0, GROUP) })));
 const presenceText = (c: RepositoryCard) => {
@@ -46,6 +53,48 @@ const presenceText = (c: RepositoryCard) => {
   return c.configuredAgent ? `${identity(c.configuredAgent).name} configured · idle` : "No agent configured";
 };
 const PROGRESS = 5;
+
+// ── The next step, and one at a time (issue #223, R1) ──────────────────────────────────────────
+/** Unfinished work, read when the screen opens: nothing here changes it. */
+const drafts = (() => {
+  const spec = loadDraft();
+  const beside = openDraft();
+  return [
+    ...(spec && isDirty(spec) ? [{ id: "spec", label: `Continue your draft${spec.title ? ` “${spec.title}”` : ""}`, route: { name: "new" as const, query: "written" } }] : []),
+    ...(beside ? [{ id: "beside", label: `Continue your draft “${beside.title}”`, route: { name: "health" as const, ...(beside.repositoryKey ? { repositoryKey: beside.repositoryKey } : { handle: beside.handle }) } }] : []),
+  ];
+})();
+const last = computed(() => {
+  const key = workspace.last;
+  const entry = key ? store.config?.config?.repositories?.[key] : null;
+  if (key && entry) return { name: entry.repository, route: { name: "repository" as const, repositoryKey: key } };
+  const folder = workspace.unrouted[0];
+  return folder ? { name: localName(folder), route: { name: "repository" as const, handle: folder.handle } } : null;
+});
+const step = computed(() =>
+  fresh.value === "loading" && store.configured
+    ? null
+    : overviewStep({ inbox: store.inbox, configured: store.configured, stale: store.stale, runtime: state.value, drafts, last: last.value }),
+);
+const starting = computed(() => step.value?.block.primaryAction?.commandId === "start");
+const block = computed(() => {
+  const b = step.value?.block;
+  if (!b?.primaryAction || !starting.value) return b;
+  return { ...b, primaryAction: { ...b.primaryAction, pending: store.busy === "start", availability: store.busy !== null && store.busy !== "start" ? ("unavailable" as const) : ("available" as const) } };
+});
+const listen = () => store.run("start", () => bridge.runtimeStart());
+function act(id: string) {
+  const to = step.value?.go[id];
+  const first = store.inbox[0]?.job;
+  if (to === "start") void listen();
+  else if (to === "focus") store.focusJob = first?.jobId ?? null;
+  else if (to === "pull" && first) void bridge.openLink("pull", first.repository, first.pullRequest as number).catch(store.fail);
+  else if (to && typeof to === "object") store.go(to);
+}
+onMounted(() => {
+  // From the palette: the first one, unless the person is already at one.
+  if (store.route.query === "focus" && !store.focusJob) store.focusJob = store.inbox[0]?.job.jobId ?? null;
+});
 function filtered(repository: string, phase: Phase) {
   store.jobFilter = { scope: "all", query: "", repository, phase };
   store.go({ name: "jobs" });
@@ -57,14 +106,17 @@ function filtered(repository: string, phase: Phase) {
     <div>
       <h1 tabindex="-1">Overview</h1>
     </div>
-    <div class="bar">
+    <div v-if="!store.focusJob" class="bar">
       <UButton v-if="state === 'listening'" color="neutral" variant="outline" :disabled="store.busy !== null" @click="store.run('pause', () => bridge.runtimePause(true))">Pause listening</UButton>
       <UButton v-else-if="state === 'paused'" color="neutral" variant="outline" :disabled="store.busy !== null" @click="store.run('resume', () => bridge.runtimePause(false))">Resume listening</UButton>
-      <UButton v-else-if="state === 'stopped' || state === 'crashed'" :disabled="store.busy !== null" @click="store.run('start', () => bridge.runtimeStart())">Start listening</UButton>
+      <UButton v-else-if="(state === 'stopped' || state === 'crashed') && !starting" color="neutral" variant="outline" :disabled="store.busy !== null" @click="listen">Start listening</UButton>
     </div>
   </div>
 
-  <p v-if="state === 'crashed'" class="muted">The dispatcher {{ runtimeLabel(store.runtime).text.toLowerCase() }}. It is not restarted automatically: check the jobs below, then start it again.</p>
+  <InboxFocus v-if="store.focusJob" />
+  <template v-else>
+  <NextStep v-if="block" :block="block" :count="block.role === 'attention' && store.inbox.length > 1 ? `the first of ${store.inbox.length}` : undefined" class="mb-5" @act="act" />
+  <p v-if="state === 'crashed' && !starting" class="muted">The dispatcher {{ runtimeLabel(store.runtime).text.toLowerCase() }}. It is not restarted automatically: check the jobs below, then start it again.</p>
   <p v-else-if="state === 'external'" class="muted">A dispatcher started elsewhere (for example from a terminal) is running. This app observes it and can pause it; it does not stop or replace it.</p>
 
   <section v-if="showCards" aria-labelledby="at-a-glance">
@@ -137,4 +189,5 @@ function filtered(repository: string, phase: Phase) {
       <JobRow v-for="job in recent" :key="job.jobId" :job="job" :selected="store.returnTo === job.jobId" />
     </div>
   </section>
+  </template>
 </template>

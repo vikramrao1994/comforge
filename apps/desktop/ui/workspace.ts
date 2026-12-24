@@ -3,7 +3,9 @@
  * nothing more, and the one step that helps most. Pure. A count is given only when it was read; there
  * is no score, and none of it needs the dispatcher.
  */
+
 import { RUN_LABEL, type Run } from "./audits.ts";
+import { action, type Block } from "./blocks.ts";
 import type { PolicyFile } from "./governance.ts";
 import { rulesFrom, standing } from "./governance.ts";
 import { type Label, shortTime } from "./model.ts";
@@ -71,7 +73,9 @@ function health(f: Facts): Pick<Task, "state" | "detail" | "verb"> {
     ? { verb: "Open", state: { text: "No finding", tone: "ok" }, detail: when }
     : {
         verb: "Open",
-        state: { text: f.audit.current ? "Incomplete" : "Out of date", tone: "warn" },
+        state: f.audit.current
+          ? { text: "Incomplete", tone: "warn" }
+          : { text: "Out of date", tone: "warn", state: "stale" },
         detail: `${when} · nothing found in what was checked`,
       };
 }
@@ -196,6 +200,46 @@ export interface NextStep {
   action: string;
   icon: string;
   do: "audit" | "health" | "governance";
+}
+/** The same as a block. With everything read and nothing to do, that is said, and no button is made up for it. */
+export function stepBlock(f: Facts, pending: boolean, busy: boolean): Block | null {
+  const s = nextStep(f);
+  const run = f.audit;
+  const source = {
+    repositoryId: f.key ?? f.handle ?? "",
+    trust: "engine" as const,
+    ...(run ? { recordId: run.runId, snapshotId: run.commit, observedAt: run.startedAt } : {}),
+  };
+  if (s)
+    return {
+      id: "next",
+      role: s.do === "health" ? "attention" : "action",
+      state: s.do === "health" ? "needs-input" : run && !run.current ? "stale" : "idle",
+      label: s.title,
+      detail: s.why,
+      source,
+      primaryAction: action(s.do, s.action, {
+        icon: s.icon,
+        pending,
+        ...(busy
+          ? {
+              availability: "unavailable" as const,
+              reason: "Another audit is running, or the folder is still being read.",
+            }
+          : {}),
+      }),
+    };
+  if (run?.state === "completed" && run.current && f.onboarding)
+    return {
+      id: "next",
+      role: "status",
+      state: "complete",
+      label: "Nothing needs doing here",
+      detail:
+        "The newest commit was audited and its checks reported nothing. What was not checked is under Health.",
+      source,
+    };
+  return null;
 }
 /** The one next step, from what was read. Null while that is not known: nothing is guessed. */
 export function nextStep(f: Facts): NextStep | null {

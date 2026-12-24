@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { STATES } from "../blocks.ts";
 import type { Label } from "../model.ts";
 
 // `still`: changes at once, for a verdict that must never be seen beside the one before it (the
@@ -15,15 +16,17 @@ const icon = {
   error: "i-lucide-circle-x",
   neutral: "i-lucide-circle",
 } as const;
+// A known state has a glyph of its own (blocks.ts); a plain fact keeps its tone's.
+const glyph = (l: Label) => (l.state ? STATES[l.state].icon : icon[l.tone]);
 </script>
 
 <template>
   <span v-if="still" class="pill" :data-tone="label.tone" :data-status="label.text">
-    <UIcon :name="icon[label.tone]" class="size-3.5 shrink-0" aria-hidden="true" />{{ label.text }}
+    <UIcon :name="glyph(label)" class="size-3.5 shrink-0" aria-hidden="true" />{{ label.text }}
   </span>
   <Transition v-else name="state" mode="out-in">
     <span :key="`${label.tone}:${label.text}`" class="pill" :data-tone="label.tone" :data-status="label.text">
-      <UIcon :name="icon[label.tone]" class="size-3.5 shrink-0" aria-hidden="true" />{{ label.text }}
+      <UIcon :name="glyph(label)" class="size-3.5 shrink-0" aria-hidden="true" />{{ label.text }}
     </span>
   </Transition>
 </template>

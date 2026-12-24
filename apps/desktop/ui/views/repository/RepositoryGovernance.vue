@@ -6,6 +6,7 @@
 import UpdateFailure from "../../components/UpdateFailure.vue";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import AppNotice from "../../components/AppNotice.vue";
+import FoldSection from "../../components/FoldSection.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import type { Label } from "../../model.ts";
 import { useBridge, useDispatcher } from "../../store.ts";
@@ -20,6 +21,7 @@ const handle = computed(() => props.handle);
 const onboarding = computed(() => props.onboarding);
 const inferred = computed(() => onboarding.value?.repository.branchStatus === "inferred");
 const canSetup = computed(() => ["uninitialized", "local-plan"].includes(onboarding.value?.state ?? ""));
+const active = computed(() => (onboarding.value?.capabilities ?? []).filter((c) => c.status === "active").length);
 const describe = async () => emit("refresh");
 /** Asked for the setup itself: it is below the rules, so it is brought into view. */
 async function show() {
@@ -46,6 +48,8 @@ const CLIENTS = [
   { label: "Codex", value: "codex" },
   { label: "OpenCode", value: "opencode" },
 ];
+/** A policy being edited or reviewed has the screen's solid button. */
+const editing = ref(false);
 const baseConfirmed = ref(false);
 const plan = ref<Record<string, any> | null>(null);
 const planKind = ref<"setup" | "agent" | "packages">("setup");
@@ -128,7 +132,7 @@ async function rebuild() {
     <USelect id="tdd" v-model="tdd" :items="TDD" class="w-full" />
     <UCheckbox v-if="inferred" v-model="baseConfirmed" :label="`The base branch is ${onboarding?.repository.defaultBranch} (it could not be confirmed with the remote)`" class="my-1" />
     <AppNotice>Nothing has been written or executed. Review the proposed files first.</AppNotice>
-    <UButton :disabled="store.busy !== null || (inferred && !baseConfirmed)" @click="preview('setup')" icon="i-lucide-eye">Preview changes</UButton>
+    <UButton :disabled="store.busy !== null || (inferred && !baseConfirmed)" :color="editing ? 'neutral' : 'primary'" :variant="editing ? 'outline' : 'solid'" @click="preview('setup')" icon="i-lucide-eye">Preview changes</UButton>
   </div>
 
   <div v-if="plan" class="panel">
@@ -157,8 +161,7 @@ async function rebuild() {
     </div>
   </div>
 
-  <section aria-labelledby="capabilities">
-    <h2 id="capabilities" tabindex="-1">What is set up</h2>
+  <FoldSection id="capabilities" title="What is set up" note="Each capability, why it stands there and how to change it" :state="onboarding ? { text: `${active} of ${onboarding.capabilities?.length ?? 0} active`, tone: active ? 'info' : 'neutral' } : null" :open="focus === 'setup' && !canSetup">
     <p v-if="!onboarding" class="muted">Reading the repository…</p>
     <div class="list">
       <div v-for="capability in onboarding?.capabilities ?? []" :key="capability.id">
@@ -177,10 +180,9 @@ async function rebuild() {
         </details>
       </div>
     </div>
-  </section>
+  </FoldSection>
 
-  <section v-if="!plan" class="panel" aria-labelledby="agent-integration">
-    <h2 id="agent-integration">Agent integration</h2>
+  <FoldSection v-if="!plan" id="agent-integration" title="Agent integration" note="Skills, the MCP entry and the tool-call hook, previewed first">
     <div class="grid">
       <div>
         <label for="client">Agent client</label>
@@ -205,13 +207,14 @@ async function rebuild() {
       <small>The hook runs the repository's own pinned Comforge CLI. Another hook or plugin is never touched, and an existing Comforge entry is never replaced from here.</small>
     </template>
     <UButton color="neutral" variant="outline" :disabled="store.busy !== null" @click="preview('agent')">Preview agent files</UButton>
-  </section>
+  </FoldSection>
 
-  <PolicyEditor v-if="handle && !plan" :handle="handle.handle" />
+  <FoldSection v-if="handle && !plan" id="policy-editor" title="Policies and configuration" note="Edit a file here: judged and previewed first, then written locally">
+    <PolicyEditor :handle="handle.handle" @editing="editing = $event" />
+  </FoldSection>
 
   <UpdateFailure v-if="updateFailure && !plan" :detail="updateFailure" />
-  <section v-if="!plan" class="panel" aria-labelledby="packages">
-    <h2 id="packages">Comforge packages</h2>
+  <FoldSection v-if="!plan" id="packages" title="Comforge packages" note="Move the repository's exact pins together" :open="updateFailure !== null">
     <p class="muted">
       Move this repository's exact Comforge pins together. Each version is read back from the registry and its public release first; the update installs, verifies and restores the
       previous pins on any failure. It needs the repository's consumer policy (<code>comforge.consumer.json</code>).
@@ -219,10 +222,9 @@ async function rebuild() {
     <label for="pins">Exact versions, for example <code>@comforge/cli@0.26.0 @comforge/mcp@0.21.1</code></label>
     <UInput id="pins" v-model="pins" class="w-full" spellcheck="false" />
     <UButton color="neutral" variant="outline" :disabled="store.busy !== null || !PINS.test(pins.trim())" @click="preview('packages')">Preview update</UButton>
-  </section>
+  </FoldSection>
 
-  <section v-if="!plan" class="panel" aria-labelledby="ci-and-pr">
-    <h2 id="ci-and-pr">CI and the onboarding pull request</h2>
+  <FoldSection v-if="!plan" id="ci-and-pr" title="CI and the onboarding pull request" note="Steps you take yourself">
     <p class="muted">Comforge has no command that writes a CI workflow or opens an onboarding pull request, so this application does neither. The supported steps:</p>
     <ol>
       <li>
@@ -232,12 +234,11 @@ async function rebuild() {
       <li>Commit the files written here on a new branch and open a <strong>draft</strong> pull request yourself.</li>
       <li>The repository's owner reviews and merges it. Until then the state above stays "Committed locally · not on the base branch yet".</li>
     </ol>
-  </section>
+  </FoldSection>
 
-  <section class="panel" aria-labelledby="knowledge">
+  <FoldSection id="knowledge" title="Knowledge index" note="Whether the searchable index matches the documents">
     <div class="row">
       <div>
-        <h2 id="knowledge">Knowledge index</h2>
         <small v-if="knowledge?.index">{{ knowledge.index.documents }} documents · {{ knowledge.freshness?.status }}</small>
         <small v-else>Not checked. Checking writes the derived index file in the repository's ignored folder.</small>
       </div>
@@ -247,5 +248,5 @@ async function rebuild() {
       </div>
     </div>
     <p>Search this repository's decisions, reports and guides, with citations, in <UButton size="xs" color="neutral" variant="link" @click="store.go({ name: 'knowledge' })">Knowledge</UButton>.</p>
-  </section>
+  </FoldSection>
 </template>

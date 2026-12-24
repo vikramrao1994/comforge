@@ -171,6 +171,8 @@ export const useDispatcher = defineStore("dispatcher", {
     jobFilter: { scope: "open", query: "" } as JobFilter,
     /** The job whose row was opened from a list: focus returns to it on the way back. */
     returnTo: null as string | null,
+    /** The job looked at alone, where the overview shows one at a time (issue #223, R1). */
+    focusJob: null as string | null,
     /** The list a job or an approval was opened from, for its Back. */
     back: "jobs" as RouteName,
     /** Scroll positions of the screens left, by view key, restored on the way back. */

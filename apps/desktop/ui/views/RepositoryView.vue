@@ -241,7 +241,7 @@ const leaveAtOnce = (_el: Element, done: () => void) => done();
           </div>
           <div class="pref-control">
             <StatusTag :label="ready.label" />
-            <UButton v-if="ready.action.tab !== 'overview'" size="sm" :color="ready.action.primary ? 'primary' : 'neutral'" :variant="ready.action.primary ? 'solid' : 'outline'" @click="openTab(ready.action.tab)">{{ ready.action.label }}</UButton>
+            <UButton v-if="ready.action.tab !== 'overview'" size="sm" color="neutral" variant="outline" @click="openTab(ready.action.tab)">{{ ready.action.label }}</UButton>
           </div>
         </div>
         <template v-if="key">

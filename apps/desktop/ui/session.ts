@@ -42,6 +42,7 @@ export function restoreSession(store: Store) {
     if (!saved || typeof saved !== "object") return;
     const route = strings(saved.route);
     if (route.name && ROUTES.includes(route.name)) store.route = route as unknown as Route;
+    store.focusJob = typeof saved.focusJob === "string" ? saved.focusJob : null;
     store.drafts = strings(saved.drafts);
     store.jobTabs = strings(saved.jobTabs);
     store.uncertain = { ...strings(saved.sending), ...strings(saved.uncertain) };
@@ -56,6 +57,7 @@ export function keepSession(store: Store) {
     () =>
       JSON.stringify({
         route: store.route,
+        focusJob: store.focusJob,
         drafts: store.drafts,
         jobTabs: store.jobTabs,
         uncertain: store.uncertain,
@@ -76,4 +78,5 @@ export function keepSession(store: Store) {
 /** Before a reload the person chose because the window failed: the screen may be the reason. */
 export function forgetRoute(store: Store) {
   store.route = { name: "inbox" };
+  store.focusJob = null;
 }

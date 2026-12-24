@@ -33,7 +33,7 @@ const here = computed(() => {
   const known = repositories.value.find((r) => r.key === (repositoryKey ?? workspace.last));
   return known ? { key: known.key, handle: null, name: known.repository } : null;
 });
-const items = computed(() => commands(query.value, { repositories: repositories.value, jobs: store.jobs, local: local.value, here: here.value }));
+const items = computed(() => commands(query.value, { repositories: repositories.value, jobs: store.jobs, local: local.value, here: here.value, waiting: store.inbox.length }));
 watch(items, () => {
   active.value = 0;
 });

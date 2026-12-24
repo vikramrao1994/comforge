@@ -3,12 +3,15 @@
  * Nothing here invents a transition, a percentage or a success. A state this build does not
  * know is shown under its own name.
  */
+import type { BlockState } from "./blocks.ts";
 import type { DispatchEvent, JobSummary, RuntimeState, UpdateState } from "./types.ts";
 
 export type Tone = "neutral" | "info" | "warn" | "error" | "ok";
 export interface Label {
   text: string;
   tone: Tone;
+  /** The recorded state it stands for, where it is one: its glyph (blocks.ts). */
+  state?: BlockState;
 }
 
 const ACTIVE = new Set(["claimed", "preparing", "running", "verifying", "delivering"]);
@@ -20,33 +23,35 @@ const cleanupState = (job: JobSummary): string | null =>
 /** The one label a job carries in a list. */
 export function jobLabel(job: JobSummary): Label {
   if (job.cancelRequested && (isActive(job) || job.state === "uncertain"))
-    return { text: "Cancellation requested", tone: "warn" };
+    return { text: "Cancellation requested", tone: "warn", state: "pending" };
   if (job.intervention?.state === "pending")
     return {
       text: job.intervention.kind === "permission" ? "Permission requested" : "Question pending",
       tone: "warn",
+      state: "needs-input",
     };
   switch (job.state) {
     case "discovered":
       return { text: "Discovered", tone: "neutral" };
     case "awaiting_authorization":
       return job.reason === "authorization-expired"
-        ? { text: "Authorization expired", tone: "warn" }
-        : { text: "Approval required", tone: "warn" };
+        ? { text: "Authorization expired", tone: "warn", state: "stale" }
+        : { text: "Approval required", tone: "warn", state: "needs-input" };
     case "ready":
-      return { text: "Authorized · waiting to start", tone: "info" };
+      return { text: "Authorized · waiting to start", tone: "info", state: "pending" };
     case "claimed":
     case "preparing":
-      return { text: "Starting", tone: "info" };
+      return { text: "Starting", tone: "info", state: "pending" };
     case "running":
-      return { text: "Running", tone: "info" };
+      return { text: "Running", tone: "info", state: "running" };
     case "verifying":
-      return { text: "Verifying", tone: "info" };
+      return { text: "Verifying", tone: "info", state: "running" };
     case "delivering":
-      return { text: "Delivering", tone: "info" };
+      return { text: "Delivering", tone: "info", state: "running" };
     case "completed": {
       const cleanup = cleanupState(job);
-      if (cleanup === "cleaned") return { text: "Completed · cleaned up", tone: "ok" };
+      if (cleanup === "cleaned")
+        return { text: "Completed · cleaned up", tone: "ok", state: "complete" };
       // dispatch 0.7.0+: the delivered head's checks, when they did not pass.
       if (job.pullRequest && job.ci?.verdict === "failing")
         return { text: "Pull request open · checks failed", tone: "error" };
@@ -57,16 +62,16 @@ export function jobLabel(job: JobSummary): Label {
         return { text: "Pull request open · checks not passed", tone: "warn" };
       if (cleanup === "awaiting-merge" || job.pullRequest)
         return { text: "Pull request open · awaiting review", tone: "neutral" };
-      return { text: "Completed", tone: "ok" };
+      return { text: "Completed", tone: "ok", state: "complete" };
     }
     case "blocked":
-      return { text: "Blocked", tone: "error" };
+      return { text: "Blocked", tone: "error", state: "blocked" };
     case "failed":
-      return { text: "Failed", tone: "error" };
+      return { text: "Failed", tone: "error", state: "failed" };
     case "uncertain":
-      return { text: "Outcome unknown · needs reconciliation", tone: "error" };
+      return { text: "Outcome unknown · needs reconciliation", tone: "error", state: "unknown" };
     case "cancelled":
-      return { text: "Cancelled", tone: "neutral" };
+      return { text: "Cancelled", tone: "neutral", state: "cancelled" };
     case "superseded":
       return { text: "Superseded", tone: "neutral" };
     default:

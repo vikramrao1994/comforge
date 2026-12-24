@@ -199,15 +199,15 @@ export const ASSURANCE: Record<Finding["assurance"], { label: Label; detail: str
 };
 
 export const CHECK_LABEL: Record<CheckState, Label> = {
-  pending: { text: "Waiting", tone: "neutral" },
-  running: { text: "Running", tone: "info" },
+  pending: { text: "Waiting", tone: "neutral", state: "pending" },
+  running: { text: "Running", tone: "info", state: "running" },
   pass: { text: "No finding", tone: "ok" },
   findings: { text: "Findings", tone: "warn" },
   incomplete: { text: "Incomplete", tone: "warn" },
   "not-applicable": { text: "Not applicable", tone: "neutral" },
   "not-checked": { text: "Not checked", tone: "neutral" },
-  failed: { text: "Failed", tone: "error" },
-  cancelled: { text: "Cancelled", tone: "neutral" },
+  failed: { text: "Failed", tone: "error", state: "failed" },
+  cancelled: { text: "Cancelled", tone: "neutral", state: "cancelled" },
 };
 export const CHECK_NAMES: Record<string, string> = {
   "documentation.readme": "README",
@@ -327,11 +327,11 @@ export function category(
 
 export const RUN_LABEL: Record<RunState, Label> = {
   planned: { text: "Planned", tone: "neutral" },
-  running: { text: "In progress", tone: "info" },
-  completed: { text: "Completed", tone: "ok" },
+  running: { text: "In progress", tone: "info", state: "running" },
+  completed: { text: "Completed", tone: "ok", state: "complete" },
   incomplete: { text: "Incomplete", tone: "warn" },
-  failed: { text: "Failed", tone: "error" },
-  cancelled: { text: "Cancelled", tone: "neutral" },
+  failed: { text: "Failed", tone: "error", state: "failed" },
+  cancelled: { text: "Cancelled", tone: "neutral", state: "cancelled" },
 };
 
 export interface FindingFilter {
