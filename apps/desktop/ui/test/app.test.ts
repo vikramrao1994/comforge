@@ -1,4 +1,4 @@
-import { type DOMWrapper, flushPromises, mount } from "@vue/test-utils";
+import { type DOMWrapper, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import App from "../App.vue";
@@ -36,6 +36,14 @@ const button = (wrapper: Awaited<ReturnType<typeof open>>["wrapper"] | Omit<DOMW
   return found;
 };
 
+/** The optional part of the way in: a disclosure, as a person opens it. */
+async function openDispatcher(wrapper: VueWrapper) {
+  const part = wrapper.get("details.setup-dispatcher");
+  (part.element as HTMLDetailsElement).open = true;
+  await part.trigger("toggle");
+  await flushPromises();
+}
+
 describe("the shell", () => {
   test("opens on the inbox with what needs attention, and says the build is a preview that is not notarized", async () => {
     const { wrapper } = await open(fakeBridge());
@@ -58,10 +66,12 @@ describe("the shell", () => {
     wrapper.unmount();
   });
 
-  test("an unconfigured profile opens the setup, and start stays disabled until readiness passes", async () => {
+  test("an unconfigured profile starts with a folder; GitHub is asked only once the dispatcher's part is opened, and start stays disabled", async () => {
     const bridge = fakeBridge({ configured: false, jobs: [] });
     const { wrapper } = await open(bridge);
-    expect(wrapper.find("h1").text()).toBe("Set up your dispatcher");
+    expect(wrapper.find("h1").text()).toBe("Open a repository");
+    expect(bridge.count("githubIdentity") + bridge.count("read:doctor")).toBe(0);
+    await openDispatcher(wrapper);
     expect(wrapper.text()).toContain("Signed in as octocat");
     expect(button(wrapper, "Start listening").attributes("disabled")).toBeDefined();
     expect(bridge.count("read:status")).toBe(0);
@@ -389,6 +399,7 @@ describe("connections", () => {
     const { wrapper, store } = await open(bridge);
     store.go({ name: "setup" });
     await flushPromises();
+    await openDispatcher(wrapper);
     await button(wrapper, "Sign in with GitHub").trigger("click");
     await flushPromises();
     expect(wrapper.text()).toContain("AB12-CD34");

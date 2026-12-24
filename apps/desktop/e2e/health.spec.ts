@@ -38,7 +38,7 @@ for (const scheme of ["light", "dark"] as const)
 
 test("from the keyboard: choose, run, read a finding, select it, draft it; nothing is published", async ({ page }) => {
   await open(page, "health-empty", "health");
-  await enter(page, "Audit repository");
+  await enter(page, "Choose checks");
   await expect(page.getByRole("heading", { name: "Audit repository" })).toBeFocused();
   // Validation and documentation stay: fewer checks, so fewer looks to wait for.
   for (const name of ["Architecture", "Security", "Agent readiness", "Maintainability", "Performance"]) {
@@ -56,8 +56,8 @@ test("from the keyboard: choose, run, read a finding, select it, draft it; nothi
   await expect(page.getByText("Remove .only.")).toBeVisible();
   await page.getByRole("checkbox", { name: /Select: A focused test/ }).focus();
   await page.keyboard.press("Space");
-  await enter(page, "Preview remediation");
-  await expect(page.getByRole("heading", { name: "Remediation preview" })).toBeFocused();
+  await enter(page, "Draft from selection");
+  await expect(page.getByRole("heading", { name: "Specification draft" })).toBeFocused();
   await enter(page, "Continue to review and publish");
   await expect(page.locator("h1")).toHaveText(/specification/i);
   const made = await calls(page);

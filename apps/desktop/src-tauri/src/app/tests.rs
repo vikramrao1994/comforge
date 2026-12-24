@@ -1471,3 +1471,91 @@ fn an_answer_that_is_not_this_jobs_handoff_is_not_saved() {
         assert_eq!(code(v), "handoff-invalid", "{at}");
     }
 }
+
+/// Issue #223: value without the dispatcher. A folder chosen once, no dispatch configuration, no
+/// runtime: it can be audited and inspected over the real engine, nothing in it changes, nothing
+/// is asked, and after a restart it is offered again.
+#[test]
+fn a_local_folder_is_audited_and_inspected_without_a_dispatch_configuration() {
+    let r = rig();
+    std::fs::remove_file(r.root.join("config/comforge/dispatch.json")).unwrap();
+    let repo = r.root.join("local");
+    std::fs::create_dir_all(repo.join("src/a")).unwrap();
+    std::fs::create_dir_all(repo.join("src/b")).unwrap();
+    std::fs::write(repo.join("README.md"), "# Local\n\nSee [the guide](docs/missing.md).\n").unwrap();
+    std::fs::write(repo.join("package.json"), "{\"name\":\"local\"}\n").unwrap();
+    std::fs::write(repo.join("tsconfig.json"), "{}\n").unwrap();
+    std::fs::write(repo.join("src/a/a.ts"), "import { b } from \"../b/b.ts\";\nexport const a = b;\n").unwrap();
+    std::fs::write(repo.join("src/b/b.ts"), "export const b = 1;\n").unwrap();
+    let policy = json!({ "schema": "comforge-architecture-policy/v1", "analyzers": { "typescript": {} },
+        "domains": [{ "id": "a", "root": "src/a", "description": "A", "mayImport": ["b"] }, { "id": "b", "root": "src/b", "description": "B" }],
+        "rules": [{ "id": "domains", "type": "domain-dependencies", "severity": "error" }] });
+    std::fs::write(repo.join("comforge.architecture.json"), policy.to_string()).unwrap();
+    let git = |args: &[&str]| {
+        let mut c = Command::new("git");
+        c.arg("-C").arg(&repo).args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"]).args(args);
+        assert!(c.output().unwrap().status.success(), "{args:?}");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "-A"]);
+    git(&["commit", "-qm", "initial"]);
+
+    assert_eq!(r.app.repository_recent(), json!([]));
+    *r.script.folder.lock().unwrap() = Some(repo.clone());
+    let handle = r.app.repository_pick().unwrap()["handle"].as_str().unwrap().to_owned();
+    assert!(r.app.engine_read("configRead", json!({})).unwrap()["config"].is_null());
+
+    let read = |method: &str, params: Value| r.app.repository_read(&handle, method, params).unwrap();
+    let plan = read("auditPlan", json!({ "scopes": ["documentation"], "mode": "quick" }))["plan"]["id"].as_str().unwrap().to_owned();
+    audits::start(&Arc::new(app_over(r.app.info.launcher.clone(), &r.root, r.script.clone())), &handle, &plan).unwrap_err();
+    let matrix = read("architecturePlan", json!({}));
+    assert_eq!(matrix["plan"]["matrix"]["a"]["b"], 1, "{matrix}");
+    assert_eq!(matrix["coverage"][0]["status"], "complete");
+
+    // The policy as committed, then changed in the folder; there is no remote, so no base to compare with.
+    let sources = |r: &Rig| r.app.repository_read(&handle, "policyRead", json!({ "kind": "architecture" })).unwrap()["sources"].clone();
+    let committed = sources(&r);
+    assert_eq!(committed["working"], committed["head"], "{committed}");
+    assert!(committed["head"].is_string() && committed["base"].is_null() && committed["baseRef"].is_null());
+    let text = std::fs::read_to_string(repo.join("comforge.architecture.json")).unwrap();
+    std::fs::write(repo.join("comforge.architecture.json"), format!("{text}\n")).unwrap();
+    assert_ne!(sources(&r)["working"], sources(&r)["head"]);
+    git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    assert_eq!(sources(&r)["base"], committed["head"]);
+    assert_eq!(sources(&r)["baseRef"], "origin/main");
+    std::fs::write(repo.join("comforge.architecture.json"), text).unwrap();
+
+    let Rig { app, script, root, _keep } = r;
+    let app = Arc::new(app);
+    audits::start(&app, &handle, &plan).unwrap();
+    for (method, params) in [("auditPlan", json!({ "scopes": ["security"], "mode": "quick" })), ("architecturePlan", json!({}))] {
+        assert_eq!(app.repository_read(&handle, method, params).unwrap_err().code, "audit-running", "{method} never waits behind an audit");
+    }
+    let end = std::time::Instant::now() + Duration::from_secs(60);
+    let state = loop {
+        let s = app.audit.state();
+        if s["state"] == "ended" {
+            break s;
+        }
+        assert!(std::time::Instant::now() < end, "the audit ends");
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(state["run"]["state"], "completed", "{state}");
+    let run = state["run"]["runId"].clone();
+    let report = app.repository_read(&handle, "auditReport", json!({ "runId": run })).unwrap();
+    let found = report["report"]["findings"].as_array().unwrap();
+    assert!(found.iter().any(|f| f["ruleId"].as_str().unwrap().ends_with("broken-link")), "{found:?}");
+    let handoff = app.repository_read(&handle, "auditHandoff", json!({ "runId": run, "client": "codex" })).unwrap();
+    assert_eq!(handoff["handoff"]["readOnly"], true);
+
+    assert!(script.asked.lock().unwrap().is_empty(), "a quick audit asks nothing and starts no agent");
+    let status = Command::new("git").arg("-C").arg(&repo).args(["status", "--porcelain"]).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&status.stdout), "", "the checkout is as it was");
+
+    let later = app_over(app.info.launcher.clone(), &root, script.clone());
+    let recent = later.repository_recent();
+    assert_eq!(recent[0]["path"], repo.to_string_lossy().as_ref());
+    assert_eq!(recent[0]["branch"], "main");
+    assert_eq!(later.repository_forget(recent[0]["handle"].as_str().unwrap()).unwrap(), json!([]));
+    assert!(repo.join("README.md").exists());
+}

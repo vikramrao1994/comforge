@@ -15,6 +15,8 @@ const COMMANDS: &[&str] = &[
     "repository_pick",
     "repository_open",
     "repository_identity",
+    "repository_recent",
+    "repository_forget",
     "repository_read",
     "repository_preview",
     "repository_apply",

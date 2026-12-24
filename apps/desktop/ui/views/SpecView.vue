@@ -8,9 +8,11 @@
  */
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import FlowStepper, { type FlowStep } from "../components/FlowStepper.vue";
+import CopyForAgent from "../components/CopyForAgent.vue";
 import MarkdownView from "../components/MarkdownView.vue";
 import StateBanner from "../components/StateBanner.vue";
 import { isNativeError, type Json } from "../bridge.ts";
+import { implementationPrompt, type PromptClient } from "../evidenceText.ts";
 import { useFeedback } from "../feedback.ts";
 import {
   bytesText,
@@ -80,6 +82,10 @@ function chooseTemplate(next: TemplateId) {
   if (draft.body === TEMPLATES[draft.template].body || !draft.body.trim()) draft.body = TEMPLATES[next].body;
   draft.template = next;
 }
+
+/** The draft for the person's own agent (issue #223): it needs no route, no account and no publication. */
+const prompt = (client: PromptClient) =>
+  implementationPrompt({ client, repository: repositoryName.value ?? draft.repositoryName ?? "this repository", commit: draft.commit ?? null, ticket: draft.ticket.trim(), title: draft.title.trim() || "Untitled", body: draft.body });
 
 const steps = computed<FlowStep[]>(() => {
   const n = stage.value.name;
@@ -347,15 +353,11 @@ const chars = computed(() => `${draft.body.length.toLocaleString()} / 60,000`);
   <!-- ── Write ─────────────────────────────────────────────────────────────────────────── -->
   <section v-if="['edit', 'checking', 'stale'].includes(stage.name)" class="panel" aria-labelledby="write-title">
     <h2 id="write-title" class="sr-only">Write</h2>
-    <div v-if="!repositories.length" class="empty">
-      <p class="title">No repository is set up for the dispatcher yet</p>
-      <p class="body">A specification is published to a repository this application routes. Add one first.</p>
-      <div class="bar"><UButton @click="store.go({ name: 'repositories' })">Open Repositories</UButton></div>
-    </div>
-    <div v-else class="grid spec-fields">
+    <div class="grid spec-fields">
       <div>
         <label for="spec-repo">Repository</label>
-        <USelect id="spec-repo" v-model="draft.repositoryKey" :items="repositories" class="w-full" placeholder="Choose a repository" :aria-invalid="!!errors.repository" aria-describedby="spec-repo-error" />
+        <p v-if="!repositories.length" class="spec-local">{{ draft.repositoryName ?? "Not chosen" }} <small>A draft needs none. Publishing needs a repository routed to GitHub: <UButton variant="link" size="xs" class="px-0" @click="store.go({ name: 'repositories' })">open Repositories</UButton>.</small></p>
+        <USelect v-else id="spec-repo" v-model="draft.repositoryKey" :items="repositories" class="w-full" placeholder="Choose a repository" :aria-invalid="!!errors.repository" aria-describedby="spec-repo-error" />
         <small v-if="errors.repository" id="spec-repo-error" class="field-error">{{ errors.repository }}</small>
       </div>
       <div>
@@ -375,7 +377,6 @@ const chars = computed(() => `${draft.body.length.toLocaleString()} / 60,000`);
       </div>
     </div>
 
-    <template v-if="repositories.length">
       <div class="tabs editor-tabs" role="tablist" aria-label="Editor">
         <UButton id="tab-write" color="neutral" variant="ghost" role="tab" :aria-selected="pane === 'write'" aria-controls="spec-body-pane" @click="pane = 'write'">Write</UButton>
         <UButton id="tab-preview" color="neutral" variant="ghost" role="tab" :aria-selected="pane === 'preview'" aria-controls="spec-preview-pane" @click="pane = 'preview'">Preview</UButton>
@@ -392,7 +393,9 @@ const chars = computed(() => `${draft.body.length.toLocaleString()} / 60,000`);
         </div>
       </div>
 
-      <div class="group-block">
+      <CopyForAgent id="spec-prompt" class="group-block" label="Work on it yourself" note="The draft as context for an agent you start in your own terminal. Copying publishes nothing, starts nothing and allows nothing." :make="prompt" />
+
+      <div v-if="repositories.length" class="group-block">
         <div class="row">
           <div>
             <h3>Files to attach</h3>
@@ -422,7 +425,7 @@ const chars = computed(() => `${draft.body.length.toLocaleString()} / 60,000`);
         </div>
       </div>
 
-      <details class="group-block">
+      <details v-if="repositories.length" class="group-block">
         <summary>Replace an existing specification</summary>
         <label for="spec-replace">Issue number of this ticket's published specification</label>
         <UInput id="spec-replace" :model-value="draft.replaceIssue ?? ''" type="number" min="1" class="w-full" @update:model-value="draft.replaceIssue = Number($event) > 0 ? Number($event) : null" />
@@ -432,9 +435,8 @@ const chars = computed(() => `${draft.body.length.toLocaleString()} / 60,000`);
       <div class="bar">
         <small class="muted">{{ savedAt ? `Draft saved on this computer at ${new Date(savedAt).toLocaleTimeString()}` : "Not saved yet" }}</small>
         <span class="spacer" />
-        <UButton :loading="stage.name === 'checking'" :disabled="working || store.busy !== null" @click="review">Review publication</UButton>
+        <UButton :loading="stage.name === 'checking'" :disabled="!repositories.length || working || store.busy !== null" :title="repositories.length ? undefined : 'Route a repository to publish'" @click="review">Review publication</UButton>
       </div>
-    </template>
   </section>
 
   <!-- ── Review ────────────────────────────────────────────────────────────────────────── -->

@@ -182,7 +182,7 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 .skeleton.mid { width: 65%; }
 .toolbar { display: flex; gap: var(--desk-space-3); align-items: end; flex-wrap: wrap; margin-top: var(--desk-space-4); }
 .toolbar .search { flex: 1 1 16rem; }
-.segmented { display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 999px; padding: 2px; gap: 2px; }
+.segmented { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--border-subtle); border-radius: 1.125rem; padding: 2px; gap: 2px; }
 .segmented button { border-radius: 999px; }
 .segmented [aria-pressed="true"] { font-weight: 600; }
 
@@ -743,12 +743,12 @@ dialog.artifact-viewer::backdrop { background: rgb(2 6 23 / 0.35); }
 
 /* ── Repository Health (issue #216) ────────────────────────────────────────────────────────── */
 .audit-line { margin-top: var(--desk-space-3); display: flex; align-items: center; gap: var(--desk-space-3); flex-wrap: wrap; color: var(--ui-text-toned); font-size: var(--desk-text-meta); }
-.health-tiles { list-style: none; margin: var(--desk-space-4) 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: var(--desk-space-2); }
-.health-tile { display: grid; gap: var(--desk-space-1); justify-items: start; align-content: start; width: 100%; height: 100%; text-align: left; padding: var(--desk-space-3); border-radius: var(--radius-group); background: var(--surface-inset); }
+.health-tiles { list-style: none; margin: var(--desk-space-3) 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: var(--desk-space-2); }
+.health-tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--desk-space-2); align-items: center; align-content: start; width: 100%; height: 100%; text-align: left; padding: var(--desk-space-2) var(--desk-space-3); border-radius: var(--radius-group); background: var(--surface-inset); }
 button.health-tile { cursor: pointer; }
 button.health-tile:hover { background: var(--surface-row-hover); }
 button.health-tile[aria-pressed="true"] { background: var(--surface-row-current); box-shadow: inset 0 -2px 0 var(--ui-primary); }
-.health-tile small { color: var(--ui-text-toned); }
+.health-tile small { grid-column: 1 / -1; color: var(--ui-text-toned); font-size: var(--desk-text-label); line-height: 1.35; }
 .health-tile-name { display: inline-flex; align-items: center; gap: var(--desk-space-2); font-weight: 600; color: var(--ui-text-highlighted); }
 .finding-list { list-style: none; margin: var(--desk-space-2) 0 0; padding: 0; }
 .finding { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--desk-space-1) var(--desk-space-3); align-items: start; padding: var(--desk-space-3) 0; }
@@ -771,3 +771,63 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .handoff-prompt { max-height: 18rem; overflow: auto; white-space: pre-wrap; }
 @media (max-width: 860px) { .audit-setup { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .audit-progress::-webkit-progress-value { transition: none; } }
+
+/* ── A repository's workspace (issue #223): one next step, six things to do, rules and domains ───── */
+.next-step { display: flex; align-items: center; justify-content: space-between; gap: var(--desk-space-4); flex-wrap: wrap; padding: var(--desk-space-4); border-radius: var(--radius-group); background: var(--surface-inset); border-left: 3px solid var(--ui-primary); }
+.next-step > div { flex: 1 1 20rem; min-width: 0; }
+.next-step h2 { margin: 0; }
+.next-step p { margin: var(--desk-space-1) 0 0; color: var(--ui-text-toned); }
+.task-grid { list-style: none; margin: var(--desk-space-4) 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--desk-space-2); }
+.task { display: grid; grid-template-rows: auto auto 1fr auto; gap: var(--desk-space-1); justify-items: start; width: 100%; height: 100%; min-height: 7.5rem; padding: var(--desk-space-3); text-align: left; border-radius: var(--radius-group); background: var(--surface-inset); cursor: pointer; transition: background-color var(--motion-fast) var(--motion-ease-standard); }
+.task:hover { background: var(--surface-row-hover); }
+.task:active { background: var(--surface-row-current); }
+.task-head { display: inline-flex; align-items: center; gap: var(--desk-space-2); font-weight: 600; color: var(--ui-text-highlighted); }
+.task small { color: var(--ui-text-toned); overflow-wrap: anywhere; }
+.task-verb { grid-row: 4; display: inline-flex; align-items: center; gap: var(--desk-space-1); font-size: var(--desk-text-meta); font-weight: 500; color: var(--ui-text-highlighted); }
+.task-verb > :last-child { transition: transform var(--motion-fast) var(--motion-ease-standard); }
+.task:hover .task-verb > :last-child, .task:focus-visible .task-verb > :last-child { transform: translateX(2px); }
+.workspace-runs { margin-bottom: var(--desk-space-5); }
+.setup-dispatcher > summary { padding: var(--desk-space-2) 0; }
+.setup-dispatcher > summary h2 { display: inline; }
+.spec-local { margin: 0; }
+.copy-agent-label { font-weight: 600; color: var(--ui-text-highlighted); }
+.copy-agent details { border: 0; }
+/* A list beside what is chosen in it; one above the other in a small window. */
+.finding-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--desk-space-5); align-items: start; margin-top: var(--desk-space-2); }
+.finding-split .finding { padding: var(--desk-space-2); }
+.finding[data-current] { background: var(--surface-row-current); box-shadow: inset 3px 0 0 var(--ui-border-accented); }
+.finding-inspector { display: grid; gap: var(--desk-space-2); align-content: start; min-width: 0; padding: var(--desk-space-3) var(--desk-space-4); border-radius: var(--radius-group); box-shadow: inset 0 0 0 1px var(--border-subtle); overflow-wrap: anywhere; }
+.finding-inspector p { margin: 0; }
+.finding-inspector-head { display: flex; align-items: center; gap: var(--desk-space-2); }
+.finding-split > .finding-inspector { position: sticky; top: var(--desk-space-2); max-height: calc(100vh - 9rem); overflow: auto; }
+.finding-inspector dl.facts { grid-template-columns: max-content minmax(0, 1fr); gap: var(--desk-space-1) var(--desk-space-3); font-size: var(--desk-text-meta); }
+.rule-glyph { margin-top: 3px; color: var(--ui-text-toned); }
+.policy-files { list-style: none; margin: var(--desk-space-2) 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--desk-space-2) var(--desk-space-4); }
+.policy-files li { display: inline-flex; align-items: center; gap: var(--desk-space-2); }
+@media (max-width: 980px) {
+  .task-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finding-split { grid-template-columns: minmax(0, 1fr); }
+  .finding-split > .finding-list { max-height: 15rem; overflow: auto; }
+  .finding-split > .finding-inspector { position: static; max-height: none; }
+}
+/* The domains: importers above what they import. A line says only that there is an import; which way it
+   goes is where its ends are, and the chosen domain's words. */
+.graph { position: relative; height: calc(var(--graph-rows) * 5.25rem); margin: var(--desk-space-3) 0 var(--desk-space-4); }
+.graph-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.graph-line { fill: none; stroke: var(--ui-border-accented); stroke-width: 1px; vector-effect: non-scaling-stroke; opacity: 0.55; transition: opacity var(--motion-fast) var(--motion-ease-standard); }
+.graph[data-chosen] .graph-line { opacity: 0.15; }
+.graph .graph-line[data-near] { opacity: 1; stroke: var(--ui-primary); stroke-width: 2px; }
+.graph-line[data-unlisted] { stroke-dasharray: 4 3; }
+.graph-node { position: absolute; left: calc(var(--x) - 8.75%); top: calc(var(--y) - 1.75rem); display: grid; place-content: center; justify-items: center; gap: 1px; width: 17.5%; height: 3.5rem; padding: 0 var(--desk-space-1); border-radius: var(--radius-group); background: var(--desk-sheet); box-shadow: inset 0 0 0 1px var(--ui-border-accented); cursor: pointer; transition: box-shadow var(--motion-fast) var(--motion-ease-standard); }
+.graph-node:hover { box-shadow: inset 0 0 0 1px var(--ui-primary); }
+.graph-node[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ui-primary); }
+.graph-node[data-far] { box-shadow: inset 0 0 0 1px var(--border-subtle); }
+.graph-node[data-far] .graph-name { font-weight: 400; color: var(--ui-text-toned); }
+.graph-name { max-width: 100%; font-size: var(--desk-text-meta); font-weight: 600; text-align: center; color: var(--ui-text-highlighted); overflow-wrap: anywhere; }
+.graph-node small { font-size: var(--desk-text-label); font-variant-numeric: tabular-nums; color: var(--ui-text-toned); }
+.graph-flag { position: absolute; top: 4px; right: 4px; color: var(--ui-warning); }
+/* Seven tabs in the smallest window: words alone, and a second line rather than one cut off. */
+@media (max-width: 980px) {
+  .tabs { flex-wrap: wrap; gap: 0; }
+  .tabs [role="tab"] > :first-child:not(:only-child) { display: none; }
+}

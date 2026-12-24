@@ -8,7 +8,7 @@ import { atLeast } from "./permissions.ts";
 
 export const SCOPES = [
   { value: "documentation", label: "Documentation", icon: "i-lucide-book-open" },
-  { value: "architecture", label: "Architecture", icon: "i-lucide-workflow" },
+  { value: "architecture", label: "Architecture", icon: "i-lucide-network" },
   { value: "validation", label: "Validation", icon: "i-lucide-flask-conical" },
   { value: "security", label: "Security", icon: "i-lucide-shield-check" },
   { value: "agent-readiness", label: "Agent readiness", icon: "i-lucide-bot" },
@@ -326,12 +326,20 @@ export const RUN_LABEL: Record<RunState, Label> = {
 
 export interface FindingFilter {
   scope: Scope | "all";
+  severity?: Severity | "all";
   query: string;
 }
+/** How many findings have each severity, worst first; a severity nobody reported is left out. */
+export const severities = (findings: readonly Pick<Finding, "severity">[]) =>
+  SEVERITY_ORDER.map((severity) => ({
+    severity,
+    count: findings.filter((f) => f.severity === severity).length,
+  })).filter((s) => s.count > 0);
 export function filtered(findings: readonly Finding[], f: FindingFilter): Finding[] {
   const words = f.query.toLowerCase().split(/\s+/).filter(Boolean);
   return findings
     .filter((x) => f.scope === "all" || x.scope === f.scope)
+    .filter((x) => !f.severity || f.severity === "all" || x.severity === f.severity)
     .filter((x) => {
       const hay = `${x.title} ${x.explanation} ${x.ruleId}`.toLowerCase();
       return words.every((w) => hay.includes(w));
@@ -354,6 +362,15 @@ export function progress(run: Pick<Run, "checks">): { done: number; total: numbe
   return { done: over, total: run.checks.length };
 }
 
-/** A report as the text to copy: the record itself, already masked by the engine. */
+/** What a category's checks read, of what they expected to: evidence, never a share of health. */
+export function coverage(scope: Scope, run: Pick<Run, "checks"> | null): string | null {
+  const read = (run?.checks ?? []).filter((c) => c.scope === scope && c.coverage);
+  if (read.length === 0) return null;
+  const most = read.reduce((a, b) =>
+    (b.coverage?.expected ?? 0) > (a.coverage?.expected ?? 0) ? b : a,
+  );
+  return `${most.coverage?.checked} of ${most.coverage?.expected} read`;
+}
+
 export const compactTokens = (n: number): string =>
   n >= 1000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1)}k` : String(n);

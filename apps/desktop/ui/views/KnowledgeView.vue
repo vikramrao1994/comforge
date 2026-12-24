@@ -16,20 +16,26 @@ import { useFeedback } from "../feedback.ts";
 import type { Label } from "../model.ts";
 import { citation, emptyDraft, loadDraft, saveDraft } from "../spec.ts";
 import { useBridge, useDispatcher } from "../store.ts";
+import { localName, useWorkspace } from "../workspaceStore.ts";
 import type { KnowledgeFreshness, KnowledgeGet, KnowledgeHit, KnowledgeSearch, KnowledgeStatus } from "../types.ts";
 
 const store = useDispatcher();
 const bridge = useBridge();
 const feedback = useFeedback();
+const workspace = useWorkspace();
 
 const DOC_TYPES = ["decision", "report", "guide", "architecture", "review", "audit", "security", "planning", "protocol", "knowledge"] as const;
 /** Only these freshness states may be cited, and only at the indexed head (the knowledge contract). */
 const CITABLE = ["current", "refreshed", "snapshot"];
 const MAX_REPOSITORIES = 3;
 
-const repositories = computed(() =>
-  Object.entries(store.config?.config?.repositories ?? {}).map(([key, r]) => ({ key, name: r.repository })),
-);
+/** Configured repositories by key, and local folders by `local:<handle>` (issue #223). */
+const LOCAL = "local:";
+const repositories = computed(() => [
+  ...Object.entries(store.config?.config?.repositories ?? {}).map(([key, r]) => ({ key, name: r.repository })),
+  ...workspace.unrouted.map((l) => ({ key: `${LOCAL}${l.handle}`, name: localName(l) })),
+]);
+const routeOf = (key: string | undefined) => (key?.startsWith(LOCAL) ? { handle: key.slice(LOCAL.length) } : { repositoryKey: key });
 const selected = ref<string[]>([]);
 const query = ref(store.route.query ?? "");
 const types = ref<string[]>([]);
@@ -47,7 +53,10 @@ let generation = 0;
 const open = ref<{ key: string; hit: KnowledgeHit; outline: KnowledgeGet | null; section: KnowledgeGet | null; error: string | null } | null>(null);
 
 onMounted(async () => {
-  if (repositories.value.length) selected.value = repositories.value.slice(0, 1).map((r) => r.key);
+  await workspace.loadLocal();
+  const asked = store.route.repositoryKey ?? (store.route.handle ? `${LOCAL}${store.route.handle}` : null);
+  const first = repositories.value.find((r) => r.key === asked) ?? repositories.value[0];
+  if (first) selected.value = [first.key];
   await Promise.all(selected.value.map(load));
   if (query.value.trim()) await search();
 });
@@ -56,7 +65,7 @@ async function load(key: string) {
   const current = sources.value[key] ?? { handle: null, status: null, result: null, error: null };
   sources.value[key] = current;
   try {
-    current.handle ??= (await bridge.repositoryOpen(key)).handle;
+    current.handle ??= key.startsWith(LOCAL) ? key.slice(LOCAL.length) : (await bridge.repositoryOpen(key)).handle;
     current.status = await bridge.repositoryRead<KnowledgeStatus>(current.handle, "knowledgeStatus");
     current.error = null;
   } catch (error) {
@@ -148,7 +157,7 @@ async function openSection(heading: string) {
 function addToDraft(key: string, hit: KnowledgeHit, sectionIndex = 0) {
   const section = hit.sections[sectionIndex];
   if (!section || !citable(key)) return;
-  const draft = loadDraft() ?? { ...emptyDraft(), repositoryKey: key };
+  const draft = loadDraft() ?? { ...emptyDraft(), repositoryKey: key.startsWith(LOCAL) ? null : key, repositoryName: nameOf(key) };
   const text = citation({
     path: hit.document.path,
     title: hit.document.title,
@@ -183,10 +192,10 @@ async function rebuild(key: string) {
       <p class="lead">Committed decisions, reports and guides. Read-only; no model is called.</p>
     </div>
     <!-- Issue #216: one repository's documents, checked against its source. -->
-    <UButton v-if="selected.length === 1" color="neutral" variant="outline" icon="i-lucide-stethoscope" @click="store.go({ name: 'health', repositoryKey: selected[0], query: 'audit:documentation' })">Audit documentation</UButton>
+    <UButton v-if="selected.length === 1" color="neutral" variant="outline" icon="i-lucide-stethoscope" @click="store.go({ name: 'health', ...routeOf(selected[0]), query: 'audit:documentation' })">Audit documentation</UButton>
   </div>
 
-  <EmptyState v-if="!repositories.length" title="No repository to search yet" body="Knowledge is read from the repositories this application routes. Add one in Repositories." icon="i-lucide-book-open">
+  <EmptyState v-if="!repositories.length" title="No repository to search yet" body="Knowledge is read from a repository on this computer. Open one in Repositories." icon="i-lucide-book-open">
     <UButton @click="store.go({ name: 'repositories' })">Open Repositories</UButton>
   </EmptyState>
 

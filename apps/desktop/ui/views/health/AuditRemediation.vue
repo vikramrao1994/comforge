@@ -4,10 +4,12 @@
  * specification, where the engine's dry run, the native confirmation and the repository's own
  * authorization are the same as for any other. Nothing is published from this panel.
  */
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import AppNotice from "../../components/AppNotice.vue";
+import CopyForAgent from "../../components/CopyForAgent.vue";
 import MarkdownView from "../../components/MarkdownView.vue";
 import { useAudits } from "../../auditStore.ts";
+import { implementationPrompt, type PromptClient } from "../../evidenceText.ts";
 import { emptyDraft, isDirty, loadDraft, saveDraft } from "../../spec.ts";
 import { useDispatcher } from "../../store.ts";
 
@@ -47,15 +49,18 @@ function proceed() {
     replacing.value = true;
     return;
   }
-  saveDraft({ ...emptyDraft("audit"), repositoryKey: audits.key, ticket: ticket.value.trim(), title: title.value.trim().slice(0, 256), body: body.value });
+  saveDraft({ ...emptyDraft("audit"), repositoryKey: audits.key, commit: audits.run?.commit ?? null, repositoryName: audits.name, ticket: ticket.value.trim(), title: title.value.trim().slice(0, 256), body: body.value });
   store.go({ name: "new" });
 }
+const complete = computed(() => Boolean(ticket.value.trim() && title.value.trim() && body.value.trim()));
+const prompt = (client: PromptClient) =>
+  implementationPrompt({ client, repository: audits.name, commit: audits.run?.commit ?? null, ticket: ticket.value.trim(), title: title.value.trim(), body: body.value });
 </script>
 
 <template>
   <section class="panel" aria-labelledby="remediation-title">
     <div class="section-head">
-      <h2 id="remediation-title" tabindex="-1">Remediation preview</h2>
+      <h2 id="remediation-title" tabindex="-1">Specification draft</h2>
       <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" aria-label="Close" @click="emit('close')" />
     </div>
     <p v-if="loading" class="muted">Drafting from {{ audits.selected.length }} finding{{ audits.selected.length === 1 ? "" : "s" }}…</p>
@@ -79,9 +84,10 @@ function proceed() {
       </div>
       <AppNotice v-if="replacing" tone="warn">You have another unpublished specification draft. Continuing replaces it.</AppNotice>
       <div class="bar">
-        <UButton icon="i-lucide-arrow-right" :disabled="!ticket.trim() || !title.trim() || !body.trim()" @click="proceed">{{ replacing ? "Replace it and continue" : "Continue to review and publish" }}</UButton>
-        <small class="muted">Publishing a specification does not authorize its implementation.</small>
+        <UButton icon="i-lucide-arrow-right" :disabled="!complete" @click="proceed">{{ replacing ? "Replace it and continue" : audits.key ? "Continue to review and publish" : "Keep as a draft" }}</UButton>
+        <small class="muted">{{ audits.key ? "Publishing a specification does not authorize its implementation." : "Publishing needs the repository's route to GitHub. The draft stays on this computer until then." }}</small>
       </div>
+      <CopyForAgent id="draft-prompt" label="Or do it in your own terminal" note="The draft as context for an agent you start yourself. Copying starts nothing and allows nothing." :make="prompt" />
     </template>
   </section>
 </template>

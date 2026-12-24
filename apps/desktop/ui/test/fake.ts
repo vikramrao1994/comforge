@@ -1,7 +1,7 @@
 /** A recording stand-in for the native side: synthetic data, no privileged API. */
 import type { Bridge, Json } from "../bridge.ts";
 import type { EnvDiscovery } from "../permissions.ts";
-import type { DispatchEvent, FollowUpSetting, JobSummary, RuntimeState, StatusResult, UpdateState } from "../types.ts";
+import type { DispatchEvent, FollowUpSetting, JobSummary, RepositoryHandle, RuntimeState, StatusResult, UpdateState } from "../types.ts";
 import { type FixtureArtifact, sha256Hex } from "./artifactFixtures.ts";
 
 export const DIGEST = "a".repeat(64);
@@ -134,6 +134,12 @@ export interface Fake extends Bridge {
     mcp?: unknown;
     /** Issue #206 R4: what the owner's handshake lists, per server alias. */
     probes?: Record<string, unknown>;
+    /** Issue #223: folders opened before, as the native side remembers them. */
+    local?: RepositoryHandle[];
+    /** Issue #223: the repository's policy files by kind, instead of the small default ones. */
+    policies?: Record<string, Json>;
+    /** Issue #223: what the architecture engine answers; absent: there is no policy. */
+    architecture?: Json;
     /** The credential store's state per account; absent accounts are "present". */
     secrets?: Record<string, "present" | "absent" | "unreadable" | "unmanaged">;
     /** How the build is signed, as bootstrap reports it; "adhoc" when absent. */
@@ -474,6 +480,12 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         head: "abc",
         branch: "main",
       })),
+    repositoryRecent: () => record("repositoryRecent", [], () => [...(state.local ?? [])]),
+    repositoryForget: (handle) =>
+      record("repositoryForget", [handle], () => {
+        state.local = (state.local ?? []).filter((l) => l.handle !== handle);
+        return [...state.local];
+      }),
     repositoryIdentity: (handle) => record("repositoryIdentity", [handle], () => ({ repository: "example/api", repositoryId: 99 })),
     repositoryRead: (handle, method, params = {}) =>
       record(`repositoryRead:${method}`, [handle, params], () => {
@@ -489,7 +501,10 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
               ],
             },
           } as never;
-        if (method === "policyRead") return policyFile(String(params.kind)) as never;
+        if (method === "policyRead") return (state.policies?.[String(params.kind)] ?? policyFile(String(params.kind))) as never;
+        if (method === "architecturePlan")
+          return (state.architecture ??
+            Promise.reject({ code: "config-missing", message: "no architecture policy at comforge.architecture.json", detail: {} })) as never;
         if (method.startsWith("audit")) {
           if (!state.audit) return Promise.reject({ code: "usage", message: "unknown command audit", detail: {} }) as never;
           return state.audit.read(method, params) as never;

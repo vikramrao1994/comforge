@@ -7,6 +7,7 @@ import { defineStore } from "pinia";
 import { markRaw, toRaw } from "vue";
 import { newActivity, toastsFor } from "./activity.ts";
 import { type Bridge, type Change, isNativeError, type Json, type NativeError } from "./bridge.ts";
+import { nextDeadline } from "./deadline.ts";
 import { useFeedback } from "./feedback.ts";
 import { gaps, mergeEvents } from "./model.ts";
 import { inbox, type JobFilter } from "./presentation.ts";
@@ -22,6 +23,7 @@ import type {
   StatusResult,
   UpdateState,
 } from "./types.ts";
+import { useWorkspace } from "./workspaceStore.ts";
 
 export type RouteName =
   | "inbox"
@@ -71,6 +73,8 @@ export const REPOSITORY_FRESH_MS = 60_000;
  * the second bound (longer than the native side's own limits for its reads) its answer is taken as
  * lost and the next refresh starts. Before, one lost answer stopped every later refresh for good.
  */
+/** Issue #223: an engine that has not answered its first question for this long is said to be slow. */
+export const SLOW_START_MS = 4_000;
 export const LATE_MS = 15_000;
 export const LOST_MS = 150_000;
 
@@ -152,6 +156,10 @@ export const useDispatcher = defineStore("dispatcher", {
     /** The record changed while a refresh was reading: read again after it. */
     changedSince: false,
     nudge: null as ReturnType<typeof setTimeout> | null,
+    /** The one wait for the next recorded expiry (issue #223): shown then, not at the next read. */
+    deadline: null as ReturnType<typeof setTimeout> | null,
+    /** The first answer is late. */
+    slowStart: false,
     /** The journal had more than one refresh reads: the next one goes on from the cursor itself. */
     moreEvents: false,
     /** Events taken within the last OVERLAP_MS before the cursor, with their times. */
@@ -233,7 +241,15 @@ export const useDispatcher = defineStore("dispatcher", {
     /** The first read of all. A failure is shown, and the next refresh tries again. */
     async init() {
       this.begun = false;
-      await this.refresh();
+      const slow = setTimeout(() => {
+        this.slowStart = !this.begun;
+      }, SLOW_START_MS);
+      try {
+        await this.refresh();
+      } finally {
+        clearTimeout(slow);
+        this.slowStart = false;
+      }
     },
     async begin() {
       // Asked for together: the engine answers in order, and neither needs the other's answer.
@@ -253,8 +269,17 @@ export const useDispatcher = defineStore("dispatcher", {
         });
       await config;
       this.begun = true;
-      if (!this.configured) this.route = { name: "setup" };
+      if (!this.configured) await this.firstScreen();
       else if (boot.focusJob) this.route = { name: "job", jobId: boot.focusJob };
+    },
+    /** Without a dispatcher: the folder opened last, if there is one, else the way in (issue #223). */
+    async firstScreen() {
+      const workspace = useWorkspace();
+      await workspace.loadLocal(true);
+      const last = workspace.local?.[0];
+      // The person may have gone somewhere while the list was read.
+      if (this.route.name !== "inbox") return;
+      this.route = last ? { name: "repository", handle: last.handle } : { name: "setup" };
     },
     /** Reads the update state. A failure keeps what was shown: updates never block the rest. */
     async refreshUpdate() {
@@ -444,12 +469,29 @@ export const useDispatcher = defineStore("dispatcher", {
         }
         this.stale = false;
         this.lastRefreshed = new Date().toISOString();
+        this.awaitDeadline();
       } catch (error) {
         // Keep what was shown, and say it may be old. A stale snapshot never reads as "stopped".
         this.stale = true;
         // Nothing was ever shown: the reason is said, not only that it is old (issue #214).
         if (!this.begun) this.fail(error);
       }
+    },
+    /**
+     * An approval or a question ends at a recorded time, and nothing is written then: the window looks
+     * at the clock at that moment and reads once. One timer, set anew by each read; what has ended is
+     * the engine's to refuse, whatever this shows.
+     */
+    awaitDeadline() {
+      if (this.deadline) clearTimeout(this.deadline);
+      this.deadline = null;
+      const wait = nextDeadline(this.jobs, Date.now());
+      if (wait === null || !this.timer) return;
+      this.deadline = setTimeout(() => {
+        this.deadline = null;
+        this.clock = Date.now();
+        void this.refresh();
+      }, wait);
     },
     async pullEvents() {
       if (this.cursor === null) await this.newestEvents();
@@ -712,6 +754,8 @@ export const useDispatcher = defineStore("dispatcher", {
     stopPolling() {
       if (this.timer) clearInterval(this.timer);
       if (this.nudge) clearTimeout(this.nudge);
+      if (this.deadline) clearTimeout(this.deadline);
+      this.deadline = null;
       this.timer = null;
       this.nudge = null;
       if (typeof document !== "undefined")

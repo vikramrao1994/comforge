@@ -103,7 +103,8 @@ pub const READ_LANE: &[&str] = &[
 ];
 
 pub fn lane(method: &str) -> Lane {
-    if matches!(method, "auditPlan" | "auditRun") {
+    // Issue #223: a dependency picture parses every source file, for seconds in a large repository.
+    if matches!(method, "auditPlan" | "auditRun" | "architecturePlan") {
         Lane::Audits
     } else if READ_LANE.contains(&method) {
         Lane::Reads
@@ -274,8 +275,12 @@ pub struct EngineOk {
 
 pub struct EngineClient {
     launcher: Launcher,
+    handshake: Duration,
     connection: Mutex<Option<Connection>>,
     next: AtomicU64,
+    /// The last start that failed, and when: whoever waited for it meanwhile is told the same,
+    /// instead of each waiting as long again (issue #223).
+    failed: Mutex<Option<(Instant, AppError)>>,
 }
 
 fn read_bounded_line(reader: &mut impl BufRead) -> std::io::Result<Option<String>> {
@@ -292,7 +297,7 @@ fn read_bounded_line(reader: &mut impl BufRead) -> std::io::Result<Option<String
 
 impl EngineClient {
     pub fn new(launcher: Launcher) -> Self {
-        Self { launcher, connection: Mutex::new(None), next: AtomicU64::new(1) }
+        Self { launcher, handshake: HANDSHAKE_TIMEOUT, connection: Mutex::new(None), next: AtomicU64::new(1), failed: Mutex::default() }
     }
 
     fn connect(&self) -> Result<Connection> {
@@ -327,8 +332,9 @@ impl EngineClient {
             // The engine is gone: every waiter learns it now instead of at its timeout.
             routes.lock().unwrap().clear();
         });
-        let hello = rx.recv_timeout(HANDSHAKE_TIMEOUT).map_err(|_| {
+        let hello = rx.recv_timeout(self.handshake).map_err(|_| {
             let _ = child.kill();
+            let _ = child.wait();
             AppError::new("engine-handshake", "the bundled engine did not answer; reinstall the application")
         })?;
         let connection = Connection { child, stdin, pending, hello: hello.clone(), used: Instant::now() };
@@ -336,12 +342,33 @@ impl EngineClient {
         Ok(connection)
     }
 
+    /// The connection, made now if there is none. `asked`: when the caller began to wait for it.
+    fn connected_since(&self, guard: &mut Option<Connection>, asked: Instant) -> Result<()> {
+        if guard.is_some() {
+            return Ok(());
+        }
+        let mut failed = self.failed.lock().unwrap();
+        if let Some((_, error)) = failed.as_ref().filter(|(at, _)| *at >= asked) {
+            return Err(error.clone());
+        }
+        match self.connect() {
+            Ok(connection) => {
+                *failed = None;
+                *guard = Some(connection);
+                Ok(())
+            }
+            Err(error) => {
+                *failed = Some((Instant::now(), error.clone()));
+                Err(error)
+            }
+        }
+    }
+
     /// The engine's handshake: protocol, versions, methods.
     pub fn hello(&self) -> Result<Value> {
+        let asked = Instant::now();
         let mut guard = self.connection.lock().unwrap();
-        if guard.is_none() {
-            *guard = Some(self.connect()?);
-        }
+        self.connected_since(&mut guard, asked)?;
         Ok(guard.as_ref().unwrap().hello.clone())
     }
 
@@ -350,11 +377,10 @@ impl EngineClient {
     pub fn call(&self, method: &str, params: Value, timeout: Duration) -> Result<EngineOk> {
         let id = format!("n{}", self.next.fetch_add(1, Ordering::Relaxed));
         let (tx, rx) = channel();
+        let asked = Instant::now();
         {
             let mut guard = self.connection.lock().unwrap();
-            if guard.is_none() {
-                *guard = Some(self.connect()?);
-            }
+            self.connected_since(&mut guard, asked)?;
             let connection = guard.as_mut().unwrap();
             connection.used = Instant::now();
             connection.pending.lock().unwrap().insert(id.clone(), tx);
@@ -483,6 +509,28 @@ mod tests {
             format!(r#"echo '{{"type":"hello","protocol":"{PROTOCOL}","versions":{{"cli":"0.0.1","dispatch":"0.0.1"}}}}'; cat >/dev/null"#);
         let old = EngineClient::new(fake(dir.path(), &stale));
         assert_eq!(old.call("status", json!({}), Duration::from_secs(5)).unwrap_err().code, "engine-version");
+    }
+
+    #[test]
+    fn whoever_waited_for_a_start_that_failed_is_told_with_it_and_a_later_request_tries_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let starts = dir.path().join("starts");
+        let mut client = EngineClient::new(fake(dir.path(), &format!("echo x >> {}; exec sleep 30", starts.display())));
+        client.handshake = Duration::from_secs(2);
+        let client = Arc::new(client);
+        let began = Instant::now();
+        let asking: Vec<_> = (0..4)
+            .map(|_| {
+                let c = client.clone();
+                std::thread::spawn(move || c.call("status", json!({}), Duration::from_secs(5)).unwrap_err().code)
+            })
+            .collect();
+        for a in asking {
+            assert_eq!(a.join().unwrap(), "engine-handshake");
+        }
+        assert!(began.elapsed() < Duration::from_millis(3900), "one wait for all, not one each: {:?}", began.elapsed());
+        assert_eq!(client.call("status", json!({}), Duration::from_secs(5)).unwrap_err().code, "engine-handshake");
+        assert_eq!(std::fs::read_to_string(&starts).unwrap().lines().count(), 2);
     }
 
     #[test]

@@ -1,0 +1,219 @@
+/**
+ * The front page of a repository (issue #223): six things to do, each with what is known now and
+ * nothing more, and the one step that helps most. Pure. A count is given only when it was read; there
+ * is no score, and none of it needs the dispatcher.
+ */
+import { RUN_LABEL, type Run } from "./audits.ts";
+import type { PolicyFile } from "./governance.ts";
+import { rulesFrom, standing } from "./governance.ts";
+import { type Label, shortTime } from "./model.ts";
+import { domainsOf, validationCommands } from "./policyDraft.ts";
+import type { Route } from "./store.ts";
+import type { Onboarding } from "./types.ts";
+
+export interface Task {
+  id: "health" | "governance" | "architecture" | "knowledge" | "validation" | "capabilities";
+  label: string;
+  icon: string;
+  /** The verb of its one action. */
+  verb: string;
+  state: Label | null;
+  detail: string;
+  target: { tab: string; focus?: string } | { route: Route };
+}
+export interface Facts {
+  key: string | null;
+  handle: string | null;
+  policies: Record<string, PolicyFile>;
+  /** undefined: not read. */
+  audit: Run | null | undefined;
+  onboarding: Onboarding | null;
+  /** The bundled engine has audits. */
+  audits: boolean;
+}
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const at = (f: Facts): Partial<Route> =>
+  f.key ? { repositoryKey: f.key } : f.handle ? { handle: f.handle } : {};
+export const findingsOf = (run: Pick<Run, "counts">) =>
+  Object.entries(run.counts)
+    .filter(([severity]) => severity !== "info")
+    .reduce((n, [, count]) => n + count, 0);
+
+function health(f: Facts): Pick<Task, "state" | "detail" | "verb"> {
+  if (!f.audits)
+    return {
+      verb: "Open",
+      state: { text: "Not available", tone: "neutral" },
+      detail: "This version's engine has no audits.",
+    };
+  if (f.audit === undefined) return { verb: "Open", state: null, detail: "Not read yet" };
+  if (f.audit === null)
+    return {
+      verb: "Run audit",
+      state: { text: "Not audited", tone: "neutral" },
+      detail: "Fixed checks of one commit, usually seconds",
+    };
+  const n = findingsOf(f.audit);
+  const when = `${shortTime(f.audit.startedAt)} · ${f.audit.commit.slice(0, 7)}`;
+  if (f.audit.state === "running") return { verb: "Watch", state: RUN_LABEL.running, detail: when };
+  if (!f.audit.hasReport)
+    return { verb: "Open", state: RUN_LABEL[f.audit.state], detail: `${when} · no report` };
+  const older = f.audit.current ? "" : " · an older commit";
+  if (n > 0)
+    return {
+      verb: "Review",
+      state: { text: plural(n, "finding"), tone: "warn" },
+      detail: `${when}${older}`,
+    };
+  // No finding is good news only for what was looked at.
+  return f.audit.state === "completed" && f.audit.current
+    ? { verb: "Open", state: { text: "No finding", tone: "ok" }, detail: when }
+    : {
+        verb: "Open",
+        state: { text: f.audit.current ? "Incomplete" : "Out of date", tone: "warn" },
+        detail: `${when} · nothing found in what was checked`,
+      };
+}
+
+export function tasks(f: Facts): Task[] {
+  const files = Object.values(f.policies);
+  const read = files.length > 0;
+  const config = f.policies.config;
+  const architecture = f.policies.architecture;
+  const rules = rulesFrom(files);
+  const changed = files.filter((p) => ["warn", "error"].includes(standing(p).label.tone));
+  const commands = config?.value ? validationCommands(config.value) : [];
+  const domains = architecture?.value ? domainsOf(architecture.value) : [];
+  const capable = (f.onboarding?.capabilities ?? []).filter((c) => c.status === "active").length;
+  return [
+    {
+      id: "health",
+      label: "Health",
+      icon: "i-lucide-heart-pulse",
+      ...health(f),
+      target: { route: { name: "health", ...at(f) } },
+    },
+    {
+      id: "governance",
+      label: "Governance",
+      icon: "i-lucide-scale",
+      verb: rules.length ? "Inspect" : "Set up",
+      state: !read
+        ? null
+        : rules.length
+          ? { text: plural(rules.length, "rule"), tone: "info" }
+          : { text: "No rules", tone: "neutral" },
+      detail: !read
+        ? "Not read yet"
+        : changed.length
+          ? `${changed[0]?.path}: ${standing(changed[0]).label.text.toLowerCase()}`
+          : rules.length
+            ? "Where each comes from, and what runs it"
+            : "The repository has no Comforge policy",
+      target: { tab: "governance" },
+    },
+    {
+      id: "architecture",
+      label: "Architecture",
+      icon: "i-lucide-network",
+      verb: "Explore",
+      state: !architecture
+        ? null
+        : domains.length
+          ? { text: plural(domains.length, "domain"), tone: "info" }
+          : { text: "No policy", tone: "neutral" },
+      detail: !architecture
+        ? "Not read yet"
+        : domains.length
+          ? "Who imports whom, from the source"
+          : "Name the domains to see their imports",
+      target: { tab: "architecture" },
+    },
+    {
+      id: "knowledge",
+      label: "Knowledge",
+      icon: "i-lucide-book-open",
+      verb: "Search",
+      state: null,
+      detail: "Committed decisions, reports and guides",
+      target: { route: { name: "knowledge", ...at(f) } },
+    },
+    {
+      id: "validation",
+      label: "Validation",
+      icon: "i-lucide-flask-conical",
+      verb: "Inspect",
+      state: !config
+        ? null
+        : commands.length
+          ? { text: plural(commands.length, "check"), tone: "info" }
+          : { text: "None declared", tone: "neutral" },
+      detail: !config
+        ? "Not read yet"
+        : commands.length
+          ? commands
+              .map((c) => c.name)
+              .slice(0, 4)
+              .join(", ")
+          : "No command must pass before delivery",
+      target: f.key ? { tab: "readiness" } : { tab: "governance", focus: "validation" },
+    },
+    {
+      id: "capabilities",
+      label: "Capabilities",
+      icon: "i-lucide-blocks",
+      verb: "Review",
+      state: !f.onboarding
+        ? null
+        : { text: `${capable} active`, tone: capable ? "info" : "neutral" },
+      detail: f.key ? "What an agent may do here" : "Skills, hooks and tools that are set up",
+      target: f.key ? { tab: "capabilities" } : { tab: "governance", focus: "setup" },
+    },
+  ];
+}
+
+export interface NextStep {
+  title: string;
+  why: string;
+  action: string;
+  icon: string;
+  do: "audit" | "health" | "governance";
+}
+/** The one next step, from what was read. Null while that is not known: nothing is guessed. */
+export function nextStep(f: Facts): NextStep | null {
+  if (f.audits && f.audit === undefined) return null;
+  if (f.audits && f.audit === null)
+    return {
+      title: "Look at this commit",
+      why: "A quick audit reads it with fixed checks. It runs nothing of the repository, changes nothing and needs no account.",
+      action: "Run quick audit",
+      icon: "i-lucide-scan-search",
+      do: "audit",
+    };
+  if (f.audit && !f.audit.current && f.audit.state !== "running")
+    return {
+      title: "The last audit is about an older commit",
+      why: `${f.audit.ref} has moved since ${f.audit.commit.slice(0, 7)}.`,
+      action: "Audit this commit",
+      icon: "i-lucide-scan-search",
+      do: "audit",
+    };
+  if (f.audit && findingsOf(f.audit) > 0)
+    return {
+      title: `${plural(findingsOf(f.audit), "finding")} to look at`,
+      why: "Each has its place in the source, and can become a specification you edit.",
+      action: "Review findings",
+      icon: "i-lucide-arrow-right",
+      do: "health",
+    };
+  if (f.onboarding?.state === "uninitialized")
+    return {
+      title: "Give the repository rules of its own",
+      why: "Proposed from its structure. You see the exact files before anything is written.",
+      action: "Preview setup",
+      icon: "i-lucide-arrow-right",
+      do: "governance",
+    };
+  return null;
+}

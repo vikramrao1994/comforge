@@ -105,7 +105,7 @@ function filtered(repository: string, phase: Phase) {
     <SkeletonRows v-if="fresh === 'loading' && store.configured" :rows="2" label="Reading the queue…" />
     <div v-else-if="store.inbox.length === 0" class="rows">
       <EmptyState :title="empty.title" :body="empty.body" :icon="fresh === 'stale' ? 'i-lucide-triangle-alert' : 'i-lucide-inbox'">
-        <UButton v-if="!store.configured" @click="store.go({ name: 'setup' })" icon="i-lucide-wrench">Open setup</UButton>
+        <UButton v-if="!store.configured" @click="store.go({ name: 'setup' })" icon="i-lucide-folder-open">Open a repository</UButton>
       </EmptyState>
     </div>
     <template v-else>

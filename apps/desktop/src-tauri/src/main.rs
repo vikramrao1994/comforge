@@ -18,6 +18,7 @@ mod privatefile;
 mod profile;
 #[cfg(feature = "proof")]
 mod proof;
+mod recent;
 mod secrets;
 mod supervisor;
 mod tools;
@@ -517,6 +518,14 @@ fn repository_pick(app: Shared) -> Result<Value> {
 #[tauri::command(async)]
 fn repository_open(app: Shared, key: String) -> Result<Value> {
     app.repository_open(&key)
+}
+#[tauri::command(async)]
+fn repository_recent(app: Shared) -> Value {
+    app.repository_recent()
+}
+#[tauri::command(async)]
+fn repository_forget(app: Shared, handle: String) -> Result<Value> {
+    app.repository_forget(&handle)
 }
 #[tauri::command(async)]
 fn repository_identity(app: Shared, handle: String) -> Result<Value> {
@@ -1024,6 +1033,8 @@ fn main() {
             repository_pick,
             repository_open,
             repository_identity,
+            repository_recent,
+            repository_forget,
             repository_read,
             artifact_fetch,
             artifact_read,

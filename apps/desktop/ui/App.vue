@@ -46,14 +46,15 @@ const nav: { name: RouteName; label: string; icon: string }[] = [
   { name: "inbox", label: "Overview", icon: "i-lucide-layout-dashboard" },
   { name: "workflows", label: "Workflows", icon: "i-lucide-workflow" },
   { name: "jobs", label: "Executions", icon: "i-lucide-list-checks" },
-  { name: "health", label: "Repository Health", icon: "i-lucide-stethoscope" },
   { name: "repositories", label: "Repositories", icon: "i-lucide-folder-git-2" },
+  { name: "health", label: "Repository Health", icon: "i-lucide-heart-pulse" },
   { name: "settings", label: "Settings", icon: "i-lucide-settings" },
 ];
 const section = computed<RouteName>(() => {
   const n = store.route.name;
   if (n === "job" || n === "approval") return store.inbox.some((a) => a.job.jobId === store.route.jobId) ? "inbox" : "jobs";
   if (n === "repository") return "repositories";
+  if (n === "setup") return "repositories";
   if (n === "new") return "inbox";
   return n;
 });
@@ -136,7 +137,7 @@ watch(viewKey, async (next, previous) => {
           >
             <span v-if="feedback.unread" class="pill nav-count" data-tone="info" aria-hidden="true">{{ feedback.unread > 99 ? "99+" : feedback.unread }}</span>
           </UButton>
-          <UButton v-if="store.configured" size="sm" icon="i-lucide-plus" @click="store.go({ name: 'new' })">New spec</UButton>
+          <UButton v-if="store.boot" size="sm" icon="i-lucide-plus" @click="store.go({ name: 'new' })">New spec</UButton>
         </div>
       </header>
       <div class="frame">
@@ -172,6 +173,7 @@ watch(viewKey, async (next, previous) => {
               <div class="page">
                 <UAlert v-if="store.boot && !store.boot.platform.supported" color="error" variant="subtle" role="alert" icon="i-lucide-circle-x" description="The dispatcher does not run on this operating system. This application supports macOS and Linux." />
                 <ErrorNotice v-if="store.boot?.engineProblem" :error="{ ...store.boot.engineProblem, detail: {} }" />
+                <UAlert v-if="store.slowStart" class="my-3" color="warning" variant="subtle" icon="i-lucide-hourglass" role="status" description="The engine has not answered yet. It is started once and checked first; if it does not answer in 20 seconds, the reason is said here." />
                 <ErrorNotice :error="store.lastError" />
                 <UAlert v-if="store.notice" class="my-3" color="neutral" variant="subtle" icon="i-lucide-info" role="status" :description="store.notice" />
                 <ViewBoundary v-if="view"><component :is="view" /></ViewBoundary>

@@ -4,7 +4,7 @@
  * written only as a reviewed plan. Nothing here commits, pushes or merges.
  */
 import UpdateFailure from "../../components/UpdateFailure.vue";
-import { computed, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import AppNotice from "../../components/AppNotice.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import type { Label } from "../../model.ts";
@@ -12,7 +12,7 @@ import { useBridge, useDispatcher } from "../../store.ts";
 import type { Capability, Onboarding, RepositoryHandle } from "../../types.ts";
 import PolicyEditor from "./PolicyEditor.vue";
 
-const props = defineProps<{ handle: RepositoryHandle | null; onboarding: Onboarding | null }>();
+const props = defineProps<{ handle: RepositoryHandle | null; onboarding: Onboarding | null; focus?: string }>();
 const emit = defineEmits<{ refresh: [] }>();
 const store = useDispatcher();
 const bridge = useBridge();
@@ -21,6 +21,16 @@ const onboarding = computed(() => props.onboarding);
 const inferred = computed(() => onboarding.value?.repository.branchStatus === "inferred");
 const canSetup = computed(() => ["uninitialized", "local-plan"].includes(onboarding.value?.state ?? ""));
 const describe = async () => emit("refresh");
+/** Asked for the setup itself: it is below the rules, so it is brought into view. */
+async function show() {
+  if (props.focus !== "setup") return;
+  await nextTick();
+  const at = document.getElementById("setup-title") ?? document.getElementById("capabilities");
+  at?.scrollIntoView({ block: "start" });
+  at?.focus({ preventScroll: true });
+}
+onMounted(show);
+watch([() => props.focus, () => props.onboarding?.state], show);
 
 // ── Governance: the repository's own, version-controlled Comforge setup ──────────────────
 const policies = ref(true);
@@ -101,7 +111,8 @@ async function rebuild() {
 </script>
 
 <template>
-  <p class="muted">The repository's own Comforge setup: files in the repository, reviewed and merged like any change. The base branch on the remote is the trusted configuration; a local file or commit is a proposal.</p>
+  <h2 class="group-block">Setup</h2>
+  <p class="muted">Files in the repository, reviewed and merged like any change. The base branch on the remote is the trusted configuration; a local file or commit is a proposal.</p>
   <AppNotice v-if="onboarding?.next?.length">
     <strong>Next step</strong>
     <ul>
@@ -110,7 +121,7 @@ async function rebuild() {
   </AppNotice>
 
   <div v-if="canSetup && !plan" class="panel">
-    <h2>{{ onboarding?.state === "uninitialized" ? "Set up Comforge" : "Add what is missing" }}</h2>
+    <h2 id="setup-title" tabindex="-1">{{ onboarding?.state === "uninitialized" ? "Set up Comforge" : "Add what is missing" }}</h2>
     <UCheckbox v-model="policies" label="Architecture, hygiene and security policies" class="my-1" />
     <p class="muted">Proposed from the repository's detected structure. A policy file that already exists is kept as it is.</p>
     <label for="tdd">Test-driven development (optional)</label>
@@ -147,7 +158,7 @@ async function rebuild() {
   </div>
 
   <section aria-labelledby="capabilities">
-    <h2 id="capabilities">What is set up</h2>
+    <h2 id="capabilities" tabindex="-1">What is set up</h2>
     <p v-if="!onboarding" class="muted">Reading the repository…</p>
     <div class="list">
       <div v-for="capability in onboarding?.capabilities ?? []" :key="capability.id">

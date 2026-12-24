@@ -6,20 +6,18 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppNotice from "../components/AppNotice.vue";
+import CopyForAgent from "../components/CopyForAgent.vue";
 import EmptyState from "../components/EmptyState.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
 import StatusTag from "../components/StatusTag.vue";
 import {
-  ASSURANCE,
   askedScopes,
   AUDIT_NEEDS,
-  category,
   CHECK_LABEL,
+  category,
   checkName,
-  type Finding,
   filtered,
-  type FindingFilter,
   notSelectable,
   place,
   reasonWords,
@@ -27,6 +25,7 @@ import {
   SCOPES,
   type Scope,
   scopeName,
+  severities,
   severityLabel,
   supportsAudits,
 } from "../audits.ts";
@@ -34,20 +33,32 @@ import { type AuditTab, useAudits } from "../auditStore.ts";
 import { shortTime } from "../model.ts";
 import { usageWords } from "../profiles.ts";
 import { useDispatcher } from "../store.ts";
+import { localName, useWorkspace } from "../workspaceStore.ts";
 import AuditCompare from "./health/AuditCompare.vue";
 import AuditProgress from "./health/AuditProgress.vue";
 import AuditRemediation from "./health/AuditRemediation.vue";
 import AuditSetup from "./health/AuditSetup.vue";
+import FindingInspector from "./health/FindingInspector.vue";
+import HealthMatrix from "./health/HealthMatrix.vue";
 
 const store = useDispatcher();
 const audits = useAudits();
-const repositories = computed(() =>
-  Object.entries(store.config?.config?.repositories ?? {}).map(([value, r]) => ({ label: r.repository, value })),
-);
-const key = computed({
-  get: () => store.route.repositoryKey ?? audits.key ?? repositories.value[0]?.value ?? undefined,
+const workspace = useWorkspace();
+/** Every repository this window knows: the configured ones and the local folders opened in it. */
+const repositories = computed(() => [
+  ...Object.entries(store.config?.config?.repositories ?? {}).map(([value, r]) => ({ label: r.repository, value: `key:${value}` })),
+  ...workspace.unrouted.map((l) => ({ label: `${localName(l)} · local`, value: `local:${l.handle}` })),
+]);
+const chosen = computed({
+  get: () => {
+    if (store.route.repositoryKey) return `key:${store.route.repositoryKey}`;
+    if (store.route.handle) return `local:${store.route.handle}`;
+    const known = repositories.value.map((r) => r.value);
+    return audits.place && known.includes(audits.place) ? audits.place : known[0];
+  },
   set: (v) => {
-    if (v) store.go({ name: "health", repositoryKey: v });
+    if (v?.startsWith("key:")) store.go({ name: "health", repositoryKey: v.slice(4) });
+    else if (v) store.go({ name: "health", handle: v.slice(6) });
   },
 });
 /** The engine this window talks to has no audits yet: said before anything is asked of it. */
@@ -57,43 +68,69 @@ const setup = ref(asked !== null);
 const initial = ref<Scope[]>(asked ?? SCOPES.map((s) => s.value));
 
 watch(
-  [key, engineReady],
-  ([k, ready]) => {
-    if (k && ready) void audits.show(k);
+  [chosen, engineReady, () => workspace.local],
+  ([at, ready]) => {
+    if (!at || !ready) return;
+    if (at.startsWith("key:")) void audits.show(at.slice(4));
+    else {
+      const folder = workspace.localBy(at.slice(6));
+      if (folder && audits.place !== at) void audits.show(null, folder);
+    }
   },
   { immediate: true },
 );
 // Followed while it runs, whatever screen is open: the timer is the store's, one at a time.
 onMounted(() => {
+  void workspace.loadLocal();
   if (audits.running) audits.poll(0);
 });
 
 const run = computed(() => audits.run);
 const live = computed(() => audits.running && run.value?.planId === audits.startedPlan);
+/** Started, and its record has not been seen yet. */
+const starting = computed(() => audits.planning || (audits.running && !live.value));
 const report = computed(() => audits.report);
 const findings = computed(() => report.value?.findings ?? null);
-const tiles = computed(() => SCOPES.map((s) => ({ ...s, ...category(s.value, run.value, findings.value) })));
-const covered = computed(() => tiles.value.filter((t) => !["Not checked", "Not applicable"].includes(t.label.text)).length);
+const covered = computed(
+  () => SCOPES.filter((s) => !["Not checked", "Not applicable"].includes(category(s.value, run.value, findings.value).label.text)).length,
+);
 
-const filter = ref<FindingFilter>({ scope: "all", query: "" });
-const shown = computed(() => filtered(findings.value ?? [], filter.value));
+const shown = computed(() => filtered(findings.value ?? [], audits.filter));
 const SCOPE_ITEMS = [{ label: "All categories", value: "all" }, ...SCOPES.map((s) => ({ label: s.label, value: s.value }))];
+const found = computed(() => severities(filtered(findings.value ?? [], { ...audits.filter, severity: "all" })));
 const evidence = computed(() => new Map((report.value?.evidence ?? []).map((e) => [e.id, e])));
-const expanded = ref<string | null>(null);
+/** The inspected finding: the one chosen, or the worst of those shown. */
+const current = computed(() => shown.value.find((f) => f.fingerprint === audits.finding) ?? shown.value[0] ?? null);
+const evidenceOf = (f: { evidenceIds: string[] }) => f.evidenceIds.flatMap((id) => evidence.value.get(id) ?? []);
+async function onFindingKey(event: KeyboardEvent) {
+  const at = shown.value.findIndex((f) => f.fingerprint === current.value?.fingerprint);
+  const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: shown.value.length - 1 }[event.key];
+  const next = to === undefined ? undefined : shown.value[to];
+  if (!next || !(event.target as HTMLElement).classList.contains("finding-open")) return;
+  event.preventDefault();
+  audits.finding = next.fingerprint;
+  await nextTick();
+  document.getElementById(`finding-${next.fingerprint}`)?.focus();
+}
+// An audit that ended while it was watched: its findings arrive, once. Coming back shows them at rest.
+const arriving = computed(() => audits.arrived !== null && audits.arrived === run.value?.runId);
 watch(
   () => audits.open,
   () => {
-    expanded.value = null;
     remediating.value = false;
   },
 );
-const evidenceOf = (f: Finding) => f.evidenceIds.flatMap((id) => evidence.value.get(id) ?? []);
 
 const remediating = ref(false);
 async function preview() {
   remediating.value = true;
   await nextTick();
   document.getElementById("remediation-title")?.focus();
+}
+/** This finding, with whatever was selected beside it. */
+function draft(fingerprint: string) {
+  if (!audits.selected.includes(fingerprint)) audits.toggle(fingerprint);
+  void preview();
 }
 async function openSetup(scopes?: Scope[]) {
   if (scopes) initial.value = scopes;
@@ -103,6 +140,7 @@ async function openSetup(scopes?: Scope[]) {
 }
 /** The same scopes at what the ref names now. */
 const again = () => openSetup(run.value?.scopes);
+const ready = computed(() => Boolean(chosen.value) && engineReady.value && !audits.unsupported);
 
 const TABS = computed<{ value: AuditTab; label: string; icon: string; count?: number }[]>(() => [
   { value: "findings", label: "Findings", icon: "i-lucide-triangle-alert", count: findings.value?.length },
@@ -119,8 +157,13 @@ async function onTabKey(event: KeyboardEvent) {
   await nextTick();
   document.getElementById(`audit-tab-${audits.tab}`)?.focus();
 }
+async function choose() {
+  const picked = await workspace.choose();
+  if (picked) store.go({ name: "health", handle: picked.handle });
+}
 const leaveAtOnce = (_el: Element, done: () => void) => done();
 onBeforeUnmount(() => {
+  audits.arrived = null;
   if (!audits.running) audits.stop();
 });
 </script>
@@ -135,13 +178,16 @@ onBeforeUnmount(() => {
       </p>
     </div>
     <div class="bar">
-      <USelect v-if="repositories.length > 1" v-model="key" :items="repositories" aria-label="Repository" />
-      <UButton v-if="key && engineReady && !audits.unsupported && !setup" icon="i-lucide-scan-search" :disabled="audits.running || !audits.handle" @click="openSetup()">Audit repository</UButton>
+      <USelect v-if="repositories.length > 1" v-model="chosen" :items="repositories" aria-label="Repository" />
+      <template v-if="ready && !setup">
+        <UButton color="neutral" variant="outline" icon="i-lucide-scan-search" :disabled="audits.running || audits.planning || !audits.handle" @click="openSetup()">Choose checks</UButton>
+        <UButton icon="i-lucide-play" :loading="starting" :disabled="audits.running || audits.planning || !audits.handle" @click="audits.quick()">Run quick audit</UButton>
+      </template>
     </div>
   </div>
 
-  <EmptyState v-if="!repositories.length" title="No repository to audit yet" body="An audit reads a repository this application routes. Add one in Repositories." icon="i-lucide-folder-git-2">
-    <UButton @click="store.go({ name: 'repositories' })">Open Repositories</UButton>
+  <EmptyState v-if="workspace.local && !repositories.length" title="No repository to audit yet" body="Choose the folder of a repository on this computer. Nothing in it is run or changed, and no account is needed." icon="i-lucide-folder-git-2">
+    <UButton icon="i-lucide-folder-open" :disabled="store.busy !== null" @click="choose">Choose a folder</UButton>
   </EmptyState>
   <AppNotice v-else-if="!engineReady || audits.unsupported" tone="warn">
     This version's bundled engine has no repository audits. They need @comforge/cli {{ AUDIT_NEEDS.cli }} and @comforge/dispatch {{ AUDIT_NEEDS.dispatch }}, which a later version of Comforge Studio bundles.
@@ -154,12 +200,11 @@ onBeforeUnmount(() => {
     <EmptyState
       v-else-if="!run && !setup"
       title="This repository has not been audited"
-      body="A quick audit reads one commit with fixed checks, usually in seconds. It runs nothing of the repository and changes nothing."
-      icon="i-lucide-stethoscope"
-    >
-      <UButton icon="i-lucide-scan-search" :disabled="!audits.handle" @click="openSetup()">Audit repository</UButton>
-    </EmptyState>
+      body="A quick audit reads one commit with fixed checks, usually in seconds. It runs nothing of the repository and changes nothing. A deep audit is under Choose checks: it starts an agent, and asks first."
+      icon="i-lucide-heart-pulse"
+    />
 
+    <p v-if="starting && !live" class="audit-line" role="status"><UIcon name="i-lucide-loader" class="size-4" aria-hidden="true" />{{ audits.planning ? "Pinning the commit…" : "Starting…" }}</p>
     <AuditProgress v-if="run && live" :run="run" @cancel="audits.cancel()" />
 
     <template v-else-if="run">
@@ -176,15 +221,7 @@ onBeforeUnmount(() => {
         <template v-if="!run.hasReport"> It has no report.</template>
       </AppNotice>
 
-      <ul class="health-tiles" aria-label="Categories">
-        <li v-for="t in tiles" :key="t.value">
-          <button type="button" class="health-tile" :aria-pressed="filter.scope === t.value" @click="filter.scope = filter.scope === t.value ? 'all' : t.value; audits.tab = 'findings'">
-            <span class="health-tile-name"><UIcon :name="t.icon" class="size-4" aria-hidden="true" />{{ scopeName(t.value) }}</span>
-            <StatusTag :label="t.label" still />
-            <small>{{ t.detail }}</small>
-          </button>
-        </li>
-      </ul>
+      <HealthMatrix :run="run" :findings="findings" :chosen="audits.filter.scope" @choose="(s) => { audits.filter.scope = audits.filter.scope === s ? 'all' : s; audits.tab = 'findings'; }" />
 
       <AuditRemediation v-if="remediating" @close="remediating = false" />
 
@@ -209,43 +246,54 @@ onBeforeUnmount(() => {
         <Transition name="panel" @leave="leaveAtOnce">
           <div v-if="audits.tab === 'findings'" id="audit-panel-findings" key="findings" role="tabpanel" aria-labelledby="audit-tab-findings" class="inspector-panel">
             <div class="toolbar">
-              <UInput v-model="filter.query" class="search" type="search" icon="i-lucide-search" placeholder="Filter findings" aria-label="Filter findings" maxlength="100" />
-              <USelect v-model="filter.scope" :items="SCOPE_ITEMS" aria-label="Category" />
+              <UInput v-model="audits.filter.query" class="search" type="search" icon="i-lucide-search" placeholder="Filter findings" aria-label="Filter findings" maxlength="100" />
+              <USelect v-model="audits.filter.scope" :items="SCOPE_ITEMS" aria-label="Category" />
+              <div v-if="found.length" class="segmented" role="group" aria-label="Severity">
+                <UButton
+                  v-for="s in found"
+                  :key="s.severity"
+                  size="sm"
+                  color="neutral"
+                  variant="ghost"
+                  :aria-pressed="audits.filter.severity === s.severity"
+                  @click="audits.filter.severity = audits.filter.severity === s.severity ? 'all' : s.severity"
+                >{{ severityLabel(s.severity).text }} <span class="tab-count">{{ s.count }}</span></UButton>
+              </div>
             </div>
             <p v-if="!report" class="muted">{{ run.hasReport ? "Reading the report…" : "There is no report to show." }}</p>
             <p v-else-if="!shown.length" class="muted">
               {{ findings?.length ? "No finding matches." : "The checks that finished reported nothing. See Checks for what did not run." }}
             </p>
-            <ul v-else class="finding-list">
-              <li v-for="f in shown" :key="f.fingerprint" class="finding" :data-open="expanded === f.fingerprint || undefined">
-                <UCheckbox
-                  :model-value="audits.selected.includes(f.fingerprint)"
-                  :disabled="notSelectable(f) !== null"
-                  :title="notSelectable(f) ?? undefined"
-                  :aria-label="`Select: ${f.title}`"
-                  @update:model-value="audits.toggle(f.fingerprint)"
-                />
-                <button type="button" class="finding-open" :aria-expanded="expanded === f.fingerprint" :aria-controls="`finding-${f.fingerprint}`" @click="expanded = expanded === f.fingerprint ? null : f.fingerprint">
-                  <span class="finding-title">{{ f.title }}</span>
-                  <span class="finding-meta">{{ scopeName(f.scope) }} · {{ ASSURANCE[f.assurance].label.text }}<template v-if="f.advisory"> · advisory</template><template v-if="place(evidenceOf(f)[0])"> · {{ place(evidenceOf(f)[0]) }}</template></span>
-                </button>
-                <StatusTag :label="severityLabel(f.severity)" still />
-                <div v-if="expanded === f.fingerprint" :id="`finding-${f.fingerprint}`" class="finding-body">
-                  <p>{{ f.explanation }}</p>
-                  <div v-for="e in evidenceOf(f)" :key="e.id" class="finding-evidence">
-                    <code>{{ place(e) ?? checkName(e.adapterId) }}</code>
-                    <pre v-if="e.excerpt" class="code-surface">{{ e.excerpt }}</pre>
-                    <small v-else-if="e.redacted" class="muted">The lines are not shown: they may hold a credential.</small>
-                  </div>
-                  <p><strong>Suggested change.</strong> {{ f.remediation }}</p>
-                  <small class="muted">{{ ASSURANCE[f.assurance].detail }}<template v-if="f.confidence"> Confidence: {{ f.confidence }}.</template> Rule <code>{{ f.ruleId }}</code></small>
-                </div>
-              </li>
-            </ul>
+            <div v-else class="finding-split">
+              <TransitionGroup tag="ul" name="arrive" :appear="arriving" :css="arriving" class="finding-list" aria-label="Findings" @after-enter="audits.arrived = null" @keydown="onFindingKey">
+                <li v-for="f in shown" :key="f.fingerprint" class="finding" :data-current="current?.fingerprint === f.fingerprint || undefined">
+                  <UCheckbox
+                    :model-value="audits.selected.includes(f.fingerprint)"
+                    :disabled="notSelectable(f) !== null"
+                    :title="notSelectable(f) ?? undefined"
+                    :aria-label="`Select: ${f.title}`"
+                    @update:model-value="audits.toggle(f.fingerprint)"
+                  />
+                  <button
+                    :id="`finding-${f.fingerprint}`"
+                    type="button"
+                    class="finding-open"
+                    :aria-current="current?.fingerprint === f.fingerprint ? 'true' : undefined"
+                    :tabindex="current?.fingerprint === f.fingerprint ? 0 : -1"
+                    @click="audits.finding = f.fingerprint"
+                  >
+                    <span class="finding-title">{{ f.title }}</span>
+                    <span class="finding-meta">{{ scopeName(f.scope) }}<template v-if="f.assurance !== 'deterministic'"> · {{ f.assurance === "confirmed" ? "confirmed" : f.assurance === "unverified" ? "unverified" : "agent reported" }}</template><template v-if="f.advisory"> · advisory</template><template v-if="place(evidenceOf(f)[0])"> · {{ place(evidenceOf(f)[0]) }}</template></span>
+                  </button>
+                  <StatusTag :label="severityLabel(f.severity)" still />
+                </li>
+              </TransitionGroup>
+              <FindingInspector v-if="current" :key="current.fingerprint" :finding="current" :run="run" :evidence="evidenceOf(current)" @draft="draft(current.fingerprint)" />
+            </div>
             <div v-if="audits.selected.length" class="save-bar" role="region" aria-label="Selected findings">
               <p><strong>{{ audits.selected.length }} finding{{ audits.selected.length === 1 ? "" : "s" }} selected</strong></p>
               <UButton color="neutral" variant="ghost" @click="audits.selected = []">Clear</UButton>
-              <UButton icon="i-lucide-file-text" @click="preview">Preview remediation</UButton>
+              <UButton icon="i-lucide-file-text" @click="preview">Draft from selection</UButton>
             </div>
           </div>
           <div v-else-if="audits.tab === 'checks'" id="audit-panel-checks" key="checks" role="tabpanel" aria-labelledby="audit-tab-checks" class="inspector-panel">
@@ -275,6 +323,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-else id="audit-panel-history" key="history" role="tabpanel" aria-labelledby="audit-tab-history" class="inspector-panel">
             <AuditCompare />
+            <CopyForAgent v-if="run.hasReport" id="audit-handoff" class="group-block" label="Look into this audit yourself" note="A read-only prompt over this audit's findings, made by the engine. Copying starts no agent and allows nothing." :make="(client) => audits.handoff(client)" />
           </div>
         </Transition>
       </section>

@@ -1,4 +1,9 @@
 <script setup lang="ts">
+/**
+ * The way in (issue #223). First a repository on this computer: its folder is all that is needed to audit
+ * it, read its rules and search its documents. Then, for who wants agents to work on its issues, the
+ * dispatcher: GitHub, a route, an agent, a start. GitHub is asked only once that part is opened.
+ */
 import AppNotice from "../components/AppNotice.vue";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import FlowStepper, { type FlowStep } from "../components/FlowStepper.vue";
@@ -7,10 +12,12 @@ import { addRepository, setDefaultAgent } from "../draft.ts";
 import type { Label } from "../model.ts";
 import type { SignInState } from "../bridge.ts";
 import { useBridge, useDispatcher } from "../store.ts";
+import { localName, useWorkspace } from "../workspaceStore.ts";
 import type { DoctorResult, RepositoryHandle } from "../types.ts";
 
 const store = useDispatcher();
 const bridge = useBridge();
+const workspace = useWorkspace();
 const github = ref<{ connected: boolean; login?: string; remedy?: string } | null>(null);
 const picked = ref<RepositoryHandle | null>(null);
 const doctor = ref<DoctorResult | null>(null);
@@ -50,10 +57,26 @@ async function checkGithub() {
 async function readiness() {
   doctor.value = await store.run("doctor", () => bridge.read<DoctorResult>("doctor"));
 }
-onMounted(async () => {
+/** The dispatcher's part: open for who has one, a choice for who does not. */
+const dispatcher = ref(store.configured);
+let begun = false;
+async function begin() {
+  if (begun || !dispatcher.value) return;
+  begun = true;
   await checkGithub();
   if (store.configured) await readiness();
+}
+onMounted(async () => {
+  await Promise.all([workspace.loadLocal(true), begin()]);
 });
+async function toggle(event: Event) {
+  dispatcher.value = (event.target as HTMLDetailsElement).open;
+  await begin();
+}
+async function openFolder() {
+  const chosen = await workspace.choose();
+  if (chosen) store.go({ name: "repository", handle: chosen.handle });
+}
 
 // ── GitHub: the GitHub CLI's own browser sign-in, checked again until it ends ─────────────
 const signIn = ref<SignInState | null>(null);
@@ -92,7 +115,7 @@ onUnmounted(() => {
 });
 
 async function choose() {
-  picked.value = await store.run("pick", () => bridge.repositoryPick());
+  picked.value = await workspace.choose();
 }
 async function addRoute() {
   const handle = picked.value;
@@ -129,16 +152,39 @@ async function start() {
 <template>
   <div class="page-head">
     <div>
-      <h1 tabindex="-1">Set up your dispatcher</h1>
-      <p class="lead">Connect a repository and choose how jobs may run. You can come back to any step.</p>
+      <h1 tabindex="-1">Open a repository</h1>
+      <p class="lead">Audit it, read its rules and search its decisions. All of it stays on this computer.</p>
     </div>
   </div>
+  <section class="next-step" aria-labelledby="open-folder">
+    <div>
+      <h2 id="open-folder">Choose its folder</h2>
+      <p>Any Git repository you have cloned. Nothing in it is run or changed, and no account is needed.</p>
+    </div>
+    <UButton icon="i-lucide-folder-open" :disabled="store.busy !== null" @click="openFolder">Choose a folder</UButton>
+  </section>
+  <section v-if="workspace.unrouted.length" aria-labelledby="opened-before">
+    <h2 id="opened-before">Opened before</h2>
+    <div class="rows">
+      <button v-for="l in workspace.unrouted" :key="l.handle" type="button" class="pref-row glance" @click="store.go({ name: 'repository', handle: l.handle })">
+        <UIcon name="i-lucide-folder-git-2" class="size-4 glance-icon" aria-hidden="true" />
+        <span class="pref-text">
+          <span class="pref-label">{{ localName(l) }}</span>
+          <span class="pref-description">{{ l.branch ?? "no branch" }} · {{ l.head?.slice(0, 7) ?? "no commit" }}</span>
+        </span>
+        <UIcon name="i-lucide-chevron-right" class="size-4" aria-hidden="true" />
+      </button>
+    </div>
+  </section>
+
+  <details class="setup-dispatcher" :open="dispatcher" @toggle="toggle">
+    <summary><h2>Let agents work on its issues</h2> <small class="muted">Optional: the dispatcher. It needs GitHub and a coding agent; you approve each job.</small></summary>
   <section aria-label="Progress" class="mt-4"><FlowStepper :steps="steps" label="Setup stages" /></section>
 
   <div class="panel list">
     <div>
       <div class="row">
-        <h2>1. GitHub account</h2>
+        <h3>1. GitHub account</h3>
         <StatusTag :label="github ? tag(github.connected, 'Not connected') : { text: 'Checking…', tone: 'neutral' }" />
       </div>
       <p v-if="github?.connected">Signed in as <strong>{{ github.login }}</strong>, through the GitHub CLI on this computer. This app never sees or stores your GitHub credential.</p>
@@ -160,7 +206,7 @@ async function start() {
 
     <div>
       <div class="row">
-        <h2>2. Repository and workspace</h2>
+        <h3>2. Repository and workspace</h3>
         <StatusTag :label="tag(repositories.length > 0)" />
       </div>
       <ul v-if="repositories.length">
@@ -192,7 +238,7 @@ async function start() {
 
     <div>
       <div class="row">
-        <h2>3. Coding agent</h2>
+        <h3>3. Coding agent</h3>
         <StatusTag :label="agentCheck ? (agentCheck.status === 'pass' ? { text: 'Ready', tone: 'ok' } : { text: 'Not ready', tone: 'warn' }) : tag(false)" />
       </div>
       <label for="agent">Agent installed and signed in on this computer</label>
@@ -207,7 +253,7 @@ async function start() {
     </div>
 
     <div>
-      <h2>4. Readiness and start</h2>
+      <h3>4. Readiness and start</h3>
       <dl class="facts">
         <dt>Mode</dt>
         <dd>{{ isolation?.status === "pass" ? "Unattended: an isolated deployment is declared and its checks hold" : "Attended: you stay at this computer while jobs run" }}</dd>
@@ -232,5 +278,6 @@ async function start() {
     <ul v-else>
       <li v-for="check in doctor.checks" :key="check.id"><code>{{ check.status }}</code> {{ check.id }} — {{ check.detail }}</li>
     </ul>
+  </details>
   </details>
 </template>

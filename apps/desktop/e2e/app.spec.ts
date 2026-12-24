@@ -104,7 +104,9 @@ test("a question is answered from the keyboard, and the agent's text is marked u
 
 test("navigation, setup and a narrow window", async ({ page }) => {
   await open(page, "empty");
-  await expect(page.locator("h1")).toHaveText("Set up your dispatcher");
+  await expect(page.locator("h1")).toHaveText("Open a repository");
+  await page.locator("details.setup-dispatcher > summary").focus();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: /Start listening/ })).toBeDisabled();
   await shot(page, "setup");
   await open(page, "inbox");
@@ -177,6 +179,8 @@ for (const scheme of ["light", "dark"] as const)
 
 test("GitHub sign-in shows the CLI's one-time code, accessibly, and asks for no credential", async ({ page }) => {
   const violations = await open(page, "signin", "setup");
+  await page.locator("details.setup-dispatcher > summary").focus();
+  await page.keyboard.press("Enter");
   await activate(page, page.getByRole("button", { name: "Sign in with GitHub" }));
   await expect(page.getByText("AB12-CD34")).toBeVisible();
   expect(await page.locator('input[type="password"]').count()).toBe(0);
@@ -313,6 +317,8 @@ test("repository tabs follow the keyboard pattern: arrows move and select, one t
   await open(page, "inbox", "repository");
   const overview = page.getByRole("tab", { name: "Overview" });
   await overview.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Architecture" })).toBeFocused();
   await page.keyboard.press("ArrowRight");
   const readiness = page.getByRole("tab", { name: "Readiness" });
   await expect(readiness).toBeFocused();

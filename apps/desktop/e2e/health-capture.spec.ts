@@ -33,7 +33,7 @@ for (const [size, width, height] of [
       await shot("02-evidence");
       await page.getByRole("checkbox", { name: /Select: A focused/ }).click();
       await page.getByRole("checkbox", { name: /Select: Broken link/ }).click();
-      await press(page, "Preview remediation");
+      await press(page, "Draft from selection");
       await page.locator("#remediation-title").scrollIntoViewIfNeeded();
       await shot("03-remediation");
       await open(page, "health", "health");
@@ -47,7 +47,7 @@ for (const [size, width, height] of [
       await shot("05-comparison");
       await open(page, "health-empty", "health");
       await shot("06-empty");
-      await press(page, "Audit repository");
+      await press(page, "Choose checks");
       await page.getByRole("radio", { name: "Deep" }).click();
       await page.waitForTimeout(400);
       await shot("07-scope");
@@ -77,8 +77,8 @@ test("walkthrough", async ({ browser, baseURL }) => {
   const size = { width: 1180, height: 780 };
   const context = await browser.newContext({ baseURL, viewport: size, recordVideo: { dir: `${DIR}/video`, size } });
   const page = await context.newPage();
-  await open(page, "health-empty", "repository");
-  await press(page, "Audit repository");
+  await open(page, "health-empty", "health");
+  await press(page, "Choose checks");
   for (const name of ["Architecture", "Security", "Agent readiness"]) await page.getByRole("checkbox", { name }).click();
   await page.waitForTimeout(600);
   await press(page, "Run audit");
@@ -86,7 +86,7 @@ test("walkthrough", async ({ browser, baseURL }) => {
   await press(page, /A focused test hides the others/);
   await page.waitForTimeout(900);
   await page.getByRole("checkbox", { name: /Select: A focused/ }).click();
-  await press(page, "Preview remediation");
+  await press(page, "Draft from selection");
   await page.waitForTimeout(900);
   await press(page, "Continue to review and publish");
   await page.waitForTimeout(1200);

@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import AgentAvatar from "../../../../website/app/components/AgentAvatar.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import { identity } from "../../agents.ts";
+import HealthMatrix from "./HealthMatrix.vue";
 import { CHECK_LABEL, checkName, progress, reasonWords, type Run } from "../../audits.ts";
 
 const props = defineProps<{ run: Run }>();
@@ -30,6 +31,9 @@ function cancel() {
       <UButton color="neutral" variant="outline" icon="i-lucide-circle-stop" :disabled="stopping" @click="cancel">Cancel audit</UButton>
       <small class="muted">You can leave this screen; the audit goes on.</small>
     </div>
+    <HealthMatrix :run="run" :findings="null" live />
+    <details>
+      <summary>Check by check</summary>
     <ul class="evidence-list">
       <li v-for="c in run.checks" :key="c.id" class="evidence-row" :aria-current="c.state === 'running' ? 'step' : undefined">
         <span class="evidence-title audit-step">
@@ -40,5 +44,6 @@ function cancel() {
         <small v-if="reasonWords(c.reasonCode)" class="muted evidence-detail">{{ reasonWords(c.reasonCode) }}</small>
       </li>
     </ul>
+    </details>
   </section>
 </template>

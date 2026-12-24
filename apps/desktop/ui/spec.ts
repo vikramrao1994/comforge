@@ -43,6 +43,9 @@ export interface SpecDraft {
   purpose: "input" | "evidence" | "reference";
   note: string;
   savedAt: string | null;
+  /** Issue #223: what the draft was written from, for a prompt: a commit and the repository's name. */
+  commit?: string | null;
+  repositoryName?: string | null;
 }
 
 export const emptyDraft = (template: TemplateId = "feature"): SpecDraft => ({
@@ -82,6 +85,8 @@ export function loadDraft(
       purpose: d.purpose === "evidence" || d.purpose === "reference" ? d.purpose : "input",
       note: typeof d.note === "string" ? d.note.slice(0, 500) : "",
       savedAt: typeof d.savedAt === "string" ? d.savedAt : null,
+      commit: typeof d.commit === "string" && /^[0-9a-f]{40,64}$/.test(d.commit) ? d.commit : null,
+      repositoryName: typeof d.repositoryName === "string" ? d.repositoryName.slice(0, 200) : null,
     };
   } catch {
     return null;

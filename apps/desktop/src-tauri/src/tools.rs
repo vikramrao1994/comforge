@@ -10,6 +10,8 @@ use std::time::Duration;
 pub fn run_bounded(mut command: Command, limit: Duration) -> Option<(bool, String)> {
     let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
     let end = std::time::Instant::now() + limit;
+    // Looked at soon and then less often: a question to git is answered in a few milliseconds.
+    let mut pause = Duration::from_millis(2);
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
@@ -20,7 +22,10 @@ pub fn run_bounded(mut command: Command, limit: Duration) -> Option<(bool, Strin
                 }
                 return Some((status.success(), out.trim().to_owned()));
             }
-            Ok(None) if std::time::Instant::now() < end => std::thread::sleep(Duration::from_millis(40)),
+            Ok(None) if std::time::Instant::now() < end => {
+                std::thread::sleep(pause);
+                pause = (pause * 2).min(Duration::from_millis(40));
+            }
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -36,6 +41,8 @@ pub fn tool(extra_path: &[String], program: &str, args: &[&str], cwd: Option<&Pa
     for (k, v) in base_env(extra_path) {
         c.env(k, v);
     }
+    // A partial clone is never completed from its remote by a look at it.
+    c.env("GIT_NO_LAZY_FETCH", "1");
     c.env("GIT_TERMINAL_PROMPT", "0").env("GH_PROMPT_DISABLED", "1").env("GH_NO_UPDATE_NOTIFIER", "1");
     if let Some(dir) = cwd {
         c.current_dir(dir);

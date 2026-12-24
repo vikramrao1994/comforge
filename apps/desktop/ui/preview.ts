@@ -10,11 +10,14 @@ import { useBridge, useDispatcher } from "./store.ts";
 import "./styles.css";
 import { artifactSet } from "./test/artifactFixtures.ts";
 import {
+  ARCHITECTURE,
   CLAUDE_OPTIONS,
+  COMMIT,
   ESTIMATE,
   fakeAudits,
   HANDOFF,
   NEWER,
+  POLICIES,
   report,
   run,
 } from "./test/auditFixtures.ts";
@@ -965,6 +968,31 @@ Object.assign(scenarios, {
     fakeBridge({ engine: AUDITS, launchOptions: [CLAUDE_OPTIONS], estimate: ESTIMATE }),
 });
 
+// Issue #223: a repository's workspace, routed and only local, over the same synthetic audit.
+const workspaceState = (over: Parameters<typeof fakeBridge>[0] = {}) => {
+  const r = run(1);
+  return fakeBridge({
+    engine: AUDITS,
+    launchOptions: [CLAUDE_OPTIONS],
+    policies: Object.fromEntries(POLICIES.map((p) => [p.kind, p as never])),
+    architecture: ARCHITECTURE as never,
+    audit: fakeAudits({ runs: [r], reports: { [r.runId]: report(r) } }),
+    ...over,
+  });
+};
+const folders = [
+  { path: "/work/ledger", repository: null, remote: "none" as const, branch: "main" },
+  { path: "/work/site", repository: "example/site", remote: "github" as const, branch: "redesign" },
+].map((f, i) => ({ ...f, handle: `repo-${i + 7}`, head: COMMIT }));
+const local = { configured: false, jobs: [], runtime: "stopped" as const };
+Object.assign(scenarios, {
+  workspace: () => workspaceState(),
+  "workspace-local": () => workspaceState({ ...local, local: folders }),
+  "workspace-new": () =>
+    fakeBridge({ ...local, engine: AUDITS, local: folders.slice(0, 1), audit: fakeAudits() }),
+  "workspace-first": () => fakeBridge({ ...local, engine: AUDITS, audit: fakeAudits() }),
+});
+
 const params = new URLSearchParams(location.search);
 const bridge = (scenarios[params.get("scenario") ?? "inbox"] ?? scenarios.inbox)?.() as Fake;
 // The browser tests read what the window asked (`__calls`); the recordings change the synthetic
@@ -1006,6 +1034,14 @@ if (view === "files")
   useDispatcher(pinia).go({ name: "job", jobId: first("completed"), query: "files" });
 if (view === "follow-up-round") useDispatcher(pinia).go({ name: "job", jobId: first("ready") });
 if (view === "health") useDispatcher(pinia).go({ name: "health", repositoryKey: "widgets" });
+if (view === "architecture" || view === "rules")
+  useDispatcher(pinia).go({
+    name: "repository",
+    repositoryKey: "widgets",
+    query: view === "rules" ? "governance" : "architecture",
+  });
+if (view === "knowledge") useDispatcher(pinia).go({ name: "knowledge" });
+if (view === "new") useDispatcher(pinia).go({ name: "new" });
 if (view === "setup") useDispatcher(pinia).go({ name: "setup" });
 if (view === "blocked")
   useDispatcher(pinia).go({

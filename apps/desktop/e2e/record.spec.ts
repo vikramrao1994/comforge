@@ -114,6 +114,7 @@ test("navigation between screens, and back to the row that was opened", async ({
 
 test("onboarding: the setup stages and the GitHub sign-in code", async ({ page }) => {
   await open(page, "signin", "setup");
+  await page.locator("details.setup-dispatcher > summary").click();
   await press(page, /Sign in with GitHub/);
   await page.waitForTimeout(2000);
 });

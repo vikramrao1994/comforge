@@ -22,8 +22,26 @@ impl App {
             return Err(AppError::new("cancelled", "no folder was chosen"));
         };
         let real = canonical_checkout(&chosen)?;
+        // Only a convenience: a folder that cannot be remembered can still be used now.
+        let _ = crate::recent::remember(&self.recent_file(), &real);
         let handle = self.workspace.register(real.clone());
         Ok(self.describe(&handle, &real))
+    }
+
+    fn recent_file(&self) -> PathBuf {
+        self.prefs_file.with_file_name("recent-repositories.json")
+    }
+
+    /// The folders chosen here before, newest first, that are still checkouts. Nothing is searched for.
+    pub fn repository_recent(&self) -> Value {
+        let there = crate::recent::read(&self.recent_file()).into_iter().filter(|p| canonical_checkout(p).is_ok_and(|real| real == *p));
+        Value::Array(there.map(|p| self.describe(&self.workspace.register(p.clone()), &p)).collect())
+    }
+
+    /// Takes a folder off that list. The folder itself is not touched.
+    pub fn repository_forget(&self, handle: &str) -> Result<Value> {
+        crate::recent::forget(&self.recent_file(), &self.workspace.resolve(handle)?)?;
+        Ok(self.repository_recent())
     }
 
     /// A handle for a repository the dispatch configuration already routes.
@@ -68,6 +86,26 @@ impl App {
         }
     }
 
+    /// Issue #223: whether a policy file as it is in the folder is the committed one, and the one on the
+    /// remote's base branch as last fetched. Blob ids are compared, without a filter of the
+    /// repository's; no content is read here, and nothing is fetched.
+    fn policy_sources(&self, checkout: &Path, policy: &Value) -> Value {
+        const FILES: &[&str] = &["comforge.config.json", "comforge.architecture.json", "comforge.hygiene.json", "comforge.security.json"];
+        let Some(file) = FILES.iter().find(|f| policy["path"] == **f) else { return Value::Null };
+        let extra = self.prefs().extra_path;
+        let git = |args: &[&str]| crate::tools::git(&extra, checkout, args);
+        let remote = git(&["symbolic-ref", "-q", "refs/remotes/origin/HEAD"]);
+        let base = remote.into_iter().chain(["refs/remotes/origin/main".into(), "refs/remotes/origin/master".into()]);
+        let base = base.into_iter().find(|r: &String| git(&["rev-parse", "-q", "--verify", &format!("{r}^{{commit}}")]).is_some());
+        let blob = |at: &str| git(&["rev-parse", "-q", "--verify", &format!("{at}:{file}")]);
+        json!({
+            "working": policy["exists"].as_bool().unwrap_or(false).then(|| git(&["hash-object", "--no-filters", "--", file])).flatten(),
+            "head": blob("HEAD"),
+            "base": base.as_deref().and_then(blob),
+            "baseRef": base.as_deref().and_then(|r| r.strip_prefix("refs/remotes/")),
+        })
+    }
+
     pub fn repository_read(&self, handle: &str, method: &str, mut params: Value) -> Result<Value> {
         const READS: &[&str] = &[
             "repositoryDoctor",
@@ -76,6 +114,7 @@ impl App {
             "knowledgeSearch",
             "knowledgeGet",
             "policyRead",
+            "architecturePlan",
             "artifactsList",
             "artifactsListPull",
             "reviewList",
@@ -94,7 +133,15 @@ impl App {
         params["checkout"] = json!(checkout.to_string_lossy());
         self.ready()?;
         let asked = params["repositoryKey"].as_str().map(str::to_owned);
-        let result = self.client(method).call(method, params, NETWORK_TIMEOUT)?.result;
+        // Issue #223: this would wait behind the audit in the same process, and giving up on it ends that
+        // process: a second look must never be what stops an audit.
+        if matches!(method, "auditPlan" | "architecturePlan") && self.audit.state()["state"] == "running" {
+            return Err(AppError::new("audit-running", "an audit is running; wait for it or cancel it, then try again"));
+        }
+        let mut result = self.client(method).call(method, params, NETWORK_TIMEOUT)?.result;
+        if method == "policyRead" {
+            result["sources"] = self.policy_sources(&checkout, &result);
+        }
         if method == "auditPlan" {
             self.audit.remember(handle, asked.as_deref(), &result["plan"]);
         }
