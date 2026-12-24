@@ -14,6 +14,7 @@ processor time has [one thing left open](#the-busy-host).
 
 **Revision R1** then made every screen recommend at most one thing, let a person go through findings and
 waiting jobs one at a time, and keep unfinished work across a reload: [below](#revision-r1-one-next-step).
+**Revision R2** changed only motion: a changed state is legible in 83 ms instead of 400 [(below)](#revision-r2-motion).
 
 Specification: issue #223 (digest `aeeff28a…`) and its five input artifacts, pulled and verified by SHA-256.
 Raw samples, the full table and the environment:
@@ -108,13 +109,13 @@ with the source.
 ### The busy host
 
 In some idle runs the application's native process, not the engine, used 1.2 % of a core instead of 0.05 %,
-evenly and to the end. It happened in 6 of 42 runs of the new code, with and without the entitlement and before
-and after revision R1, and in 0 of 17 runs of 0.1.11.
+evenly and to the end. It happened in 6 of 62 runs of the new code, with and without the entitlement, and in 0 of 17 runs of 0.1.11.
+In the last 20, ten of them of revision R2, it did not happen.
 
 A sample of one such run ([`busy-host.txt`](../../evidence/studio-experience-001/raw/r1/busy-host.txt)) shows where the time
 goes: the display link of WebKit, the thread that tells a page when the screen is redrawn, goes on for a page
 that draws nothing. The page's own process used no time, and no timer of Studio's was running. **What leaves it
-on is not known.** 0 of 17 against 6 of 42 can be chance (12 %), but the new window's first drawing is the likelier
+on is not known.** 0 of 17 against 6 of 62 can be chance (22 %); the new window's first drawing is a possible
 trigger. The cost is about 1 % of a core until the window is closed. Every idle mean here includes such runs.
 
 ## Against the budgets
@@ -127,7 +128,7 @@ trigger. The cost is about 1 % of a core until the window is closed. Every idle 
 | UX4 | cached navigation p95 ≤ 50 ms | 20 → 22 ms | PASS |
 | UX5 | change to paint ≤ 100 / 250 ms | 92 / 121 → 79 / 112 ms | PASS |
 | UX6 | frames ≤ 16.7, p95 ≤ 33.3 ms | 17, p95 23 → 17, p95 23; over 33 ms 11 → 11 of 593 | PASS |
-| UX7 | ≤ 5 % regression of assets, start, idle | first script and style 665,553 → 687,581 bytes (+3.3 %; 696,437 and +4.6 % with R1); first data 749 → 601 ms | PASS |
+| UX7 | ≤ 5 % regression of assets, start, idle | first script and style 665,553 → 687,581 bytes (+3.3 %; 696,437 and +4.6 % with R1; 698,626 and +4.97 % with R2); first data 749 → 601 ms | PASS |
 | UX8 | 200 changes of screen | 227 → 242 MiB after rest (+6 %, the engine), no growth between 40 and 200 | PASS |
 | UX9 | quick audit, 2,800 files | 28.7 → 4.3 s | PASS |
 | UX10 | works with the dispatcher stopped, no launch | native test over the real engine; window tests | PASS |
@@ -212,6 +213,69 @@ change of screen are C against F, the rest of the first table C against D.
 
 A browser tab of the person's used one core during most of this; builds alternated, so both sides had it.
 
+## Revision R2: motion
+
+The second revision asks for motion only: no layout, content, command or signing change. Compared are the head
+of R1 (`5b683a4e`) and `ec66508b`.
+
+**The audit found more to remove than to add.** Every duration was already a token, there were no keyframes and no
+loop. But a status left before the new one came, so a change was unreadable for 0.4 s; shadows and a width were
+animated; and rows travelled, with their buttons, when a list changed.
+
+| Median (p95), WebKit, over synthetic data | R1 | R2 |
+|---|---|---|
+| A job's new state, legible (24) | 400 (467) ms | **83 (143) ms** |
+| A new screen (12) | 88 (1,816) ms | **47 (57) ms** |
+| A tab's panel (12) | 136 (1,873) ms | **95 (109) ms** |
+| The next finding, one at a time (12) | 4 (8) ms, without a movement | 36 (47) ms |
+
+Legible is the first frame at half opacity. Chromium agrees: 379 to 68 ms for a state. Frames took 17 ms at the
+median in both; while a state changed in WebKit, 17 and then 20 were longer than 33 ms. The directional step costs
+32 ms; steps closer together than 300 ms have none. Samples:
+[`legible.jsonl`](../../evidence/studio-experience-001/raw/r2/legible.jsonl).
+
+| Surface, source | Before | Now | Set off by | Interrupted; reduced |
+|---|---|---|---|---|
+| Status, lane and setup stage: `StatusTag`, `StageLane`, `FlowStepper` | out, then in, 240 ms each; the stepper nothing | new one at once, settles in 160 ms; a stop, a warning and what a load brings are there whole | a recorded state whose words change | the last one wins, one on screen; instant |
+| Screens and panels: `.view`, `.panel` | 160 ms; two panels waited for the old one | 160 ms, none waits | the person's choice | the old one is gone; instant |
+| Tab mark, chosen domain: `.tabs`, `.graph-node` | animated shadow | opacity of a drawn mark, 160 ms | the person's choice | reverses from where it is; instant |
+| Imports: `.graph-line` | opacity, colour at once | both, 160 ms | the chosen domain | reverses; instant |
+| Rows: `.list` | came in on any change, travelled, and left late | only a job that was not there comes in, 240 ms, at most five at once; none travels; a leaving one is gone | a new record | in place at once; instant |
+| Findings and activity: `.arrive` | a ring of shadow, 520 ms | a line at the edge that fades, 520 ms | an audit watched to its end; a new event | once; instant |
+| Next step on the overview | none | comes in, 160 ms, when another job becomes the first | a new record, never the first read; held while in use | instant |
+| One at a time: `.step` | none | 6 px from the side of the way, 160 ms | next, previous | none when quick; none on Escape; instant |
+| Folded parts: `.fold` | the arrow turns | the same: a movement of the content was tried and removed, because WebKit never played it | opening | instant |
+| Buttons: `.chip` | 160 ms | 100 ms | a press | instant |
+| Agent's face and badge | face 240 ms | the badge's colour too, 160 ms | the recorded state | one change; instant |
+| Audit progress bar | width glided | at once | a recorded check | not needed |
+| Command palette | 160 ms | at once | a key | not needed |
+| Profile cards | animated shadow | at once | a choice | not needed |
+
+Left without motion on purpose: errors, warnings, refusals, unknown outcomes and authorization, which are there
+at once; typing; refreshes; the specification editor; the files viewer's pages; a first audit, which gets its
+findings' arrival and no celebration. The toast after a copy or a saved change was there and stays.
+
+With reduced motion the first frame used to be empty; now it is the last one, overlays included.
+
+The packaged application, F (R1) against G (R2 at `b5fca1c7`; the head after it only merges style rules):
+
+| Median, or p50 / p95 (n a side) | R1 | R2 |
+|---|---|---|
+| Click to paint (80) | 32 / 44 ms | 35 / 44 ms |
+| Change to paint (30) | 98 / 214 ms | 91 / 144 ms |
+| Cached change of screen (90) | 16 / 21 ms | 16 / 23 ms |
+| Frames while navigating (588; 589) | 16 / 24 ms, 13 over 33 ms | 17 / 21 ms, 15 over 33 ms |
+| Frames while scrolling 100 jobs (598; 599) | 17 / 19 ms, 2 over 33 ms | 17 / 19 ms, 2 over 33 ms |
+| Start to first data (40) | 630 ms | 658 ms; the interval of the difference is −41 to +133 |
+| Idle processor, a core (10) | 0.16 % | 0.13 % |
+| Memory after 200 changes of screen and a rest (2) | 258, 258 MiB | 258, 258 MiB |
+| First script and stylesheet | 696,437 bytes | 698,626 (+4.97 % on 0.1.11, budget 5 %) |
+
+The engine and its entitlement are the same files: a quick audit takes 4.5 s and the footprint after it is 678 MiB.
+Frames were measured on one display at 60 Hz. The paired recordings are of a browser over synthetic data; **the packaged
+window was measured and not recorded.** Clicks in Playwright's WebKit do not land on this Mac, so there it was driven by
+the keyboard.
+
 ## Independent reviews
 
 Two blind subagents had the specification and the code or two builds under neutral names, not the reasoning
@@ -240,6 +304,13 @@ performance* (1 medium, 3 low): no way past the folder check and no write that r
 check names only what the pinned engine can be made to run today, is now a native test: hooks, aliases, pagers, diff
 drivers, credential helpers and signature programs are planted, and no read runs one.
 
+**Of revision R2**, one blind subagent at `8a59073c`, in both engines (2 high, 4 medium, 3 low). A refresh could take
+the focus from the overview's button, errors and unknown outcomes still faded in, rows that had only moved played as
+new, a leaving row stood beside its new self for a frame or two, and the fold's movement never ran in WebKit. All were
+changed, with [tests](../../apps/desktop/e2e/revision2.spec.ts). At rest it found one difference between the versions in
+23 screens, both schemes and both sizes: a chosen domain without imports now shows that it is chosen. That stays. It did
+not watch the recordings or run the packaged application.
+
 **Found after both**, from a time that made no sense: opening Architecture ran the `cargo` of a toolchain that
 a folder's `rust-toolchain.toml` names by path. Studio refuses such folders, unless the repository is routed.
 Both causes are in the published packages and are proposed as changes of their own; the CLI has them still.
@@ -248,10 +319,10 @@ Both causes are in the published packages and are proposed as changes of their o
 
 | Suite | Result |
 |---|---|
-| Window components and projections | 516 passed |
+| Window components and projections | 524 passed |
 | Engine bridge, packaging and signing | 91 passed |
 | Native, over the real pinned engine | 143 passed; `clippy` and `fmt` clean |
-| WebKit and Chromium: accessibility rules in both schemes, keyboard, 760 × 560, one action a screen | 364 passed |
+| WebKit and Chromium: accessibility rules in both schemes, keyboard, 760 × 560, one action a screen, motion | 402 passed |
 | Packaged 0.1.12 at the revised head: smoke test with a launch; disk image and update archive inspected | passed |
 | Update rehearsal from 0.1.11 | 15 of 15 |
 
@@ -277,7 +348,7 @@ cause is not known.
 - One machine, one system. Linux was not measured; it is built, tested and smoke-tested in CI.
 - Not verified: a Developer ID signature or a notarization with this entitlement, a person using a screen
   reader, a 24-hour soak, a deep audit with a live agent (unchanged since [#216](repo-health-001.md)), 100 MB
-  previews, the updater's own processor time, and any person using revision R1.
+  previews, the updater's own processor time, any person using the revisions, and a recording of the packaged window's motion.
 - Two launches a side for frames and memory, three for navigation: enough to see a large regression only.
 - Journeys, browser tests and pictures use synthetic data. The native test runs the real engine on a small
   repository without a window.

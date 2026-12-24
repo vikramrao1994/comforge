@@ -24,7 +24,7 @@
       "entitlements": {},
       "hardenedRuntime": true,
       "team": null,
-      "cdhash": "5d49e5175f329753e16ac9b337aa87c3b06a0dea"
+      "cdhash": "e29449d4eda5b19bca64140eb129be65f93bdc48"
     },
     {
       "path": "Contents/MacOS/comforge-runtime",
@@ -57,15 +57,15 @@
     }
   },
   "launch": {
-    "engineStartedMs": 721,
+    "engineStartedMs": 752,
     "idle": {
       "application": {
-        "rssMiB": 82,
-        "cpuPercent": 0.1
+        "rssMiB": 95.1,
+        "cpuPercent": 0
       },
       "engine": {
-        "rssMiB": 31.3,
-        "cpuPercent": 0.2
+        "rssMiB": 58.5,
+        "cpuPercent": 0.1
       }
     },
     "listeningPorts": 0,

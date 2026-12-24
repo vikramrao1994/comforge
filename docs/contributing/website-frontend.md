@@ -196,6 +196,7 @@ Icons are monochrome Lucide glyphs from the local bundle (no network request), i
 
 | Token | Value | Use |
 |---|---|---|
+| `--motion-press` | 100 ms | the answer to a press, in Comforge Studio (#223); the site presses on `--motion-fast` |
 | `--motion-fast` | 160 ms | feedback: copy confirmation, press, staggered items |
 | `--motion-base` | 240 ms | state change: a decision, a metric, a workflow stage |
 | `--motion-slow` | 520 ms | entrance: one-shot reveal, progress |

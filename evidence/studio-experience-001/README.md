@@ -2,7 +2,7 @@
 
 Raw measurements behind the report
 [`docs/reports/studio-experience-001.md`](../../docs/reports/studio-experience-001.md). One machine, synthetic
-data only, 24 December 2026.
+data only, 24 and 25 December 2026.
 
 - [`environment.json`](environment.json): the machine, the tools, the revisions, and the SHA-256 of each
   measured executable. A is Studio 0.1.11 as merged, B is this change, C is B with `allow-jit` on the runtime.
@@ -36,6 +36,14 @@ Revision R1, in [`raw/r1/`](raw/r1/). `base` is C and `head` is D, or F in the f
 | [`launch-final.jsonl`](raw/r1/launch-final.jsonl), [`use-final.jsonl`](raw/r1/use-final.jsonl) | 40 launches a side; navigation and changes |
 | [`runtime.jsonl`](raw/r1/runtime.jsonl), [`display.jsonl`](raw/r1/display.jsonl), [`idle.jsonl`](raw/r1/idle.jsonl) | as above, E against D, C against D, and A, C, D and E together |
 | [`idle-catch.jsonl`](raw/r1/idle-catch.jsonl), [`idle-catch-a.jsonl`](raw/r1/idle-catch-a.jsonl), [`busy-host.txt`](raw/r1/busy-host.txt) | ten copies of D, ten of A, and the sample of the one that was busy |
+
+Revision R2, in [`raw/r2/`](raw/r2/). `base` is F and `head` is G.
+
+| File | What it is |
+|---|---|
+| [`legible.jsonl`](raw/r2/legible.jsonl) | from a change to its first legible frame and to rest, R1 against R2, in WebKit and Chromium |
+| [`launch.jsonl`](raw/r2/launch.jsonl), [`use.jsonl`](raw/r2/use.jsonl), [`display.jsonl`](raw/r2/display.jsonl) | 40 launches a side; navigation and changes; paint, frames and memory |
+| [`idle.jsonl`](raw/r2/idle.jsonl), [`runtime.jsonl`](raw/r2/runtime.jsonl) | five copies of each, idle together, twice; G's own engine |
 
 No probe, driver or measuring build is part of the application, and none of this runs in CI. Screenshots
 and recordings are attached to the pull request.

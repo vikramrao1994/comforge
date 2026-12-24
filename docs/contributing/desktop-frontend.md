@@ -223,14 +223,21 @@ A hand-written record repeats the mistake it should catch.
 
 | Class | Duration and curve | The transition it names |
 |---|---|---|
-| `view-enter-*` | `--motion-fast`, standard | a new screen fades in; the old one is removed at once (its leave ends immediately) |
-| `state-*` (shared) | `--motion-base`, standard | a status changes in place, only when its words change |
-| `list-move`, `list-enter-*` | `--motion-base`, standard | rows arrive or reorder after a recorded change; a leaving row goes at once |
-| `arrive-enter-*` | `--motion-slow`, standard | a newly recorded activity row, or the findings of an audit that ended while it was watched (#223), arrive with one finite halo; never on the first read or the read after a reconnect (`.feed-quiet`), never repeated by a refresh |
+| `view-enter-*`, `panel-enter-*` | `--motion-fast`, entrance | a new screen, a tab's panel or the next step comes in; the old one is removed at once |
+| `step-enter-*` | `--motion-fast`, entrance | the next item of the one-at-a-time view, 6 px from the side the person went to; none for steps closer than 300 ms (`motion.ts` `pace`), none on leaving |
+| `state-enter-*` (shared name) | `--motion-fast`, standard | a status changes in place, only when its words change; the new one is there from the first frame at 40 % and settles, the old one is gone. A stop, a warning, an unknown and what a load brings are there whole (`StatusTag`, `StageLane`) |
+| `list-enter-*` | `--motion-base`, entrance | a job the list did not have (`motion.ts` `arrivals`, at most five at once); never one that moved, stopped, or that a first read, a filter, a page or **Show all** brought; an error or a warning toast is there whole; the other rows take their place at once, a leaving one is gone at once |
+| `arrive-enter-*` | `--motion-slow`, entrance | a newly recorded activity row, or the findings of an audit that ended while it was watched (#223), with a line at the edge that fades once, its words there from the first frame; never on the first read or the read after a reconnect (`.feed-quiet`), never repeated by a refresh |
 | `.switch`, `.switch-thumb` | `--motion-fast`, standard | a preference switch changes, after the native side saved it |
-| `.agent-avatar .eye` | `--motion-base`, standard | an agent's recorded state becomes or stops being an observed activity (running, verifying); once, never a pulse |
-| `.chip` (shared) | `--motion-fast`, standard | a button presses |
-| `.task`, `.graph-node`, `.graph-line`, `.fold` | `--motion-fast`, standard | a task, a domain or a folded part answers the pointer or the choice (#223) |
+| `.agent-avatar .eye`, `.mouth`, `.agent-badge` | `--motion-base` and `--motion-fast`, standard | an agent's recorded state changes its face and its badge; once, never a pulse |
+| `.chip` (shared) | `--motion-press`, standard | a button presses |
+| `.tabs [role="tab"]::after`, `.graph-node::after` | `--motion-fast`, standard | the mark of the chosen tab or domain: drawn in each, shown by its opacity |
+| `.task`, `.graph-line`, `.fold > summary::before` | `--motion-fast` | a task answers the pointer, the chosen domain's imports light up, a folded part's arrow turns; its content is there at once |
+
+Only opacity, transform and colour change over time: no shadow, size or place, no `will-change`, and no
+transition that makes a new state wait for the old one. `ui/test/design.test.ts` refuses the rest, and
+`e2e/revision2.spec.ts` checks that nothing moves at rest. The command palette, a policy's progress bar and
+Escape have no motion: they are used often, or say a count.
 
 No keyframes, no `animation`, no loop, no timer for motion. The window's timers are data refreshes
 (the queue, a sign-in, an update's progress), one wait for the next recorded expiry (`deadline.ts`, #223) and a toast's dismissal (`feedback.ts`), each cleared
