@@ -13,9 +13,11 @@ import { useFeedback } from "./feedback.ts";
 import { signingLabel } from "./model.ts";
 import { type RouteName, useDispatcher } from "./store.ts";
 import { loadView, loadViews, views } from "./views.ts";
+import { useWorkspace } from "./workspaceStore.ts";
 
 const store = useDispatcher();
 const feedback = useFeedback();
+const workspace = useWorkspace();
 const palette = ref(false);
 const mac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 /** Cmd/Ctrl+K opens the palette from anywhere; it only ever navigates. */
@@ -74,7 +76,16 @@ void open(store.route.name);
 const leaveAtOnce = (_el: Element, done: () => void) => done();
 const viewKey = computed(() => `${store.route.name}:${store.route.jobId ?? ""}:${store.route.repositoryKey ?? ""}:${store.route.handle ?? ""}:${store.route.query ?? ""}`);
 
+// Known by the time the engine has answered, so the way in is not shown and then replaced.
+watch(
+  () => store.begun,
+  (begun) => {
+    if (begun && !store.configured) void workspace.openLast();
+  },
+  { flush: "sync" },
+);
 onMounted(() => {
+  void workspace.loadLocal();
   window.addEventListener("keydown", onKey);
   // Polling starts with the shell, not after the first answer: a start that fails is tried again by
   // the next refresh, and the strip says what is not known (issue #214).

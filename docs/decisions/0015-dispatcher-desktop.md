@@ -258,3 +258,27 @@ no authority, route or engine operation changes.
   a lane's first start always was. The authority lane stays.
 - **Not done: a list of trusted timestamps instead of hashing.** It would accept a changed file whose
   times were put back. Hashing every file costs less than the window's own start, beside which it runs.
+
+## Amendment (#223): a repository without the dispatcher
+
+Issue #223 ([report](../reports/studio-experience-001.md)) makes a repository of use on its own. The trust
+boundary stays: the window names no path, and nothing new writes to a repository or to GitHub.
+
+- **A folder from the native picker is enough.** Audits, policies, the dependency picture and knowledge
+  were always read by handle; the window had offered them only for a routed repository. `recent.rs` keeps
+  the last eight chosen folders in the application's private profile. Two window commands list them, as
+  handles, and take one off. Each folder is checked again as a checkout whenever it is used. The window
+  keeps a routed repository's key and last tab in its own storage, never a path or a handle.
+- **One read was added, `architecturePlan`**: the published `comforge architecture plan`, unchanged. It runs in
+  the audit lane, because it parses every source file.
+- **Nothing waits behind an audit.** A request that waited in that lane was given up after two minutes, and
+  giving up ends the lane's process, and with it the audit. The native side now refuses such a request
+  while an audit runs.
+- **Whether a policy file is the trusted one is compared, not guessed.** The native side compares the blob
+  ids of the file in the folder, at `HEAD` and on the remote's base branch as last fetched. No repository
+  filter runs and nothing is fetched. The window claims that a rule is run only for a validation command
+  that names the engine.
+- **A quick audit has no plan screen when started in one step.** It runs nothing of the repository and
+  starts no agent. A deep audit keeps its plan and its native confirmation.
+- **Not done: a button that runs the repository's own tests.** No published command does that outside an
+  initiative, and a general one would be a shell for the window. The declared commands are shown.

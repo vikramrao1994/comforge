@@ -991,6 +991,8 @@ Object.assign(scenarios, {
   "workspace-new": () =>
     fakeBridge({ ...local, engine: AUDITS, local: folders.slice(0, 1), audit: fakeAudits() }),
   "workspace-first": () => fakeBridge({ ...local, engine: AUDITS, audit: fakeAudits() }),
+  "workspace-signin": () =>
+    fakeBridge({ ...local, github: false, engine: AUDITS, audit: fakeAudits() }),
 });
 
 const params = new URLSearchParams(location.search);

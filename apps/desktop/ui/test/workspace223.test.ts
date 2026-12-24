@@ -16,6 +16,7 @@ import { nextDeadline } from "../deadline.ts";
 import { findingText, implementationPrompt, withoutHome } from "../evidenceText.ts";
 import { enforcement, matching, type PolicyFile, rulesFrom, standing } from "../governance.ts";
 import type { PolicyKind } from "../policyDraft.ts";
+import { restoreSession } from "../session.ts";
 import { loadDraft } from "../spec.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { RepositoryHandle } from "../types.ts";
@@ -321,6 +322,21 @@ describe("a folder without a dispatcher", () => {
     await flushPromises();
     expect(wrapper.text()).not.toContain("local-7");
     expect(wrapper.text()).toContain("local-8");
+  });
+
+  test("a reload keeps the screen the person was on, not the way in", async () => {
+    sessionStorage.setItem("comforge.studio.window.v1", JSON.stringify({ route: { name: "health", handle: "repo-7" } }));
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    bridge = fakeBridge({ ...none, engine: ENGINE, local: [folder(7)], audit: fakeAudits() });
+    useBridge(bridge);
+    restoreSession(useDispatcher());
+    wrapper = mount(App, { global: { plugins: [pinia, ui] }, attachTo: document.body });
+    await flushPromises();
+    await flushPromises();
+    sessionStorage.clear();
+    expect(useDispatcher().route).toEqual({ name: "health", handle: "repo-7" });
+    expect(wrapper.text()).toContain("This repository has not been audited");
   });
 
   test("declining the picker is no error; a folder that is gone says so", async () => {

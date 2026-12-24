@@ -23,7 +23,6 @@ import type {
   StatusResult,
   UpdateState,
 } from "./types.ts";
-import { useWorkspace } from "./workspaceStore.ts";
 
 export type RouteName =
   | "inbox"
@@ -268,18 +267,12 @@ export const useDispatcher = defineStore("dispatcher", {
           action: { label: "Open", target: { name: "settings", query: "advanced" } },
         });
       await config;
+      // Without a dispatcher the overview has nothing to say; a screen the person was on, before a reload,
+      // stays. The shell opens the last folder instead, if there is one (workspaceStore.ts).
+      if (!this.configured) {
+        if (this.route.name === "inbox") this.route = { name: "setup" };
+      } else if (boot.focusJob) this.route = { name: "job", jobId: boot.focusJob };
       this.begun = true;
-      if (!this.configured) await this.firstScreen();
-      else if (boot.focusJob) this.route = { name: "job", jobId: boot.focusJob };
-    },
-    /** Without a dispatcher: the folder opened last, if there is one, else the way in (issue #223). */
-    async firstScreen() {
-      const workspace = useWorkspace();
-      await workspace.loadLocal(true);
-      const last = workspace.local?.[0];
-      // The person may have gone somewhere while the list was read.
-      if (this.route.name !== "inbox") return;
-      this.route = last ? { name: "repository", handle: last.handle } : { name: "setup" };
     },
     /** Reads the update state. A failure keeps what was shown: updates never block the rest. */
     async refreshUpdate() {

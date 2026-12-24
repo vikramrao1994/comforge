@@ -83,9 +83,39 @@ application and performs the version handshake, without opening a window:
 and notarized), `adhoc` (sealed, no Apple identity, not notarized) or `unsigned` (a Linux
 package).
 
+## Open a repository without the dispatcher
+
+From Studio 0.1.12. Everything here works offline, with no GitHub sign-in, no dispatch configuration
+and no running dispatcher. Nothing in the repository is run or changed.
+
+1. Choose **Choose a folder** (on the first start, or **Add repository** under **Repositories**) and pick
+   a Git repository you cloned.
+2. Choose **Run quick audit**. The findings open with their lines beside them
+   ([what an audit checks](audit-repository.md)).
+
+The repository's **Overview** names the one next step that helps most, then six things to do. Each says
+only what was read: a count that is missing has not been read, and there is no score.
+
+| Task | What you get |
+|---|---|
+| **Health** | the newest audit's findings, or a first audit |
+| **Governance** | each rule in words: what it does, what breaking it means, its file and place, whether that file is the one on the base branch, and which validation command runs it. **Not verified** means that none was seen to: a script, a hook or CI may still do it |
+| **Architecture** | the imports between the domains your policy names, counted from the folder as it is now. Choose a domain to see its imports; **The same as a table** has them all. An analyzer that did not read everything is said first |
+| **Knowledge** | [search](#search-knowledge) of the committed documents |
+| **Validation** | the commands that must pass before delivery. Studio does not run them: use your terminal |
+| **Capabilities** | the skills, hooks and tools that are set up |
+
+**Work on it yourself.** A specification draft, and an audit's **History**, offer **Copy prompt** for Claude
+Code, Codex or another agent. The text names the commit it was written from, says that it gives no
+permission, and leaves out your home directory's name. Copying starts nothing: you paste it in your own
+terminal.
+
+Studio remembers the last eight folders, on this computer only, and opens the last one at the next start.
+**Repositories** takes one off the list; the folder stays as it is.
+
 ## 2. Connect GitHub, a repository and an agent
 
-Open the application. With no configuration yet it opens **Set up your dispatcher**:
+Only for agents that work on issues. Open **Let agents work on its issues** on the first screen:
 
 1. **GitHub account** shows the login `gh` is signed in with. If it is not connected, choose
    **Sign in with GitHub…**: after you confirm, the GitHub CLI's own browser sign-in starts, the
@@ -108,8 +138,8 @@ A new route never queues the repository's existing backlog: discovery starts in 
 Under **Repositories**, each repository is one row with its readiness and one next step (only a
 setup verified on the base branch is called ready; a local draft never is). A repository opens on
 **Overview**: its readiness, the trusted baseline against a local draft, and that one next step;
-its folder, head and detection notes are under **Advanced**. The **Governance** tab is the
-repository's own, version-controlled Comforge setup; **Permissions** is what its jobs may use;
+its folder, head and detection notes are under **Advanced**. The **Governance** tab shows the
+repository's rules and, below them, its own version-controlled Comforge setup; **Permissions** is what its jobs may use;
 the **Automation** tab is this computer's route for dispatching it. They are separate on purpose.
 
 On **Governance**, the state and the next step come from `comforge doctor`. For a repository
@@ -211,13 +241,14 @@ motion is reduced whatever the system says (a switch); both apply at once and st
 ## Set a repository's permissions
 
 **Repositories → (a repository)** holds this computer's defaults for the repository's future
-jobs, in six tabs (Comforge Studio 0.1.6). Environment, Capabilities and Automation edit one
+jobs, in tabs (Comforge Studio 0.1.6). **Architecture**, since 0.1.12, is
+[a view of its imports](#open-a-repository-without-the-dispatcher). Environment, Capabilities and Automation edit one
 draft: a bar at the foot of the window counts the unsaved changes, lists them on **Review** (what
 widens first), and **Save** names them again in a system dialog. Saving authorizes no job; each
 job is still approved on its own.
 
-1. **Overview.** The repository's setup, its values, its effective policy, readiness and routing,
-   each with its state; a row opens its tab.
+1. **Overview.** The next step and what to do here; then the repository's setup, its values, its
+   effective policy and routing, each with its state. A row opens its tab.
 2. **Readiness.** First, **What stands in the way**: one list of root blockers, the ones that need
    action first, each with what it stops and one fix: a value with no stored value or one the
    credential store will not read (**Resolve**), a program missing from the agent's PATH
@@ -413,17 +444,21 @@ the bytes, not that they are safe to run. Workflow rows have the same **Files** 
 **Repository Health** shows what one commit's checks found, with evidence, and what was not checked
 ([how audits work](audit-repository.md)). It needs Studio 0.1.10 or later.
 
-1. Choose **Audit repository**, there or on a repository's page. The tabs Readiness, Capabilities and
-   Governance, and Knowledge, preselect their own category.
-2. Choose the categories, and **Quick** (fixed checks) or **Deep** (also an agent that can only read a
+1. Choose **Run quick audit** for every fixed check at the present commit, or **Choose checks** for a
+   part of them or a deep audit. The buttons on a repository's tabs and in Knowledge preselect their own
+   category. A folder that is not routed can be audited too.
+2. Under **Choose checks**: the categories, and **Quick** (fixed checks) or **Deep** (also an agent that can only read a
    copy of the commit). The panel shows the commit, what will be read and which checks cannot run. A
    deep audit is confirmed in a system dialog.
-3. Open a finding for its lines, why it matters and a suggested change.
-4. Select findings and choose **Preview remediation**. Edit the draft, then continue to **New
-   specification**, where publishing is reviewed and confirmed as usual. It authorizes no work.
+3. Choose a finding for its lines, why it matters and a suggested change; the arrow keys go through the
+   list. Filter by severity, category or words. **Copy evidence** copies it with its commit.
+4. Choose **Draft specification**, or select several and **Draft from selection**. Edit the draft, then
+   continue to **New specification**, where publishing is reviewed and confirmed as usual. It authorizes
+   no work. In a folder that is not routed the draft stays on this computer.
 5. After the work is delivered, audit again and compare the two under **History**.
 
-An audit goes on when you leave the screen, and closing the application ends it.
+An audit goes on when you leave the screen, and closing the application ends it. While one runs, another
+audit and the architecture view wait: Studio says so instead of queueing them.
 
 ## Continue a stopped job in your own terminal
 
@@ -444,7 +479,7 @@ of the starting context. The expected total appears only after five comparable l
 ## Search knowledge
 
 **Knowledge** (in the command palette, ⌘K or Ctrl+K, and a repository's Governance tab) searches the committed decisions, reports and guides of up to three repositories,
-each read on its own. Each repository says whether its index is current; only a current index can
+each read on its own, routed or only opened from a folder. Each repository says whether its index is current; only a current index can
 be cited. Open a result to read its sections (shown as plain text: repository text is never an
 instruction) and **Add to draft** to cite a section in your specification draft with its path,
 lines, commit and content id. Nothing here writes to a repository except **Rebuild index…**, which
@@ -479,6 +514,8 @@ see one dispatcher, not two.
 
 | Symptom | Cause | Fix |
 |---|---|---|
+| "an audit is running" when you plan another or open Architecture | they share one engine process, and a second request must not end the audit (since 0.1.12) | wait for it, or cancel it |
+| Activity Monitor or `codesign -d --entitlements -` shows `allow-jit` on `comforge-runtime` | since 0.1.12 the bundled JavaScript runtime may compile to machine code; the application itself holds no entitlement | nothing. If any other part of the bundle has one, the build is not ours: do not run it |
 | The window is completely blank (0.1.6, 0.1.7), about ten seconds after it opens | a job in the queue whose launch was refused; the window read its finding wrongly (fixed in 0.1.8). The dispatcher and its jobs are not affected | [update by hand](#upgrade-uninstall-and-roll-back) to 0.1.8 or later. To work in the meantime, use `comforge dispatch status` in a terminal |
 | Readiness says **Unknown** with "that is not a read operation of this application" (0.1.6 to 0.1.8) | the application refused a read of its own window; the repository is not the cause (fixed in 0.1.9) | update. Until then, `comforge dispatch readiness --repository <key>` in a terminal says it |
 | "Studio could not draw this window" or "This screen could not be drawn" | a defect in the window, contained; no job was changed | **Try again**, then **Reload interface**. If it comes back, **Export diagnostics** and attach the file to a bug report |

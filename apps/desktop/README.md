@@ -2,7 +2,8 @@
 
 Called Comforge Dispatcher Desktop before 0.1.5. A developer preview.
 
-A desktop application for the [local dispatcher](../../docs/guides/local-dispatch.md): connect a
+Audit a repository on your computer, read its rules and see who imports whom, from its folder alone. And
+a desktop application for the [local dispatcher](../../docs/guides/local-dispatch.md): connect a
 repository, start listening, authorize jobs, answer an agent and follow a job to its pull
 request. It is a shell around the published `@comforge/cli` and `@comforge/dispatch`, bundled
 unmodified; it does not reimplement the dispatcher
@@ -50,7 +51,9 @@ bun run smoke -- "src-tauri/target/release/bundle/macos/Comforge Studio.app/Cont
 ```
 
 The smoke test runs the built application: its self-check, three tampered copies that must be
-refused, and a real launch with an empty profile. A local build is unsigned and says so.
+refused, and a real launch with an empty profile. On macOS it also checks that the bundled runtime alone
+holds an entitlement, `allow-jit`, and that it compiles. A local build is unsigned and says so. On macOS a
+build needs the Bun from bun.sh or GitHub: another publisher's copy is refused.
 
 ## Change the bundled engine
 

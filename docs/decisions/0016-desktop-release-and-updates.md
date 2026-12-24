@@ -114,3 +114,34 @@ Three more facts shaped the rest:
 - Two headless flags exist, `--update-check` and `--update-install`. They run the same
   verification as the window, refuse while the dispatcher's profile lock is held, and are how the
   update path is rehearsed between two packaged builds (`scripts/update-rehearsal.ts`).
+
+## Amendment (#223): the runtime's one entitlement
+
+Bun compiles JavaScript to machine code only if its own signature allows it under the hardened runtime.
+Tauri signed the bundled copy again without any entitlement, so Studio 0.1.0 to 0.1.11 ran the engine in
+an interpreter ([found in #211](../reports/studio-perf-001.md#idle-cpu-and-the-missing-jit)). The owner asked for
+the narrow correction.
+
+- **One entitlement, one program.** `comforge-runtime` is signed with `com.apple.security.cs.allow-jit` and
+  nothing else. This is an exception to the hardened runtime: that process may have memory that is
+  written and then executed, through `MAP_JIT`. It makes a memory-corruption fault in the runtime easier to
+  exploit, which is the price. Unsigned executable memory, library validation, page protection and `DYLD_*`
+  variables stay as macOS enforces them. Bun's own guide lists more entitlements; they were not needed.
+- **Not through Tauri's setting.** `bundle.macOS.entitlements` reaches every executable, the application with
+  its web view too. Instead `beforeBundleCommand` runs `scripts/sign-runtime.ts`, which signs the staged
+  runtime, and `bundle.macOS.files` places it. Tauri copies such a file before it seals the bundle and
+  does not sign it again, so the order is inside out and nothing is changed after the seal.
+- **It refuses rather than falls back.** The staged runtime must carry the signature of Bun's publisher, the
+  entitlements file must hold exactly that one, the result must verify and must really compile. Otherwise
+  nothing is left for the bundler and the build stops.
+- **Checked on what people download.** Every Mach-O file of the disk image's application and of the update
+  archive's is listed with its entitlements. The release stops if the runtime's is missing, if anything
+  else has one, if a file lacks the hardened runtime, or if the installed runtime does not compile. The
+  smoke test, in CI too, checks the same and that a change after the seal is noticed.
+- **With a Developer ID** the runtime is signed from the same certificate, through a keychain and a keychain
+  list of its own that are deleted afterwards. That path was tried with a certificate made for a test. A
+  real Developer ID and a notarization with this entitlement are **not verified**: the owner has set up
+  neither.
+- Linux is unchanged: its packages have no such signature.
+- **Going back** is a release without `tauri.macos.conf.json` and the signing step. Installed copies get it
+  through the ordinary signed update.

@@ -103,6 +103,15 @@ export const useWorkspace = defineStore("workspace", {
         this.local ??= [];
       }
     },
+    /** The first screen without a dispatcher: the folder opened last, if there is one (issue #223). */
+    async openLast() {
+      const store = useDispatcher();
+      await this.loadLocal();
+      const last = this.local?.[0];
+      // The person may have gone somewhere while the list was read.
+      if (last && !store.configured && store.route.name === "setup")
+        store.route = { name: "repository", handle: last.handle };
+    },
     /** The native picker. The folder is remembered by the native side; null when none was chosen. */
     async choose(): Promise<RepositoryHandle | null> {
       const store = useDispatcher();

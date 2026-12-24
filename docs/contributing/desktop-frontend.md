@@ -82,6 +82,11 @@ own small actions are icon actions. Muted words on a tint take the toned step, s
 | `ViewBoundary` | a screen that cannot be drawn (#214) | keyed by its screen, so leaving clears it; catches drawing only, never a handler |
 | `EmptyState`, `SkeletonRows` | empty, unknown and loading | an empty inbox says "nothing needs you" only after a successful read; skeletons keep the rows' geometry and never pulse |
 | `FlowStepper` | the stages of setup and of a policy edit | a stage is done only when what it needs holds now; the base branch is never claimed |
+| `WorkspaceHome` | a repository's front page (#223) | `workspace.ts` decides the next step and the six tasks from what was read; a state that was not read is left out, never a zero; no task starts anything but its screen, except **Run quick audit** |
+| `RepositoryRules` | the repository's rules to read (#223) | `governance.ts` puts a rule in words; a type it does not know keeps its name and gets no explanation; "run by" is claimed only for a command that names the engine |
+| `RepositoryArchitecture` | the dependency picture (#223) | `architecture.ts` places the engine's own matrix; one tab stop, arrows between domains; the table says the same; read when opened, never in the background |
+| `HealthMatrix`, `FindingInspector` | an audit's categories, while it runs and after; one finding with its evidence (#223) | the matrix shows recorded check states only; the inspector copies and drafts, and writes nothing |
+| `CopyForAgent` | a prompt for the person's own agent (#223) | the text can be read first; its note says that copying starts and allows nothing; the home directory's name is taken out |
 | `IconAction` | an icon-only row action (delete, inspect, open on GitHub, refresh) | one glyph and weight per action, a required name that is also the tooltip, focus kept while pending; never a region's primary action |
 | `AppNotice`, `ErrorNotice` | Nuxt UI's alert, for notes and native errors | an error is announced; a declined native dialog is not an error |
 | `ToastStack` | the one toast container (`feedback.ts` owns its content) | never takes focus; held on hover and focus; errors never time out; at most three; each message announced once, errors assertively; never the only sign of a failure or a decision |
@@ -160,7 +165,9 @@ The others, in words:
 | A lost control | sent, answer lost (unknown) | recorded as unknown and never sent again; settled by the next change of the job's record |
 | Data | loading, fresh, stale | a failed refresh keeps what was shown and says it is old; a refresh asked for during another reads once more after it; read when the record changes, or every four seconds where nobody can say so (#211) |
 | A policy edit | edit, review, written locally | a stale write (`plan-stale`, `plan-expired`, `policy-stale`) keeps the draft and asks for a new preview |
-| Setup | GitHub, repository, agent, readiness, start | each done only when its prerequisite holds now |
+| Setup | GitHub, repository, agent, readiness, start | each done only when its prerequisite holds now; optional, and GitHub is asked only once this part is opened (#223) |
+| A repository's facts | not read, read (with its time), of another commit | `workspaceStore.ts`: kept under the repository's own name; a late answer never shows for another; what the person chose in Health is kept for the way back (#223) |
+| A policy file | not set up, changed here, committed, on the base, missing here, not readable | `governance.ts` `standing`: only the one on the base branch is green (#223) |
 | Updates | as `update.rs` reports them | the window names no feed, file or version; read every four seconds only while Settings shows them or an operation runs, otherwise once a minute (#201) |
 | An execution | done, in progress, needs you, waiting, failed, blocked, outcome unknown, out of date, unknown, stopped here, not reached | `execution.ts`: done only when the record shows it; the stage a job stopped at is the one its stopping transition left (or its reason names, said to be inferred); checks pending or unknown are not done; a stale read shows nothing in progress |
 | An agent | approval, queued, preparing, running, question, blocked before launch, blocked, verifying, delivering, job completed, failed, cancelled, outcome unknown, out of date, unknown | `agents.ts`: from the job's state and its recorded attempts; a stale read lights nothing; a job blocked before launch is never a launched agent; "job completed" says nothing of checks or merge |
@@ -198,13 +205,14 @@ A hand-written record repeats the mistake it should catch.
 | `view-enter-*` | `--motion-fast`, standard | a new screen fades in; the old one is removed at once (its leave ends immediately) |
 | `state-*` (shared) | `--motion-base`, standard | a status changes in place, only when its words change |
 | `list-move`, `list-enter-*` | `--motion-base`, standard | rows arrive or reorder after a recorded change; a leaving row goes at once |
-| `arrive-enter-*` | `--motion-slow`, standard | a newly recorded activity row arrives with one finite halo; never on the first read or the read after a reconnect (`.feed-quiet`), never repeated by a refresh |
+| `arrive-enter-*` | `--motion-slow`, standard | a newly recorded activity row, or the findings of an audit that ended while it was watched (#223), arrive with one finite halo; never on the first read or the read after a reconnect (`.feed-quiet`), never repeated by a refresh |
 | `.switch`, `.switch-thumb` | `--motion-fast`, standard | a preference switch changes, after the native side saved it |
 | `.agent-avatar .eye` | `--motion-base`, standard | an agent's recorded state becomes or stops being an observed activity (running, verifying); once, never a pulse |
 | `.chip` (shared) | `--motion-fast`, standard | a button presses |
+| `.task`, `.graph-node`, `.graph-line` | `--motion-fast`, standard | a task or a domain answers the pointer or the choice (#223) |
 
 No keyframes, no `animation`, no loop, no timer for motion. The window's timers are data refreshes
-(the queue, a sign-in, an update's progress) and a toast's dismissal (`feedback.ts`), each cleared
+(the queue, a sign-in, an update's progress), one wait for the next recorded expiry (`deadline.ts`, #223) and a toast's dismissal (`feedback.ts`), each cleared
 by its owner. Overlays are native `<dialog>` elements: they need no inline style and no motion. Reduced motion, from the
 system or from Settings › Appearance, collapses every token at once.
 
