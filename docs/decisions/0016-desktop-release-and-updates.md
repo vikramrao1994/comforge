@@ -138,6 +138,9 @@ the narrow correction.
   archive's is listed with its entitlements. The release stops if the runtime's is missing, if anything
   else has one, if a file lacks the hardened runtime, or if the installed runtime does not compile. The
   smoke test, in CI too, checks the same and that a change after the seal is noticed.
+- **What the runner cannot show.** GitHub's hosted macOS runner lets a hardened runtime compile without the
+  entitlement, so "it compiles" proves nothing there. The list of entitlements is what stops a release. That
+  the runtime compiles because of it, and not without it, was shown on a Mac that enforces it.
 - **With a Developer ID** the runtime is signed from the same certificate, through a keychain and a keychain
   list of its own that are deleted afterwards. That path was tried with a certificate made for a test. A
   real Developer ID and a notarization with this entitlement are **not verified**: the owner has set up

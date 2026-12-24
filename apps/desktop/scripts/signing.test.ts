@@ -83,7 +83,14 @@ describe.skipIf(process.platform !== "darwin" || !published)("signing the pinned
     expect(jitWorks(target)).toBe(true);
     spawnSync("codesign", ["--force", "-s", "-", "--options", "runtime", target]);
     expect(entitlementsOf(target)).toEqual({});
-    expect(jitWorks(target)).toBe(false);
+    // Refused for what its signature says, on every machine; that it cannot compile is the system's to
+    // enforce, and a hosted runner with System Integrity Protection off does not.
+    expect(entitlementProblems([{ path: RUNTIME, entitlements: entitlementsOf(target), hardenedRuntime: true, team: null }])).toEqual([
+      `${RUNTIME} has no ${JIT}`,
+    ]);
+    const enforced = /status: enabled/.test(spawnSync("csrutil", ["status"], { encoding: "utf8" }).stdout ?? "");
+    if (enforced) expect(jitWorks(target)).toBe(false);
+    else console.warn("System Integrity Protection is off here: that the runtime cannot compile without its entitlement is not checked");
   }, 30_000);
 
   test("another entitlement in the file, a runtime of another publisher and a changed one are refused, and nothing is left to bundle", () => {

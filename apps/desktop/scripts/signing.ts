@@ -115,7 +115,9 @@ export function signedCode(app: string): SignedCode[] {
 
 /**
  * Whether the runtime really compiles: `bun:ffi` makes a callback only with the JIT. The
- * entitlement alone would say what is allowed, not what happens.
+ * entitlement alone would say what is allowed, not what happens. False is always a fault. True proves the
+ * entitlement only where macOS enforces it: a hosted runner may not (seen in CI), so a release rests on
+ * `entitlementProblems`, and this comes on top.
  */
 export function jitWorks(runtime: string): boolean {
   const code = 'const { JSCallback } = require("bun:ffi"); new JSCallback(() => 1, { returns: "i32", args: [] }).close(); console.log("jit");';

@@ -166,6 +166,10 @@ Both causes are in the published packages and are proposed as changes of their o
 | Packaged 0.1.12: smoke test with a launch; disk image and update archive inspected | passed |
 | Update rehearsal from 0.1.11 | 15 of 15 |
 
+CI's first run on this change failed one signing test: a runtime without the entitlement compiled on GitHub's
+hosted runner, which does not enforce the rule. The test now asks whether the machine does, and the release
+rests on the entitlements that are listed, not on whether the runtime compiled.
+
 One window test failed once while browsers ran beside it. It passed 5 of 5 alone and 6 of 6 under load; the
 cause is not known.
 
