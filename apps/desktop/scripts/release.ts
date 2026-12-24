@@ -457,6 +457,8 @@ function collect(target: string, signing: Signing): Candidate {
     schema: "comforge-desktop-sbom/v1",
     application: { name: "comforge-desktop", version, commit: candidate.commit, target },
     runtime: integrity.runtime,
+    // The published runtime's own bytes, before this build signed its copy (macOS) or as shipped (Linux).
+    runtimeSha256: sha256(path.join(root, "src-tauri", "binaries", `comforge-runtime-${target}`)),
     npm: Object.keys(integrity.files as Record<string, string>)
       .filter((f) => /^node_modules\/(?:@[^/]+\/)?[^/]+\/package\.json$/.test(f))
       .map((f) => {

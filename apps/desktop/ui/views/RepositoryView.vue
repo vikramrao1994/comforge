@@ -47,7 +47,7 @@ const LEGACY: Record<string, Tab> = { permissions: "capabilities" };
 const key = ref<string | null>(store.route.repositoryKey ?? null);
 /** `governance:validation`: a tab, and what to look at in it. */
 const [askedTab, askedFocus] = (store.route.query ?? "").split(":") as [string, string | undefined];
-const asked = askedTab ? (LEGACY[askedTab] ?? askedTab) : (workspace.tabs[key.value ?? ""] ?? null);
+const asked = askedTab ? (LEGACY[askedTab] ?? askedTab) : (workspace.tabs[key.value ?? ""] ?? workspace.localTabs[store.route.handle ?? ""] ?? null);
 const tab = ref<Tab>(TABS.some((t) => t.value === asked) ? (asked as Tab) : "overview");
 const focus = ref<string | undefined>(askedFocus);
 /** Where this page's facts are kept, for as long as it is open: a folder that is routed from here keeps them. */
@@ -99,7 +99,7 @@ onMounted(async () => {
   await describe();
   await repo.readCommitted(handle.value.handle);
 });
-watch(tab, (now) => workspace.visited({ key: key.value, handle: null }, now), { immediate: true });
+watch(tab, (now) => workspace.visited({ key: key.value, handle: place.handle }, now), { immediate: true });
 
 const ready = computed(() => readiness(onboarding.value, problem.value));
 const STATE_DETAIL: Record<string, string> = {

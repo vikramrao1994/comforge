@@ -78,7 +78,7 @@ async function onKey(event: KeyboardEvent) {
       <AppNotice v-if="moved" tone="warn">The repository is at another commit now. Read it again for its present imports.</AppNotice>
       <p class="audit-line"><StatusTag :label="complete.label" /><span>{{ complete.detail }}</span></p>
       <div class="toolbar"><UInput v-model="query" class="search" type="search" icon="i-lucide-search" placeholder="Find a domain" aria-label="Find a domain" maxlength="100" /></div>
-      <div class="graph" :data-chosen="current ? '' : undefined" :style="{ '--graph-rows': graph.rows }" @keydown="onKey">
+      <div v-if="picture.plan.plan" class="graph" :data-chosen="current ? '' : undefined" :style="{ '--graph-rows': graph.rows }" @keydown="onKey">
         <svg class="graph-lines" :viewBox="`0 0 100 ${graph.rows * 100}`" preserveAspectRatio="none" aria-hidden="true">
           <path v-for="l in lines" :key="`${l.from}>${l.to}`" :d="l.d" class="graph-line" :data-near="touches(l) || undefined" :data-unlisted="!l.listed || undefined" />
         </svg>
@@ -90,18 +90,19 @@ async function onKey(event: KeyboardEvent) {
           class="graph-node"
           :style="{ '--x': `${centre(n).x}%`, '--y': `${(centre(n).y / graph.rows) * 100}%` }"
           :aria-pressed="current?.id === n.id"
-          :aria-label="`${n.id}: imports ${n.imports.length}, imported by ${n.importedBy.length}${n.findings.length ? `, ${n.findings.length} findings` : ''}`"
+          :title="n.id"
           :tabindex="(current ? current.id === n.id : i === 0) ? 0 : -1"
           :data-near="near.has(n.id) || undefined"
           :data-far="(current && !near.has(n.id)) || !matches.has(n.id) || undefined"
           @click="chosen = current?.id === n.id ? null : n.id"
         >
           <span class="graph-name">{{ n.id }}</span>
-          <small>{{ n.imports.length }} ↓ {{ n.importedBy.length }} ↑</small>
+          <small aria-hidden="true">{{ n.imports.length }} ↓ {{ n.importedBy.length }} ↑</small>
+          <span class="sr-only">: imports {{ n.imports.length }}, imported by {{ n.importedBy.length }}<template v-if="n.findings.length">, {{ n.findings.length }} reported</template></span>
           <UIcon v-if="n.findings.some((f) => !f.rule.startsWith('coverage/'))" name="i-lucide-triangle-alert" class="size-3.5 graph-flag" aria-hidden="true" />
         </button>
       </div>
-      <section v-if="current" class="finding-inspector" aria-labelledby="domain-title">
+      <section v-if="current" class="finding-inspector graph-inspector" aria-labelledby="domain-title">
         <h3 id="domain-title">{{ current.id }}</h3>
         <p>{{ current.description }}</p>
         <dl class="facts">

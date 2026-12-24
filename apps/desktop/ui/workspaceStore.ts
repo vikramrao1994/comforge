@@ -70,6 +70,8 @@ export const useWorkspace = defineStore("workspace", {
     /** Chosen since the window opened: of use now, also where the native side could not remember them. */
     picked: [] as RepositoryHandle[],
     known: {} as Record<string, Known>,
+    /** The last tab of a local folder, for as long as the window is open. */
+    localTabs: {} as Record<string, string>,
     ...remembered(),
   }),
   getters: {
@@ -141,7 +143,10 @@ export const useWorkspace = defineStore("workspace", {
     },
     /** The last tab of a configured repository, for the next visit. */
     visited(place: Place, tab: string) {
-      if (!place.key) return;
+      if (!place.key) {
+        if (place.handle) this.localTabs[place.handle] = tab;
+        return;
+      }
       this.last = place.key;
       this.tabs = Object.fromEntries(
         [
@@ -160,7 +165,20 @@ export const useWorkspace = defineStore("workspace", {
       const mine = this.of(place);
       const b = useBridge();
       const policies = POLICY_KINDS.map(async (kind) => {
-        mine.policies[kind] = await b.repositoryRead<PolicyFile>(handle, "policyRead", { kind });
+        try {
+          mine.policies[kind] = await b.repositoryRead<PolicyFile>(handle, "policyRead", { kind });
+        } catch (error) {
+          // What it said before may not be so any more: said to be unread, never shown as current.
+          mine.policies[kind] = {
+            kind,
+            path: `comforge.${kind}.json`,
+            exists: false,
+            revision: null,
+            value: null,
+            problem: null,
+            unread: isNativeError(error) ? error.message : String(error),
+          };
+        }
       });
       const newest = audits
         ? b
@@ -173,8 +191,9 @@ export const useWorkspace = defineStore("workspace", {
             })
         : Promise.resolve();
       // One that cannot be read leaves the others: its tile says that it is not known.
-      const done = await Promise.allSettled([...policies, newest]);
-      if (done.some((d) => d.status === "fulfilled")) mine.readAt = Date.now();
+      const answers = await Promise.allSettled([...policies, newest]);
+      if (audits && answers.at(-1)?.status === "rejected") mine.audit = undefined;
+      mine.readAt = Date.now();
     },
     /** Reads the dependency picture, once at a time for a repository. */
     async analyse(place: Place, handle: string, head: string | null) {

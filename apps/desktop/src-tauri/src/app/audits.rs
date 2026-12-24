@@ -45,9 +45,29 @@ enum Running {
 pub struct Audits {
     plans: Mutex<Vec<Plan>>,
     running: Mutex<Running>,
+    /// Plans and dependency pictures being made in the audits' process now; changed under `running`.
+    looking: std::sync::atomic::AtomicUsize,
+}
+
+/// One such look. While there is one no audit starts, and while an audit runs there is none: they share a
+/// process, and giving up on either ends it for both (issue #223).
+pub struct Look<'a>(&'a Audits);
+impl Drop for Look<'_> {
+    fn drop(&mut self) {
+        self.0.looking.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
 }
 
 impl Audits {
+    pub fn look(&self) -> Result<Look<'_>> {
+        let running = self.running.lock().unwrap();
+        if matches!(*running, Running::Active { .. }) {
+            return Err(AppError::new("audit-running", "an audit is running; wait for it or cancel it, then try again"));
+        }
+        self.looking.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(Look(self))
+    }
+
     /// What the engine answered for a plan: the only description a confirmation is made from.
     pub fn remember(&self, handle: &str, asked: Option<&str>, plan: &Value) {
         let text = |v: &Value| v.as_str().unwrap_or("").to_owned();
@@ -128,6 +148,9 @@ pub fn start(app: &Arc<App>, handle: &str, plan_id: &str) -> Result<Value> {
         if matches!(*running, Running::Active { .. }) {
             return Err(AppError::new("audit-running", "an audit is already running; wait for it or cancel it"));
         }
+        if app.audit.looking.load(std::sync::atomic::Ordering::SeqCst) > 0 {
+            return Err(AppError::new("audit-busy", "a repository's source is being read; start the audit when that is done"));
+        }
         *running = Running::Active { plan: plan_id.to_owned(), handle: handle.to_owned(), asked };
     }
     let (app, plan, handle) = (app.clone(), plan_id.to_owned(), handle.to_owned());
@@ -199,7 +222,7 @@ pub fn context_pack(read: &Value, job_id: &str, home: &str) -> Result<String> {
     Ok(serde_json::to_string_pretty(&pack).expect("a pack serializes"))
 }
 
-fn without_paths(value: &mut Value, paths: &[(&str, &str)]) {
+pub fn without_paths(value: &mut Value, paths: &[(&str, &str)]) {
     match value {
         Value::String(s) => {
             for (path, instead) in paths.iter().filter(|(p, _)| p.len() > 1) {

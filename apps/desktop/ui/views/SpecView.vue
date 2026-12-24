@@ -39,7 +39,8 @@ const feedback = useFeedback();
 
 const recovered = loadDraft();
 const draft = reactive<SpecDraft>(recovered ?? emptyDraft());
-const restored = ref(recovered !== null && isDirty(recovered));
+// Written a moment ago on another screen is not "back".
+const restored = ref(recovered !== null && isDirty(recovered) && store.route.query !== "written");
 /** When the draft was last kept on this computer (not part of the watched draft itself). */
 const savedAt = ref<string | null>(recovered?.savedAt ?? null);
 const stage = ref<Stage>({ name: "edit" });
@@ -66,7 +67,8 @@ const PURPOSES = [
 ];
 
 onMounted(() => {
-  if (!draft.repositoryKey && repositories.value.length === 1) draft.repositoryKey = repositories.value[0]?.value ?? null;
+  // Never for a draft that was written from another repository: it would be published to the wrong one.
+  if (!draft.repositoryKey && !draft.repositoryName && !draft.commit && repositories.value.length === 1) draft.repositoryKey = repositories.value[0]?.value ?? null;
 });
 // The draft is kept on this computer as it is typed: a closed window or a refused publication loses nothing.
 watch(
@@ -85,7 +87,7 @@ function chooseTemplate(next: TemplateId) {
 
 /** The draft for the person's own agent (issue #223): it needs no route, no account and no publication. */
 const prompt = (client: PromptClient) =>
-  implementationPrompt({ client, repository: repositoryName.value ?? draft.repositoryName ?? "this repository", commit: draft.commit ?? null, ticket: draft.ticket.trim(), title: draft.title.trim() || "Untitled", body: draft.body });
+  implementationPrompt({ client, repository: draft.repositoryName ?? repositoryName.value ?? "this repository", commit: draft.commit ?? null, ticket: draft.ticket.trim(), title: draft.title.trim() || "Untitled", body: draft.body });
 
 const steps = computed<FlowStep[]>(() => {
   const n = stage.value.name;
@@ -358,6 +360,7 @@ const chars = computed(() => `${draft.body.length.toLocaleString()} / 60,000`);
         <label for="spec-repo">Repository</label>
         <p v-if="!repositories.length" class="spec-local">{{ draft.repositoryName ?? "Not chosen" }} <small>A draft needs none. Publishing needs a repository routed to GitHub: <UButton variant="link" size="xs" class="px-0" @click="store.go({ name: 'repositories' })">open Repositories</UButton>.</small></p>
         <USelect v-else id="spec-repo" v-model="draft.repositoryKey" :items="repositories" class="w-full" placeholder="Choose a repository" :aria-invalid="!!errors.repository" aria-describedby="spec-repo-error" />
+        <small v-if="repositories.length && draft.repositoryName && !draft.repositoryKey">Written from {{ draft.repositoryName }}, which is not routed to GitHub.</small>
         <small v-if="errors.repository" id="spec-repo-error" class="field-error">{{ errors.repository }}</small>
       </div>
       <div>

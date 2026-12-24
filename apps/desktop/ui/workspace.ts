@@ -78,6 +78,11 @@ function health(f: Facts): Pick<Task, "state" | "detail" | "verb"> {
 
 export function tasks(f: Facts): Task[] {
   const files = Object.values(f.policies);
+  /** A file that says nothing usable is no answer to "how many": it is never "none". */
+  const bad = (p: PolicyFile | undefined) => Boolean(p && (p.unread || p.problem));
+  const unreadable: Label = { text: "Not readable", tone: "error" };
+  const why = (p: PolicyFile | undefined) => `${p?.path}: ${p?.unread ?? p?.problem}`;
+  const broken = files.find(bad);
   const read = files.length > 0;
   const config = f.policies.config;
   const architecture = f.policies.architecture;
@@ -101,16 +106,20 @@ export function tasks(f: Facts): Task[] {
       verb: rules.length ? "Inspect" : "Set up",
       state: !read
         ? null
-        : rules.length
-          ? { text: plural(rules.length, "rule"), tone: "info" }
-          : { text: "No rules", tone: "neutral" },
+        : broken
+          ? unreadable
+          : rules.length
+            ? { text: plural(rules.length, "rule"), tone: "info" }
+            : { text: "No rules", tone: "neutral" },
       detail: !read
         ? "Not read yet"
-        : changed.length
-          ? `${changed[0]?.path}: ${standing(changed[0]).label.text.toLowerCase()}`
-          : rules.length
-            ? "Where each comes from, and what runs it"
-            : "The repository has no Comforge policy",
+        : broken
+          ? why(broken)
+          : changed.length
+            ? `${changed[0]?.path}: ${standing(changed[0]).label.text.toLowerCase()}`
+            : rules.length
+              ? "Where each comes from, and what runs it"
+              : "The repository has no Comforge policy",
       target: { tab: "governance" },
     },
     {
@@ -120,14 +129,18 @@ export function tasks(f: Facts): Task[] {
       verb: "Explore",
       state: !architecture
         ? null
-        : domains.length
-          ? { text: plural(domains.length, "domain"), tone: "info" }
-          : { text: "No policy", tone: "neutral" },
+        : bad(architecture)
+          ? unreadable
+          : domains.length
+            ? { text: plural(domains.length, "domain"), tone: "info" }
+            : { text: "No policy", tone: "neutral" },
       detail: !architecture
         ? "Not read yet"
-        : domains.length
-          ? "Who imports whom, from the source"
-          : "Name the domains to see their imports",
+        : bad(architecture)
+          ? why(architecture)
+          : domains.length
+            ? "Who imports whom, from the source"
+            : "Name the domains to see their imports",
       target: { tab: "architecture" },
     },
     {
@@ -146,17 +159,21 @@ export function tasks(f: Facts): Task[] {
       verb: "Inspect",
       state: !config
         ? null
-        : commands.length
-          ? { text: plural(commands.length, "check"), tone: "info" }
-          : { text: "None declared", tone: "neutral" },
+        : bad(config)
+          ? unreadable
+          : commands.length
+            ? { text: plural(commands.length, "check"), tone: "info" }
+            : { text: "None declared", tone: "neutral" },
       detail: !config
         ? "Not read yet"
-        : commands.length
-          ? commands
-              .map((c) => c.name)
-              .slice(0, 4)
-              .join(", ")
-          : "No command must pass before delivery",
+        : bad(config)
+          ? why(config)
+          : commands.length
+            ? commands
+                .map((c) => c.name)
+                .slice(0, 4)
+                .join(", ")
+            : "No command must pass before delivery",
       target: f.key ? { tab: "readiness" } : { tab: "governance", focus: "validation" },
     },
     {
@@ -202,7 +219,7 @@ export function nextStep(f: Facts): NextStep | null {
   if (f.audit && findingsOf(f.audit) > 0)
     return {
       title: `${plural(findingsOf(f.audit), "finding")} to look at`,
-      why: "Each has its place in the source, and can become a specification you edit.",
+      why: "Each has its place in the source. Most can become a specification you edit.",
       action: "Review findings",
       icon: "i-lucide-arrow-right",
       do: "health",

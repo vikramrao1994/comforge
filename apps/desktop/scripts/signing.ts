@@ -13,7 +13,8 @@
  * protection and DYLD variables stay as the system enforces them.
  */
 import { spawnSync } from "node:child_process";
-import { closeSync, copyFileSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { closeSync, copyFileSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -29,6 +30,8 @@ export interface SignedCode {
   entitlements: Record<string, unknown>;
   hardenedRuntime: boolean;
   team: string | null;
+  /** The hash of what is signed: two files with one are the same code. */
+  cdhash?: string;
 }
 
 /** `home`: another home directory, for the keychain list that belongs to it. */
@@ -84,12 +87,13 @@ export function entitlementsOf(file: string): Record<string, unknown> {
   return JSON.parse(r.stdout) as Record<string, unknown>;
 }
 
-function described(file: string): Pick<SignedCode, "hardenedRuntime" | "team"> {
-  const text = run("codesign", ["-dv", "--verbose=2", file]).stderr;
+function described(file: string): Pick<SignedCode, "hardenedRuntime" | "team" | "cdhash"> {
+  const text = run("codesign", ["-dv", "--verbose=4", file]).stderr;
   const team = /^TeamIdentifier=(.+)$/m.exec(text)?.[1]?.trim();
   return {
     hardenedRuntime: (/flags=0x[0-9a-f]+\(([^)]*)\)/.exec(text)?.[1] ?? "").split(",").includes("runtime"),
     team: team && team !== "not set" ? team : null,
+    cdhash: /^CDHash=([0-9a-f]+)$/m.exec(text)?.[1] ?? "",
   };
 }
 
@@ -141,6 +145,8 @@ function withCertificate<T>(certificate: string, password: string, use: (keychai
     security("the signing keychain could not be made", ["create-keychain", "-p", secret, keychain]);
     security("the signing keychain could not be opened", ["unlock-keychain", "-p", secret, keychain]);
     security("the certificate could not be imported", ["import", file, "-f", "pkcs12", "-P", password, "-T", "/usr/bin/codesign", "-k", keychain]);
+    // In the keychain now: the file is not needed again.
+    rmSync(file);
     security("the signing key could not be released to codesign", [
       "set-key-partition-list",
       "-S",
@@ -177,10 +183,12 @@ export interface RuntimeSigning {
  * Signs a copy of the published runtime and refuses to hand it on unless it is exactly what was
  * meant. There is no way back to another signature: a failure here stops the build.
  */
-export function signRuntime(o: RuntimeSigning): SignedCode {
+export function signRuntime(o: RuntimeSigning): SignedCode & { source: string } {
   must("the staged runtime's own signature does not verify", "codesign", ["--verify", "--strict", o.source]);
-  const publisher = described(o.source).team;
-  if (publisher !== BUN_TEAM) throw new Error(`the staged runtime is signed by ${publisher ?? "nobody"}, not by Bun's publisher (${BUN_TEAM})`);
+  // The certificate Apple gave the publisher, not the team's name in the signature: anyone can write that.
+  const publisher = `=anchor apple generic and certificate leaf[subject.OU] = "${BUN_TEAM}"`;
+  must(`the staged runtime is not signed by Bun's publisher (${BUN_TEAM})`, "codesign", ["--verify", "--strict", "-R", publisher, o.source]);
+  const source = createHash("sha256").update(readFileSync(o.source)).digest("hex");
   const wanted = JSON.parse(must("the entitlements file is not a property list", "plutil", ["-convert", "json", "-o", "-", o.entitlements])) as Record<
     string,
     unknown
@@ -206,7 +214,7 @@ export function signRuntime(o: RuntimeSigning): SignedCode {
     if (problems.length > 0) throw new Error(problems.join("; "));
     if (o.certificate && !signed.team) throw new Error("the runtime was signed with a certificate that names no team");
     if (!jitWorks(o.target)) throw new Error("the signed runtime does not compile JavaScript: its JIT is off");
-    return signed;
+    return { ...signed, source };
   } catch (error) {
     // Nothing half right is left for the bundler to pick up.
     rmSync(o.target, { force: true });

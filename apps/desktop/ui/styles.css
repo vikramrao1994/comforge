@@ -746,12 +746,13 @@ dialog.artifact-viewer::backdrop { background: rgb(2 6 23 / 0.35); }
 /* ── Repository Health (issue #216) ────────────────────────────────────────────────────────── */
 .audit-line { margin-top: var(--desk-space-3); display: flex; align-items: center; gap: var(--desk-space-3); flex-wrap: wrap; color: var(--ui-text-toned); font-size: var(--desk-text-meta); }
 .health-tiles { list-style: none; margin: var(--desk-space-3) 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: var(--desk-space-2); }
-.health-tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--desk-space-2); align-items: center; align-content: start; width: 100%; height: 100%; text-align: left; padding: var(--desk-space-2) var(--desk-space-3); border-radius: var(--radius-group); background: var(--surface-inset); }
+.health-tile { display: flex; flex-wrap: wrap; gap: 2px var(--desk-space-2); align-items: center; align-content: start; justify-content: space-between; width: 100%; height: 100%; text-align: left; padding: var(--desk-space-2) var(--desk-space-3); border-radius: var(--radius-group); background: var(--surface-inset); }
 button.health-tile { cursor: pointer; }
 button.health-tile:hover { background: var(--surface-row-hover); }
 button.health-tile[aria-pressed="true"] { background: var(--surface-row-current); box-shadow: inset 0 -2px 0 var(--ui-primary); }
-.health-tile small { grid-column: 1 / -1; color: var(--ui-text-toned); font-size: var(--desk-text-label); line-height: 1.35; }
-.health-tile-name { display: inline-flex; align-items: center; gap: var(--desk-space-2); font-weight: 600; color: var(--ui-text-highlighted); }
+.health-tile small { flex: 1 0 100%; color: var(--ui-text-toned); font-size: var(--desk-text-label); line-height: 1.35; }
+.health-tile-name svg { flex: none; }
+.health-tile-name { white-space: nowrap; display: inline-flex; align-items: center; gap: var(--desk-space-2); font-weight: 600; color: var(--ui-text-highlighted); }
 .finding-list { list-style: none; margin: var(--desk-space-2) 0 0; padding: 0; }
 .finding { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--desk-space-1) var(--desk-space-3); align-items: start; padding: var(--desk-space-3) 0; }
 .finding + .finding { border-top: 1px solid var(--border-subtle); }
@@ -801,6 +802,7 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .finding-inspector { display: grid; gap: var(--desk-space-2); align-content: start; min-width: 0; padding: var(--desk-space-3) var(--desk-space-4); border-radius: var(--radius-group); box-shadow: inset 0 0 0 1px var(--border-subtle); overflow-wrap: anywhere; }
 .finding-inspector p { margin: 0; }
 .finding-inspector-head { display: flex; align-items: center; gap: var(--desk-space-2); }
+.finding-split > .finding-list { max-height: calc(100vh - 9rem); overflow: auto; }
 .finding-split > .finding-inspector { position: sticky; top: var(--desk-space-2); max-height: calc(100vh - 9rem); overflow: auto; }
 .finding-inspector dl.facts { grid-template-columns: max-content minmax(0, 1fr); gap: var(--desk-space-1) var(--desk-space-3); font-size: var(--desk-text-meta); }
 .rule-glyph { margin-top: 3px; color: var(--ui-text-toned); }
@@ -816,16 +818,19 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
    goes is where its ends are, and the chosen domain's words. */
 .graph { position: relative; height: calc(var(--graph-rows) * 5.25rem); margin: var(--desk-space-3) 0 var(--desk-space-4); }
 .graph-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
-.graph-line { fill: none; stroke: var(--ui-border-accented); stroke-width: 1px; vector-effect: non-scaling-stroke; opacity: 0.55; transition: opacity var(--motion-fast) var(--motion-ease-standard); }
-.graph[data-chosen] .graph-line { opacity: 0.15; }
+.graph-line { fill: none; stroke: var(--ui-text-muted); stroke-width: 1px; vector-effect: non-scaling-stroke; opacity: 1; transition: opacity var(--motion-fast) var(--motion-ease-standard); }
+.graph[data-chosen] .graph-line { opacity: 0.25; }
 .graph .graph-line[data-near] { opacity: 1; stroke: var(--ui-primary); stroke-width: 2px; }
 .graph-line[data-unlisted] { stroke-dasharray: 4 3; }
-.graph-node { position: absolute; left: calc(var(--x) - 8.75%); top: calc(var(--y) - 1.75rem); display: grid; place-content: center; justify-items: center; gap: 1px; width: 17.5%; height: 3.5rem; padding: 0 var(--desk-space-1); border-radius: var(--radius-group); background: var(--desk-sheet); box-shadow: inset 0 0 0 1px var(--ui-border-accented); cursor: pointer; transition: box-shadow var(--motion-fast) var(--motion-ease-standard); }
+.graph-node { overflow: hidden; position: absolute; left: calc(var(--x) - 8.75%); top: calc(var(--y) - 1.75rem); display: grid; place-content: center; justify-items: center; gap: 1px; width: 17.5%; height: 3.5rem; padding: 0 var(--desk-space-1); border-radius: var(--radius-group); background: var(--desk-sheet); box-shadow: inset 0 0 0 1px var(--ui-border-accented); cursor: pointer; transition: box-shadow var(--motion-fast) var(--motion-ease-standard); }
 .graph-node:hover { box-shadow: inset 0 0 0 1px var(--ui-primary); }
 .graph-node[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ui-primary); }
 .graph-node[data-far] { box-shadow: inset 0 0 0 1px var(--border-subtle); }
 .graph-node[data-far] .graph-name { font-weight: 400; color: var(--ui-text-toned); }
-.graph-name { max-width: 100%; font-size: var(--desk-text-meta); font-weight: 600; text-align: center; color: var(--ui-text-highlighted); overflow-wrap: anywhere; }
+.graph-name { max-width: 100%; font-size: var(--desk-text-meta); font-weight: 600; text-align: center; color: var(--ui-text-highlighted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.graph-node { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+/* In view however tall the picture is, while any of it is. */
+.graph-inspector { position: sticky; bottom: 0; z-index: 2; max-height: 45vh; overflow: auto; background: var(--desk-sheet); }
 .graph-node small { font-size: var(--desk-text-label); font-variant-numeric: tabular-nums; color: var(--ui-text-toned); }
 .graph-flag { position: absolute; top: 4px; right: 4px; color: var(--ui-warning); }
 /* Seven tabs in the smallest window: words alone, and a second line rather than one cut off. */

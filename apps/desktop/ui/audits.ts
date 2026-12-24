@@ -277,7 +277,7 @@ const IDLE: CheckState[] = ["not-applicable", "not-checked"];
 /** One category of a run: what its checks and findings say, never more. */
 export function category(
   scope: Scope,
-  run: Pick<Run, "checks" | "scopes"> | null,
+  run: (Pick<Run, "checks" | "scopes"> & { hasReport?: boolean }) | null,
   findings: readonly Finding[] | null,
 ): Category {
   const of = (text: string, tone: Label["tone"], detail: string): Category => ({
@@ -289,7 +289,9 @@ export function category(
   const checks = run.checks.filter((c) => c.scope === scope && !c.id.startsWith("deep."));
   const active = checks.filter((c) => c.state === "running" || c.state === "pending");
   const ran = checks.filter((c) => !IDLE.includes(c.state));
-  const parts = `${ran.length} of ${checks.length} check${checks.length === 1 ? "" : "s"} applied`;
+  // Finished is what a check did, not that it was meant to: one that waits, runs or was stopped did not.
+  const finished = checks.filter((c) => c.state === "pass" || c.state === "findings");
+  const parts = `${finished.length} of ${checks.length} check${checks.length === 1 ? "" : "s"} finished`;
   if (active.length > 0) return of("Checking", "info", parts);
   const mine = (findings ?? []).filter((f) => f.scope === scope && f.severity !== "info");
   const broken = checks.filter((c) => ["incomplete", "failed", "cancelled"].includes(c.state));
@@ -312,7 +314,15 @@ export function category(
       ? of("Not checked", "neutral", reasonWords(code) ?? "Nothing ran")
       : of("Not applicable", "neutral", reasonWords(code) ?? "Nothing applies");
   }
-  return findings === null ? of("Read the report", "neutral", parts) : of("Healthy", "ok", parts);
+  if (findings === null)
+    return run.hasReport === false
+      ? of("No report", "neutral", parts)
+      : of("Read the report", "neutral", parts);
+  // Nothing found in a part is not a healthy whole: green needs every check, and every file of each.
+  const part =
+    checks.some((c) => c.state === "not-checked") ||
+    checks.some((c) => c.coverage && c.coverage.checked < c.coverage.expected);
+  return part ? of("Partly checked", "info", parts) : of("Healthy", "ok", parts);
 }
 
 export const RUN_LABEL: Record<RunState, Label> = {

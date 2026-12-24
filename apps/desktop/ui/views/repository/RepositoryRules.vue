@@ -8,6 +8,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import StatusTag from "../../components/StatusTag.vue";
 import SkeletonRows from "../../components/SkeletonRows.vue";
 import { copyText } from "../../copy.ts";
+import { withoutHome } from "../../evidenceText.ts";
 import { AREAS, type Area, areaOf, enforcement, matching, type PolicyFile, ruleEvidence, rulesFrom, standing } from "../../governance.ts";
 import { emptyDraft, isDirty, loadDraft, saveDraft } from "../../spec.ts";
 import { useDispatcher } from "../../store.ts";
@@ -64,7 +65,7 @@ function draft() {
     title: `Change the rule "${rule.title}"`,
     body: `## Motivation\n\n\n## The rule today\n\n\`\`\`text\n${ruleEvidence(rule, file.value)}\n\`\`\`\n\n## Change\n\n\n## Behaviour that must not change\n\n- Every other rule of \`${rule.path}\`\n\n## Acceptance\n\n- [ ] The policy change is a change of its own, reviewed by the owner\n- [ ] \`comforge security check\` names it as a policy change\n`,
   });
-  store.go({ name: "new" });
+  store.go({ name: "new", query: "written" });
 }
 watch(current, () => {
   replacing.value = false;
@@ -82,6 +83,7 @@ watch(current, () => {
       <li v-for="f in files" :key="f?.kind" :title="standing(f).detail"><code>{{ f?.path }}</code><StatusTag :label="standing(f).label" /></li>
     </ul>
     <SkeletonRows v-if="!known.readAt" label="Reading the repository's policies…" />
+    <p v-else-if="!rules.length && Object.values(files).some((f) => f?.unread || f?.problem)" class="muted">No rule can be shown: the files above could not be read.</p>
     <p v-else-if="!rules.length" class="muted">The repository has no rule of its own yet. Set up Comforge proposes some from its structure, below.</p>
     <template v-else>
       <div class="toolbar">
@@ -127,7 +129,7 @@ watch(current, () => {
           <p v-if="replacing" class="field-error" role="status">You have another unpublished draft. Press again to replace it.</p>
           <div class="bar">
             <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-file-text" @click="draft">{{ replacing ? "Replace it" : "Draft a change" }}</UButton>
-            <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-copy" @click="copyText(ruleEvidence(current, file), 'Rule', `${current.path}${current.pointer}`)">Copy evidence</UButton>
+            <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-copy" @click="copyText(withoutHome(ruleEvidence(current, file), handle?.path), 'Rule', `${current.path}${current.pointer}`)">Copy evidence</UButton>
           </div>
         </section>
       </div>

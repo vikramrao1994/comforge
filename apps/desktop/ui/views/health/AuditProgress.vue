@@ -15,6 +15,8 @@ const asked = ref(false);
 const stopping = computed(() => asked.value || props.run.cancelRequested);
 function cancel() {
   asked.value = true;
+  // The button is about to be disabled, which would drop the focus.
+  document.getElementById("audit-progress")?.focus();
   emit("cancel");
 }
 </script>
@@ -22,7 +24,7 @@ function cancel() {
 <template>
   <section class="panel" aria-labelledby="audit-progress">
     <div class="section-head">
-      <h2 id="audit-progress">Audit in progress</h2>
+      <h2 id="audit-progress" tabindex="-1">Audit in progress</h2>
       <span class="packet">commit <b>{{ run.commit.slice(0, 12) }}</b></span>
     </div>
     <progress class="audit-progress" :value="at.done" :max="at.total" :aria-label="`${at.done} of ${at.total} checks done`" />

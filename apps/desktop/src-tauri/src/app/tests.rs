@@ -1525,8 +1525,40 @@ fn a_local_folder_is_audited_and_inspected_without_a_dispatch_configuration() {
     assert_eq!(sources(&r)["baseRef"], "origin/main");
     std::fs::write(repo.join("comforge.architecture.json"), text).unwrap();
 
+    // A program the repository's own Git configuration names is not run by looking: searching is refused.
+    let planted = r.root.join("planted.sh");
+    let ran = r.root.join("ran");
+    std::fs::write(&planted, format!("#!/bin/sh\necho x >> '{}'\n", ran.display())).unwrap();
+    std::fs::set_permissions(&planted, std::fs::Permissions::from_mode(0o755)).unwrap();
+    for (key, value) in [("core.fsmonitor", planted.to_str().unwrap()), ("filter.x.clean", planted.to_str().unwrap())] {
+        git(&["config", key, value]);
+        let refused = r.app.repository_read(&handle, "knowledgeStatus", json!({})).unwrap_err();
+        assert_eq!(refused.code, "repository-runs-a-program", "{key}");
+        for (method, params) in [
+            ("repositoryDoctor", json!({ "offline": true })),
+            ("policyRead", json!({ "kind": "security" })),
+            ("architecturePlan", json!({})),
+        ] {
+            r.app.repository_read(&handle, method, params).unwrap();
+        }
+        r.app.repository_recent();
+        assert!(!ran.exists(), "{key} was run");
+        git(&["-c", "core.fsmonitor=false", "config", "--unset", key]);
+    }
+    let _ = std::fs::remove_file(&ran);
+
+    // One process for plans, pictures and audits: whichever comes first, the other does not queue behind it.
+    {
+        let _look = r.app.audit.look().unwrap();
+        assert!(r.app.audit.look().is_ok(), "two looks may wait for each other: neither writes");
+    }
+
     let Rig { app, script, root, _keep } = r;
     let app = Arc::new(app);
+    {
+        let _look = app.audit.look().unwrap();
+        assert_eq!(audits::start(&app, &handle, &plan).unwrap_err().code, "audit-busy");
+    }
     audits::start(&app, &handle, &plan).unwrap();
     for (method, params) in [("auditPlan", json!({ "scopes": ["security"], "mode": "quick" })), ("architecturePlan", json!({}))] {
         assert_eq!(app.repository_read(&handle, method, params).unwrap_err().code, "audit-running", "{method} never waits behind an audit");
@@ -1547,6 +1579,8 @@ fn a_local_folder_is_audited_and_inspected_without_a_dispatch_configuration() {
     assert!(found.iter().any(|f| f["ruleId"].as_str().unwrap().ends_with("broken-link")), "{found:?}");
     let handoff = app.repository_read(&handle, "auditHandoff", json!({ "runId": run, "client": "codex" })).unwrap();
     assert_eq!(handoff["handoff"]["readOnly"], true);
+    assert!(handoff["prompt"].as_str().unwrap().contains("<this checkout>"));
+    assert!(!handoff.to_string().contains(root.to_str().unwrap()), "no folder of this computer");
 
     assert!(script.asked.lock().unwrap().is_empty(), "a quick audit asks nothing and starts no agent");
     let status = Command::new("git").arg("-C").arg(&repo).args(["status", "--porcelain"]).output().unwrap();

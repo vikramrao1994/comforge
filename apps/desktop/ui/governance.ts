@@ -18,6 +18,8 @@ export interface PolicyFile {
   revision: string | null;
   value: Policy | null;
   problem: string | null;
+  /** The file could not be read at all: nothing is known of it, and nothing is counted. */
+  unread?: string;
   sources?: {
     working: string | null;
     head: string | null;
@@ -45,6 +47,7 @@ export function standing(file: PolicyFile | null | undefined): { label: Label; d
     detail,
   });
   if (!file) return of("Not read", "neutral", "This file has not been read yet.");
+  if (file.unread) return of("Could not be read", "error", file.unread);
   const s = file.sources;
   if (!file.exists)
     return s?.head || s?.base
@@ -154,8 +157,8 @@ const sentence = (id: string) => {
 };
 const consequenceOf = (rule: Record<string, unknown>): Label => {
   const level = rule.severity ?? rule.action;
-  if (level === "error" || level === "deny") return { text: "Stops the check", tone: "error" };
-  if (level === "warning" || level === "warn") return { text: "Warns", tone: "warn" };
+  if (level === "error" || level === "deny") return { text: "Stops the check", tone: "info" };
+  if (level === "warning" || level === "warn") return { text: "Warns", tone: "neutral" };
   return { text: level ? String(level) : "Not stated", tone: "neutral" };
 };
 /** Values a rule names, short: never a whole object, and never more than a few. */
@@ -257,7 +260,7 @@ function configRules(file: PolicyFile): PolicyRule[] {
           : "Must pass on the exact commit before Comforge delivers it.",
         consequence: optional
           ? { text: "Optional", tone: "neutral" }
-          : { text: "Blocks delivery", tone: "error" },
+          : { text: "Blocks delivery", tone: "info" },
         why: null,
         fix: null,
         facts: [
@@ -288,7 +291,7 @@ function configRules(file: PolicyFile): PolicyRule[] {
             : "Off by default: each task may opt in.",
       consequence:
         mode === "enforce"
-          ? { text: "Blocks delivery", tone: "error" }
+          ? { text: "Blocks delivery", tone: "info" }
           : mode === "observe"
             ? { text: "Records", tone: "info" }
             : { text: "Off", tone: "neutral" },
@@ -313,7 +316,7 @@ function configRules(file: PolicyFile): PolicyRule[] {
           : mode === "operator"
             ? "The person who runs Comforge authorizes its writes, within the capabilities below."
             : "Nobody is named, so every write is refused.",
-      consequence: { text: "Refuses the write", tone: "error" },
+      consequence: { text: "Refuses the write", tone: "info" },
       why: null,
       fix: null,
       facts: [{ label: "Capabilities", value: texts(security.capabilities).join(", ") || "none" }],
@@ -338,6 +341,11 @@ export function enforcement(
   area: Area,
   config: PolicyFile | null | undefined,
 ): { text: string; known: boolean } {
+  if (area === "validation" && standing(config).label.tone !== "ok")
+    return {
+      known: false,
+      text: "comforge verify runs the commands of the base branch, and this file is not known to be that one.",
+    };
   if (area === "validation")
     return {
       known: true,

@@ -35,7 +35,13 @@ impl App {
     /// The folders chosen here before, newest first, that are still checkouts. Nothing is searched for.
     pub fn repository_recent(&self) -> Value {
         let there = crate::recent::read(&self.recent_file()).into_iter().filter(|p| canonical_checkout(p).is_ok_and(|real| real == *p));
-        Value::Array(there.map(|p| self.describe(&self.workspace.register(p.clone()), &p)).collect())
+        let there: Vec<_> = there.map(|p| (self.workspace.register(p.clone()), p)).collect();
+        // Side by side: one folder on a slow disk does not hold the others.
+        let described = std::thread::scope(|s| {
+            let asked: Vec<_> = there.iter().map(|(handle, p)| s.spawn(move || self.describe(handle, p))).collect();
+            asked.into_iter().filter_map(|t| t.join().ok()).collect()
+        });
+        Value::Array(described)
     }
 
     /// Takes a folder off that list. The folder itself is not touched.
@@ -86,6 +92,40 @@ impl App {
         }
     }
 
+    /// Issue #223: the pinned knowledge package asks Git for the folder's state without switching off what the
+    /// repository's own configuration names, and Git then runs it (`core.fsmonitor`, a content filter).
+    /// A folder that was only opened must not run anything, so one that names a program is refused. A
+    /// routed repository is one the person lets agents work in, and is read as before.
+    fn names_no_program(&self, checkout: &Path) -> Result<()> {
+        let config = self.read("configRead", json!({}))?;
+        let routed = config["config"]["repositories"].as_object().is_some_and(|all| {
+            all.values().any(|r| r["checkout"].as_str().and_then(|c| Path::new(c).canonicalize().ok()).as_deref() == Some(checkout))
+        });
+        if routed {
+            return Ok(());
+        }
+        let extra = self.prefs().extra_path;
+        for scope in ["--local", "--worktree"] {
+            let named = r"^(core\.fsmonitor|filter\..*\.(clean|smudge|process))$";
+            let Some(found) = crate::tools::git(&extra, checkout, &["config", scope, "--includes", "--get-regexp", named]) else {
+                continue;
+            };
+            let program = found.lines().find(|line| {
+                let value = line.split_once(' ').map_or("", |(_, v)| v.trim());
+                let own = ["", "true", "false", "yes", "no", "on", "off", "1", "0"].contains(&value.to_ascii_lowercase().as_str());
+                !own && !value.starts_with("git-lfs ")
+            });
+            if let Some(line) = program {
+                let key = line.split(' ').next().unwrap_or("core.fsmonitor");
+                return Err(AppError::new(
+                    "repository-runs-a-program",
+                    format!("this folder's Git configuration names a program ({key}) that Git would run while it is searched, so it is not searched here"),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// Issue #223: whether a policy file as it is in the folder is the committed one, and the one on the
     /// remote's base branch as last fetched. Blob ids are compared, without a filter of the
     /// repository's; no content is read here, and nothing is fetched.
@@ -133,14 +173,18 @@ impl App {
         params["checkout"] = json!(checkout.to_string_lossy());
         self.ready()?;
         let asked = params["repositoryKey"].as_str().map(str::to_owned);
-        // Issue #223: this would wait behind the audit in the same process, and giving up on it ends that
-        // process: a second look must never be what stops an audit.
-        if matches!(method, "auditPlan" | "architecturePlan") && self.audit.state()["state"] == "running" {
-            return Err(AppError::new("audit-running", "an audit is running; wait for it or cancel it, then try again"));
+        let _look = matches!(method, "auditPlan" | "architecturePlan").then(|| self.audit.look()).transpose()?;
+        if method.starts_with("knowledge") {
+            self.names_no_program(&checkout)?;
         }
         let mut result = self.client(method).call(method, params, NETWORK_TIMEOUT)?.result;
         if method == "policyRead" {
             result["sources"] = self.policy_sources(&checkout, &result);
+        }
+        if method == "auditHandoff" {
+            // The prompt is made to be copied out of here: this computer's folders stay out of it.
+            let home = self.info.launcher.env.iter().find(|(k, _)| k == "HOME").map(|(_, v)| v.clone()).unwrap_or_default();
+            audits::without_paths(&mut result, &[(&checkout.to_string_lossy(), "<this checkout>"), (&home, "~")]);
         }
         if method == "auditPlan" {
             self.audit.remember(handle, asked.as_deref(), &result["plan"]);

@@ -29,7 +29,7 @@ import {
   severityLabel,
   supportsAudits,
 } from "../audits.ts";
-import { type AuditTab, useAudits } from "../auditStore.ts";
+import { type AuditTab, MOST_SELECTED, useAudits } from "../auditStore.ts";
 import { shortTime } from "../model.ts";
 import { usageWords } from "../profiles.ts";
 import { useDispatcher } from "../store.ts";
@@ -74,7 +74,7 @@ watch(
     if (at.startsWith("key:")) void audits.show(at.slice(4));
     else {
       const folder = workspace.localBy(at.slice(6));
-      if (folder && audits.place !== at) void audits.show(null, folder);
+      if (folder) void audits.show(null, folder);
     }
   },
   { immediate: true },
@@ -92,7 +92,7 @@ const starting = computed(() => audits.planning || (audits.running && !live.valu
 const report = computed(() => audits.report);
 const findings = computed(() => report.value?.findings ?? null);
 const covered = computed(
-  () => SCOPES.filter((s) => !["Not checked", "Not applicable"].includes(category(s.value, run.value, findings.value).label.text)).length,
+  () => SCOPES.filter((s) => (run.value?.checks ?? []).some((c) => c.scope === s.value && (c.state === "pass" || c.state === "findings"))).length,
 );
 
 const shown = computed(() => filtered(findings.value ?? [], audits.filter));
@@ -114,22 +114,58 @@ async function onFindingKey(event: KeyboardEvent) {
 }
 // An audit that ended while it was watched: its findings arrive, once. Coming back shows them at rest.
 const arriving = computed(() => audits.arrived !== null && audits.arrived === run.value?.runId);
-watch(
-  () => audits.open,
-  () => {
-    remediating.value = false;
-  },
-);
-
-const remediating = ref(false);
-async function preview() {
-  remediating.value = true;
+/** Said to who cannot see the screen change: the end of an audit that was watched here. */
+const ended = ref("");
+watch(live, async (now, was) => {
+  if (now) {
+    ended.value = "";
+    await focusOn("audit-progress");
+  } else if (was && run.value) {
+    const n = Object.values(run.value.counts).reduce((a, b) => a + b, 0);
+    ended.value = `Audit ${run.value.state}: ${n} finding${n === 1 ? "" : "s"}.`;
+    // Only if the person was at what just went away.
+    const at = document.activeElement;
+    if (at === document.body || at?.closest('[aria-labelledby="audit-progress"]')) await focusOn("audit-result");
+  }
+});
+/** Moves focus to what replaced the control that was pressed, so that it never falls to the page. */
+async function focusOn(id: string) {
   await nextTick();
-  document.getElementById("remediation-title")?.focus();
+  document.getElementById(id)?.focus();
 }
+
+const remediating = ref(audits.drafting !== null);
+const preview = () => {
+  remediating.value = true;
+  return focusOn("remediation-title");
+};
+function closeDraft() {
+  remediating.value = false;
+  audits.drafting = null;
+  void focusOn(current.value ? `finding-${current.value.fingerprint}` : "audit-tab-findings");
+}
+function clearSelection() {
+  audits.selected = [];
+  void focusOn(current.value ? `finding-${current.value.fingerprint}` : "audit-tab-findings");
+}
+function closeSetup() {
+  setup.value = false;
+  void focusOn("choose-checks");
+}
+const full = computed(() => audits.selected.length >= MOST_SELECTED);
+/** The repository's own page, whose tasks led here. */
+const home = computed(() => {
+  const { repositoryKey, handle } = audits.route();
+  return { name: "repository" as const, query: "overview", ...(repositoryKey ? { repositoryKey } : { handle }) };
+});
+const missing = computed(() => Boolean(workspace.local && store.route.handle && !workspace.localBy(store.route.handle)));
 /** This finding, with whatever was selected beside it. */
 function draft(fingerprint: string) {
-  if (!audits.selected.includes(fingerprint)) audits.toggle(fingerprint);
+  if (!audits.selected.includes(fingerprint)) {
+    // A full selection has no room for it: then it is drafted alone.
+    if (full.value) audits.selected = [];
+    audits.toggle(fingerprint);
+  }
   void preview();
 }
 async function openSetup(scopes?: Scope[]) {
@@ -140,6 +176,7 @@ async function openSetup(scopes?: Scope[]) {
 }
 /** The same scopes at what the ref names now. */
 const again = () => openSetup(run.value?.scopes);
+const busy = computed(() => audits.running || audits.planning || audits.elsewhere !== null || !audits.handle);
 const ready = computed(() => Boolean(chosen.value) && engineReady.value && !audits.unsupported);
 
 const TABS = computed<{ value: AuditTab; label: string; icon: string; count?: number }[]>(() => [
@@ -164,7 +201,7 @@ async function choose() {
 const leaveAtOnce = (_el: Element, done: () => void) => done();
 onBeforeUnmount(() => {
   audits.arrived = null;
-  if (!audits.running) audits.stop();
+  if (!audits.running && !audits.elsewhere) audits.stop();
 });
 </script>
 
@@ -173,15 +210,16 @@ onBeforeUnmount(() => {
     <div>
       <h1 tabindex="-1">Repository Health</h1>
       <p class="lead">
-        <template v-if="run">{{ run.ref }} · <code>{{ run.commit.slice(0, 12) }}</code></template>
+        <template v-if="run">{{ audits.name }} · {{ run.ref }} · <code>{{ run.commit.slice(0, 12) }}</code></template>
         <template v-else>What a repository's own commit shows, with evidence. No score.</template>
       </p>
     </div>
     <div class="bar">
+      <UButton v-if="audits.handle" color="neutral" variant="ghost" icon="i-lucide-folder-git-2" @click="store.go(home)">Open repository</UButton>
       <USelect v-if="repositories.length > 1" v-model="chosen" :items="repositories" aria-label="Repository" />
       <template v-if="ready && !setup">
-        <UButton color="neutral" variant="outline" icon="i-lucide-scan-search" :disabled="audits.running || audits.planning || !audits.handle" @click="openSetup()">Choose checks</UButton>
-        <UButton icon="i-lucide-play" :loading="starting" :disabled="audits.running || audits.planning || !audits.handle" @click="audits.quick()">Run quick audit</UButton>
+        <UButton id="choose-checks" color="neutral" variant="outline" icon="i-lucide-scan-search" :disabled="busy" @click="openSetup()">Choose checks</UButton>
+        <UButton icon="i-lucide-play" :loading="starting" :disabled="busy" @click="audits.quick()">Run quick audit</UButton>
       </template>
     </div>
   </div>
@@ -193,12 +231,16 @@ onBeforeUnmount(() => {
     This version's bundled engine has no repository audits. They need @comforge/cli {{ AUDIT_NEEDS.cli }} and @comforge/dispatch {{ AUDIT_NEEDS.dispatch }}, which a later version of Comforge Studio bundles.
   </AppNotice>
   <template v-else>
+    <p class="sr-only" role="status">{{ ended }}</p>
     <ErrorNotice :error="audits.problem" />
-    <AuditSetup v-if="setup && audits.handle" :initial="initial" @close="setup = false" @started="setup = false" />
+    <AppNotice v-if="missing" tone="error">This folder is not open any more. Choose it again under Repositories.</AppNotice>
+    <AppNotice v-if="audits.elsewhere">The audit of {{ audits.elsewhere.name }} is still running. One runs at a time. <UButton size="xs" color="neutral" variant="outline" @click="store.go(audits.elsewhere.route)">Open it</UButton></AppNotice>
+    <AppNotice v-if="run && audits.dirtyPlan === run.planId">The folder has uncommitted changes. They are not part of this audit.</AppNotice>
+    <AuditSetup v-if="setup && audits.handle" :initial="initial" @close="closeSetup" @started="setup = false" />
 
     <SkeletonRows v-if="audits.loading" label="Reading this repository's audits…" />
     <EmptyState
-      v-else-if="!run && !setup"
+      v-else-if="!run && !setup && !starting && audits.listed"
       title="This repository has not been audited"
       body="A quick audit reads one commit with fixed checks, usually in seconds. It runs nothing of the repository and changes nothing. A deep audit is under Choose checks: it starts an agent, and asks first."
       icon="i-lucide-heart-pulse"
@@ -208,7 +250,7 @@ onBeforeUnmount(() => {
     <AuditProgress v-if="run && live" :run="run" @cancel="audits.cancel()" />
 
     <template v-else-if="run">
-      <div class="audit-line">
+      <div id="audit-result" class="audit-line" tabindex="-1">
         <StatusTag :label="RUN_LABEL[run.state]" />
         <span>{{ shortTime(run.startedAt) }} · {{ run.mode === "deep" ? "Deep audit" : "Quick audit" }} · {{ covered }} of {{ SCOPES.length }} categories checked</span>
       </div>
@@ -223,7 +265,7 @@ onBeforeUnmount(() => {
 
       <HealthMatrix :run="run" :findings="findings" :chosen="audits.filter.scope" @choose="(s) => { audits.filter.scope = audits.filter.scope === s ? 'all' : s; audits.tab = 'findings'; }" />
 
-      <AuditRemediation v-if="remediating" @close="remediating = false" />
+      <AuditRemediation v-if="remediating" @close="closeDraft" />
 
       <section class="inspector" aria-label="Audit">
         <div class="tabs" role="tablist" aria-label="Audit" @keydown="onTabKey">
@@ -260,6 +302,7 @@ onBeforeUnmount(() => {
                 >{{ severityLabel(s.severity).text }} <span class="tab-count">{{ s.count }}</span></UButton>
               </div>
             </div>
+            <p v-if="report?.omitted" class="pref-note">{{ report.omitted }} more finding{{ report.omitted === 1 ? " was" : "s were" }} left out of the report by the engine's limit. Audit fewer categories to see them.</p>
             <p v-if="!report" class="muted">{{ run.hasReport ? "Reading the report…" : "There is no report to show." }}</p>
             <p v-else-if="!shown.length" class="muted">
               {{ findings?.length ? "No finding matches." : "The checks that finished reported nothing. See Checks for what did not run." }}
@@ -269,7 +312,7 @@ onBeforeUnmount(() => {
                 <li v-for="f in shown" :key="f.fingerprint" class="finding" :data-current="current?.fingerprint === f.fingerprint || undefined">
                   <UCheckbox
                     :model-value="audits.selected.includes(f.fingerprint)"
-                    :disabled="notSelectable(f) !== null"
+                    :disabled="notSelectable(f) !== null || (full && !audits.selected.includes(f.fingerprint))"
                     :title="notSelectable(f) ?? undefined"
                     :aria-label="`Select: ${f.title}`"
                     @update:model-value="audits.toggle(f.fingerprint)"
@@ -291,8 +334,8 @@ onBeforeUnmount(() => {
               <FindingInspector v-if="current" :key="current.fingerprint" :finding="current" :run="run" :evidence="evidenceOf(current)" @draft="draft(current.fingerprint)" />
             </div>
             <div v-if="audits.selected.length" class="save-bar" role="region" aria-label="Selected findings">
-              <p><strong>{{ audits.selected.length }} finding{{ audits.selected.length === 1 ? "" : "s" }} selected</strong></p>
-              <UButton color="neutral" variant="ghost" @click="audits.selected = []">Clear</UButton>
+              <p><strong>{{ audits.selected.length }} finding{{ audits.selected.length === 1 ? "" : "s" }} selected</strong><template v-if="full">, the most one draft takes</template></p>
+              <UButton color="neutral" variant="ghost" @click="clearSelection">Clear</UButton>
               <UButton icon="i-lucide-file-text" @click="preview">Draft from selection</UButton>
             </div>
           </div>

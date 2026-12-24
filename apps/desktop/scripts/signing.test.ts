@@ -72,7 +72,13 @@ describe.skipIf(process.platform !== "darwin" || !published)("signing the pinned
     signRuntime({ source: process.execPath, target, entitlements: plist, certificate: null, ...more });
 
   test("ad hoc: exactly the JIT, hardened, and it really compiles; without the entitlement it does not", () => {
-    expect(sign()).toEqual({ path: RUNTIME, entitlements: { [JIT]: true }, hardenedRuntime: true, team: null });
+    expect(sign()).toMatchObject({
+      path: RUNTIME,
+      entitlements: { [JIT]: true },
+      hardenedRuntime: true,
+      team: null,
+      source: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
     expect(isMachO(target)).toBe(true);
     expect(jitWorks(target)).toBe(true);
     spawnSync("codesign", ["--force", "-s", "-", "--options", "runtime", target]);
@@ -87,7 +93,10 @@ describe.skipIf(process.platform !== "darwin" || !published)("signing the pinned
     const foreign = path.join(dir, "foreign");
     copyFileSync(process.execPath, foreign);
     spawnSync("codesign", ["--force", "-s", "-", foreign]);
-    expect(() => sign({ source: foreign })).toThrow("not by Bun's publisher");
+    expect(() => sign({ source: foreign })).toThrow("not signed by Bun's publisher");
+    // The publisher's team can be written into anyone's signature; its certificate cannot.
+    spawnSync("codesign", ["--force", "-s", "-", "--team-identifier", "7FRXF46ZSN", foreign]);
+    expect(() => sign({ source: foreign })).toThrow("not signed by Bun's publisher");
     const changed = path.join(dir, "changed");
     copyFileSync(process.execPath, changed);
     appendFileSync(changed, "x");

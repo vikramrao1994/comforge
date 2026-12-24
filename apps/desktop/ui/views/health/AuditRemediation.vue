@@ -4,7 +4,7 @@
  * specification, where the engine's dry run, the native confirmation and the repository's own
  * authorization are the same as for any other. Nothing is published from this panel.
  */
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppNotice from "../../components/AppNotice.vue";
 import CopyForAgent from "../../components/CopyForAgent.vue";
 import MarkdownView from "../../components/MarkdownView.vue";
@@ -16,31 +16,47 @@ import { useDispatcher } from "../../store.ts";
 const emit = defineEmits<{ close: [] }>();
 const audits = useAudits();
 const store = useDispatcher();
-const ticket = ref("");
-const title = ref("");
-const body = ref("");
-const risk = ref("");
-const edited = ref(false);
+/** Kept in the store as it is typed: leaving the screen loses none of it. */
+const field = <K extends "ticket" | "title" | "body">(name: K) =>
+  computed({
+    get: () => audits.drafting?.[name] ?? "",
+    set: (v: string) => {
+      if (audits.drafting) Object.assign(audits.drafting, { [name]: v, edited: true });
+    },
+  });
+const [ticket, title, body] = [field("ticket"), field("title"), field("body")];
 const replacing = ref(false);
 const loading = ref(false);
 
+// The newest selection's draft wins, whatever order the answers come in.
+let generation = 0;
 async function read() {
+  const mine = ++generation;
+  const { place, open, selected } = audits;
+  const from = [...selected];
+  if (!open || from.length === 0) return;
   loading.value = true;
   const d = await audits.draft();
+  if (mine !== generation) return;
   loading.value = false;
-  if (!d) return;
-  ticket.value = d.suggestedTicket;
-  title.value = d.title;
-  body.value = d.body;
-  risk.value = d.risk;
-  edited.value = false;
+  if (!d || audits.place !== place) return;
+  audits.drafting = { run: open, from, ticket: d.suggestedTicket, title: d.title, body: d.body, risk: d.risk, edited: false };
 }
-onMounted(read);
+onMounted(() => {
+  if (!audits.drafting) void read();
+});
+onBeforeUnmount(() => {
+  generation += 1;
+});
+const differs = computed(() => {
+  const d = audits.drafting;
+  return Boolean(d && audits.selected.length && (d.run !== audits.open || [...d.from].sort().join() !== [...audits.selected].sort().join()));
+});
 // Another selection is another draft; the person's own words are never replaced under them.
 watch(
   () => audits.selected.join(),
   () => {
-    if (!edited.value && audits.selected.length) void read();
+    if (!audits.drafting?.edited && audits.selected.length) void read();
   },
 );
 function proceed() {
@@ -50,7 +66,8 @@ function proceed() {
     return;
   }
   saveDraft({ ...emptyDraft("audit"), repositoryKey: audits.key, commit: audits.run?.commit ?? null, repositoryName: audits.name, ticket: ticket.value.trim(), title: title.value.trim().slice(0, 256), body: body.value });
-  store.go({ name: "new" });
+  audits.drafting = null;
+  store.go({ name: "new", query: "written" });
 }
 const complete = computed(() => Boolean(ticket.value.trim() && title.value.trim() && body.value.trim()));
 const prompt = (client: PromptClient) =>
@@ -66,20 +83,21 @@ const prompt = (client: PromptClient) =>
     <p v-if="loading" class="muted">Drafting from {{ audits.selected.length }} finding{{ audits.selected.length === 1 ? "" : "s" }}…</p>
     <template v-else-if="body">
       <AppNotice v-if="audits.run && !audits.run.current" tone="warn">The findings are about an older commit. Audit again first, or check that they still hold.</AppNotice>
+      <AppNotice v-if="differs && audits.drafting?.edited" tone="warn">You edited this draft, and the selection has changed since: it covers {{ audits.drafting.from.length }} finding{{ audits.drafting.from.length === 1 ? "" : "s" }}, not the {{ audits.selected.length }} selected now. <UButton size="xs" color="neutral" variant="outline" @click="read">Draft again, without my changes</UButton></AppNotice>
       <div class="grid">
         <div>
           <label for="remediation-ticket">Ticket</label>
-          <UInput id="remediation-ticket" v-model="ticket" class="w-full" maxlength="40" @update:model-value="edited = true" />
+          <UInput id="remediation-ticket" v-model="ticket" class="w-full" maxlength="40" />
           <small class="muted">The same selection always gets this ticket, so publishing it twice finds the first issue.</small>
         </div>
         <div>
           <label for="remediation-name">Title</label>
-          <UInput id="remediation-name" v-model="title" class="w-full" maxlength="256" @update:model-value="edited = true" />
-          <small class="muted">Risk: {{ risk }}</small>
+          <UInput id="remediation-name" v-model="title" class="w-full" maxlength="256" />
+          <small class="muted">Risk: {{ audits.drafting?.risk }}</small>
         </div>
       </div>
       <div class="editor">
-        <textarea v-model="body" class="editor-text" aria-label="Specification" spellcheck="true" maxlength="60000" @input="edited = true" />
+        <textarea v-model="body" class="editor-text" aria-label="Specification" spellcheck="true" maxlength="60000" />
         <div class="editor-preview"><MarkdownView :source="body" /></div>
       </div>
       <AppNotice v-if="replacing" tone="warn">You have another unpublished specification draft. Continuing replaces it.</AppNotice>

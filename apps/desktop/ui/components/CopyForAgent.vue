@@ -5,6 +5,7 @@
  */
 import { ref } from "vue";
 import ChoiceControl from "./ChoiceControl.vue";
+import { useAudits } from "../auditStore.ts";
 import { copyText } from "../copy.ts";
 import { PROMPT_CLIENTS, type PromptClient, withoutHome } from "../evidenceText.ts";
 
@@ -16,11 +17,15 @@ let generation = 0;
 async function text(): Promise<string | null> {
   const mine = ++generation;
   working.value = true;
-  const made = await props.make(client.value);
-  // Another choice was made meanwhile: this text is for the one before.
-  if (mine !== generation) return null;
-  working.value = false;
-  return made === null ? null : withoutHome(made);
+  try {
+    const made = await props.make(client.value);
+    // Another choice was made meanwhile: this text is for the one before.
+    return made === null || mine !== generation ? null : withoutHome(made, useAudits().folder);
+  } catch {
+    return null;
+  } finally {
+    if (mine === generation) working.value = false;
+  }
 }
 async function copy() {
   const t = await text();

@@ -134,9 +134,12 @@ async function openHit(key: string, hit: KnowledgeHit) {
   if (!handle) return;
   open.value = { key, hit, outline: null, section: null, error: null };
   try {
-    open.value.outline = await bridge.repositoryRead<KnowledgeGet>(handle, "knowledgeGet", { path: hit.document.path });
+    const outline = await bridge.repositoryRead<KnowledgeGet>(handle, "knowledgeGet", { path: hit.document.path });
+    // Another result was opened while this one was read.
+    if (open.value?.hit !== hit) return;
+    open.value.outline = outline;
     const first = hit.sections[0];
-    if (first) await openSection(first.heading);
+    if (first && open.value?.hit === hit) await openSection(first.heading);
   } catch (error) {
     if (open.value) open.value.error = isNativeError(error) ? error.message : String(error);
   }
@@ -146,7 +149,8 @@ async function openSection(heading: string) {
   const handle = o ? sources.value[o.key]?.handle : null;
   if (!o || !handle) return;
   try {
-    o.section = await bridge.repositoryRead<KnowledgeGet>(handle, "knowledgeGet", { path: o.hit.document.path, section: heading.slice(0, 200) });
+    const section = await bridge.repositoryRead<KnowledgeGet>(handle, "knowledgeGet", { path: o.hit.document.path, section: heading.slice(0, 200) });
+    o.section = section;
     o.error = null;
   } catch (error) {
     o.error = isNativeError(error) ? error.message : String(error);

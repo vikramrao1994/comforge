@@ -4,7 +4,7 @@
  * what is known now. It reads the repository's files and records; it starts nothing, writes nothing
  * and asks no network, and works the same whether a dispatcher runs or not.
  */
-import { computed } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 import StatusTag from "../../components/StatusTag.vue";
 import { supportsAudits } from "../../audits.ts";
 import { useAudits } from "../../auditStore.ts";
@@ -12,7 +12,7 @@ import { runtimeLabel } from "../../model.ts";
 import { type Facts, nextStep, type Task, tasks } from "../../workspace.ts";
 import { useDispatcher } from "../../store.ts";
 import type { RepositoryHandle } from "../../types.ts";
-import { type Place, useWorkspace } from "../../workspaceStore.ts";
+import { type Place, placeId, useWorkspace } from "../../workspaceStore.ts";
 
 const props = defineProps<{ place: Place; handle: RepositoryHandle | null }>();
 const emit = defineEmits<{ open: [tab: string, focus?: string] }>();
@@ -35,17 +35,26 @@ function open(task: Task) {
   if ("route" in task.target) store.go(task.target.route);
   else emit("open", task.target.tab, task.target.focus);
 }
+const pending = ref(false);
+let here = true;
+onBeforeUnmount(() => {
+  here = false;
+});
 async function act() {
   const s = step.value;
-  if (!s) return;
+  if (!s || pending.value) return;
   if (s.do === "governance") return emit("open", "governance", "setup");
-  const here = { name: "health" as const, ...(props.place.key ? { repositoryKey: props.place.key } : { handle: props.place.handle ?? "" }) };
+  const health = { name: "health" as const, ...(props.place.key ? { repositoryKey: props.place.key } : { handle: props.place.handle ?? "" }) };
   if (s.do === "audit") {
     // Its runs first, so that the new one is told apart from them; then its screen, while it is planned.
+    pending.value = true;
     await audits.show(props.place.key, props.place.key ? null : props.handle);
+    pending.value = false;
+    // The person went on meanwhile: nothing is started for them and they are not brought back.
+    if (!here || audits.place !== placeId(props.place)) return;
     void audits.quick();
   }
-  store.go(here);
+  store.go(health);
 }
 const jobs = computed(() => store.jobs.filter((j) => j.repository === store.config?.config?.repositories?.[props.place.key ?? ""]?.repository));
 const waiting = computed(() => store.inbox.filter((i) => jobs.value.some((j) => j.jobId === i.job.jobId)).length);
@@ -57,7 +66,7 @@ const waiting = computed(() => store.inbox.filter((i) => jobs.value.some((j) => 
       <h2 id="next-step">{{ step.title }}</h2>
       <p>{{ step.why }}</p>
     </div>
-    <UButton :icon="step.icon" :disabled="!handle || audits.running || audits.planning" @click="act">{{ step.action }}</UButton>
+    <UButton :icon="step.icon" :loading="pending" :disabled="!handle || pending || audits.running || audits.planning || audits.elsewhere !== null" @click="act">{{ step.action }}</UButton>
   </section>
   <ul class="task-grid" aria-label="What to do here">
     <li v-for="t in list" :key="t.id">

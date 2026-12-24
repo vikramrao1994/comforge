@@ -82,21 +82,26 @@ export function graphOf(policy: Policy | null, plan: ArchitecturePlan | null): G
       .filter(([to, files]) => files > 0 && to !== d.id && ids.has(to))
       .map(([to, files]) => ({ from: d.id, to, files, listed: d.mayImport.includes(to) })),
   );
-  // Importers above what they import: a row is the longest way down from a domain nobody imports. A
-  // circle ends where it began, so it is drawn and never followed for ever.
-  const importers = new Map<string, string[]>();
-  for (const e of edges) importers.set(e.to, [...(importers.get(e.to) ?? []), e.from]);
-  const depth = new Map<string, number>();
-  const level = (id: string, trail: ReadonlySet<string>): number => {
-    const known = depth.get(id);
-    if (known !== undefined) return known;
-    if (trail.has(id)) return -1;
-    const next = new Set([...trail, id]);
-    const d = 1 + Math.max(-1, ...(importers.get(id) ?? []).map((from) => level(from, next)));
-    if (trail.size === 0) depth.set(id, d);
-    return d;
+  // Importers above what they import: a row is the longest way down from a domain nobody imports. An
+  // import that closes a circle is drawn and not followed, so each import is looked at once.
+  const down = new Map(domains.map((d) => [d.id, [] as string[]]));
+  const order: string[] = [];
+  const seen = new Map<string, "open" | "done">();
+  const visit = (id: string) => {
+    seen.set(id, "open");
+    for (const e of edges.filter((x) => x.from === id)) {
+      if (seen.get(e.to) === "open") continue;
+      down.get(id)?.push(e.to);
+      if (!seen.has(e.to)) visit(e.to);
+    }
+    seen.set(id, "done");
+    order.unshift(id);
   };
-  for (const d of domains) level(d.id, new Set());
+  for (const d of domains) if (!seen.has(d.id)) visit(d.id);
+  const depth = new Map(domains.map((d) => [d.id, 0]));
+  for (const id of order)
+    for (const to of down.get(id) ?? [])
+      depth.set(to, Math.max(depth.get(to) ?? 0, (depth.get(id) ?? 0) + 1));
   const levels = [...new Set(depth.values())].sort((a, b) => a - b);
   const rows: string[][] = [];
   for (const l of levels) {
@@ -128,17 +133,20 @@ export function completeness(plan: ArchitecturePlan): { label: Label; detail: st
   if (plan.coverage.length === 0 || plan.plan === null)
     return {
       label: { text: "Nothing analysed", tone: "warn" },
-      detail: "No analyzer read a file, so an import that is missing here proves nothing.",
+      detail: `${files === 0 ? "No analyzer read a file" : "The engine gave no picture of the imports"}, so nothing is drawn and nothing is proved.`,
     };
   if (plan.outcome === "incomplete" || partial.length > 0)
     return {
       label: { text: "Incomplete", tone: "warn" },
       detail: `${partial.map((c) => `${c.language}: ${c.reason ?? `${c.parsed} of ${c.files} files read`}`).join("; ") || (plan.reasons ?? []).join("; ") || "The engine could not read every fact"}. An import that is missing here proves nothing.`,
     };
-  return {
-    label: { text: "Every file read", tone: "ok" },
-    detail: `${files} files, ${plan.coverage.map((c) => c.language).join(" and ")}${gaps ? `; ${gaps} import${gaps === 1 ? "" : "s"} could not be resolved` : ""}.`,
-  };
+  const read = `${files} files, ${plan.coverage.map((c) => c.language).join(" and ")}`;
+  if (gaps > 0)
+    return {
+      label: { text: `${gaps} not resolved`, tone: "warn" },
+      detail: `${read}. ${gaps} import${gaps === 1 ? "" : "s"} could not be followed to a file, so one that is missing here proves nothing.`,
+    };
+  return { label: { text: "Every file read", tone: "ok" }, detail: `${read}.` };
 }
 
 /** The centre of a node, in a picture 100 wide and `rows` high, for the lines between them. */

@@ -7,6 +7,7 @@
 import { computed } from "vue";
 import StatusTag from "../../components/StatusTag.vue";
 import { ASSURANCE, checkName, type Evidence, type Finding, notSelectable, place, type Run, scopeName, severityLabel } from "../../audits.ts";
+import { useAudits } from "../../auditStore.ts";
 import { copyText } from "../../copy.ts";
 import { findingText, withoutHome } from "../../evidenceText.ts";
 
@@ -14,7 +15,7 @@ const props = defineProps<{ finding: Finding; run: Run; evidence: Evidence[] }>(
 const emit = defineEmits<{ draft: [] }>();
 const refusal = computed(() => notSelectable(props.finding));
 const copy = () =>
-  copyText(withoutHome(findingText(props.finding, props.run, props.evidence)), "Evidence", `${props.evidence[0]?.path ?? checkName(props.finding.checkId)} at ${props.run.commit.slice(0, 12)}`);
+  copyText(withoutHome(findingText(props.finding, props.run, props.evidence), useAudits().folder), "Evidence", `${props.evidence[0]?.path ?? checkName(props.finding.checkId)} at ${props.run.commit.slice(0, 12)}`);
 </script>
 
 <template>

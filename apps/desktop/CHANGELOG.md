@@ -27,12 +27,15 @@ A repository first, the dispatcher when you want it (issue #223). A developer pr
   starts nothing, gives no permission and leaves your home directory's name out.
 - **The bundled engine compiles again (macOS).** Its JavaScript runtime is now signed with the
   `allow-jit` entitlement. That is an exception to macOS's hardened runtime, given to that one program:
-  the application itself and everything else in it have none
+  the application itself and everything else in it have none. Compiled code takes memory: the engine's
+  process holds about twice as much while it works
   ([decision 0016](../../docs/decisions/0016-desktop-release-and-updates.md#amendment-223-the-runtimes-one-entitlement)).
 - **Fixed:** looking at another repository during an audit could end the audit after two minutes.
   Changes written faster than the window read them were kept in a queue without a limit. When the engine
   did not start, each screen waited for it again. An expired approval or question was shown as open
   for up to half a minute.
+- **Knowledge** does not search a folder whose own Git configuration names a program that Git would run,
+  unless you routed that repository. It says so.
 - Two window commands were added: they list the folders you opened, and take one off that list.
 
 ## 0.1.11

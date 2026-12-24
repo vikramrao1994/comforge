@@ -41,6 +41,26 @@ interface Left {
   filter: FindingFilter;
   selected: string[];
   finding: string | null;
+  drafting: Drafting | null;
+}
+/** A draft being edited beside the findings: the person's words, kept until they close it. */
+export interface Drafting {
+  /** The run and the findings it was made from. */
+  run: string;
+  from: string[];
+  ticket: string;
+  title: string;
+  body: string;
+  risk: string;
+  edited: boolean;
+}
+/** The engine drafts from at most this many findings. */
+export const MOST_SELECTED = 20;
+/** An audit started here that goes on while another repository is on screen. */
+export interface Elsewhere {
+  place: string;
+  name: string;
+  route: Route;
 }
 
 const wrap = (e: unknown): NativeError =>
@@ -56,6 +76,8 @@ export const useAudits = defineStore("audits", {
     handle: null as string | null,
     branch: null as string | null,
     head: null as string | null,
+    /** Its folder, only to take it out of text that is copied. */
+    folder: null as string | null,
     left: {} as Record<string, Left>,
     runs: [] as Run[],
     total: 0,
@@ -67,6 +89,12 @@ export const useAudits = defineStore("audits", {
     selected: [] as string[],
     /** The finding the inspector shows. */
     finding: null as string | null,
+    drafting: null as Drafting | null,
+    /** The runs were read: only then can "never audited" be said. */
+    listed: false,
+    /** The plan whose folder had uncommitted changes when it was made. */
+    dirtyPlan: null as string | null,
+    elsewhere: null as Elsewhere | null,
     /** Runs that ended while this window watched: their arrival is shown once. */
     arrived: null as string | null,
     planning: false,
@@ -100,6 +128,34 @@ export const useAudits = defineStore("audits", {
         ...(this.key ? { repositoryKey: this.key } : this.handle ? { handle: this.handle } : {}),
       };
     },
+    asElsewhere(): Elsewhere {
+      return { place: this.place ?? "", name: this.name, route: this.route() };
+    },
+    /** The audit of a repository that is not on screen: only whether it ended is asked. */
+    followElsewhere(what: Elsewhere) {
+      this.elsewhere = what;
+      this.stop();
+      this.timer = setTimeout(() => void this.lookElsewhere(), AUDIT_POLL_MS);
+    },
+    async lookElsewhere() {
+      const what = this.elsewhere;
+      this.timer = null;
+      if (!what) return;
+      const native = await useBridge()
+        .auditState()
+        .catch(() => null);
+      if (this.elsewhere !== what) return;
+      if (!native || native.state === "running") return this.followElsewhere(what);
+      this.elsewhere = null;
+      const state = native.run?.state ?? "failed";
+      useFeedback().notify({
+        key: `audit:${native.run?.runId ?? what.place}`,
+        tone: state === "completed" ? "ok" : "warn",
+        title: `Audit of ${what.name} ${state}`,
+        detail: native.problem?.message ?? "Open it for what it found.",
+        action: { label: "Open", target: what.route },
+      });
+    },
     /** Another repository: what was open is kept for the way back, everything read is dropped. */
     leave(place: string) {
       this.stop();
@@ -111,10 +167,14 @@ export const useAudits = defineStore("audits", {
           filter: this.filter,
           selected: this.selected,
           finding: this.finding,
+          drafting: this.drafting,
         };
+      const elsewhere = this.running && this.place ? this.asElsewhere() : this.elsewhere;
       this.$reset();
       this.place = place;
       this.left = left;
+      // Going back to it: the screen itself follows it again.
+      if (elsewhere && elsewhere.place !== place) this.followElsewhere(elsewhere);
       const back = left[place];
       if (back) Object.assign(this, { ...back, filter: { ...back.filter } });
     },
@@ -132,6 +192,7 @@ export const useAudits = defineStore("audits", {
         this.handle = opened.handle;
         this.branch = opened.branch;
         this.head = opened.head;
+        this.folder = opened.path;
         await this.refresh();
         const native = await useBridge().auditState();
         if (this.place === place && native.state === "running" && native.handle === this.handle) {
@@ -161,6 +222,7 @@ export const useAudits = defineStore("audits", {
       );
       if (this.place !== place) return;
       this.runs = r.runs ?? [];
+      this.listed = true;
       if (this.runs[0]) this.keepNewest(this.runs[0]);
       this.total = r.total ?? this.runs.length;
       if (!this.open || !this.runs.some((x) => x.runId === this.open))
@@ -196,6 +258,7 @@ export const useAudits = defineStore("audits", {
     async plan(request: AuditRequest): Promise<AuditPlan | null> {
       if (!this.handle) return null;
       this.problem = null;
+      const { place } = this;
       try {
         const r = await useBridge().repositoryRead<{ plan: AuditPlan }>(
           this.handle,
@@ -204,20 +267,28 @@ export const useAudits = defineStore("audits", {
         );
         return r.plan;
       } catch (error) {
-        this.fail(error);
+        if (this.place === place) this.fail(error);
         return null;
       }
     },
     /** Starts a plan. False when the person declined, or it could not start. */
     async start(plan: AuditPlan): Promise<boolean> {
-      if (!this.handle || this.running) return false;
+      if (!this.handle || this.running || this.elsewhere) return false;
       this.problem = null;
+      const from = this.asElsewhere();
       try {
         await useBridge().auditStart(this.handle, plan.id);
       } catch (error) {
-        this.fail(error);
+        if (this.place === from.place) this.fail(error);
         return false;
       }
+      // The person went to another repository meanwhile: it runs, and not here.
+      if (this.place !== from.place) {
+        this.followElsewhere(from);
+        return true;
+      }
+      this.dirtyPlan = plan.dirty ? plan.id : null;
+      this.filter = { ...NO_FILTER };
       this.running = true;
       this.startedPlan = plan.id;
       this.selected = [];
@@ -232,7 +303,7 @@ export const useAudits = defineStore("audits", {
      * always goes through its plan and the native confirmation.
      */
     async quick(): Promise<boolean> {
-      if (!this.handle || this.running || this.planning) return false;
+      if (!this.handle || this.running || this.planning || this.elsewhere) return false;
       const { place } = this;
       this.planning = true;
       try {
@@ -274,10 +345,12 @@ export const useAudits = defineStore("audits", {
         if (mine && this.open !== mine.runId) this.open = mine.runId;
         if (native.state === "running") return this.poll();
         this.running = false;
-        if (native.problem && !mine) this.fail(native.problem);
+        // Before its report is read: the list is drawn with it, and that is the arrival.
+        if (mine) this.arrived = mine.runId;
         await this.refresh();
         if (this.place !== place) return;
-        if (mine) this.arrived = mine.runId;
+        // After the read, which clears what was wrong before it.
+        if (native.problem && !mine) this.fail(native.problem);
         if (mine) this.say(this.runs.find((r) => r.runId === mine.runId) ?? mine);
       } catch (error) {
         if (this.place !== place) return;
@@ -321,7 +394,7 @@ export const useAudits = defineStore("audits", {
     toggle(fingerprint: string) {
       this.selected = this.selected.includes(fingerprint)
         ? this.selected.filter((f) => f !== fingerprint)
-        : [...this.selected, fingerprint].slice(0, 20);
+        : [...this.selected, fingerprint].slice(0, MOST_SELECTED);
     },
     async compare(from: string, to: string) {
       const { place } = this;
