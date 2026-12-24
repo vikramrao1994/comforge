@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import App from "../App.vue";
 import { useFeedback } from "../feedback.ts";
 import {
@@ -385,6 +385,8 @@ describe("readiness (issue #206 R1)", () => {
   async function openReadiness(bridge: ReturnType<typeof fakeBridge>) {
     const { wrapper, store } = await open(bridge);
     store.go({ name: "repository", repositoryKey: "widgets", query: "readiness" });
+    // The screen is loaded on demand, and then reads.
+    await vi.waitFor(() => expect(bridge.calls.some((c) => c.name === "read:readiness")).toBe(true));
     await flushPromises();
     return wrapper;
   }

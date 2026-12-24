@@ -194,8 +194,8 @@ const link = "font-medium text-highlighted underline underline-offset-4";
     </section>
 
     <section id="next" class="mt-16 scroll-mt-20" aria-labelledby="next-title" data-testid="desktop-next">
-      <h2 id="next-title" class="text-2xl font-bold text-highlighted">Coming in a later version</h2>
-      <p class="mt-3 max-w-3xl text-muted">Built and tested, but not in version {{ latest.version }} or any other download yet.</p>
+      <h2 id="next-title" class="text-2xl font-bold text-highlighted">New with version 0.1.10</h2>
+      <p class="mt-3 max-w-3xl text-muted">Not in 0.1.9 or earlier. The version this page offers is {{ latest.version }}.</p>
       <ul class="mt-6 grid gap-8 border-t border-default pt-6 lg:grid-cols-3">
         <li v-for="n in next" :key="n.title">
           <h3 class="text-lg font-semibold text-highlighted">{{ n.title }}</h3>

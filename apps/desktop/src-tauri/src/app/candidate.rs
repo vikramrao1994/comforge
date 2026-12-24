@@ -119,7 +119,11 @@ fn candidate_audit() {
     let report = c.read(&handle, "auditReport", json!({ "runId": first })).unwrap()["report"].clone();
     let chosen: Vec<Value> =
         report["findings"].as_array().unwrap().iter().filter(|f| f["scope"] == "documentation").map(|f| f["fingerprint"].clone()).collect();
-    assert!(chosen.len() >= 2 && report["findings"].as_array().unwrap().iter().any(|f| f["scope"] == "security"));
+    assert!(chosen.len() >= 2);
+    // Architecture needs the TypeScript parser that Studio's engine carries.
+    for scope in ["security", "architecture"] {
+        assert!(report["findings"].as_array().unwrap().iter().any(|f| f["scope"] == scope), "{scope}: {}", report["coverage"]);
+    }
     assert!(!report.to_string().contains(c.at["canary"].as_str().unwrap()), "a credential is located, never quoted");
     let draft = c.read(&handle, "auditDraft", json!({ "runId": first, "findings": chosen })).unwrap()["draft"].clone();
     assert!(draft["body"].as_str().unwrap().contains(chosen[0].as_str().unwrap().get(..12).unwrap()));

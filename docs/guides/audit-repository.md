@@ -12,7 +12,7 @@ npx comforge audit run --plan-id aud-plan-…
 ## Before you begin
 
 - **Runtime:** Node.js 22.18 or later, or Bun 1.4 or later; Git; macOS or Linux.
-- **Packages:** `@comforge/cli` 0.29.0. The architecture, hygiene and security checks also need
+- **Packages:** `@comforge/cli` 0.29.0 (published). The architecture, hygiene and security checks also need
   `@comforge/validation`; a deep audit and a handoff need `@comforge/dispatch` 0.9.0.
 - **Repository:** any Git repository with a commit. No Comforge configuration is needed; checks that
   need one say so.
@@ -167,7 +167,7 @@ read-only check, but a prompt is not a restriction: your client's own permission
 
 **Repository Health** plans, runs, follows and compares audits, and opens a draft in **New
 specification**. Buttons on a repository's tabs and in Knowledge preselect the matching scope. It needs
-a Studio version that bundles cli 0.29.0; an earlier one says that its engine has no audits.
+Studio 0.1.10 or later; an earlier one has no such screen.
 
 ## Send the events elsewhere
 

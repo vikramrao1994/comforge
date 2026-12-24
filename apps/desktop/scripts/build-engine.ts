@@ -39,6 +39,15 @@ copyFileSync(path.join(root, "package.json"), path.join(stage, "package.json"));
 copyFileSync(path.join(root, "bun.lock"), path.join(stage, "bun.lock"));
 run(process.execPath, ["install", "--production", "--frozen-lockfile", "--ignore-scripts"], stage);
 
+// The analyzers read a grammar's WebAssembly only (`<package>/<package>.wasm`). Its prebuilt native
+// add-ons, for six platforms, and its C sources are never loaded, so they are not shipped or signed.
+for (const name of Object.keys(manifest.dependencies).filter((n) => n.startsWith("tree-sitter-"))) {
+  const dir = path.join(stage, "node_modules", name);
+  const kept = new Set(["package.json", "LICENSE", `${name}.wasm`]);
+  for (const entry of readdirSync(dir)) if (!kept.has(entry)) rmSync(path.join(dir, entry), { recursive: true, force: true });
+  for (const entry of kept) if (!existsSync(path.join(dir, entry))) throw new Error(`${name} has no ${entry}`);
+}
+
 // Executable shims are links; the engine imports packages, it never runs a shim.
 const files: Record<string, string> = {};
 function walk(dir: string) {
@@ -50,6 +59,7 @@ function walk(dir: string) {
       continue;
     }
     if (stat.isDirectory()) walk(full);
+    else if (name.endsWith(".node")) throw new Error(`${full} is a native add-on, which this engine does not ship`);
     else if (stat.isFile()) files[path.relative(stage, full).split(path.sep).join("/")] = createHash("sha256").update(readFileSync(full)).digest("hex");
     else throw new Error(`${full} is not a regular file`);
   }

@@ -1,11 +1,12 @@
 {
   "schema": "comforge-desktop-release-intent/v1",
-  "version": "0.1.9",
-  "summary": "Readiness, capabilities, MCP connections and marking a job delivered work again: the application refused these reads of its own window since 0.1.6.",
+  "version": "0.1.10",
+  "summary": "Repository Health: audit one commit, read findings with their evidence, and turn them into a specification draft. Continue a stopped job in your own terminal, and choose the model when you approve.",
   "changes": [
-    "Repository › Readiness says what can run, instead of \"Unknown\" with \"that is not a read operation of this application\". Capabilities and the list of configured MCP servers are read too.",
-    "The approval screen says when a required check cannot run here, and does not offer the approval then. When that could not be read, it says so and offers to read again.",
-    "Marking a job delivered by an existing pull request can show its evidence first, as intended.",
-    "All four only read. No permission was added, and every change is still confirmed natively."
+    "Repository Health: a quick audit runs fixed checks over one exact commit; a deep audit adds Claude Code, which can only read a copy of that commit. Findings carry their lines, and what was not checked is said. An audit gives no score and authorizes nothing.",
+    "From findings to work: selected findings become a draft you edit in New specification. Audit again later and compare the two commits.",
+    "Continue manually: take over a blocked or failed job, work in your own terminal, and return it. Nothing else starts in that checkout meanwhile, and your commits are verified as usual.",
+    "Choose a model, an effort and token limits when you approve, within what the configuration allows, with an estimate of the tokens. The approval is bound to that choice.",
+    "The bundled engine is CLI 0.29.0 with dispatcher 0.9.0, and now includes the parsers for TypeScript, Rust and Go architecture checks."
   ]
 }
