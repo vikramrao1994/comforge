@@ -1,0 +1,22 @@
+acceptance_id,metric,unit,before,after,n_before,n_after,p50_before,p50_after,p95_before,p95_after,mean_before,mean_after,budget,outcome,uncertainty,raw
+JIT4,start to hello,ms,B,C,5,5,208.3,200.5,1333.9,1332.4,419.1,427.92,none,INFO,95% bootstrap CI of the difference [-1133.40; 1124.10],raw/runtime.jsonl
+JIT4,status,ms,B,C,150,150,26.92,17.99,31.38,30.25,27.86,19.72,none,INFO,95% bootstrap CI of the difference [-9.56; -8.10],raw/runtime.jsonl
+JIT4,"events, 200",ms,B,C,150,150,21.53,11.68,25.67,14.18,21.77,11.86,none,INFO,95% bootstrap CI of the difference [-10.30; -9.53],raw/runtime.jsonl
+JIT4,repository doctor,ms,B,C,5,5,322,278,427,335,327,281.2,none,INFO,95% bootstrap CI of the difference [-149.00; 27.00],raw/runtime.jsonl
+JIT4,"quick audit, 2,8xx files, nothing cached",ms,B,C,5,5,28667,4307,29119,4487,28724.4,4314.2,none,INFO,95% bootstrap CI of the difference [-24812.00; -24152.00],raw/runtime.jsonl
+JIT4,"quick audit, processor time",ms,B,C,5,5,31003,6285,31281,6392,31045,6307.4,none,INFO,95% bootstrap CI of the difference [-24996.00; -24591.00],raw/runtime.jsonl
+JIT4,architecture plan,ms,B,C,5,5,29063,13257,34529,14226,29377,13350,none,INFO,95% bootstrap CI of the difference [-21272.00; -13082.00],raw/runtime.jsonl
+JIT4,"architecture plan, processor time",ms,B,C,5,5,17032,2250,17100,2302,17047.2,2213.8,none,INFO,95% bootstrap CI of the difference [-14949.00; -14730.00],raw/runtime.jsonl
+JIT4,footprint after audit and plan (MiB),MiB,B,C,5,5,155.2,659.44,157.27,668.55,155.16,650.99,none,INFO,95% bootstrap CI of the difference [452.52; 513.34],raw/runtime.jsonl
+JIT3,"idle processor time, whole application",% of a core,B,C,5,5,1.64,0.15,1.69,1.26,1.63,0.37,mean <= 1,PASS,95% bootstrap CI of the difference [-1.52; -0.81],raw/idle.jsonl
+UX7,"idle processor time, whole application",% of a core,A,B,5,5,1.69,1.64,1.7,1.69,1.65,1.63,<= 5% regression,PASS,95% bootstrap CI of the difference [-0.10; 0.05],raw/idle.jsonl
+UX8,"idle footprint, whole application",MiB,A,C,5,5,175.2,181.1,177.8,186.7,175.62,182.64,<= 5% regression,PASS,95% bootstrap CI of the difference [2.30; 11.80],raw/idle.jsonl
+UX7,launch to ready in the document,ms,A,C,12,12,261,274,352,360,281.08,277.83,<= 5% regression,PASS,95% bootstrap CI of the difference [-35.00; 40.50],raw/launch.jsonl
+UX7,launch to page in the document,ms,A,C,12,12,459,430,648,611,497.92,446.25,<= 5% regression,PASS,95% bootstrap CI of the difference [-136.00; 33.00],raw/launch.jsonl
+UX7,launch to shell in the document,ms,A,C,12,12,518,505,705,672,556.5,512.17,<= 5% regression,PASS,95% bootstrap CI of the difference [-126.00; 35.00],raw/launch.jsonl
+UX7,launch to data in the document,ms,A,C,12,12,749,601,1993,955,934.42,631.42,<= 5% regression,PASS,95% bootstrap CI of the difference [-351.00; -78.50],raw/launch.jsonl
+UX4,cached navigation,ms,A,C,90,90,16,15,20,22,14.11,13.92,p95 <= 50,PASS,95% bootstrap CI of the difference [-2.00; 1.00],raw/use.jsonl
+UX5,change to document,ms,A,C,30,30,70,64,89,96,71,69.97,none,INFO,95% bootstrap CI of the difference [-9.00; -1.00],raw/use.jsonl
+UX5,"change to paint, display on",ms,A,C,30,30,92,79,121,112,93.63,83.77,"p50 <= 100, p95 <= 250",PASS,95% bootstrap CI of the difference [-15.00; -6.50],raw/display.jsonl
+UX3,"click to paint, display on",ms,A,C,80,80,32,32,43,46,33.39,33.6,p50 <= 100,PASS,95% bootstrap CI of the difference [-1.00; 2.00],raw/display.jsonl
+UX8,footprint 30 s after 200 changes of screen,MiB,A,C,2,2,226.9,237.3,227.7,246.7,227.3,242.0,no growth; keep the fix,PASS,fewer than 5 a side: no interval,raw/display.jsonl

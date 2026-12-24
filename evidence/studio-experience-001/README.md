@@ -1,0 +1,31 @@
+# Evidence: studio-experience-001 (issue #223)
+
+Raw measurements behind the report
+[`docs/reports/studio-experience-001.md`](../../docs/reports/studio-experience-001.md). One machine, synthetic
+data only, 24 December 2026.
+
+- [`environment.json`](environment.json): the machine, the tools, the revisions, and the SHA-256 of each
+  measured executable. A is Studio 0.1.11 as merged, B is this change, C is B with `allow-jit` on the runtime.
+- [`aggregate.csv`](aggregate.csv): the metrics with sample sizes, median, nearest-rank p95, mean, budget,
+  outcome and a 95 % bootstrap interval from five samples a side. In rows B/C the entitlement is the only
+  difference.
+- [`smoke.json`](smoke.json): the packaged 0.1.12, with every signed file and its entitlements.
+- [`update-rehearsal.json`](update-rehearsal.json): the update from 0.1.11 to it, with a key, a feed and an
+  address made for the run.
+
+## Raw samples
+
+One JSON object per line. `base` is A and `head` is C.
+
+| File | What it is |
+|---|---|
+| [`idle.jsonl`](raw/idle.jsonl) | five blocks of five idle minutes, A, B and C together, by process |
+| [`idle-c5.jsonl`](raw/idle-c5.jsonl), [`idle-ten.jsonl`](raw/idle-ten.jsonl) | one more block each: five copies of C; five of B and five of C. For the busy host only |
+| [`runtime.jsonl`](raw/runtime.jsonl) | each bundle's own engine: 5 rounds of 30 reads, an audit and a dependency picture |
+| [`launch.jsonl`](raw/launch.jsonl) | 12 launches a side |
+| [`use.jsonl`](raw/use.jsonl) | navigation, and changes from commit to document |
+| [`display.jsonl`](raw/display.jsonl) | display on: paint, frames, memory after 200 changes of screen |
+| [`journey.jsonl`](raw/journey.jsonl) | every action of each journey in both builds, in Chromium. The 4.5 s of "Preview remediation" are a message that covered the button; it is not used as a time |
+
+No probe, driver or measuring build is part of the application, and none of this runs in CI. Screenshots
+and recordings are attached to the pull request.

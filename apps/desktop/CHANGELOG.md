@@ -28,7 +28,7 @@ A repository first, the dispatcher when you want it (issue #223). A developer pr
 - **The bundled engine compiles again (macOS).** Its JavaScript runtime is now signed with the
   `allow-jit` entitlement. That is an exception to macOS's hardened runtime, given to that one program:
   the application itself and everything else in it have none. Compiled code takes memory: the engine's
-  process holds about twice as much while it works
+  process can hold several times as much after a large audit, until it ends a minute later
   ([decision 0016](../../docs/decisions/0016-desktop-release-and-updates.md#amendment-223-the-runtimes-one-entitlement)).
 - **Fixed:** looking at another repository during an audit could end the audit after two minutes.
   Changes written faster than the window read them were kept in a queue without a limit. When the engine
