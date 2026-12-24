@@ -190,12 +190,17 @@ mod tests {
         std::fs::write(job.join("1.json"), "{}").unwrap();
         assert_eq!(next(&rx), Some(Change::Record));
         settle(&rx);
-        for _ in 0..5 {
-            std::fs::read(job.join("1.json")).unwrap();
-            std::fs::read_dir(&job).unwrap().count();
-            assert!(changes.follow(Some(dir.path())), "asking again keeps the watch");
-        }
-        assert_eq!(rx.recv_timeout(Duration::from_millis(600)).ok(), None);
+        // macOS tells of the write a second time, up to seconds later. That ends; were reading a change,
+        // every round here would be told of.
+        let quiet = (0..10).any(|_| {
+            for _ in 0..5 {
+                std::fs::read(job.join("1.json")).unwrap();
+                std::fs::read_dir(&job).unwrap().count();
+                assert!(changes.follow(Some(dir.path())), "asking again keeps the watch");
+            }
+            rx.recv_timeout(Duration::from_millis(600)).is_err()
+        });
+        assert!(quiet, "reading is not a change");
         // A job made later is inside the watch as well.
         std::fs::create_dir_all(dir.path().join("dispatch/later")).unwrap();
         settle(&rx);

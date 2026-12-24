@@ -168,6 +168,9 @@ display being off was not settled.
 - **Bursts of 50** end in the state they began with, so there was often nothing to see. Measured with 49.
 - **The harness wrote the record from its own process** in every run here. The architecture check refused
   that import, so the committed harness starts `engine/test/perf-record.ts` for it.
+- **One native test failed now and then** (4 of 24 runs of the suite under load): macOS tells of a write a
+  second time, later than the test waited. The test now allows for it; 24 of 24 runs pass. In the
+  application such an echo costs one more read.
 - **The first run of the final latency script** measured nothing and still ended without an error. The
   script now stops at the first failure; no number here comes from it.
 
