@@ -1521,6 +1521,28 @@ fn nothing_of_it_runs(r: &Rig, handle: &str, repo: &Path, git: &dyn Fn(&[&str]))
     }
     std::fs::write(&config, format!("{clean}[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n[core]\n\tfsmonitor = false\n")).unwrap();
     assert_eq!(all()["knowledgeSearch"], Ok(()), "a usual configuration is searched");
+    // Every other setting that names a program is let through, because no read of the pinned engine comes to
+    // run one: an ordinary repository has hooks and aliases. An engine that starts to run one fails here.
+    let hooks = r.root.join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    for hook in ["post-index-change", "reference-transaction", "post-checkout", "pre-commit", "post-merge"] {
+        std::fs::copy(&planted, hooks.join(hook)).unwrap();
+    }
+    std::fs::write(repo.join(".gitattributes"), "* diff=x merge=x\n").unwrap();
+    let aliases: String = ["log", "status", "ls-files", "ls-tree", "show", "diff", "rev-parse", "cat-file"]
+        .iter()
+        .map(|a| format!("\t{a} = !{program}\n"))
+        .collect();
+    std::fs::write(
+        &config,
+        format!(
+            "{clean}[core]\n\tpager = {program}\n\teditor = {program}\n\taskPass = {program}\n\tsshCommand = {program}\n\tgitProxy = {program}\n\talternateRefsCommand = {program}\n\thooksPath = {}\n[alias]\n{aliases}[credential]\n\thelper = !{program}\n[gpg]\n\tprogram = {program}\n[log]\n\tshowSignature = true\n[diff]\n\texternal = {program}\n[diff \"x\"]\n\ttextconv = {program}\n\tcommand = {program}\n[merge \"x\"]\n\tdriver = {program}\n[pager]\n\tlog = {program}\n\tstatus = {program}\n[interactive]\n\tdiffFilter = {program}\n[uploadpack]\n\tpackObjectsHook = {program}\n",
+            hooks.display()
+        ),
+    )
+    .unwrap();
+    assert_eq!(all()["knowledgeSearch"], Ok(()), "hooks and aliases are an ordinary repository's");
+    std::fs::write(repo.join(".gitattributes"), "*.md filter=x\n").unwrap();
     // A setting of one worktree only.
     std::fs::write(&config, &clean).unwrap();
     git(&["config", "extensions.worktreeConfig", "true"]);

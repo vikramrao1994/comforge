@@ -85,7 +85,8 @@ const block = computed(() => {
 const listen = () => store.run("start", () => bridge.runtimeStart());
 function act(id: string) {
   const to = step.value?.go[id];
-  const first = store.inbox[0]?.job;
+  // The job the step names, not whichever is first by now.
+  const first = store.job(step.value?.block.source?.recordId ?? "");
   if (to === "start") void listen();
   else if (to === "focus") store.focusJob = first?.jobId ?? null;
   else if (to === "pull" && first) void bridge.openLink("pull", first.repository, first.pullRequest as number).catch(store.fail);
