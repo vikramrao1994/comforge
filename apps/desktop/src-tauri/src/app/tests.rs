@@ -103,7 +103,7 @@ pub(super) fn app_over(launcher: Launcher, root: &Path, script: Arc<Script>) -> 
     App {
         engine: EngineClient::new(launcher.clone()),
         reads: EngineClient::new(launcher.clone()),
-        audits: EngineClient::new(launcher.clone()),
+        audits: EngineClient::new(launcher.clone().looking()),
         audit: Default::default(),
         info: EngineInfo { launcher, verification: "development".into(), problem: None },
         supervisor: Supervisor::new(Duration::from_secs(5)),
@@ -1545,6 +1545,25 @@ fn a_local_folder_is_audited_and_inspected_without_a_dispatch_configuration() {
         assert!(!ran.exists(), "{key} was run");
         git(&["-c", "core.fsmonitor=false", "config", "--unset", key]);
     }
+    // Nor is a toolchain that it names by path, wherever beside or above its crates, however it is written.
+    let policy_file = repo.join("comforge.architecture.json");
+    let kept = std::fs::read_to_string(&policy_file).unwrap();
+    std::fs::create_dir_all(repo.join("rs/crate")).unwrap();
+    std::fs::write(&policy_file, r#"{"analyzers":{"rust":{"workspace":"rs/crate"}}}"#).unwrap();
+    for (at, text) in [
+        ("rs/crate/rust-toolchain.toml", "[toolchain]\npath = \"/x\"\n"),
+        ("rs/rust-toolchain", "toolchain = { path = \"/x\" }\n"),
+        ("rust-toolchain.toml", "[toolchain]\n\"p\\u0061th\" = \"/x\"\n"),
+    ] {
+        std::fs::write(repo.join(at), text).unwrap();
+        assert_eq!(r.app.repository_read(&handle, "architecturePlan", json!({})).unwrap_err().code, "repository-runs-a-program", "{at}");
+        std::fs::remove_file(repo.join(at)).unwrap();
+    }
+    std::fs::write(repo.join("rust-toolchain.toml"), "[toolchain]\nchannel = \"stable\"\n").unwrap();
+    std::fs::write(&policy_file, &kept).unwrap();
+    r.app.repository_read(&handle, "architecturePlan", json!({})).unwrap();
+    std::fs::remove_file(repo.join("rust-toolchain.toml")).unwrap();
+    std::fs::remove_dir_all(repo.join("rs")).unwrap();
     let _ = std::fs::remove_file(&ran);
 
     // One process for plans, pictures and audits: whichever comes first, the other does not queue behind it.

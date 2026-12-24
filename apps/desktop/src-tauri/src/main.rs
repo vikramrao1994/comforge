@@ -891,7 +891,7 @@ fn main() {
             let state = Arc::new(App {
                 engine: EngineClient::new(info.launcher.clone()),
                 reads: EngineClient::new(info.launcher.clone()),
-                audits: EngineClient::new(info.launcher.clone()),
+                audits: EngineClient::new(info.launcher.clone().looking()),
                 audit: Default::default(),
                 info,
                 supervisor: supervisor::Supervisor::default(),

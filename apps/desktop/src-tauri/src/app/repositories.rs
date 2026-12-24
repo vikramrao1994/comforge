@@ -92,16 +92,57 @@ impl App {
         }
     }
 
+    /// Whether the dispatch configuration routes this checkout: the person lets agents work in it.
+    fn routed(&self, checkout: &Path) -> Result<bool> {
+        let config = self.read("configRead", json!({}))?;
+        Ok(config["config"]["repositories"].as_object().is_some_and(|all| {
+            all.values().any(|r| r["checkout"].as_str().and_then(|c| Path::new(c).canonicalize().ok()).as_deref() == Some(checkout))
+        }))
+    }
+
+    /// Issue #223: the Rust analyzer asks `cargo` for the crates, and rustup starts the `cargo` that a
+    /// `rust-toolchain.toml` beside or above them names by path. A folder that was only opened runs
+    /// nothing, so one that names a toolchain by path is refused. An audit withholds these files itself.
+    fn names_no_toolchain(&self, checkout: &Path) -> Result<()> {
+        if self.routed(checkout)? {
+            return Ok(());
+        }
+        let small = |p: &Path| {
+            use std::io::Read;
+            let mut text = String::new();
+            std::fs::File::open(p).ok()?.take(1024 * 1024).read_to_string(&mut text).ok().map(|_| text)
+        };
+        let policy = small(&checkout.join("comforge.architecture.json")).and_then(|t| serde_json::from_str::<Value>(&t).ok());
+        let workspace = policy.map(|p| p["analyzers"]["rust"]["workspace"].clone()).unwrap_or_default();
+        let named: Vec<&str> = match &workspace {
+            Value::Array(all) => all.iter().filter_map(Value::as_str).collect(),
+            one => one.as_str().into_iter().collect(),
+        };
+        for folder in named.into_iter().chain(["."]) {
+            let Ok(real) = checkout.join(folder).canonicalize() else { continue };
+            for above in real.ancestors() {
+                for name in ["rust-toolchain.toml", "rust-toolchain"] {
+                    let file = above.join(name);
+                    // Read as a whole and not parsed: a key can be written with an escape. What cannot be read is refused.
+                    let safe = !file.exists() || small(&file).is_some_and(|t| !t.contains("path") && !t.contains('\\'));
+                    if !safe {
+                        return Err(AppError::new(
+                            "repository-runs-a-program",
+                            format!("this folder's {name} names a Rust toolchain by its path, which reading its crates would run, so its imports are not read here"),
+                        ));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Issue #223: the pinned knowledge package asks Git for the folder's state without switching off what the
     /// repository's own configuration names, and Git then runs it (`core.fsmonitor`, a content filter).
     /// A folder that was only opened must not run anything, so one that names a program is refused. A
     /// routed repository is one the person lets agents work in, and is read as before.
     fn names_no_program(&self, checkout: &Path) -> Result<()> {
-        let config = self.read("configRead", json!({}))?;
-        let routed = config["config"]["repositories"].as_object().is_some_and(|all| {
-            all.values().any(|r| r["checkout"].as_str().and_then(|c| Path::new(c).canonicalize().ok()).as_deref() == Some(checkout))
-        });
-        if routed {
+        if self.routed(checkout)? {
             return Ok(());
         }
         let extra = self.prefs().extra_path;
@@ -176,6 +217,9 @@ impl App {
         let _look = matches!(method, "auditPlan" | "architecturePlan").then(|| self.audit.look()).transpose()?;
         if method.starts_with("knowledge") {
             self.names_no_program(&checkout)?;
+        }
+        if method == "architecturePlan" {
+            self.names_no_toolchain(&checkout)?;
         }
         let mut result = self.client(method).call(method, params, NETWORK_TIMEOUT)?.result;
         if method == "policyRead" {

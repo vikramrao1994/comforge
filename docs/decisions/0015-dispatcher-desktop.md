@@ -275,8 +275,10 @@ boundary stays: the window names no path, and nothing new writes to a repository
   up after two minutes, and giving up ends the lane's process, and with it the audit. The native side now
   refuses either while the other runs.
 - **An opened folder runs nothing.** The pinned knowledge package does not switch off a program that the
-  repository's own Git configuration names. Until it does, the native side refuses to search an unrouted
-  folder that names one. A review found this; the audits, policies and pictures were not affected.
+  repository's own Git configuration names, and the Rust analyzer's `cargo` is the one a
+  `rust-toolchain.toml` can name by path. Until the packages handle both, the native side refuses to search,
+  or to read the imports of, an unrouted folder that names such a program, and rustup downloads nothing for
+  it. A review found the first and a measurement led to the second; audits withhold these files.
 - **Whether a policy file is the trusted one is compared, not guessed.** The native side compares the blob
   ids of the file in the folder, at `HEAD` and on the remote's base branch as last fetched. No repository
   filter runs and nothing is fetched. The window claims that a rule is run only for a validation command

@@ -34,8 +34,8 @@ A repository first, the dispatcher when you want it (issue #223). A developer pr
   Changes written faster than the window read them were kept in a queue without a limit. When the engine
   did not start, each screen waited for it again. An expired approval or question was shown as open
   for up to half a minute.
-- **Knowledge** does not search a folder whose own Git configuration names a program that Git would run,
-  unless you routed that repository. It says so.
+- **Knowledge** and **Architecture** refuse a folder that names a program which reading it would run (in its
+  Git configuration, or a Rust toolchain by path), unless you routed that repository. They say so.
 - Two window commands were added: they list the folders you opened, and take one off that list.
 
 ## 0.1.11

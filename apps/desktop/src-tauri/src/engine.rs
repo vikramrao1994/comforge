@@ -123,6 +123,13 @@ pub struct Launcher {
 }
 
 impl Launcher {
+    /// The launcher of the lane that reads a repository's source: rustup downloads no toolchain because
+    /// a repository names one (issue #223). Agents, which the runtime starts, keep rustup's own way.
+    pub fn looking(mut self) -> Self {
+        self.env.push(("RUSTUP_AUTO_INSTALL".into(), "0".into()));
+        self
+    }
+
     pub fn command(&self, mode: &[&str]) -> Command {
         let mut c = Command::new(&self.program);
         c.args(&self.args).args(mode).current_dir(&self.cwd).env_clear();
