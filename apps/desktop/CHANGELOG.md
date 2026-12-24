@@ -23,6 +23,14 @@ A repository first, the dispatcher when you want it (issue #223). A developer pr
   not read everything says so first.
 - **Findings** have their evidence beside the list, a severity filter, and one step to a specification
   draft. What you had chosen in a repository is there when you come back to it.
+- **One next step.** Each screen recommends at most one action and says why; the others are drawn quietly.
+  The overview starts with what needs you most, or with the draft you left unfinished.
+- **One at a time.** Go through findings, or what needs you, one by one: arrows to move, Escape to go back
+  to the row you were on. Nothing moves on by itself, and nothing is sent from there without its own review.
+- **Ten states, ten signs.** Running, waiting for you, blocked, failed, unknown and the others each have
+  their own icon beside the words.
+- **Interrupted work is kept.** If the window reloads, the finding, the filter and the draft you were editing
+  are there again. The long **Governance** page is folded into named parts.
 - **Copy for your own agent**: a draft or an audit as a prompt for Claude Code, Codex or another. It
   starts nothing, gives no permission and leaves your home directory's name out.
 - **The bundled engine compiles again (macOS).** Its JavaScript runtime is now signed with the
@@ -35,7 +43,8 @@ A repository first, the dispatcher when you want it (issue #223). A developer pr
   did not start, each screen waited for it again. An expired approval or question was shown as open
   for up to half a minute.
 - **Knowledge** and **Architecture** refuse a folder that names a program which reading it would run (in its
-  Git configuration, or a Rust toolchain by path), unless you routed that repository. They say so.
+  Git configuration, or a Rust toolchain by path), unless you routed that repository. A
+  configuration that cannot be read whole is refused too. They say so.
 - Two window commands were added: they list the folders you opened, and take one off that list.
 
 ## 0.1.11

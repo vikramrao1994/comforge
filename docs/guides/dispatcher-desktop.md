@@ -152,7 +152,7 @@ review: the dispatcher trusts the remote base branch, never a local file or comm
 moves from "Local draft" to "Committed locally" to ready as that happens.
 
 Below the setup, everything else on **Governance** is previewed first and written only after
-you confirm, locally, as the same kind of reviewed plan:
+you confirm, locally, as the same kind of reviewed plan. Each part is folded until you open it:
 
 - **Policies and configuration** edits `comforge.config.json` (validation commands, test-driven
   development), `comforge.architecture.json` (domains and the imports each may make, rule
@@ -176,7 +176,11 @@ Choose **Start listening…**. Unless you declared an isolated deployment, the r
 dialog says so, and you stay at the computer. An agent runs as you and can read what your account
 can read; this is not a sandbox ([unattended use](local-dispatch.md#keep-it-running)).
 
-**Overview** lists what needs you, one row per job with its action on the row: approvals first,
+**Overview** starts with the one next step: what needs you most and why, or, when nothing does, a draft you
+left unfinished. **One at a time** goes through everything that needs you, one by one: the arrow keys move, Escape
+goes back to the list, and nothing moves on by itself.
+
+Below it is what needs you, one row per job with its action on the row: approvals first,
 then an agent's questions, then stopped jobs, then pull requests waiting for your review; its
 badge in the navigation counts them. The top bar shows the dispatcher's state (this
 application's, or one running outside it), when the window last read it, and a late heartbeat
@@ -451,10 +455,12 @@ the bytes, not that they are safe to run. Workflow rows have the same **Files** 
    copy of the commit). The panel shows the commit, what will be read and which checks cannot run. A
    deep audit is confirmed in a system dialog.
 3. Choose a finding for its lines, why it matters and a suggested change; the arrow keys go through the
-   list. Filter by severity, category or words. **Copy evidence** copies it with its commit.
+   list. Filter by severity, category or words. **Copy evidence** copies it with its commit. **One at a
+   time** shows the filtered findings one by one, without the list.
 4. Choose **Draft specification**, or select several and **Draft from selection**. Edit the draft, then
    continue to **New specification**, where publishing is reviewed and confirmed as usual. It authorizes
-   no work. In a folder that is not routed the draft stays on this computer.
+   no work. In a folder that is not routed the draft stays on this computer. An edited draft is still there
+   if the window reloads; closing the application discards one that you did not continue with.
 5. After the work is delivered, audit again and compare the two under **History**.
 
 An audit goes on when you leave the screen, and closing the application ends it. While one runs, another

@@ -278,12 +278,18 @@ boundary stays: the window names no path, and nothing new writes to a repository
   repository's own Git configuration names, and the Rust analyzer's `cargo` is the one a
   `rust-toolchain.toml` can name by path. Until the packages handle both, the native side refuses to search,
   or to read the imports of, an unrouted folder that names such a program, and rustup downloads nothing for
-  it. A review found the first and a measurement led to the second; audits withhold these files.
+  it. A review found the first and a measurement led to the second; audits withhold these files. Since revision R1 the
+  answer has to be plainly clean: Git's effective configuration is asked for with its includes and its
+  worktree part, and one that cannot be read whole refuses the folder, as does a toolchain file that cannot.
 - **Whether a policy file is the trusted one is compared, not guessed.** The native side compares the blob
   ids of the file in the folder, at `HEAD` and on the remote's base branch as last fetched. No repository
   filter runs and nothing is fetched. The window claims that a rule is run only for a validation command
   that names the engine.
 - **A quick audit has no plan screen when started in one step.** It runs nothing of the repository and
   starts no agent. A deep audit keeps its plan and its native confirmation.
+- **One recommendation a screen (revision R1).** The window proposes at most one action, from recorded state, and
+  draws every other one quietly. Looking at one item at a time is the same list: it grants nothing, sends nothing
+  and moves on only when the person does. What was chosen and an edited draft are kept in the web view's
+  session storage, so a reload of the window loses neither; they go when the application ends.
 - **Not done: a button that runs the repository's own tests.** No published command does that outside an
   initiative, and a general one would be a shell for the window. The declared commands are shown.

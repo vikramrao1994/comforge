@@ -7,6 +7,7 @@
     "A repository opens on one next step and six things to do: health, governance, architecture, knowledge, validation and capabilities, each with what is known now.",
     "Governance shows each rule in words: what it does, where its file stands against the base branch, and what is known to run it. Architecture draws the imports the analyzers counted.",
     "A finding has its evidence beside the list, can be copied or drafted as a specification in one step, and a draft can be copied as a prompt for your own coding agent. Copying starts nothing.",
+    "Each screen recommends one next step. Findings and what needs you can be looked at one at a time, with the keyboard, and an edited draft is still there after a reload.",
     "On macOS the bundled JavaScript engine may compile to machine code again (the allow-jit entitlement, for that one program and nothing else), so audits and reads take less processor time.",
     "A second look at a repository can no longer end an audit that is running, and the end of an approval or a question is shown when it comes.",
     "Two window commands were added: they list the folders you opened and take one off that list. No permission to change a repository was added."

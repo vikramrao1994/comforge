@@ -60,7 +60,8 @@ ones are red and name what they end; icon-only utilities (search, bell) have a n
 
 Surfaces: the canvas, one framed sheet for the screen's content, the floating top bar. Inside the
 sheet, groups are the inset tint; a group inside a group is a hairline. One primary action per
-region (a solid chip); secondary actions are quiet chips; tertiary ones have no chrome; a row's
+screen (a solid chip), the next step of the task the person is at (#223, R1; `e2e/revision1.spec.ts` counts
+them on every kind of screen); secondary actions are quiet chips; tertiary ones have no chrome; a row's
 own small actions are icon actions. Muted words on a tint take the toned step, so they keep 4.5:1.
 
 ## Components
@@ -69,6 +70,9 @@ own small actions are icon actions. Muted words on a tint take the toned step, s
 |---|---|---|
 | `StatusStrip` | the one status strip in the top bar | three facts kept apart (#201): the dispatcher's state (a polite live region, with what needs the person in words for assistive technology; visually that count is Overview's badge), a late heartbeat only when it is late, and when this window last read the record (never announced; "Out of date" when the last read failed) |
 | `StatusTag` | a status as a pill | glyph and words, never colour alone; keyed on its words in the shared `state` transition, so the same status keeps the same element |
+| `NextStep` | one block with its one recommended action (#223, R1) | draws a `Block` (`blocks.ts`): what it is for, the state's glyph, why, what pressing does, why it cannot be pressed, what is out of date; its type has room for one primary action only |
+| `FocusFrame`, `InboxFocus` | one item of a list at a time (#223, R1) | the list's own records, filter and choice, with the true place in it; only the person moves it, never an action or a refresh; an item that left the list says so and stays; leaving restores the scroll and focuses the row |
+| `FoldSection` | a part of a long screen that its next step does not need (#223, R1) | its name, what it holds and its state stay visible; never for a warning, a refusal or a consent |
 | `StateBanner` | what is happening, why, the next step, the one action | tone is a border, a glyph and words; the exact code under **Details**; `live` only when the banner's appearance is the news |
 | `JobRow` | one job in a list | its action visible at every width, named with the job for assistive technology; focus returns to it on the way back |
 | `ExecutionMap` | one execution's stages over an inspector (#201) | `execution.ts` decides every state; a `StageLane` over the inspector's facts (reason, source, time) and, for the agent, its recorded attempts; where the job is, the job's card already says the sentence, so the inspector does not repeat it; selecting only reads; ids are the instance's own |
@@ -156,6 +160,22 @@ stateDiagram-v2
   Answered --> [*]
 ```
 
+A state that is recorded has one glyph everywhere (`STATES` in `blocks.ts`, #223 R1), beside words and never
+instead of them:
+
+| State | Glyph | When |
+|---|---|---|
+| idle | circle | known and available |
+| pending | loader, still | asked for, or waiting for its turn |
+| running | activity | the engine's record says so |
+| needs input | message | a recorded approval or question |
+| complete | check | a recorded completion |
+| blocked | shield | a recorded refusal |
+| unknown | question mark | the outcome was not seen: look before trying again |
+| failed | alert | a recorded failure |
+| cancelled | stop | a recorded cancellation |
+| stale | clock | the commit moved, or the last read failed |
+
 The others, in words:
 
 | Flow | States | Rules |
@@ -193,7 +213,8 @@ Vue draws nothing in place of a component whose drawing threw. In the shell that
 
 An exception in a handler or a promise changes nothing that is drawn and is only noted. `health.ts`
 keeps what is noted: the kind of error, its place in the bundle, the component and the screen, never
-a message. `session.ts` keeps the place and the drafts across a reload; recovery only reads. A field
+a message. `session.ts` keeps the place and the drafts across a reload, and `auditSession.ts` what was chosen in Repository
+Health with an unfinished draft (#223, R1); recovery only reads. A field
 of an engine record is typed from what the engine writes: `contract/status-refused.json` is the pinned
 engine's own answer, kept true by `engine/test/statusContract.test.ts` and drawn by the window's tests.
 A hand-written record repeats the mistake it should catch.
@@ -209,7 +230,7 @@ A hand-written record repeats the mistake it should catch.
 | `.switch`, `.switch-thumb` | `--motion-fast`, standard | a preference switch changes, after the native side saved it |
 | `.agent-avatar .eye` | `--motion-base`, standard | an agent's recorded state becomes or stops being an observed activity (running, verifying); once, never a pulse |
 | `.chip` (shared) | `--motion-fast`, standard | a button presses |
-| `.task`, `.graph-node`, `.graph-line` | `--motion-fast`, standard | a task or a domain answers the pointer or the choice (#223) |
+| `.task`, `.graph-node`, `.graph-line`, `.fold` | `--motion-fast`, standard | a task, a domain or a folded part answers the pointer or the choice (#223) |
 
 No keyframes, no `animation`, no loop, no timer for motion. The window's timers are data refreshes
 (the queue, a sign-in, an update's progress), one wait for the next recorded expiry (`deadline.ts`, #223) and a toast's dismissal (`feedback.ts`), each cleared
