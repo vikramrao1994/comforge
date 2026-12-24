@@ -107,6 +107,7 @@ pub(super) fn app_over(launcher: Launcher, root: &Path, script: Arc<Script>) -> 
         audit: Default::default(),
         info: EngineInfo { launcher, verification: "development".into(), problem: None },
         supervisor: Supervisor::new(Duration::from_secs(5)),
+        changes: Default::default(),
         workspace: Workspace::default(),
         store: Box::new(MemoryStore::default()),
         prompts: Box::new(Fake(script)),

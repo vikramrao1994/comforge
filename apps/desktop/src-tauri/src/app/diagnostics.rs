@@ -42,11 +42,14 @@ impl App {
             }
         }
         let part = |method: &str, params: Value| self.read(method, params).unwrap_or_else(|e| json!({ "unavailable": e }));
+        let mut runtime = self.runtime_state();
+        // The queue it carries for the window is in the export already.
+        runtime["record"] = Value::Null;
         let report = json!({
             "schema": "comforge-desktop-diagnostics/v1",
             "at": now_iso(),
             "application": self.bootstrap(),
-            "runtime": self.runtime_state(),
+            "runtime": runtime,
             "doctor": part("doctor", json!({ "offline": true })),
             "status": part("status", json!({})),
             "events": part("events", json!({ "limit": 200 })),

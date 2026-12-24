@@ -8,15 +8,16 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const PROTOCOL: &str = "comforge-desktop-engine/v1";
 /// A line from the engine longer than this ends the connection.
 pub const MAX_LINE_BYTES: usize = 8 * 1024 * 1024 + 4096;
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
+const VERIFY_THREADS: usize = 6;
 
 /// The application manifest, embedded: the versions the engine must report are read from it.
 const MANIFEST: &str = include_str!("../../package.json");
@@ -196,7 +197,7 @@ pub fn verify_tree(root: &Path, expected_manifest_digest: &str) -> Result<usize>
     }
     let parsed: Value = serde_json::from_slice(&manifest).map_err(|_| refuse("the integrity manifest is not JSON".into()))?;
     let files = parsed["files"].as_object().ok_or_else(|| refuse("no file list".into()))?;
-    for (rel, digest) in files {
+    let check = |rel: &str, digest: &Value| -> Result<()> {
         if rel.starts_with('/') || rel.split('/').any(|s| s == "..") {
             return Err(refuse(format!("an unsafe path in the manifest: {rel}")));
         }
@@ -209,7 +210,23 @@ pub fn verify_tree(root: &Path, expected_manifest_digest: &str) -> Result<usize>
         if Some(sha256_hex(&bytes).as_str()) != digest.as_str() {
             return Err(refuse(format!("{rel} was changed")));
         }
-    }
+        Ok(())
+    };
+    // Every byte of every file, as before, by several threads: each takes the next file.
+    let list: Vec<_> = files.iter().collect();
+    let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(VERIFY_THREADS);
+    std::thread::scope(|scope| {
+        let work = || -> Result<()> {
+            while let Some((rel, digest)) = list.get(next.fetch_add(1, Ordering::Relaxed)) {
+                check(rel, digest)?;
+            }
+            Ok(())
+        };
+        let others: Vec<_> = (1..threads).map(|_| scope.spawn(work)).collect();
+        let mine = work();
+        others.into_iter().map(|t| t.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))).fold(mine, Result::and)
+    })?;
     // Nothing may be added either: a file the manifest does not name is not part of this build.
     let mut found = 0usize;
     let mut stack = vec![root.to_path_buf()];
@@ -237,6 +254,8 @@ struct Connection {
     stdin: ChildStdin,
     pending: Arc<Mutex<HashMap<String, Sender<Value>>>>,
     hello: Value,
+    /// When a request was last sent.
+    used: Instant,
 }
 
 impl Drop for Connection {
@@ -312,7 +331,7 @@ impl EngineClient {
             let _ = child.kill();
             AppError::new("engine-handshake", "the bundled engine did not answer; reinstall the application")
         })?;
-        let connection = Connection { child, stdin, pending, hello: hello.clone() };
+        let connection = Connection { child, stdin, pending, hello: hello.clone(), used: Instant::now() };
         check_hello(&hello)?;
         Ok(connection)
     }
@@ -337,6 +356,7 @@ impl EngineClient {
                 *guard = Some(self.connect()?);
             }
             let connection = guard.as_mut().unwrap();
+            connection.used = Instant::now();
             connection.pending.lock().unwrap().insert(id.clone(), tx);
             let line = format!("{}\n", json!({ "id": id, "method": method, "params": params }));
             if connection.stdin.write_all(line.as_bytes()).and_then(|_| connection.stdin.flush()).is_err() {
@@ -344,7 +364,7 @@ impl EngineClient {
                 return Err(AppError::new("engine-lost", "the bundled engine stopped; the request was not sent"));
             }
         }
-        let response = match rx.recv_timeout(timeout) {
+        let mut response = match rx.recv_timeout(timeout) {
             Ok(v) => v,
             Err(error) => {
                 // Drop the connection: a late answer must not be matched to a later request.
@@ -358,7 +378,7 @@ impl EngineClient {
             }
         };
         if response["ok"].as_bool() == Some(true) {
-            return Ok(EngineOk { result: response["result"].clone(), exit: response["exit"].as_i64().unwrap_or(0) });
+            return Ok(EngineOk { exit: response["exit"].as_i64().unwrap_or(0), result: response["result"].take() });
         }
         let error = &response["error"];
         Err(AppError {
@@ -370,6 +390,19 @@ impl EngineClient {
 
     pub fn shutdown(&self) {
         *self.connection.lock().unwrap() = None;
+    }
+
+    /// Ends an engine process that has nothing to answer and was not asked for this long; the next
+    /// request starts one again. For the lanes that are needed now and then (issue #211): each
+    /// holds some 70 MiB. True when it ended one.
+    pub fn rest(&self, after: Duration) -> bool {
+        // A request is entered in `pending` under this same lock, so none can be on its way.
+        let mut guard = self.connection.lock().unwrap();
+        let idle = guard.as_ref().is_some_and(|c| c.used.elapsed() >= after && c.pending.lock().unwrap().is_empty());
+        if idle {
+            *guard = None;
+        }
+        idle
     }
 
     /// Whether this client has a running engine process.
@@ -463,6 +496,26 @@ mod tests {
         assert_eq!(error.detail["uncertain"], true);
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(std::fs::read_to_string(&count).unwrap().lines().count(), 1, "sent exactly once");
+    }
+
+    #[test]
+    fn an_idle_engine_rests_never_one_that_owes_an_answer_and_the_next_request_starts_it_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let answer = r#"id=$(printf '%s' "$line" | sed 's/.*"id":"\([a-z0-9]*\)".*/\1/'); echo "{\"id\":\"$id\",\"ok\":true,\"result\":{},\"exit\":0}""#;
+        let script = format!("echo '{}'\nwhile read -r line; do case \"$line\" in *slow*) sleep 1;; esac; {answer}; done", hello_line());
+        let client = Arc::new(EngineClient::new(fake(dir.path(), &script)));
+        assert!(!client.rest(Duration::ZERO), "there is none yet");
+        client.call("status", json!({}), Duration::from_secs(5)).unwrap();
+        assert!(!client.rest(Duration::from_secs(60)), "used a moment ago");
+        let busy = client.clone();
+        let slow = std::thread::spawn(move || busy.call("slow", json!({}), Duration::from_secs(10)));
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(!client.rest(Duration::ZERO), "it owes an answer");
+        assert!(slow.join().unwrap().is_ok());
+        assert!(client.rest(Duration::ZERO));
+        assert!(!client.connected());
+        client.call("status", json!({}), Duration::from_secs(5)).unwrap();
+        assert!(client.connected());
     }
 
     #[test]

@@ -1,0 +1,41 @@
+{
+  "method": "the packaged engine (0.1.10 measuring build) with each runtime, 60 s, one run, background priority, % of one core; other measurements ran at the time",
+  "runtime": "Bun 1.4.1 in both; same code, different signature",
+  "asPackaged": [
+    {
+      "run": "never asked",
+      "cpuPercentOfOneCore": 1.38
+    },
+    {
+      "run": "asked once, then silent",
+      "cpuPercentOfOneCore": 1.32
+    },
+    {
+      "run": "status and events every 30 s",
+      "cpuPercentOfOneCore": 2.02
+    },
+    {
+      "run": "status and events every 4 s",
+      "cpuPercentOfOneCore": 10.03
+    }
+  ],
+  "withBunsOwnSignature": [
+    {
+      "run": "never asked",
+      "cpuPercentOfOneCore": 0.2
+    },
+    {
+      "run": "asked once, then silent",
+      "cpuPercentOfOneCore": 0.13
+    },
+    {
+      "run": "status and events every 30 s",
+      "cpuPercentOfOneCore": 0.58
+    },
+    {
+      "run": "status and events every 4 s",
+      "cpuPercentOfOneCore": 3.85
+    }
+  ],
+  "runtimeSaid": "TypeError: bun:ffi requires the JIT (as packaged only)"
+}

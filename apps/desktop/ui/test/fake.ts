@@ -62,6 +62,8 @@ export const update = (over: Partial<UpdateState> = {}): UpdateState => ({
 const OFFER = { version: "0.1.2", notes: "Fixes the job timeline.\nSee the changelog.", published: "2026-12-20T10:00:00.000Z" };
 
 export interface Fake extends Bridge {
+  /** Issue #211: says that the record changed, as the native side would (once the window listens). */
+  say?: (change: import("../bridge.ts").Change) => void;
   calls: { name: string; args: unknown[] }[];
   state: {
     jobs: JobSummary[];
@@ -69,6 +71,8 @@ export interface Fake extends Bridge {
     runtime: RuntimeState["state"];
     configured: boolean;
     fail: Record<string, { code: string; message: string; detail: Json } | undefined>;
+    /** Issue #211: whether the native side says when the record changes; it then sends the queue too. */
+    live?: boolean;
     /** Whether GitHub is signed in (default true). */
     github?: boolean;
     /** What the native side knows about updates, and what the next check finds. */
@@ -316,12 +320,15 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         if (method === "status") return status() as never;
         if (method === "events") {
           const since = (params.since as string | undefined) ?? "";
-          const after = state.events.filter((e) => `${e.at}|${e.jobId}|${String(e.sequence).padStart(10, "0")}` > since);
-          const last = after.at(-1);
+          // The engine's order: time, job, the job's own sequence; at most `limit` of them.
+          const key = (e: DispatchEvent) => `${e.at}|${e.jobId}|${String(e.sequence).padStart(10, "0")}`;
+          const after = state.events.filter((e) => key(e) > since).sort((a, b) => (key(a) < key(b) ? -1 : 1));
+          const page = after.slice(0, Number(params.limit ?? 100));
+          const last = page.at(-1);
           return {
-            events: after,
+            events: page,
             nextCursor: last ? `${last.at}|${last.jobId}|${String(last.sequence).padStart(10, "0")}` : since || null,
-            more: false,
+            more: after.length > page.length,
           } as never;
         }
         if (method === "inspect")
@@ -429,7 +436,12 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         enabled: true,
         heartbeat: { at: "2026-12-18T10:00:00.000Z", ageSeconds: 3, stale: false },
         stale: false,
+        live: state.live === true,
       })),
+    changesListen: (listener) => {
+      fake.say = listener;
+      return Promise.resolve(null);
+    },
     runtimeStart: () => record("runtimeStart", [], () => ({})),
     runtimePause: (paused) =>
       record("runtimePause", [paused], () => {

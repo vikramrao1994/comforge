@@ -77,7 +77,7 @@ const OBSERVE = () => {
 };
 
 const words = (page: Page) => page.evaluate(() => (document.querySelector("#main") as HTMLElement | null)?.innerText.split(/\s+/).filter(Boolean).length ?? 0);
-const height = (page: Page) => page.evaluate(() => (document.querySelector("#main") as HTMLElement | null)?.scrollHeight ?? 0);
+const height = (page: Page) => page.evaluate(() => (document.querySelector("#main .content-scroll") as HTMLElement | null)?.scrollHeight ?? 0);
 const reads = (page: Page) => page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls.length);
 const cls = (page: Page) => page.evaluate(() => Number((window as unknown as { __cls: number }).__cls.toFixed(4)));
 const inputs = (page: Page) => page.evaluate(() => (window as unknown as { __inputs: number[] }).__inputs);

@@ -1,0 +1,246 @@
+{
+  "installed": "0.1.10",
+  "offered": "0.1.11",
+  "installedFrom": "another tree",
+  "target": "aarch64-apple-darwin",
+  "cases": [
+    {
+      "case": "the feed offers this version: nothing to do",
+      "ok": true,
+      "result": {
+        "exit": 0,
+        "status": "current",
+        "available": null,
+        "problem": null,
+        "application": {
+          "version": "0.1.10",
+          "engine": "verified",
+          "selfCheck": true,
+          "signatureVerifies": true
+        }
+      }
+    },
+    {
+      "case": "the feed offers an older version: never a downgrade",
+      "ok": true,
+      "result": {
+        "exit": 0,
+        "status": "current",
+        "available": null,
+        "problem": null,
+        "application": {
+          "version": "0.1.10",
+          "engine": "verified",
+          "selfCheck": true,
+          "signatureVerifies": true
+        }
+      }
+    },
+    {
+      "case": "an update is offered: a check reports it and installs nothing",
+      "ok": true,
+      "result": {
+        "exit": 0,
+        "status": "available",
+        "available": "0.1.11",
+        "problem": null,
+        "application": {
+          "version": "0.1.10",
+          "engine": "verified",
+          "selfCheck": true,
+          "signatureVerifies": true
+        }
+      }
+    },
+    {
+      "case": "the archive was changed after signing: refused",
+      "ok": true,
+      "result": {
+        "exit": 1,
+        "status": "failed",
+        "available": "0.1.11",
+        "problem": "update-signature",
+        "application": {
+          "version": "0.1.10",
+          "engine": "verified",
+          "selfCheck": true,
+          "signatureVerifies": true
+        }
+      },
+      "said": "The download was refused: its signature did not verify against the key built into this application. Nothing was installed. Check again later; if it repeats, install the newer version from the release page."
+    },
+    {
+      "case": "the download was cut off halfway: refused, nothing changes",
+      "ok": true,
+      "result": {
+        "exit": 1,
+        "status": "failed",
+        "available": "0.1.11",
+        "problem": "update-signature",
+        "application": {
+          "version": "0.1.10",
+          "engine": "verified",
+          "selfCheck": true,
+          "signatureVerifies": true
+        }
+      },
+      "said": "The download was refused: its signature did not verify against the key built into this application. Nothing was installed. Check again later; if it repeats, install the newer version from the release page."
+    },
+    {
+      "case": "the archive is signed with another key: refused",
+      "ok": true,
+      "result": {
+        "exit": 1,
+        "status": "failed",
+        "available": "0.1.11",
+        "problem": "update-signature",
+        "application": {
+          "version": "0.1.10",
+          "engine": "verified",
+          "selfCheck": true,
+          "signatureVerifies": true
+        }
+      },
+      "said": "The download was refused: its signature did not verify against the key built into this application. Nothing was installed. Check again later; if it repeats, install the newer version from the release page."
+    },
+    {
+      "case": "a newer version number paired with another version's signature: refused",
+      "ok": true,
+      "result": {
+        "exit": 1,
+        "status": "failed",
+        "available": "0.1.12",
+        "problem": "update-signature",
+        "application": {
+          "version": "0.1.10",
+          "engine": "verified",
+          "selfCheck": true,
+          "signatureVerifies": true
+        }
+      },
+      "said": "The download was refused: its signature did not verify against the key built into this application. Nothing was installed. Check again later; if it repeats, install the newer version from the release page."
+    },
+    {
+      "case": "the feed is not a feed: nothing changes",
+      "ok": true,
+      "result": {
+        "exit": 1,
+        "status": "failed",
+        "available": null,
+        "problem": "update-unreachable",
+        "application": {
+          "version": "0.1.10",
+          "engine": "verified",
+          "selfCheck": true,
+          "signatureVerifies": true
+        }
+      },
+      "said": "The update feed or the download could not be reached or read. Nothing was changed; check again when you are online."
+    },
+    {
+      "case": "the feed is unavailable: nothing changes",
+      "ok": true,
+      "result": {
+        "exit": 1,
+        "status": "failed",
+        "available": null,
+        "problem": "update-unreachable",
+        "application": {
+          "version": "0.1.10",
+          "engine": "verified",
+          "selfCheck": true,
+          "signatureVerifies": true
+        }
+      },
+      "said": "The update feed or the download could not be reached or read. Nothing was changed; check again when you are online."
+    },
+    {
+      "case": "the feed names no release yet: nothing to do, and not an error",
+      "ok": true,
+      "result": {
+        "exit": 0,
+        "status": "current",
+        "available": null,
+        "problem": null,
+        "application": {
+          "version": "0.1.10",
+          "engine": "verified",
+          "selfCheck": true,
+          "signatureVerifies": true
+        }
+      }
+    },
+    {
+      "case": "the dispatcher is running on this profile: deferred, nothing changes",
+      "ok": true,
+      "result": {
+        "exit": 1,
+        "status": "available",
+        "available": "0.1.11",
+        "problem": "update-deferred",
+        "application": {
+          "version": "0.1.10",
+          "engine": "verified",
+          "selfCheck": true,
+          "signatureVerifies": true
+        }
+      },
+      "said": "the dispatcher is running on this profile (runtime-owned-elsewhere); stop it first: an update is never installed while it is listening or a job is running"
+    },
+    {
+      "case": "the update installs: the new version, an intact signature, a verified engine",
+      "ok": true,
+      "result": {
+        "exit": 0,
+        "status": "installed",
+        "available": "0.1.11",
+        "problem": null,
+        "application": {
+          "version": "0.1.11",
+          "engine": "verified",
+          "selfCheck": true,
+          "signatureVerifies": true
+        }
+      }
+    },
+    {
+      "case": "the update replaces the bundle in place: same path and identifier, the new name, no second application",
+      "ok": true,
+      "result": {
+        "path": "Comforge Studio.app",
+        "identifier": "dev.comforge.dispatcher",
+        "applications": 1,
+        "name": "Comforge Studio"
+      }
+    },
+    {
+      "case": "the profile's files are byte for byte what they were",
+      "ok": true,
+      "result": {
+        "unchanged": true
+      }
+    },
+    {
+      "case": "asked again, the new version has nothing to do",
+      "ok": true,
+      "result": {
+        "exit": 0,
+        "status": "current",
+        "available": null,
+        "problem": null,
+        "application": {
+          "version": "0.1.11",
+          "engine": "verified",
+          "selfCheck": true,
+          "signatureVerifies": true
+        }
+      }
+    }
+  ],
+  "archive": {
+    "bytes": 37003304,
+    "sha256": "c5e1fd20bbe6a8d04863ff14ffcf4a5407d26913ae8ec979a3a8792cc274e605"
+  },
+  "note": "Throwaway keys, a feed on this machine over plain HTTP and a next version number made for this run. Nothing was published; this says nothing about the released key or the public feed.",
+  "ok": true
+}

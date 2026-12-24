@@ -5,11 +5,14 @@
 
 mod app;
 mod artifactfiles;
+mod changes;
 mod configfile;
 mod crashlog;
 mod engine;
 mod envfiles;
 mod error;
+#[cfg(target_os = "macos")]
+mod nearby;
 mod plans;
 mod privatefile;
 mod profile;
@@ -36,6 +39,9 @@ use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 use update::{Offer, UpdateError, UpdateSource, Updates};
+
+/// How long an engine process of the read or the audit lane stays without a request.
+const LANE_REST: Duration = Duration::from_secs(60);
 
 struct NativePrompts(AppHandle);
 
@@ -312,9 +318,25 @@ fn resource_candidates() -> Vec<PathBuf> {
     ]
 }
 
+/// The verification of the bundled engine, begun when the process starts: it needs nothing of the
+/// window's toolkit, which takes longer to start than every file takes to read (issue #211). It is
+/// the same verification, and nothing is started before its answer (`locate_engine` waits for it).
+struct Early {
+    root: PathBuf,
+    verified: std::thread::JoinHandle<Result<usize>>,
+}
+
+fn verify_early() -> Option<Early> {
+    let root = resource_candidates().into_iter().map(|d| d.join("engine")).find(|r| r.join("integrity.json").exists())?;
+    let root = root.canonicalize().ok()?;
+    let tree = root.clone();
+    let verified = std::thread::spawn(move || verify_tree(&tree, env!("COMFORGE_ENGINE_DIGEST")));
+    Some(Early { root, verified })
+}
+
 /// Where the engine is. A packaged build runs the bundled runtime on the bundled, verified
 /// engine tree and nothing else; only a development build falls back to the source tree.
-fn locate_engine(resources: &[PathBuf], extra_path: &[String]) -> EngineInfo {
+fn locate_engine(resources: &[PathBuf], extra_path: &[String], early: Option<Early>) -> EngineInfo {
     let env = base_env(extra_path);
     let runtime = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("comforge-runtime")));
     for resource_dir in resources {
@@ -328,7 +350,9 @@ fn locate_engine(resources: &[PathBuf], extra_path: &[String]) -> EngineInfo {
                 cwd: root.clone(),
                 env,
             };
-            let problem = verify_tree(&root, env!("COMFORGE_ENGINE_DIGEST")).err();
+            // The whole tree, once in each start: what was begun early is this tree's answer or none.
+            let begun = early.filter(|e| e.root == root).and_then(|e| e.verified.join().ok());
+            let problem = begun.unwrap_or_else(|| verify_tree(&root, env!("COMFORGE_ENGINE_DIGEST"))).err();
             return EngineInfo { launcher, verification: if problem.is_none() { "verified".into() } else { "refused".into() }, problem };
         }
     }
@@ -348,7 +372,7 @@ fn locate_engine(resources: &[PathBuf], extra_path: &[String]) -> EngineInfo {
 /// opening a window, prints the result as JSON, and exits 0 only if both hold. For the packaged
 /// smoke test and for a person checking an installation.
 fn self_check() -> i32 {
-    let info = locate_engine(&resource_candidates(), &[]);
+    let info = locate_engine(&resource_candidates(), &[], None);
     let hello = match &info.problem {
         Some(problem) => Err(problem.clone()),
         None => EngineClient::new(info.launcher.clone()).hello(),
@@ -398,7 +422,7 @@ fn headless_update(install: bool, mut context: tauri::Context) -> i32 {
     let Ok(config_dir) = handle.path().app_config_dir() else {
         return refuse("update-unavailable", "the application's own directory could not be found");
     };
-    let info = locate_engine(&resource_candidates(), &[]);
+    let info = locate_engine(&resource_candidates(), &[], None);
     let updates = std::sync::Arc::new(updates(&handle, &info.verification, &config_dir));
     // The window's execution context: its commands' synchronous bodies run inside a task on
     // Tauri's runtime, where 0.1.3's update check aborted. This path runs there too, so the
@@ -457,6 +481,14 @@ fn engine_read(app: Shared, method: String, params: Value) -> Result<Value> {
 #[tauri::command(async)]
 fn runtime_state(app: Shared) -> Value {
     app.runtime_state()
+}
+/// The page's one subscription to changes of the dispatcher's record (changes.rs): a word each time,
+/// never what changed. A page loaded anew asks anew.
+#[tauri::command(async)]
+fn changes_listen(app: Shared, on_change: tauri::ipc::Channel<&'static str>) {
+    app.changes.listen(move |change| {
+        let _ = on_change.send(change.name());
+    });
 }
 #[tauri::command(async)]
 fn runtime_start(app: Shared) -> Result<Value> {
@@ -786,18 +818,25 @@ fn main() {
     if std::env::args().any(|a| a == "--self-check") {
         std::process::exit(self_check());
     }
+    #[cfg(feature = "proof")]
+    proof::mark("main");
     let context = tauri::generate_context!();
     for (flag, install) in [("--update-check", false), ("--update-install", true)] {
         if std::env::args().any(|a| a == flag) {
             std::process::exit(headless_update(install, context));
         }
     }
+    let early = verify_early();
     let mut builder = tauri::Builder::default();
     // The proof runs several copies at once, each with a profile of its own.
     if !cfg!(feature = "proof") {
         builder = builder.plugin(tauri_plugin_single_instance::init(|handle, _args, _cwd| show(handle)));
     }
     builder = builder.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_notification::init()).plugin(tauri_plugin_opener::init());
+    #[cfg(feature = "proof")]
+    if let Some(script) = proof::probe() {
+        builder = builder.plugin(tauri::plugin::Builder::<tauri::Wry>::new("probe").js_init_script(script).build());
+    }
     // The updater exists only in a build that carries the owner's verification key. Its own
     // window commands stay unreachable either way: the capability file grants none of them.
     if env!("COMFORGE_UPDATER") == "provisioned" {
@@ -823,7 +862,9 @@ fn main() {
                 }
             }
         })
-        .setup(|tauri_app| {
+        .setup(move |tauri_app| {
+            #[cfg(feature = "proof")]
+            proof::mark("setup");
             let handle = tauri_app.handle().clone();
             let config_dir = handle.path().app_config_dir()?;
             // What the last run left if it stopped on a panic; then this run's own record.
@@ -834,7 +875,9 @@ fn main() {
             let prefs: Prefs = std::fs::read_to_string(&prefs_file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
             let mut resources: Vec<PathBuf> = handle.path().resource_dir().into_iter().collect();
             resources.extend(resource_candidates());
-            let info = locate_engine(&resources, &prefs.extra_path);
+            let info = locate_engine(&resources, &prefs.extra_path, early);
+            #[cfg(feature = "proof")]
+            proof::mark("verified");
             let updates = updates(&handle, &info.verification, &config_dir);
             let state = Arc::new(App {
                 engine: EngineClient::new(info.launcher.clone()),
@@ -843,6 +886,7 @@ fn main() {
                 audit: Default::default(),
                 info,
                 supervisor: supervisor::Supervisor::default(),
+                changes: Default::default(),
                 workspace: plans::Workspace::default(),
                 store: Box::new(secrets::KeyringStore),
                 prompts: Box::new(NativePrompts(handle.clone())),
@@ -859,6 +903,28 @@ fn main() {
                 window: window::Log::open(config_dir.join("window-health.json")),
             });
             tauri_app.manage(state.clone());
+            // The verified engine starts while the page loads, and reads the queue once, so that the
+            // page's own first questions find it ready. The handshake is the same one; the page asks
+            // for itself, and is told what it would have been told.
+            let first = state.clone();
+            std::thread::spawn(move || {
+                if first.info.problem.is_none() && first.engine.hello().is_ok() {
+                    let _ = first.engine_read("status", serde_json::json!({}));
+                }
+            });
+            let runtime = Arc::downgrade(&state);
+            let _ = state.supervisor.on_change.set(Box::new(move || {
+                if let Some(app) = runtime.upgrade() {
+                    app.changes.say(changes::Change::Record);
+                }
+            }));
+            // The lanes that are needed now and then do not stay when they are not.
+            let lanes = state.clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(LANE_REST / 4);
+                lanes.reads.rest(LANE_REST);
+                lanes.audits.rest(LANE_REST);
+            });
             // Automatic checks: once shortly after the start, then at a long interval, and only
             // while the person leaves them on. With the opt-in, an offered update is downloaded
             // too; it is installed only when the application quits (`update_on_quit`).
@@ -902,6 +968,8 @@ fn main() {
             tray.build(&handle)?;
             watch_window(handle.clone());
             #[cfg(feature = "proof")]
+            proof::mark("ready");
+            #[cfg(feature = "proof")]
             if let Some(window) = handle.get_webview_window("main") {
                 let app = handle.clone();
                 proof::drive(ProofView(window), move || app.exit(0));
@@ -909,6 +977,12 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // In front again: a job named by a notification is opened now, not at the next slow read.
+            if let WindowEvent::Focused(true) = event {
+                if let Some(app) = window.try_state::<Arc<App>>() {
+                    app.changes.say(changes::Change::Record);
+                }
+            }
             let WindowEvent::CloseRequested { api, .. } = event else { return };
             let handle = window.app_handle().clone();
             let app = handle.state::<Arc<App>>().inner().clone();
@@ -941,6 +1015,7 @@ fn main() {
             bootstrap,
             engine_read,
             runtime_state,
+            changes_listen,
             runtime_start,
             runtime_pause,
             runtime_stop,

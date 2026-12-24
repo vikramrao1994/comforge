@@ -105,6 +105,10 @@ export interface RuntimeState {
   heartbeat: { at: string | null; ageSeconds: number | null; stale: boolean } | null;
   stale: boolean;
   focusJob?: string | null;
+  /** Issue #211: whether a change of the record is said as it happens (`changesListen`). */
+  live?: boolean;
+  /** The queue as the native side just read it for `state`; null when it could not. */
+  record?: StatusResult | null;
 }
 
 export interface Intervention {

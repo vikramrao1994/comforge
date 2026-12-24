@@ -75,7 +75,7 @@ test("the tabs follow the ARIA pattern and the smallest window has no sideways s
   await expect(page.getByRole("tab", { name: /^History/ })).toBeFocused();
   for (const [scenario, view] of SCREENS) {
     await open(page, scenario, view);
-    const over = await page.locator(".content").evaluate((el) => el.scrollWidth - el.clientWidth);
+    const over = await page.locator(".content-scroll").evaluate((el) => el.scrollWidth - el.clientWidth);
     expect([scenario, over <= 1]).toEqual([scenario, true]);
   }
 });

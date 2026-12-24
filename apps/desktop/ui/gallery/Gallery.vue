@@ -248,5 +248,5 @@ PASS  validation (3 commands)</pre>
 <style scoped>
 /* A sheet of every component: the shell grows with its content instead of scrolling inside one window. */
 .gallery-shell { height: auto; min-height: 100vh; }
-.gallery-shell .content { overflow: visible; }
+.gallery-shell .content { display: block; overflow: visible; }
 </style>

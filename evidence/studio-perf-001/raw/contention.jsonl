@@ -1,0 +1,4 @@
+{"state":"small","doctor":false,"n":30,"statusP50":7.49,"statusP95":12.02,"eventsP50":2.76,"eventsP95":8.72,"doctors":0,"doctorP50":null,"doctorOk":""}
+{"state":"small","doctor":true,"n":30,"statusP50":7.05,"statusP95":12.4,"eventsP50":3.28,"eventsP95":6.24,"doctors":7,"doctorP50":190.65,"doctorOk":"true 0 \"\""}
+{"state":"std","doctor":false,"n":30,"statusP50":26.4,"statusP95":32.03,"eventsP50":21,"eventsP95":24.74,"doctors":0,"doctorP50":null,"doctorOk":""}
+{"state":"std","doctor":true,"n":30,"statusP50":26.84,"statusP95":31.53,"eventsP50":23.13,"eventsP95":26.89,"doctors":14,"doctorP50":200.65,"doctorOk":"true 0 \"\""}

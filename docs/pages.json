@@ -391,6 +391,7 @@
     { "source": "docs/reports/studio-settings-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/studio-visual-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/studio-blank-window-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/studio-perf-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/repo-health-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/website-experience-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/desktop-permissions-001.md", "group": "project", "sub": "reports", "type": "evidence" },

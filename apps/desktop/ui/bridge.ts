@@ -32,6 +32,12 @@ export interface Bridge {
   bootstrap(): Promise<Bootstrap>;
   read<T = Json>(method: string, params?: Json): Promise<T>;
   runtimeState(): Promise<RuntimeState>;
+  /**
+   * Issue #211: from now on, `listener` hears that the dispatcher's record changed, never what
+   * changed: the window then reads, with its cursor. `heartbeat`: only the sign of life was
+   * written. `lost`: something may have been missed. One listener per page.
+   */
+  changesListen(listener: (change: Change) => void): Promise<unknown>;
   runtimeStart(): Promise<Json>;
   runtimePause(paused: boolean): Promise<Json>;
   runtimeStop(strategy: "drain" | "cancel"): Promise<Json>;
@@ -137,6 +143,8 @@ export interface Bridge {
   updateInstall(): Promise<Json>;
 }
 
+export type Change = "record" | "heartbeat" | "lost";
+
 export interface AuditProcess {
   state: "idle" | "running" | "ended";
   planId?: string;
@@ -152,14 +160,20 @@ export type SignInState = {
 };
 
 type Invoke = (command: string, args?: Json) => Promise<unknown>;
+/** Makes the argument through which the native side calls back; Tauri's `Channel`. */
+type Listen = (listener: (message: unknown) => void) => unknown;
 
 /** The bridge over Tauri's `invoke`. Every command name here is in the native allowlist. */
-export function nativeBridge(invoke: Invoke): Bridge {
+export function nativeBridge(invoke: Invoke, listen: Listen): Bridge {
   const call = <T>(command: string, args?: Json) => invoke(command, args) as Promise<T>;
   return {
     bootstrap: () => call("bootstrap"),
     read: (method, params = {}) => call("engine_read", { method, params }),
     runtimeState: () => call("runtime_state"),
+    changesListen: (listener) =>
+      call("changes_listen", {
+        onChange: listen((m) => listener(m === "heartbeat" || m === "lost" ? m : "record")),
+      }),
     runtimeStart: () => call("runtime_start"),
     runtimePause: (paused) => call("runtime_pause", { paused }),
     runtimeStop: (strategy) => call("runtime_stop", { strategy }),

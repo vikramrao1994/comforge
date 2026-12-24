@@ -2,7 +2,7 @@ import { type DOMWrapper, flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import App from "../App.vue";
-import { POLL_MS, useBridge, useDispatcher } from "../store.ts";
+import { OVERLAP_MS, POLL_MS, useBridge, useDispatcher } from "../store.ts";
 import ui from "../ui.ts";
 import { DIGEST, event, type Fake, fakeBridge, job, update } from "./fake.ts";
 
@@ -68,6 +68,29 @@ describe("the shell", () => {
     wrapper.unmount();
   });
 
+  test("each screen brings its own scroller, and a list comes back where it was left (#211)", async () => {
+    const { wrapper } = await open(fakeBridge());
+    const scroller = () => wrapper.find("main .content-scroll").element as HTMLElement;
+    const go = async (name: string) => {
+      await wrapper
+        .findAll("nav button")
+        .find((b) => b.text().startsWith(name))
+        ?.trigger("click");
+      await flushPromises();
+    };
+    await go("Executions");
+    const list = scroller();
+    list.scrollTop = 420;
+    await go("Workflows");
+    expect(list.isConnected).toBe(false);
+    expect(wrapper.findAll("main .content-scroll")).toHaveLength(1);
+    expect(scroller().scrollTop).toBe(0);
+    await go("Executions");
+    expect(scroller()).not.toBe(list);
+    expect(scroller().scrollTop).toBe(420);
+    wrapper.unmount();
+  });
+
   test("every view is reachable by keyboard: real buttons, a skip link, focus on the new heading", async () => {
     const { wrapper } = await open(fakeBridge());
     expect(wrapper.find("a.skip").attributes("href")).toBe("#main");
@@ -114,7 +137,10 @@ describe("live updates", () => {
     expect(store.events.map((e) => e.sequence)).toEqual([3, 2, 1]);
     const reads = bridge.calls.filter((c) => c.name === "read:events").map((c) => (c.args[0] as { since?: string }).since);
     expect(reads[0]).toBeUndefined();
-    expect(reads.at(-1)).toContain("0000000002");
+    // From a moment before the cursor (issue #211): an event recorded late is read, and one read
+    // before is not shown twice.
+    const read = store.events[1]?.at ?? "";
+    expect(reads.at(-1)).toBe(`${new Date(Date.parse(read) - OVERLAP_MS).toISOString()}|`);
     await tick();
     expect(store.events).toHaveLength(3);
     wrapper.unmount();

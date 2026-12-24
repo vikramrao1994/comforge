@@ -5,6 +5,11 @@ impl App {
     pub fn runtime_state(&self) -> Value {
         let config = self.read("configRead", json!({})).ok();
         let configured = config.as_ref().is_some_and(|c| c["config"].is_object());
+        // Issue #211: whether a change of the record is said as it happens (`changes_listen`). False,
+        // the window reads on its short interval, as it did. Watched before the queue is read, so a
+        // change is in the answer, or said after it.
+        let directory = config.as_ref().filter(|_| configured).and_then(|c| c["stateDirectory"].as_str()).map(Path::new);
+        let live = self.changes.follow(directory);
         let status = if configured { self.read("status", json!({})).ok() } else { None };
         let previous = crate::profile::last_exit(&self.profile_lock);
         let mut view = project(&self.supervisor.view(), status.as_ref(), configured, previous.as_ref());
@@ -13,6 +18,9 @@ impl App {
             self.notify_app("runtime", &at);
         }
         view["focusJob"] = json!(self.focus_job());
+        view["live"] = json!(live);
+        // The queue as just read for the state above, so the window need not ask for it again.
+        view["record"] = status.unwrap_or(Value::Null);
         view
     }
 

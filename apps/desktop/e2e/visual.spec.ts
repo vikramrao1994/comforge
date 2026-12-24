@@ -137,6 +137,18 @@ test("even unsanitized, a page inside an SVG image cannot run, load or reach the
   expect(seen).toEqual({ requests: [], dialogs: 0 });
 });
 
+test("the worker that reads a PDF ends with its viewer, however often one is opened (#211)", async ({ page }) => {
+  await open(page, "scenario=artifacts&view=files");
+  for (let i = 0; i < 5; i += 1) {
+    const viewer = await openFile(page, "release-notes.pdf");
+    await expect(viewer.getByText("Page 1 of 2")).toBeVisible({ timeout: 20_000 });
+    expect(page.workers()).toHaveLength(1);
+    await page.keyboard.press("Escape");
+    await expect(viewerOf(page)).toBeHidden();
+    await expect.poll(() => page.workers().length).toBe(0);
+  }
+});
+
 test("a PDF is drawn page by page; its link and its open action do nothing", async ({ page }) => {
   const seen = watchOutside(page);
   const refused = await open(page, "scenario=artifacts&view=files");
@@ -291,7 +303,8 @@ for (const size of [
 ])
   test(`no sideways scroll at ${size.width}×${size.height}: files, viewer, question, overview`, async ({ page }) => {
     await page.setViewportSize(size);
-    const wide = () => page.evaluate(() => [...document.querySelectorAll("#main, dialog[open]")].some((e) => e.scrollWidth > e.clientWidth + 1));
+    const wide = () =>
+      page.evaluate(() => [...document.querySelectorAll("#main .content-scroll, dialog[open]")].some((e) => e.scrollWidth > e.clientWidth + 1));
     await open(page, "scenario=artifacts&view=files");
     expect(await wide()).toBe(false);
     await activate(page, page.getByRole("button", { name: "Open inbox-mockup.png" }));

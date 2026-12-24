@@ -6,6 +6,27 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.11
+
+Faster, and quiet while nothing happens (issue #211). A developer preview, like 0.1.10.
+
+- **A change is shown when it is recorded.** Studio watches the dispatcher's state directory and reads
+  when something in it changed. Before, it read everything every four seconds. A dispatcher
+  started in a terminal is noticed the same way. Where the directory cannot be watched, Studio reads
+  every four seconds as it did; either way it also reads every half minute.
+- **Starting is faster.** The bundled engine is still verified file by file before it is started, now
+  beside the start of the window and not before it. Overview is the first script; the other screens are
+  read right after the first one is drawn.
+- **Idle means idle.** An answer that says the same as the last one changes nothing on the screen, and
+  the engine process that answers slow checks ends after a minute without one.
+- **Long histories** open with their newest events. An event recorded a moment after a later one
+  of another job is read; before, it could be missed until **Read the journal again**.
+- **Changing screens no longer uses up memory.** On macOS each visit to a long list of executions kept
+  about 10 MiB of drawn pictures, in 0.1.9, 0.1.10 and perhaps before. Now a screen's drawing goes with it.
+- **A closed PDF** gives its memory back: the worker that read it ends with the viewer.
+- One window command was added. It tells the window that the record changed, never what changed, and
+  allows nothing.
+
 ## 0.1.10
 
 Repository Health, a stopped job continued by hand, and the model of a launch (issue #216). A developer

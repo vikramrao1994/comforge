@@ -4,11 +4,13 @@
  * keeping an old answer looking current.
  */
 import { defineStore } from "pinia";
+import { markRaw, toRaw } from "vue";
 import { newActivity, toastsFor } from "./activity.ts";
-import { type Bridge, isNativeError, type Json, type NativeError } from "./bridge.ts";
+import { type Bridge, type Change, isNativeError, type Json, type NativeError } from "./bridge.ts";
 import { useFeedback } from "./feedback.ts";
 import { gaps, mergeEvents } from "./model.ts";
 import { inbox, type JobFilter } from "./presentation.ts";
+import { shareRuntime, shareStatus } from "./share.ts";
 import type {
   Bootstrap,
   ConfigRead,
@@ -45,6 +47,18 @@ export interface Route {
 
 export const POLL_MS = 4000;
 /**
+ * Issue #211: while the native side says when the record changes, the window reads then, and also
+ * this often whatever is said: for what only time changes (a heartbeat that grew late) and as the
+ * answer to a signal that was lost. Without those signals it reads every POLL_MS, as it did.
+ */
+export const RECONCILE_MS = 30_000;
+/** An event may be recorded a moment after a later one was read: this much is read again. */
+export const OVERLAP_MS = 5000;
+/** How much of the journal the window holds (`mergeEvents`); the engine keeps 100 of each job. */
+const HELD_EVENTS = 500;
+const PAGE = 200;
+const PAGES = 5;
+/**
  * The configuration and the update state change rarely and never on their own between two
  * refreshes of the queue: the window reads them at start, after its own writes, when a screen asks,
  * and otherwise at most this often (issue #201: every read waits behind the engine's slower ones).
@@ -78,6 +92,18 @@ export interface RepositoryEntry {
 
 /** Whether two reads say the same thing: an unchanged answer is not assigned, so nothing recomputes. */
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/** The jobs whose events are read first; at most a hundred each. */
+const NEWEST_JOBS = PAGES;
+/** A cursor a moment before `cursor`, which begins with an event's time. */
+const overlapped = (cursor: string) => {
+  const at = Date.parse(cursor.slice(0, cursor.indexOf("|")));
+  return Number.isNaN(at) ? cursor : `${new Date(at - OVERLAP_MS).toISOString()}|`;
+};
+/** The window is looked at again: what is on screen may be from before it was hidden. */
+const seenAgain = () => {
+  if (document.visibilityState !== "hidden") void useDispatcher().refresh();
+};
 
 let bridge: Bridge | null = null;
 /** Installed once at start (the native bridge) or by a test (a fake). */
@@ -120,6 +146,18 @@ export const useDispatcher = defineStore("dispatcher", {
     refreshBegan: 0,
     /** Controls sent and not answered yet, by job (issue #214): after a reload, their outcome is unknown. */
     sending: {} as Record<string, string>,
+    /** When the last refresh ended, and how long it took: reading never takes more than half the time. */
+    refreshEnded: 0,
+    refreshCost: 0,
+    /** The record changed while a refresh was reading: read again after it. */
+    changedSince: false,
+    nudge: null as ReturnType<typeof setTimeout> | null,
+    /** The journal had more than one refresh reads: the next one goes on from the cursor itself. */
+    moreEvents: false,
+    /** Events taken within the last OVERLAP_MS before the cursor, with their times. */
+    taken: markRaw(new Map<string, string>()),
+    /** The time as of the last tick, for what is shown as expired. */
+    clock: 0,
     /** A refresh was asked for while one was reading: read once more after it, never in parallel. */
     again: false,
     /** The jobs list's filter, kept when a job is opened and the person comes back. */
@@ -189,6 +227,8 @@ export const useDispatcher = defineStore("dispatcher", {
       Object.assign(this, { boot: null, runtime: null, status: null, config: null, update: null });
       Object.assign(this, { events: [], cursor: null, repositories: {}, journalRead: false });
       Object.assign(this, { lastError: null, refreshing: false, refreshBegan: 0, again: false });
+      Object.assign(this, { changedSince: false, moreEvents: false, refreshEnded: 0 });
+      this.taken.clear();
     },
     /** The first read of all. A failure is shown, and the next refresh tries again. */
     async init() {
@@ -196,6 +236,9 @@ export const useDispatcher = defineStore("dispatcher", {
       await this.refresh();
     },
     async begin() {
+      // Asked for together: the engine answers in order, and neither needs the other's answer.
+      const config = this.loadConfig();
+      config.catch(() => {});
       const boot = await useBridge().bootstrap();
       this.boot = boot;
       // The last run stopped on a panic: said once, with the sanitized record in Settings › Advanced.
@@ -208,7 +251,7 @@ export const useDispatcher = defineStore("dispatcher", {
             "What it recorded (a category, never a message or your data) is in Settings › Advanced.",
           action: { label: "Open", target: { name: "settings", query: "advanced" } },
         });
-      await this.loadConfig();
+      await config;
       this.begun = true;
       if (!this.configured) this.route = { name: "setup" };
       else if (boot.focusJob) this.route = { name: "job", jobId: boot.focusJob };
@@ -320,6 +363,11 @@ export const useDispatcher = defineStore("dispatcher", {
       }
       this.refreshing = true;
       this.refreshBegan = now;
+      // This read answers what was said until now. A read put off while the window was hidden must
+      // not hold back what is said once it is seen again.
+      if (this.nudge) clearTimeout(this.nudge);
+      this.nudge = null;
+      this.changedSince = false;
       try {
         do {
           this.again = false;
@@ -327,8 +375,44 @@ export const useDispatcher = defineStore("dispatcher", {
         } while (this.again && this.refreshBegan === now);
       } finally {
         // A refresh taken as lost that ends after all does not end the one that replaced it.
-        if (this.refreshBegan === now) this.refreshing = false;
+        if (this.refreshBegan === now) {
+          this.refreshing = false;
+          this.refreshEnded = Date.now();
+          this.refreshCost = this.refreshEnded - now;
+          // After a failed read the next tick tries again, never at once: it may fail for long.
+          if (!this.stale && (this.changedSince || this.moreEvents)) this.readSoon();
+        }
       }
+    },
+    /**
+     * The native side said that the record changed. A heartbeat alone changes nothing that is shown
+     * while the last one read is not late.
+     */
+    changed(change: Change) {
+      if (!this.timer) return;
+      if (change === "heartbeat" && this.runtime?.heartbeat?.stale === false) return;
+      if (this.refreshing) this.changedSince = true;
+      else this.readSoon();
+    },
+    /**
+     * One refresh for all that changed until it starts: at once when the window rested, and after
+     * a pause as long as the last refresh when changes keep coming, so a burst never keeps the
+     * engine from the person's own requests. A window nobody sees reads for its notifications only,
+     * no more often than it polled.
+     */
+    readSoon() {
+      // Nobody reads on a clock any more (the shell went away): nor on a signal.
+      if (this.nudge || !this.timer) return;
+      const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+      const pause = hidden ? POLL_MS : Math.min(POLL_MS, this.refreshCost);
+      this.nudge = setTimeout(
+        () => {
+          this.nudge = null;
+          this.changedSince = false;
+          void this.refresh();
+        },
+        Math.max(0, this.refreshEnded + pause - Date.now()),
+      );
     },
     async readOnce() {
       const b = useBridge();
@@ -341,16 +425,19 @@ export const useDispatcher = defineStore("dispatcher", {
           this.route.name === "settings" ||
           ["checking", "downloading", "installing"].includes(this.update?.status ?? "");
         if (updateLive || now - this.updateReadAt >= SLOW_READ_MS) void this.refreshUpdate();
-        const runtime = await b.runtimeState();
-        if (!same(runtime, this.runtime)) this.runtime = runtime;
+        const { record, ...state } = await b.runtimeState();
+        const runtime = shareRuntime(toRaw(this.runtime), state);
+        if (runtime !== toRaw(this.runtime)) this.runtime = runtime;
         this.observeRuntime(String(runtime.state));
         if (runtime.focusJob) this.route = { name: "job", jobId: runtime.focusJob };
         if (!this.config || this.configDirty || now - this.configReadAt >= SLOW_READ_MS)
           await this.loadConfig();
         if (this.configured) {
-          const status = await b.read<StatusResult>("status");
+          // The queue comes with the runtime's state; where it could not be read, its refusal does not.
+          const read = record ?? (await b.read<StatusResult>("status"));
           if (this.refreshBegan !== began) return;
-          if (!same(status, this.status)) this.status = status;
+          const status = shareStatus(toRaw(this.status), read);
+          if (status !== toRaw(this.status)) this.status = status;
           await this.pullEvents();
           this.settleUncertain();
           void this.announce();
@@ -365,18 +452,93 @@ export const useDispatcher = defineStore("dispatcher", {
       }
     },
     async pullEvents() {
-      const b = useBridge();
+      if (this.cursor === null) await this.newestEvents();
+      else await this.laterEvents();
+    },
+    async eventPage(since: string | null, limit: number): Promise<EventsPage> {
+      const params: Json = { limit, ...(since ? { since } : {}) };
+      return await useBridge().read<EventsPage>("events", params);
+    },
+    /**
+     * Takes what was read and, only with it, moves the cursor to where the reading came: a page that
+     * failed is read again and no event before the cursor was ever left out. What was taken a
+     * moment ago and is read again (`overlapped`) is neither merged nor news a second time.
+     */
+    take(read: readonly DispatchEvent[], reached: string | null) {
       const known = new Set(this.events.map((e) => e.eventId));
+      const taken = toRaw(this.taken);
+      const fresh = read.filter((e) => !taken.has(e.eventId));
+      const held = mergeEvents(toRaw(this.events), fresh, HELD_EVENTS);
+      if (held !== toRaw(this.events)) this.events = held;
+      if (reached && (this.cursor === null || reached > this.cursor)) this.cursor = reached;
+      const from = this.cursor === null ? "" : overlapped(this.cursor);
+      for (const e of fresh) taken.set(e.eventId, e.at);
+      for (const [id, at] of taken) if (`${at}|` < from) taken.delete(id);
+      this.observe(known, fresh);
+    },
+    /**
+     * What was recorded since the last read, with a moment before the cursor: a job's event can be
+     * recorded after a later one of another job. At most PAGES pages; the next refresh goes on.
+     */
+    async laterEvents() {
+      const from = this.cursor as string;
+      let since: string | null = this.moreEvents ? from : overlapped(from);
+      let more = true;
       const read: DispatchEvent[] = [];
-      for (let page = 0; page < 5; page += 1) {
-        const params: Json = { limit: 200, ...(this.cursor ? { since: this.cursor } : {}) };
-        const result = await b.read<EventsPage>("events", params);
-        read.push(...result.events);
-        this.events = mergeEvents(this.events, result.events);
-        if (result.nextCursor) this.cursor = result.nextCursor;
-        if (!result.more) break;
+      try {
+        for (let n = 0; n < PAGES && more; n += 1) {
+          const page = await this.eventPage(since, PAGE);
+          read.push(...page.events);
+          since = page.nextCursor;
+          more = page.more;
+        }
+      } finally {
+        // Also when a page failed: the pages before it are whole, and the next refresh goes on.
+        this.take(read, since);
+        this.moreEvents = more && since !== null && since >= from;
       }
-      this.observe(known, read);
+    },
+    /**
+     * The newest of the journal, as much as the window holds, however long it is: from the last
+     * changed jobs, then from twice as many while that is too little. A look further back counts
+     * only when it reached what was read before it, so no hole is ever left between the two. When a
+     * page fails nothing is taken, and the next refresh begins again.
+     */
+    async newestEvents() {
+      const read = new Map<string, DispatchEvent>();
+      let floor: string | null = null;
+      let reached: string | null = null;
+      for (let jobs = NEWEST_JOBS; ; jobs *= 2) {
+        const start = this.sinceNewest(jobs);
+        const pass: DispatchEvent[] = [];
+        let since = start;
+        let whole = false;
+        for (let n = 0; n < PAGES * 2 && !whole; n += 1) {
+          const page: EventsPage = await this.eventPage(
+            since,
+            floor === null ? PAGE : PAGE * PAGES,
+          );
+          pass.push(...page.events);
+          since = page.nextCursor;
+          if (since && (reached === null || since > reached)) reached = since;
+          whole = !page.more || (floor !== null && since !== null && since >= floor);
+        }
+        if (whole || floor === null) for (const e of pass) read.set(e.eventId, e);
+        if (!whole || start === null || read.size >= HELD_EVENTS) {
+          this.moreEvents = !whole && floor === null;
+          this.take([...read.values()], reached);
+          return;
+        }
+        floor = start;
+      }
+    },
+    /**
+     * Where to begin so that the newest events are read and no older ones first: no event of a job is
+     * later than its last change, so everything after the n-th newest change belongs to those n jobs.
+     */
+    sinceNewest(n: number): string | null {
+      const times = this.jobs.map((j) => j.updatedAt).sort((a, b) => (a < b ? 1 : -1));
+      return times.length > n ? `${times[n]}|` : null;
     },
     /**
      * News from the journal: history for every event worth a line, a toast for what needs the
@@ -433,6 +595,8 @@ export const useDispatcher = defineStore("dispatcher", {
     /** Forgets the cursor and reads the journal again: the recovery for a detected gap. */
     async replayEvents() {
       this.cursor = null;
+      this.moreEvents = false;
+      this.taken.clear();
       this.events = [];
       await this.pullEvents();
     },
@@ -521,14 +685,37 @@ export const useDispatcher = defineStore("dispatcher", {
     },
     startPolling() {
       this.stopPolling();
-      this.timer = setInterval(() => {
-        if (typeof document === "undefined" || document.visibilityState !== "hidden")
-          void this.refresh();
-      }, POLL_MS);
+      this.timer = setInterval(() => this.tick(), POLL_MS);
+      if (typeof document !== "undefined") document.addEventListener("visibilitychange", seenAgain);
+      // Where it cannot be asked for (an older native side), the interval above is all there is.
+      void useBridge()
+        .changesListen((change) => this.changed(change))
+        .catch(() => {});
+    },
+    /** Every POLL_MS: reads when nothing says that the record changed, or when it is time anyway. */
+    tick() {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      const now = Date.now();
+      this.clock = now;
+      // A process that starts or ends is watched closely, whatever is said.
+      const moving = ["starting", "draining", "stopping"].includes(String(this.runtime?.state));
+      const told = this.runtime?.live === true && !this.stale && !moving && this.begun;
+      if (this.refreshing || !told || now - this.refreshBegan >= RECONCILE_MS) {
+        void this.refresh();
+        return;
+      }
+      const updating = ["checking", "downloading", "installing"].includes(
+        this.update?.status ?? "",
+      );
+      if (updating || this.route.name === "settings") void this.refreshUpdate();
     },
     stopPolling() {
       if (this.timer) clearInterval(this.timer);
+      if (this.nudge) clearTimeout(this.nudge);
       this.timer = null;
+      this.nudge = null;
+      if (typeof document !== "undefined")
+        document.removeEventListener("visibilitychange", seenAgain);
     },
   },
 });

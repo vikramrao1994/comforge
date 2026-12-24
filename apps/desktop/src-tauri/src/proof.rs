@@ -24,6 +24,21 @@ fn folder() -> Option<PathBuf> {
     std::env::var_os("COMFORGE_STUDIO_PROOF").map(PathBuf::from).filter(|p| p.is_absolute())
 }
 
+/// Notes when a native step of the start was reached, in epoch milliseconds, for scripts/perf.ts.
+pub fn mark(step: &str) {
+    use std::io::Write;
+    let Some(file) = folder().filter(|d| d.join("probe").exists()).map(|d| d.join("marks")) else { return };
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_micros()).unwrap_or(0) as f64 / 1000.0;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(file) {
+        let _ = writeln!(f, "{step} {at}");
+    }
+}
+
+/// The performance probe (issue #211, scripts/perf.ts): only when the run asks for it.
+pub fn probe() -> Option<String> {
+    folder().filter(|d| d.join("probe").exists()).map(|_| include_str!("probe.js").to_owned())
+}
+
 /// Whether the window counts as looked at: the proof says so in a file and takes nobody's focus.
 pub fn in_view() -> bool {
     folder().is_some_and(|d| d.join("in-view").exists())
@@ -118,7 +133,10 @@ fn always_draw(window: &impl ProofWindow) {
 /// because a script in the page does not outlive the page. `ask-N.json` in, `answer-N.json` out.
 fn obey(window: impl ProofWindow, dir: PathBuf, quit: impl FnOnce()) {
     always_draw(&window);
-    let end = Instant::now() + Duration::from_secs(900);
+    // The application ends itself when nobody asks it to: after a quarter of an hour, or after the
+    // seconds the run names (a soak).
+    let seconds = std::fs::read_to_string(dir.join("obey")).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(900);
+    let end = Instant::now() + Duration::from_secs(seconds);
     let mut n = 1;
     while Instant::now() < end {
         std::thread::sleep(Duration::from_millis(50));

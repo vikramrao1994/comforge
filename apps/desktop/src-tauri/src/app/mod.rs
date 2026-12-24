@@ -122,6 +122,8 @@ pub struct App {
     pub audit: audits::Audits,
     pub info: EngineInfo,
     pub supervisor: Supervisor,
+    /// Says when the dispatcher's record changed (issue #211).
+    pub changes: crate::changes::Changes,
     pub workspace: Workspace,
     pub store: Box<dyn SecretStore>,
     pub prompts: Box<dyn Prompts>,
