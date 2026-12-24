@@ -6,9 +6,9 @@
       "name": "comforge-harness",
       "dependencies": {
         "@comforge/artifacts": "0.2.1",
-        "@comforge/cli": "0.26.1",
+        "@comforge/cli": "0.29.0",
         "@comforge/knowledge": "0.1.2",
-        "@comforge/mcp": "0.21.2",
+        "@comforge/mcp": "0.23.1",
         "@comforge/validation": "0.7.1",
         "@modelcontextprotocol/client": "2.5.0",
         "tree-sitter-rust": "0.24.0",
@@ -20,17 +20,17 @@
   "packages": {
     "@comforge/artifacts": ["@comforge/artifacts@0.2.1", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-Pxv52U+rNXC//r9QWQn0Z8zGlbDJoRSTwCljTHookudMN96lWOBF9J04WLrbG+Mc78XNLzl/4Y6PTI63v1sDyg=="],
 
-    "@comforge/cli": ["@comforge/cli@0.26.1", "", { "dependencies": { "@comforge/core": "0.5.0", "@comforge/github": "0.8.0", "@comforge/ledger": "0.1.1", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/artifacts": "0.2.1", "@comforge/dispatch": "0.6.0", "@comforge/knowledge": "0.1.2", "@comforge/validation": "0.7.1" }, "optionalPeers": ["@comforge/artifacts", "@comforge/dispatch", "@comforge/knowledge", "@comforge/validation"], "bin": { "comforge": "dist/cli.js", "comforge-hook": "dist/hook.js" } }, "sha512-vR26bGSR3Wfsmh3nAJ4VqnyA5Y62ylGs1tikDnf/xMtN/x3J4LLargllEnGdGEeaaOrx0rhGtg9GmqUDgUs4JA=="],
+    "@comforge/cli": ["@comforge/cli@0.29.0", "", { "dependencies": { "@comforge/core": "0.6.0", "@comforge/github": "0.9.0", "@comforge/ledger": "0.1.1", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/artifacts": "0.2.1", "@comforge/dispatch": "0.9.0", "@comforge/knowledge": "0.1.2", "@comforge/validation": "0.7.1" }, "optionalPeers": ["@comforge/artifacts", "@comforge/dispatch", "@comforge/knowledge", "@comforge/validation"], "bin": { "comforge": "dist/cli.js", "comforge-hook": "dist/hook.js" } }, "sha512-0NtfrfsbbNZ9NiU6LF4FcCPKQySSXY5FKe9hReKOCLaP+ecACVbIR85LVZywimjRsxix7Y/yL2p/RCKksc6nZA=="],
 
-    "@comforge/core": ["@comforge/core@0.5.0", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-PUVTeau9qF3MlDXOaSECB82nV2NX+GGpYrmI1VlH2rzHmiqbzJT9+zC/ebQ/Jawly4AoZMZ2Gjs11FbFbq6D4w=="],
+    "@comforge/core": ["@comforge/core@0.6.0", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-ODruDYn1HFKJ6Kn9T+n+zUog5Mz09YQv+GLTguYPSCRekXWIWkX4Yj0e/yOt7VREt2KUYTs+T1KVcxnZu9tQ6g=="],
 
-    "@comforge/github": ["@comforge/github@0.8.0", "", { "dependencies": { "@comforge/core": "^0.5.0", "zod": "^4.6.6" } }, "sha512-9u/Rd9PpU8X8UnerCzlWXmHbfS8b1kwjMiubnCL01da0Y82CTymfvt1y+v3WxAYl3UzPHTQhtkWbahSWHpSUog=="],
+    "@comforge/github": ["@comforge/github@0.9.0", "", { "dependencies": { "@comforge/core": "^0.6.0", "zod": "^4.6.6" } }, "sha512-byZdF1ufa/7wRJpXjBJpp/UzoWFqX1usW82R5yML3rgci0FgATifzOINPZMZgjpC+BvyHKYyddwmMEfygUjYpg=="],
 
     "@comforge/knowledge": ["@comforge/knowledge@0.1.2", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-UJECAYBBH8hs9wIE22/2LwxYJOrUJHqxJxyiJZiVKLNHb6Ik/e8keu8OG/B+Bh8IOxh3wRKskzGejp/IPtekNw=="],
 
     "@comforge/ledger": ["@comforge/ledger@0.1.1", "", {}, "sha512-QdnceNRAeoDHE9mUQnB+XgtjbovbrPcSiHMcnLAA+dMyaIcxTXw6HCLuUTcFhw/ntlK6+15HB7VF+W5+qu1Bzw=="],
 
-    "@comforge/mcp": ["@comforge/mcp@0.21.2", "", { "dependencies": { "@comforge/cli": "0.26.1", "@comforge/core": "0.5.0", "@comforge/github": "0.8.0", "@comforge/ledger": "0.1.1", "@modelcontextprotocol/server": "2.5.0", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/artifacts": "0.2.1", "@comforge/dispatch": "0.6.0", "@comforge/knowledge": "0.1.2" }, "optionalPeers": ["@comforge/artifacts", "@comforge/dispatch", "@comforge/knowledge"], "bin": { "comforge-mcp": "dist/bin.js" } }, "sha512-lXIixwAlkPrf6vfaEURNigEQE5Llgp9ctr95f7ky/3XFLojIvLJUuBKk0GGCGJR9/YhLuQW1uTidk7VruGzOig=="],
+    "@comforge/mcp": ["@comforge/mcp@0.23.1", "", { "dependencies": { "@comforge/cli": "0.29.0", "@comforge/core": "0.6.0", "@comforge/github": "0.9.0", "@comforge/ledger": "0.1.1", "@modelcontextprotocol/server": "2.5.0", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/artifacts": "0.2.1", "@comforge/dispatch": "0.9.0", "@comforge/knowledge": "0.1.2" }, "optionalPeers": ["@comforge/artifacts", "@comforge/dispatch", "@comforge/knowledge"], "bin": { "comforge-mcp": "dist/bin.js" } }, "sha512-jg9whJSNLopIeQujRexnD4BkntbJfLKQJuNrl4iW5ztd4HbyF3gKCE4wBwOMrTx+DxAFG8otEN+LdA8a4P4kYA=="],
 
     "@comforge/validation": ["@comforge/validation@0.7.1", "", { "dependencies": { "yaml": "^2.9.1", "zod": "^4.6.6" }, "peerDependencies": { "tree-sitter-go": "^0.25.0", "tree-sitter-rust": "^0.24.0", "ts-morph": "^28.0.0", "web-tree-sitter": "^0.27.2" }, "optionalPeers": ["tree-sitter-go", "tree-sitter-rust", "ts-morph", "web-tree-sitter"] }, "sha512-M83yGdnInAritNymnnfr9GUNNS1dvDZnDeD/ZCHgNTYHhppx5HoGuirVbl9/qZi78+va760GZ7xeik2WJIBy3Q=="],
 
