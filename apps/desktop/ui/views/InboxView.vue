@@ -6,12 +6,11 @@
  * work; "one at a time" shows the same list item by item. An empty list says "nothing needs you" only when the queue was read; otherwise it says it
  * does not know.
  */
-import { computed, nextTick, ref, shallowRef, watch } from "vue";
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from "vue";
 import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
 import { identity } from "../agents.ts";
 import { openDraft } from "../auditSession.ts";
 import EmptyState from "../components/EmptyState.vue";
-import InboxFocus from "../components/InboxFocus.vue";
 import NextStep from "../components/NextStep.vue";
 import { CATEGORY_LABELS, inboxGroups, overviewStep, PHASE_LABELS, PHASES, type RepositoryCard, repositoryCards, without } from "../overview.ts";
 import { jobStatus, type Phase } from "../presentation.ts";
@@ -23,6 +22,8 @@ import { isDirty, loadDraft } from "../spec.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import { localName, useWorkspace } from "../workspaceStore.ts";
 
+// Read when it is first opened: it is no part of the first screen.
+const InboxFocus = defineAsyncComponent(() => import("../components/InboxFocus.vue"));
 const store = useDispatcher();
 const bridge = useBridge();
 const workspace = useWorkspace();

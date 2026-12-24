@@ -10,7 +10,8 @@ import { defineStore } from "pinia";
 import type { ArchitecturePlan } from "./architecture.ts";
 import type { Run } from "./audits.ts";
 import { isNativeError, type NativeError } from "./bridge.ts";
-import { POLICY_KINDS, type PolicyFile } from "./governance.ts";
+import type { PolicyFile } from "./governance.ts";
+import type { PolicyKind } from "./policyDraft.ts";
 import { useBridge, useDispatcher } from "./store.ts";
 import type { Onboarding, RepositoryHandle } from "./types.ts";
 
@@ -45,6 +46,8 @@ const unknown = (): Known => ({
   analysing: false,
 });
 
+// Here and not with the words for them (governance.ts): those are no part of the first script.
+const POLICY_KINDS: PolicyKind[] = ["architecture", "hygiene", "security", "config"];
 const KEY = "comforge.studio.workspace.v1";
 const KEPT_TABS = 50;
 interface Remembered {

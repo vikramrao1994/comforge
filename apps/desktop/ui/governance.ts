@@ -8,8 +8,6 @@
 import type { Label } from "./model.ts";
 import type { Policy, PolicyKind } from "./policyDraft.ts";
 
-export const POLICY_KINDS: PolicyKind[] = ["architecture", "hygiene", "security", "config"];
-
 /** `policyRead`, with where the file stands (blob ids the native side compared; absent before #223). */
 export interface PolicyFile {
   kind: PolicyKind;

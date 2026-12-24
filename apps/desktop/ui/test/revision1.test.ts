@@ -163,6 +163,8 @@ let bridge: Fake;
 const store = () => useDispatcher();
 const settle = async () => {
   await flushPromises();
+  // A part that is read when it is first shown.
+  await vi.dynamicImportSettled();
   await flushPromises();
 };
 async function open(state: Partial<Fake["state"]>, before: () => void = () => {}) {
