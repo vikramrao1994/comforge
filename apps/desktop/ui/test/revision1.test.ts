@@ -6,6 +6,7 @@
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { nextTick } from "vue";
 import App from "../App.vue";
 import { openDraft, saveChoices, savedChoices } from "../auditSession.ts";
 import { useAudits } from "../auditStore.ts";
@@ -13,6 +14,7 @@ import { action, ROLE_WORDS, STATES } from "../blocks.ts";
 import { commands } from "../commands.ts";
 import { ICONS } from "../icon-names.ts";
 import { jobLabel } from "../model.ts";
+import { pace } from "../motion.ts";
 import { overviewStep, rowAction } from "../overview.ts";
 import { inbox } from "../presentation.ts";
 import { keepSession, restoreSession } from "../session.ts";
@@ -406,4 +408,65 @@ test("an edited policy that is folded away says that it is not saved", async () 
   await editor.get('[aria-label="Command 1"]').setValue("go test -race ./...");
   await click("Use these commands");
   expect(wrapper.get("summary:has(#policy-editor)").text()).toContain("Not saved");
+});
+
+// ── Revision R2: motion says what changed, and nothing else ─────────────────────────────────
+const css = (name: string) =>
+  wrapper
+    .findAllComponents({ name: "transition-group" })
+    .filter((t) => t.props("name") === name && t.props("tag") === "div")
+    .map((t) => t.props("css"));
+
+test("steps far apart are movements, steps close together are not", () => {
+  let at = 0;
+  const rapid = pace(() => at);
+  const after = (ms: number) => {
+    at += ms;
+    return rapid();
+  };
+  expect([after(0), after(80), after(299), after(300), after(1000)]).toEqual([false, true, true, false, false]);
+});
+
+test("a new state is there with the change, the old one gone: nothing is said late or twice", async () => {
+  await open({ jobs: [waits(1), waits(2)] });
+  const pill = () => wrapper.findAll(`.job-row[data-job="${id(2)}"] .pill`).map((p) => p.attributes("data-status"));
+  const row = wrapper.find(`.job-row[data-job="${id(2)}"]`).exists() ? id(2) : id(1);
+  const status = store().status;
+  if (!status) throw new Error("not read");
+  status.jobs = status.jobs.map((j) => (j.jobId === row ? { ...j, state: "blocked", reason: "agent-failed" } : j));
+  await nextTick();
+  expect(wrapper.findAll(`.job-row[data-job="${row}"] .pill`).map((p) => p.attributes("data-status"))).toEqual(["Blocked"]);
+  expect(pill().length).toBeLessThanOrEqual(1);
+});
+
+test("rows come in for a new record, and not for a filter or for showing all", async () => {
+  await open({ jobs: [1, 2, 3, 4, 5, 6].map((n) => waits(n)) });
+  await click("Show all 5");
+  expect(css("list")).toContain(false);
+  expect(css("list")).not.toContain(true);
+  await change((jobs) => [...jobs, waits(7)]);
+  expect(css("list")).toContain(true);
+  await go({ name: "jobs" });
+  await change((jobs) => [...jobs, waits(8)]);
+  store().jobFilter.query = "WIDGET-8";
+  await nextTick();
+  expect(css("list")).toContain(false);
+  expect(css("list")).not.toContain(true);
+});
+
+test("one at a time: the way is the person's, a quick second step has no movement, and leaving has none", async () => {
+  await open({ jobs: [waits(1), waits(2), waits(3), waits(4)] });
+  await click("One at a time");
+  const step = () => wrapper.findAllComponents({ name: "Transition" }).find((t) => t.props("name") === "step");
+  await vi.advanceTimersByTimeAsync(1000);
+  await key("ArrowRight");
+  expect([step()?.props("css"), wrapper.get(".focus-item").attributes("data-way")]).toEqual([true, "next"]);
+  await key("ArrowRight");
+  expect(step()?.props("css")).toBe(false);
+  expect(wrapper.findAll(".focus-item")).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(1000);
+  await key("ArrowLeft");
+  expect([step()?.props("css"), wrapper.get(".focus-item").attributes("data-way"), placeText()]).toEqual([true, "previous", "2 of 4"]);
+  await key("Escape");
+  expect(wrapper.find(".focus-frame").exists()).toBe(false);
 });

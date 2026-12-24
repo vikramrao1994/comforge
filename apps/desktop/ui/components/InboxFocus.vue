@@ -81,7 +81,7 @@ function act(id: string) {
 </script>
 
 <template>
-  <FocusFrame name="Needs you" :at="at >= 0 ? at : null" :total="store.inbox.length" :title="block.label" :before="before" :after="after" @previous="step(-1)" @next="step(1)" @leave="leave">
+  <FocusFrame name="Needs you" :at="at >= 0 ? at : null" :total="store.inbox.length" :item="store.focusJob ?? ''" :title="block.label" :before="before" :after="after" @previous="step(-1)" @next="step(1)" @leave="leave">
     <NextStep :key="store.focusJob ?? ''" :block="block" @act="act" />
     <FactGroup v-if="facts.length" :facts="facts" />
   </FocusFrame>

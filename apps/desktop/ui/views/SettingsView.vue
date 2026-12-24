@@ -8,6 +8,7 @@
  * the dispatcher's configuration changes only through the limits and the event targets, each with
  * its own reviewed, confirmed save.
  */
+import { leaveAtOnce } from "../motion.ts";
 import { computed, nextTick, ref } from "vue";
 import { appearance, type Motion, setAppearance, type Theme } from "../appearance.ts";
 import AppNotice from "../components/AppNotice.vue";
@@ -128,7 +129,6 @@ async function exportDiagnostics() {
 }
 const crash = computed(() => store.boot?.lastCrash ?? null);
 // A tab chosen anew: its panel rises in; the old one leaves at once (#201, R15).
-const leaveAtOnce = (_el: Element, done: () => void) => done();
 </script>
 
 <template>

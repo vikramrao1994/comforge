@@ -6,6 +6,7 @@
  * work; "one at a time" shows the same list item by item. An empty list says "nothing needs you" only when the queue was read; otherwise it says it
  * does not know.
  */
+import { leaveAtOnce } from "../motion.ts";
 import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from "vue";
 import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
 import { identity } from "../agents.ts";
@@ -46,6 +47,10 @@ const cards = computed(() => repositoryCards(store.jobs, store.config?.config ??
 const showCards = computed(() => cards.value.length > 0 && store.jobs.length > 0);
 const GROUP = 3;
 const expanded = ref<Record<string, boolean>>({});
+/** Only a row that a new record brought comes in; what "Show all" adds is there at once. */
+const recorded = ref(false);
+watch(() => store.jobs, () => (recorded.value = true), { flush: "sync" });
+watch(expanded, () => (recorded.value = false), { flush: "sync", deep: true });
 const groups = computed(() => inboxGroups(rest.value, Number.POSITIVE_INFINITY).map((g) => ({ ...g, shown: expanded.value[g.category] ? g.items : g.items.slice(0, GROUP) })));
 const presenceText = (c: RepositoryCard) => {
   if (c.stale) return "Out of date: no one shown as working";
@@ -76,6 +81,17 @@ const newest = computed(() =>
   fresh.value === "loading" && store.configured
     ? null
     : overviewStep({ inbox: store.inbox, configured: store.configured, stale: store.stale, runtime: state.value, drafts, jobs: store.jobs.length > 0, last: last.value }),
+);
+/** The queue was read and drawn: what comes now is new. What the first read brings is only there. */
+const drawn = ref(false);
+watch(
+  fresh,
+  async (now) => {
+    if (now === "loading") return;
+    await nextTick();
+    drawn.value = true;
+  },
+  { immediate: true },
 );
 /** What waits is held while the person is at it: a refresh never puts another job under their finger. */
 const held = shallowRef<typeof newest.value>(null);
@@ -155,7 +171,9 @@ function filtered(repository: string, phase: Phase) {
   <p class="sr-only" role="status">{{ store.focusJob ? "" : moved }}</p>
   <InboxFocus v-if="store.focusJob" @leave="back" />
   <template v-else>
-  <NextStep v-if="block" :block="block" :data-job="stepJob" @focusin="hold" @pointerenter="hold" @focusout="release" @pointerleave="release" :count="block.role === 'attention' && !moved && store.inbox.length > 1 ? `the first of ${store.inbox.length}` : undefined" class="mb-5" @act="act" />
+  <Transition name="panel" :css="drawn" @leave="leaveAtOnce">
+    <NextStep v-if="block" :key="stepJob ?? block.label" :block="block" :data-job="stepJob" @focusin="hold" @pointerenter="hold" @focusout="release" @pointerleave="release" :count="block.role === 'attention' && !moved && store.inbox.length > 1 ? `the first of ${store.inbox.length}` : undefined" class="mb-5" @act="act" />
+  </Transition>
   <p v-if="state === 'crashed' && !starting && store.jobs.length" class="muted">The dispatcher {{ runtimeLabel(store.runtime).text.toLowerCase() }}. It is not restarted automatically: check the jobs below, then start it again.</p>
   <p v-else-if="state === 'external'" class="muted">A dispatcher started elsewhere (for example from a terminal) is running. This app observes it and can pause it; it does not stop or replace it.</p>
 
@@ -204,7 +222,7 @@ function filtered(repository: string, phase: Phase) {
     <template v-else>
       <div v-for="g in groups" :key="g.category" class="inbox-group">
         <h3 class="inbox-group-head">{{ CATEGORY_LABELS[g.category] }} <span class="tab-count">{{ g.total }}</span></h3>
-        <TransitionGroup tag="div" name="list" class="rows">
+        <TransitionGroup tag="div" name="list" :css="recorded" class="rows">
           <JobRow v-for="item in g.shown" :key="item.job.jobId" :job="item.job" :category="item.category" :selected="store.returnTo === item.job.jobId" />
         </TransitionGroup>
         <UButton v-if="g.total > GROUP" variant="link" color="neutral" size="sm" class="px-0" @click="expanded[g.category] = !expanded[g.category]">{{ expanded[g.category] ? "Show fewer" : `Show all ${g.total}` }}</UButton>
@@ -217,7 +235,7 @@ function filtered(repository: string, phase: Phase) {
       <h2 id="in-progress">In progress</h2>
       <UButton variant="link" color="neutral" class="px-0" @click="store.jobFilter = { scope: 'open', query: '' }; store.go({ name: 'jobs' })">{{ inProgress.length > PROGRESS ? `All ${inProgress.length} in progress` : "All jobs" }}</UButton>
     </div>
-    <TransitionGroup tag="div" name="list" class="rows">
+    <TransitionGroup tag="div" name="list" :css="recorded" class="rows">
       <JobRow v-for="job in inProgress.slice(0, PROGRESS)" :key="job.jobId" :job="job" :selected="store.returnTo === job.jobId" />
     </TransitionGroup>
   </section>

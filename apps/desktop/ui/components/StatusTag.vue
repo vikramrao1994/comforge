@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { STATES } from "../blocks.ts";
 import type { Label } from "../model.ts";
+import { leaveAtOnce } from "../motion.ts";
 
 // `still`: changes at once, for a verdict that must never be seen beside the one before it (the
 // viewer's badge, issue #208).
@@ -24,7 +25,7 @@ const glyph = (l: Label) => (l.state ? STATES[l.state].icon : icon[l.tone]);
   <span v-if="still" class="pill" :data-tone="label.tone" :data-status="label.text">
     <UIcon :name="glyph(label)" class="size-3.5 shrink-0" aria-hidden="true" />{{ label.text }}
   </span>
-  <Transition v-else name="state" mode="out-in">
+  <Transition v-else name="state" @leave="leaveAtOnce">
     <span :key="`${label.tone}:${label.text}`" class="pill" :data-tone="label.tone" :data-status="label.text">
       <UIcon :name="glyph(label)" class="size-3.5 shrink-0" aria-hidden="true" />{{ label.text }}
     </span>

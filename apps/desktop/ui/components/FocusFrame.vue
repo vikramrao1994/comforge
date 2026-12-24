@@ -4,6 +4,7 @@
  * its true place in it. It moves only when the person moves it, never after an action, and leaving
  * it gives back the list as it was. It decides nothing about the item: that is its slot's.
  */
+import { leaveAtOnce, pace } from "../motion.ts";
 import { nextTick, onBeforeUpdate, onMounted, onUnmounted, onUpdated, ref } from "vue";
 
 const props = defineProps<{
@@ -12,6 +13,8 @@ const props = defineProps<{
   /** Its place, from 0; null when it is not in the list any more. */
   at: number | null;
   total: number;
+  /** Which item it is: another one is another element. */
+  item: string;
   /** The item's own name, said with its place: focus stays on the button that moved. */
   title: string;
   /** The person is at something made from this item: it does not move under them. */
@@ -47,7 +50,13 @@ onUnmounted(() => {
     if (el) el.scrollTop = was;
   });
 });
+/** Where the person went, and whether they go too fast for a movement to be seen: then there is none. */
+const way = ref<"previous" | "next">("next");
+const rapid = ref(false);
+const tooSoon = pace();
 const go = (to: "previous" | "next") => {
+  way.value = to;
+  rapid.value = tooSoon();
   if (to === "previous" && props.before) emit("previous");
   if (to === "next" && props.after) emit("next");
 };
@@ -77,7 +86,9 @@ function onKey(event: KeyboardEvent) {
       <UButton size="sm" color="neutral" variant="outline" trailing-icon="i-lucide-chevron-right" :aria-disabled="!after || undefined" @click="go('next')">Next</UButton>
       </template>
     </div>
-    <slot />
+    <Transition name="step" :css="!rapid" @leave="leaveAtOnce">
+      <div :key="item" class="focus-item" :data-way="way"><slot /></div>
+    </Transition>
     <p v-if="!still" class="focus-hint">← and → move, Esc goes back. Nothing moves on by itself.</p>
   </section>
 </template>

@@ -9,6 +9,7 @@
  * reviewed and saved once; saving authorizes no job. A known description is shown at once from the
  * store and read again in the background.
  */
+import { leaveAtOnce } from "../motion.ts";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import AppNotice from "../components/AppNotice.vue";
 import EmptyState from "../components/EmptyState.vue";
@@ -186,7 +187,6 @@ function discard() {
   reviewing.value = false;
 }
 // A tab chosen anew: its panel rises in; the old one leaves at once (#201, R15).
-const leaveAtOnce = (_el: Element, done: () => void) => done();
 </script>
 
 <template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { leaveAtOnce } from "./motion.ts";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from "vue";
 // The website's own mark, reused as it is: one implementation of the logo for both surfaces.
 import SiteLogo from "../../website/app/components/SiteLogo.vue";
@@ -78,7 +79,6 @@ async function open(name: RouteName) {
 }
 // A screen restored from before a reload may be another than the overview.
 void open(store.route.name);
-const leaveAtOnce = (_el: Element, done: () => void) => done();
 const viewKey = computed(() => `${store.route.name}:${store.route.jobId ?? ""}:${store.route.repositoryKey ?? ""}:${store.route.handle ?? ""}:${store.route.query ?? ""}`);
 
 // Known by the time the engine has answered, so the way in is not shown and then replaced.

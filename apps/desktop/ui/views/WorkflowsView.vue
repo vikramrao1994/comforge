@@ -5,6 +5,7 @@
  * their agents, the configured facts, who decides; the explanation under disclosure). Read-only:
  * the stages are the dispatcher's; nothing is drawn, dragged or edited here.
  */
+import { leaveAtOnce } from "../motion.ts";
 import { computed, ref, useId, watch } from "vue";
 import { presence } from "../agents.ts";
 import AgentIdentity from "../components/AgentIdentity.vue";
@@ -43,7 +44,6 @@ const items = computed<LaneItem[]>(() =>
   stages.value.map((s) => ({ id: s.id, short: s.short, icon: s.icon, state: s.stopped ? "failed" : s.jobs.length ? "busy" : "idle", status: count(s) })),
 );
 const open = (jobId: string) => store.go({ name: "job", jobId });
-const leaveAtOnce = (_el: Element, done: () => void) => done();
 </script>
 
 <template>
@@ -65,7 +65,7 @@ const leaveAtOnce = (_el: Element, done: () => void) => done();
     <div class="exec workflow-lane">
       <StageLane :items="items" :selected="stage" label="Stages of the workflow" :id-prefix="`${uid}-wf`" :panel-id="`${uid}-wf-panel`" @select="(id) => (stage = id as StageId)" />
 
-      <Transition name="panel" mode="out-in" @leave="leaveAtOnce">
+      <Transition name="panel" @leave="leaveAtOnce">
       <section v-if="current" :key="current.id" :id="`${uid}-wf-panel`" class="exec-inspector" role="tabpanel" :aria-labelledby="`${uid}-wf-${current.id}`">
         <div class="row">
           <h3>{{ current.name }}</h3>

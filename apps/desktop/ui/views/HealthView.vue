@@ -4,6 +4,7 @@
  * snapshot found; what was not looked at; and the way from a finding to a specification the person
  * edits and publishes. It starts an audit and nothing else: no job, no change, no approval.
  */
+import { leaveAtOnce } from "../motion.ts";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppNotice from "../components/AppNotice.vue";
 import CopyForAgent from "../components/CopyForAgent.vue";
@@ -255,7 +256,6 @@ async function choose() {
   const picked = await workspace.choose();
   if (picked) store.go({ name: "health", handle: picked.handle });
 }
-const leaveAtOnce = (_el: Element, done: () => void) => done();
 onBeforeUnmount(() => {
   // Gone somewhere else: the way back is to the list, at the same finding. A reload keeps it.
   audits.focus = false;
@@ -322,7 +322,7 @@ onBeforeUnmount(() => {
         <template v-if="!run.hasReport"> It has no report.</template>
       </AppNotice>
 
-      <FocusFrame v-if="focusing && current" name="Findings" :at="place0" :total="shown.length" :title="current.title" :still="remediating" :before="place0 > 0" :after="place0 < shown.length - 1" @previous="step(-1)" @next="step(1)" @leave="leaveFocus">
+      <FocusFrame v-if="focusing && current" name="Findings" :at="place0" :total="shown.length" :item="current.fingerprint" :title="current.title" :still="remediating" :before="place0 > 0" :after="place0 < shown.length - 1" @previous="step(-1)" @next="step(1)" @leave="leaveFocus">
         <p v-if="shown.length !== findings?.length" class="pref-note">Only those the filter shows, of {{ findings?.length }}.</p>
         <p v-if="omitted" class="pref-note">{{ omitted }}</p>
         <AuditRemediation v-if="remediating" @close="closeDraft" />
