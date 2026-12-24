@@ -1348,8 +1348,8 @@ fn an_artifact_fetch_names_a_known_repository_a_real_id_and_nothing_else() {
     assert_eq!(suggested_name("/"), "artifact");
 }
 
-/// Issue #216: what may start an audit. The pinned engine has no audit yet: it says so itself, and
-/// the plans here are given as the newer engine answers them.
+/// Issue #216: what may start an audit. The plans here are given to the application, not made by
+/// the engine, which therefore refuses to run them.
 fn audit_plan(id: &str, isolation: &str) -> Value {
     json!({ "id": id, "repositoryKey": "widgets", "commit": "c".repeat(40), "isolation": isolation,
         "effectivePolicy": "An agent reads only that copy.", "agent": { "client": "claude-code", "model": "sonnet" } })
@@ -1384,7 +1384,7 @@ fn an_audit_starts_only_from_a_plan_made_here_for_that_repository() {
     audits::start(&app, &handle, PLAN).unwrap();
     assert!(r.script.asked.lock().unwrap().is_empty());
     let s = ended(&app);
-    // The pinned engine's own answer, kept for the window: never a run that did not happen.
+    // The engine's own answer, kept for the window: never a run that did not happen.
     assert!(s["run"].is_null() && s["problem"]["code"].is_string(), "{s}");
     app.engines_shutdown();
 }
@@ -1418,7 +1418,7 @@ fn an_audit_has_its_own_process_and_the_window_cannot_run_or_cancel_one_as_a_rea
     }
 }
 
-/// Issue #216 (R2): the pinned engine knows no takeover yet: refused before any dialog.
+/// Issue #216 (R2): what the engine refuses to plan is refused before any dialog.
 #[test]
 fn a_takeover_asks_nothing_when_the_engine_refuses_its_plan() {
     let r = rig();

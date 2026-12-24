@@ -1,7 +1,7 @@
 {
   "name": "comforge-desktop",
   "private": true,
-  "version": "0.1.10",
+  "version": "0.1.11",
   "type": "module",
   "description": "Comforge Studio (formerly Comforge Dispatcher Desktop): a local-first desktop workspace for the Comforge dispatcher. Outside the package workspace (own lockfile), never published to npm.",
   "license": "Apache-2.0",
@@ -25,10 +25,14 @@
   },
   "dependencies": {
     "@comforge/artifacts": "0.2.1",
-    "@comforge/cli": "0.28.0",
-    "@comforge/dispatch": "0.8.0",
+    "@comforge/cli": "0.29.0",
+    "@comforge/dispatch": "0.9.0",
     "@comforge/knowledge": "0.1.2",
     "@comforge/validation": "0.7.1",
+    "tree-sitter-go": "0.25.0",
+    "tree-sitter-rust": "0.24.0",
+    "ts-morph": "28.0.0",
+    "web-tree-sitter": "0.27.2",
     "zod": "4.6.6"
   },
   "devDependencies": {

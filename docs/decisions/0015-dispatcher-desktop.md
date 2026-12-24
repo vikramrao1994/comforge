@@ -147,7 +147,7 @@ Four facts from the audit decided the shape:
   architecture check until the policy names its owner, a change the owner reviews.
 - Windows is not built (the engine refuses it). macOS on Intel is not built or tested.
 - The event view is a projection read with the engine's cursor when the record changes (every few
-  seconds before 0.1.10, and where changes cannot be watched), deduplicated by
+  seconds before 0.1.11, and where changes cannot be watched), deduplicated by
   event id; the engine keeps each job's last 100 events, and a gap is shown as a gap.
 
 ## Amendment (#196): specifications, artifacts, knowledge and notifications

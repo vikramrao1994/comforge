@@ -6,9 +6,9 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
-## 0.1.10
+## 0.1.11
 
-Faster, and quiet while nothing happens (issue #211). A developer preview, like 0.1.9.
+Faster, and quiet while nothing happens (issue #211). A developer preview, like 0.1.10.
 
 - **A change is shown when it is recorded.** Studio watches the dispatcher's state directory and reads
   when something in it changed. Before, it read everything every four seconds. A dispatcher
@@ -22,10 +22,30 @@ Faster, and quiet while nothing happens (issue #211). A developer preview, like 
 - **Long histories** open with their newest events. An event recorded a moment after a later one
   of another job is read; before, it could be missed until **Read the journal again**.
 - **Changing screens no longer uses up memory.** On macOS each visit to a long list of executions kept
-  about 10 MiB of drawn pictures, in 0.1.9 and perhaps before. Now a screen's drawing goes with it.
+  about 10 MiB of drawn pictures, in 0.1.9, 0.1.10 and perhaps before. Now a screen's drawing goes with it.
 - **A closed PDF** gives its memory back: the worker that read it ends with the viewer.
 - One window command was added. It tells the window that the record changed, never what changed, and
   allows nothing.
+
+## 0.1.10
+
+Repository Health, a stopped job continued by hand, and the model of a launch (issue #216). A developer
+preview, like 0.1.9.
+
+- **Repository Health** audits one exact commit in up to seven categories. **Quick** runs fixed checks.
+  **Deep** also starts Claude Code, after a system dialog, with nothing but a reader over a copy of that
+  commit; the parts it reads go to its model provider. Each finding has its lines and a suggested change,
+  and the report says what was not checked. There is no score.
+- **From findings to work**: select findings, preview a draft and continue in **New specification**.
+  Publishing and approving stay separate steps. **History** compares two audits.
+- **Continue manually…** on a blocked or failed job: take it over, work and commit in your own terminal,
+  and return it. Nothing else starts in that checkout meanwhile. **Retry** verifies your commits without
+  another launch. **Save context pack** writes the facts to a file without this computer's paths.
+- **The model of a launch**: choose a model, an effort and token limits when you approve, within what the
+  configuration allows. The approval is bound to them. The estimate says what it is based on; a forecast
+  needs five comparable launches, so a new installation shows none.
+- **Engine**: CLI 0.29.0 and dispatcher 0.9.0. It now holds the parsers that architecture checks of
+  TypeScript, Rust and Go need; before, those checks were incomplete here.
 
 ## 0.1.9
 

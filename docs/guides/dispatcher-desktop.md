@@ -411,8 +411,7 @@ the bytes, not that they are safe to run. Workflow rows have the same **Files** 
 ## Audit a repository's health
 
 **Repository Health** shows what one commit's checks found, with evidence, and what was not checked
-([how audits work](audit-repository.md)). It needs a version that bundles cli 0.29.0; an earlier one
-says so.
+([how audits work](audit-repository.md)). It needs Studio 0.1.10 or later.
 
 1. Choose **Audit repository**, there or on a repository's page. The tabs Readiness, Capabilities and
    Governance, and Knowledge, preselect their own category.

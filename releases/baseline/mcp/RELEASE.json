@@ -1,25 +1,25 @@
 {
   "schema": "comforge-release/v1",
   "package": "@comforge/mcp",
-  "version": "0.23.0",
-  "tag": "mcp/v0.23.0",
+  "version": "0.23.1",
+  "tag": "mcp/v0.23.1",
   "source": {
-    "commit": "6f8dc208f9f16228359f11e50cc964dc77ad23ee",
-    "packageTree": "c419ef11d656bc775d045be15de9ac6466ccc047",
-    "exampleTree": "68399a4c6d6e50d92fabb8b452dfd622a8ebf9c6"
+    "commit": "2059bbb6e8ce32175a8a43dd2a4caf98220e1988",
+    "packageTree": "d22affe38ab17908b3c2d446c811eeb2ff0f2f88",
+    "exampleTree": "ddd1989bd08a1d960e7700915d63e3e996a5075a"
   },
   "toolchain": {
     "typescript": "7.0.2"
   },
   "tarball": {
-    "file": "comforge-mcp-0.23.0.tgz",
-    "sha256": "9c7e77c66abfd0a8292ee5e8f1179ae90af1a7922f07584be37a7fb76cb2db45",
-    "integrity": "sha512-fK4VvO+tUdMWVujc2fKSbxmd1tNGkl9ZKKgwhnd90ftf6bW1oyBXOtX8nNZ7RxVbP08OtLu9iGeSj4etH2TiCA=="
+    "file": "comforge-mcp-0.23.1.tgz",
+    "sha256": "30566053cba4c837c28832112fd0b929ec44530f5d9db821f107c7936773ab5a",
+    "integrity": "sha512-PirNcZzWhXukkejegOFeZrJKcX3U5PyXS/Rj9/LXcNjJU7rr+31fccYrKmDYr6ZZbDesFJ1tYZ9AP3kSCAk0Kw=="
   },
   "files": {
     ".github/comforge/npm-release.mjs": "de2777c1d31dbecbaac8c0b8ad4ee77fc3c86f0ec63bd81d406492ae38473f30",
     ".github/workflows/npm-publish-mcp.yml": "5d96889e2a42bee9bafbce8a2cb018dd48751ee837279446358949fb1d8a9f82",
-    "CHANGELOG.md": "e133f9985c4f92394fed8b6f4c8f7adfae1735a0e2a2d28cf38ae802c2d73ed0",
+    "CHANGELOG.md": "93f4cec74279f9db5e9cf4e0c02baeea162ca8d3034e1d4209ba389c22abd220",
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "README.md": "e8badd69e1b5b1c5e663817f82dca493e1b1502d7aff573038047e720754ab0f",
     "dist/apps/knowledgeExplorerView.d.ts": "104f64f2780fe12c9a6d27de8142aa54276743b676aa458bdf532faedab310ba",
@@ -34,7 +34,7 @@
     "dist/bin.js": "d1ebf199d4d9ffb67d64b8aab19d0d552ea8906890caa5d3d9861d4432d07dda",
     "dist/contracts.d.ts": "41f08e9776dce1178e5a73d670c0367a69820d46f7d86215b5b9742a20e1a85e",
     "dist/contracts.js": "101ce59afd1ec65045ced057e9f285dfd79ca2398d368c261bef6d72aeddb7be",
-    "dist/dispatchControl.d.ts": "46678879fcb80081a4ec1bfa8f1c7b4427e1f0347f03763733331a7341f3a184",
+    "dist/dispatchControl.d.ts": "7579edcf6de96a28af974535b5793c9425c73322ac2c3f45cdc8b1d781f39977",
     "dist/dispatchControl.js": "98da1db536dc8b2886bb6558908b6d8eeffb3d42132afdb223e0fb218a728c1c",
     "dist/dispatchResources.d.ts": "6d8b2572c2591dae59f65e42aaa40a83369fada65eba5b2c48683f3ad28ad596",
     "dist/dispatchResources.js": "24ef6665823adee61d8ff54b2fb8b1f5386ce562f474932bf0703926059fa37c",
@@ -64,13 +64,13 @@
     "dist/taskWorker.js": "e683b8d0c41a3d873eb49691139c3748b23effb79ba3a04403d9799d8cc0cd92",
     "dist/tasks.d.ts": "35acb185b2c3aac187dbdc507a25fae951527ff56e9a20ea998b0742b077ef62",
     "dist/tasks.js": "c6a5f9d3e4836e7ac33e140a0528b7629a4886da0cd6817286ba23a6eaafa926",
-    "dist/tools.d.ts": "6c059db87909dc99d5050b5c78240bbdf6d4c30b58cf9654d375d35d79f4d0e8",
-    "dist/tools.js": "9916118ad549bdaee3f2545eb7ba6ed043951eb61d1fd1581c0713bed5dd86f1",
+    "dist/tools.d.ts": "5ce1a032fa5e97c58de9a8355ec2236d751c19b8b3ff24087a3a9ce680a1d271",
+    "dist/tools.js": "85d5e7c059258f53757b5bbeddb0f80e961976a783af95f68af314634d8ad4aa",
     "examples/mcp-consumer/README.md": "43a4a3d82ebb593f9419c90206de4442f8bfccb223e322ce9369996e222feadf",
     "examples/mcp-consumer/demo.mjs": "98b8d4b4c0d55fe03ae52482fcb247b8d1edca1d52ede0a69f91c3f9653619df",
-    "examples/mcp-consumer/package.json": "036af0859c1f097b2555a767cc2938267d2bb251a1554db27cae86d273e2cd91",
+    "examples/mcp-consumer/package.json": "44140dddf7faaecb2822b94fd2026a4c70a947164647d535c0ab701f257b6345",
     "llms.txt": "406ec3456f246af1e1a849a19478e601b20d7e21ace1c09f94aa4555a90ec4ee",
-    "package.json": "e212aded15229cd97f4e20ca734ee764331c19327b9c45c5edf7500dcff87fc8",
+    "package.json": "489589a664e567d97032e40bce8bc9b3425e9b056f52fa457c7b0a2171ef8957",
     "src/apps/knowledgeExplorerView.ts": "58671f4741a39ab373adb5af7ea3d25ff53f55d3899125e88fd96312547be33c",
     "src/apps/reviewDashboardView.ts": "dc15e5d5d421000bcee5b0082b136d20814b0bbe686c22db530507761169e41f",
     "src/apps.ts": "83eee067c3d06a3333ac6d17740b7e1702b869d323d8e4de5037e971e1d28d43",
@@ -92,6 +92,6 @@
     "src/stdio.ts": "9d0e5a6ffd311f720fb8f59b719b6e7867e207024d7936008f064047f65b44c6",
     "src/taskWorker.ts": "b3a23fb5b8c6719d12e4d563bf41b96df3c601d69fe6ad85eb976e754f732f81",
     "src/tasks.ts": "b6db167f2590418835a23e244bc6e84536cc257464416bb3b3824af0931d5361",
-    "src/tools.ts": "20369aebae22f7e028b58601790c6cd595080f1400e6f70b8575de880642741a"
+    "src/tools.ts": "a867103c375b1641381db405c4ed1b2bbe0a8bcc7612b01b69cba9e029c7b30b"
   }
 }
