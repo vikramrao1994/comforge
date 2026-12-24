@@ -233,7 +233,9 @@ describe("writes", () => {
 
 describe("refreshes that read nothing new", () => {
   test("keep every status element and the live region's words as they were", async () => {
-    const bridge = fakeBridge({ jobs: [job(), job({ jobId: `job-${"2".repeat(32)}`, state: "running", authorized: true, attempts: 1 })] });
+    // The first that waits is the next step's (#223, R1); this one has a row.
+    const other = job({ jobId: `job-${"3".repeat(32)}`, issue: 77, ticket: "WIDGET-77", updatedAt: later(-9) });
+    const bridge = fakeBridge({ jobs: [job(), other, job({ jobId: `job-${"2".repeat(32)}`, state: "running", authorized: true, attempts: 1 })] });
     const { wrapper } = await open(bridge);
     const badges = () => wrapper.findAll(".job-row [data-status]").map((w) => w.element);
     const live = () => wrapper.get('.strip [aria-live="polite"]').text();
@@ -245,7 +247,7 @@ describe("refreshes that read nothing new", () => {
     expect(badges().every((el, i) => el === beforeBadges[i])).toBe(true);
     expect(live()).toBe(beforeLive);
     // A real change replaces the one badge that changed, and only it.
-    bridge.state.jobs = [job(), job({ jobId: `job-${"2".repeat(32)}`, state: "verifying", authorized: true, attempts: 1, updatedAt: later(9) })];
+    bridge.state.jobs = [job(), other, job({ jobId: `job-${"2".repeat(32)}`, state: "verifying", authorized: true, attempts: 1, updatedAt: later(9) })];
     await tick();
     const after = badges();
     expect(after[0]).toBe(beforeBadges[0]);

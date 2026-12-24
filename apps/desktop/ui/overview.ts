@@ -162,13 +162,6 @@ export function rowAction(category: InboxCategory | undefined, jobId: string): R
       return null;
   }
 }
-const CONSEQUENCE: Record<InboxCategory, string> = {
-  approval: "Opens the review. Nothing is approved until you confirm it there.",
-  question: "Opens the question. The agent waits until you answer or it expires.",
-  blocked: "Opens the job. Nothing is retried by itself.",
-  checks: "Opens the job.",
-  review: "Opens GitHub. Merging stays yours.",
-};
 const STATE: Record<InboxCategory, BlockState> = {
   approval: "needs-input",
   question: "needs-input",
@@ -188,11 +181,17 @@ export interface OverviewFacts {
   /** The dispatcher's state. */
   runtime: string;
   /** Unfinished work of this window, newest kind first: a specification, a draft beside findings. */
-  drafts: { id: string; label: string; route: Route }[];
+  drafts: { id: string; label: string; detail: string; route: Route }[];
+  /** The queue has any job at all. */
+  jobs: boolean;
   /** The repository opened last. */
   last: { name: string; route: Route } | null;
 }
 export const refOf = (j: JobSummary) => `#${j.issue ?? "?"} ${j.ticket ?? ""}`.trim();
+
+/** The same with the first item left to the step above it: one record is not two rows. */
+export const without = (items: readonly InboxItem[], jobId: string | null | undefined) =>
+  jobId ? items.filter((i) => i.job.jobId !== jobId) : [...items];
 
 /**
  * What helps most now, from what was read: what waits for the person, then a dispatcher that ended
@@ -209,20 +208,19 @@ export function overviewStep(f: OverviewFacts): Step | null {
       block: {
         id: "overview",
         role: "attention",
-        state: STATE[top.category],
+        state: top.status.label.state ?? STATE[top.category],
         label: `${refOf(job)}: ${top.status.label.text.toLowerCase()}`,
         detail: top.status.reason?.summary ?? top.status.headline,
         source: { repositoryId: job.repository, recordId: job.jobId, trust: "engine" },
         primaryAction: action("item", move.label, {
           icon: move.icon,
-          consequence: CONSEQUENCE[top.category],
           needsAuthorisation: top.category === "approval",
         }),
         secondaryActions: [
           ...(f.inbox.length > 1
             ? [action("focus", "One at a time", { icon: "i-lucide-eye" })]
             : []),
-          ...resume.slice(0, 1),
+          ...resume,
         ],
         ...(f.stale
           ? { staleReason: "From the last read that worked. The queue could not be read since." }
@@ -238,9 +236,11 @@ export function overviewStep(f: OverviewFacts): Step | null {
         role: "recovery",
         state: "failed",
         label: "The dispatcher stopped unexpectedly",
-        detail: "It is not restarted by itself. Look at the jobs below first, then start it again.",
+        detail: f.jobs
+          ? "It is not restarted by itself. Look at the jobs below first, then start it again."
+          : "It is not restarted by itself.",
         primaryAction: action("start", "Start listening", { icon: "i-lucide-play" }),
-        secondaryActions: resume.slice(0, 1),
+        secondaryActions: resume,
       },
       go: { ...go, start: "start" },
     };
@@ -252,9 +252,10 @@ export function overviewStep(f: OverviewFacts): Step | null {
         role: "handoff",
         state: "idle",
         label: first.label,
-        detail: "Not published. It is as you left it, on this computer.",
+        detail: first.detail,
         source: { repositoryId: "", trust: "window" },
         primaryAction: action(first.id, "Open the draft", { icon: "i-lucide-file-text" }),
+        secondaryActions: resume.slice(1),
       },
       go,
     };
@@ -273,7 +274,8 @@ export function overviewStep(f: OverviewFacts): Step | null {
       },
       go: { start: "start", ...(f.last ? { last: f.last.route } : {}) },
     };
-  if (f.last)
+  // Listening, and nothing waits: that is said by the empty list, and no task is made up.
+  if (!f.configured && f.last)
     return {
       block: {
         id: "overview",

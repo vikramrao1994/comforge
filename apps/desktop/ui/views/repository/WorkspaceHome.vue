@@ -21,6 +21,8 @@ const store = useDispatcher();
 const audits = useAudits();
 const workspace = useWorkspace();
 const known = computed(() => workspace.of(props.place));
+const jobs = computed(() => store.jobs.filter((j) => j.repository === store.config?.config?.repositories?.[props.place.key ?? ""]?.repository));
+const waiting = computed(() => store.inbox.filter((i) => jobs.value.some((j) => j.jobId === i.job.jobId)).length);
 const facts = computed<Facts>(() => ({
   key: props.place.key,
   handle: props.place.handle,
@@ -28,6 +30,7 @@ const facts = computed<Facts>(() => ({
   audit: known.value.audit,
   onboarding: known.value.onboarding,
   audits: supportsAudits(store.boot?.engine?.versions),
+  waiting: waiting.value,
 }));
 const list = computed(() => tasks(facts.value));
 const step = computed(() => nextStep(facts.value));
@@ -58,8 +61,6 @@ async function act() {
   }
   store.go(health);
 }
-const jobs = computed(() => store.jobs.filter((j) => j.repository === store.config?.config?.repositories?.[props.place.key ?? ""]?.repository));
-const waiting = computed(() => store.inbox.filter((i) => jobs.value.some((j) => j.jobId === i.job.jobId)).length);
 </script>
 
 <template>

@@ -269,6 +269,7 @@ export const useAudits = defineStore("audits", {
         return true;
       }
       this.dirtyPlan = plan.dirty ? plan.id : null;
+      this.focus = false;
       this.filter = { ...NO_FILTER };
       this.running = true;
       this.startedPlan = plan.id;

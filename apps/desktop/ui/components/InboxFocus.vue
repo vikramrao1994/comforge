@@ -4,7 +4,7 @@
  * list. It says why, by when and what follows, and offers the row's own action. A job that no longer
  * needs the person says so and stays until they move on.
  */
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { action, type Block } from "../blocks.ts";
 import type { Fact } from "../execution.ts";
 import { shortTime } from "../model.ts";
@@ -15,6 +15,7 @@ import FactGroup from "./FactGroup.vue";
 import FocusFrame from "./FocusFrame.vue";
 import NextStep from "./NextStep.vue";
 
+const emit = defineEmits<{ leave: [jobId: string | null] }>();
 const store = useDispatcher();
 const at = computed(() => store.inbox.findIndex((i) => i.job.jobId === store.focusJob));
 /** Where it was: the way on from one that has left the list. */
@@ -31,14 +32,11 @@ const step = (by: -1 | 1) => {
   const next = store.inbox[to];
   if (next) store.focusJob = next.job.jobId;
 };
-async function leave() {
+function leave() {
   const id = store.focusJob;
   store.returnTo = id;
   store.focusJob = null;
-  await nextTick();
-  await nextTick();
-  const row = id ? document.querySelector<HTMLElement>(`[data-job="${CSS.escape(id)}"] [data-open]`) : null;
-  (row ?? document.querySelector<HTMLElement>("#main h1"))?.focus();
+  emit("leave", id);
 }
 const block = computed<Block>(() => {
   if (!item.value)
@@ -83,7 +81,7 @@ function act(id: string) {
 </script>
 
 <template>
-  <FocusFrame name="Needs you" :at="at >= 0 ? at : null" :total="store.inbox.length" :before="before" :after="after" @previous="step(-1)" @next="step(1)" @leave="leave">
+  <FocusFrame name="Needs you" :at="at >= 0 ? at : null" :total="store.inbox.length" :title="block.label" :before="before" :after="after" @previous="step(-1)" @next="step(1)" @leave="leave">
     <NextStep :key="store.focusJob ?? ''" :block="block" @act="act" />
     <FactGroup v-if="facts.length" :facts="facts" />
   </FocusFrame>

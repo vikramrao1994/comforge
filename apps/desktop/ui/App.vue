@@ -52,6 +52,11 @@ const nav: { name: RouteName; label: string; icon: string }[] = [
   { name: "health", label: "Repository Health", icon: "i-lucide-heart-pulse" },
   { name: "settings", label: "Settings", icon: "i-lucide-settings" },
 ];
+/** From the rail: the screen itself, not the one item that was looked at in it. */
+function visit(name: RouteName) {
+  if (name === "inbox") store.focusJob = null;
+  store.go({ name });
+}
 const section = computed<RouteName>(() => {
   const n = store.route.name;
   if (n === "job" || n === "approval") return store.inbox.some((a) => a.job.jobId === store.route.jobId) ? "inbox" : "jobs";
@@ -165,7 +170,7 @@ watch(viewKey, async (next, previous) => {
             :aria-current="section === item.name ? 'page' : undefined"
             :aria-label="item.name === 'inbox' && store.inbox.length ? `${item.label}, ${store.inbox.length} need you` : item.label"
             :title="item.label"
-            @click="store.go({ name: item.name })"
+            @click="visit(item.name)"
           >
             <span class="label-text grow text-left">{{ item.label }}</span>
             <span v-if="item.name === 'inbox' && store.inbox.length" class="pill nav-count" data-tone="warn" aria-hidden="true">{{ store.inbox.length }}</span>

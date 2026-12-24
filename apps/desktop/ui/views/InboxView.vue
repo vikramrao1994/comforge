@@ -6,14 +6,14 @@
  * work; "one at a time" shows the same list item by item. An empty list says "nothing needs you" only when the queue was read; otherwise it says it
  * does not know.
  */
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, ref, shallowRef, watch } from "vue";
 import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
 import { identity } from "../agents.ts";
 import { openDraft } from "../auditSession.ts";
 import EmptyState from "../components/EmptyState.vue";
 import InboxFocus from "../components/InboxFocus.vue";
 import NextStep from "../components/NextStep.vue";
-import { CATEGORY_LABELS, inboxGroups, overviewStep, PHASE_LABELS, PHASES, type RepositoryCard, repositoryCards } from "../overview.ts";
+import { CATEGORY_LABELS, inboxGroups, overviewStep, PHASE_LABELS, PHASES, type RepositoryCard, repositoryCards, without } from "../overview.ts";
 import { jobStatus, type Phase } from "../presentation.ts";
 import JobRow from "../components/JobRow.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
@@ -45,7 +45,7 @@ const cards = computed(() => repositoryCards(store.jobs, store.config?.config ??
 const showCards = computed(() => cards.value.length > 0 && store.jobs.length > 0);
 const GROUP = 3;
 const expanded = ref<Record<string, boolean>>({});
-const groups = computed(() => inboxGroups(store.inbox, Number.POSITIVE_INFINITY).map((g) => ({ ...g, shown: expanded.value[g.category] ? g.items : g.items.slice(0, GROUP) })));
+const groups = computed(() => inboxGroups(rest.value, Number.POSITIVE_INFINITY).map((g) => ({ ...g, shown: expanded.value[g.category] ? g.items : g.items.slice(0, GROUP) })));
 const presenceText = (c: RepositoryCard) => {
   if (c.stale) return "Out of date: no one shown as working";
   if (c.working.length) return `${c.working.map((a) => identity(a).name).join(", ")} working`;
@@ -60,8 +60,8 @@ const drafts = (() => {
   const spec = loadDraft();
   const beside = openDraft();
   return [
-    ...(spec && isDirty(spec) ? [{ id: "spec", label: `Continue your draft${spec.title ? ` “${spec.title}”` : ""}`, route: { name: "new" as const, query: "written" } }] : []),
-    ...(beside ? [{ id: "beside", label: `Continue your draft “${beside.title}”`, route: { name: "health" as const, ...(beside.repositoryKey ? { repositoryKey: beside.repositoryKey } : { handle: beside.handle }) } }] : []),
+    ...(spec && isDirty(spec) ? [{ id: "spec", label: `Continue your draft${spec.title ? ` “${spec.title}”` : ""}`, detail: "Not published. It is as you left it, on this computer.", route: { name: "new" as const, query: "written" } }] : []),
+    ...(beside ? [{ id: "beside", label: `Continue your draft “${beside.title}”`, detail: "Not published. It is kept until you close Studio.", route: { name: "health" as const, ...(beside.repositoryKey ? { repositoryKey: beside.repositoryKey } : { handle: beside.handle }) } }] : []),
   ];
 })();
 const last = computed(() => {
@@ -71,18 +71,42 @@ const last = computed(() => {
   const folder = workspace.unrouted[0];
   return folder ? { name: localName(folder), route: { name: "repository" as const, handle: folder.handle } } : null;
 });
-const step = computed(() =>
+const newest = computed(() =>
   fresh.value === "loading" && store.configured
     ? null
-    : overviewStep({ inbox: store.inbox, configured: store.configured, stale: store.stale, runtime: state.value, drafts, last: last.value }),
+    : overviewStep({ inbox: store.inbox, configured: store.configured, stale: store.stale, runtime: state.value, drafts, jobs: store.jobs.length > 0, last: last.value }),
 );
+/** What waits is held while the person is at it: a refresh never puts another job under their finger. */
+const held = shallowRef<typeof newest.value>(null);
+const step = computed(() => held.value ?? newest.value);
+const stepJob = computed(() => (step.value?.block.role === "attention" ? step.value.block.source?.recordId : null));
+const rest = computed(() => without(store.inbox, stepJob.value));
+const moved = computed(() => {
+  if (!held.value || held.value.block.source?.recordId === newest.value?.block.source?.recordId) return null;
+  return store.inbox.some((i) => i.job.jobId === stepJob.value) ? "Something more urgent arrived. It is in the list below." : "This one does not need you any more.";
+});
+function hold() {
+  if (newest.value?.block.role === "attention") held.value ??= newest.value;
+}
+function release(event: Event) {
+  const at = event.currentTarget as HTMLElement;
+  const next = (event as FocusEvent).relatedTarget as Node | null;
+  // Still there: the pointer left and the focus did not, the reverse, or only the window lost it.
+  if (at.contains(document.activeElement) || (event.type === "focusout" && (at.contains(next) || at.matches(":hover")))) return;
+  held.value = null;
+}
 const starting = computed(() => step.value?.block.primaryAction?.commandId === "start");
 const block = computed(() => {
-  const b = step.value?.block;
+  const b = moved.value && step.value ? { ...step.value.block, staleReason: moved.value } : step.value?.block;
   if (!b?.primaryAction || !starting.value) return b;
   return { ...b, primaryAction: { ...b.primaryAction, pending: store.busy === "start", availability: store.busy !== null && store.busy !== "start" ? ("unavailable" as const) : ("available" as const) } };
 });
-const listen = () => store.run("start", () => bridge.runtimeStart());
+async function listen() {
+  await store.run("start", () => bridge.runtimeStart());
+  await nextTick();
+  // The button went with the state it was for.
+  if (document.activeElement === document.body) document.querySelector<HTMLElement>("#main h1")?.focus();
+}
 function act(id: string) {
   const to = step.value?.go[id];
   // The job the step names, not whichever is first by now.
@@ -92,10 +116,23 @@ function act(id: string) {
   else if (to === "pull" && first) void bridge.openLink("pull", first.repository, first.pullRequest as number).catch(store.fail);
   else if (to && typeof to === "object") store.go(to);
 }
-onMounted(() => {
-  // From the palette: the first one, unless the person is already at one.
-  if (store.route.query === "focus" && !store.focusJob) store.focusJob = store.inbox[0]?.job.jobId ?? null;
-});
+// From the palette, as often as it is asked: the first one, unless the person is already at one.
+watch(
+  () => store.route,
+  (route) => {
+    if (route.name === "inbox" && route.query === "focus" && !store.focusJob) store.focusJob = store.inbox[0]?.job.jobId ?? null;
+  },
+  { immediate: true },
+);
+/** Back from one at a time: the row is there, also in a group that shows only its first ones. */
+async function back(jobId: string | null) {
+  const group = groups.value.find((g) => g.items.some((i) => i.job.jobId === jobId));
+  if (group && !group.shown.some((i) => i.job.jobId === jobId)) expanded.value[group.category] = true;
+  await nextTick();
+  await nextTick();
+  const row = jobId ? document.querySelector<HTMLElement>(`[data-job="${CSS.escape(jobId)}"] [data-open]`) : null;
+  (row ?? document.querySelector<HTMLElement>("#main h1"))?.focus();
+}
 function filtered(repository: string, phase: Phase) {
   store.jobFilter = { scope: "all", query: "", repository, phase };
   store.go({ name: "jobs" });
@@ -114,10 +151,11 @@ function filtered(repository: string, phase: Phase) {
     </div>
   </div>
 
-  <InboxFocus v-if="store.focusJob" />
+  <p class="sr-only" role="status">{{ store.focusJob ? "" : moved }}</p>
+  <InboxFocus v-if="store.focusJob" @leave="back" />
   <template v-else>
-  <NextStep v-if="block" :block="block" :count="block.role === 'attention' && store.inbox.length > 1 ? `the first of ${store.inbox.length}` : undefined" class="mb-5" @act="act" />
-  <p v-if="state === 'crashed' && !starting" class="muted">The dispatcher {{ runtimeLabel(store.runtime).text.toLowerCase() }}. It is not restarted automatically: check the jobs below, then start it again.</p>
+  <NextStep v-if="block" :block="block" :data-job="stepJob" @focusin="hold" @pointerenter="hold" @focusout="release" @pointerleave="release" :count="block.role === 'attention' && !moved && store.inbox.length > 1 ? `the first of ${store.inbox.length}` : undefined" class="mb-5" @act="act" />
+  <p v-if="state === 'crashed' && !starting && store.jobs.length" class="muted">The dispatcher {{ runtimeLabel(store.runtime).text.toLowerCase() }}. It is not restarted automatically: check the jobs below, then start it again.</p>
   <p v-else-if="state === 'external'" class="muted">A dispatcher started elsewhere (for example from a terminal) is running. This app observes it and can pause it; it does not stop or replace it.</p>
 
   <section v-if="showCards" aria-labelledby="at-a-glance">
@@ -150,15 +188,16 @@ function filtered(repository: string, phase: Phase) {
     </ul>
   </section>
 
-  <section aria-labelledby="needs-you">
+  <section v-if="!stepJob || rest.length" aria-labelledby="needs-you">
     <div class="section-head">
-      <h2 id="needs-you">Needs you</h2>
-      <small v-if="store.inbox.length" class="eyebrow">{{ store.inbox.length }} job{{ store.inbox.length === 1 ? "" : "s" }}</small>
+      <h2 id="needs-you">{{ stepJob ? "Also waiting" : "Needs you" }}</h2>
+      <small v-if="rest.length" class="eyebrow">{{ rest.length }} job{{ rest.length === 1 ? "" : "s" }}</small>
     </div>
     <SkeletonRows v-if="fresh === 'loading' && store.configured" :rows="2" label="Reading the queue…" />
     <div v-else-if="store.inbox.length === 0" class="rows">
       <EmptyState :title="empty.title" :body="empty.body" :icon="fresh === 'stale' ? 'i-lucide-triangle-alert' : 'i-lucide-inbox'">
-        <UButton v-if="!store.configured" @click="store.go({ name: 'setup' })" icon="i-lucide-folder-open">Open a repository</UButton>
+        <UButton v-if="!store.configured" :color="block ? 'neutral' : 'primary'" :variant="block ? 'outline' : 'solid'" @click="store.go({ name: 'setup' })" icon="i-lucide-folder-open">{{ block ? "Open another repository" : "Open a repository" }}</UButton>
+        <UButton v-else-if="last && fresh !== 'stale'" color="neutral" variant="outline" icon="i-lucide-folder-git-2" @click="store.go(last.route)">Open {{ last.name }}</UButton>
       </EmptyState>
     </div>
     <template v-else>

@@ -150,7 +150,7 @@ const preview = () => {
 function closeDraft() {
   remediating.value = false;
   audits.drafting = null;
-  void focusOn(current.value ? `finding-${current.value.fingerprint}` : "audit-tab-findings");
+  void focusOn(focusing.value ? "finding-inspector-title" : current.value ? `finding-${current.value.fingerprint}` : "audit-tab-findings");
 }
 function clearSelection() {
   audits.selected = [];
@@ -158,7 +158,7 @@ function clearSelection() {
 }
 function closeSetup() {
   setup.value = false;
-  void focusOn("choose-checks");
+  void focusOn(focusing.value ? "finding-inspector-title" : "choose-checks");
 }
 const full = computed(() => audits.selected.length >= MOST_SELECTED);
 /** The repository's own page, whose tasks led here. */
@@ -201,13 +201,35 @@ async function leaveFocus() {
   await nextTick();
   if (current.value) await focusOn(`finding-${current.value.fingerprint}`);
 }
-if (store.route.query === "focus") audits.focus = true;
+// From the palette, as often as it is asked.
+watch(
+  () => store.route,
+  (route) => {
+    if (route.name === "health" && route.query === "focus") audits.focus = true;
+  },
+  { immediate: true },
+);
+// Nothing to look at one by one, once that is known: it is not kept to open by itself later.
+watch(
+  () => audits.focus && audits.listed && !audits.loading && !current.value && (!run.value?.hasReport || report.value !== null),
+  (none) => {
+    if (none) audits.focus = false;
+  },
+  { immediate: true },
+);
+/** Drafted together with this one, which the list's own bar says and this view has to. */
+const beside = computed(() => audits.selected.filter((f) => f !== current.value?.fingerprint).length);
+const omitted = computed(() => {
+  const n = report.value?.omitted;
+  return n ? `${n} more finding${n === 1 ? " was" : "s were"} left out of the report by the engine's limit. Audit fewer categories to see them.` : null;
+});
 /** Whose button is the solid one: one task at a time has it, and the others are drawn quietly. */
 const lead = computed<"draft" | "setup" | "selection" | "audit" | "finding" | null>(() => {
   if (remediating.value) return "draft";
   if (setup.value) return "setup";
   if (live.value || starting.value) return null;
-  if (audits.selected.length && !focusing.value) return "selection";
+  if (focusing.value) return "finding";
+  if (audits.selected.length) return "selection";
   if (!run.value?.hasReport || !run.value.current) return "audit";
   return audits.tab === "findings" && current.value ? "finding" : null;
 });
@@ -235,6 +257,8 @@ async function choose() {
 }
 const leaveAtOnce = (_el: Element, done: () => void) => done();
 onBeforeUnmount(() => {
+  // Gone somewhere else: the way back is to the list, at the same finding. A reload keeps it.
+  audits.focus = false;
   audits.arrived = null;
   if (!audits.running && !audits.elsewhere) audits.stop();
 });
@@ -298,10 +322,11 @@ onBeforeUnmount(() => {
         <template v-if="!run.hasReport"> It has no report.</template>
       </AppNotice>
 
-      <FocusFrame v-if="focusing && current" name="Findings" :at="place0" :total="shown.length" :before="place0 > 0" :after="place0 < shown.length - 1" @previous="step(-1)" @next="step(1)" @leave="leaveFocus">
+      <FocusFrame v-if="focusing && current" name="Findings" :at="place0" :total="shown.length" :title="current.title" :still="remediating" :before="place0 > 0" :after="place0 < shown.length - 1" @previous="step(-1)" @next="step(1)" @leave="leaveFocus">
         <p v-if="shown.length !== findings?.length" class="pref-note">Only those the filter shows, of {{ findings?.length }}.</p>
+        <p v-if="omitted" class="pref-note">{{ omitted }}</p>
         <AuditRemediation v-if="remediating" @close="closeDraft" />
-        <FindingInspector v-else :key="current.fingerprint" :finding="current" :run="run" :evidence="evidenceOf(current)" lead @draft="draft(current.fingerprint)" />
+        <FindingInspector v-else :key="current.fingerprint" :finding="current" :run="run" :evidence="evidenceOf(current)" :lead="lead === 'finding'" :beside="full && !audits.selected.includes(current.fingerprint) ? 0 : beside" @draft="draft(current.fingerprint)" />
       </FocusFrame>
       <template v-else>
       <HealthMatrix :run="run" :findings="findings" :chosen="audits.filter.scope" @choose="(s) => { audits.filter.scope = audits.filter.scope === s ? 'all' : s; audits.tab = 'findings'; }" />
@@ -344,7 +369,7 @@ onBeforeUnmount(() => {
               </div>
               <UButton v-if="shown.length > 1" color="neutral" variant="outline" size="sm" icon="i-lucide-eye" @click="oneAtATime">One at a time</UButton>
             </div>
-            <p v-if="report?.omitted" class="pref-note">{{ report.omitted }} more finding{{ report.omitted === 1 ? " was" : "s were" }} left out of the report by the engine's limit. Audit fewer categories to see them.</p>
+            <p v-if="omitted" class="pref-note">{{ omitted }}</p>
             <p v-if="!report" class="muted">{{ run.hasReport ? "Reading the report…" : "There is no report to show." }}</p>
             <p v-else-if="!shown.length" class="muted">
               {{ findings?.length ? "No finding matches." : "The checks that finished reported nothing. See Checks for what did not run." }}

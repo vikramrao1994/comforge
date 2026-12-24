@@ -32,6 +32,8 @@ export interface Facts {
   onboarding: Onboarding | null;
   /** The bundled engine has audits. */
   audits: boolean;
+  /** How many of its jobs need the person. */
+  waiting?: number;
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -229,16 +231,24 @@ export function stepBlock(f: Facts, pending: boolean, busy: boolean): Block | nu
           : {}),
       }),
     };
-  if (run?.state === "completed" && run.current && f.onboarding)
+  if (run?.state === "completed" && run.current && f.onboarding) {
+    const open =
+      f.onboarding.state !== "ready-governed" ||
+      (f.waiting ?? 0) > 0 ||
+      Object.values(f.policies).some(
+        (p) => p.unread || ["warn", "error"].includes(standing(p).label.tone),
+      );
     return {
       id: "next",
       role: "status",
       state: "complete",
-      label: "Nothing needs doing here",
-      detail:
-        "The newest commit was audited and its checks reported nothing. What was not checked is under Health.",
+      label: open ? "The newest audit found nothing" : "Nothing needs doing here",
+      detail: open
+        ? "What is still open here is said below."
+        : "The newest commit was audited and its checks reported nothing. What was not checked is under Health.",
       source,
     };
+  }
   return null;
 }
 /** The one next step, from what was read. Null while that is not known: nothing is guessed. */

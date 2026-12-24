@@ -11,7 +11,7 @@ import { useAudits } from "../../auditStore.ts";
 import { copyText } from "../../copy.ts";
 import { findingText, withoutHome } from "../../evidenceText.ts";
 
-const props = defineProps<{ finding: Finding; run: Run; evidence: Evidence[]; lead?: boolean }>();
+const props = defineProps<{ finding: Finding; run: Run; evidence: Evidence[]; lead?: boolean; beside?: number }>();
 const emit = defineEmits<{ draft: [] }>();
 const refusal = computed(() => notSelectable(props.finding));
 const copy = () =>
@@ -24,7 +24,7 @@ const copy = () =>
       <StatusTag :label="severityLabel(finding.severity)" still />
       <small>{{ scopeName(finding.scope) }}</small>
     </div>
-    <h3 id="finding-inspector-title">{{ finding.title }}</h3>
+    <h3 id="finding-inspector-title" tabindex="-1">{{ finding.title }}</h3>
     <p>{{ finding.explanation }}</p>
     <div v-for="e in evidence" :key="e.id" class="finding-evidence">
       <code>{{ place(e) ?? checkName(e.adapterId) }}</code>
@@ -37,6 +37,7 @@ const copy = () =>
       <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-copy" @click="copy">Copy evidence</UButton>
     </div>
     <p v-if="refusal" class="pref-note">{{ refusal }}</p>
+    <p v-else-if="beside" class="pref-note">One draft with the {{ beside }} other finding{{ beside === 1 ? "" : "s" }} you selected in the list.</p>
     <dl class="facts">
       <dt>Found by</dt>
       <dd>{{ checkName(finding.checkId) }} · {{ ASSURANCE[finding.assurance].label.text }}</dd>

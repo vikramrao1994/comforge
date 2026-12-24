@@ -53,22 +53,24 @@ describe("states", () => {
 });
 
 describe("the overview's next step", () => {
-  const none = { inbox: [], configured: true, stale: false, runtime: "listening", drafts: [], last: null };
-  const draft = { id: "spec", label: "Continue your draft", route: { name: "new" as const } };
+  const none = { inbox: [], configured: true, stale: false, runtime: "listening", drafts: [], jobs: true, last: null };
+  const draft = { id: "spec", label: "Continue your draft", detail: "Kept.", route: { name: "new" as const } };
   const last = { name: "example/widgets", route: { name: "repository" as const, repositoryKey: "widgets" } };
   const waiting = inbox([waits(1), waits(2)]);
   test("what waits comes first, with why, and the unfinished draft beside it", () => {
     const s = overviewStep({ ...none, inbox: waiting, runtime: "crashed", drafts: [draft], last });
     expect(s?.block).toMatchObject({ role: "attention", state: "needs-input", primaryAction: { label: "Review approval", needsAuthorisation: true } });
     expect(s?.block.secondaryActions?.map((a) => a.label)).toEqual(["One at a time", "Continue your draft"]);
-    expect(s?.block.primaryAction?.consequence).toContain("Nothing is approved");
   });
   test("then a dispatcher that ended by itself, the draft, a stopped dispatcher, the place left; else nothing", () => {
     const role = (over: object) => overviewStep({ ...none, ...over })?.block;
     expect(role({ runtime: "crashed", drafts: [draft] })?.role).toBe("recovery");
     expect(role({ runtime: "stopped", drafts: [draft] })?.label).toBe("Continue your draft");
     expect(role({ runtime: "stopped", last })?.primaryAction?.label).toBe("Start listening");
-    expect(role({ last })?.primaryAction?.label).toBe("Open repository");
+    expect(role({ last, configured: false })?.primaryAction?.label).toBe("Open repository");
+    // Listening and nothing waits: the empty list says so, and no task is made up.
+    expect(role({ last })).toBeUndefined();
+    expect(role({ runtime: "crashed", jobs: false })?.detail).not.toContain("below");
     expect(role({})).toBeUndefined();
   });
   test("a queue that could not be read recommends nothing from it, and says so of what it knew", () => {
@@ -93,6 +95,9 @@ test("a workspace with nothing to do says so and makes up no button; one that ca
   };
   expect(stepBlock(f, false, false)).toMatchObject({ role: "status", state: "complete" });
   expect(stepBlock(f, false, false)?.primaryAction).toBeUndefined();
+  // Anything still open, and it is only the audit that found nothing.
+  for (const open of [{ waiting: 1 }, { onboarding: { state: "local-plan" } as never }])
+    expect(stepBlock({ ...f, ...open }, false, false)?.label).toBe("The newest audit found nothing");
   expect(stepBlock({ ...f, audit: undefined }, false, false)).toBeNull();
   expect(stepBlock({ ...f, audit: null }, false, true)?.primaryAction).toMatchObject({ availability: "unavailable", reason: expect.any(String) });
   expect(action("a", "b")).toMatchObject({ availability: "available", needsAuthorisation: false, pending: false });
@@ -307,4 +312,96 @@ test("governance keeps its next step in sight and the rest folded, opened when i
   expect(folds().length).toBeGreaterThanOrEqual(5);
   expect(folds().every((d) => !(d.element as HTMLDetailsElement).open)).toBe(true);
   expect(folds().every((d) => d.get("h2").text().length > 0)).toBe(true);
+});
+
+// ── What the blind review of the revision found ────────────────────────────────────────────
+const change = async (to: (jobs: JobSummary[]) => JobSummary[]) => {
+  const status = store().status;
+  if (!status) throw new Error("not read");
+  status.jobs = to(status.jobs);
+  await settle();
+};
+const primary = () => wrapper.get<HTMLButtonElement>(".next-step [data-primary]");
+
+test("the overview's button never becomes another job's under the person's finger, and says that something came", async () => {
+  await open({ jobs: [waits(1, { state: "blocked", reason: "agent-failed" })] });
+  expect(wrapper.get(".next-step").attributes("data-job")).toBe(id(1));
+  primary().element.focus();
+  await change((jobs) => [waits(2), ...jobs]);
+  expect(wrapper.get(".next-step").attributes("data-job")).toBe(id(1));
+  expect(wrapper.get(".next-step").text()).toContain("Something more urgent arrived");
+  expect(wrapper.find(`.job-row[data-job="${id(2)}"]`).exists()).toBe(true);
+  await change((jobs) => jobs.filter((j) => j.jobId !== id(1)));
+  expect(document.activeElement).toBe(primary().element);
+  expect(wrapper.get(".next-step").text()).toContain("does not need you any more");
+  primary().element.blur();
+  await settle();
+  expect(wrapper.get(".next-step").attributes("data-job")).toBe(id(2));
+});
+
+test("one record is one row: the step's own job is not listed again below it", async () => {
+  await open({ jobs: [waits(1), waits(2)] });
+  const top = wrapper.get(".next-step").attributes("data-job");
+  expect(wrapper.findAll(`[data-job="${top}"]`)).toHaveLength(1);
+  expect(wrapper.get("#needs-you").text()).toBe("Also waiting");
+});
+
+test("the rail's Overview is the overview, and a row beyond the first ones is there on the way back", async () => {
+  await open({ jobs: [1, 2, 3, 4, 5, 6].map((n) => waits(n)) });
+  await click("One at a time");
+  for (let i = 0; i < 5; i++) await key("ArrowRight");
+  const at = store().focusJob;
+  await key("Escape");
+  expect(document.activeElement?.closest("[data-job]")?.getAttribute("data-job")).toBe(at);
+  await click("One at a time");
+  await wrapper.get('nav [title="Overview"]').trigger("click");
+  await settle();
+  expect(wrapper.find(".focus-frame").exists()).toBe(false);
+});
+
+describe("one finding at a time, as the review broke it", () => {
+  const audited = (over = {}) => {
+    const r = run(1);
+    return fakeAudits({ runs: [r], reports: { [r.runId]: report(r, over) } });
+  };
+  const start = async (over = {}) => {
+    await open({ local: [folder], audit: audited(over) });
+    await go({ name: "health", handle: "repo-7" });
+  };
+  test("nothing moves while its draft is open, and closing it gives the keys back to the same finding", async () => {
+    await start();
+    await click("One at a time");
+    await click("Draft specification");
+    const place = placeText();
+    await key("ArrowRight");
+    expect(placeText()).toBe(place);
+    expect(wrapper.findAll(".focus-bar button").map((b) => b.text())).toEqual(["Back to the list"]);
+    await wrapper.get('[aria-label="Close"]').trigger("click");
+    await settle();
+    expect(document.activeElement?.id).toBe("finding-inspector-title");
+    expect(placeText()).toBe(place);
+  });
+  test("what is drafted beside it and what the report left out are said; its name is announced with its place", async () => {
+    await start({ omitted: 12 });
+    await wrapper.findAll('.finding [role="checkbox"]').at(3)?.trigger("click");
+    await click("One at a time");
+    expect(wrapper.text()).toContain("One draft with the 1 other finding you selected");
+    expect(wrapper.text()).toContain("12 more findings were left out");
+    const title = wrapper.get("#finding-inspector-title").text();
+    expect(wrapper.get('.focus-bar [role="status"]').text()).toMatch(new RegExp(`^1 of \\d+: ${title}$`));
+  });
+  test("asked for where there is nothing to look at, it does not open by itself later", async () => {
+    await open({ local: [folder], audit: fakeAudits() });
+    await go({ name: "health", handle: "repo-7", query: "focus" });
+    expect(useAudits().focus).toBe(false);
+  });
+});
+
+test("an edited policy that is folded away says that it is not saved", async () => {
+  await open({ jobs: [] });
+  await go({ name: "repository", repositoryKey: "widgets", query: "governance" });
+  const editor = wrapper.get('[aria-labelledby="policy-editor"]');
+  await editor.get('[aria-label="Command 1"]').setValue("go test -race ./...");
+  await click("Use these commands");
+  expect(wrapper.get("summary:has(#policy-editor)").text()).toContain("Not saved");
 });
