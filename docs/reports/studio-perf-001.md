@@ -45,6 +45,8 @@ SHA-256. Raw samples, the full table with intervals and the environment:
 
 ```mermaid
 flowchart LR
+  accTitle: How a change in the record reaches the window
+  accDescr: File and kernel events tell the native side that the dispatcher's record changed. It says one word to the window, which then reads status and events through the read lane. Every change the person makes goes through the authority lane, which writes the record.
   J[Dispatcher record: one file per version] -->|file events, kernel events| W[changes.rs, nearby.rs]
   W -->|record, heartbeat or lost| P[Window]
   P -->|status, events with cursor| R[Read lane: published engine]
@@ -68,6 +70,8 @@ last are direct.
 
 ```mermaid
 flowchart TD
+  accTitle: What runs side by side while Studio starts
+  accDescr: From the start of the process, the engine's files are verified while the window and its page load. The verified engine starts and reads the queue once; the page draws its shell. The first data needs both.
   S[Process starts] --> V[Verify every engine file, up to six threads]
   S --> W[Window and page]
   V --> E[Engine starts and reads the queue once]
