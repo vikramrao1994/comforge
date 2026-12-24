@@ -303,7 +303,8 @@ for (const size of [
 ])
   test(`no sideways scroll at ${size.width}×${size.height}: files, viewer, question, overview`, async ({ page }) => {
     await page.setViewportSize(size);
-    const wide = () => page.evaluate(() => [...document.querySelectorAll("#main, dialog[open]")].some((e) => e.scrollWidth > e.clientWidth + 1));
+    const wide = () =>
+      page.evaluate(() => [...document.querySelectorAll("#main .content-scroll, dialog[open]")].some((e) => e.scrollWidth > e.clientWidth + 1));
     await open(page, "scenario=artifacts&view=files");
     expect(await wide()).toBe(false);
     await activate(page, page.getByRole("button", { name: "Open inbox-mockup.png" }));

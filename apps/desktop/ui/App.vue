@@ -37,7 +37,8 @@ async function onKey(event: KeyboardEvent) {
     palette.value = true;
   }
 }
-const main = ref<HTMLElement | null>(null);
+/** The present screen's own scroller. */
+const scroller = ref<HTMLElement | null>(null);
 // The primary shell (#201): what needs you, the configured workflow, its executions, the
 // repositories, this computer's settings. Knowledge is reached from the palette (⌘K) and from a
 // repository's Governance tab.
@@ -93,16 +94,16 @@ onBeforeUnmount(() => {
 // to the row the person had opened. Any other new screen moves focus to its heading, so a screen
 // reader announces where it is.
 watch(viewKey, async (next, previous) => {
-  if (main.value) store.scroll[previous] = main.value.scrollTop;
+  if (scroller.value) store.scroll[previous] = scroller.value.scrollTop;
   // Nothing to wait for once a screen's code was read, which is nearly always.
   if (!view.value) await open(store.route.name);
   await nextTick();
   // The person went on while it was read: the later screen has the focus.
   if (viewKey.value !== next) return;
   const list = store.route.name === "inbox" || store.route.name === "jobs";
-  if (main.value) main.value.scrollTop = list ? (store.scroll[next] ?? 0) : 0;
-  const row = list && store.returnTo ? main.value?.querySelector<HTMLElement>(`[data-job="${CSS.escape(store.returnTo)}"] [data-open]`) : null;
-  (row ?? main.value?.querySelector<HTMLElement>("h1"))?.focus();
+  if (scroller.value) scroller.value.scrollTop = list ? (store.scroll[next] ?? 0) : 0;
+  const row = list && store.returnTo ? scroller.value?.querySelector<HTMLElement>(`[data-job="${CSS.escape(store.returnTo)}"] [data-open]`) : null;
+  (row ?? scroller.value?.querySelector<HTMLElement>("h1"))?.focus();
 });
 </script>
 
@@ -162,22 +163,25 @@ watch(viewKey, async (next, previous) => {
             App {{ store.boot?.desktop ?? "" }}
           </div>
         </nav>
-        <main id="main" ref="main" class="content">
+        <main id="main" class="content">
           <!-- The new screen fades in; the old one is removed at once (its leave ends immediately),
-               so two screens never coexist and nothing waits on motion. -->
+               so two screens never coexist and nothing waits on motion. Each screen brings its own
+               scroller: WebKit does not give back what one that outlives them drew for a long list. -->
           <Transition name="view" @leave="leaveAtOnce">
-            <div :key="viewKey" class="page">
-              <UAlert v-if="store.boot && !store.boot.platform.supported" color="error" variant="subtle" role="alert" icon="i-lucide-circle-x" description="The dispatcher does not run on this operating system. This application supports macOS and Linux." />
-              <ErrorNotice v-if="store.boot?.engineProblem" :error="{ ...store.boot.engineProblem, detail: {} }" />
-              <ErrorNotice :error="store.lastError" />
-              <UAlert v-if="store.notice" class="my-3" color="neutral" variant="subtle" icon="i-lucide-info" role="status" :description="store.notice" />
-              <ViewBoundary v-if="view"><component :is="view" /></ViewBoundary>
-              <template v-else-if="unread.has(store.route.name)">
-                <h1 tabindex="-1">This screen could not be opened</h1>
-                <p>Its part of the application could not be read. No job was changed.</p>
-                <UButton icon="i-lucide-rotate-ccw" @click="open(store.route.name)">Try again</UButton>
-              </template>
-              <SkeletonRows v-else />
+            <div :key="viewKey" ref="scroller" class="content-scroll">
+              <div class="page">
+                <UAlert v-if="store.boot && !store.boot.platform.supported" color="error" variant="subtle" role="alert" icon="i-lucide-circle-x" description="The dispatcher does not run on this operating system. This application supports macOS and Linux." />
+                <ErrorNotice v-if="store.boot?.engineProblem" :error="{ ...store.boot.engineProblem, detail: {} }" />
+                <ErrorNotice :error="store.lastError" />
+                <UAlert v-if="store.notice" class="my-3" color="neutral" variant="subtle" icon="i-lucide-info" role="status" :description="store.notice" />
+                <ViewBoundary v-if="view"><component :is="view" /></ViewBoundary>
+                <template v-else-if="unread.has(store.route.name)">
+                  <h1 tabindex="-1">This screen could not be opened</h1>
+                  <p>Its part of the application could not be read. No job was changed.</p>
+                  <UButton icon="i-lucide-rotate-ccw" @click="open(store.route.name)">Try again</UButton>
+                </template>
+                <SkeletonRows v-else />
+              </div>
             </div>
           </Transition>
         </main>

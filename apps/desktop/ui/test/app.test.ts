@@ -68,6 +68,29 @@ describe("the shell", () => {
     wrapper.unmount();
   });
 
+  test("each screen brings its own scroller, and a list comes back where it was left (#211)", async () => {
+    const { wrapper } = await open(fakeBridge());
+    const scroller = () => wrapper.find("main .content-scroll").element as HTMLElement;
+    const go = async (name: string) => {
+      await wrapper
+        .findAll("nav button")
+        .find((b) => b.text().startsWith(name))
+        ?.trigger("click");
+      await flushPromises();
+    };
+    await go("Executions");
+    const list = scroller();
+    list.scrollTop = 420;
+    await go("Workflows");
+    expect(list.isConnected).toBe(false);
+    expect(wrapper.findAll("main .content-scroll")).toHaveLength(1);
+    expect(scroller().scrollTop).toBe(0);
+    await go("Executions");
+    expect(scroller()).not.toBe(list);
+    expect(scroller().scrollTop).toBe(420);
+    wrapper.unmount();
+  });
+
   test("every view is reachable by keyboard: real buttons, a skip link, focus on the new heading", async () => {
     const { wrapper } = await open(fakeBridge());
     expect(wrapper.find("a.skip").attributes("href")).toBe("#main");

@@ -21,6 +21,8 @@ Faster, and quiet while nothing happens (issue #211). A developer preview, like 
   the engine process that answers slow checks ends after a minute without one.
 - **Long histories** open with their newest events. An event recorded a moment after a later one
   of another job is read; before, it could be missed until **Read the journal again**.
+- **Changing screens no longer uses up memory.** On macOS each visit to a long list of executions kept
+  about 10 MiB of drawn pictures, in 0.1.9 and perhaps before. Now a screen's drawing goes with it.
 - **A closed PDF** gives its memory back: the worker that read it ends with the viewer.
 - One window command was added. It tells the window that the record changed, never what changed, and
   allows nothing.

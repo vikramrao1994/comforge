@@ -91,7 +91,8 @@ strong { color: var(--ui-text-highlighted); }
 .rail .nav-item[aria-current="page"] { background: var(--surface-row-current); color: var(--ui-text-highlighted); }
 .rail .foot { margin-top: auto; padding: var(--desk-space-2) var(--desk-space-3); border-top: 1px solid var(--border-subtle); font-size: var(--desk-text-label); color: var(--ui-text-toned); }
 /* The one workspace sheet: framed by a hairline and the card shadow, never a card inside it. */
-.content { overflow: auto; min-width: 0; scroll-padding-top: var(--desk-space-4); background: var(--desk-sheet); border-radius: var(--radius-plate); box-shadow: inset 0 0 0 1px var(--border-subtle), var(--shadow-card); }
+.content { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; min-width: 0; background: var(--desk-sheet); border-radius: var(--radius-plate); box-shadow: inset 0 0 0 1px var(--border-subtle), var(--shadow-card); }
+.content-scroll { overflow: auto; min-width: 0; scroll-padding-top: var(--desk-space-4); }
 .page { max-width: var(--desk-content); padding: var(--desk-space-5) var(--desk-space-6) var(--desk-space-6); }
 .page > section, .page > .panel, .page > .rows, .page > .banner, .page > .split, .page > details { margin-top: var(--desk-space-5); }
 
