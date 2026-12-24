@@ -19,7 +19,10 @@
  "source": {
   "A": "0eecd30600c0452d02ff91a9815dcad576c8af11",
   "B": "443bf31d",
-  "C": "443bf31d, B's bundle with the runtime's entitlement"
+  "C": "443bf31d, B's bundle with the runtime's entitlement",
+  "D": "ded4599f: revision R1, with allow-jit",
+  "E": "ded4599f, D's bundle without the entitlement",
+  "F": "963d4654: the revised head, with allow-jit"
  },
  "executables": {
   "A": {
@@ -33,7 +36,20 @@
   "C": {
    "application": "a7876d27dd5498283af17e3759f08153318a51f86a781ad8939699b64c367e21",
    "runtime": "a468eb768eebe341bced6d6f83abbb337a7b25d189b8ddee03d2e9ee08a3911f"
+  },
+  "D": {
+   "application": "96cc0ac7f88f80ebcf55f46f3bf170305c37ca5286f43d451790cf7187ce7775",
+   "runtime": "a468eb768eebe341bced6d6f83abbb337a7b25d189b8ddee03d2e9ee08a3911f"
+  },
+  "E": {
+   "application": "e0d5a8e87a875f8c93c6675980ddf46fe200026dc047cdce8334f34bf8cc0148",
+   "runtime": "834e68c4c173a8b631f0ff86577fdc2e7d4aac2685a07e2f6b93c7727af51b92"
+  },
+  "F": {
+   "application": "151b85d5b2c904c060aaedb3136e1f2a85fca77b9623ec2bf124db4fd1af1340",
+   "runtime": "a468eb768eebe341bced6d6f83abbb337a7b25d189b8ddee03d2e9ee08a3911f"
   }
  },
- "state": "apps/desktop/engine/test/perf-seed.ts <directory> 3 100 125"
+ "state": "apps/desktop/engine/test/perf-seed.ts <directory> 3 100 125",
+ "revisionR1": "measured in the evening of the same day; a browser tab of the person's used about one core during most of it"
 }

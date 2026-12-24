@@ -10,7 +10,10 @@ of GitHub), and a finding becomes a draft in 1 instead of 3. With one signing en
 runtime alone, the idle application uses 0.37 % of a core instead of 1.63 % (means of five runs), and a quick
 audit of this repository takes 4.3 s instead of 28.7 s. **The price is memory**: after that audit and a
 dependency picture the engine process holds 659 MiB instead of 155, until it ends a minute later. Idle
-processor time has [one thing left unexplained](#the-busy-host).
+processor time has [one thing left open](#the-busy-host).
+
+**Revision R1** then made every screen recommend at most one thing, let a person go through findings and
+waiting jobs one at a time, and keep unfinished work across a reload: [below](#revision-r1-one-next-step).
 
 Specification: issue #223 (digest `aeeff28a…`) and its five input artifacts, pulled and verified by SHA-256.
 Raw samples, the full table and the environment:
@@ -104,11 +107,15 @@ with the source.
 
 ### The busy host
 
-In 1 of C's 5 idle runs the application's native process, not the engine, used 1.2 % of a core instead of
-0.05 %, evenly and to the end; that run was 1.26 % as a whole. It happened again in 1 of 5 more runs of C and
-1 of 5 of B, so the entitlement is not the cause. It never happened in 5 runs of A, nor in 70 copies of A and
-C started outside this harness to catch it, 24 of them in the same network sandbox. No stack was captured.
-**This change cannot be ruled out as the cause.** The mean of C includes that run.
+In some idle runs the application's native process, not the engine, used 1.2 % of a core instead of 0.05 %,
+evenly and to the end. It happened in 6 of 42 runs of the new code, with and without the entitlement and before
+and after revision R1, and in 0 of 17 runs of 0.1.11.
+
+A sample of one such run ([`busy-host.txt`](../../evidence/studio-experience-001/raw/r1/busy-host.txt)) shows where the time
+goes: the display link of WebKit, the thread that tells a page when the screen is redrawn, goes on for a page
+that draws nothing. The page's own process used no time, and no timer of Studio's was running. **What leaves it
+on is not known.** 0 of 17 against 6 of 42 can be chance (12 %), but the new window's first drawing is the likelier
+trigger. The cost is about 1 % of a core until the window is closed. Every idle mean here includes such runs.
 
 ## Against the budgets
 
@@ -120,7 +127,7 @@ C started outside this harness to catch it, 24 of them in the same network sandb
 | UX4 | cached navigation p95 ≤ 50 ms | 20 → 22 ms | PASS |
 | UX5 | change to paint ≤ 100 / 250 ms | 92 / 121 → 79 / 112 ms | PASS |
 | UX6 | frames ≤ 16.7, p95 ≤ 33.3 ms | 17, p95 23 → 17, p95 23; over 33 ms 11 → 11 of 593 | PASS |
-| UX7 | ≤ 5 % regression of assets, start, idle | first script and style 665,553 → 687,581 bytes (+3.3 %); first data 749 → 601 ms | PASS |
+| UX7 | ≤ 5 % regression of assets, start, idle | first script and style 665,553 → 687,581 bytes (+3.3 %; 696,437 and +4.6 % with R1); first data 749 → 601 ms | PASS |
 | UX8 | 200 changes of screen | 227 → 242 MiB after rest (+6 %, the engine), no growth between 40 and 200 | PASS |
 | UX9 | quick audit, 2,800 files | 28.7 → 4.3 s | PASS |
 | UX10 | works with the dispatcher stopped, no launch | native test over the real engine; window tests | PASS |
@@ -132,6 +139,78 @@ C started outside this harness to catch it, 24 of them in the same network sandb
 | JIT4 | gain without unjustified regression | above; memory grows fourfold under the heaviest use | PASS for speed; memory is an owner decision |
 | ST1 | 24-hour soak | not run | UNAVAILABLE |
 | T1 | all gates and blind reviews | below | PASS |
+
+## Revision R1: one next step
+
+The revision (comment of 24 December on issue #223) asks for less to decide and less to hold in mind, on every
+screen, and names people with ADHD among those it should serve. **No person took part.** What follows counts
+the interface; it shows no benefit to anyone's attention, and no clinical one.
+
+A typed vocabulary (`ui/blocks.ts`) gives a block its role, its state, at most one primary action, why that
+cannot be pressed and why it may be out of date. Ten recorded states have ten glyphs beside their words. The
+first of what waits, else an unfinished draft, stands above the overview's list.
+
+| Over synthetic data, 1280 × 800 | Before (`85231343`) | Revision |
+|---|---|---|
+| Solid buttons on the busiest overview | 10 | **1** |
+| Screens with more than one, of 34 | 6 | **0** |
+| Words on the busy overview / on an ordinary one | 344 / 78 | 297 / **91** |
+| Governance: words, buttons, height | 730, 51, 3,404 px | **467, 32, 1,947 px** |
+| Five findings read | 4 presses, 242 words on screen | **5** presses, 112 words, no scrolling |
+| An edited draft after the window reloads | lost | **there, no press** |
+| Reaching the policy editor | on the page, in 2,676 px of scrolling | **1 press** |
+| First findings; finding to a draft | 2; 1 | 2; 1 |
+| Press to drawn, median | 62 to 82 ms | 62 to 83 ms |
+
+Not improved, and said so: an ordinary overview has more words, reading five findings one by one takes a press
+more, and so does a policy edit. The target of 25 % fewer decisions is met where screens were complex (the
+busy overview, governance) and not claimed elsewhere. Method and samples:
+[`revision-journey.jsonl`](../../evidence/studio-experience-001/raw/r1/revision-journey.jsonl); the screens one by one:
+[`r1-screens.csv`](../../evidence/studio-experience-001/r1-screens.csv).
+
+### Every kind of screen
+
+| Family | Blocks | Its one action | One at a time |
+|---|---|---|---|
+| Overview, inbox | attention, status, handoff | what waits first; else the draft; else start | yes |
+| Workflows, executions | status, attention | none: rows open | from the overview |
+| Job, question, handoff | status, decision, evidence, handoff | the job's own next step | not needed: one job |
+| Approval | decision, evidence | approve, confirmed natively | not needed |
+| Repositories, setup | action, status, recovery | the first repository that waits; else a folder | no |
+| Workspace | action or status, status | audit, findings or setup; none when nothing is open | no |
+| Health | status, progress, evidence | audit, or draft, or the open panel's | yes |
+| Governance | status, evidence, decision | preview the setup, or the policy being edited | no: a list with its inspector |
+| Architecture, readiness, capabilities, automation | relationship, evidence, status | none, or the one that resolves | no |
+| Knowledge, files | evidence | search; open the pull request | no |
+| Specification | action, evidence, decision | review the publication | no: one draft |
+| Settings, updates | decision, status | the update offered, if one is | no |
+| Palette | action | places only | leads to both |
+
+### Performance and the entitlement at the revised head
+
+C is the code before the revision, F the revised head `963d4654`, both with `allow-jit`. D and E are the revision
+without its last change, which only split the first script: D with the entitlement, E without. Start and
+change of screen are C against F, the rest of the first table C against D.
+
+| Median (n a side) | Before | Revision |
+|---|---|---|
+| First script and stylesheet | 687,581 bytes | 696,437 (+4.6 % on 0.1.11, budget 5 %) |
+| Start to first data (40) | 598 ms | 590 ms |
+| Cached change of screen, p95 (90) | 22 ms | 22 ms |
+| Change to paint, p50 / p95 (30) | 79 / 154 ms | 81 / 121 ms |
+| Click to paint, p50 / p95 (80) | 32 / 43 ms | 33 / 51 ms |
+| Frames over 33 ms while navigating | 14 of 586 | 11 of 591 |
+| Memory after 200 changes of screen and a rest (2) | 252, 245 MiB | 258, 250 MiB |
+| Idle, a run without the busy host | 0.13 % (3) | 0.13 % (14) |
+
+| E → D (n a side) | Without | With `allow-jit` |
+|---|---|---|
+| Quick audit of this repository (5) | 29.3 s | **4.3 s** |
+| `status` / 200 events (150) | 27.1 / 21.8 ms | **18.5 / 12.2 ms** |
+| Idle, whole application (2; 16, two of them busy) | 1.62 % | **0.14 %** |
+| Engine footprint after an audit and a picture (5) | 162 MiB | **663 MiB** |
+
+A browser tab of the person's used one core during most of this; builds alternated, so both sides had it.
 
 ## Independent reviews
 
@@ -151,6 +230,16 @@ check that accepted a forged team name, an audit and a picture that could end ea
 took seconds for a dense graph. Fixed, except that the certificate's password is an argument of Apple's
 `security` tool, as in Tauri; a release runs on a machine of its own.
 
+**Of revision R1**, again two blind subagents, at `f7f11040`. *Interface* (3 high, 9 medium, 9 low): "Nothing needs
+doing here" was said while a job waited; a refresh could turn the overview's button into another job's under the
+person's finger; and the place in the list moved on while a draft of one finding was open. Also focus that fell to
+the page, a screen reader that heard a number without the name, and an edited policy folded away without a word. All
+21 were changed, the high and most medium ones with
+[tests](../../apps/desktop/ui/test/revision1.test.ts). Closing an edited draft still asks nothing. *Security and
+performance* (1 medium, 3 low): no way past the folder check and no write that repeats. Its medium point, that the
+check names only what the pinned engine can be made to run today, is now a native test: hooks, aliases, pagers, diff
+drivers, credential helpers and signature programs are planted, and no read runs one.
+
 **Found after both**, from a time that made no sense: opening Architecture ran the `cargo` of a toolchain that
 a folder's `rust-toolchain.toml` names by path. Studio refuses such folders, unless the repository is routed.
 Both causes are in the published packages and are proposed as changes of their own; the CLI has them still.
@@ -159,11 +248,11 @@ Both causes are in the published packages and are proposed as changes of their o
 
 | Suite | Result |
 |---|---|
-| Window components and projections | 485 passed |
+| Window components and projections | 516 passed |
 | Engine bridge, packaging and signing | 91 passed |
-| Native, over the real pinned engine | 140 passed; `clippy` and `fmt` clean |
-| WebKit and Chromium: accessibility rules in both schemes, keyboard, 760 × 560 | 290 passed |
-| Packaged 0.1.12: smoke test with a launch; disk image and update archive inspected | passed |
+| Native, over the real pinned engine | 143 passed; `clippy` and `fmt` clean |
+| WebKit and Chromium: accessibility rules in both schemes, keyboard, 760 × 560, one action a screen | 364 passed |
+| Packaged 0.1.12 at the revised head: smoke test with a launch; disk image and update archive inspected | passed |
 | Update rehearsal from 0.1.11 | 15 of 15 |
 
 CI's first run on this change failed one signing test: a runtime without the entitlement compiled on GitHub's
@@ -178,15 +267,17 @@ cause is not known.
 1. **The entitlement.** Merging gives the shipped runtime an exception to the hardened runtime: memory that is
    written and then executed. A fault in Bun becomes easier to exploit in that one process.
 2. **Its memory**, up to four times as much in the audit process after a large audit.
-3. **The busy host**: accept it as an open item, or hold the release for it.
+3. **The busy host**: accept about 1 % of a core in some runs, now traced to WebKit, or hold the release for its
+   trigger.
 4. **The two package fixes**: when to release them.
+5. **The presses R1 adds**: one to reach the policy editor, one to read five findings one by one.
 
 ## Limitations
 
 - One machine, one system. Linux was not measured; it is built, tested and smoke-tested in CI.
 - Not verified: a Developer ID signature or a notarization with this entitlement, a person using a screen
   reader, a 24-hour soak, a deep audit with a live agent (unchanged since [#216](repo-health-001.md)), 100 MB
-  previews, and the updater's own processor time.
+  previews, the updater's own processor time, and any person using revision R1.
 - Two launches a side for frames and memory, three for navigation: enough to see a large regression only.
 - Journeys, browser tests and pictures use synthetic data. The native test runs the real engine on a small
   repository without a window.
@@ -203,7 +294,8 @@ bun engine/test/perf-seed.ts /tmp/std 3 100 125
 bun scripts/perf.ts together --state /tmp/std --builds A=<exe>,B=<exe>,C=<exe> --out idle.jsonl
 bun scripts/perf.ts runtime --state /tmp/std --builds B=<exe>,C=<exe> --out runtime.jsonl --repository <dir>
 bun scripts/perf.ts display --state /tmp/std --base <exe> --head <exe> --out display.jsonl --launches 2 --walk 200
-DESKTOP_JOURNEY=<file> JOURNEY_BUILDS=before=<url>,after=<url> bunx playwright test journey --project=chromium
+DESKTOP_JOURNEY=<file> JOURNEY_BUILDS=before=<url>,after=<url> bunx playwright test /journey --project=chromium
+DESKTOP_JOURNEY=<file> JOURNEY_BUILDS=r0=<url>,r1=<url> bunx playwright test revision-journey --project=chromium
 ```
 
 None of this runs in CI or is part of the application.
