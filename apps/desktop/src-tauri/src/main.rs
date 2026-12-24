@@ -22,6 +22,7 @@ mod recent;
 mod secrets;
 mod supervisor;
 mod tools;
+mod untrusted;
 mod update;
 mod window;
 

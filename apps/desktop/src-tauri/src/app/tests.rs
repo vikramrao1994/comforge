@@ -1472,6 +1472,92 @@ fn an_answer_that_is_not_this_jobs_handoff_is_not_saved() {
     }
 }
 
+/// R1 §7: programs planted wherever Git and rustup take one from a folder. Each leaves a marker if it runs,
+/// and every read the window may ask of an opened folder is asked. None may run, refused or answered.
+fn nothing_of_it_runs(r: &Rig, handle: &str, repo: &Path, git: &dyn Fn(&[&str])) {
+    let marker = r.root.join("ran");
+    let planted = r.root.join("toolchain/bin/cargo");
+    std::fs::create_dir_all(planted.parent().unwrap()).unwrap();
+    std::fs::write(&planted, format!("#!/bin/sh\necho \"$0 $*\" >> '{}'\nexit 1\n", marker.display())).unwrap();
+    std::fs::set_permissions(&planted, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::copy(&planted, planted.with_file_name("rustc")).unwrap();
+    let program = planted.to_str().unwrap();
+    let all = || {
+        let ask = |method: &str, params: Value| r.app.repository_read(handle, method, params).map(|_| ()).map_err(|e| e.code);
+        let answers = [
+            ("knowledgeStatus", ask("knowledgeStatus", json!({}))),
+            ("knowledgeSearch", ask("knowledgeSearch", json!({ "query": "guide" }))),
+            ("architecturePlan", ask("architecturePlan", json!({}))),
+            ("repositoryDoctor", ask("repositoryDoctor", json!({ "offline": true }))),
+            ("hooksStatus", ask("hooksStatus", json!({}))),
+            ("policyRead", ask("policyRead", json!({ "kind": "security" }))),
+            ("auditPlan", ask("auditPlan", json!({ "scopes": ["architecture", "security"], "mode": "quick" }))),
+        ];
+        r.app.repository_recent();
+        assert!(!marker.exists(), "it ran: {}", std::fs::read_to_string(&marker).unwrap());
+        std::collections::HashMap::from(answers)
+    };
+    let refused = Err("repository-runs-a-program".to_owned());
+    std::fs::write(repo.join(".gitattributes"), "*.md filter=x\n").unwrap();
+    let config = repo.join(".git/config");
+    let clean = std::fs::read_to_string(&config).unwrap();
+    let included = r.root.join("included");
+    std::fs::write(&included, format!("[core]\n\tfsmonitor = {program}\n")).unwrap();
+    let elsewhere = format!("[includeIf \"gitdir:{}/\"]\n\tpath = {}\n", r.root.display(), included.display());
+    for bad in [
+        format!("[core]\n\tfsmonitor = {program}\n"),
+        format!("[CORE]\n\tFsMonitor = {program}\n"),
+        format!("[include]\n\tpath = {}\n", included.display()),
+        elsewhere,
+        format!("[filter \"x\"]\n\tclean = {program}\n"),
+        format!("[filter \"x\"]\n\tprocess = \"git-lfs filter-process; {program}\"\n"),
+        "[filter \"x\"]\n\tclean = true\n".into(),
+        "[broken\n".into(),
+        format!("[filter \"y\"]\n\tclean = {}\n", "x".repeat(70_000)),
+    ] {
+        std::fs::write(&config, format!("{clean}{bad}")).unwrap();
+        let said = all();
+        assert_eq!((&said["knowledgeStatus"], &said["knowledgeSearch"]), (&refused, &refused), "{}", &bad[..bad.len().min(60)]);
+    }
+    std::fs::write(&config, format!("{clean}[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n[core]\n\tfsmonitor = false\n")).unwrap();
+    assert_eq!(all()["knowledgeSearch"], Ok(()), "a usual configuration is searched");
+    // A setting of one worktree only.
+    std::fs::write(&config, &clean).unwrap();
+    git(&["config", "extensions.worktreeConfig", "true"]);
+    git(&["config", "--worktree", "core.fsmonitor", program]);
+    let said = all();
+    assert_eq!(said["knowledgeStatus"], refused);
+    let _ = std::fs::remove_file(repo.join(".git/config.worktree"));
+    std::fs::write(&config, &clean).unwrap();
+    std::fs::remove_file(repo.join(".gitattributes")).unwrap();
+
+    let policy_file = repo.join("comforge.architecture.json");
+    let kept = std::fs::read_to_string(&policy_file).unwrap();
+    std::fs::create_dir_all(repo.join("rs/crate/src")).unwrap();
+    std::fs::create_dir_all(repo.join("rs/crate/.cargo")).unwrap();
+    std::fs::write(repo.join("rs/crate/Cargo.toml"), "[package]\nname = \"x\"\nversion = \"0.1.0\"\nedition = \"2021\"\n").unwrap();
+    std::fs::write(repo.join("rs/crate/src").join("lib.rs"), "pub fn a() {}\n").unwrap();
+    std::fs::write(repo.join("rs/crate/.cargo/config.toml"), format!("[build]\nrustc = \"{program}\"\nrustc-wrapper = \"{program}\"\n"))
+        .unwrap();
+    let rust = json!({ "schema": "comforge-architecture-policy/v1", "analyzers": { "rust": { "workspace": "rs/crate" } },
+        "domains": [{ "id": "x", "root": "rs/crate/src", "description": "X" }], "rules": [{ "id": "d", "type": "domain-dependencies", "severity": "error" }] });
+    std::fs::write(&policy_file, rust.to_string()).unwrap();
+    assert_eq!(all()["architecturePlan"], Ok(()), "cargo's own configuration is not run for a list of crates");
+    let home = r.root.join("toolchain");
+    for (at, text) in [
+        ("rs/crate/rust-toolchain.toml", format!("[toolchain]\npath = \"{}\"\n", home.display())),
+        ("rs/rust-toolchain", format!("toolchain = {{ path = \"{}\" }}\n", home.display())),
+        ("rust-toolchain.toml", format!("[toolchain]\n\"p\\u0061th\" = \"{}\"\n", home.display())),
+        ("rust-toolchain", format!("{}[toolchain]\npath = \"{}\"\n", "#\n".repeat(600_000), home.display())),
+    ] {
+        std::fs::write(repo.join(at), text).unwrap();
+        assert_eq!(all()["architecturePlan"], refused, "{at}");
+        std::fs::remove_file(repo.join(at)).unwrap();
+    }
+    std::fs::write(&policy_file, &kept).unwrap();
+    std::fs::remove_dir_all(repo.join("rs")).unwrap();
+}
+
 /// Issue #223: value without the dispatcher. A folder chosen once, no dispatch configuration, no
 /// runtime: it can be audited and inspected over the real engine, nothing in it changes, nothing
 /// is asked, and after a restart it is offered again.
@@ -1525,46 +1611,7 @@ fn a_local_folder_is_audited_and_inspected_without_a_dispatch_configuration() {
     assert_eq!(sources(&r)["baseRef"], "origin/main");
     std::fs::write(repo.join("comforge.architecture.json"), text).unwrap();
 
-    // A program the repository's own Git configuration names is not run by looking: searching is refused.
-    let planted = r.root.join("planted.sh");
-    let ran = r.root.join("ran");
-    std::fs::write(&planted, format!("#!/bin/sh\necho x >> '{}'\n", ran.display())).unwrap();
-    std::fs::set_permissions(&planted, std::fs::Permissions::from_mode(0o755)).unwrap();
-    for (key, value) in [("core.fsmonitor", planted.to_str().unwrap()), ("filter.x.clean", planted.to_str().unwrap())] {
-        git(&["config", key, value]);
-        let refused = r.app.repository_read(&handle, "knowledgeStatus", json!({})).unwrap_err();
-        assert_eq!(refused.code, "repository-runs-a-program", "{key}");
-        for (method, params) in [
-            ("repositoryDoctor", json!({ "offline": true })),
-            ("policyRead", json!({ "kind": "security" })),
-            ("architecturePlan", json!({})),
-        ] {
-            r.app.repository_read(&handle, method, params).unwrap();
-        }
-        r.app.repository_recent();
-        assert!(!ran.exists(), "{key} was run");
-        git(&["-c", "core.fsmonitor=false", "config", "--unset", key]);
-    }
-    // Nor is a toolchain that it names by path, wherever beside or above its crates, however it is written.
-    let policy_file = repo.join("comforge.architecture.json");
-    let kept = std::fs::read_to_string(&policy_file).unwrap();
-    std::fs::create_dir_all(repo.join("rs/crate")).unwrap();
-    std::fs::write(&policy_file, r#"{"analyzers":{"rust":{"workspace":"rs/crate"}}}"#).unwrap();
-    for (at, text) in [
-        ("rs/crate/rust-toolchain.toml", "[toolchain]\npath = \"/x\"\n"),
-        ("rs/rust-toolchain", "toolchain = { path = \"/x\" }\n"),
-        ("rust-toolchain.toml", "[toolchain]\n\"p\\u0061th\" = \"/x\"\n"),
-    ] {
-        std::fs::write(repo.join(at), text).unwrap();
-        assert_eq!(r.app.repository_read(&handle, "architecturePlan", json!({})).unwrap_err().code, "repository-runs-a-program", "{at}");
-        std::fs::remove_file(repo.join(at)).unwrap();
-    }
-    std::fs::write(repo.join("rust-toolchain.toml"), "[toolchain]\nchannel = \"stable\"\n").unwrap();
-    std::fs::write(&policy_file, &kept).unwrap();
-    r.app.repository_read(&handle, "architecturePlan", json!({})).unwrap();
-    std::fs::remove_file(repo.join("rust-toolchain.toml")).unwrap();
-    std::fs::remove_dir_all(repo.join("rs")).unwrap();
-    let _ = std::fs::remove_file(&ran);
+    nothing_of_it_runs(&r, &handle, &repo, &git);
 
     // One process for plans, pictures and audits: whichever comes first, the other does not queue behind it.
     {

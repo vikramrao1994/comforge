@@ -127,6 +127,11 @@ impl Launcher {
     /// a repository names one (issue #223). Agents, which the runtime starts, keep rustup's own way.
     pub fn looking(mut self) -> Self {
         self.env.push(("RUSTUP_AUTO_INSTALL".into(), "0".into()));
+        // The person's own toolchain, by name: rustup then looks at no file of a repository at all.
+        let home = self.env.iter().find(|(k, _)| k == "HOME").map(|(_, v)| PathBuf::from(v).join(".rustup"));
+        if let Some(name) = home.and_then(|h| crate::untrusted::own_toolchain(&h)) {
+            self.env.push(("RUSTUP_TOOLCHAIN".into(), name));
+        }
         self
     }
 
