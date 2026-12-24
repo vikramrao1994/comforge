@@ -191,20 +191,17 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 
 /* ── Motion: each class names one real transition (desktop-frontend.md#motion) ───────────── */
 /* A new screen: the content fades in; the old one leaves at once, so nothing waits on motion. */
-.view-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-entrance), transform var(--motion-fast) var(--motion-ease-entrance); }
+.view-enter-active, .panel-enter-active, .step-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-entrance), transform var(--motion-fast) var(--motion-ease-entrance); }
 .view-enter-from { opacity: 0.4; transform: translateY(4px); }
 /* A tab's panel, or the inspector's stage, chosen anew: it rises in; the old one leaves at once (#201, R15). */
-.panel-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-entrance), transform var(--motion-fast) var(--motion-ease-entrance); }
 .panel-enter-from { opacity: 0.4; transform: translateY(3px); }
 /* A row that a recorded change brought; a leaving row goes at once, and the rows that stay take their
    place at once: a button never travels under the pointer (#223, R2). */
 .list-enter-active { transition: opacity var(--motion-base) var(--motion-ease-entrance), transform var(--motion-base) var(--motion-ease-entrance); }
 .list-enter-from { opacity: 0.4; transform: translateY(-4px); }
 /* A row that only changed its place, or that says a stop, and a toast that says one, are simply there. */
-.job-row.list-enter-active:not([data-arrived]), .toast.list-enter-active:is([data-tone="error"], [data-tone="warn"]) { transition: none; }
 .job-row.list-enter-from:not([data-arrived]), .toast.list-enter-from:is([data-tone="error"], [data-tone="warn"]) { opacity: 1; transform: none; }
 /* One at a time: the next item comes from where it was, the previous one from the other side. */
-.step-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-entrance), transform var(--motion-fast) var(--motion-ease-entrance); }
 .step-enter-from { opacity: 0.4; transform: translateX(6px); }
 .step-enter-from[data-way="previous"] { transform: translateX(-6px); }
 /* The shared in-place change, as the window plays it: the new state is there and legible from the
@@ -212,8 +209,8 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 .state-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
 .state-enter-from { opacity: 0.4; transform: translateY(2px); }
 /* Reduced motion: there from the first frame, not only after a very short transition. */
-@media (prefers-reduced-motion: reduce) { .view-enter-from, .panel-enter-from, .list-enter-from, .step-enter-from, .state-enter-from, .arrive-enter-from { opacity: 1; transform: none; } }
-:root[data-motion="reduce"] :is(.view-enter-from, .panel-enter-from, .list-enter-from, .step-enter-from, .state-enter-from, .arrive-enter-from) { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { :root [class*="-enter-from"] { opacity: 1; transform: none; } }
+:root[data-motion="reduce"] [class*="-enter-from"] { opacity: 1; transform: none; }
 /* A press is answered sooner than a state changes. */
 .chip { transition: transform var(--motion-press) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard); }
 .agent-badge { transition: background-color var(--motion-fast) var(--motion-ease-standard); }

@@ -124,6 +124,16 @@ for (const by of ["system", "person"] as const)
     const long = (await moving(page)).filter((m) => m.ms > 1);
     expect(long).toEqual([]);
     expect(await page.locator(".focus-item").evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    // The way back too: whole and in its place in the frame it comes.
+    await page.waitForTimeout(400);
+    const back = await page.evaluate(async () => {
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+      await Promise.resolve();
+      const at = getComputedStyle(document.querySelector('.focus-item[data-way="previous"]') as Element);
+      return [at.opacity, at.transform];
+    });
+    expect(back[0]).toBe("1");
+    expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(back[1]);
   });
 
 test("the first read brings its step and its rows without movement; a later record's come in once", async ({ page }) => {
