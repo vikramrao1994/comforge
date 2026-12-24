@@ -44,18 +44,24 @@ SHA-256. Raw samples, the full table with intervals and the environment:
 ## Reading when the record changes
 
 ```mermaid
-flowchart LR
+sequenceDiagram
   accTitle: How a change in the record reaches the window
   accDescr: File and kernel events tell the native side that the dispatcher's record changed. It says one word to the window, which then reads status and events through the read lane. Every change the person makes goes through the authority lane, which writes the record.
-  J[Dispatcher record: one file per version] -->|file events, kernel events| W[changes.rs, nearby.rs]
-  W -->|record, heartbeat or lost| P[Window]
-  P -->|status, events with cursor| R[Read lane: published engine]
-  P -->|every change, confirmed natively| A[Authority lane: published engine]
-  R -->|reads| J
-  A -->|writes| J
+  participant J as Record
+  participant N as Native side
+  participant P as Window
+  participant R as Read lane
+  participant A as Authority lane
+  J->>N: file and kernel events
+  N->>P: record, heartbeat or lost
+  P->>R: status, events with cursor
+  R->>J: reads
+  R->>P: the answer
+  P->>A: a change, confirmed natively
+  A->>J: writes
 ```
 
-The native side watches the state directory and says one of three words. It opens no record and derives
+The native side (`changes.rs`, `nearby.rs`) watches the state directory and says one of three words. It opens no record and derives
 no state; the window then reads through the engine with its cursor, as before. A lost or repeated
 signal can delay a read and never changes what is shown. Every half minute, when the window is looked at
 again, and after a gap, the window reads anyway. Where the directory cannot be watched, it reads every
