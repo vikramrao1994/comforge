@@ -26,7 +26,9 @@
     "head-probe": "6b7ee052aef603100d4437642ca0bfce9898db41cef420bfb2ff6a81ccf7bfc4",
     "base-soak": "36c577f731a330800ac97bd7849a62aa71af45395f88de312140d5d3e89916b2",
     "head-soak": "e2d029cd665c67a35dd8c999e7f32783a38c198b3450718ab40b6286a023d02e",
-    "head-plain-0.1.10": "8552c88324cc056c76426a2c6a8d58564d6c3acd78b910335d1b0de686886006"
+    "head-plain-0.1.10": "8552c88324cc056c76426a2c6a8d58564d6c3acd78b910335d1b0de686886006",
+    "fixed-probe (5de43a87, engine 0.28.0/0.8.0)": "52d89b2b669ca184b8dfa4ba74df38363e5ae0097ba90ff148b12b1701879e08",
+    "merged-probe (8ea67577, engine 0.29.0/0.9.0)": "52f090ae8e03217615a2ea04abf296d5bec731bfc87f7a2a2ebe2219fe99cf92"
   },
   "fixtures": {
     "method": "SHA-256 over sorted relative paths and file digests of the state directory",
@@ -52,5 +54,12 @@
       ]
     }
   },
-  "otherLoad": "the owner's own applications stayed open; one used a full core throughout. Builds alternated, so both had it."
+  "otherLoad": "the owner's own applications stayed open; one used a full core throughout. Builds alternated, so both had it.",
+  "displayRuns": {
+    "files": "raw/display-*.jsonl, raw/preview-webkit.jsonl, raw/merged-*.jsonl, raw/engines-launch.jsonl",
+    "when": "2026-12-24, 09:20 to 10:20",
+    "display": "on and unlocked; the window was covered by others unless a line says otherwise",
+    "power": "battery",
+    "source": "5de43a87 for display-*, 8ea67577 (main merged: cli 0.29.0, dispatch 0.9.0) for merged-*; engines-launch compares the two"
+  }
 }

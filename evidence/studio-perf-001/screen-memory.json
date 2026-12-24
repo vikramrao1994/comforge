@@ -1,0 +1,244 @@
+{
+ "method": "packaged build with probe, standard state, display on; the web page process's physical footprint (proc_pid_rusage) at the start and after each of four equal rounds of screen changes, then after 15 s of rest. Up to four runs at a time. Styles were put in the page to leave one thing out.",
+ "runs": [
+  {
+   "build": "0.1.9",
+   "screens": "Executions, Workflows, Settings, Overview",
+   "changesPerRound": 40,
+   "pauseMs": 150,
+   "mib": [
+    186,
+    722,
+    1087,
+    1456,
+    1834
+   ],
+   "afterRest": 1666
+  },
+  {
+   "build": "0.1.9",
+   "screens": "the same four",
+   "changesPerRound": 32,
+   "pauseMs": 150,
+   "mib": [
+    105,
+    649,
+    907,
+    1218,
+    1534
+   ],
+   "afterRest": 1355
+  },
+  {
+   "build": "811a2a33",
+   "screens": "the same four",
+   "changesPerRound": 32,
+   "pauseMs": 150,
+   "mib": [
+    107,
+    722,
+    1010,
+    1308,
+    1600
+   ],
+   "afterRest": 1420
+  },
+  {
+   "build": "811a2a33",
+   "screens": "the same four",
+   "changesPerRound": 8,
+   "pauseMs": 1500,
+   "mib": [
+    111,
+    245,
+    332,
+    402,
+    477
+   ],
+   "afterRest": 431
+  },
+  {
+   "build": "811a2a33",
+   "screens": "the same four, window in front with the focus",
+   "changesPerRound": 24,
+   "pauseMs": 150,
+   "mib": [
+    127,
+    542,
+    796,
+    1053,
+    1261
+   ],
+   "afterRest": 1043
+  },
+  {
+   "build": "811a2a33",
+   "screens": "the same four, no animation or transition",
+   "changesPerRound": 24,
+   "pauseMs": 150,
+   "mib": [
+    107,
+    490,
+    734,
+    942,
+    1182
+   ],
+   "afterRest": 1045
+  },
+  {
+   "build": "811a2a33",
+   "screens": "Workflows, Settings",
+   "changesPerRound": 32,
+   "pauseMs": 150,
+   "mib": [
+    109,
+    271,
+    262,
+    269,
+    267
+   ],
+   "afterRest": 88
+  },
+  {
+   "build": "811a2a33",
+   "screens": "Workflows, Overview",
+   "changesPerRound": 16,
+   "pauseMs": 150,
+   "mib": [
+    108,
+    390,
+    373,
+    336,
+    335
+   ],
+   "afterRest": 129
+  },
+  {
+   "build": "811a2a33",
+   "screens": "Executions, Workflows",
+   "changesPerRound": 16,
+   "pauseMs": 150,
+   "mib": [
+    108,
+    539,
+    791,
+    1020,
+    1200
+   ],
+   "afterRest": 998
+  },
+  {
+   "build": "811a2a33",
+   "screens": "Executions, Workflows; five rows shown",
+   "changesPerRound": 16,
+   "pauseMs": 150,
+   "mib": [
+    106,
+    282,
+    301,
+    285,
+    270
+   ],
+   "afterRest": 124
+  },
+  {
+   "build": "811a2a33",
+   "screens": "Executions, Workflows; five rows and an empty page 4,000 px high",
+   "changesPerRound": 16,
+   "pauseMs": 150,
+   "mib": [
+    109,
+    561,
+    739,
+    966,
+    1173
+   ],
+   "afterRest": 1002
+  },
+  {
+   "build": "811a2a33",
+   "screens": "Executions, Workflows; the page its own scroller",
+   "changesPerRound": 16,
+   "pauseMs": 150,
+   "mib": [
+    116,
+    276,
+    326,
+    248,
+    278
+   ],
+   "afterRest": 116
+  },
+  {
+   "build": "811a2a33",
+   "screens": "Executions, Workflows; the page a layer of its own",
+   "changesPerRound": 16,
+   "pauseMs": 150,
+   "mib": [
+    176,
+    577,
+    822,
+    1009,
+    1198
+   ],
+   "afterRest": 1013
+  },
+  {
+   "build": "811a2a33",
+   "screens": "Executions, Workflows; contain: paint",
+   "changesPerRound": 16,
+   "pauseMs": 150,
+   "mib": [
+    111,
+    573,
+    757,
+    1010,
+    1192
+   ],
+   "afterRest": 1011
+  },
+  {
+   "build": "5de43a87 (fixed)",
+   "screens": "the same four",
+   "changesPerRound": 40,
+   "pauseMs": 150,
+   "mib": [
+    93,
+    256,
+    255,
+    249,
+    270
+   ],
+   "afterRest": 141
+  },
+  {
+   "build": "5de43a87 (fixed)",
+   "screens": "the same four, window in front with the focus",
+   "changesPerRound": 40,
+   "pauseMs": 150,
+   "mib": [
+    100,
+    258,
+    283,
+    289,
+    300
+   ],
+   "afterRest": 166
+  },
+  {
+   "build": "5de43a87 (fixed)",
+   "screens": "the same four",
+   "changesPerRound": 8,
+   "pauseMs": 1500,
+   "mib": [
+    93,
+    115,
+    106,
+    111,
+    113
+   ],
+   "afterRest": 110
+  }
+ ],
+ "kind": "vmmap after 128 changes: 'owned unmapped (graphics)' 1.4 GiB of 1.5 GiB (0.1.9) and of 1.6 GiB (811a2a33)"
+}

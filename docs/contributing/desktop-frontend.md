@@ -208,6 +208,10 @@ No keyframes, no `animation`, no loop, no timer for motion. The window's timers 
 by its owner. Overlays are native `<dialog>` elements: they need no inline style and no motion. Reduced motion, from the
 system or from Settings › Appearance, collapses every token at once.
 
+Each screen brings its own scroller (`.content-scroll` in `App.vue`), which goes with it. A scroller shared
+by the screens keeps in WebKit what it drew for a long list, about 10 MiB a visit
+([measured](../reports/studio-perf-001.md#the-memory-of-changing-screens), #211).
+
 ## Checks
 
 ```sh

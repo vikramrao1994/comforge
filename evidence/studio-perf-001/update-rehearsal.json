@@ -1,6 +1,6 @@
 {
-  "installed": "0.1.9",
-  "offered": "0.1.10",
+  "installed": "0.1.10",
+  "offered": "0.1.11",
   "installedFrom": "another tree",
   "target": "aarch64-apple-darwin",
   "cases": [
@@ -13,7 +13,7 @@
         "available": null,
         "problem": null,
         "application": {
-          "version": "0.1.9",
+          "version": "0.1.10",
           "engine": "verified",
           "selfCheck": true,
           "signatureVerifies": true
@@ -29,7 +29,7 @@
         "available": null,
         "problem": null,
         "application": {
-          "version": "0.1.9",
+          "version": "0.1.10",
           "engine": "verified",
           "selfCheck": true,
           "signatureVerifies": true
@@ -42,10 +42,10 @@
       "result": {
         "exit": 0,
         "status": "available",
-        "available": "0.1.10",
+        "available": "0.1.11",
         "problem": null,
         "application": {
-          "version": "0.1.9",
+          "version": "0.1.10",
           "engine": "verified",
           "selfCheck": true,
           "signatureVerifies": true
@@ -58,10 +58,10 @@
       "result": {
         "exit": 1,
         "status": "failed",
-        "available": "0.1.10",
+        "available": "0.1.11",
         "problem": "update-signature",
         "application": {
-          "version": "0.1.9",
+          "version": "0.1.10",
           "engine": "verified",
           "selfCheck": true,
           "signatureVerifies": true
@@ -75,10 +75,10 @@
       "result": {
         "exit": 1,
         "status": "failed",
-        "available": "0.1.10",
+        "available": "0.1.11",
         "problem": "update-signature",
         "application": {
-          "version": "0.1.9",
+          "version": "0.1.10",
           "engine": "verified",
           "selfCheck": true,
           "signatureVerifies": true
@@ -92,10 +92,10 @@
       "result": {
         "exit": 1,
         "status": "failed",
-        "available": "0.1.10",
+        "available": "0.1.11",
         "problem": "update-signature",
         "application": {
-          "version": "0.1.9",
+          "version": "0.1.10",
           "engine": "verified",
           "selfCheck": true,
           "signatureVerifies": true
@@ -109,10 +109,10 @@
       "result": {
         "exit": 1,
         "status": "failed",
-        "available": "0.1.11",
+        "available": "0.1.12",
         "problem": "update-signature",
         "application": {
-          "version": "0.1.9",
+          "version": "0.1.10",
           "engine": "verified",
           "selfCheck": true,
           "signatureVerifies": true
@@ -129,7 +129,7 @@
         "available": null,
         "problem": "update-unreachable",
         "application": {
-          "version": "0.1.9",
+          "version": "0.1.10",
           "engine": "verified",
           "selfCheck": true,
           "signatureVerifies": true
@@ -146,7 +146,7 @@
         "available": null,
         "problem": "update-unreachable",
         "application": {
-          "version": "0.1.9",
+          "version": "0.1.10",
           "engine": "verified",
           "selfCheck": true,
           "signatureVerifies": true
@@ -163,7 +163,7 @@
         "available": null,
         "problem": null,
         "application": {
-          "version": "0.1.9",
+          "version": "0.1.10",
           "engine": "verified",
           "selfCheck": true,
           "signatureVerifies": true
@@ -176,10 +176,10 @@
       "result": {
         "exit": 1,
         "status": "available",
-        "available": "0.1.10",
+        "available": "0.1.11",
         "problem": "update-deferred",
         "application": {
-          "version": "0.1.9",
+          "version": "0.1.10",
           "engine": "verified",
           "selfCheck": true,
           "signatureVerifies": true
@@ -193,10 +193,10 @@
       "result": {
         "exit": 0,
         "status": "installed",
-        "available": "0.1.10",
+        "available": "0.1.11",
         "problem": null,
         "application": {
-          "version": "0.1.10",
+          "version": "0.1.11",
           "engine": "verified",
           "selfCheck": true,
           "signatureVerifies": true
@@ -229,7 +229,7 @@
         "available": null,
         "problem": null,
         "application": {
-          "version": "0.1.10",
+          "version": "0.1.11",
           "engine": "verified",
           "selfCheck": true,
           "signatureVerifies": true
@@ -238,8 +238,8 @@
     }
   ],
   "archive": {
-    "bytes": 32606249,
-    "sha256": "953993e9a7d6eedb2cdc06fce691e9ae80dfe9165032cadc7cf8a438fbe65ac1"
+    "bytes": 37003304,
+    "sha256": "c5e1fd20bbe6a8d04863ff14ffcf4a5407d26913ae8ec979a3a8792cc274e605"
   },
   "note": "Throwaway keys, a feed on this machine over plain HTTP and a next version number made for this run. Nothing was published; this says nothing about the released key or the public feed.",
   "ok": true

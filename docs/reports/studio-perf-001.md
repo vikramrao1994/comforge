@@ -7,7 +7,9 @@ Rust and the published engine stay; no authority, route or engine operation chan
 
 **Result.** A change in the record is in the window after 71 ms (median) instead of 1,750 ms. The
 first data is there 483 ms after the start instead of 726 ms. The first script and style are 43 %
-smaller. An idle window asks 7 times a minute instead of 46. **Idle CPU did not meet its target**,
+smaller. An idle window asks 7 times a minute instead of 46. With the display on, a second finding: each
+visit to a long list kept its drawing, so 200 changes of screen left 2.8 GB in 0.1.9 and leave 238 MiB
+now. **Idle CPU did not meet its target**,
 and the cause, found late, is in how the application is packaged: the bundled JavaScript runtime
 has no JIT. That is [a decision for the owner](#owner-decisions).
 
@@ -18,11 +20,14 @@ SHA-256. Raw samples, the full table with intervals and the environment:
 ## Baseline and method
 
 - Base: `main` at `2059bbb6` (Studio 0.1.9; #208's releases 0.1.7 to 0.1.9 were published).
-  Measured change: `811a2a33`. Commits after it change documents, the version, the measuring scripts
-  and tests, and no product code. Engine: CLI 0.28.0, dispatch 0.8.0, in both.
+  Measured change: `811a2a33`. One later commit changes the product: `5de43a87`, each screen its own
+  scroller; the runs with the display on measure it. Engine: CLI 0.28.0, dispatch 0.8.0, in both.
+- The change ships as 0.1.11: 0.1.10 took the next engine while this was in review. What was measured
+  again on that engine is [below](#on-the-engine-of-0110).
 - One machine: Apple M2 Pro, 16 GiB, macOS 26.5.1, on mains power. The display was **off and locked**
-  during every packaged run, so the times below end when the document changed, not when a person
-  could see it. Nothing here is a paint or frame timing.
+  during the packaged runs, so their times end when the document changed, not when a person could see
+  it. Paint, frames, previews and changing screens were measured later with the display **on**, on
+  battery; these rows say so. Painted means the second frame after the change was in the document.
 - Both builds are packaged release builds with the same probe (feature `proof`, never in a release).
   They alternate over copies of one deterministic synthetic state, without network, and with the
   updater off. The standard state is 3 repositories, 100 jobs and 10,000 events; the stress state is
@@ -38,6 +43,7 @@ SHA-256. Raw samples, the full table with intervals and the environment:
 | The engine was verified before the window started | verified at 296 ms, window page at 359 ms | [verify beside the start](#starting) |
 | Every screen and the PDF reader were in the first script | 1,175,717 bytes of script and style | screens are read when needed, or right after the first is drawn |
 | Unchanged answers replaced the state | 301 document changes in five idle minutes | the parts that say the same are kept |
+| A long list's drawing was kept after leaving it | [about 10 MiB a visit](#the-memory-of-changing-screens) | each screen brings its own scroller |
 | The engine reads the whole ledger for each answer | `status` 17 ms at 100 jobs, 169 ms at 1,000 | not changed: it is in the published package ([limits](#limitations)) |
 | The packaged runtime has no JIT | [idle CPU](#idle-cpu-and-the-missing-jit) | not changed: a decision for the owner |
 
@@ -109,14 +115,15 @@ hashing took. Every file is still hashed, and nothing starts an engine before th
 | Idle CPU, page kept drawing by the probe | 7.90 mean | 2.51 mean | **FAIL**, 68 % less |
 | Idle reads ≥ 50 % fewer | 46.4 a minute | 7.0 a minute | PASS, 85 % fewer |
 | Change to window p50 ≤ 100, p95 ≤ 250 ms | 1,750 / 3,764 | 71 / 83 | PASS, to the document |
+| The same, to paint, display on (n = 40) | 1,681 / 3,548 | 92 / 138 | PASS |
 | Burst p95 ≤ 500 ms (49 changes) | 4,104 | 455 | PASS, final state right 20 of 20 |
 | Cached navigation p95 ≤ 50 ms, large ≤ 100 ms | 22, large 23 | 21, large 22 | PASS, unchanged |
 | `status` / `events` during a doctor p95 ≤ 15 ms (250 events) | same engine code | 12.4 / 6.2 | PASS; at 10,000 events 31.5 / 26.9 ms, with or without a doctor |
 | Unchanged refresh p95 ≤ 5 ms (fixture) | 2.3 | 2.3 | PASS |
-| Large history, input to paint | | | UNAVAILABLE: display off. Navigation at 100,000 events: 22 ms p95 to the document |
-| Frame interval | | | UNAVAILABLE: display off |
+| Large history, input to paint p95 ≤ 100, stress ≤ 200 ms | 42, stress 42 | 41, stress 42 | PASS, unchanged; the input is a click on a screen |
+| Frame interval, typical 16.7, p95 ≤ 33.3 ms | 17, p95 23 | 17, p95 23 | PASS; stress p95 20 → 25. [Long frames](#frames) |
 | Cancel a transfer p95 ≤ 250 ms (native test) | | 8 | PASS |
-| First preview after verification | | | UNAVAILABLE: display off |
+| First preview p95 ≤ 500 ms, PDF ≤ 1 s | | 70, PDF 176 | PASS for small files in the WebKit fixture, read and check included; recordings and large files UNAVAILABLE |
 | First script and style ≥ 15 % smaller | 1,175,717 bytes | 665,305 bytes | PASS, 43 % smaller (gzip 303,775 → 156,721) |
 | 24-hour soak, growth ≤ 10 % | 60 min: +60 % | 60 min: +4 % | UNAVAILABLE: [one hour, not 24](#one-hour-of-use) |
 
@@ -160,11 +167,49 @@ Both builds side by side for 60 minutes: a change every five seconds, a burst of
 The three processes the harness counted as left by the 0.1.9 run were the other build's, which was
 still running. The new build holds more in the first half hour and does not grow after it.
 
-**Changing screens is not in this soak.** With the display off, memory grew by about 5 MiB for each
-change of screen, in both builds, mostly in graphics memory. In Chromium, with garbage
-collection forced, nodes and listeners are the same after 20 and after 320 changes of screen in both
-builds, so the page itself keeps nothing. Whether the graphics memory is only an effect of the
-display being off was not settled.
+Changing screens is not in this soak; it has a section of its own.
+
+## The memory of changing screens
+
+With the display off, memory grew with each change of screen, and that was first taken for an effect of
+the dark display. With the display on it was larger. The page's own process, after 160 changes among four
+screens and 15 seconds of rest:
+
+| | 0.1.9 | Before the fix | Fixed |
+|---|---|---|---|
+| 160 changes, 150 ms apart | 1,666 MiB | | 141 MiB |
+| 128 changes, 150 ms apart | 1,355 MiB | 1,420 MiB | |
+| 32 changes, 1.5 s apart | | 431 MiB | 110 MiB |
+
+Nearly all of it was graphics memory; the document and its objects did not grow. Leaving one thing out at
+a time ([`screen-memory.json`](../../evidence/studio-perf-001/screen-memory.json)): it stayed without
+animation and with the window in front. It was gone with five rows in place of fifty, and came back when
+an empty page was made as high as the list. So WebKit keeps what a scroller drew when the scroller
+outlives its content. All screens shared one. Now each brings its own, and it goes with the screen.
+A list still comes back where it was left. A layer of its own for the page, or paint containment, changed
+nothing.
+
+After 200 changes and 30 seconds, the whole application holds 2,798 MiB in 0.1.9 and 238 MiB now (one run a
+side). This is a fault of 0.1.9 and, by its unchanged source, of 0.1.10; how far back it goes was not looked at.
+
+## Frames
+
+Scrolling the 50-row list is as smooth in both builds: 1 of 1,502 frames took longer than two display frames in
+0.1.9, and 3 of 1,501 now. While changing screens every 0.3 seconds it was 17 of 1,491, and now 35 of 1,479,
+the longest 68 ms. That is within the budget but not better, and possibly a little worse.
+
+At the stress size a change is painted after 373 ms (median) and 1,901 ms at worst of 12, from 1,563 and 3,079.
+
+## On the engine of 0.1.10
+
+`main` brought CLI 0.29.0 and dispatch 0.9.0 into the application. The merged build against 0.1.9, ten
+launches a side: a change is in the document after 73 ms (median; p95 155) instead of 1,672.
+
+**The start was slow in both builds there**: 1,310 against 1,590 ms to the first data. The load average was up
+to 27 at first, from builds made just before, and the computer ran on battery. To tell the engine from the load, the
+change was run on both engines in turn, twelve launches each: 1,183 ms on the old and 1,135 on the new. So the new
+engine costs the start nothing that shows, and 483 ms remains a figure of the quiet runs on mains power. Idle
+CPU, the soak and the start on mains power were not repeated on the new engine.
 
 ## Failed experiments and failed runs
 
@@ -181,6 +226,10 @@ display being off was not settled.
 - **One native test failed now and then** (4 of 24 runs of the suite under load): macOS tells of a write a
   second time, later than the test waited. The test now allows for it; 24 of 24 runs pass. In the
   application such an echo costs one more read.
+- **Three candidate fixes for the screens' memory**: a layer for the page, paint containment and drawing
+  only the rows in view (`content-visibility`). None helped.
+- **The first display runs stopped half way**: the script pressed the screen it was already on and waited for it to
+  change. The script was corrected; those samples are not used.
 - **The first run of the final latency script** measured nothing and still ended without an error. The
   script now stops at the first failure; no number here comes from it.
 
@@ -208,10 +257,10 @@ carries the queue as well.
 
 ## Tests
 
-On the measured code: 436 tests of the window, 74 of the bridge and scripts, 134 native, 270 browser tests
-in WebKit and Chromium, with the type, lint and Rust checks. New tests cover the cursor, gaps, bursts,
-failed pages, the watch and its loss, resting lanes and lazy screens. The packaged application of
-0.1.10 and the update from 0.1.9 to it: [`smoke.json`](../../evidence/studio-perf-001/smoke.json) and
+On the merged code: 437 tests of the window, 74 of the bridge and scripts, 134 native and 270
+browser tests in WebKit and Chromium. The type, lint and Rust checks pass. New tests cover the cursor,
+gaps, bursts, failed pages, the watch and its loss, resting lanes, lazy screens and the scroller of each
+screen. The packaged application of 0.1.11 and the update from 0.1.10 to it: [`smoke.json`](../../evidence/studio-perf-001/smoke.json) and
 [`update-rehearsal.json`](../../evidence/studio-perf-001/update-rehearsal.json).
 
 ## Owner decisions
@@ -220,14 +269,15 @@ failed pages, the watch and its loss, resting lanes and lazy screens. The packag
    under its target and make every read faster. It also loosens the hardened runtime of a shipped
    application, so it was not done here. If accepted, it should reach the engine's runtime only, if the
    packaging tool can do that, and the idle and start measurements should be repeated.
-2. **The idle CPU miss.** Merging this change accepts it for 0.1.10.
-3. **What was not measured** (below): accept the gaps, or run them on an unlocked display and on Linux.
+2. **The idle CPU miss.** Merging this change accepts it for 0.1.11.
+3. **What was not measured** (below): accept the gaps, or run them, first of all on Linux.
 
 ## Limitations
 
 - One machine and one operating system. Linux x86-64 was not measured; CI builds and smoke-tests it.
-- No paint, frame, scroll or preview timing, no hidden, tray or sleep runs, no 24-hour soak and no
-  hundred cycles of the artifact viewer.
+- No preview timing in the packaged application, of recordings or of large files; no hidden, tray or sleep
+  runs, no 24-hour soak and no hundred cycles of the artifact viewer.
+- The runs with the display on were on battery, with the window usually behind others and told to draw anyway.
 - Idle and memory figures have three runs a side; the differences in idle CPU without the probe are within
   their spread. The updater was off, and its own cost was not measured.
 - The probe adds load: an idle window it keeps drawing uses 2.5 %, an unprobed one 1.2 %.
