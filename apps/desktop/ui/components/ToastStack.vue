@@ -5,6 +5,7 @@
  * dismissed. Assistive technology hears each new message once: errors in an assertive region,
  * the rest in a polite one, separate from the visual list so a coalesced repeat is not re-read.
  */
+import { leaveAtOnce } from "../motion.ts";
 import { ref, watch } from "vue";
 import type { Target } from "../activity.ts";
 import { type Toast, useFeedback } from "../feedback.ts";
@@ -47,7 +48,7 @@ function open(t: Toast, target: Target) {
   <div class="toast-region">
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ polite }}</div>
     <div class="sr-only" aria-live="assertive" aria-atomic="true">{{ assertive }}</div>
-    <TransitionGroup name="list" tag="ol" class="toast-list" aria-label="Notifications">
+    <TransitionGroup name="list" tag="ol" class="toast-list" @leave="leaveAtOnce" aria-label="Notifications">
       <li
         v-for="t in feedback.toasts"
         :key="t.id"

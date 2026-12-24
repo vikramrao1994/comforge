@@ -8,7 +8,7 @@
  * (the box's tone, and its words).
  */
 import { nextTick } from "vue";
-import { leaveAtOnce } from "../motion.ts";
+import { leaveAtOnce, settling } from "../motion.ts";
 import { type AgentIdentity, expressionOf } from "../agents.ts";
 import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
 
@@ -40,6 +40,9 @@ const STATE_GLYPHS: Record<string, string> = {
   unknown: "i-lucide-circle-help",
 };
 
+/** A stop, an unknown and what a load brings are simply there (StatusTag). */
+const PLAIN = new Set(["waiting-you", "failed", "blocked", "uncertain", "stale", "unknown", "stopped"]);
+const loading = settling();
 const props = defineProps<{ items: LaneItem[]; selected: string; label: string; idPrefix: string; panelId: string }>();
 const emit = defineEmits<{ select: [id: string] }>();
 
@@ -73,7 +76,7 @@ async function onKey(event: KeyboardEvent) {
         <UIcon v-else :name="item.icon" class="lane-glyph" aria-hidden="true" />
         <span class="lane-name">{{ item.short }}</span>
         <!-- The words change in place, only when they change (the shared "state" transition). -->
-        <Transition name="state" @leave="leaveAtOnce">
+        <Transition name="state" :css="!PLAIN.has(item.state) && !loading()" @leave="leaveAtOnce">
           <span :key="item.status" class="lane-status"><UIcon v-if="STATE_GLYPHS[item.state]" :name="STATE_GLYPHS[item.state] ?? ''" class="lane-state" aria-hidden="true" />{{ item.status }}<span v-if="item.hint" class="sr-only">, {{ item.hint }}</span></span>
         </Transition>
       </button>

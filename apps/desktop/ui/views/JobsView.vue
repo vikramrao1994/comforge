@@ -4,7 +4,8 @@
  * finished and all on request. The filter and the search are kept when a job is opened and the
  * person comes back (the store holds them), and so is the scroll position (App.vue).
  */
-import { computed, ref, watch } from "vue";
+import { arrivals, leaveAtOnce } from "../motion.ts";
+import { computed, watch } from "vue";
 import EmptyState from "../components/EmptyState.vue";
 import { PHASE_LABELS } from "../overview.ts";
 import JobRow from "../components/JobRow.vue";
@@ -23,10 +24,9 @@ const SCOPES: { value: JobScope; label: string }[] = [
 const fresh = computed(() => freshness(store));
 // Issue #208: a long list shows a page at a time (the store keeps how many, with the filter).
 const PAGE = 50;
-/** What was typed, chosen or asked for is there at once; only a row that a new record brought comes in. */
-const recorded = ref(false);
-watch(() => store.jobs, () => (recorded.value = true), { flush: "sync" });
-watch(() => store.jobFilter, () => (recorded.value = false), { flush: "sync", deep: true });
+/** Only a job the queue did not have comes in; what was typed, chosen or asked for is there at once. */
+const { fresh: arrived, settle } = arrivals(() => (store.status ? store.jobs.map((j) => j.jobId) : null));
+watch(() => store.jobFilter, settle, { flush: "sync", deep: true });
 const page = computed(() => shown.value.slice(0, store.jobFilter.limit ?? PAGE));
 const narrowed = computed(() => [store.jobFilter.repository, store.jobFilter.phase ? PHASE_LABELS[store.jobFilter.phase] : null].filter(Boolean).join(" · "));
 const clearNarrowing = () => {
@@ -78,8 +78,8 @@ const clearNarrowing = () => {
         <UButton v-if="store.jobs.length && (store.jobFilter.query || store.jobFilter.scope !== 'all' || narrowed)" color="neutral" variant="outline" @click="store.jobFilter = { scope: 'all', query: '' }">Show all jobs</UButton>
       </EmptyState>
     </div>
-    <TransitionGroup v-else tag="div" name="list" :css="recorded" class="rows">
-      <JobRow v-for="job in page" :key="job.jobId" :job="job" :selected="store.returnTo === job.jobId" />
+    <TransitionGroup v-else tag="div" name="list" class="rows" @leave="leaveAtOnce">
+      <JobRow v-for="job in page" :key="job.jobId" :job="job" :selected="store.returnTo === job.jobId" :arrived="arrived.has(job.jobId)" />
     </TransitionGroup>
     <UButton v-if="shown.length > page.length" color="neutral" variant="outline" size="sm" class="mt-2" icon="i-lucide-chevrons-down" @click="store.jobFilter = { ...store.jobFilter, limit: page.length + PAGE }">Show {{ Math.min(PAGE, shown.length - page.length) }} more of {{ shown.length - page.length }}</UButton>
     <p v-if="fresh === 'stale'" class="muted">The last refresh failed: this list is what was read at the last successful refresh.</p>

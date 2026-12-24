@@ -2,9 +2,45 @@
  * What the window's transitions share (docs/contributing/desktop-frontend.md#motion). Vue plays them
  * from classes; nothing here waits, asks for a frame or keeps a timer.
  */
+import { shallowRef, watch } from "vue";
 
 /** The old one goes as the new one comes: two are never on screen, and nothing waits on motion. */
 export const leaveAtOnce = (_el: Element, done: () => void) => done();
+
+/** What a load brings is not a change: for this long after it is drawn, a part takes its values at once. */
+const SETTLES_MS = 1000;
+export function settling(now: () => number = () => performance.now()) {
+  const until = now() + SETTLES_MS;
+  return (): boolean => now() < until;
+}
+
+/** More than this many at once is a burst: they are all there, and none is pointed at. */
+const MOST_ARRIVALS = 5;
+/**
+ * The ids that a new record brought since the last look: none on the first one, none in a burst.
+ * `settle` ends them, where the person asks for another view of the same records.
+ */
+export function arrivals(ids: () => readonly string[] | null) {
+  const fresh = shallowRef<ReadonlySet<string>>(new Set());
+  let known: Set<string> | null = null;
+  watch(
+    ids,
+    (now) => {
+      if (!now) return;
+      const before = known;
+      known = new Set(now);
+      const came = before ? now.filter((id) => !before.has(id)) : [];
+      fresh.value = new Set(came.length <= MOST_ARRIVALS ? came : []);
+    },
+    { immediate: true, flush: "sync" },
+  );
+  return {
+    fresh,
+    settle: () => {
+      fresh.value = new Set();
+    },
+  };
+}
 
 /** Steps closer together than this are one movement through the list: each is there at once. */
 const RAPID_MS = 300;

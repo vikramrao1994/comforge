@@ -12,6 +12,7 @@ import { openDraft, saveChoices, savedChoices } from "../auditSession.ts";
 import { useAudits } from "../auditStore.ts";
 import { action, ROLE_WORDS, STATES } from "../blocks.ts";
 import { commands } from "../commands.ts";
+import StatusTag from "../components/StatusTag.vue";
 import { ICONS } from "../icon-names.ts";
 import { jobLabel } from "../model.ts";
 import { pace } from "../motion.ts";
@@ -411,12 +412,6 @@ test("an edited policy that is folded away says that it is not saved", async () 
 });
 
 // ── Revision R2: motion says what changed, and nothing else ─────────────────────────────────
-const css = (name: string) =>
-  wrapper
-    .findAllComponents({ name: "transition-group" })
-    .filter((t) => t.props("name") === name && t.props("tag") === "div")
-    .map((t) => t.props("css"));
-
 test("steps far apart are movements, steps close together are not", () => {
   let at = 0;
   const rapid = pace(() => at);
@@ -439,19 +434,58 @@ test("a new state is there with the change, the old one gone: nothing is said la
   expect(pill().length).toBeLessThanOrEqual(1);
 });
 
-test("rows come in for a new record, and not for a filter or for showing all", async () => {
-  await open({ jobs: [1, 2, 3, 4, 5, 6].map((n) => waits(n)) });
-  await click("Show all 5");
-  expect(css("list")).toContain(false);
-  expect(css("list")).not.toContain(true);
-  await change((jobs) => [...jobs, waits(7)]);
-  expect(css("list")).toContain(true);
+const came = () => wrapper.findAll("[data-arrived]").map((r) => r.attributes("data-job"));
+test("only a job that was not there comes in: not a moved one, a filter, showing all, a stop or a burst", async () => {
+  await open({ jobs: [1, 2, 3, 4, 5].map((n) => waits(n)) });
+  expect(came()).toEqual([]);
+  await click("Show all 4");
+  expect(came()).toEqual([]);
+  await change((jobs) => [...jobs, waits(6, { updatedAt: "2020-01-01T00:00:00.000Z" })]);
+  expect(came()).toEqual([id(6)]);
+  await change((jobs) => jobs.map((j) => (j.jobId === id(6) ? { ...j, attempts: 1 } : j)));
+  expect(came()).toEqual([]);
+  await change((jobs) => [...jobs, waits(7, { state: "failed", reason: "agent-failed" })]);
+  expect(came()).toEqual([]);
   await go({ name: "jobs" });
+  expect(came()).toEqual([]);
   await change((jobs) => [...jobs, waits(8)]);
+  expect(came()).toEqual([id(8)]);
   store().jobFilter.query = "WIDGET-8";
   await nextTick();
-  expect(css("list")).toContain(false);
-  expect(css("list")).not.toContain(true);
+  expect(came()).toEqual([]);
+  store().jobFilter.query = "";
+  await change((jobs) => [...jobs, ...Array.from({ length: 6 }, (_, i) => waits(9, { jobId: `job-burst-${i}` }))]);
+  expect(came()).toEqual([]);
+});
+
+test("a stop, a warning and what a load brings are simply there; a state reached later settles in", async () => {
+  const good = { text: "Running", tone: "info" as const };
+  const tag = mount(StatusTag, { props: { label: good }, global: { plugins: [ui] } });
+  const plays = () => tag.findAllComponents({ name: "Transition" })[0]?.props("css");
+  expect(plays()).toBe(false);
+  await vi.advanceTimersByTimeAsync(1500);
+  await tag.setProps({ label: { text: "Verifying", tone: "info" } });
+  expect(plays()).toBe(true);
+  for (const tone of ["error", "warn"] as const) {
+    await tag.setProps({ label: { text: tone, tone } });
+    expect(plays()).toBe(false);
+  }
+  tag.unmount();
+});
+
+test("a refresh never takes the overview's button from under the person's focus, whatever it recommends", async () => {
+  await open({ jobs: [], runtime: "stopped" });
+  expect(primary().text()).toBe("Start listening");
+  const button = primary().element;
+  button.focus();
+  await change(() => [waits(1)]);
+  expect(document.activeElement).toBe(button);
+  expect(primary().text()).toBe("Start listening");
+  expect(wrapper.get(".next-step").text()).toContain("Something needs you");
+  expect(wrapper.find(`.job-row[data-job="${id(1)}"]`).exists()).toBe(true);
+  button.blur();
+  await settle();
+  expect(primary().text()).toBe("Review approval");
 });
 
 test("one at a time: the way is the person's, a quick second step has no movement, and leaving has none", async () => {

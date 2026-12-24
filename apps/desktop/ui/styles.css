@@ -192,17 +192,20 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 /* ── Motion: each class names one real transition (desktop-frontend.md#motion) ───────────── */
 /* A new screen: the content fades in; the old one leaves at once, so nothing waits on motion. */
 .view-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-entrance), transform var(--motion-fast) var(--motion-ease-entrance); }
-.view-enter-from { opacity: 0; transform: translateY(4px); }
+.view-enter-from { opacity: 0.4; transform: translateY(4px); }
 /* A tab's panel, or the inspector's stage, chosen anew: it rises in; the old one leaves at once (#201, R15). */
 .panel-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-entrance), transform var(--motion-fast) var(--motion-ease-entrance); }
-.panel-enter-from { opacity: 0; transform: translateY(3px); }
+.panel-enter-from { opacity: 0.4; transform: translateY(3px); }
 /* A row that a recorded change brought; a leaving row goes at once, and the rows that stay take their
    place at once: a button never travels under the pointer (#223, R2). */
 .list-enter-active { transition: opacity var(--motion-base) var(--motion-ease-entrance), transform var(--motion-base) var(--motion-ease-entrance); }
-.list-enter-from { opacity: 0; transform: translateY(-4px); }
+.list-enter-from { opacity: 0.4; transform: translateY(-4px); }
+/* A row that only changed its place, or that says a stop, and a toast that says one, are simply there. */
+.job-row.list-enter-active:not([data-arrived]), .toast.list-enter-active:is([data-tone="error"], [data-tone="warn"]) { transition: none; }
+.job-row.list-enter-from:not([data-arrived]), .toast.list-enter-from:is([data-tone="error"], [data-tone="warn"]) { opacity: 1; transform: none; }
 /* One at a time: the next item comes from where it was, the previous one from the other side. */
 .step-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-entrance), transform var(--motion-fast) var(--motion-ease-entrance); }
-.step-enter-from { opacity: 0; transform: translateX(6px); }
+.step-enter-from { opacity: 0.4; transform: translateX(6px); }
 .step-enter-from[data-way="previous"] { transform: translateX(-6px); }
 /* The shared in-place change, as the window plays it: the new state is there and legible from the
    first frame, the old one is gone, and only the last of it settles. */
@@ -258,8 +261,9 @@ dialog.sheet, dialog.palette { border: 0; padding: 0; color: var(--ui-text); bac
    at once. A starting style, not keyframes; nothing waits on it. */
 /* The palette is opened from the keyboard, many times a day: it is there at once (#223, R2). */
 dialog.sheet[open] { opacity: 1; transform: none; transition: opacity var(--motion-fast) var(--motion-ease-entrance), transform var(--motion-fast) var(--motion-ease-entrance); }
-@starting-style {
-  dialog.sheet[open] { opacity: 0; transform: translateX(8px); }
+/* Only where motion is wanted: with less of it, an overlay is there in its first frame. */
+@media (prefers-reduced-motion: no-preference) {
+  @starting-style { :root:not([data-motion="reduce"]) dialog.sheet[open] { opacity: 0; transform: translateX(8px); } }
 }
 dialog.sheet::backdrop, dialog.palette::backdrop { background: rgb(2 6 23 / 0.35); }
 dialog.sheet { margin: var(--desk-space-2) var(--desk-space-2) var(--desk-space-2) auto; height: calc(100vh - 2 * var(--desk-space-2)); max-height: none; width: min(26rem, calc(100vw - 2 * var(--desk-space-4))); border-radius: var(--radius-plate); padding: var(--desk-space-4); overflow: auto; }
@@ -612,10 +616,10 @@ details.pref-disclosure > summary { cursor: pointer; color: var(--ui-text-toned)
 .feed-row[data-tone="warn"] { border-left-color: var(--ui-warning); }
 .feed-row[data-tone="ok"] { border-left-color: var(--ui-success); }
 .feed-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--desk-space-2); min-height: 1.75rem; }
-/* A new record, once: a line at its edge that fades while the row settles. Opacity only. */
+/* A new record, once: a line at its edge that fades. Its words are there from the first frame (the
+   row's own transition changes nothing; it tells Vue how long the line takes). */
 .arrive-enter-active { position: relative; transition: opacity var(--motion-slow) var(--motion-ease-entrance); }
 .arrive-enter-active::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--ui-primary); opacity: 0; pointer-events: none; transition: opacity var(--motion-slow) var(--motion-ease-standard); }
-.arrive-enter-from { opacity: 0.5; }
 .arrive-enter-from::after { opacity: 1; }
 .feed-quiet .arrive-enter-active, .feed-quiet .arrive-enter-active::after { transition: none; }
 .feed-quiet .arrive-enter-active::after { display: none; }
@@ -677,7 +681,9 @@ details.pref-disclosure > summary { cursor: pointer; color: var(--ui-text-toned)
 /* The viewer: the file is the surface. One toolbar, a list at its side, provenance in a drawer. */
 dialog.artifact-viewer { border: 0; padding: 0; margin: auto; width: calc(100vw - 2 * var(--desk-space-3)); height: calc(100vh - 2 * var(--desk-space-3)); max-width: none; max-height: none; border-radius: var(--radius-plate); color: var(--ui-text); background: var(--desk-sheet); box-shadow: inset 0 0 0 1px var(--border-subtle), var(--shadow-card); overflow: hidden; --ui-text-muted: var(--ui-text-toned); --ui-text-dimmed: var(--ui-text-toned); }
 dialog.artifact-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; opacity: 1; transform: none; transition: opacity var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
-@starting-style { dialog.artifact-viewer[open] { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: no-preference) {
+  @starting-style { :root:not([data-motion="reduce"]) dialog.artifact-viewer[open] { opacity: 0; transform: translateY(6px); } }
+}
 dialog.artifact-viewer::backdrop { background: rgb(2 6 23 / 0.35); }
 .viewer-bar { display: flex; align-items: center; gap: 2px; padding: var(--desk-space-2) var(--desk-space-3); border-bottom: 1px solid var(--border-subtle); min-width: 0; }
 .viewer-kind { flex: none; margin: 0 var(--desk-space-1) 0 var(--desk-space-2); color: var(--ui-text-toned); }
@@ -835,9 +841,6 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .fold > summary h2 { margin: 0; font-size: var(--desk-text-section); }
 .fold > summary small { flex: 1 1 14rem; color: var(--ui-text-toned); }
 .fold-body { padding: var(--desk-space-2) 0 var(--desk-space-3); }
-/* Opened: it has its height at once and its content comes in. A starting style, as the overlays. */
-.fold[open] > .fold-body { opacity: 1; transition: opacity var(--motion-fast) var(--motion-ease-entrance); }
-@starting-style { .fold[open] > .fold-body { opacity: 0; } }
 .workspace-runs { margin-bottom: var(--desk-space-5); }
 .setup-dispatcher > summary { padding: var(--desk-space-2) 0; }
 .setup-dispatcher > summary h2 { display: inline; }

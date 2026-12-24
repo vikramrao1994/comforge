@@ -375,7 +375,7 @@ onBeforeUnmount(() => {
               {{ findings?.length ? "No finding matches." : "The checks that finished reported nothing. See Checks for what did not run." }}
             </p>
             <div v-else class="finding-split">
-              <TransitionGroup tag="ul" name="arrive" :appear="arriving" :css="arriving" class="finding-list" aria-label="Findings" @after-enter="audits.arrived = null" @keydown="onFindingKey">
+              <TransitionGroup tag="ul" name="arrive" @leave="leaveAtOnce" :appear="arriving" :css="arriving" class="finding-list" aria-label="Findings" @after-enter="audits.arrived = null" @keydown="onFindingKey">
                 <li v-for="f in shown" :key="f.fingerprint" class="finding" :data-current="current?.fingerprint === f.fingerprint || undefined">
                   <UCheckbox
                     :model-value="audits.selected.includes(f.fingerprint)"

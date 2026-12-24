@@ -29,6 +29,9 @@ A repository first, the dispatcher when you want it (issue #223). A developer pr
   to the row you were on. Nothing moves on by itself, and nothing is sent from there without its own review.
 - **Ten states, ten signs.** Running, waiting for you, blocked, failed, unknown and the others each have
   their own icon beside the words.
+- **Changes show sooner.** When a job, a check or a setup step changes, the new state is there at once instead
+  of after the old one has faded. Rows no longer glide when a list changes, and only something new comes in
+  with a movement: not a filter, not a first look, not a refresh.
 - **Interrupted work is kept.** If the window reloads, the finding, the filter and the draft you were editing
   are there again. The long **Governance** page is folded into named parts.
 - **Copy for your own agent**: a draft or an audit as a prompt for Claude Code, Codex or another. It

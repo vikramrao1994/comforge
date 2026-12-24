@@ -86,7 +86,7 @@ test("what does move is short, once, and opacity, transform or colour", async ({
   }
 });
 
-test("a fold has its height and its words in the frame it opens, and focus stays", async ({ page }) => {
+test("a fold has its height and its words, whole, in the frame it opens, and focus stays", async ({ page }) => {
   await open(page, "scenario=workspace&view=rules");
   const fold = page.locator("details.fold", { has: page.locator("#ci-and-pr") });
   const got = await fold.locator("> summary").evaluate((el: HTMLElement) => {
@@ -94,11 +94,12 @@ test("a fold has its height and its words in the frame it opens, and focus stays
     const body = el.nextElementSibling as HTMLElement;
     el.click();
     const at = body.getBoundingClientRect().height;
-    return { at, focused: document.activeElement === el };
+    const opacity = getComputedStyle(body).opacity;
+    return { at, opacity, focused: document.activeElement === el };
   });
   await page.waitForTimeout(400);
   const after = await fold.locator(".fold-body").evaluate((el) => el.getBoundingClientRect().height);
-  expect(got).toEqual({ at: after, focused: true });
+  expect(got).toEqual({ at: after, opacity: "1", focused: true });
   expect(await fold.locator(".fold-body").evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
 });
 
@@ -151,4 +152,37 @@ test("the first read brings its step and its rows without movement; a later reco
   // Refreshes that read the same thing play nothing again.
   await page.waitForTimeout(5_000);
   expect(await ran()).toBe(once);
+});
+
+test("a stop is there whole in its first frame, one pill at a time", async ({ page }) => {
+  await open(page, "scenario=inbox&view=running");
+  await page.waitForTimeout(1_000);
+  const first = await page.evaluate(
+    () =>
+      new Promise<{ opacity: string; pills: number }>((done) => {
+        const head = document.querySelector(".page-head") as HTMLElement;
+        new MutationObserver((_all, o) => {
+          const blocked = head.querySelector('[data-status="Blocked"]');
+          if (!blocked) return;
+          o.disconnect();
+          requestAnimationFrame(() => done({ opacity: getComputedStyle(blocked).opacity, pills: head.querySelectorAll("[data-status]").length }));
+        }).observe(head, { subtree: true, childList: true });
+        const f = (window as unknown as { __fake: { state: { jobs: { state: string }[] } } }).__fake;
+        f.state.jobs = f.state.jobs.map((j) =>
+          j.state === "running" ? { ...j, state: "blocked", reason: "agent-failed", updatedAt: new Date().toISOString() } : j,
+        );
+      }),
+  );
+  expect(first).toEqual({ opacity: "1", pills: 1 });
+});
+
+test("with less motion the activity sheet is there in its first frame", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "scenario=inbox");
+  const opacity = await page.evaluate(async () => {
+    (document.querySelector(".bell") as HTMLElement).click();
+    await new Promise((r) => requestAnimationFrame(r));
+    return getComputedStyle(document.querySelector("dialog.sheet[open]") as Element).opacity;
+  });
+  expect(opacity).toBe("1");
 });

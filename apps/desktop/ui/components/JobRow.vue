@@ -13,7 +13,7 @@ import { expressionOf, identity, presence } from "../agents.ts";
 import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
 import StatusTag from "./StatusTag.vue";
 
-const props = defineProps<{ job: JobSummary; category?: InboxCategory; selected?: boolean }>();
+const props = defineProps<{ job: JobSummary; category?: InboxCategory; selected?: boolean; arrived?: boolean }>();
 const store = useDispatcher();
 const status = computed(() => jobStatus(props.job));
 // The job's agent (#201, R10): the recorded runner, else the repository's configured one.
@@ -38,7 +38,7 @@ function act() {
 </script>
 
 <template>
-  <div class="job-row" :data-job="job.jobId" :data-selected="selected || undefined">
+  <div class="job-row" :data-job="job.jobId" :data-selected="selected || undefined" :data-arrived="(arrived && status.label.tone !== 'error') || undefined">
     <div class="who">
       <!-- A recorded runner's face; a runner only configured is not attributed (a neutral face). -->
       <AgentAvatar :identity="agent.source === 'recorded' ? agent.identity : identity(null)" :size="24" :tone="agent.label.tone" :active="agent.source === 'recorded' && agent.active" :expression="expressionOf(agent.state)" />

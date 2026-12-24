@@ -93,7 +93,7 @@ async function onKey(event: KeyboardEvent) {
           :title="n.id"
           :tabindex="(current ? current.id === n.id : i === 0) ? 0 : -1"
           :data-near="near.has(n.id) || undefined"
-          :data-far="(current && !near.has(n.id)) || !matches.has(n.id) || undefined"
+          :data-far="(current && current.id !== n.id && !near.has(n.id)) || !matches.has(n.id) || undefined"
           @click="chosen = current?.id === n.id ? null : n.id"
         >
           <span class="graph-name">{{ n.id }}</span>
