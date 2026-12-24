@@ -16,6 +16,7 @@ import { appendFileSync, cpSync, mkdtempSync, openSync, readFileSync, realpathSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseCodesign } from "./release.ts";
+import { entitlementProblems, jitWorks, RUNTIME, signedCode } from "./signing.ts";
 
 const executable = process.argv[2];
 if (!executable) throw new Error("usage: bun scripts/smoke.ts <app executable> [--launch]");
@@ -64,6 +65,30 @@ if (process.platform === "darwin" && bundleRoot.endsWith(".app")) {
   results.signature = { verifies: strict.status === 0, kind: signature.kind, sealedFiles: signature.sealedFiles, infoPlistBound: signature.infoPlistBound };
   if (strict.status !== 0) fail(`the bundle's signature does not verify: ${strict.stderr.trim().split("\n").at(-1)}`);
   if (signature.sealedFiles === 0 || !signature.infoPlistBound) fail("the bundle is not sealed");
+  // Issue #223: the runtime may compile, and nothing else in the bundle was given anything.
+  const code = signedCode(bundleRoot);
+  results.code = code;
+  const scope = entitlementProblems(code);
+  if (scope.length > 0) fail(scope.join("; "));
+  results.jit = jitWorks(path.join(bundleRoot, RUNTIME));
+  if (!results.jit) fail("the bundled runtime does not compile JavaScript: its JIT is off");
+  // A bundle changed after its seal is refused, wherever the change is.
+  const altered: Record<string, (app: string) => void> = {
+    "runtime signed again without its entitlement": (app) =>
+      void spawnSync("codesign", ["--force", "-s", "-", "--options", "runtime", path.join(app, RUNTIME)]),
+    "runtime replaced": (app) => writeFileSync(path.join(app, RUNTIME), "#!/bin/sh\n"),
+    "Info.plist changed": (app) => appendFileSync(path.join(app, "Contents/Info.plist"), "\n<!-- changed -->\n"),
+  };
+  const broken: Record<string, boolean> = {};
+  for (const [name, change] of Object.entries(altered)) {
+    const copy = path.join(home, "altered.app");
+    cpSync(bundleRoot, copy, { recursive: true, verbatimSymlinks: true });
+    change(copy);
+    broken[name] = spawnSync("codesign", ["--verify", "--deep", "--strict", copy]).status !== 0;
+    rmSync(copy, { recursive: true, force: true });
+    if (!broken[name]) fail(`a bundle still verifies after: ${name}`);
+  }
+  results.sealBrokenBy = broken;
 }
 const engineDir = (root: string) => {
   const found = spawnSync("find", [root, "-name", "integrity.json", "-path", "*engine*"], { encoding: "utf8" }).stdout.trim().split("\n")[0];

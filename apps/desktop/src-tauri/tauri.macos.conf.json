@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBundleCommand": "bun scripts/sign-runtime.ts"
+  },
+  "bundle": {
+    "externalBin": [],
+    "macOS": {
+      "files": {
+        "MacOS/comforge-runtime": "binaries/comforge-runtime"
+      }
+    }
+  }
+}

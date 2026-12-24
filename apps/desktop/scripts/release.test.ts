@@ -32,7 +32,13 @@ import {
   verify,
   versions,
 } from "./release.ts";
+import { JIT, RUNTIME, type SignedCode } from "./signing.ts";
 
+/** The signed code of a good bundle: the runtime may compile, the application has nothing. */
+const SCOPED: SignedCode[] = [
+  { path: "Contents/MacOS/comforge-desktop", entitlements: {}, hardenedRuntime: true, team: null },
+  { path: RUNTIME, entitlements: { [JIT]: true }, hardenedRuntime: true, team: null },
+];
 const root = path.join(import.meta.dir, "..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 const current = () =>
@@ -369,7 +375,9 @@ describe("what a release says about itself", () => {
         application: signatureOf(),
         runtime: signatureOf(0),
         selfCheck: { desktop: "0.1.1", signing, verification: "verified", ok: true },
-        updateArchive: update ? { name: update.name, application: signatureOf() } : null,
+        code: SCOPED,
+        jit: true,
+        updateArchive: update ? { name: update.name, application: signatureOf(), code: SCOPED } : null,
       };
       writeFileSync(path.join(dir, `install-check-${target}.json`), JSON.stringify(check));
     }
@@ -465,6 +473,24 @@ describe("what a release says about itself", () => {
       const stale = staged("adhoc");
       rewrite(stale.dir, "install-check-aarch64-apple-darwin.json", change);
       expect(verify(stale.dir).join("\n")).toContain("installed-image check of aarch64-apple-darwin is not of this build");
+    }
+    // Issue #223: a bundle whose runtime cannot compile, or in which anything else may, is not released.
+    const [main, runtime] = SCOPED as [SignedCode, SignedCode];
+    for (const [change, said] of [
+      [(c: Record<string, unknown>) => ({ ...c, jit: false }), "was not seen to compile"],
+      [(c: Record<string, unknown>) => ({ ...c, code: [main, { ...runtime, entitlements: {} }] }), "has no com.apple.security.cs.allow-jit"],
+      [(c: Record<string, unknown>) => ({ ...c, code: undefined }), "the bundle has no Contents/MacOS/comforge-runtime"],
+      [
+        (c: Record<string, unknown>) => ({
+          ...c,
+          updateArchive: { ...(c.updateArchive as object), code: [{ ...main, entitlements: runtime.entitlements }, runtime] },
+        }),
+        "comforge-desktop has entitlements it must not have",
+      ],
+    ] as [(c: Record<string, unknown>) => Record<string, unknown>, string][]) {
+      const wrong = staged("adhoc");
+      rewrite(wrong.dir, "install-check-aarch64-apple-darwin.json", change);
+      expect(verify(wrong.dir).join("\n")).toContain(said);
     }
     const uncovered = staged("adhoc");
     rewrite(uncovered.dir, "install-check-aarch64-apple-darwin.json", (c) => ({ ...c, updateArchive: null }));
