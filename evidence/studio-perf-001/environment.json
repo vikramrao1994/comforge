@@ -1,0 +1,56 @@
+{
+  "schema": "comforge-studio-perf-environment/v1",
+  "measured": "2026-12-23 to 2026-12-24",
+  "machine": {
+    "cpu": "Apple M2 Pro",
+    "logicalCores": 10,
+    "memoryGiB": 16,
+    "os": "macOS 26.5.1 (25F80)",
+    "power": "AC",
+    "display": "off and locked since 16:03 on 2026-12-23"
+  },
+  "tools": {
+    "rustc": "1.99.1",
+    "bun": "1.4.1",
+    "cli": "0.28.0",
+    "dispatch": "0.8.0",
+    "playwright": "1.65.2"
+  },
+  "source": {
+    "base": "2059bbb6e8ce32175a8a43dd2a4caf98220e1988",
+    "head": "811a2a33",
+    "note": "the measuring builds carry the same probe (feature `proof`) on both sides; later commits change documents, the version, the measuring scripts and the probe's time limit, no product code"
+  },
+  "executables": {
+    "base-probe": "31dc793efd0a9a5c0cc1142bbca01ce8a6f4077395501a9b6cbe7051e63d65e2",
+    "head-probe": "6b7ee052aef603100d4437642ca0bfce9898db41cef420bfb2ff6a81ccf7bfc4",
+    "base-soak": "36c577f731a330800ac97bd7849a62aa71af45395f88de312140d5d3e89916b2",
+    "head-soak": "e2d029cd665c67a35dd8c999e7f32783a38c198b3450718ab40b6286a023d02e",
+    "head-plain-0.1.10": "8552c88324cc056c76426a2c6a8d58564d6c3acd78b910335d1b0de686886006"
+  },
+  "fixtures": {
+    "method": "SHA-256 over sorted relative paths and file digests of the state directory",
+    "std (3 repositories, 100 jobs, 10000 events)": "7dde7f68ad4e939b56873b0d059a3118155bb9f524e1e00a0b5ec7588f61365a",
+    "stress (10, 1000, 100000)": "4a35f9746421724c7904cbfe31ba9eca1cc1ba344a0de5c2f0b355936751364e",
+    "small (3, 50, 250)": "8ad009e126620bba7698cd245f2ccd678cd47f546f7515b57378793ecbf508a2"
+  },
+  "initialAssets": {
+    "base": {
+      "bytes": 1175717,
+      "gzip": 303775,
+      "files": [
+        "assets/index-DDbvWV_S.js",
+        "assets/index-Y4bQQvoL.css"
+      ]
+    },
+    "head": {
+      "bytes": 665305,
+      "gzip": 156721,
+      "files": [
+        "assets/index-CFYRygyy.js",
+        "assets/index-DcCYhcaP.css"
+      ]
+    }
+  },
+  "otherLoad": "the owner's own applications stayed open; one used a full core throughout. Builds alternated, so both had it."
+}

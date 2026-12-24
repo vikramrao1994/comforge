@@ -1,0 +1,5 @@
+{"run":0,"firstHeadingMs":115,"bundleBytes":764988,"navigationMs":44,"idle30s":{"taskMs":44,"scriptMs":5,"layouts":3,"styleRecalcs":12},"jsHeapMiB":5.5,"nodes":749}
+{"run":1,"firstHeadingMs":64,"bundleBytes":764988,"navigationMs":34,"idle30s":{"taskMs":43,"scriptMs":4,"layouts":4,"styleRecalcs":14},"jsHeapMiB":6.2,"nodes":749}
+{"run":2,"firstHeadingMs":58,"bundleBytes":764988,"navigationMs":35,"idle30s":{"taskMs":35,"scriptMs":4,"layouts":3,"styleRecalcs":13},"jsHeapMiB":6.7,"nodes":1172}
+{"run":3,"firstHeadingMs":59,"bundleBytes":764988,"navigationMs":33,"idle30s":{"taskMs":43,"scriptMs":4,"layouts":4,"styleRecalcs":14},"jsHeapMiB":7.4,"nodes":749}
+{"run":4,"firstHeadingMs":58,"bundleBytes":764988,"navigationMs":32,"idle30s":{"taskMs":31,"scriptMs":4,"layouts":3,"styleRecalcs":13},"jsHeapMiB":8.8,"nodes":1161}

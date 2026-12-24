@@ -1,0 +1,52 @@
+{
+  "executable": "comforge-desktop",
+  "platform": "darwin-arm64",
+  "selfCheck": {
+    "status": 0,
+    "verification": "verified",
+    "signing": "unsigned",
+    "versions": {
+      "cli": "0.28.0",
+      "desktop": "0.1.10",
+      "dispatch": "0.8.0",
+      "runtime": "bun 1.4.1"
+    }
+  },
+  "signature": {
+    "verifies": true,
+    "kind": "adhoc",
+    "sealedFiles": 1532,
+    "infoPlistBound": true
+  },
+  "tamper": {
+    "changed": {
+      "status": 1,
+      "verification": "refused"
+    },
+    "added": {
+      "status": 1,
+      "verification": "refused"
+    },
+    "removed": {
+      "status": 1,
+      "verification": "refused"
+    }
+  },
+  "launch": {
+    "engineStartedMs": 997,
+    "idle": {
+      "application": {
+        "rssMiB": 85.8,
+        "cpuPercent": 0
+      },
+      "engine": {
+        "rssMiB": 39.7,
+        "cpuPercent": 0
+      }
+    },
+    "listeningPorts": 0,
+    "runtimeStartedByItself": false,
+    "engineLeftAfterQuit": false
+  },
+  "ok": true
+}

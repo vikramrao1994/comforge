@@ -146,7 +146,8 @@ Four facts from the audit decided the shape:
 - A new privileged use in the native shell (a process, the network, the keychain) fails the
   architecture check until the policy names its owner, a change the owner reviews.
 - Windows is not built (the engine refuses it). macOS on Intel is not built or tested.
-- The event view is a projection read with the engine's cursor every few seconds, deduplicated by
+- The event view is a projection read with the engine's cursor when the record changes (every few
+  seconds before 0.1.10, and where changes cannot be watched), deduplicated by
   event id; the engine keeps each job's last 100 events, and a gap is shown as a gap.
 
 ## Amendment (#196): specifications, artifacts, knowledge and notifications
@@ -232,3 +233,28 @@ none of it changes this decision.
 - **Reads are paced to what can change.** The window reads the configuration and the update state
   at most once a minute while idle, and a repository's offline doctor at most once a minute and
   one repository at a time.
+
+## Amendment (#211): reading when the record changes
+
+Issue #211 ([report](../reports/studio-perf-001.md)) adds one window command within this decision;
+no authority, route or engine operation changes.
+
+- **The native side says that the record changed, never what changed.** `changes.rs` watches the state
+  directory the engine's configuration names (inotify on Linux; on macOS the system's file events and,
+  because those arrive late while anything on the computer writes many files, the kernel's own for the
+  128 records that changed last, `nearby.rs`) and `changes_listen` passes one of
+  three words to the page: `record`, `heartbeat` or `lost`. It opens no file and derives no state. The
+  window then reads through the engine, with its cursor, as before: the engine's answer stays the only
+  source, so a lost or repeated signal can delay a read and can never change what is shown.
+- **The short interval stays where signals cannot be had.** `runtime_state` says whether the directory
+  is watched. If not, or after a failed read, or while a runtime starts or stops, the window reads
+  every four seconds. Otherwise it reads on a signal, at least every half minute, one read at a time,
+  and rests as long as the last read took.
+- **The engine is verified before it starts, earlier.** The same verification of every file runs on
+  threads of its own from the start of the process. Nothing starts an engine before its answer, and a
+  refusal is final for the process, as before.
+- **The read and audit lanes rest.** An engine process of either lane that owes no answer ends after a
+  minute without a request; the next request starts it again, from the tree verified at the start, as
+  a lane's first start always was. The authority lane stays.
+- **Not done: a list of trusted timestamps instead of hashing.** It would accept a changed file whose
+  times were put back. Hashing every file costs less than the window's own start, beside which it runs.
