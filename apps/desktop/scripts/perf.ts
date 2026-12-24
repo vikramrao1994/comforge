@@ -5,6 +5,8 @@
  *   bun scripts/perf.ts app --state <seeded dir> --base <exe> --head <exe> --out <file.jsonl>
  *       [--launches 10] [--navigation] [--events 30] [--idle 60] [--settle 10] [--quiet]
  *   bun scripts/perf.ts soak --state <seeded dir> --head <exe> --out <file.jsonl> [--minutes 60] [--still]
+ *   bun scripts/perf.ts display --state <seeded dir> --base <exe> --head <exe> --out <file.jsonl>
+ *       [--launches 5] [--events 15] [--walk 200]    (an unlocked display that stays on)
  *
  * `engine` times the bridge alone. `app` alternates two packaged builds of the same kind (built
  * with `--features proof`, whose probe notes times and sizes in the page) over the same seeded
@@ -508,8 +510,124 @@ async function app() {
     }
 }
 
+/** What the page notes on a display that is on. Painted: the second frame after the change was in the
+ * document, so the frame that showed it had been handed over; never early, up to one frame late. */
+const ON_SCREEN = `(() => {
+  if (window.__d) return;
+  const painted = (done) => requestAnimationFrame(() => requestAnimationFrame(() => done(performance.now())));
+  const frames = (ms, each) => new Promise((done) => {
+    const at = [], end = performance.now() + ms;
+    const frame = () => { at.push(performance.now()); each?.(at.length); performance.now() < end ? requestAnimationFrame(frame) : done(at.slice(1).map((t, i) => t - at[i])); };
+    requestAnimationFrame(frame);
+  });
+  const d = (window.__d = { result: null, rows: [] });
+  const rest = (ms) => new Promise((r) => setTimeout(r, ms));
+  const labels = ["Executions", "Workflows", "Settings", "Overview"];
+  d.go = async (label) => { const t = performance.now(); await __probe.navigate(label); return new Promise((r) => painted((at) => r(at - t))); };
+  d.walk = async (n, pause) => { const ms = []; for (let i = 0; i < n; i += 1) { ms.push(await d.go(labels[i % 4])); await rest(pause); } return ms; };
+  d.moving = async () => { let on = true; const walk = (async () => { while (on) { await d.walk(4, 250); } })(); const f = await frames(5000); on = false; await walk; return f; };
+  d.scroll = async () => {
+    const all = [document.scrollingElement, ...document.querySelectorAll("*")].filter((e) => e.scrollHeight - e.clientHeight > 100 && (e === document.scrollingElement || /auto|scroll/.test(getComputedStyle(e).overflowY)));
+    const e = all.sort((a, b) => b.scrollHeight - b.clientHeight - (a.scrollHeight - a.clientHeight))[0];
+    if (!e) return { room: 0, frames: [] };
+    const room = e.scrollHeight - e.clientHeight;
+    return { room, frames: await frames(5000, (n) => { const at = (n * 24) % (2 * room); e.scrollTop = at < room ? at : 2 * room - at; }) };
+  };
+  d.watch = (id) => { const read = () => document.querySelector('[data-job="' + id + '"]')?.textContent ?? null; let text = read(); new MutationObserver(() => { const now = read(); if (now !== text) painted((at) => d.rows.push(performance.timeOrigin + at)); text = now; }).observe(document, { subtree: true, childList: true, characterData: true }); };
+  d.frames = frames;
+  d.start = (p) => { d.result = null; p.then((v) => (d.result = [v]), (e) => (d.result = [{ failed: String(e) }])); };
+})()`;
+
+/** Paint, frames and the memory of changing screens. Needs an unlocked display that is on. */
+async function display() {
+  const builds = { base: realpathSync(need("--base")), head: realpathSync(need("--head")) };
+  const seeded = realpathSync(need("--state"));
+  const out = path.resolve(need("--out"));
+  const walks = Number(flag("--walk") ?? 0);
+  const changes = Number(flag("--events") ?? 0);
+  for (let i = 0; i < Number(flag("--launches") ?? 5); i += 1)
+    for (const which of i % 2 === 0 ? (["base", "head"] as const) : (["head", "base"] as const)) {
+      const { state, config } = copied(seeded);
+      const studio = new Studio(builds[which], path.join(state, "dispatch.json"));
+      const row: Record<string, unknown> = {
+        build: which,
+        run: i,
+        fixture: path.basename(seeded),
+        at: new Date().toISOString(),
+        load: loadavg()[0]?.toFixed(2),
+      };
+      try {
+        await studio.until("__probe.marks.data");
+        const paint = await studio.page<number[]>(
+          "performance.getEntriesByType('paint').filter((e) => e.name === 'first-contentful-paint').map((e) => performance.timeOrigin + e.startTime)",
+        );
+        row.firstPaintMs = Array.isArray(paint) && paint[0] ? Math.round(paint[0] - studio.began) : null;
+        await sleep(2500); // the driver has asked for drawing by then
+        await studio.ask("run", ON_SCREEN);
+        const get = async <T>(call: string, limit = 60_000) => {
+          await studio.ask("run", `__d.start(${call})`);
+          await studio.until("__d.result", limit);
+          return (await studio.page<T[]>("__d.result"))[0] as T;
+        };
+        const intervals = (v: number[]) => ({ ...summary(v), over33: v.filter((x) => x > 33.4).length, over50: v.filter((x) => x > 50).length });
+        const still = await get<number[]>("__d.frames(1000)");
+        row.stillFrames = intervals(still);
+        if (still.length < 30) throw new Error(`the display draws ${still.length} frames a second: nothing here would be a paint`);
+        await get("__d.walk(4, 200)");
+        const clicks = await get<number[]>("__d.walk(40, 150)");
+        row.clickToPaint = { ...summary(clicks), samples: clicks.map((v) => +v.toFixed(1)) };
+        row.framesWhileNavigating = intervals(await get<number[]>("__d.moving()"));
+        await get("__d.go('Executions')");
+        const scrolled = await get<{ room: number; frames: number[] }>("__d.scroll()");
+        row.framesWhileScrolling = { room: scrolled.room, ...intervals(scrolled.frames) };
+        if (changes > 0) {
+          await get("__d.go('Overview')"); // back to the top of the list
+          await get("__d.go('Executions')");
+          const record = await writer(config.stateDirectory);
+          await studio.ask("run", `__d.watch(${JSON.stringify(record.job)})`);
+          const seen: number[] = [];
+          for (let c = 0; c < changes; c += 1) {
+            await sleep(300 + ((c * 977) % 4000));
+            const had = (await studio.page<number[]>("__d.rows")).length;
+            const at = await record.write(c % 2 === 0 ? "failed" : "blocked");
+            let rows: number[] = [];
+            for (const end = at + 15_000; Date.now() < end && rows.length <= had; await sleep(100)) rows = await studio.page<number[]>("__d.rows");
+            if (rows.length > had) seen.push((rows[had] as number) - at);
+          }
+          record.end();
+          row.changeToPaint = { ...summary(seen), missed: changes - seen.length, samples: seen.map((v) => Math.round(v)) };
+        }
+        if (walks > 0) {
+          await get("__d.go('Overview')"); // a walk ends here, and starts with another screen
+          const pid = studio.child.pid as number;
+          const held = () => {
+            const now = processes(pid, studio.earlier);
+            const s = spent(now, now, 1);
+            return { footprintMiB: s.footprintMiB, byRole: Object.fromEntries(Object.entries(s.byRole).map(([r, u]) => [r, u.footprintMiB])) };
+          };
+          const memory = [{ walked: 0, ...held() }];
+          for (let w = 40; w <= walks; w += 40) {
+            await get("__d.walk(40, 150)");
+            memory.push({ walked: w, ...held() });
+          }
+          await sleep(30_000);
+          row.memory = { steps: memory, afterRest: held() };
+        }
+        row.ok = true;
+      } catch (error) {
+        row.ok = false;
+        row.error = error instanceof Error ? error.message : String(error);
+      }
+      row.processesLeft = await studio.quit().catch(() => null);
+      rmSync(state, { recursive: true, force: true });
+      appendFileSync(out, `${JSON.stringify(row)}\n`);
+      console.log(JSON.stringify(row));
+    }
+}
+
 const mode = process.argv[2];
 if (mode === "engine") await engine();
 else if (mode === "app") await app();
 else if (mode === "soak") await soak();
-else throw new Error("usage: perf.ts <engine|app|soak> …");
+else if (mode === "display") await display();
+else throw new Error("usage: perf.ts <engine|app|soak|display> …");
