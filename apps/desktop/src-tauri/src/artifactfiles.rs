@@ -463,11 +463,12 @@ mod tests {
             }
             assert_eq!(held(&files), 0);
         }
-        // Cancelling while the engine works: from the request to the refusal, with nothing kept.
+        // Cancelling while the engine works: from the request to the refusal, with nothing kept. The
+        // stand-in works in its own process, as the engine does: a child would hold its output open.
         for run in 0..30 {
             let dir = tempfile::tempdir().unwrap();
             let files = Arc::new(ArtifactFiles::new(dir.path()));
-            let launcher = engine(dir.path(), "x", manifest("x"), "sleep 20;");
+            let launcher = engine(dir.path(), "x", manifest("x"), "while :; do :; done");
             let waiting = files.clone();
             let transfer = std::thread::spawn(move || waiting.fetch(&launcher, "one", json!({})).unwrap_err().code);
             std::thread::sleep(Duration::from_millis(250));

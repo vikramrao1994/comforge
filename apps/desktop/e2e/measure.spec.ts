@@ -24,6 +24,9 @@ test("startup, bundle, navigation and idle", async ({ page, context }) => {
       if (/\.(js|css)$/.test(new URL(r.url()).pathname)) bytes += (await r.body().catch(() => Buffer.alloc(0))).length;
     };
     page.on("response", onResponse);
+    // The window remembers its screen for the session; every run starts on the first one.
+    if (run > 0) await page.evaluate(() => sessionStorage.clear());
+    await page.goto("about:blank");
     await page.goto("/preview.html?scenario=inbox", { waitUntil: "commit" });
     await expect(page.locator("h1")).toHaveText(/^(Inbox|Overview)$/);
     const firstHeading = await page.evaluate(() => performance.now());

@@ -4,6 +4,7 @@
  *   bun scripts/perf.ts engine --state <seeded dir> [--n 30] [--smol]
  *   bun scripts/perf.ts app --state <seeded dir> --base <exe> --head <exe> --out <file.jsonl>
  *       [--launches 10] [--navigation] [--events 30] [--idle 60] [--settle 10] [--quiet]
+ *   bun scripts/perf.ts soak --state <seeded dir> --head <exe> --out <file.jsonl> [--minutes 60] [--still]
  *
  * `engine` times the bridge alone. `app` alternates two packaged builds of the same kind (built
  * with `--features proof`, whose probe notes times and sizes in the page) over the same seeded
@@ -18,7 +19,7 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, loadavg, tmpdir } from "node:os";
 import path from "node:path";
-import { createDispatchStore } from "@comforge/dispatch";
+import { createInterface } from "node:readline";
 
 const flag = (name: string) => {
   const i = process.argv.indexOf(name);
@@ -183,9 +184,9 @@ class Studio {
   readonly earlier = webkits();
   private n = 0;
   /** `probed`: with the page's probe and the commands; without, the application exactly as it runs. */
-  constructor(exe: string, config: string, probed = true) {
+  constructor(exe: string, config: string, probed = true, seconds = 900) {
     mkdirSync(this.dir);
-    writeFileSync(path.join(this.dir, "obey"), "");
+    writeFileSync(path.join(this.dir, "obey"), String(seconds));
     writeFileSync(path.join(this.dir, "probe"), "");
     const home = path.join(this.root, "home");
     const id = spawnSync("defaults", ["read", path.join(path.dirname(path.dirname(exe)), "Info.plist"), "CFBundleIdentifier"], {
@@ -284,6 +285,25 @@ function copied(seeded: string) {
   return { state, config };
 }
 
+/** The dispatcher's side: another process changes one job, and says when each change was durable. */
+async function writer(directory: string) {
+  const child = spawn(process.execPath, ["--no-env-file", path.join(import.meta.dir, "../engine/test/perf-record.ts"), directory], {
+    stdio: ["pipe", "pipe", "inherit"],
+  });
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const next = async () => {
+    const { value, done } = await lines.next();
+    if (done) throw new Error("the record's writer ended");
+    return JSON.parse(value) as { job: string; at: number };
+  };
+  const { job } = await next();
+  const write = async (state: "blocked" | "failed") => {
+    child.stdin.write(`${state}\n`);
+    return (await next()).at;
+  };
+  return { job, write, end: () => child.kill() };
+}
+
 /** Quiet use of the application without a probe, driver or command: only looked at from outside. */
 async function quiet(exe: string, seeded: string, options: { idle: number; settle: number }) {
   const { state } = copied(seeded);
@@ -339,18 +359,15 @@ async function launch(exe: string, seeded: string, options: { navigation: boolea
       // One durable commit at a time, by the dispatcher's own store in another process than the
       // application's, to the change of that job's row in the document.
       await go("Executions");
-      const store = createDispatchStore({ directory: config.stateDirectory, clock: () => Date.now() });
-      const target = (await store.list()).find((j) => j.state === "blocked");
-      if (!target) throw new Error("no blocked job in the fixture");
-      await studio.ask("run", `__probe.watch = [${JSON.stringify(target.operationId)}]; document.body.toggleAttribute("data-probe")`);
+      const record = await writer(config.stateDirectory);
+      await studio.ask("run", `__probe.watch = [${JSON.stringify(record.job)}]; document.body.toggleAttribute("data-probe")`);
       const seen: number[] = [];
       let missed = 0;
       let firstCalls: unknown[] = [];
       for (let i = 0; i < options.events; i += 1) {
         await sleep(300 + ((i * 977) % 4000));
         const before = (await studio.page<unknown[]>("__probe.rows")).length;
-        await store.update(target.operationId, (j) => ({ ...j, state: i % 2 === 0 ? "failed" : "blocked", updatedAt: new Date().toISOString() }));
-        const committed = Date.now();
+        const committed = await record.write(i % 2 === 0 ? "failed" : "blocked");
         const end = committed + 15_000;
         let rows: { at: number }[] = [];
         while (Date.now() < end && rows.length <= before) {
@@ -367,6 +384,7 @@ async function launch(exe: string, seeded: string, options: { navigation: boolea
         if (rows.length > before) seen.push((rows[before] as { at: number }).at - committed);
         else missed += 1;
       }
+      record.end();
       row.firstEventCalls = firstCalls;
       row.eventToDocument = { ...summary(seen), missed, samples: seen.map((v) => Math.round(v)) };
     }
@@ -394,6 +412,67 @@ async function launch(exe: string, seeded: string, options: { navigation: boolea
     await studio.quit().catch(() => studio.child.kill("SIGKILL"));
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   } finally {
+    rmSync(state, { recursive: true, force: true });
+  }
+}
+
+/**
+ * One build in use for a long time: a change every few seconds, a burst of 49 every tenth minute (an
+ * odd number: it ends in another state than it began with), a
+ * walk through the screens, and every minute what its processes hold. The rests between
+ * are the same each minute, so two minutes compare. `--still` leaves the walk out: while the display
+ * is off, images of screens pile up in the page of every build, which says nothing of use.
+ */
+async function soak() {
+  const { state, config } = copied(realpathSync(need("--state")));
+  const out = path.resolve(need("--out"));
+  const minutes = Number(flag("--minutes") ?? 60);
+  const studio = new Studio(realpathSync(need("--head")), path.join(state, "dispatch.json"), true, minutes * 60 + 600);
+  const pid = studio.child.pid as number;
+  const record = await writer(config.stateDirectory);
+  let commits = 0;
+  try {
+    await studio.until("__probe.marks.data");
+    // Its own web processes, as of now: another build may be soaking beside this one.
+    const own = new Set(processes(pid, studio.earlier).keys());
+    await studio.ask("run", `__probe.watch = [${JSON.stringify(record.job)}]`);
+    const commit = async () => {
+      commits += 1;
+      const next = commits % 2 === 0 ? "blocked" : "failed";
+      await record.write(next);
+      return next;
+    };
+    for (let minute = 1; minute <= minutes; minute += 1) {
+      const end = Date.now() + 60_000;
+      for (const label of process.argv.includes("--still") ? [] : ["Workflows", "Settings", "Repositories", "Executions"])
+        await studio.ask("run", `__probe.navigate(${JSON.stringify(label)})`).then(() => sleep(400));
+      let burstMs: number | null = null;
+      if (minute % 10 === 0) {
+        for (let i = 0; i < 49; i += 1) await commit();
+        const last = Date.now();
+        await sleep(3000);
+        const rows = await studio.page<{ at: number }[]>("__probe.rows");
+        burstMs = Math.round((rows.at(-1)?.at ?? Number.NaN) - last);
+      }
+      while (Date.now() < end - 15_000) {
+        await commit();
+        await sleep(5000);
+      }
+      // The last commit is on the screen: nothing was lost on the way.
+      const last = await commit();
+      await sleep(2000);
+      const shown = await studio.page<string[]>(`[document.querySelector('[data-job="${record.job}"]')?.textContent ?? ""]`);
+      const held = new Map([...processes(pid, studio.earlier)].filter(([p, u]) => own.has(p) || !u.role.startsWith("webkit")));
+      const files = spawnSync("lsof", ["-p", String(pid)], { encoding: "utf8" }).stdout.split("\n").length - 2;
+      const engines = [...held.values()].filter((u) => u.role === "engine").length;
+      const row = { minute, commits, last, shown: shown[0]?.slice(0, 200), burstMs, engines, hostFiles: files, ...spent(held, held, 1) };
+      appendFileSync(out, `${JSON.stringify(row)}\n`);
+      await sleep(Math.max(0, end - Date.now()));
+    }
+  } finally {
+    record.end();
+    const left = await studio.quit();
+    appendFileSync(out, `${JSON.stringify({ ended: true, processesLeft: left })}\n`);
     rmSync(state, { recursive: true, force: true });
   }
 }
@@ -432,4 +511,5 @@ async function app() {
 const mode = process.argv[2];
 if (mode === "engine") await engine();
 else if (mode === "app") await app();
-else throw new Error("usage: perf.ts <engine|app> …");
+else if (mode === "soak") await soak();
+else throw new Error("usage: perf.ts <engine|app|soak> …");

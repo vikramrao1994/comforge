@@ -1,10 +1,9 @@
 /**
  * Deterministic synthetic dispatcher state for the performance runs (issue #211):
- *   bun scripts/perf-seed.ts <empty directory> <repositories> <jobs> <events per job>
+ *   bun engine/test/perf-seed.ts <empty directory> <repositories> <jobs> <events per job>
  * Written through the pinned dispatcher's own store. No network, credential, model or real data;
  * the engine keeps each job's last 100 events, so 100 events × 100 jobs is a journal of 10 000.
  */
-import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createDispatchStore } from "@comforge/dispatch";
@@ -18,7 +17,10 @@ chmodSync(root, 0o700);
 const repositories: Record<string, unknown> = {};
 for (let i = 0; i < repositoryCount; i += 1) {
   const checkout = path.join(root, `repo${i}`);
-  if (spawnSync("git", ["init", "-q", checkout]).status !== 0) throw new Error("git init failed");
+  // An empty repository, as files: the engine's side starts no process.
+  for (const d of ["objects", "refs/heads"]) mkdirSync(path.join(checkout, ".git", d), { recursive: true });
+  writeFileSync(path.join(checkout, ".git/HEAD"), "ref: refs/heads/main\n");
+  writeFileSync(path.join(checkout, ".git/config"), "[core]\n\trepositoryformatversion = 0\n\tbare = false\n");
   repositories[`repo${i}`] = { repository: `example/repo${i}`, repositoryId: 1000 + i, checkout };
 }
 const stateDirectory = path.join(root, "state");

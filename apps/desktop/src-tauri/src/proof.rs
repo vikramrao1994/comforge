@@ -133,7 +133,10 @@ fn always_draw(window: &impl ProofWindow) {
 /// because a script in the page does not outlive the page. `ask-N.json` in, `answer-N.json` out.
 fn obey(window: impl ProofWindow, dir: PathBuf, quit: impl FnOnce()) {
     always_draw(&window);
-    let end = Instant::now() + Duration::from_secs(900);
+    // The application ends itself when nobody asks it to: after a quarter of an hour, or after the
+    // seconds the run names (a soak).
+    let seconds = std::fs::read_to_string(dir.join("obey")).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(900);
+    let end = Instant::now() + Duration::from_secs(seconds);
     let mut n = 1;
     while Instant::now() < end {
         std::thread::sleep(Duration::from_millis(50));
