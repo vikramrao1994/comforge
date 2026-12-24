@@ -6,6 +6,35 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.12
+
+A repository first, the dispatcher when you want it (issue #223). A developer preview, like 0.1.11.
+
+- **Any folder, no setup.** Choose a cloned repository and press **Run quick audit**. It needs no GitHub
+  sign-in, no dispatch configuration and no running dispatcher. Studio remembers the last eight folders
+  on this computer; **Repositories** takes one off the list. The dispatcher's setup is still there, under
+  **Let agents work on its issues**.
+- **A front page for each repository**: the one step that helps most, then health, governance,
+  architecture, knowledge, validation and capabilities, each with what was read and nothing guessed.
+- **Rules in words.** What each does, what breaking it means, whether its file is the one on the base
+  branch, and which validation command runs it, or that none was seen to.
+- **Architecture**: the imports between the domains your policy names, counted from the source by the
+  bundled analyzers. A picture, the same as a table, and what the rules reported. An analyzer that could
+  not read everything says so first.
+- **Findings** have their evidence beside the list, a severity filter, and one step to a specification
+  draft. What you had chosen in a repository is there when you come back to it.
+- **Copy for your own agent**: a draft or an audit as a prompt for Claude Code, Codex or another. It
+  starts nothing, gives no permission and leaves your home directory's name out.
+- **The bundled engine compiles again (macOS).** Its JavaScript runtime is now signed with the
+  `allow-jit` entitlement. That is an exception to macOS's hardened runtime, given to that one program:
+  the application itself and everything else in it have none
+  ([decision 0016](../../docs/decisions/0016-desktop-release-and-updates.md#amendment-223-the-runtimes-one-entitlement)).
+- **Fixed:** looking at another repository during an audit could end the audit after two minutes.
+  Changes written faster than the window read them were kept in a queue without a limit. When the engine
+  did not start, each screen waited for it again. An expired approval or question was shown as open
+  for up to half a minute.
+- Two window commands were added: they list the folders you opened, and take one off that list.
+
 ## 0.1.11
 
 Faster, and quiet while nothing happens (issue #211). A developer preview, like 0.1.10.
