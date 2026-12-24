@@ -1,0 +1,161 @@
+{
+  "schema": "comforge-desktop-release/v1",
+  "version": "0.1.10",
+  "tag": "desktop/v0.1.10",
+  "commit": "29b41d313b68c29854d5cb8e999bac2531e18ce2",
+  "channel": "preview",
+  "published": "2026-12-24T09:47:12+01:00",
+  "summary": "Repository Health: audit one commit, read findings with their evidence, and turn them into a specification draft. Continue a stopped job in your own terminal, and choose the model when you approve.",
+  "changes": [
+    "Repository Health: a quick audit runs fixed checks over one exact commit; a deep audit adds Claude Code, which can only read a copy of that commit. Findings carry their lines, and what was not checked is said. An audit gives no score and authorizes nothing.",
+    "From findings to work: selected findings become a draft you edit in New specification. Audit again later and compare the two commits.",
+    "Continue manually: take over a blocked or failed job, work in your own terminal, and return it. Nothing else starts in that checkout meanwhile, and your commits are verified as usual.",
+    "Choose a model, an effort and token limits when you approve, within what the configuration allows, with an estimate of the tokens. The approval is bound to that choice.",
+    "The bundled engine is CLI 0.29.0 with dispatcher 0.9.0, and now includes the parsers for TypeScript, Rust and Go architecture checks."
+  ],
+  "platforms": [
+    {
+      "target": "aarch64-apple-darwin",
+      "os": "macOS (Apple silicon)",
+      "support": "supported",
+      "signing": "adhoc",
+      "label": "supported; ad-hoc signed, not notarized (macOS asks before it opens it)"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "os": "Linux (x86-64)",
+      "support": "preview",
+      "signing": "unsigned",
+      "label": "preview; no code signature (verify the checksum)"
+    }
+  ],
+  "candidates": [
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.10",
+      "commit": "29b41d313b68c29854d5cb8e999bac2531e18ce2",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.29.0",
+          "@comforge/dispatch": "0.9.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "tree-sitter-go": "0.25.0",
+          "tree-sitter-rust": "0.24.0",
+          "ts-morph": "28.0.0",
+          "web-tree-sitter": "0.27.2",
+          "zod": "4.6.6"
+        },
+        "integrity": "0304913c25259a1700a765e8f4bff854b674654f9cd9b94305af341c76fbefd8"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.10-aarch64-apple-darwin-adhoc-preview.dmg",
+          "sha256": "ff81b73619e2dd7a27488305912c004b7e092f3d9f91f8105a5f1e10aa170e7b",
+          "bytes": 36130106
+        }
+      ],
+      "update": {
+        "name": "comforge-dispatcher-0.1.10-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "sha256": "67dcebb1bf38159f058e36daebe8d96f710f0983b30c016070adeb44ae03330f",
+        "bytes": 36932238,
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bk9TOS9qcTBoa0FJdm9MeHd2YkRTNUN0QzVlNytzUjhtRlpDaklvRE82SDUrVTZqMHZtR0d5QlVFNG9KQ2R2WmVrbzY0eng5R2pYN2xTSnY0WTJSRUFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTA1NzQ3CWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMTAKVW1kbWZVUDBZeVNSTE16blhhOS80MEUyNURPcElrUk8rWlBodE8yMCtxbXBhZ1ZKQjBkSlNxektxNGRXMVFtQXlvaGpqcnhoTFl0dHpUMTViUDBQQWc9PQo="
+      }
+    },
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.10",
+      "commit": "29b41d313b68c29854d5cb8e999bac2531e18ce2",
+      "target": "x86_64-unknown-linux-gnu",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.29.0",
+          "@comforge/dispatch": "0.9.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "tree-sitter-go": "0.25.0",
+          "tree-sitter-rust": "0.24.0",
+          "ts-morph": "28.0.0",
+          "web-tree-sitter": "0.27.2",
+          "zod": "4.6.6"
+        },
+        "integrity": "2feddfe5288d6cc16e7f8f1af688100eca6405d67c138b5ae65ca89eb5ca2558"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.10-x86_64-unknown-linux-gnu-preview.deb",
+          "sha256": "69584429401d9b92a78420ad8f11257b823080eccbfc6676ab3280291910973a",
+          "bytes": 48937036
+        },
+        {
+          "name": "comforge-dispatcher-0.1.10-x86_64-unknown-linux-gnu-preview.AppImage",
+          "sha256": "22003dd4db8ba80920b4297dbd7fce81226db8a59e9d5083c212c336d0eb6db3",
+          "bytes": 128584184
+        }
+      ]
+    }
+  ],
+  "installChecks": [
+    {
+      "schema": "comforge-desktop-install-check/v1",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "image": {
+        "name": "comforge-dispatcher-0.1.10-aarch64-apple-darwin-adhoc-preview.dmg",
+        "sha256": "ff81b73619e2dd7a27488305912c004b7e092f3d9f91f8105a5f1e10aa170e7b",
+        "bytes": 36130106
+      },
+      "application": {
+        "identifier": "dev.comforge.dispatcher",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 1810,
+        "infoPlistBound": true,
+        "hardenedRuntime": true
+      },
+      "runtime": {
+        "identifier": "comforge-runtime-555549444c4c440755553144a14e3ddc7a476075",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 0,
+        "infoPlistBound": false,
+        "hardenedRuntime": true
+      },
+      "selfCheck": {
+        "desktop": "0.1.10",
+        "signing": "adhoc",
+        "verification": "verified",
+        "ok": true
+      },
+      "updateArchive": {
+        "name": "comforge-dispatcher-0.1.10-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "application": {
+          "identifier": "dev.comforge.dispatcher",
+          "kind": "adhoc",
+          "team": null,
+          "sealedFiles": 1810,
+          "infoPlistBound": true,
+          "hardenedRuntime": true
+        }
+      }
+    }
+  ],
+  "feed": {
+    "version": "0.1.10",
+    "notes": "Repository Health: audit one commit, read findings with their evidence, and turn them into a specification draft. Continue a stopped job in your own terminal, and choose the model when you approve.\n- Repository Health: a quick audit runs fixed checks over one exact commit; a deep audit adds Claude Code, which can only read a copy of that commit. Findings carry their lines, and what was not checked is said. An audit gives no score and authorizes nothing.\n- From findings to work: selected findings become a draft you edit in New specification. Audit again later and compare the two commits.\n- Continue manually: take over a blocked or failed job, work in your own terminal, and return it. Nothing else starts in that checkout meanwhile, and your commits are verified as usual.\n- Choose a model, an effort and token limits when you approve, within what the configuration allows, with an estimate of the tokens. The approval is bound to that choice.\n- The bundled engine is CLI 0.29.0 with dispatcher 0.9.0, and now includes the parsers for TypeScript, Rust and Go architecture checks.",
+    "pub_date": "2026-12-24T09:47:12+01:00",
+    "platforms": {
+      "darwin-aarch64": {
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bk9TOS9qcTBoa0FJdm9MeHd2YkRTNUN0QzVlNytzUjhtRlpDaklvRE82SDUrVTZqMHZtR0d5QlVFNG9KQ2R2WmVrbzY0eng5R2pYN2xTSnY0WTJSRUFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTA1NzQ3CWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMTAKVW1kbWZVUDBZeVNSTE16blhhOS80MEUyNURPcElrUk8rWlBodE8yMCtxbXBhZ1ZKQjBkSlNxektxNGRXMVFtQXlvaGpqcnhoTFl0dHpUMTViUDBQQWc9PQo=",
+        "url": "https://github.com/vikramrao1994/comforge/releases/download/desktop/v0.1.10/comforge-dispatcher-0.1.10-aarch64-apple-darwin-adhoc-preview.app.tar.gz"
+      }
+    }
+  }
+}

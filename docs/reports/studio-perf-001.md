@@ -263,6 +263,20 @@ gaps, bursts, failed pages, the watch and its loss, resting lanes, lazy screens 
 screen. The packaged application of 0.1.11 and the update from 0.1.10 to it: [`smoke.json`](../../evidence/studio-perf-001/smoke.json) and
 [`update-rehearsal.json`](../../evidence/studio-perf-001/update-rehearsal.json).
 
+## Release
+
+Studio 0.1.11 was published on 24 December 2026 from `1500c024`, the merge of #221, as
+[`desktop/v0.1.11`](https://github.com/vikramrao1994/comforge/releases/tag/desktop%2Fv0.1.11): a
+pre-release, signed ad hoc and not notarized, as before. Its four installers were downloaded and match
+the release record and both checksum files. So do those of 0.1.10, published the same day from `29b41d31`
+(#220), whose record had not been committed yet. The records are `releases/desktop/0.1.10.json` and
+`releases/desktop/0.1.11.json`. The website's download and the update feed follow the newest, so an
+installed 0.1.9 is offered 0.1.11.
+
+The first verification of the final head failed in its test step while website checks ran in the same
+checkout. The output is not kept, so the test is not known. Every test passed when run again in parts,
+then the second verification passed, and so did CI.
+
 ## Owner decisions
 
 1. **The JIT.** Signing the application with the `allow-jit` entitlement would very likely bring idle CPU
