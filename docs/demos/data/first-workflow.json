@@ -5,8 +5,8 @@
   "transcript": "docs/demos/first-workflow.md",
   "world": "local synthetic GitHub at 127.0.0.1, repository acme/widgets",
   "packages": {
-    "@comforge/cli": "0.26.1",
-    "@comforge/mcp": "0.21.2"
+    "@comforge/cli": "0.29.0",
+    "@comforge/mcp": "0.23.1"
   },
   "records": {
     "doctor": {
