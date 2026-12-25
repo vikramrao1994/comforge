@@ -3,14 +3,14 @@
   "media": [
     {
       "id": "studio-tour",
-      "title": "Comforge Studio 0.1.7: a tour",
+      "title": "Comforge Studio 0.1.12: a tour",
       "summary": "A job approved and followed to its pull request, a question answered, a job's files opened, a blocked job, the workflow lane.",
       "kind": "fixture-recording",
       "statement": "The released window's interface, recorded from the release commit's own sources over the application's synthetic test data: not the packaged application on a desktop, and no real repository, account or run.",
       "release": {
-        "version": "0.1.7",
-        "tag": "desktop/v0.1.7",
-        "commit": "04697eb1c132318f111bd197fca4135f7c045862"
+        "version": "0.1.12",
+        "tag": "desktop/v0.1.12",
+        "commit": "bfd103a646772fcede6c65823d5bcfbafb86ae24"
       },
       "recording": {
         "script": "apps/website/scripts/capture-desktop.ts",
@@ -27,24 +27,24 @@
         "audio": "none"
       },
       "video": {
-        "file": "desktop/media/0.1.7/studio-tour.mp4",
-        "sha256": "cd5166c4931abd7b8ac5f17a22d72541202bdce03431c8b4226f63482e4f4376",
-        "bytes": 1036399,
+        "file": "desktop/media/0.1.12/studio-tour.mp4",
+        "sha256": "d2b5ca2dad6ba91a6ab5d98193ef67288480d0343350bc16f69affec150afdfc",
+        "bytes": 870830,
         "mime": "video/mp4",
         "width": 1180,
         "height": 780,
-        "duration": 72.6
+        "duration": 73.2
       },
       "poster": {
-        "file": "desktop/media/0.1.7/studio-tour-poster.webp",
-        "sha256": "434b9ed12f272354ed3c90d76ad2690bfedcec8307ca8f891e08453bffcd732c",
-        "bytes": 85644,
+        "file": "desktop/media/0.1.12/studio-tour-poster.webp",
+        "sha256": "398459c799f780e0ef5fee55aa2e834c8d48a58d53f3da937c79e20b18b2502e",
+        "bytes": 87598,
         "width": 2360,
         "height": 1560
       },
       "captions": {
-        "file": "desktop/media/0.1.7/studio-tour.vtt",
-        "sha256": "5bda7ae80821563b9bfcc1eea87d0b38c6a56c0dbbcd8e035cc81de64b59c609",
+        "file": "desktop/media/0.1.12/studio-tour.vtt",
+        "sha256": "78fb18c9da95c2ad0f9bc478e8ede26d09dc149a18331bfbca2431cbba5407b1",
         "bytes": 1406,
         "lang": "en"
       },
@@ -62,32 +62,32 @@
         {
           "id": "agent",
           "title": "Follow the agent",
-          "start": 12.6
+          "start": 12.8
         },
         {
           "id": "deliver",
           "title": "Verified, then a pull request",
-          "start": 21.8
+          "start": 22
         },
         {
           "id": "question",
           "title": "Answer the agent",
-          "start": 36.9
+          "start": 37.1
         },
         {
           "id": "files",
           "title": "Open what the job works from",
-          "start": 46.9
+          "start": 47.3
         },
         {
           "id": "blocked",
           "title": "A blocked job says why",
-          "start": 57.1
+          "start": 57.5
         },
         {
           "id": "workflows",
           "title": "The workflow, stage by stage",
-          "start": 64.1
+          "start": 64.7
         }
       ],
       "transcript": [
@@ -103,62 +103,62 @@
         },
         {
           "start": 10,
-          "end": 12.5,
+          "end": 12.7,
           "text": "Approve one launch. Nothing starts without it."
         },
         {
-          "start": 12.6,
-          "end": 17.1,
+          "start": 12.8,
+          "end": 17.3,
           "text": "The job, as its execution: each stage as the dispatcher records it."
         },
         {
-          "start": 17.2,
-          "end": 21.8,
+          "start": 17.4,
+          "end": 22,
           "text": "The agent runs in its own checkout; its face lights only while it works."
         },
         {
-          "start": 21.8,
-          "end": 31,
+          "start": 22,
+          "end": 31.2,
           "text": "Verification on the exact commit, then delivery."
         },
         {
-          "start": 31,
-          "end": 36.8,
+          "start": 31.2,
+          "end": 37,
           "text": "A draft pull request. Merging it is yours."
         },
         {
-          "start": 36.9,
-          "end": 41.4,
+          "start": 37.1,
+          "end": 41.6,
           "text": "An agent's question stops the job and waits for you."
         },
         {
-          "start": 41.5,
-          "end": 46.9,
+          "start": 41.7,
+          "end": 47.2,
           "text": "Its text is the agent's own, marked untrusted. Your answer is bound to that one request."
         },
         {
-          "start": 46.9,
-          "end": 49.9,
+          "start": 47.3,
+          "end": 50.3,
           "text": "Files: what the issue and the pull request carry, by kind."
         },
         {
-          "start": 49.9,
-          "end": 53.8,
+          "start": 50.4,
+          "end": 54.3,
           "text": "Checked against its manifest, then shown. An HTML mockup is a picture: nothing in it runs."
         },
         {
-          "start": 53.9,
-          "end": 57,
+          "start": 54.3,
+          "end": 57.5,
           "text": "A PDF is drawn page by page, read only."
         },
         {
-          "start": 57.1,
-          "end": 64,
+          "start": 57.5,
+          "end": 64.6,
           "text": "A check before launch failed: no agent was started, and the job says what to fix."
         },
         {
-          "start": 64.1,
-          "end": 72.6,
+          "start": 64.7,
+          "end": 73.2,
           "text": "Workflows: every stage, who decides it, and the jobs and agents at each."
         }
       ],

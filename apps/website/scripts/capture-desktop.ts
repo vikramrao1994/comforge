@@ -45,8 +45,8 @@ const record = JSON.parse(readFileSync(recordFile, "utf8")) as {
 
 const VIEWPORT = { width: 1180, height: 780 };
 const SCALE = 2;
-/** WebP quality: legible text at a size the budget holds for every screen (0.82 until 0.1.5, 0.76 until 0.1.7). */
-const QUALITY = 0.68;
+/** WebP quality: legible text at a size the budget holds for every screen (0.82 until 0.1.5, 0.76 until 0.1.7, 0.68 until 0.1.12). */
+const QUALITY = 0.64;
 /** Longer than the window's longest view transition, so a picture is of the screen at rest. */
 const SETTLE_MS = 900;
 
@@ -66,15 +66,15 @@ const activate = async (page: Page, name: string | RegExp) => {
   await page.keyboard.press("Enter");
 };
 // The screens of Comforge Studio (#201: Overview, Workflows, Executions, Repositories, Settings;
-// #208: a job's files in the viewer). A capture id keeps its name while the screen it shows exists, so pages need not change.
+// #208: a job's files in the viewer; #223: a repository first, its health and its architecture). A capture id keeps its name while the screen it shows exists, so pages need not change.
 const SHOTS: Shot[] = [
   {
     id: "inbox",
     scenario: "inbox",
     heading: "Overview",
-    alt: "The overview: one row for the repository with its current job and counts, then the jobs that need a person (an approval, a blocked job, a pull request to review), then the running job.",
+    alt: "The overview: the first job that needs a person, with one button to review its approval, then one row for the repository, the other waiting jobs (a blocked one, a pull request to review) and the running job.",
     shows:
-      "The overview says who is working where, one row per repository, then puts what needs a person first: an approval, a blocked job and a pull request to review.",
+      "The overview recommends one next step, here an approval, then says who is working where and what else waits: a blocked job and a pull request to review.",
   },
   {
     id: "workflows",
@@ -149,6 +149,8 @@ const SHOTS: Shot[] = [
     scenario: "inbox",
     view: "governance",
     act: async (page) => {
+      await page.locator("summary", { has: page.locator("#policy-editor") }).focus();
+      await page.keyboard.press("Enter");
       const editor = page.locator('[aria-labelledby="policy-editor"]');
       await editor.getByLabel("Command 1", { exact: true }).fill("go test -race ./...");
       await editor.getByRole("button", { name: "Use these commands" }).focus();
@@ -164,38 +166,31 @@ const SHOTS: Shot[] = [
       "A policy change is previewed before anything is written: the exact difference, and the policy engine's own verdict. Here the engine cannot tell whether the change relaxes the policy, so it treats it as a relaxation.",
   },
   {
-    id: "setup",
-    scenario: "empty",
-    heading: "Set up your dispatcher",
-    alt: "The setup screen: the GitHub account, the repository folder, the coding agent and a readiness check, with Start listening disabled until the check passes.",
+    id: "repository",
+    scenario: "workspace",
+    view: "repository",
+    heading: "example/widgets",
+    alt: "A repository's overview: one next step (five findings to look at), then six cards (health, governance, architecture, knowledge, validation and capabilities), each with what is known now.",
     shows:
-      "Setup is four steps: the GitHub account, a repository you cloned, the coding agent you are signed in to, and a readiness check that must pass before it starts.",
+      "A repository opens on one next step and six things to do, each with what is known now. Everything above the agent executions works without the dispatcher.",
   },
   {
-    id: "github-sign-in",
-    scenario: "signin",
-    view: "setup",
-    act: (page) => activate(page, "Sign in with GitHub"),
-    heading: "Set up your dispatcher",
-    alt: "GitHub sign-in: the GitHub CLI's one-time code shown in the window, with no password field.",
+    id: "health",
+    scenario: "workspace",
+    view: "health",
+    heading: "Repository Health",
+    alt: "Repository Health: one audited commit, seven areas with what was checked and what was not, and a list of findings beside the evidence of the selected one.",
     shows:
-      "Signing in is the GitHub CLI's own browser flow. The window shows its one-time code and never sees a password or a token.",
+      "An audit reads one exact commit. Each finding has its evidence beside the list, what was not checked is said, and there is no score.",
   },
   {
-    id: "remote-connections",
-    scenario: "inbox",
-    view: "advanced",
-    act: async (page) => {
-      const panel = page.locator('[aria-labelledby="remote-connections"]');
-      await panel.locator("summary", { hasText: "Add an event target" }).focus();
-      await page.keyboard.press("Enter");
-      await page.locator("#target-url").waitFor();
-      await panel.scrollIntoViewIfNeeded();
-    },
-    heading: "Settings",
-    alt: "Settings, Advanced: the remote connections panel with the form for an event target.",
+    id: "architecture",
+    scenario: "workspace",
+    view: "architecture",
+    heading: "example/widgets",
+    alt: "A repository's architecture: its domains drawn with the imports between them, and below them the import a rule reported, with its file and line.",
     shows:
-      "Remote connections are optional. An event target is an HTTPS address you run, the repositories whose events it receives, and a signing secret kept in the system's credential store.",
+      "Architecture draws the imports the analyzers counted between the repository's domains, and names the ones its rules reported.",
   },
 ];
 

@@ -257,12 +257,14 @@ test("the header carries the five ways in, by keyboard, and marks where you are"
     await expect(footer.getByRole("link", { name })).toHaveCount(1);
 });
 
-test("what the next version adds is named with that version and its limits", async ({ page }) => {
+test("what the page adds without a picture is named with its version and limits", async ({
+  page,
+}) => {
   await page.goto("/desktop");
-  const next = page.getByTestId("desktop-next");
-  await expect(next).toContainText("Not in 0.1.9 or earlier");
-  await expect(next).toContainText(`offers is ${latest.version}`);
-  await expect(next.getByRole("listitem")).toHaveCount(3);
-  await expect(next).toContainText("never a score");
-  await expect(next).toContainText("restricts nothing and grants nothing");
+  const more = page.getByTestId("desktop-more");
+  await expect(more).toContainText(`Also in version ${latest.version}`);
+  await expect(more.getByRole("listitem")).toHaveCount(3);
+  await expect(more).toContainText("claims to check");
+  await expect(more).toContainText("restricts nothing and grants nothing");
+  await expect(page.locator("#walkthrough")).toContainText("never a score");
 });
