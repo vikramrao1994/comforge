@@ -333,6 +333,19 @@ rests on the entitlements that are listed, not on whether the runtime compiled.
 One window test failed once while browsers ran beside it. It passed 5 of 5 alone and 6 of 6 under load; the
 cause is not known.
 
+## Release
+
+Studio 0.1.12 was published on 25 December 2026 from `bfd103a6`, the merge of #225, as
+[`desktop/v0.1.12`](https://github.com/vikramrao1994/comforge/releases/tag/desktop%2Fv0.1.12): a pre-release,
+signed ad hoc and not notarized, as before. Its installers were downloaded and match the release record and
+both checksum files; the tag and all 13 public files were confirmed without a credential. The release's check of
+the installed image lists `allow-jit` on `comforge-runtime` and no entitlement on the application. The record is
+`releases/desktop/0.1.12.json`; the update feed follows it.
+
+The website's Studio page now starts with a repository, as the window does. Its 24 captures and its tour are
+of 0.1.12. The captures of the first screen, GitHub sign-in and remote connections were dropped to stay within
+the 2 MB budget. The tour shows the dispatcher's journey only, not the new repository screens.
+
 ## Owner decisions
 
 1. **The entitlement.** Merging gives the shipped runtime an exception to the hardened runtime: memory that is
@@ -353,7 +366,6 @@ cause is not known.
 - Journeys, browser tests and pictures use synthetic data. The native test runs the real engine on a small
   repository without a window.
 - Studio does not run a repository's own tests: no published command does so outside an initiative.
-- The website's Studio page and captures are made from a published release, so they follow 0.1.12.
 
 ## Reproduce
 

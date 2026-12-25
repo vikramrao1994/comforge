@@ -24,12 +24,17 @@ const primaryPlatform = computed(() => offered.value.find((p) => p.support === "
 const steps = [
   {
     title: "Install and check",
-    text: "Download the file for your platform, compare its SHA-256 with the one listed here, and open it. Setup then asks for four things: your GitHub account, a repository you cloned, the coding agent you are signed in to, and a readiness check that must pass.",
-    captures: ["setup"],
+    text: "Download the file for your platform, compare its SHA-256 with the one listed here, and open it. It asks for one thing: the folder of a repository you cloned. No account is needed for that.",
+    captures: ["repository"],
   },
   {
-    title: "Connect a repository",
-    text: "A repository is a route the dispatcher may take work from. Its own Comforge setup and policies are previewed as exact differences, written only after you confirm, and trusted only once they are merged to the base branch.",
+    title: "See what the repository needs",
+    text: "Audit one exact commit, read the rules the repository sets itself, and see who imports whom. Findings come with their evidence and with what could not be checked, never a score. The ones you select become a specification draft; publishing and approving it stay separate decisions. An audit runs none of your tests or builds.",
+    captures: ["health", "architecture"],
+  },
+  {
+    title: "Let agents work on it, if you want",
+    text: "This part needs your GitHub account, a coding agent you are signed in to, and a readiness check that must pass. The repository then becomes a route the dispatcher may take work from. Its own Comforge setup and policies are previewed as exact differences, written only after you confirm, and trusted only once they are merged to the base branch.",
     captures: ["repositories", "policy-review"],
   },
   {
@@ -56,13 +61,12 @@ const limits = [
   "Agents sign in with their own interactive programs; the application shows the command and checks again.",
   "No build provenance attestation is made yet: verify downloads by checksum.",
 ];
-// Built and tested, in no release yet: said as that, without a picture (captures are of a release).
-// The change that releases them moves them into `steps`, with captures.
-const next = [
+// Released, without a picture: each with its limit and its guide.
+const more = [
   {
-    title: "Repository Health",
-    text: "Audit one exact commit across documentation, architecture, tests, security and more. Findings come with their evidence and with what could not be checked, never a score. The ones you select become a specification draft; publishing and approving it stay separate decisions.",
-    limit: "It runs none of your tests or builds. The optional agent investigation needs Claude Code, and its findings are claims to check.",
+    title: "A deep audit, by an agent",
+    text: "After the fixed checks, Claude Code can investigate a copy of the audited commit, which it can only read.",
+    limit: "It needs Claude Code, and its findings are claims to check.",
     to: "/docs/guides/audit-repository",
     label: "How audits work",
   },
@@ -193,11 +197,10 @@ const link = "font-medium text-highlighted underline underline-offset-4";
       </ol>
     </section>
 
-    <section id="next" class="mt-16 scroll-mt-20" aria-labelledby="next-title" data-testid="desktop-next">
-      <h2 id="next-title" class="text-2xl font-bold text-highlighted">New with version 0.1.10</h2>
-      <p class="mt-3 max-w-3xl text-muted">Not in 0.1.9 or earlier. The version this page offers is {{ latest.version }}.</p>
+    <section id="more" class="mt-16 scroll-mt-20" aria-labelledby="more-title" data-testid="desktop-more">
+      <h2 id="more-title" class="text-2xl font-bold text-highlighted">Also in version {{ latest.version }}</h2>
       <ul class="mt-6 grid gap-8 border-t border-default pt-6 lg:grid-cols-3">
-        <li v-for="n in next" :key="n.title">
+        <li v-for="n in more" :key="n.title">
           <h3 class="text-lg font-semibold text-highlighted">{{ n.title }}</h3>
           <p class="mt-2 text-muted">{{ n.text }}</p>
           <p class="mt-2 text-sm text-muted">{{ n.limit }}</p>
@@ -208,10 +211,10 @@ const link = "font-medium text-highlighted underline underline-offset-4";
 
     <section id="connections" class="mt-16 scroll-mt-20" aria-labelledby="connections-title">
       <h2 id="connections-title" class="text-2xl font-bold text-highlighted">Sign-in and optional connections</h2>
-      <div class="mt-8 grid gap-10 lg:grid-cols-2">
-        <ProductCapture name="github-sign-in" />
-        <ProductCapture name="remote-connections" />
-      </div>
+      <ul class="mt-4 max-w-3xl list-disc space-y-2 pl-5 text-muted">
+        <li>Signing in is the GitHub CLI's own browser flow. The window shows its one-time code and never sees a password or a token.</li>
+        <li>Remote connections are optional. An event target is an HTTPS address you run, the repositories whose events it receives, and a signing secret kept in the system's credential store.</li>
+      </ul>
     </section>
 
     <section id="updates" class="mt-16 scroll-mt-20" aria-labelledby="updates-title">

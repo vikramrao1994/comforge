@@ -9,49 +9,49 @@ Overview: a job that needs approval and a blocked job come first.
 The review shows what an approval allows: specification digest, agent, commands, launches, expiry.
 
 3
-00:00:10.000 --> 00:00:12.500
+00:00:10.000 --> 00:00:12.700
 Approve one launch. Nothing starts without it.
 
 4
-00:00:12.600 --> 00:00:17.100
+00:00:12.800 --> 00:00:17.300
 The job, as its execution: each stage as the dispatcher records it.
 
 5
-00:00:17.200 --> 00:00:21.800
+00:00:17.400 --> 00:00:22.000
 The agent runs in its own checkout; its face lights only while it works.
 
 6
-00:00:21.800 --> 00:00:31.000
+00:00:22.000 --> 00:00:31.200
 Verification on the exact commit, then delivery.
 
 7
-00:00:31.000 --> 00:00:36.800
+00:00:31.200 --> 00:00:37.000
 A draft pull request. Merging it is yours.
 
 8
-00:00:36.900 --> 00:00:41.400
+00:00:37.100 --> 00:00:41.600
 An agent's question stops the job and waits for you.
 
 9
-00:00:41.500 --> 00:00:46.900
+00:00:41.700 --> 00:00:47.200
 Its text is the agent's own, marked untrusted. Your answer is bound to that one request.
 
 10
-00:00:46.900 --> 00:00:49.900
+00:00:47.300 --> 00:00:50.300
 Files: what the issue and the pull request carry, by kind.
 
 11
-00:00:49.900 --> 00:00:53.800
+00:00:50.400 --> 00:00:54.300
 Checked against its manifest, then shown. An HTML mockup is a picture: nothing in it runs.
 
 12
-00:00:53.900 --> 00:00:57.000
+00:00:54.300 --> 00:00:57.500
 A PDF is drawn page by page, read only.
 
 13
-00:00:57.100 --> 00:01:04.000
+00:00:57.500 --> 00:01:04.600
 A check before launch failed: no agent was started, and the job says what to fix.
 
 14
-00:01:04.100 --> 00:01:12.600
+00:01:04.700 --> 00:01:13.200
 Workflows: every stage, who decides it, and the jobs and agents at each.
