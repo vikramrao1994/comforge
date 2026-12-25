@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * One repository (issues #201, #206): Overview (its state and the one next step), Readiness (can a
+ * One repository, routed to the dispatcher or only a folder on this computer (issue #223): Overview (the
+ * one next step, and six things to do), Architecture (who imports whom), Readiness (can a
  * job's checks run here), Environment (the values its jobs get), Capabilities (what the agent may
  * do, and what is in force), Governance (its committed policies, and this computer's test-first
  * default) and Automation (this computer's route, after delivery, after merge). Environment,
@@ -8,25 +9,33 @@
  * reviewed and saved once; saving authorizes no job. A known description is shown at once from the
  * store and read again in the background.
  */
-import { computed, nextTick, onMounted, ref } from "vue";
+import { leaveAtOnce } from "../motion.ts";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import AppNotice from "../components/AppNotice.vue";
+import EmptyState from "../components/EmptyState.vue";
 import StatusTag from "../components/StatusTag.vue";
-import { AUDIT_LABEL, auditScopes } from "../audits.ts";
+import { AUDIT_LABEL, auditScopes, supportsAudits } from "../audits.ts";
 import { type Label, clockTime } from "../model.ts";
 import { readiness } from "../presentation.ts";
+import { localName, type Place, useWorkspace } from "../workspaceStore.ts";
 import { provideRepositoryDraft } from "../repositoryDraft.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { Onboarding, RepositoryHandle } from "../types.ts";
+import RepositoryArchitecture from "./repository/RepositoryArchitecture.vue";
 import RepositoryAutomation from "./repository/RepositoryAutomation.vue";
 import RepositoryCapabilities from "./repository/RepositoryCapabilities.vue";
 import RepositoryEnvironment from "./repository/RepositoryEnvironment.vue";
 import RepositoryGovernance from "./repository/RepositoryGovernance.vue";
 import RepositoryReadiness from "./repository/RepositoryReadiness.vue";
+import RepositoryRules from "./repository/RepositoryRules.vue";
+import WorkspaceHome from "./repository/WorkspaceHome.vue";
 
 const store = useDispatcher();
 const bridge = useBridge();
+const workspace = useWorkspace();
 const TABS = [
   { value: "overview", label: "Overview", icon: "i-lucide-layout-dashboard" },
+  { value: "architecture", label: "Architecture", icon: "i-lucide-network" },
   { value: "readiness", label: "Readiness", icon: "i-lucide-list-checks" },
   { value: "environment", label: "Environment", icon: "i-lucide-key-round" },
   { value: "capabilities", label: "Capabilities", icon: "i-lucide-shield-check" },
@@ -36,13 +45,19 @@ const TABS = [
 type Tab = (typeof TABS)[number]["value"];
 /** Routes of 0.1.5 keep working: Permissions is now Capabilities (its values: Environment). */
 const LEGACY: Record<string, Tab> = { permissions: "capabilities" };
-const asked = store.route.query ? (LEGACY[store.route.query] ?? store.route.query) : null;
-const tab = ref<Tab>(TABS.some((t) => t.value === asked) ? (asked as Tab) : "overview");
 const key = ref<string | null>(store.route.repositoryKey ?? null);
+/** `governance:validation`: a tab, and what to look at in it. */
+const [askedTab, askedFocus] = (store.route.query ?? "").split(":") as [string, string | undefined];
+const asked = askedTab ? (LEGACY[askedTab] ?? askedTab) : (workspace.tabs[key.value ?? ""] ?? workspace.localTabs[store.route.handle ?? ""] ?? null);
+const tab = ref<Tab>(TABS.some((t) => t.value === asked) ? (asked as Tab) : "overview");
+const focus = ref<string | undefined>(askedFocus);
+/** Where this page's facts are kept, for as long as it is open: a folder that is routed from here keeps them. */
+const place: Place = { key: key.value, handle: key.value ? null : (store.route.handle ?? null) };
+const known = computed(() => workspace.of(place));
 const repo = provideRepositoryDraft(key);
 const cached = key.value ? (store.repositories[key.value] ?? null) : null;
-const handle = ref<RepositoryHandle | null>(cached?.handle ?? null);
-const onboarding = ref<Onboarding | null>(cached?.onboarding ?? null);
+const handle = ref<RepositoryHandle | null>(cached?.handle ?? known.value.handle ?? workspace.localBy(place.handle));
+const onboarding = ref<Onboarding | null>(cached?.onboarding ?? known.value.onboarding);
 const problem = ref<string | null>(cached?.problem ?? null);
 const readAt = ref<number | null>(cached?.readAt ?? null);
 
@@ -54,6 +69,7 @@ async function describe() {
     problem.value = null;
     readAt.value = Date.now();
     const entry = key.value ? store.repositories[key.value] : undefined;
+    Object.assign(known.value, { onboarding: doctor.onboarding, handle: handle.value });
     if (entry) Object.assign(entry, { handle: handle.value, onboarding: doctor.onboarding, problem: null, readAt: readAt.value });
   } catch (error) {
     problem.value = (error as { message?: string }).message ?? "The repository could not be read.";
@@ -61,25 +77,30 @@ async function describe() {
 }
 onMounted(async () => {
   repo.reload();
-  void repo.readPolicy();
-  void repo.readCapabilities();
-  void repo.readCredentials();
+  if (key.value) {
+    void repo.readPolicy();
+    void repo.readCapabilities();
+    void repo.readCredentials();
+  }
   try {
     if (key.value) handle.value = await bridge.repositoryOpen(key.value);
-    else if (store.route.handle) {
-      // Chosen in the native picker a moment ago: ask for its description again by handle.
-      const doctor = await bridge.repositoryRead<{ onboarding: Onboarding }>(store.route.handle, "repositoryDoctor", { offline: true });
-      handle.value = { handle: store.route.handle, path: "", repository: null, remote: "none", head: null, branch: null };
-      onboarding.value = doctor.onboarding;
-      readAt.value = Date.now();
-      return;
+    else {
+      // A local folder: the native side names it again, with its branch and head as they are now.
+      await workspace.loadLocal(true);
+      handle.value = workspace.localBy(place.handle) ?? handle.value;
+      if (!handle.value) problem.value = "This folder is not open any more. Choose it again under Repositories.";
     }
   } catch (error) {
     problem.value = (error as { message?: string }).message ?? "The repository could not be opened.";
   }
+  if (!handle.value) return;
+  known.value.handle = handle.value;
+  // Its own files first: they are read in a moment, and the page is of use with them alone.
+  await workspace.look(place, handle.value.handle, supportsAudits(store.boot?.engine?.versions));
   await describe();
-  await repo.readCommitted(handle.value?.handle);
+  await repo.readCommitted(handle.value.handle);
 });
+watch(tab, (now) => workspace.visited({ key: key.value, handle: place.handle }, now), { immediate: true });
 
 const ready = computed(() => readiness(onboarding.value, problem.value));
 const STATE_DETAIL: Record<string, string> = {
@@ -100,14 +121,21 @@ async function onTabKey(event: KeyboardEvent) {
   document.getElementById(`tab-${tab.value}`)?.focus();
 }
 /** Switches tab from a button inside a panel (which goes away with it): focus moves to the tab. */
-async function openTab(next: Tab) {
-  tab.value = next;
+async function openTab(next: string, at?: string) {
+  if (!TABS.some((t) => t.value === next)) return;
+  focus.value = at;
+  tab.value = next as Tab;
   await nextTick();
   document.getElementById(`tab-${next}`)?.focus();
 }
 const inferred = computed(() => onboarding.value?.repository.branchStatus === "inferred");
 const routed = computed(() => (repo.identity.value.ok ? repo.identity.value.repository : null));
 const baseline = computed(() => onboarding.value?.trustedBaseline?.status ?? null);
+
+const health = computed(() => ({
+  name: "health" as const,
+  ...(key.value ? { repositoryKey: key.value } : { handle: place.handle ?? "" }),
+}));
 
 // ── Overview: each area's state at a glance, and where it is changed ────────────────────────
 const attention = computed(() => repo.bindings.value.filter((b) => repo.credentialOf(b.from) !== "present").length);
@@ -142,6 +170,12 @@ const automationDetail = computed(() =>
     : `CI after delivery: ${follow.value.ci ?? "off"} · reviews: ${follow.value.reviews === "authorized" ? "from the budget" : "ask each time"}`,
 );
 
+/** After a write of the repository's own files: what they say now. */
+async function refreshSetup() {
+  await describe();
+  if (handle.value) await workspace.look(place, handle.value.handle, false);
+}
+
 // ── Save ─────────────────────────────────────────────────────────────────────────────────
 const widenCount = computed(() => repo.changes.value.filter((c) => c.widens).length);
 const reviewing = ref(false);
@@ -153,23 +187,21 @@ function discard() {
   reviewing.value = false;
 }
 // A tab chosen anew: its panel rises in; the old one leaves at once (#201, R15).
-const leaveAtOnce = (_el: Element, done: () => void) => done();
 </script>
 
 <template>
   <UButton variant="ghost" color="neutral" size="sm" icon="i-lucide-arrow-left" class="back" @click="store.go({ name: 'repositories' })">Repositories</UButton>
   <div class="page-head">
     <div>
-      <h1 tabindex="-1">{{ routed ?? handle?.repository ?? "Repository" }}</h1>
-      <p v-if="onboarding" class="lead">
-        {{ onboarding.repository.languages.join(", ") || "No language detected" }} ·
-        {{ onboarding.repository.defaultBranch ?? "base branch unknown" }}<template v-if="inferred"> (inferred, not confirmed by the remote)</template>
+      <h1 tabindex="-1">{{ routed ?? (handle ? localName(handle) : null) ?? "Repository" }}</h1>
+      <p v-if="handle || onboarding" class="lead">
+        <template v-if="handle">{{ handle.branch ?? "no branch" }} · <code>{{ handle.head?.slice(0, 7) ?? "no commit" }}</code></template><template v-if="onboarding"> · {{ onboarding.repository.languages.join(", ") || "No language detected" }}<template v-if="inferred"> · base {{ onboarding.repository.defaultBranch }} (inferred, not confirmed by the remote)</template></template><template v-if="readAt"> · read {{ clockTime(new Date(readAt).toISOString()) }}</template>
       </p>
     </div>
     <div class="bar">
-      <StatusTag :label="stateLabel" />
+      <StatusTag v-if="key || onboarding" :label="stateLabel" />
       <!-- Issue #216: the audit starts from where the person is; the scope is preselected, never widened. -->
-      <UButton v-if="key" color="neutral" variant="outline" icon="i-lucide-stethoscope" @click="store.go({ name: 'health', repositoryKey: key, query: auditScopes(tab) })">{{ AUDIT_LABEL[tab] ?? "Audit repository" }}</UButton>
+      <UButton v-if="tab !== 'overview' && (key || handle)" color="neutral" variant="outline" icon="i-lucide-stethoscope" @click="store.go({ ...health, query: auditScopes(tab) })">{{ AUDIT_LABEL[tab] ?? "Audit repository" }}</UButton>
     </div>
   </div>
   <AppNotice v-if="problem" tone="error">{{ problem }}</AppNotice>
@@ -196,8 +228,9 @@ const leaveAtOnce = (_el: Element, done: () => void) => done();
 
   <Transition name="panel" @leave="leaveAtOnce">
   <div v-if="tab === 'overview'" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+    <WorkspaceHome :place="place" :handle="handle" @open="openTab" />
     <section class="pref-section" aria-labelledby="readiness-heading">
-      <h2 id="readiness-heading" class="pref-heading">At a glance</h2>
+      <h2 id="readiness-heading" class="pref-heading">Setup</h2>
       <div class="pref-group">
         <div class="pref-row">
           <div class="pref-text">
@@ -208,7 +241,7 @@ const leaveAtOnce = (_el: Element, done: () => void) => done();
           </div>
           <div class="pref-control">
             <StatusTag :label="ready.label" />
-            <UButton v-if="ready.action.tab !== 'overview'" size="sm" :color="ready.action.primary ? 'primary' : 'neutral'" :variant="ready.action.primary ? 'solid' : 'outline'" @click="openTab(ready.action.tab)">{{ ready.action.label }}</UButton>
+            <UButton v-if="ready.action.tab !== 'overview'" size="sm" color="neutral" variant="outline" @click="openTab(ready.action.tab)">{{ ready.action.label }}</UButton>
           </div>
         </div>
         <template v-if="key">
@@ -227,14 +260,6 @@ const leaveAtOnce = (_el: Element, done: () => void) => done();
               <span class="pref-description">{{ policyDetail }}</span>
             </span>
             <StatusTag :label="policyLabel" />
-          </button>
-          <button type="button" class="pref-row glance" @click="openTab('readiness')">
-            <UIcon name="i-lucide-list-checks" class="size-4 glance-icon" aria-hidden="true" />
-            <span class="pref-text">
-              <span class="pref-label">Readiness</span>
-              <span class="pref-description">Whether the repository's checks can run in a job here, before you approve one.</span>
-            </span>
-            <UIcon name="i-lucide-chevron-right" class="size-4" aria-hidden="true" />
           </button>
         </template>
         <button type="button" class="pref-row glance" @click="openTab('automation')">
@@ -269,20 +294,30 @@ const leaveAtOnce = (_el: Element, done: () => void) => done();
       </dl>
     </details>
   </div>
+  <div v-else-if="tab === 'architecture'" id="panel-architecture" role="tabpanel" aria-labelledby="tab-architecture">
+    <RepositoryArchitecture v-if="handle" :place="place" :handle="handle" @open="openTab" />
+  </div>
   <div v-else-if="tab === 'readiness'" id="panel-readiness" role="tabpanel" aria-labelledby="tab-readiness">
     <RepositoryReadiness v-if="key" @open="openTab" />
-    <AppNotice v-else>Readiness belongs to a routed repository. Add its route under Automation first.</AppNotice>
+    <EmptyState v-else title="Only for agent jobs" body="Whether a job's checks can run here is asked for a routed repository. Its declared checks are under Governance. A local folder needs none of this." icon="i-lucide-workflow">
+      <UButton color="neutral" variant="outline" @click="openTab('automation')">Route it to the dispatcher</UButton>
+    </EmptyState>
   </div>
   <div v-else-if="tab === 'environment'" id="panel-environment" role="tabpanel" aria-labelledby="tab-environment">
     <RepositoryEnvironment v-if="repo.entry.value" />
-    <AppNotice v-else>Values belong to a routed repository. Add its route under Automation first.</AppNotice>
+    <EmptyState v-else title="Only for agent jobs" body="Values are given to the jobs of a routed repository. A local folder needs none of this." icon="i-lucide-workflow">
+      <UButton color="neutral" variant="outline" @click="openTab('automation')">Route it to the dispatcher</UButton>
+    </EmptyState>
   </div>
   <div v-else-if="tab === 'capabilities'" id="panel-capabilities" role="tabpanel" aria-labelledby="tab-capabilities">
     <RepositoryCapabilities v-if="repo.entry.value" @open="openTab" />
-    <AppNotice v-else>Capabilities belong to a routed repository. Add its route under Automation first.</AppNotice>
+    <EmptyState v-else title="Only for agent jobs" body="What an agent may do is set for the jobs of a routed repository. A local folder needs none of this." icon="i-lucide-workflow">
+      <UButton color="neutral" variant="outline" @click="openTab('automation')">Route it to the dispatcher</UButton>
+    </EmptyState>
   </div>
   <div v-else-if="tab === 'governance'" id="panel-governance" role="tabpanel" aria-labelledby="tab-governance">
-    <RepositoryGovernance :handle="handle" :onboarding="onboarding" @refresh="describe" />
+    <RepositoryRules :place="place" :handle="handle" :focus="focus" />
+    <RepositoryGovernance :handle="handle" :onboarding="onboarding" :focus="focus" @refresh="refreshSetup" />
   </div>
   <div v-else id="panel-automation" role="tabpanel" aria-labelledby="tab-automation">
     <RepositoryAutomation v-model:repository-key="key" :handle="handle" />

@@ -554,6 +554,14 @@ export const ROUTES = {
     z.strictObject({ checkout, client: client.optional() }),
     (p) => ({ args: ["agent", "hooks", "status", ...opt(p.client, "--client")] }),
   ),
+  /**
+   * Issue #223: the published `comforge architecture plan` over the checkout as it is: each domain's
+   * imports, counted by the analyzers from static facts, with their coverage. It runs nothing of the
+   * repository and writes nothing.
+   */
+  architecturePlan: repositoryRoute("read", z.strictObject({ checkout }), () => ({
+    args: ["architecture", "plan"],
+  })),
   knowledgeStatus: repositoryRoute("read", z.strictObject({ checkout }), () => ({
     args: ["knowledge", "status"],
   })),

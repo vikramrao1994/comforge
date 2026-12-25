@@ -6,6 +6,7 @@
  * for the agent, its recorded attempts. Selecting reads only: the job's one action stays on its
  * card, and an authority change still goes through the native confirmation.
  */
+import { leaveAtOnce } from "../motion.ts";
 import { computed, ref, useId, watch } from "vue";
 import { expressionOf, identity } from "../agents.ts";
 import { type Execution, type ExecutionStage, type Fact, type StageId, WORKFLOW } from "../execution.ts";
@@ -60,7 +61,6 @@ const facts = computed<Fact[]>(() => [
   { icon: "i-lucide-file-text", label: "Source", value: stage.value.source.kind === "none" && stage.value.source.text.startsWith("inferred") ? stage.value.source.text : `${SOURCE[stage.value.source.kind]}${stage.value.source.kind === "none" ? "" : ` · ${stage.value.source.text}`}` },
   ...(stage.value.source.at ? [{ icon: "i-lucide-clock", label: "Recorded", value: shortTime(stage.value.source.at) }] : []),
 ]);
-const leaveAtOnce = (_el: Element, done: () => void) => done();
 const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delivery", "checks", "review"].includes(stage.value.id));
 </script>
 
@@ -73,7 +73,7 @@ const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delive
 
     <section :id="`${uid}-inspector`" class="exec-inspector" role="tabpanel" :aria-labelledby="`${uid}-stage-${stage.id}`">
       <!-- Another stage chosen: its facts rise in; the old ones leave at once. -->
-      <Transition name="panel" mode="out-in" @leave="leaveAtOnce">
+      <Transition name="panel" @leave="leaveAtOnce">
       <div :key="stage.id">
       <div class="row">
         <h3>{{ stage.name }}</h3>
@@ -83,7 +83,7 @@ const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delive
       <p v-if="stage.id !== execution.at" class="exec-summary">{{ stage.summary }}</p>
       <template v-if="stage.id === 'agent'">
         <p v-if="!stage.branches.length" class="muted">{{ stage.historyNote }}</p>
-        <TransitionGroup v-else tag="ol" name="list" class="exec-attempts" aria-label="Attempts">
+        <TransitionGroup v-else tag="ol" name="list" @leave="leaveAtOnce" class="exec-attempts" aria-label="Attempts">
           <li v-for="(b, i) in stage.branches" :key="b.id">
             <p v-if="i > 0 && b.runner && stage.branches[i - 1]?.runner && b.runner !== stage.branches[i - 1]?.runner" class="exec-handoff">
               Handed over from {{ identity(stage.branches[i - 1]?.runner).name }} to {{ identity(b.runner).name }} (recorded)

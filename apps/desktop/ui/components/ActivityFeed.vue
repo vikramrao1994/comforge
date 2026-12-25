@@ -7,6 +7,7 @@
  * Older rows load on request without moving what is on screen. The first read and the read after
  * a reconnect arrive without motion.
  */
+import { leaveAtOnce } from "../motion.ts";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { arrivalMode, type Guide, guide, rowsOf, window as windowOf } from "../feed.ts";
 import { clockTime, shortTime } from "../model.ts";
@@ -82,7 +83,7 @@ async function earlier() {
       <UButton v-if="shown.hidden" color="neutral" variant="ghost" size="xs" icon="i-lucide-chevrons-up" class="feed-earlier" @click="earlier">Show {{ Math.min(PAGE, shown.hidden) }} earlier of {{ shown.hidden }}</UButton>
       <!-- The scroller is the live log (new rows are announced politely); the list keeps its semantics. -->
       <div ref="list" class="feed-scroll" role="log" aria-live="polite" tabindex="0" aria-label="Recorded activity, oldest first" @wheel.passive="intent" @touchmove.passive="intent" @keydown="intent" @scroll.passive="onScroll">
-      <TransitionGroup tag="ol" name="arrive" class="feed-list" :class="{ 'feed-quiet': mode === 'none' }">
+      <TransitionGroup tag="ol" name="arrive" @leave="leaveAtOnce" class="feed-list" :class="{ 'feed-quiet': mode === 'none' }">
         <li v-for="r in shown.rows" :key="r.key" class="feed-row" :data-tone="r.tone">
           <time :datetime="r.at" :title="r.count > 1 ? `${shortTime(r.first)} to ${shortTime(r.at)}` : shortTime(r.at)">{{ clockTime(r.at) }}</time>
           <span class="feed-actor">{{ r.actor }}<template v-if="r.attempt"> · attempt {{ r.attempt }}</template></span>

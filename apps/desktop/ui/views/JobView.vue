@@ -5,6 +5,7 @@
  * lifecycle rail beside the recorded activity, and the technical details on request. Every word
  * comes from presentation.ts; this file decides placement only.
  */
+import { leaveAtOnce } from "../motion.ts";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import ActivityFeed from "../components/ActivityFeed.vue";
 import ArtifactsPanel from "../components/ArtifactsPanel.vue";
@@ -167,7 +168,6 @@ async function onTabKey(event: KeyboardEvent) {
   await nextTick();
   document.getElementById(`job-tab-${tab.value}`)?.focus();
 }
-const leaveAtOnce = (_el: Element, done: () => void) => done();
 
 const open = (kind: "issue" | "pull", n: number | null | undefined) => {
   if (job.value && n) void bridge.openLink(kind, job.value.repository, n).catch(store.fail);

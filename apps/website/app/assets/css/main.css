@@ -249,7 +249,7 @@
 .agent-avatar .ear, .agent-avatar .antenna-tip { fill: var(--agent-accent); }
 .agent-avatar .antenna, .agent-avatar .mouth { stroke: var(--agent-accent); stroke-width: 1.5; stroke-linecap: round; }
 .agent-avatar .visor { fill: color-mix(in oklab, var(--agent-accent) 55%, var(--ui-text-highlighted)); }
-.agent-avatar .eye { fill: var(--agent-sheet, var(--ui-bg)); opacity: 0.55; transition: opacity var(--motion-base) var(--motion-ease-standard), fill var(--motion-base) var(--motion-ease-standard); }
+.agent-avatar .eye { fill: var(--agent-sheet, var(--ui-bg)); opacity: 0.55; }
 /* Lit only for an observed activity (running, verifying); one transition when it changes. */
 .agent-avatar[data-active] .eye { fill: var(--site-signal); opacity: 1; }
 .agent-badge { position: absolute; right: -2px; bottom: -2px; width: 35%; height: 35%; min-width: 7px; min-height: 7px; border-radius: 999px; border: 2px solid var(--agent-sheet, var(--ui-bg)); background: var(--ui-border-accented); }
@@ -270,6 +270,7 @@
 /* Motion: a closed vocabulary (docs/contributing/website-frontend.md#motion). Every transition
    uses these tokens; reduced motion collapses them here, once, for the whole site. */
 :root {
+  --motion-press: 100ms; /* the answer to a press, in Comforge Studio (#223 R2) */
   --motion-fast: 160ms; /* feedback: copy, press, toggle */
   --motion-base: 240ms; /* state change: decision, metric, stage */
   --motion-slow: 520ms; /* entrance: one-shot reveal, progress */
@@ -280,7 +281,7 @@
   --motion-ambient: 1800ms;
 }
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion-fast: 0.01ms; --motion-base: 0.01ms; --motion-slow: 0.01ms; --motion-ambient: 0.01ms; }
+  :root { --motion-fast: 0.01ms; --motion-base: 0.01ms; --motion-slow: 0.01ms; --motion-ambient: 0.01ms; --motion-press: 0.01ms; }
 }
 
 /* One-shot reading-focus reveal (useReveal): armed only on content that was wholly unseen at

@@ -57,10 +57,10 @@ describe("the window's design", () => {
     }
   });
 
-  test("every transition the window names is defined, by the website (state) or the window (view, list, panel, arrive)", () => {
+  test("every transition the window names is defined, by the website (state) or the window (view, list, panel, arrive, step)", () => {
     const css = `${MAIN_CSS}\n${text("ui/styles.css")}`;
     const names = new Set(sources.flatMap((s) => [...s.text.matchAll(/<Transition(?:Group)?\b[^>]*\bname="([a-z-]+)"/g)].map((m) => m[1] as string)));
-    expect([...names].sort()).toEqual(["arrive", "list", "panel", "state", "view"]);
+    expect([...names].sort()).toEqual(["arrive", "list", "panel", "state", "step", "view"]);
     for (const name of names) expect([name, css.includes(`.${name}-enter-active`)]).toEqual([name, true]);
   });
 
@@ -74,11 +74,26 @@ describe("the window's design", () => {
 
   test("the motion vocabulary is the website's: the window defines no timing or curve of its own", () => {
     for (const s of sources) expect([s.path, /--motion-[a-z-]+\s*:(?!\s*0\.01ms)/.test(s.text)]).toEqual([s.path, false]);
+    expect(MAIN_CSS).toMatch(/--motion-press: 100ms/);
     expect(MAIN_CSS).toMatch(/--motion-fast: 160ms/);
     expect(MAIN_CSS).toMatch(/--motion-base: 240ms/);
     expect(MAIN_CSS).toMatch(/--motion-slow: 520ms/);
     expect(MAIN_CSS).toMatch(/--motion-ease-standard: cubic-bezier\(0\.4, 0, 0\.2, 1\)/);
     expect(MAIN_CSS).toMatch(/--motion-ease-entrance: cubic-bezier\(0\.16, 1, 0\.3, 1\)/);
+  });
+
+  test("only opacity, transform and colour change over time: no shadow, no size, no place, nothing kept ready (#223, R2)", () => {
+    const allowed = ["opacity", "transform", "color", "background-color", "border-color", "stroke", "none"];
+    for (const s of sources.filter((x) => /\.(css|vue)$/.test(x.path))) {
+      for (const [, value] of s.text.matchAll(/(?<![-\w])transition\s*:\s*([^;}]+)/g))
+        for (const part of (value as string).split(/,(?![^(]*\))/))
+          expect([s.path, allowed.includes(part.trim().split(/\s/)[0] as string), part.trim()]).toEqual([s.path, true, part.trim()]);
+      expect([s.path, /will-change|transition-all/.test(s.text)]).toEqual([s.path, false]);
+    }
+  });
+
+  test("no transition of the window makes a new state wait for the old one, or a row travel (#223, R2)", () => {
+    for (const s of sources) expect([s.path, /mode="(out-in|in-out)"|-move\s*[,{]/.test(s.text)]).toEqual([s.path, false]);
   });
 
   test("the content security policy is exactly this, in the package and in the preview (issue #208 added media-src blob:, nothing else)", () => {

@@ -64,6 +64,8 @@ test("a question answered, then a blocked job retried", async ({ page }) => {
 
 test("a policy edit whose write is refused as stale keeps the draft", async ({ page }) => {
   await open(page, "inbox", "repository");
+  await page.locator("summary", { has: page.locator("#policy-editor") }).focus();
+  await page.keyboard.press("Enter");
   const editor = page.locator('[aria-labelledby="policy-editor"]');
   await editor.scrollIntoViewIfNeeded();
   await editor.getByLabel("Command 1", { exact: true }).fill("go test -race ./...");
@@ -114,6 +116,7 @@ test("navigation between screens, and back to the row that was opened", async ({
 
 test("onboarding: the setup stages and the GitHub sign-in code", async ({ page }) => {
   await open(page, "signin", "setup");
+  await page.locator("details.setup-dispatcher > summary").click();
   await press(page, /Sign in with GitHub/);
   await page.waitForTimeout(2000);
 });

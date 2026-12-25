@@ -45,6 +45,10 @@ export interface Bridge {
   configSave(draft: Json, expectedRevision: string | null): Promise<Json>;
   repositoryPick(): Promise<RepositoryHandle>;
   repositoryOpen(key: string): Promise<RepositoryHandle>;
+  /** Issue #223: the folders chosen in the picker before, newest first, that are still checkouts. */
+  repositoryRecent(): Promise<RepositoryHandle[]>;
+  /** Takes a folder off that list, and answers with what is left. The folder is not touched. */
+  repositoryForget(handle: string): Promise<RepositoryHandle[]>;
   repositoryIdentity(handle: string): Promise<{ repository: string; repositoryId: number }>;
   repositoryRead<T = Json>(handle: string, method: string, params?: Json): Promise<T>;
   repositoryPreview(
@@ -181,6 +185,8 @@ export function nativeBridge(invoke: Invoke, listen: Listen): Bridge {
     configSave: (draft, expectedRevision) => call("config_save", { draft, expectedRevision }),
     repositoryPick: () => call("repository_pick"),
     repositoryOpen: (key) => call("repository_open", { key }),
+    repositoryRecent: () => call("repository_recent"),
+    repositoryForget: (handle) => call("repository_forget", { handle }),
     repositoryIdentity: (handle) => call("repository_identity", { handle }),
     repositoryRead: (handle, method, params = {}) =>
       call("repository_read", { handle, method, params }),

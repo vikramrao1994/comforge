@@ -11,8 +11,7 @@ use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 /// Everything written within this time is one signal: a burst is at most fifty a second.
@@ -40,6 +39,38 @@ impl Change {
 
 type Listener = Box<dyn Fn(Change) + Send>;
 
+/// The one thing that waits to be said: the most that happened since the last signal. Whatever
+/// is written, and however slowly the window listens, this is all that is held (issue #223: it was a
+/// queue, which a listener slower than the writes let grow without end).
+#[derive(Default)]
+pub struct Waiting {
+    most: Mutex<(Option<Change>, bool)>,
+    heard: Condvar,
+}
+
+impl Waiting {
+    pub fn say(&self, change: Change) {
+        let mut most = self.most.lock().unwrap();
+        most.0 = most.0.max(Some(change));
+        self.heard.notify_one();
+    }
+    fn end(&self) {
+        self.most.lock().unwrap().1 = true;
+        self.heard.notify_one();
+    }
+    /// Waits for a change, then as long as a burst is gathered, and takes the most of it. What is said
+    /// afterwards is the next one, so the last write is always followed by a signal.
+    fn next(&self) -> Option<Change> {
+        let most = self.heard.wait_while(self.most.lock().unwrap(), |(change, ended)| change.is_none() && !*ended).unwrap();
+        if most.1 {
+            return None;
+        }
+        drop(most);
+        std::thread::sleep(GATHER);
+        self.most.lock().unwrap().0.take()
+    }
+}
+
 struct Watched {
     path: PathBuf,
     /// The directory itself, not its name: one made anew under the same name is watched anew.
@@ -51,7 +82,7 @@ struct Watched {
 
 pub struct Changes {
     listener: Arc<Mutex<Option<Listener>>>,
-    signals: Mutex<Sender<Change>>,
+    waiting: Arc<Waiting>,
     watched: Mutex<Option<Watched>>,
     broken: Arc<AtomicBool>,
     /// The directory that could not be watched, and when.
@@ -85,10 +116,8 @@ fn meaning(event: &Event) -> Option<Change> {
     Some(if !event.paths.is_empty() && event.paths.iter().all(heartbeat) { Change::Heartbeat } else { Change::Record })
 }
 
-fn gather(signals: Receiver<Change>, listener: Arc<Mutex<Option<Listener>>>) {
-    while let Ok(first) = signals.recv() {
-        std::thread::sleep(GATHER);
-        let most = signals.try_iter().fold(first, Change::max);
+fn gather(waiting: &Waiting, listener: &Mutex<Option<Listener>>) {
+    while let Some(most) = waiting.next() {
         if let Some(tell) = listener.lock().unwrap().as_ref() {
             tell(most);
         }
@@ -97,11 +126,17 @@ fn gather(signals: Receiver<Change>, listener: Arc<Mutex<Option<Listener>>>) {
 
 impl Default for Changes {
     fn default() -> Self {
-        let (tx, rx) = channel();
+        let waiting: Arc<Waiting> = Arc::default();
         let listener: Arc<Mutex<Option<Listener>>> = Arc::default();
-        let to = listener.clone();
-        std::thread::spawn(move || gather(rx, to));
-        Self { listener, signals: Mutex::new(tx), watched: Mutex::default(), broken: Arc::default(), refused: Mutex::default() }
+        let (from, to) = (waiting.clone(), listener.clone());
+        std::thread::spawn(move || gather(&from, &to));
+        Self { listener, waiting, watched: Mutex::default(), broken: Arc::default(), refused: Mutex::default() }
+    }
+}
+
+impl Drop for Changes {
+    fn drop(&mut self) {
+        self.waiting.end();
     }
 }
 
@@ -113,7 +148,7 @@ impl Changes {
 
     /// Something this process knows changed without a file (the runtime child started or ended).
     pub fn say(&self, change: Change) {
-        let _ = self.signals.lock().unwrap().send(change);
+        self.waiting.say(change);
     }
 
     /// Watches this directory from now on, and says whether it does. Called with every refresh: it
@@ -135,13 +170,19 @@ impl Changes {
             return false;
         }
         *refused = Some((inode, Instant::now()));
-        let signals = self.signals.lock().unwrap().clone();
         #[cfg(target_os = "macos")]
-        let nearby = crate::nearby::Nearby::watch(&path, signals.clone());
+        let nearby = {
+            let waiting = self.waiting.clone();
+            crate::nearby::Nearby::watch(&path, move |change| {
+                waiting.say(change);
+                true
+            })
+        };
+        let waiting = self.waiting.clone();
         let failed = self.broken.clone();
         let made = notify::recommended_watcher(move |event: notify::Result<Event>| {
             if let Some(change) = heard(event, &failed) {
-                let _ = signals.send(change);
+                waiting.say(change);
             }
         });
         let Ok(mut watcher) = made else { return false };
@@ -163,6 +204,7 @@ impl Changes {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::mpsc::{channel, Receiver};
 
     fn rig() -> (Changes, Receiver<Change>, tempfile::TempDir) {
         let changes = Changes::default();
@@ -238,6 +280,40 @@ mod tests {
         assert_eq!(next(&rx), Some(Change::Record));
         let more = std::iter::from_fn(|| rx.recv_timeout(Duration::from_millis(300)).ok()).count();
         assert!(more as u128 <= took.as_millis() / 20 + 2, "{more} signals in {took:?}");
+    }
+
+    #[test]
+    fn a_listener_slower_than_the_writes_holds_one_change_and_hears_the_last() {
+        let changes = Changes::default();
+        let (tx, rx) = channel();
+        changes.listen(move |c| {
+            std::thread::sleep(Duration::from_millis(150));
+            let _ = tx.send(c);
+        });
+        // A minute of the fastest writer in a moment: a queue would hold them all.
+        for n in 0..200_000 {
+            changes.say(if n % 1000 == 7 { Change::Record } else { Change::Heartbeat });
+        }
+        std::thread::sleep(Duration::from_millis(400));
+        changes.say(Change::Lost);
+        let mut said = Vec::new();
+        while let Ok(c) = rx.recv_timeout(Duration::from_millis(600)) {
+            said.push(c);
+        }
+        assert!(said.len() <= 8, "{} signals", said.len());
+        assert!(said.contains(&Change::Record));
+        assert_eq!(said.last(), Some(&Change::Lost));
+    }
+
+    #[test]
+    fn its_thread_ends_with_it() {
+        let changes = Changes::default();
+        let (tx, rx) = channel();
+        changes.listen(move |c| {
+            let _ = tx.send(c);
+        });
+        drop(changes);
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)), Err(std::sync::mpsc::RecvTimeoutError::Disconnected));
     }
 
     #[test]

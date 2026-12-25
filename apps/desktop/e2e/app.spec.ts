@@ -37,6 +37,10 @@ const activate = async (page: Page, control: Locator) => {
   await control.focus();
   await page.keyboard.press("Enter");
 };
+/** The policy editor is folded until it is wanted (#223, R1). */
+const unfold = async (page: Page) => {
+  await activate(page, page.locator("summary", { has: page.locator("#policy-editor") }));
+};
 const shot = async (page: Page, name: string) => {
   await settle(page);
   await page.screenshot({ path: `test-results/screens/${test.info().project.name}-${name}.png` });
@@ -47,7 +51,7 @@ test("renders styled under the packaged content security policy", async ({ page 
   await expect(page.locator("h1")).toHaveText("Overview");
   // Styled, not a bare document: the shell is a two-column grid and the action is a filled button.
   expect(await page.locator(".frame").evaluate((el) => getComputedStyle(el).display)).toBe("grid");
-  const action = page.getByRole("button", { name: "Review approval" });
+  const action = page.locator(".next-step [data-primary]");
   expect(await action.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
   expect(await page.locator("svg").count()).toBeGreaterThan(3);
   expect(violations).toEqual([]);
@@ -73,9 +77,9 @@ test("the whole approval flow works from the keyboard", async ({ page, browserNa
   await expect(page.locator("a.skip")).toBeFocused();
   for (let i = 0; i < 30; i += 1) {
     await page.keyboard.press(tab);
-    if (await page.getByRole("button", { name: "Review approval" }).evaluate((el) => el === document.activeElement)) break;
+    if (await page.locator(".next-step [data-primary]").evaluate((el) => el === document.activeElement)) break;
   }
-  await expect(page.getByRole("button", { name: "Review approval" })).toBeFocused();
+  await expect(page.locator(".next-step [data-primary]")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator("h1")).toHaveText("Review authorization");
   await expect(page.locator("h1")).toBeFocused();
@@ -92,7 +96,7 @@ test("the whole approval flow works from the keyboard", async ({ page, browserNa
 
 test("a question is answered from the keyboard, and the agent's text is marked untrusted", async ({ page }) => {
   await open(page, "question");
-  await activate(page, page.getByRole("button", { name: "Answer" }));
+  await activate(page, page.locator(".next-step [data-primary]"));
   await expect(page.getByText("From the agent · untrusted text")).toBeVisible();
   await expect(page.getByRole("button", { name: /Send answer/ })).toBeDisabled();
   await page.getByLabel("Your answer").fill("Version 2");
@@ -104,7 +108,9 @@ test("a question is answered from the keyboard, and the agent's text is marked u
 
 test("navigation, setup and a narrow window", async ({ page }) => {
   await open(page, "empty");
-  await expect(page.locator("h1")).toHaveText("Set up your dispatcher");
+  await expect(page.locator("h1")).toHaveText("Open a repository");
+  await page.locator("details.setup-dispatcher > summary").focus();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: /Start listening/ })).toBeDisabled();
   await shot(page, "setup");
   await open(page, "inbox");
@@ -123,6 +129,7 @@ for (const scheme of ["light", "dark"] as const)
     await page.emulateMedia({ colorScheme: scheme });
     await open(page, "inbox", "governance");
     await expect(page.getByRole("heading", { name: "Policies and configuration" })).toBeVisible();
+    await unfold(page);
     await settle(page);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
@@ -133,6 +140,7 @@ for (const scheme of ["light", "dark"] as const)
 
 test("a policy edit is reviewed from the keyboard: the engine's verdict and the exact difference come first", async ({ page }) => {
   const violations = await open(page, "inbox", "governance");
+  await unfold(page);
   const editor = page.locator('[aria-labelledby="policy-editor"]');
   await editor.getByLabel("Command 1", { exact: true }).fill("go test -race ./...");
   await activate(page, editor.getByRole("button", { name: "Use these commands" }));
@@ -152,6 +160,7 @@ test("a policy edit is reviewed from the keyboard: the engine's verdict and the 
 
 test("screenshot: a policy edit under review (synthetic data)", async ({ page }) => {
   await open(page, "inbox", "governance");
+  await unfold(page);
   const editor = page.locator('[aria-labelledby="policy-editor"]');
   await editor.getByLabel("Command 1", { exact: true }).fill("go test -race ./...");
   await activate(page, editor.getByRole("button", { name: "Use these commands" }));
@@ -177,6 +186,8 @@ for (const scheme of ["light", "dark"] as const)
 
 test("GitHub sign-in shows the CLI's one-time code, accessibly, and asks for no credential", async ({ page }) => {
   const violations = await open(page, "signin", "setup");
+  await page.locator("details.setup-dispatcher > summary").focus();
+  await page.keyboard.press("Enter");
   await activate(page, page.getByRole("button", { name: "Sign in with GitHub" }));
   await expect(page.getByText("AB12-CD34")).toBeVisible();
   expect(await page.locator('input[type="password"]').count()).toBe(0);
@@ -313,6 +324,8 @@ test("repository tabs follow the keyboard pattern: arrows move and select, one t
   await open(page, "inbox", "repository");
   const overview = page.getByRole("tab", { name: "Overview" });
   await overview.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Architecture" })).toBeFocused();
   await page.keyboard.press("ArrowRight");
   const readiness = page.getByRole("tab", { name: "Readiness" });
   await expect(readiness).toBeFocused();

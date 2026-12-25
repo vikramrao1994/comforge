@@ -166,8 +166,11 @@ read-only check, but a prompt is not a restriction: your client's own permission
 ## Use it in Comforge Studio
 
 **Repository Health** plans, runs, follows and compares audits, and opens a draft in **New
-specification**. Buttons on a repository's tabs and in Knowledge preselect the matching scope. It needs
-Studio 0.1.10 or later; an earlier one has no such screen.
+specification**. **Run quick audit** plans and starts every fixed check in one step; **Choose checks** shows
+the plan first, and a deep audit always goes through it and a system dialog. Buttons on a repository's tabs
+and in Knowledge preselect the matching scope. It needs Studio 0.1.10 or later; since 0.1.12 any
+[folder you choose](dispatcher-desktop.md#open-a-repository-without-the-dispatcher) can be audited, with no
+dispatcher and no GitHub account.
 
 ## Send the events elsewhere
 

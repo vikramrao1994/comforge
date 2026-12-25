@@ -8,7 +8,7 @@ import { atLeast } from "./permissions.ts";
 
 export const SCOPES = [
   { value: "documentation", label: "Documentation", icon: "i-lucide-book-open" },
-  { value: "architecture", label: "Architecture", icon: "i-lucide-workflow" },
+  { value: "architecture", label: "Architecture", icon: "i-lucide-network" },
   { value: "validation", label: "Validation", icon: "i-lucide-flask-conical" },
   { value: "security", label: "Security", icon: "i-lucide-shield-check" },
   { value: "agent-readiness", label: "Agent readiness", icon: "i-lucide-bot" },
@@ -199,15 +199,15 @@ export const ASSURANCE: Record<Finding["assurance"], { label: Label; detail: str
 };
 
 export const CHECK_LABEL: Record<CheckState, Label> = {
-  pending: { text: "Waiting", tone: "neutral" },
-  running: { text: "Running", tone: "info" },
+  pending: { text: "Waiting", tone: "neutral", state: "pending" },
+  running: { text: "Running", tone: "info", state: "running" },
   pass: { text: "No finding", tone: "ok" },
   findings: { text: "Findings", tone: "warn" },
   incomplete: { text: "Incomplete", tone: "warn" },
   "not-applicable": { text: "Not applicable", tone: "neutral" },
   "not-checked": { text: "Not checked", tone: "neutral" },
-  failed: { text: "Failed", tone: "error" },
-  cancelled: { text: "Cancelled", tone: "neutral" },
+  failed: { text: "Failed", tone: "error", state: "failed" },
+  cancelled: { text: "Cancelled", tone: "neutral", state: "cancelled" },
 };
 export const CHECK_NAMES: Record<string, string> = {
   "documentation.readme": "README",
@@ -277,7 +277,7 @@ const IDLE: CheckState[] = ["not-applicable", "not-checked"];
 /** One category of a run: what its checks and findings say, never more. */
 export function category(
   scope: Scope,
-  run: Pick<Run, "checks" | "scopes"> | null,
+  run: (Pick<Run, "checks" | "scopes"> & { hasReport?: boolean }) | null,
   findings: readonly Finding[] | null,
 ): Category {
   const of = (text: string, tone: Label["tone"], detail: string): Category => ({
@@ -289,7 +289,9 @@ export function category(
   const checks = run.checks.filter((c) => c.scope === scope && !c.id.startsWith("deep."));
   const active = checks.filter((c) => c.state === "running" || c.state === "pending");
   const ran = checks.filter((c) => !IDLE.includes(c.state));
-  const parts = `${ran.length} of ${checks.length} check${checks.length === 1 ? "" : "s"} applied`;
+  // Finished is what a check did, not that it was meant to: one that waits, runs or was stopped did not.
+  const finished = checks.filter((c) => c.state === "pass" || c.state === "findings");
+  const parts = `${finished.length} of ${checks.length} check${checks.length === 1 ? "" : "s"} finished`;
   if (active.length > 0) return of("Checking", "info", parts);
   const mine = (findings ?? []).filter((f) => f.scope === scope && f.severity !== "info");
   const broken = checks.filter((c) => ["incomplete", "failed", "cancelled"].includes(c.state));
@@ -312,26 +314,42 @@ export function category(
       ? of("Not checked", "neutral", reasonWords(code) ?? "Nothing ran")
       : of("Not applicable", "neutral", reasonWords(code) ?? "Nothing applies");
   }
-  return findings === null ? of("Read the report", "neutral", parts) : of("Healthy", "ok", parts);
+  if (findings === null)
+    return run.hasReport === false
+      ? of("No report", "neutral", parts)
+      : of("Read the report", "neutral", parts);
+  // Nothing found in a part is not a healthy whole: green needs every check, and every file of each.
+  const part =
+    checks.some((c) => c.state === "not-checked") ||
+    checks.some((c) => c.coverage && c.coverage.checked < c.coverage.expected);
+  return part ? of("Partly checked", "info", parts) : of("Healthy", "ok", parts);
 }
 
 export const RUN_LABEL: Record<RunState, Label> = {
   planned: { text: "Planned", tone: "neutral" },
-  running: { text: "In progress", tone: "info" },
-  completed: { text: "Completed", tone: "ok" },
+  running: { text: "In progress", tone: "info", state: "running" },
+  completed: { text: "Completed", tone: "ok", state: "complete" },
   incomplete: { text: "Incomplete", tone: "warn" },
-  failed: { text: "Failed", tone: "error" },
-  cancelled: { text: "Cancelled", tone: "neutral" },
+  failed: { text: "Failed", tone: "error", state: "failed" },
+  cancelled: { text: "Cancelled", tone: "neutral", state: "cancelled" },
 };
 
 export interface FindingFilter {
   scope: Scope | "all";
+  severity?: Severity | "all";
   query: string;
 }
+/** How many findings have each severity, worst first; a severity nobody reported is left out. */
+export const severities = (findings: readonly Pick<Finding, "severity">[]) =>
+  SEVERITY_ORDER.map((severity) => ({
+    severity,
+    count: findings.filter((f) => f.severity === severity).length,
+  })).filter((s) => s.count > 0);
 export function filtered(findings: readonly Finding[], f: FindingFilter): Finding[] {
   const words = f.query.toLowerCase().split(/\s+/).filter(Boolean);
   return findings
     .filter((x) => f.scope === "all" || x.scope === f.scope)
+    .filter((x) => !f.severity || f.severity === "all" || x.severity === f.severity)
     .filter((x) => {
       const hay = `${x.title} ${x.explanation} ${x.ruleId}`.toLowerCase();
       return words.every((w) => hay.includes(w));
@@ -354,6 +372,15 @@ export function progress(run: Pick<Run, "checks">): { done: number; total: numbe
   return { done: over, total: run.checks.length };
 }
 
-/** A report as the text to copy: the record itself, already masked by the engine. */
+/** What a category's checks read, of what they expected to: evidence, never a share of health. */
+export function coverage(scope: Scope, run: Pick<Run, "checks"> | null): string | null {
+  const read = (run?.checks ?? []).filter((c) => c.scope === scope && c.coverage);
+  if (read.length === 0) return null;
+  const most = read.reduce((a, b) =>
+    (b.coverage?.expected ?? 0) > (a.coverage?.expected ?? 0) ? b : a,
+  );
+  return `${most.coverage?.checked} of ${most.coverage?.expected} read`;
+}
+
 export const compactTokens = (n: number): string =>
   n >= 1000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1)}k` : String(n);

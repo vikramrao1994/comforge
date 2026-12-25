@@ -46,7 +46,7 @@
 }
 /* The person's own "reduce motion" (Settings › Appearance): the same collapse main.css applies
    for the system preference, once, for every transition in the window. */
-:root[data-motion="reduce"] { --motion-fast: 0.01ms; --motion-base: 0.01ms; --motion-slow: 0.01ms; }
+:root[data-motion="reduce"] { --motion-fast: 0.01ms; --motion-base: 0.01ms; --motion-slow: 0.01ms; --motion-press: 0.01ms; }
 :root[data-motion="reduce"] .chip:active { transform: none; }
 /* A loading spinner (Nuxt UI's, while a request the person started is in flight) is the one motion
    that repeats; with reduced motion, from the system or the person, it stands still and the
@@ -129,8 +129,11 @@ strong { color: var(--ui-text-highlighted); }
 .list > * { padding: var(--desk-space-3) 0; border-bottom: 1px solid var(--ui-border); }
 .list > *:last-child { border-bottom: 0; }
 .tabs { display: flex; gap: var(--desk-space-1); border-bottom: 1px solid var(--ui-border); margin: var(--desk-space-4) 0; }
-.tabs [role="tab"] { box-shadow: inset 0 0 0 var(--ui-primary); transition: box-shadow var(--motion-fast) var(--motion-ease-standard); }
-.tabs [aria-selected="true"] { font-weight: 600; box-shadow: inset 0 -2px 0 var(--ui-primary); }
+.tabs [role="tab"] { position: relative; }
+/* The chosen one's line is drawn in every tab and shown in one: only its opacity changes. */
+.tabs [role="tab"]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 -2px 0 var(--ui-primary); opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) var(--motion-ease-standard); }
+.tabs [aria-selected="true"] { font-weight: 600; }
+.tabs [role="tab"][aria-selected="true"]::after { opacity: 1; }
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--desk-space-1) var(--desk-space-5); margin: var(--desk-space-2) 0; }
 dl.facts dt { color: var(--ui-text-muted); }
 dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywhere; }
@@ -182,20 +185,35 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 .skeleton.mid { width: 65%; }
 .toolbar { display: flex; gap: var(--desk-space-3); align-items: end; flex-wrap: wrap; margin-top: var(--desk-space-4); }
 .toolbar .search { flex: 1 1 16rem; }
-.segmented { display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 999px; padding: 2px; gap: 2px; }
+.segmented { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--border-subtle); border-radius: 1.125rem; padding: 2px; gap: 2px; }
 .segmented button { border-radius: 999px; }
 .segmented [aria-pressed="true"] { font-weight: 600; }
 
 /* ── Motion: each class names one real transition (desktop-frontend.md#motion) ───────────── */
 /* A new screen: the content fades in; the old one leaves at once, so nothing waits on motion. */
-.view-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
-.view-enter-from { opacity: 0; transform: translateY(4px); }
+.view-enter-active, .panel-enter-active, .step-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-entrance), transform var(--motion-fast) var(--motion-ease-entrance); }
+.view-enter-from { opacity: 0.4; transform: translateY(4px); }
 /* A tab's panel, or the inspector's stage, chosen anew: it rises in; the old one leaves at once (#201, R15). */
-.panel-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
-.panel-enter-from { opacity: 0; transform: translateY(3px); }
-/* A list whose rows arrive or reorder after a recorded change; a leaving row goes at once. */
-.list-move, .list-enter-active { transition: opacity var(--motion-base) var(--motion-ease-standard), transform var(--motion-base) var(--motion-ease-standard); }
-.list-enter-from { opacity: 0; transform: translateY(-4px); }
+.panel-enter-from { opacity: 0.4; transform: translateY(3px); }
+/* A row that a recorded change brought; a leaving row goes at once, and the rows that stay take their
+   place at once: a button never travels under the pointer (#223, R2). */
+.list-enter-active { transition: opacity var(--motion-base) var(--motion-ease-entrance), transform var(--motion-base) var(--motion-ease-entrance); }
+.list-enter-from { opacity: 0.4; transform: translateY(-4px); }
+/* A row that only changed its place, or that says a stop, and a toast that says one, are simply there. */
+.job-row.list-enter-from:not([data-arrived]), .toast.list-enter-from:is([data-tone="error"], [data-tone="warn"]) { opacity: 1; transform: none; }
+/* One at a time: the next item comes from where it was, the previous one from the other side. */
+.step-enter-from { opacity: 0.4; transform: translateX(6px); }
+.step-enter-from[data-way="previous"] { transform: translateX(-6px); }
+/* The shared in-place change, as the window plays it: the new state is there and legible from the
+   first frame, the old one is gone, and only the last of it settles. */
+.state-enter-active { transition: opacity var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
+.state-enter-from { opacity: 0.4; transform: translateY(2px); }
+/* Reduced motion: there from the first frame, not only after a very short transition. */
+@media (prefers-reduced-motion: reduce) { :root [class*="-enter-from"] { opacity: 1; transform: none; } }
+:root[data-motion="reduce"] [class*="-enter-from"] { opacity: 1; transform: none; }
+/* A press is answered sooner than a state changes. */
+.chip { transition: transform var(--motion-press) var(--motion-ease-standard), background-color var(--motion-fast) var(--motion-ease-standard); }
+.agent-badge { transition: background-color var(--motion-fast) var(--motion-ease-standard); }
 
 /* ── Narrow windows (the native window's minimum is 760 × 560): the navigation becomes a rail
    of icons with their names kept for assistive technology; content keeps the width. ──────── */
@@ -222,6 +240,8 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 .bell { position: relative; }
 .bell .nav-count { margin-left: 2px; }
 .toast-region { position: fixed; right: var(--desk-space-4); bottom: var(--desk-space-4); z-index: 40; width: min(24rem, calc(100vw - 2 * var(--desk-space-4))); }
+/* Above the bar that saves or drafts, never over its button (issue #223). */
+.shell:has(.save-bar) ~ .toast-region { bottom: 5.5rem; }
 .toast-list { display: flex; flex-direction: column; gap: var(--desk-space-2); margin: 0; padding: 0; list-style: none; }
 .toast { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--desk-space-2); align-items: start; padding: var(--desk-space-3); border-radius: var(--radius-group); border-left: 3px solid var(--ui-border-accented); background: var(--desk-sheet); box-shadow: inset 0 0 0 1px var(--border-subtle), var(--shadow-capsule); }
 .toast[data-tone="ok"] { border-left-color: var(--ui-success); }
@@ -236,10 +256,11 @@ dl.facts dd { margin: 0; color: var(--ui-text-highlighted); overflow-wrap: anywh
 dialog.sheet, dialog.palette { border: 0; padding: 0; color: var(--ui-text); background: var(--desk-sheet); box-shadow: inset 0 0 0 1px var(--border-subtle), var(--shadow-card); }
 /* An overlay comes in (#201, R15): from transparent and a few pixels off, once, on open; it closes
    at once. A starting style, not keyframes; nothing waits on it. */
-dialog.sheet[open], dialog.palette[open] { opacity: 1; transform: none; transition: opacity var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
-@starting-style {
-  dialog.palette[open] { opacity: 0; transform: translateY(-6px); }
-  dialog.sheet[open] { opacity: 0; transform: translateX(8px); }
+/* The palette is opened from the keyboard, many times a day: it is there at once (#223, R2). */
+dialog.sheet[open] { opacity: 1; transform: none; transition: opacity var(--motion-fast) var(--motion-ease-entrance), transform var(--motion-fast) var(--motion-ease-entrance); }
+/* Only where motion is wanted: with less of it, an overlay is there in its first frame. */
+@media (prefers-reduced-motion: no-preference) {
+  @starting-style { :root:not([data-motion="reduce"]) dialog.sheet[open] { opacity: 0; transform: translateX(8px); } }
 }
 dialog.sheet::backdrop, dialog.palette::backdrop { background: rgb(2 6 23 / 0.35); }
 dialog.sheet { margin: var(--desk-space-2) var(--desk-space-2) var(--desk-space-2) auto; height: calc(100vh - 2 * var(--desk-space-2)); max-height: none; width: min(26rem, calc(100vw - 2 * var(--desk-space-4))); border-radius: var(--radius-plate); padding: var(--desk-space-4); overflow: auto; }
@@ -464,7 +485,7 @@ label.pref-label { cursor: pointer; }
 /* The connector into the stage the job is at carries the signal: it lights when the record moves. */
 .lane-item[data-state="current"]::before, .lane-item[data-state="busy"]::before { background: var(--site-signal); }
 .lane-glyph { transition: color var(--motion-base) var(--motion-ease-standard); }
-.lane-node { transition: border-color var(--motion-base) var(--motion-ease-standard), background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-fast) var(--motion-ease-standard); display: grid; grid-template-rows: 1.5rem auto auto; align-content: start; justify-items: start; gap: 2px; width: 100%; height: 5.25rem; padding: var(--desk-space-2) var(--desk-space-3); border-radius: var(--radius-group); border: 1px solid var(--border-subtle); border-left-width: 3px; background: var(--desk-sheet); color: var(--ui-text); font: inherit; text-align: left; cursor: pointer; }
+.lane-node { transition: border-color var(--motion-base) var(--motion-ease-standard), background-color var(--motion-base) var(--motion-ease-standard); display: grid; grid-template-rows: 1.5rem auto auto; align-content: start; justify-items: start; gap: 2px; width: 100%; height: 5.25rem; padding: var(--desk-space-2) var(--desk-space-3); border-radius: var(--radius-group); border: 1px solid var(--border-subtle); border-left-width: 3px; background: var(--desk-sheet); color: var(--ui-text); font: inherit; text-align: left; cursor: pointer; }
 .lane-node:hover { background: var(--surface-row-hover); }
 .lane-node[aria-selected="true"] { box-shadow: 0 0 0 2px var(--ui-primary); }
 .lane-node:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 3px; }
@@ -506,7 +527,7 @@ button.glance:hover { background: var(--surface-row-current); }
 button.glance:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: -2px; }
 .glance-icon { color: var(--ui-text-toned); }
 .profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--desk-space-2); }
-.profile-card { display: grid; gap: var(--desk-space-1); align-content: start; min-height: 5.5rem; padding: var(--desk-space-3); border: 0; border-radius: var(--radius-group); background: var(--surface-inset); color: inherit; font: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--border-subtle); transition: box-shadow var(--motion-fast) var(--motion-ease-standard); }
+.profile-card { display: grid; gap: var(--desk-space-1); align-content: start; min-height: 5.5rem; padding: var(--desk-space-3); border: 0; border-radius: var(--radius-group); background: var(--surface-inset); color: inherit; font: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--border-subtle); }
 .profile-card[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ui-primary); }
 .profile-card[data-previewing] { box-shadow: inset 0 0 0 2px var(--ui-border-accented); }
 .profile-card:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -592,9 +613,13 @@ details.pref-disclosure > summary { cursor: pointer; color: var(--ui-text-toned)
 .feed-row[data-tone="warn"] { border-left-color: var(--ui-warning); }
 .feed-row[data-tone="ok"] { border-left-color: var(--ui-success); }
 .feed-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--desk-space-2); min-height: 1.75rem; }
-.arrive-enter-active { transition: box-shadow var(--motion-slow) var(--motion-ease-standard), background-color var(--motion-slow) var(--motion-ease-standard); }
-.arrive-enter-from { box-shadow: inset 0 0 0 2px var(--ui-primary); background-color: var(--surface-row-hover); }
-.feed-quiet .arrive-enter-active { transition: none; }
+/* A new record, once: a line at its edge that fades. Its words are there from the first frame (the
+   row's own transition changes nothing; it tells Vue how long the line takes). */
+.arrive-enter-active { position: relative; transition: opacity var(--motion-slow) var(--motion-ease-entrance); }
+.arrive-enter-active::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--ui-primary); opacity: 0; pointer-events: none; transition: opacity var(--motion-slow) var(--motion-ease-standard); }
+.arrive-enter-from::after { opacity: 1; }
+.feed-quiet .arrive-enter-active, .feed-quiet .arrive-enter-active::after { transition: none; }
+.feed-quiet .arrive-enter-active::after { display: none; }
 @container (max-width: 34rem) { .feed-row { grid-template-columns: 4rem minmax(0, 1fr); } .feed-actor { grid-column: 2; } .feed-text { grid-column: 2; } }
 .inspector { container-type: inline-size; }
 
@@ -653,7 +678,9 @@ details.pref-disclosure > summary { cursor: pointer; color: var(--ui-text-toned)
 /* The viewer: the file is the surface. One toolbar, a list at its side, provenance in a drawer. */
 dialog.artifact-viewer { border: 0; padding: 0; margin: auto; width: calc(100vw - 2 * var(--desk-space-3)); height: calc(100vh - 2 * var(--desk-space-3)); max-width: none; max-height: none; border-radius: var(--radius-plate); color: var(--ui-text); background: var(--desk-sheet); box-shadow: inset 0 0 0 1px var(--border-subtle), var(--shadow-card); overflow: hidden; --ui-text-muted: var(--ui-text-toned); --ui-text-dimmed: var(--ui-text-toned); }
 dialog.artifact-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; opacity: 1; transform: none; transition: opacity var(--motion-fast) var(--motion-ease-standard), transform var(--motion-fast) var(--motion-ease-standard); }
-@starting-style { dialog.artifact-viewer[open] { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: no-preference) {
+  @starting-style { :root:not([data-motion="reduce"]) dialog.artifact-viewer[open] { opacity: 0; transform: translateY(6px); } }
+}
 dialog.artifact-viewer::backdrop { background: rgb(2 6 23 / 0.35); }
 .viewer-bar { display: flex; align-items: center; gap: 2px; padding: var(--desk-space-2) var(--desk-space-3); border-bottom: 1px solid var(--border-subtle); min-width: 0; }
 .viewer-kind { flex: none; margin: 0 var(--desk-space-1) 0 var(--desk-space-2); color: var(--ui-text-toned); }
@@ -743,13 +770,14 @@ dialog.artifact-viewer::backdrop { background: rgb(2 6 23 / 0.35); }
 
 /* ── Repository Health (issue #216) ────────────────────────────────────────────────────────── */
 .audit-line { margin-top: var(--desk-space-3); display: flex; align-items: center; gap: var(--desk-space-3); flex-wrap: wrap; color: var(--ui-text-toned); font-size: var(--desk-text-meta); }
-.health-tiles { list-style: none; margin: var(--desk-space-4) 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: var(--desk-space-2); }
-.health-tile { display: grid; gap: var(--desk-space-1); justify-items: start; align-content: start; width: 100%; height: 100%; text-align: left; padding: var(--desk-space-3); border-radius: var(--radius-group); background: var(--surface-inset); }
+.health-tiles { list-style: none; margin: var(--desk-space-3) 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: var(--desk-space-2); }
+.health-tile { display: flex; flex-wrap: wrap; gap: 2px var(--desk-space-2); align-items: center; align-content: start; justify-content: space-between; width: 100%; height: 100%; text-align: left; padding: var(--desk-space-2) var(--desk-space-3); border-radius: var(--radius-group); background: var(--surface-inset); }
 button.health-tile { cursor: pointer; }
 button.health-tile:hover { background: var(--surface-row-hover); }
 button.health-tile[aria-pressed="true"] { background: var(--surface-row-current); box-shadow: inset 0 -2px 0 var(--ui-primary); }
-.health-tile small { color: var(--ui-text-toned); }
-.health-tile-name { display: inline-flex; align-items: center; gap: var(--desk-space-2); font-weight: 600; color: var(--ui-text-highlighted); }
+.health-tile small { flex: 1 0 100%; color: var(--ui-text-toned); font-size: var(--desk-text-label); line-height: 1.35; }
+.health-tile-name svg { flex: none; }
+.health-tile-name { white-space: nowrap; display: inline-flex; align-items: center; gap: var(--desk-space-2); font-weight: 600; color: var(--ui-text-highlighted); }
 .finding-list { list-style: none; margin: var(--desk-space-2) 0 0; padding: 0; }
 .finding { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--desk-space-1) var(--desk-space-3); align-items: start; padding: var(--desk-space-3) 0; }
 .finding + .finding { border-top: 1px solid var(--border-subtle); }
@@ -763,11 +791,101 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .audit-setup { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: var(--desk-space-5); }
 .audit-progress { width: 100%; height: 0.375rem; appearance: none; border: 0; border-radius: 999px; overflow: hidden; background: var(--surface-inset); }
 .audit-progress::-webkit-progress-bar { background: var(--ui-bg-accented); }
-.audit-progress::-webkit-progress-value { background: var(--ui-primary); transition: width var(--motion-base) var(--motion-ease-standard); }
+/* What is recorded, at once: a width that glides would show counts that were never read. */
+.audit-progress::-webkit-progress-value { background: var(--ui-primary); }
 .audit-step { display: inline-flex; align-items: center; gap: var(--desk-space-2); }
 .evidence-row[aria-current] .evidence-title, .evidence-row[aria-current] .finding-title { font-weight: 600; }
 .handoff { margin-top: var(--desk-space-3); padding-top: var(--desk-space-3); border-top: 1px solid var(--border-subtle); }
 .handoff h3 { margin: 0; font-size: var(--desk-text-section); }
 .handoff-prompt { max-height: 18rem; overflow: auto; white-space: pre-wrap; }
 @media (max-width: 860px) { .audit-setup { grid-template-columns: minmax(0, 1fr); } }
-@media (prefers-reduced-motion: reduce) { .audit-progress::-webkit-progress-value { transition: none; } }
+
+/* ── A repository's workspace (issue #223): one next step, six things to do, rules and domains ───── */
+.next-step { display: flex; align-items: center; justify-content: space-between; gap: var(--desk-space-4); flex-wrap: wrap; padding: var(--desk-space-4); border-radius: var(--radius-group); background: var(--surface-inset); border-left: 3px solid var(--ui-primary); }
+.next-step[data-tone="warn"] { border-left-color: var(--ui-warning); }
+.next-step[data-tone="error"] { border-left-color: var(--ui-error); }
+.next-step[data-role="status"] { border-left-color: var(--ui-border-accented); }
+.next-step > div:first-child { flex: 1 1 20rem; min-width: 0; }
+.next-step .next-kicker { display: flex; align-items: center; gap: var(--desk-space-1); margin: 0 0 2px; font-size: var(--desk-text-label); font-weight: 600; color: var(--ui-text-toned); }
+.next-step .next-note, .next-step .next-stale { font-size: var(--desk-text-meta); }
+.next-step .next-stale { display: flex; align-items: center; gap: var(--desk-space-1); }
+.next-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-2); }
+.next-step h2 { margin: 0; }
+.next-step p { margin: var(--desk-space-1) 0 0; color: var(--ui-text-toned); }
+.task-grid { list-style: none; margin: var(--desk-space-4) 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--desk-space-2); }
+.task { display: grid; grid-template-rows: auto auto 1fr auto; gap: var(--desk-space-1); justify-items: start; width: 100%; height: 100%; min-height: 7.5rem; padding: var(--desk-space-3); text-align: left; border-radius: var(--radius-group); background: var(--surface-inset); cursor: pointer; transition: background-color var(--motion-fast) var(--motion-ease-standard); }
+.task:hover { background: var(--surface-row-hover); }
+.task:active { background: var(--surface-row-current); }
+.task-head { display: inline-flex; align-items: center; gap: var(--desk-space-2); font-weight: 600; color: var(--ui-text-highlighted); }
+.task small { color: var(--ui-text-toned); overflow-wrap: anywhere; }
+.task-verb { grid-row: 4; display: inline-flex; align-items: center; gap: var(--desk-space-1); font-size: var(--desk-text-meta); font-weight: 500; color: var(--ui-text-highlighted); }
+.task-verb > :last-child { transition: transform var(--motion-fast) var(--motion-ease-standard); }
+.task:hover .task-verb > :last-child, .task:focus-visible .task-verb > :last-child { transform: translateX(2px); }
+/* One item at a time: a reading width, the way on and back above it. */
+.focus-frame { display: grid; gap: var(--desk-space-3); max-width: 46rem; margin-top: var(--desk-space-3); }
+.focus-frame:focus { outline: none; }
+.focus-item { display: grid; gap: var(--desk-space-3); min-width: 0; }
+.focus-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-2); }
+.focus-place { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ui-text-highlighted); }
+.focus-bar [aria-disabled="true"] { opacity: 0.5; cursor: default; }
+.focus-hint { margin: 0; font-size: var(--desk-text-meta); color: var(--ui-text-toned); }
+/* A part on request: its name and what it holds now are always there. */
+.fold { margin-top: var(--desk-space-2); }
+.fold > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-2) var(--desk-space-3); padding: var(--desk-space-2) 0; list-style: none; }
+.fold > summary::before { content: ""; width: 0.45rem; height: 0.45rem; margin: 0 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform var(--motion-fast) var(--motion-ease-standard); }
+.fold[open] > summary::before { transform: rotate(45deg); }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary h2 { margin: 0; font-size: var(--desk-text-section); }
+.fold > summary small { flex: 1 1 14rem; color: var(--ui-text-toned); }
+.fold-body { padding: var(--desk-space-2) 0 var(--desk-space-3); }
+.workspace-runs { margin-bottom: var(--desk-space-5); }
+.setup-dispatcher > summary { padding: var(--desk-space-2) 0; }
+.setup-dispatcher > summary h2 { display: inline; }
+.spec-local { margin: 0; }
+.copy-agent-label { font-weight: 600; color: var(--ui-text-highlighted); }
+.copy-agent details { border: 0; }
+/* A list beside what is chosen in it; one above the other in a small window. */
+.finding-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--desk-space-5); align-items: start; margin-top: var(--desk-space-2); }
+.finding-split .finding { padding: var(--desk-space-2); }
+.finding[data-current] { background: var(--surface-row-current); box-shadow: inset 3px 0 0 var(--ui-border-accented); }
+.finding-inspector { display: grid; gap: var(--desk-space-2); align-content: start; min-width: 0; padding: var(--desk-space-3) var(--desk-space-4); border-radius: var(--radius-group); box-shadow: inset 0 0 0 1px var(--border-subtle); overflow-wrap: anywhere; }
+.finding-inspector p { margin: 0; }
+.finding-inspector-head { display: flex; align-items: center; gap: var(--desk-space-2); }
+.finding-split > .finding-list { max-height: calc(100vh - 9rem); overflow: auto; }
+.finding-split > .finding-inspector { position: sticky; top: var(--desk-space-2); max-height: calc(100vh - 9rem); overflow: auto; }
+.finding-inspector dl.facts { grid-template-columns: max-content minmax(0, 1fr); gap: var(--desk-space-1) var(--desk-space-3); font-size: var(--desk-text-meta); }
+.rule-glyph { margin-top: 3px; color: var(--ui-text-toned); }
+.policy-files { list-style: none; margin: var(--desk-space-2) 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--desk-space-2) var(--desk-space-4); }
+.policy-files li { display: inline-flex; align-items: center; gap: var(--desk-space-2); }
+@media (max-width: 980px) {
+  .task-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finding-split { grid-template-columns: minmax(0, 1fr); }
+  .finding-split > .finding-list { max-height: 15rem; overflow: auto; }
+  .finding-split > .finding-inspector { position: static; max-height: none; }
+}
+/* The domains: importers above what they import. A line says only that there is an import; which way it
+   goes is where its ends are, and the chosen domain's words. */
+.graph { position: relative; height: calc(var(--graph-rows) * 5.25rem); margin: var(--desk-space-3) 0 var(--desk-space-4); }
+.graph-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.graph-line { fill: none; stroke: var(--ui-text-muted); stroke-width: 1px; vector-effect: non-scaling-stroke; opacity: 1; transition: opacity var(--motion-fast) var(--motion-ease-standard), stroke var(--motion-fast) var(--motion-ease-standard); }
+.graph[data-chosen] .graph-line { opacity: 0.25; }
+.graph .graph-line[data-near] { opacity: 1; stroke: var(--ui-primary); stroke-width: 2px; }
+.graph-line[data-unlisted] { stroke-dasharray: 4 3; }
+.graph-node { overflow: hidden; position: absolute; left: calc(var(--x) - 8.75%); top: calc(var(--y) - 1.75rem); display: grid; place-content: center; justify-items: center; gap: 1px; width: 17.5%; height: 3.5rem; padding: 0 var(--desk-space-1); border-radius: var(--radius-group); background: var(--desk-sheet); box-shadow: inset 0 0 0 1px var(--ui-border-accented); cursor: pointer; }
+/* The chosen one's ring: drawn, and shown by its opacity. */
+.graph-node::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--ui-primary); opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) var(--motion-ease-standard); }
+.graph-node:hover { box-shadow: inset 0 0 0 1px var(--ui-primary); }
+.graph-node[aria-pressed="true"]::after { opacity: 1; }
+.graph-node[data-far] { box-shadow: inset 0 0 0 1px var(--border-subtle); }
+.graph-node[data-far] .graph-name { font-weight: 400; color: var(--ui-text-toned); }
+.graph-name { max-width: 100%; font-size: var(--desk-text-meta); font-weight: 600; text-align: center; color: var(--ui-text-highlighted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.graph-node { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+/* In view however tall the picture is, while any of it is. */
+.graph-inspector { position: sticky; bottom: 0; z-index: 2; max-height: 45vh; overflow: auto; background: var(--desk-sheet); }
+.graph-node small { font-size: var(--desk-text-label); font-variant-numeric: tabular-nums; color: var(--ui-text-toned); }
+.graph-flag { position: absolute; top: 4px; right: 4px; color: var(--ui-warning); }
+/* Seven tabs in the smallest window: words alone, and a second line rather than one cut off. */
+@media (max-width: 980px) {
+  .tabs { flex-wrap: wrap; gap: 0; }
+  .tabs [role="tab"] > :first-child:not(:only-child) { display: none; }
+}

@@ -6,6 +6,8 @@ export default defineConfig({
   testDir: "e2e",
   outputDir: "test-results",
   reporter: [["list"]],
+  // Each test opens a page of its own: those of one file may run side by side too.
+  fullyParallel: true,
   use: { baseURL: "http://localhost:5184" },
   webServer: {
     command:

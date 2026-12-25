@@ -7,6 +7,7 @@
  * Bytes are asked for only when a file is shown and drawn only after this window checked them.
  * Nothing attached is a page of this window: ui/artifacts.ts says how each kind is drawn.
  */
+import { leaveAtOnce } from "../motion.ts";
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { entryKey, type Fetched, type Progress } from "../artifactTransfer.ts";
 import {
@@ -142,7 +143,6 @@ function closed() {
   emit("close");
   opener?.focus();
 }
-const leaveAtOnce = (_el: Element, done: () => void) => done();
 const zoomable = computed(() => phase.value === "ready" && !drawFailed.value && (entry.value?.preview === "image" || entry.value?.preview === "pdf" || (entry.value?.preview === "html" && htmlMode.value === "picture" && !!picture.value)));
 const STEPS = ["fit", "1", "2", "4"] as const;
 const step = (by: number) => {

@@ -6,21 +6,41 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+/// A tool's exit and output. `whole`: the output was read to its end.
+#[derive(Debug)]
+pub struct Answer {
+    pub code: Option<i32>,
+    pub out: String,
+    pub whole: bool,
+}
+
+const MOST_OUTPUT: u64 = 64 * 1024;
+
 /// Runs a fixed program with fixed arguments, without a shell, within a bound.
-pub fn run_bounded(mut command: Command, limit: Duration) -> Option<(bool, String)> {
+pub fn run_bounded(command: Command, limit: Duration) -> Option<(bool, String)> {
+    answer(command, limit).map(|a| (a.code == Some(0), a.out.trim().to_owned()))
+}
+
+pub fn answer(mut command: Command, limit: Duration) -> Option<Answer> {
+    use std::io::Read;
     let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
     let end = std::time::Instant::now() + limit;
+    // Looked at soon and then less often: a question to git is answered in a few milliseconds.
+    let mut pause = Duration::from_millis(2);
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
-                let mut out = String::new();
-                if let Some(mut s) = child.stdout.take() {
-                    use std::io::Read;
-                    let _ = (&mut s).take(64 * 1024).read_to_string(&mut out);
-                }
-                return Some((status.success(), out.trim().to_owned()));
+                let mut bytes = Vec::new();
+                let read = child.stdout.take().map(|s| s.take(MOST_OUTPUT + 1).read_to_end(&mut bytes));
+                let text = String::from_utf8(bytes);
+                let whole = matches!(read, Some(Ok(n)) if n as u64 <= MOST_OUTPUT) && text.is_ok();
+                let out = text.unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned());
+                return Some(Answer { code: status.code(), out, whole });
             }
-            Ok(None) if std::time::Instant::now() < end => std::thread::sleep(Duration::from_millis(40)),
+            Ok(None) if std::time::Instant::now() < end => {
+                std::thread::sleep(pause);
+                pause = (pause * 2).min(Duration::from_millis(40));
+            }
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -31,16 +51,29 @@ pub fn run_bounded(mut command: Command, limit: Duration) -> Option<(bool, Strin
 }
 
 pub fn tool(extra_path: &[String], program: &str, args: &[&str], cwd: Option<&Path>, limit: Duration) -> Option<(bool, String)> {
+    run_bounded(command(extra_path, program, args, cwd), limit)
+}
+
+fn command(extra_path: &[String], program: &str, args: &[&str], cwd: Option<&Path>) -> Command {
     let mut c = Command::new(program);
     c.args(args).env_clear();
     for (k, v) in base_env(extra_path) {
         c.env(k, v);
     }
+    // A partial clone is never completed from its remote by a look at it.
+    c.env("GIT_NO_LAZY_FETCH", "1");
     c.env("GIT_TERMINAL_PROMPT", "0").env("GH_PROMPT_DISABLED", "1").env("GH_NO_UPDATE_NOTIFIER", "1");
     if let Some(dir) = cwd {
         c.current_dir(dir);
     }
-    run_bounded(c, limit)
+    c
+}
+
+/// The same Git, with its exit and its whole output: for a question whose failure must not read as "no".
+pub fn git_answer(extra_path: &[String], checkout: &Path, args: &[&str]) -> Option<Answer> {
+    let mut full = vec!["-c", "core.hooksPath=/dev/null"];
+    full.extend_from_slice(args);
+    answer(command(extra_path, "git", &full, Some(checkout)), Duration::from_secs(10))
 }
 
 /// Git in a checkout that is not trusted: no hooks, no file monitor, no prompt.

@@ -18,9 +18,11 @@ mod privatefile;
 mod profile;
 #[cfg(feature = "proof")]
 mod proof;
+mod recent;
 mod secrets;
 mod supervisor;
 mod tools;
+mod untrusted;
 mod update;
 mod window;
 
@@ -519,6 +521,14 @@ fn repository_open(app: Shared, key: String) -> Result<Value> {
     app.repository_open(&key)
 }
 #[tauri::command(async)]
+fn repository_recent(app: Shared) -> Value {
+    app.repository_recent()
+}
+#[tauri::command(async)]
+fn repository_forget(app: Shared, handle: String) -> Result<Value> {
+    app.repository_forget(&handle)
+}
+#[tauri::command(async)]
 fn repository_identity(app: Shared, handle: String) -> Result<Value> {
     app.repository_identity(&handle)
 }
@@ -882,7 +892,7 @@ fn main() {
             let state = Arc::new(App {
                 engine: EngineClient::new(info.launcher.clone()),
                 reads: EngineClient::new(info.launcher.clone()),
-                audits: EngineClient::new(info.launcher.clone()),
+                audits: EngineClient::new(info.launcher.clone().looking()),
                 audit: Default::default(),
                 info,
                 supervisor: supervisor::Supervisor::default(),
@@ -1024,6 +1034,8 @@ fn main() {
             repository_pick,
             repository_open,
             repository_identity,
+            repository_recent,
+            repository_forget,
             repository_read,
             artifact_fetch,
             artifact_read,

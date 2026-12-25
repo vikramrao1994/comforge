@@ -7,6 +7,14 @@
  *   bun scripts/perf.ts soak --state <seeded dir> --head <exe> --out <file.jsonl> [--minutes 60] [--still]
  *   bun scripts/perf.ts display --state <seeded dir> --base <exe> --head <exe> --out <file.jsonl>
  *       [--launches 5] [--events 15] [--walk 200]    (an unlocked display that stays on)
+ *   bun scripts/perf.ts together --state <seeded dir> --builds A=<exe>,B=<exe>,C=<exe> --out <file.jsonl>
+ *       [--blocks 5] [--idle 300] [--settle 75]
+ *   bun scripts/perf.ts runtime --state <seeded dir> --builds B=<exe>,C=<exe> --out <file.jsonl>
+ *       [--n 30] [--rounds 5] [--repository <dir>]
+ *
+ * `together` (issue #223) leaves several builds idle in the same minutes, without a probe, so that whatever
+ * the computer does meanwhile is the same for each. `runtime` gives each build's own bundled runtime and
+ * engine the same questions, a round of each in turn, and notes the processor time they took.
  *
  * `engine` times the bridge alone. `app` alternates two packaged builds of the same kind (built
  * with `--features proof`, whose probe notes times and sizes in the page) over the same seeded
@@ -625,9 +633,143 @@ async function display() {
     }
 }
 
+const named = (): [string, string][] =>
+  need("--builds")
+    .split(",")
+    .map((b) => [b.slice(0, b.indexOf("=")), realpathSync(b.slice(b.indexOf("=") + 1))]);
+
+/** Several builds idle at once. A build's web processes are those that came with its own start. */
+async function together() {
+  const builds = named();
+  const seeded = realpathSync(need("--state"));
+  const out = path.resolve(need("--out"));
+  const idle = Number(flag("--idle") ?? 300);
+  const settle = Number(flag("--settle") ?? 75);
+  for (let block = 0; block < Number(flag("--blocks") ?? 5); block += 1) {
+    // Another one starts first in each block.
+    const order = builds.map((_, i) => builds[(i + block) % builds.length] as [string, string]);
+    const running: { name: string; studio: Studio; state: string; own: Set<number> }[] = [];
+    try {
+      for (const [name, exe] of order) {
+        const { state } = copied(seeded);
+        const studio = new Studio(exe, path.join(state, "dispatch.json"), false);
+        await sleep(6000);
+        running.push({ name, studio, state, own: new Set(processes(studio.child.pid as number, studio.earlier).keys()) });
+      }
+      await sleep(settle * 1000);
+      // An engine that rests or starts meanwhile is the build's own child; another build's web process is not.
+      const look = (r: (typeof running)[number]) =>
+        new Map([...processes(r.studio.child.pid as number, r.studio.earlier)].filter(([p, u]) => r.own.has(p) || !u.role.startsWith("webkit")));
+      const before = running.map(look);
+      const load = loadavg()[0]?.toFixed(2);
+      const began = Date.now();
+      await sleep(idle * 1000);
+      const seconds = (Date.now() - began) / 1000;
+      const after = running.map(look);
+      running.forEach((r, i) => {
+        const [a, b] = [before[i] as Map<number, Use>, after[i] as Map<number, Use>];
+        const row = {
+          build: r.name,
+          block,
+          startedAs: i + 1,
+          at: new Date(began).toISOString(),
+          load,
+          ok: [...b.values()].some((u) => u.role === "webkit-webcontent"),
+          seconds: Math.round(seconds),
+          ...spent(a, b, seconds),
+        };
+        appendFileSync(out, `${JSON.stringify(row)}\n`);
+        console.log(row.build, block, row.ok, row.cpuPercentOfOneCore, row.rssMiB);
+      });
+    } finally {
+      for (const r of running) r.studio.child.kill("SIGTERM");
+      await sleep(2000);
+      for (const r of running) for (const d of [r.studio.root, r.state]) rmSync(d, { recursive: true, force: true });
+    }
+  }
+}
+
+/** One engine process of a build as packaged, asked over its own protocol. */
+async function served(exe: string, home: string, config: string) {
+  const contents = path.dirname(path.dirname(exe));
+  const began = performance.now();
+  const child = spawn(path.join(contents, "MacOS/comforge-runtime"), ["--no-env-file", path.join(contents, "Resources/engine/engine/main.ts"), "serve"], {
+    env: { HOME: home, XDG_STATE_HOME: path.join(home, "xdg"), PATH: process.env.PATH, COMFORGE_DESKTOP_CONFIG: config },
+    stdio: ["pipe", "pipe", "ignore"],
+  });
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  await lines.next();
+  const helloMs = performance.now() - began;
+  let id = 0;
+  const cpu = () => usage(child.pid as number)?.cpu ?? 0;
+  const ask = async <T = Record<string, unknown>>(method: string, params: object = {}) => {
+    const [t, c] = [performance.now(), cpu()];
+    child.stdin.write(`${JSON.stringify({ id: `r${++id}`, method, params })}\n`);
+    const answer = JSON.parse(String((await lines.next()).value));
+    if (!answer.ok) throw new Error(`${method}: ${JSON.stringify(answer.error).slice(0, 300)}`);
+    return { ms: performance.now() - t, cpuMs: (cpu() - c) * 1000, result: answer.result as T };
+  };
+  return { helloMs, startCpuMs: cpu() * 1000, ask, usage: () => usage(child.pid as number), end: () => child.kill() };
+}
+
+async function runtime() {
+  const builds = named();
+  const out = path.resolve(need("--out"));
+  const n = Number(flag("--n") ?? 30);
+  const repository = flag("--repository");
+  for (let round = 0; round < Number(flag("--rounds") ?? 5); round += 1)
+    for (const [name, exe] of round % 2 === 0 ? builds : [...builds].reverse()) {
+      const { state } = copied(realpathSync(need("--state")));
+      const engine = await served(exe, state, path.join(state, "dispatch.json"));
+      const row: Record<string, unknown> = {
+        build: name,
+        round,
+        at: new Date().toISOString(),
+        load: loadavg()[0]?.toFixed(2),
+        helloMs: +engine.helloMs.toFixed(1),
+        startCpuMs: +engine.startCpuMs.toFixed(1),
+      };
+      try {
+        const many = async (method: string, params: object) => {
+          const [ms, cpuMs]: [number[], number[]] = [[], []];
+          for (let i = 0; i < n; i += 1) {
+            const a = await engine.ask(method, params);
+            ms.push(+a.ms.toFixed(2));
+            cpuMs.push(+a.cpuMs.toFixed(2));
+          }
+          return { ...summary(ms), cpuMs: summary(cpuMs), samples: ms };
+        };
+        row.status = await many("status", {});
+        row.events = await many("events", { limit: 200 });
+        if (repository) {
+          const checkout = realpathSync(repository);
+          const once = (a: { ms: number; cpuMs: number }) => ({ ms: Math.round(a.ms), cpuMs: Math.round(a.cpuMs) });
+          row.doctor = once(await engine.ask("repositoryDoctor", { checkout, offline: true }));
+          // A state directory of its own in each round: nothing of an earlier audit is reused.
+          const scopes = ["documentation", "architecture", "validation", "security", "agent-readiness", "maintainability", "performance"];
+          const plan = await engine.ask<{ plan: { id: string; files: number } }>("auditPlan", { checkout, scopes, mode: "quick" });
+          row.auditPlan = { ...once(plan), files: plan.result.plan.files };
+          row.audit = once(await engine.ask("auditRun", { checkout, planId: plan.result.plan.id }));
+          row.architecture = once(await engine.ask("architecturePlan", { checkout }));
+          row.peak = engine.usage();
+        }
+        row.ok = true;
+      } catch (error) {
+        row.ok = false;
+        row.error = error instanceof Error ? error.message : String(error);
+      }
+      engine.end();
+      rmSync(state, { recursive: true, force: true });
+      appendFileSync(out, `${JSON.stringify(row)}\n`);
+      console.log(name, round, row.ok, row.helloMs, JSON.stringify(row.audit ?? null), row.error ?? "");
+    }
+}
+
 const mode = process.argv[2];
 if (mode === "engine") await engine();
 else if (mode === "app") await app();
 else if (mode === "soak") await soak();
 else if (mode === "display") await display();
-else throw new Error("usage: perf.ts <engine|app|soak|display> …");
+else if (mode === "together") await together();
+else if (mode === "runtime") await runtime();
+else throw new Error("usage: perf.ts <engine|app|soak|display|together|runtime> …");

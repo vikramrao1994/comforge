@@ -9,7 +9,6 @@ use std::fs::File;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Sender;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -62,7 +61,8 @@ fn look(kq: &OwnedFd, root: &Path) -> Option<Held> {
 
 impl Nearby {
     /// None where the kernel refuses it: the system's events are then all there is.
-    pub fn watch(root: &Path, signals: Sender<Change>) -> Option<Self> {
+    /// `tell` says whether anybody still listens.
+    pub fn watch(root: &Path, tell: impl Fn(Change) -> bool + Send + 'static) -> Option<Self> {
         // SAFETY: a new descriptor, owned from here on.
         let kq = unsafe { libc::kqueue() };
         if kq < 0 {
@@ -103,7 +103,7 @@ impl Nearby {
                         None => break,
                     }
                 }
-                if !heard.is_empty() && signals.send(if only_beat { Change::Heartbeat } else { Change::Record }).is_err() {
+                if !heard.is_empty() && !tell(if only_beat { Change::Heartbeat } else { Change::Record }) {
                     break;
                 }
             }
@@ -140,7 +140,7 @@ mod tests {
         let ledger = dir.path().join("dispatch");
         std::fs::create_dir_all(ledger.join("one")).unwrap();
         let (tx, rx) = channel();
-        let watch = Nearby::watch(dir.path(), tx).unwrap();
+        let watch = Nearby::watch(dir.path(), move |c| tx.send(c).is_ok()).unwrap();
         let began = Instant::now();
         std::fs::write(ledger.join("one/2.json"), "{}").unwrap();
         assert_eq!(next(&rx), Some(Change::Record));
@@ -178,7 +178,7 @@ mod tests {
         }
         let (tx, rx) = channel();
         let before = open_files();
-        let watch = Nearby::watch(dir.path(), tx).unwrap();
+        let watch = Nearby::watch(dir.path(), move |c| tx.send(c).is_ok()).unwrap();
         // Other tests open files meanwhile: a margin, far below the four hundred.
         assert!(open_files() < before + HELD + 60);
         std::fs::write(ledger.join("395/1.json"), "{}").unwrap();

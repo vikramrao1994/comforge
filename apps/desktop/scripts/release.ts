@@ -41,6 +41,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { entitlementProblems, jitWorks, type SignedCode, signedCode } from "./signing.ts";
 
 export const TAG_PREFIX = "desktop/v";
 export const SIGNING = ["signed", "adhoc", "unsigned"] as const;
@@ -322,10 +323,14 @@ export interface InstallCheck {
   image: Asset;
   application: CodeSignature;
   runtime: CodeSignature;
+  /** Every signed file of the bundle with its entitlements: the runtime's JIT and nothing else (issue #223). */
+  code: SignedCode[];
+  /** The installed runtime compiled JavaScript when it was asked to. */
+  jit: boolean;
   /** The packaged application's own report, run from the copy taken out of the image. */
   selfCheck: { desktop: string; signing: string; verification: string; ok: boolean };
   /** The update archive unpacked: the same bundle, with the same intact signature. */
-  updateArchive: { name: string; application: CodeSignature } | null;
+  updateArchive: { name: string; application: CodeSignature; code: SignedCode[] } | null;
 }
 
 /** What one platform's files are, in the notes' words. */
@@ -452,6 +457,8 @@ function collect(target: string, signing: Signing): Candidate {
     schema: "comforge-desktop-sbom/v1",
     application: { name: "comforge-desktop", version, commit: candidate.commit, target },
     runtime: integrity.runtime,
+    // The published runtime's own bytes, before this build signed its copy (macOS) or as shipped (Linux).
+    runtimeSha256: sha256(path.join(root, "src-tauri", "binaries", `comforge-runtime-${target}`)),
     npm: Object.keys(integrity.files as Record<string, string>)
       .filter((f) => /^node_modules\/(?:@[^/]+\/)?[^/]+\/package\.json$/.test(f))
       .map((f) => {
@@ -516,6 +523,15 @@ function inspect(target: string, signing: Signing): InstallCheck {
   if (!sidecarOk.ok) fail("the bundled runtime's signature does not verify", sidecarOk.out);
   const runtime = parseCodesign(run("codesign", ["-dv", "--verbose=2", sidecar]).out);
   if (runtime.kind !== application.kind || runtime.team !== application.team) fail("the bundled runtime is not signed as the application is");
+  const scoped = (bundle: string, what: string): SignedCode[] => {
+    const code = signedCode(bundle);
+    const problems = entitlementProblems(code);
+    if (problems.length) fail(`${what}: ${problems.join("; ")}`);
+    return code;
+  };
+  const code = scoped(app, "the application in the disk image");
+  const jit = jitWorks(sidecar);
+  if (!jit) fail("the installed runtime does not compile JavaScript: its JIT is off");
   const home = path.join(work, "home");
   mkdirSync(home);
   const checked = run(path.join(app, "Contents", "MacOS", executable), ["--self-check"], { env: { HOME: home, PATH: "/usr/bin:/bin" } });
@@ -541,10 +557,27 @@ function inspect(target: string, signing: Signing): InstallCheck {
     const extracted = run("tar", ["-xzf", path.join(out, candidate.update.name), "-C", unpacked]);
     const inside = readdirSync(unpacked).find((f) => f.endsWith(".app"));
     if (!extracted.ok || !inside) fail("the update archive does not unpack to an application", extracted.out);
-    updateArchive = { name: candidate.update.name, application: verified(path.join(unpacked, inside as string), "the application in the update archive") };
+    const updated = path.join(unpacked, inside as string);
+    updateArchive = {
+      name: candidate.update.name,
+      application: verified(updated, "the application in the update archive"),
+      code: scoped(updated, "the application in the update archive"),
+    };
+    if (JSON.stringify(updateArchive.code) !== JSON.stringify(code)) fail("the update archive and the disk image hold differently signed code");
   }
   rmSync(work, { recursive: true, force: true });
-  const check: InstallCheck = { schema: "comforge-desktop-install-check/v1", target, signing, image, application, runtime, selfCheck, updateArchive };
+  const check: InstallCheck = {
+    schema: "comforge-desktop-install-check/v1",
+    target,
+    signing,
+    image,
+    application,
+    runtime,
+    code,
+    jit,
+    selfCheck,
+    updateArchive,
+  };
   writeFileSync(path.join(out, `install-check-${target}.json`), `${JSON.stringify(check, null, 2)}\n`);
   return check;
 }
@@ -586,6 +619,10 @@ export function verify(dir: string): string[] {
       else if (check.signing !== c.signing || check.image.sha256 !== image?.sha256 || !check.selfCheck.ok || check.selfCheck.verification !== "verified")
         problems.push(`the installed-image check of ${c.target} is not of this build`);
       else if (Boolean(c.update) !== Boolean(check.updateArchive)) problems.push(`the installed-image check of ${c.target} did not cover the update archive`);
+      else if (check.jit !== true) problems.push(`the installed runtime of ${c.target} was not seen to compile`);
+      else
+        for (const p of [check.code, ...(check.updateArchive ? [check.updateArchive.code] : [])].flatMap((code) => entitlementProblems(code ?? [])))
+          problems.push(`${c.target}: ${p}`);
     }
   }
   if (new Set(candidates.map((c) => `${c.version}@${c.commit}@${c.engine.integrity.length > 0}`)).size > 1)

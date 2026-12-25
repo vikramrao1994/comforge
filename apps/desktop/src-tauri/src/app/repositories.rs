@@ -22,8 +22,32 @@ impl App {
             return Err(AppError::new("cancelled", "no folder was chosen"));
         };
         let real = canonical_checkout(&chosen)?;
+        // Only a convenience: a folder that cannot be remembered can still be used now.
+        let _ = crate::recent::remember(&self.recent_file(), &real);
         let handle = self.workspace.register(real.clone());
         Ok(self.describe(&handle, &real))
+    }
+
+    fn recent_file(&self) -> PathBuf {
+        self.prefs_file.with_file_name("recent-repositories.json")
+    }
+
+    /// The folders chosen here before, newest first, that are still checkouts. Nothing is searched for.
+    pub fn repository_recent(&self) -> Value {
+        let there = crate::recent::read(&self.recent_file()).into_iter().filter(|p| canonical_checkout(p).is_ok_and(|real| real == *p));
+        let there: Vec<_> = there.map(|p| (self.workspace.register(p.clone()), p)).collect();
+        // Side by side: one folder on a slow disk does not hold the others.
+        let described = std::thread::scope(|s| {
+            let asked: Vec<_> = there.iter().map(|(handle, p)| s.spawn(move || self.describe(handle, p))).collect();
+            asked.into_iter().filter_map(|t| t.join().ok()).collect()
+        });
+        Value::Array(described)
+    }
+
+    /// Takes a folder off that list. The folder itself is not touched.
+    pub fn repository_forget(&self, handle: &str) -> Result<Value> {
+        crate::recent::forget(&self.recent_file(), &self.workspace.resolve(handle)?)?;
+        Ok(self.repository_recent())
     }
 
     /// A handle for a repository the dispatch configuration already routes.
@@ -68,6 +92,34 @@ impl App {
         }
     }
 
+    /// Whether the dispatch configuration routes this checkout: the person lets agents work in it.
+    fn routed(&self, checkout: &Path) -> Result<bool> {
+        let config = self.read("configRead", json!({}))?;
+        Ok(config["config"]["repositories"].as_object().is_some_and(|all| {
+            all.values().any(|r| r["checkout"].as_str().and_then(|c| Path::new(c).canonicalize().ok()).as_deref() == Some(checkout))
+        }))
+    }
+
+    /// Issue #223: whether a policy file as it is in the folder is the committed one, and the one on the
+    /// remote's base branch as last fetched. Blob ids are compared, without a filter of the
+    /// repository's; no content is read here, and nothing is fetched.
+    fn policy_sources(&self, checkout: &Path, policy: &Value) -> Value {
+        const FILES: &[&str] = &["comforge.config.json", "comforge.architecture.json", "comforge.hygiene.json", "comforge.security.json"];
+        let Some(file) = FILES.iter().find(|f| policy["path"] == **f) else { return Value::Null };
+        let extra = self.prefs().extra_path;
+        let git = |args: &[&str]| crate::tools::git(&extra, checkout, args);
+        let remote = git(&["symbolic-ref", "-q", "refs/remotes/origin/HEAD"]);
+        let base = remote.into_iter().chain(["refs/remotes/origin/main".into(), "refs/remotes/origin/master".into()]);
+        let base = base.into_iter().find(|r: &String| git(&["rev-parse", "-q", "--verify", &format!("{r}^{{commit}}")]).is_some());
+        let blob = |at: &str| git(&["rev-parse", "-q", "--verify", &format!("{at}:{file}")]);
+        json!({
+            "working": policy["exists"].as_bool().unwrap_or(false).then(|| git(&["hash-object", "--no-filters", "--", file])).flatten(),
+            "head": blob("HEAD"),
+            "base": base.as_deref().and_then(blob),
+            "baseRef": base.as_deref().and_then(|r| r.strip_prefix("refs/remotes/")),
+        })
+    }
+
     pub fn repository_read(&self, handle: &str, method: &str, mut params: Value) -> Result<Value> {
         const READS: &[&str] = &[
             "repositoryDoctor",
@@ -76,6 +128,7 @@ impl App {
             "knowledgeSearch",
             "knowledgeGet",
             "policyRead",
+            "architecturePlan",
             "artifactsList",
             "artifactsListPull",
             "reviewList",
@@ -94,7 +147,29 @@ impl App {
         params["checkout"] = json!(checkout.to_string_lossy());
         self.ready()?;
         let asked = params["repositoryKey"].as_str().map(str::to_owned);
-        let result = self.client(method).call(method, params, NETWORK_TIMEOUT)?.result;
+        let _look = matches!(method, "auditPlan" | "architecturePlan").then(|| self.audit.look()).transpose()?;
+        if method.starts_with("knowledge") {
+            // A routed repository is one the person lets agents work in, and is read as before.
+            if !self.routed(&checkout)? {
+                crate::untrusted::git_runs_nothing(crate::tools::git_answer(
+                    &self.prefs().extra_path,
+                    &checkout,
+                    crate::untrusted::GIT_QUESTION,
+                ))?;
+            }
+        }
+        if method == "architecturePlan" && !self.routed(&checkout)? {
+            crate::untrusted::toolchain_runs_nothing(&checkout)?;
+        }
+        let mut result = self.client(method).call(method, params, NETWORK_TIMEOUT)?.result;
+        if method == "policyRead" {
+            result["sources"] = self.policy_sources(&checkout, &result);
+        }
+        if method == "auditHandoff" {
+            // The prompt is made to be copied out of here: this computer's folders stay out of it.
+            let home = self.info.launcher.env.iter().find(|(k, _)| k == "HOME").map(|(_, v)| v.clone()).unwrap_or_default();
+            audits::without_paths(&mut result, &[(&checkout.to_string_lossy(), "<this checkout>"), (&home, "~")]);
+        }
         if method == "auditPlan" {
             self.audit.remember(handle, asked.as_deref(), &result["plan"]);
         }

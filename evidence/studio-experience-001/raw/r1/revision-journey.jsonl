@@ -1,0 +1,100 @@
+{"build":"r0","task":"open what is most urgent","run":0,"presses":1,"ms":[180],"start":{"solid":10,"buttons":63,"words":344,"scroll":1597}}
+{"build":"r0","task":"see the first step of a repository","run":0,"presses":1,"ms":[159],"start":{"solid":2,"buttons":20,"words":194,"scroll":357}}
+{"build":"r0","task":"read five findings","run":0,"presses":4,"ms":[132,62,62,62],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"at":{"solid":2,"buttons":29,"words":242,"scroll":169}}
+{"build":"r0","task":"see the first step of a repository","run":1,"presses":1,"ms":[74],"start":{"solid":2,"buttons":20,"words":194,"scroll":357}}
+{"build":"r0","task":"open what is most urgent","run":1,"presses":1,"ms":[159],"start":{"solid":10,"buttons":63,"words":344,"scroll":1597}}
+{"build":"r0","task":"back to an edited draft after a reload","run":0,"presses":1,"ms":[108],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"kept":"words lost"}
+{"build":"r0","task":"read five findings","run":1,"presses":4,"ms":[74,60,60,62],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"at":{"solid":2,"buttons":29,"words":242,"scroll":169}}
+{"build":"r0","task":"see the first step of a repository","run":2,"presses":1,"ms":[81],"start":{"solid":2,"buttons":20,"words":194,"scroll":357}}
+{"build":"r0","task":"open what is most urgent","run":2,"presses":1,"ms":[103],"start":{"solid":10,"buttons":63,"words":344,"scroll":1597}}
+{"build":"r0","task":"read five findings","run":2,"presses":4,"ms":[86,61,80,62],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"at":{"solid":2,"buttons":29,"words":242,"scroll":169}}
+{"build":"r0","task":"see the first step of a repository","run":3,"presses":1,"ms":[111],"start":{"solid":2,"buttons":20,"words":194,"scroll":357}}
+{"build":"r0","task":"open what is most urgent","run":3,"presses":1,"ms":[72],"start":{"solid":10,"buttons":63,"words":344,"scroll":1597}}
+{"build":"r0","task":"back to an edited draft after a reload","run":1,"presses":1,"ms":[64],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"kept":"words lost"}
+{"build":"r0","task":"see the first step of a repository","run":4,"presses":1,"ms":[80],"start":{"solid":2,"buttons":20,"words":194,"scroll":357}}
+{"build":"r0","task":"read five findings","run":3,"presses":4,"ms":[42,63,53,63],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"at":{"solid":2,"buttons":29,"words":242,"scroll":169}}
+{"build":"r0","task":"open what is most urgent","run":4,"presses":1,"ms":[98],"start":{"solid":10,"buttons":63,"words":344,"scroll":1597}}
+{"build":"r0","task":"see the first step of a repository","run":5,"presses":1,"ms":[83],"start":{"solid":2,"buttons":20,"words":194,"scroll":357}}
+{"build":"r0","task":"open what is most urgent","run":5,"presses":1,"ms":[75],"start":{"solid":10,"buttons":63,"words":344,"scroll":1597}}
+{"build":"r0","task":"read five findings","run":4,"presses":4,"ms":[41,61,64,59],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"at":{"solid":2,"buttons":29,"words":242,"scroll":169}}
+{"build":"r0","task":"back to an edited draft after a reload","run":2,"presses":1,"ms":[76],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"kept":"words lost"}
+{"build":"r0","task":"see the first step of a repository","run":6,"presses":1,"ms":[75],"start":{"solid":2,"buttons":20,"words":194,"scroll":357}}
+{"build":"r0","task":"open what is most urgent","run":6,"presses":1,"ms":[72],"start":{"solid":10,"buttons":63,"words":344,"scroll":1597}}
+{"build":"r0","task":"read five findings","run":5,"presses":4,"ms":[54,63,63,64],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"at":{"solid":2,"buttons":29,"words":242,"scroll":169}}
+{"build":"r0","task":"see the first step of a repository","run":7,"presses":1,"ms":[84],"start":{"solid":2,"buttons":20,"words":194,"scroll":357}}
+{"build":"r0","task":"open what is most urgent","run":7,"presses":1,"ms":[87],"start":{"solid":10,"buttons":63,"words":344,"scroll":1597}}
+{"build":"r0","task":"back to an edited draft after a reload","run":3,"presses":1,"ms":[62],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"kept":"words lost"}
+{"build":"r0","task":"see the first step of a repository","run":8,"presses":1,"ms":[79],"start":{"solid":2,"buttons":20,"words":194,"scroll":357}}
+{"build":"r0","task":"read five findings","run":6,"presses":4,"ms":[74,64,64,64],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"at":{"solid":2,"buttons":29,"words":242,"scroll":169}}
+{"build":"r0","task":"open what is most urgent","run":8,"presses":1,"ms":[72],"start":{"solid":10,"buttons":63,"words":344,"scroll":1597}}
+{"build":"r0","task":"see the first step of a repository","run":9,"presses":1,"ms":[84],"start":{"solid":2,"buttons":20,"words":194,"scroll":357}}
+{"build":"r0","task":"read five findings","run":7,"presses":4,"ms":[59,62,65,62],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"at":{"solid":2,"buttons":29,"words":242,"scroll":169}}
+{"build":"r0","task":"open what is most urgent","run":9,"presses":1,"ms":[76],"start":{"solid":10,"buttons":63,"words":344,"scroll":1597}}
+{"build":"r0","task":"back to an edited draft after a reload","run":4,"presses":1,"ms":[66],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"kept":"words lost"}
+{"build":"r0","task":"edit a policy","run":0,"presses":0,"ms":[],"start":{"solid":2,"buttons":51,"words":730,"scroll":2676}}
+{"build":"r0","task":"read five findings","run":8,"presses":4,"ms":[64,63,64,66],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"at":{"solid":2,"buttons":29,"words":242,"scroll":169}}
+{"build":"r1","task":"open what is most urgent","run":0,"presses":1,"ms":[137],"start":{"solid":1,"buttons":53,"words":297,"scroll":1317}}
+{"build":"r0","task":"edit a policy","run":1,"presses":0,"ms":[],"start":{"solid":2,"buttons":51,"words":730,"scroll":2676}}
+{"build":"r0","task":"back to an edited draft after a reload","run":5,"presses":1,"ms":[65],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"kept":"words lost"}
+{"build":"r0","task":"read five findings","run":9,"presses":4,"ms":[61,64,62,61],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"at":{"solid":2,"buttons":29,"words":242,"scroll":169}}
+{"build":"r0","task":"edit a policy","run":2,"presses":0,"ms":[],"start":{"solid":2,"buttons":51,"words":730,"scroll":2676}}
+{"build":"r1","task":"open what is most urgent","run":1,"presses":1,"ms":[83],"start":{"solid":1,"buttons":53,"words":297,"scroll":1317}}
+{"build":"r0","task":"edit a policy","run":3,"presses":0,"ms":[],"start":{"solid":2,"buttons":51,"words":730,"scroll":2676}}
+{"build":"r1","task":"open what is most urgent","run":2,"presses":1,"ms":[70],"start":{"solid":1,"buttons":53,"words":297,"scroll":1317}}
+{"build":"r1","task":"read five findings","run":0,"presses":5,"ms":[119,76,60,61,64],"start":{"solid":1,"buttons":30,"words":246,"scroll":169},"at":{"solid":1,"buttons":6,"words":112,"scroll":0}}
+{"build":"r0","task":"edit a policy","run":4,"presses":0,"ms":[],"start":{"solid":2,"buttons":51,"words":730,"scroll":2676}}
+{"build":"r0","task":"back to an edited draft after a reload","run":6,"presses":1,"ms":[70],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"kept":"words lost"}
+{"build":"r1","task":"open what is most urgent","run":3,"presses":1,"ms":[74],"start":{"solid":1,"buttons":53,"words":297,"scroll":1317}}
+{"build":"r0","task":"edit a policy","run":5,"presses":0,"ms":[],"start":{"solid":2,"buttons":51,"words":730,"scroll":2676}}
+{"build":"r1","task":"read five findings","run":1,"presses":5,"ms":[60,65,61,64,63],"start":{"solid":1,"buttons":30,"words":246,"scroll":169},"at":{"solid":1,"buttons":6,"words":112,"scroll":0}}
+{"build":"r1","task":"open what is most urgent","run":4,"presses":1,"ms":[82],"start":{"solid":1,"buttons":53,"words":297,"scroll":1317}}
+{"build":"r0","task":"edit a policy","run":6,"presses":0,"ms":[],"start":{"solid":2,"buttons":51,"words":730,"scroll":2676}}
+{"build":"r0","task":"back to an edited draft after a reload","run":7,"presses":1,"ms":[67],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"kept":"words lost"}
+{"build":"r1","task":"open what is most urgent","run":5,"presses":1,"ms":[88],"start":{"solid":1,"buttons":53,"words":297,"scroll":1317}}
+{"build":"r1","task":"read five findings","run":2,"presses":5,"ms":[58,62,63,64,60],"start":{"solid":1,"buttons":30,"words":246,"scroll":169},"at":{"solid":1,"buttons":6,"words":112,"scroll":0}}
+{"build":"r0","task":"edit a policy","run":7,"presses":0,"ms":[],"start":{"solid":2,"buttons":51,"words":730,"scroll":2676}}
+{"build":"r1","task":"open what is most urgent","run":6,"presses":1,"ms":[80],"start":{"solid":1,"buttons":53,"words":297,"scroll":1317}}
+{"build":"r0","task":"edit a policy","run":8,"presses":0,"ms":[],"start":{"solid":2,"buttons":51,"words":730,"scroll":2676}}
+{"build":"r1","task":"read five findings","run":3,"presses":5,"ms":[70,60,67,62,63],"start":{"solid":1,"buttons":30,"words":246,"scroll":169},"at":{"solid":1,"buttons":6,"words":112,"scroll":0}}
+{"build":"r0","task":"back to an edited draft after a reload","run":8,"presses":1,"ms":[65],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"kept":"words lost"}
+{"build":"r0","task":"edit a policy","run":9,"presses":0,"ms":[],"start":{"solid":2,"buttons":51,"words":730,"scroll":2676}}
+{"build":"r1","task":"open what is most urgent","run":7,"presses":1,"ms":[73],"start":{"solid":1,"buttons":53,"words":297,"scroll":1317}}
+{"build":"r1","task":"read five findings","run":4,"presses":5,"ms":[55,63,62,77,77],"start":{"solid":1,"buttons":30,"words":246,"scroll":169},"at":{"solid":1,"buttons":6,"words":112,"scroll":0}}
+{"build":"r1","task":"open what is most urgent","run":8,"presses":1,"ms":[106],"start":{"solid":1,"buttons":53,"words":297,"scroll":1317}}
+{"build":"r0","task":"back to an edited draft after a reload","run":9,"presses":1,"ms":[62],"start":{"solid":2,"buttons":29,"words":242,"scroll":169},"kept":"words lost"}
+{"build":"r1","task":"open what is most urgent","run":9,"presses":1,"ms":[86],"start":{"solid":1,"buttons":53,"words":297,"scroll":1317}}
+{"build":"r1","task":"back to an edited draft after a reload","run":0,"presses":0,"ms":[],"start":{"solid":1,"buttons":38,"words":322,"scroll":963},"kept":"words kept"}
+{"build":"r1","task":"read five findings","run":5,"presses":5,"ms":[44,61,62,63,63],"start":{"solid":1,"buttons":30,"words":246,"scroll":169},"at":{"solid":1,"buttons":6,"words":112,"scroll":0}}
+{"build":"r1","task":"see the first step of a repository","run":0,"presses":1,"ms":[110],"start":{"solid":1,"buttons":20,"words":196,"scroll":377}}
+{"build":"r1","task":"edit a policy","run":0,"presses":1,"ms":[80],"start":{"solid":1,"buttons":32,"words":467,"scroll":1219}}
+{"build":"r1","task":"read five findings","run":6,"presses":5,"ms":[57,62,62,56,62],"start":{"solid":1,"buttons":30,"words":246,"scroll":169},"at":{"solid":1,"buttons":6,"words":112,"scroll":0}}
+{"build":"r1","task":"see the first step of a repository","run":1,"presses":1,"ms":[72],"start":{"solid":1,"buttons":20,"words":196,"scroll":377}}
+{"build":"r1","task":"back to an edited draft after a reload","run":1,"presses":0,"ms":[],"start":{"solid":1,"buttons":38,"words":322,"scroll":963},"kept":"words kept"}
+{"build":"r1","task":"edit a policy","run":1,"presses":1,"ms":[64],"start":{"solid":1,"buttons":32,"words":467,"scroll":1219}}
+{"build":"r1","task":"see the first step of a repository","run":2,"presses":1,"ms":[88],"start":{"solid":1,"buttons":20,"words":196,"scroll":377}}
+{"build":"r1","task":"read five findings","run":7,"presses":5,"ms":[74,60,63,60,63],"start":{"solid":1,"buttons":30,"words":246,"scroll":169},"at":{"solid":1,"buttons":6,"words":112,"scroll":0}}
+{"build":"r1","task":"edit a policy","run":2,"presses":1,"ms":[67],"start":{"solid":1,"buttons":32,"words":467,"scroll":1219}}
+{"build":"r1","task":"see the first step of a repository","run":3,"presses":1,"ms":[88],"start":{"solid":1,"buttons":20,"words":196,"scroll":377}}
+{"build":"r1","task":"back to an edited draft after a reload","run":2,"presses":0,"ms":[],"start":{"solid":1,"buttons":38,"words":322,"scroll":963},"kept":"words kept"}
+{"build":"r1","task":"read five findings","run":8,"presses":5,"ms":[48,78,61,61,63],"start":{"solid":1,"buttons":30,"words":246,"scroll":169},"at":{"solid":1,"buttons":6,"words":112,"scroll":0}}
+{"build":"r1","task":"edit a policy","run":3,"presses":1,"ms":[59],"start":{"solid":1,"buttons":32,"words":467,"scroll":1219}}
+{"build":"r1","task":"see the first step of a repository","run":4,"presses":1,"ms":[78],"start":{"solid":1,"buttons":20,"words":196,"scroll":377}}
+{"build":"r1","task":"edit a policy","run":4,"presses":1,"ms":[69],"start":{"solid":1,"buttons":32,"words":467,"scroll":1219}}
+{"build":"r1","task":"read five findings","run":9,"presses":5,"ms":[57,61,64,60,63],"start":{"solid":1,"buttons":30,"words":246,"scroll":169},"at":{"solid":1,"buttons":6,"words":112,"scroll":0}}
+{"build":"r1","task":"see the first step of a repository","run":5,"presses":1,"ms":[73],"start":{"solid":1,"buttons":20,"words":196,"scroll":377}}
+{"build":"r1","task":"back to an edited draft after a reload","run":3,"presses":0,"ms":[],"start":{"solid":1,"buttons":38,"words":322,"scroll":963},"kept":"words kept"}
+{"build":"r1","task":"edit a policy","run":5,"presses":1,"ms":[58],"start":{"solid":1,"buttons":32,"words":467,"scroll":1219}}
+{"build":"r1","task":"see the first step of a repository","run":6,"presses":1,"ms":[71],"start":{"solid":1,"buttons":20,"words":196,"scroll":377}}
+{"build":"r1","task":"edit a policy","run":6,"presses":1,"ms":[66],"start":{"solid":1,"buttons":32,"words":467,"scroll":1219}}
+{"build":"r1","task":"see the first step of a repository","run":7,"presses":1,"ms":[85],"start":{"solid":1,"buttons":20,"words":196,"scroll":377}}
+{"build":"r1","task":"back to an edited draft after a reload","run":4,"presses":0,"ms":[],"start":{"solid":1,"buttons":38,"words":322,"scroll":963},"kept":"words kept"}
+{"build":"r1","task":"edit a policy","run":7,"presses":1,"ms":[64],"start":{"solid":1,"buttons":32,"words":467,"scroll":1219}}
+{"build":"r1","task":"see the first step of a repository","run":8,"presses":1,"ms":[87],"start":{"solid":1,"buttons":20,"words":196,"scroll":377}}
+{"build":"r1","task":"edit a policy","run":8,"presses":1,"ms":[67],"start":{"solid":1,"buttons":32,"words":467,"scroll":1219}}
+{"build":"r1","task":"see the first step of a repository","run":9,"presses":1,"ms":[79],"start":{"solid":1,"buttons":20,"words":196,"scroll":377}}
+{"build":"r1","task":"back to an edited draft after a reload","run":5,"presses":0,"ms":[],"start":{"solid":1,"buttons":38,"words":322,"scroll":963},"kept":"words kept"}
+{"build":"r1","task":"edit a policy","run":9,"presses":1,"ms":[62],"start":{"solid":1,"buttons":32,"words":467,"scroll":1219}}
+{"build":"r1","task":"back to an edited draft after a reload","run":6,"presses":0,"ms":[],"start":{"solid":1,"buttons":38,"words":322,"scroll":963},"kept":"words kept"}
+{"build":"r1","task":"back to an edited draft after a reload","run":7,"presses":0,"ms":[],"start":{"solid":1,"buttons":38,"words":322,"scroll":963},"kept":"words kept"}
+{"build":"r1","task":"back to an edited draft after a reload","run":8,"presses":0,"ms":[],"start":{"solid":1,"buttons":38,"words":322,"scroll":963},"kept":"words kept"}
+{"build":"r1","task":"back to an edited draft after a reload","run":9,"presses":0,"ms":[],"start":{"solid":1,"buttons":38,"words":322,"scroll":963},"kept":"words kept"}

@@ -50,7 +50,7 @@ const STATES: Record<AgentState, Label> = {
   failed: { text: "Failed", tone: "error" },
   cancelled: { text: "Cancelled", tone: "neutral" },
   uncertain: { text: "Outcome unknown", tone: "warn" },
-  stale: { text: "Out of date", tone: "warn" },
+  stale: { text: "Out of date", tone: "warn", state: "stale" },
   unknown: { text: "Unknown", tone: "warn" },
 };
 

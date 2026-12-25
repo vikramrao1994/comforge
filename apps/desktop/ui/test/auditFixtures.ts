@@ -316,3 +316,90 @@ export const ESTIMATE: Json = {
   unavailable: "2 comparable launches in 90 days; 5 are needed",
   assumptions: ["No tokenizer of the model is used.", "Tokens are not a price, and not a share of a subscription's limit."],
 };
+
+/** Issue #223: a small repository's policies and imports, synthetic like everything here. */
+const standsAt = (kind: string, value: Record<string, unknown>, sources: { working: string; head: string; base: string | null; baseRef: string | null }) => ({
+  kind: kind as "config" | "architecture" | "hygiene" | "security",
+  path: kind === "config" ? "comforge.config.json" : `comforge.${kind}.json`,
+  exists: true,
+  revision: "r1",
+  value,
+  problem: null,
+  sources,
+});
+const ON_BASE = { working: "a1", head: "a1", base: "a1", baseRef: "origin/main" };
+export const CONFIG_POLICY: Record<string, unknown> = {
+  schema: "comforge-config/v1",
+  validation: {
+    commands: [
+      { name: "lint", run: ["bun", "run", "lint"] },
+      { name: "test", run: ["bun", "run", "test"] },
+      { name: "security", run: ["node_modules/.bin/comforge", "security", "check"] },
+    ],
+  },
+  workflow: { tdd: { mode: "observe", runner: { kind: "bun", run: ["bun", "test", "{changed}"] } } },
+  security: { authorization: { mode: "operator" }, capabilities: ["pulls:create", "issues:comment"] },
+};
+export const POLICIES = [
+  standsAt(
+    "architecture",
+    {
+      schema: "comforge-architecture-policy/v1",
+      domains: [
+        { id: "app", root: "src/screens", description: "Screens and routes.", mayImport: ["service"] },
+        { id: "service", root: "src/service", description: "What the product does.", mayImport: ["store"] },
+        { id: "store", root: "src/store", description: "Where it is kept. No sibling." },
+        { id: "docs", root: "docs/src", description: "The documentation site. No sibling." },
+      ],
+      rules: [
+        { id: "domains", type: "domain-dependencies", severity: "error", remediation: "Go through the service, or change the policy in a change of its own." },
+        { id: "no-cycles", type: "cycles", severity: "error" },
+      ],
+    },
+    ON_BASE,
+  ),
+  standsAt(
+    "hygiene",
+    {
+      schema: "comforge-hygiene-policy/v1",
+      pathSets: { entry: [{ path: "comforge.config.json", reason: "the lifecycle" }] },
+      rules: [
+        { id: "entry-points", type: "path-exists", severity: "error", set: "entry" },
+        { id: "large-file", type: "large-file", severity: "warning", maxBytes: 1048576 },
+      ],
+    },
+    { working: "b2", head: "b2", base: "b1", baseRef: "origin/main" },
+  ),
+  standsAt(
+    "security",
+    {
+      schema: "comforge-security-policy/v1",
+      rules: [
+        { id: "secrets", type: "secrets", action: "deny" },
+        { id: "ci", type: "workflows", action: "deny" },
+        { id: "instructions", type: "instruction-signals", action: "warn" },
+      ],
+    },
+    ON_BASE,
+  ),
+  standsAt("config", CONFIG_POLICY, ON_BASE),
+];
+export const ARCHITECTURE = {
+  schema: "comforge-validation-report/v1",
+  outcome: "findings",
+  policy: { path: "comforge.architecture.json", digest: hex("policy", 64) },
+  findings: [
+    {
+      rule: "domains",
+      type: "domain-dependencies",
+      severity: "error",
+      path: "src/screens/report.ts",
+      line: 3,
+      message: "app must not import store (src/store/db.ts)",
+      remediation: "Go through the service.",
+    },
+  ],
+  coverage: [{ analyzer: "typescript", language: "typescript", status: "complete", files: 48, parsed: 48, failed: 0, unresolved: 0, unsupported: 0 }],
+  plan: { matrix: { app: { service: 4, store: 1 }, service: { store: 3 }, store: {}, docs: {} }, declaredRelationships: [] },
+  reasons: [],
+};

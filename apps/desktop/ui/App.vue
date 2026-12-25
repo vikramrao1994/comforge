@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { leaveAtOnce } from "./motion.ts";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from "vue";
 // The website's own mark, reused as it is: one implementation of the logo for both surfaces.
 import SiteLogo from "../../website/app/components/SiteLogo.vue";
@@ -13,9 +14,11 @@ import { useFeedback } from "./feedback.ts";
 import { signingLabel } from "./model.ts";
 import { type RouteName, useDispatcher } from "./store.ts";
 import { loadView, loadViews, views } from "./views.ts";
+import { useWorkspace } from "./workspaceStore.ts";
 
 const store = useDispatcher();
 const feedback = useFeedback();
+const workspace = useWorkspace();
 const palette = ref(false);
 const mac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
 /** Cmd/Ctrl+K opens the palette from anywhere; it only ever navigates. */
@@ -46,14 +49,20 @@ const nav: { name: RouteName; label: string; icon: string }[] = [
   { name: "inbox", label: "Overview", icon: "i-lucide-layout-dashboard" },
   { name: "workflows", label: "Workflows", icon: "i-lucide-workflow" },
   { name: "jobs", label: "Executions", icon: "i-lucide-list-checks" },
-  { name: "health", label: "Repository Health", icon: "i-lucide-stethoscope" },
   { name: "repositories", label: "Repositories", icon: "i-lucide-folder-git-2" },
+  { name: "health", label: "Repository Health", icon: "i-lucide-heart-pulse" },
   { name: "settings", label: "Settings", icon: "i-lucide-settings" },
 ];
+/** From the rail: the screen itself, not the one item that was looked at in it. */
+function visit(name: RouteName) {
+  if (name === "inbox") store.focusJob = null;
+  store.go({ name });
+}
 const section = computed<RouteName>(() => {
   const n = store.route.name;
   if (n === "job" || n === "approval") return store.inbox.some((a) => a.job.jobId === store.route.jobId) ? "inbox" : "jobs";
   if (n === "repository") return "repositories";
+  if (n === "setup") return "repositories";
   if (n === "new") return "inbox";
   return n;
 });
@@ -70,10 +79,18 @@ async function open(name: RouteName) {
 }
 // A screen restored from before a reload may be another than the overview.
 void open(store.route.name);
-const leaveAtOnce = (_el: Element, done: () => void) => done();
 const viewKey = computed(() => `${store.route.name}:${store.route.jobId ?? ""}:${store.route.repositoryKey ?? ""}:${store.route.handle ?? ""}:${store.route.query ?? ""}`);
 
+// Known by the time the engine has answered, so the way in is not shown and then replaced.
+watch(
+  () => store.begun,
+  (begun) => {
+    if (begun && !store.configured) void workspace.openLast();
+  },
+  { flush: "sync" },
+);
 onMounted(() => {
+  void workspace.loadLocal();
   window.addEventListener("keydown", onKey);
   // Polling starts with the shell, not after the first answer: a start that fails is tried again by
   // the next refresh, and the strip says what is not known (issue #214).
@@ -136,7 +153,7 @@ watch(viewKey, async (next, previous) => {
           >
             <span v-if="feedback.unread" class="pill nav-count" data-tone="info" aria-hidden="true">{{ feedback.unread > 99 ? "99+" : feedback.unread }}</span>
           </UButton>
-          <UButton v-if="store.configured" size="sm" icon="i-lucide-plus" @click="store.go({ name: 'new' })">New spec</UButton>
+          <UButton v-if="store.boot" size="sm" icon="i-lucide-plus" @click="store.go({ name: 'new' })">New spec</UButton>
         </div>
       </header>
       <div class="frame">
@@ -153,7 +170,7 @@ watch(viewKey, async (next, previous) => {
             :aria-current="section === item.name ? 'page' : undefined"
             :aria-label="item.name === 'inbox' && store.inbox.length ? `${item.label}, ${store.inbox.length} need you` : item.label"
             :title="item.label"
-            @click="store.go({ name: item.name })"
+            @click="visit(item.name)"
           >
             <span class="label-text grow text-left">{{ item.label }}</span>
             <span v-if="item.name === 'inbox' && store.inbox.length" class="pill nav-count" data-tone="warn" aria-hidden="true">{{ store.inbox.length }}</span>
@@ -172,6 +189,7 @@ watch(viewKey, async (next, previous) => {
               <div class="page">
                 <UAlert v-if="store.boot && !store.boot.platform.supported" color="error" variant="subtle" role="alert" icon="i-lucide-circle-x" description="The dispatcher does not run on this operating system. This application supports macOS and Linux." />
                 <ErrorNotice v-if="store.boot?.engineProblem" :error="{ ...store.boot.engineProblem, detail: {} }" />
+                <UAlert v-if="store.slowStart" class="my-3" color="warning" variant="subtle" icon="i-lucide-hourglass" role="status" description="The engine has not answered yet. It is started once and checked first; if it does not answer in 20 seconds, the reason is said here." />
                 <ErrorNotice :error="store.lastError" />
                 <UAlert v-if="store.notice" class="my-3" color="neutral" variant="subtle" icon="i-lucide-info" role="status" :description="store.notice" />
                 <ViewBoundary v-if="view"><component :is="view" /></ViewBoundary>

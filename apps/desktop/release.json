@@ -1,13 +1,15 @@
 {
   "schema": "comforge-desktop-release-intent/v1",
-  "version": "0.1.11",
-  "summary": "Studio shows a change when the dispatcher records it, instead of up to four seconds later, starts faster and does almost nothing while nothing happens.",
+  "version": "0.1.12",
+  "summary": "Open any repository on this computer and audit it, read its rules and see who imports whom, without the dispatcher, GitHub or an account.",
   "changes": [
-    "A job's new state, a question or an approval appears as it is recorded. Where the computer cannot say that the record changed, Studio reads every four seconds, as before.",
-    "Starting is faster: the bundled engine is verified, every file as before, while the window is prepared, and screens other than Overview are read when they are needed.",
-    "While nothing changes, Studio reads twice a minute instead of fifteen times, and the second engine process ends after a minute without use.",
-    "A long history opens with its newest events instead of working up from the oldest, and an event recorded late is no longer missed.",
-    "Changing screens no longer uses up memory on macOS, and closing a PDF ends the process that read it.",
-    "One window command was added: it only tells the window that the record changed. No permission to change anything was added."
+    "Choose a folder and run a quick audit: two steps, with no setup. The folder is offered again at the next start.",
+    "A repository opens on one next step and six things to do: health, governance, architecture, knowledge, validation and capabilities, each with what is known now.",
+    "Governance shows each rule in words: what it does, where its file stands against the base branch, and what is known to run it. Architecture draws the imports the analyzers counted.",
+    "A finding has its evidence beside the list, can be copied or drafted as a specification in one step, and a draft can be copied as a prompt for your own coding agent. Copying starts nothing.",
+    "Each screen recommends one next step. Findings and what needs you can be looked at one at a time, with the keyboard, and an edited draft is still there after a reload.",
+    "On macOS the bundled JavaScript engine may compile to machine code again (the allow-jit entitlement, for that one program and nothing else), so audits and reads take less processor time.",
+    "A second look at a repository can no longer end an audit that is running, and the end of an approval or a question is shown when it comes.",
+    "Two window commands were added: they list the folders you opened and take one off that list. No permission to change a repository was added."
   ]
 }

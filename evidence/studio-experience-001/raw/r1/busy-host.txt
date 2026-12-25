@@ -1,0 +1,40 @@
+One idle copy of the revised application (build D) at 1.2 % of a core, sampled for 10 s at 1 ms with `sample`.
+The thread of the display link, then where all threads were. Addresses are the system's.
+
+    7533 Thread_154414396: CVDisplayLink
+    + 7533 thread_start  (in libsystem_pthread.dylib) + 8  [0x18dc44c1c]
+    +   7533 _pthread_start  (in libsystem_pthread.dylib) + 136  [0x18dc49c58]
+    +     7395 CVDisplayLink::runIOThread()  (in CoreVideo) + 452  [0x198607c2c]
+    +     ! 7395 CVDisplayLink::waitUntil(unsigned long long)  (in CoreVideo) + 336  [0x198608b44]
+    +     !   7381 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1024  [0x18dc4a154]
+    +     !   : 7380 __psynch_cvwait  (in libsystem_kernel.dylib) + 8  [0x18dc0950c]
+    +     !   : 1 __psynch_cvwait  (in libsystem_kernel.dylib) + 28  [0x18dc09520]
+    +     !   :   1 cerror_nocancel  (in libsystem_kernel.dylib) + 20  [0x18dc06608]
+    +     !   8 _pthread_cond_wait  (in libsystem_pthread.dylib) + 196,0,...  [0x18dc49e18,0x18dc49d54,...]
+    +     !   3 _pthread_cond_wait  (in libsystem_pthread.dylib) + 596  [0x18dc49fa8]
+    +     !   : 3 _pthread_mutex_droplock  (in libsystem_pthread.dylib) + 0,288,...  [0x18dc46a04,0x18dc46b24,...]
+    +     !   3 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1088  [0x18dc4a194]
+    +     !     3 _pthread_cond_updateval  (in libsystem_pthread.dylib) + 176,0  [0x18dc46cec,0x18dc46c3c]
+
+Sort by top of stack, same collapsed (when >= 5):
+        __psynch_cvwait  (in libsystem_kernel.dylib)        89767
+        mach_msg2_trap  (in libsystem_kernel.dylib)        30141
+        __semwait_signal  (in libsystem_kernel.dylib)        22598
+        kevent  (in libsystem_kernel.dylib)        15061
+        read  (in libsystem_kernel.dylib)        7534
+        __workq_kernreturn  (in libsystem_kernel.dylib)        7533
+        semaphore_wait_trap  (in libsystem_kernel.dylib)        7533
+        stop_allocator  (in JavaScriptCore)        295
+        pas_thread_local_cache_for_all  (in JavaScriptCore)        127
+        scavenger_thread_main  (in JavaScriptCore)        18
+        CVDisplayLink::calculateNextWakeUpTime(CVTimeStamp*, CVTimeStamp*, bool)  (in CoreVideo)        16
+        <deduplicated_symbol>  (in SkyLight)        10
+        __gettimeofday  (in libsystem_kernel.dylib)        10
+        __CFCheckCFInfoPACSignature  (in CoreFoundation)        8
+        _pthread_cond_wait  (in libsystem_pthread.dylib)        8
+        WebCore::DisplayUpdate::relevantForUpdateFrequency(unsigned int) const  (in WebCore)        7
+        WebKit::DisplayLink::notifyObserversDisplayDidRefresh()  (in WebKit)        7
+        flush_deallocation_log_for_scavenger  (in JavaScriptCore)        7
+        bmalloc_heap_config_specialized_local_allocator_try_allocate_small_segregated_slow  (in JavaScriptCore)        6
+        WebKit::RemoteLayerTreeDisplayLinkClient::displayLinkFired(unsigned int, WebCore::DisplayUpdate, bool, bool)  (in WebKit)        5
+        _pthread_cond_updateval  (in libsystem_pthread.dylib)        5

@@ -7,6 +7,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { type Command, commands } from "../commands.ts";
 import { useDispatcher } from "../store.ts";
+import { localName, useWorkspace } from "../workspaceStore.ts";
 
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ close: [] }>();
@@ -20,7 +21,19 @@ let opener: HTMLElement | null = null;
 const repositories = computed(() =>
   Object.entries(store.config?.config?.repositories ?? {}).map(([key, r]) => ({ key, repository: r.repository })),
 );
-const items = computed(() => commands(query.value, { repositories: repositories.value, jobs: store.jobs }));
+const workspace = useWorkspace();
+const local = computed(() => workspace.unrouted.map((l) => ({ handle: l.handle, name: localName(l) })));
+/** The repository on screen, else the one opened last: what "here" means, said by its name. */
+const here = computed(() => {
+  const { repositoryKey, handle } = store.route;
+  if (!repositoryKey && handle) {
+    const folder = local.value.find((l) => l.handle === handle);
+    if (folder) return { key: null, ...folder };
+  }
+  const known = repositories.value.find((r) => r.key === (repositoryKey ?? workspace.last));
+  return known ? { key: known.key, handle: null, name: known.repository } : null;
+});
+const items = computed(() => commands(query.value, { repositories: repositories.value, jobs: store.jobs, local: local.value, here: here.value, waiting: store.inbox.length }));
 watch(items, () => {
   active.value = 0;
 });
@@ -34,6 +47,7 @@ watch(
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       query.value = "";
       dialog.value.showModal();
+      void workspace.loadLocal();
       await nextTick();
       input.value?.focus();
     } else if (!open && dialog.value.open) dialog.value.close();

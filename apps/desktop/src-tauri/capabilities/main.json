@@ -19,6 +19,8 @@
     "allow-repository-pick",
     "allow-repository-open",
     "allow-repository-identity",
+    "allow-repository-recent",
+    "allow-repository-forget",
     "allow-repository-read",
     "allow-repository-preview",
     "allow-repository-apply",

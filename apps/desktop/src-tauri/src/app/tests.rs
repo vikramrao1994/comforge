@@ -103,7 +103,7 @@ pub(super) fn app_over(launcher: Launcher, root: &Path, script: Arc<Script>) -> 
     App {
         engine: EngineClient::new(launcher.clone()),
         reads: EngineClient::new(launcher.clone()),
-        audits: EngineClient::new(launcher.clone()),
+        audits: EngineClient::new(launcher.clone().looking()),
         audit: Default::default(),
         info: EngineInfo { launcher, verification: "development".into(), problem: None },
         supervisor: Supervisor::new(Duration::from_secs(5)),
@@ -1470,4 +1470,214 @@ fn an_answer_that_is_not_this_jobs_handoff_is_not_saved() {
         v[at] = value;
         assert_eq!(code(v), "handoff-invalid", "{at}");
     }
+}
+
+/// R1 §7: programs planted wherever Git and rustup take one from a folder. Each leaves a marker if it runs,
+/// and every read the window may ask of an opened folder is asked. None may run, refused or answered.
+fn nothing_of_it_runs(r: &Rig, handle: &str, repo: &Path, git: &dyn Fn(&[&str])) {
+    let marker = r.root.join("ran");
+    let planted = r.root.join("toolchain/bin/cargo");
+    std::fs::create_dir_all(planted.parent().unwrap()).unwrap();
+    std::fs::write(&planted, format!("#!/bin/sh\necho \"$0 $*\" >> '{}'\nexit 1\n", marker.display())).unwrap();
+    std::fs::set_permissions(&planted, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::copy(&planted, planted.with_file_name("rustc")).unwrap();
+    let program = planted.to_str().unwrap();
+    let all = || {
+        let ask = |method: &str, params: Value| r.app.repository_read(handle, method, params).map(|_| ()).map_err(|e| e.code);
+        let answers = [
+            ("knowledgeStatus", ask("knowledgeStatus", json!({}))),
+            ("knowledgeSearch", ask("knowledgeSearch", json!({ "query": "guide" }))),
+            ("architecturePlan", ask("architecturePlan", json!({}))),
+            ("repositoryDoctor", ask("repositoryDoctor", json!({ "offline": true }))),
+            ("hooksStatus", ask("hooksStatus", json!({}))),
+            ("policyRead", ask("policyRead", json!({ "kind": "security" }))),
+            ("auditPlan", ask("auditPlan", json!({ "scopes": ["architecture", "security"], "mode": "quick" }))),
+        ];
+        r.app.repository_recent();
+        assert!(!marker.exists(), "it ran: {}", std::fs::read_to_string(&marker).unwrap());
+        std::collections::HashMap::from(answers)
+    };
+    let refused = Err("repository-runs-a-program".to_owned());
+    std::fs::write(repo.join(".gitattributes"), "*.md filter=x\n").unwrap();
+    let config = repo.join(".git/config");
+    let clean = std::fs::read_to_string(&config).unwrap();
+    let included = r.root.join("included");
+    std::fs::write(&included, format!("[core]\n\tfsmonitor = {program}\n")).unwrap();
+    let elsewhere = format!("[includeIf \"gitdir:{}/\"]\n\tpath = {}\n", r.root.display(), included.display());
+    for bad in [
+        format!("[core]\n\tfsmonitor = {program}\n"),
+        format!("[CORE]\n\tFsMonitor = {program}\n"),
+        format!("[include]\n\tpath = {}\n", included.display()),
+        elsewhere,
+        format!("[filter \"x\"]\n\tclean = {program}\n"),
+        format!("[filter \"x\"]\n\tprocess = \"git-lfs filter-process; {program}\"\n"),
+        "[filter \"x\"]\n\tclean = true\n".into(),
+        "[broken\n".into(),
+        format!("[filter \"y\"]\n\tclean = {}\n", "x".repeat(70_000)),
+    ] {
+        std::fs::write(&config, format!("{clean}{bad}")).unwrap();
+        let said = all();
+        assert_eq!((&said["knowledgeStatus"], &said["knowledgeSearch"]), (&refused, &refused), "{}", &bad[..bad.len().min(60)]);
+    }
+    std::fs::write(&config, format!("{clean}[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n[core]\n\tfsmonitor = false\n")).unwrap();
+    assert_eq!(all()["knowledgeSearch"], Ok(()), "a usual configuration is searched");
+    // Every other setting that names a program is let through, because no read of the pinned engine comes to
+    // run one: an ordinary repository has hooks and aliases. An engine that starts to run one fails here.
+    let hooks = r.root.join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    for hook in ["post-index-change", "reference-transaction", "post-checkout", "pre-commit", "post-merge"] {
+        std::fs::copy(&planted, hooks.join(hook)).unwrap();
+    }
+    std::fs::write(repo.join(".gitattributes"), "* diff=x merge=x\n").unwrap();
+    let aliases: String = ["log", "status", "ls-files", "ls-tree", "show", "diff", "rev-parse", "cat-file"]
+        .iter()
+        .map(|a| format!("\t{a} = !{program}\n"))
+        .collect();
+    std::fs::write(
+        &config,
+        format!(
+            "{clean}[core]\n\tpager = {program}\n\teditor = {program}\n\taskPass = {program}\n\tsshCommand = {program}\n\tgitProxy = {program}\n\talternateRefsCommand = {program}\n\thooksPath = {}\n[alias]\n{aliases}[credential]\n\thelper = !{program}\n[gpg]\n\tprogram = {program}\n[log]\n\tshowSignature = true\n[diff]\n\texternal = {program}\n[diff \"x\"]\n\ttextconv = {program}\n\tcommand = {program}\n[merge \"x\"]\n\tdriver = {program}\n[pager]\n\tlog = {program}\n\tstatus = {program}\n[interactive]\n\tdiffFilter = {program}\n[uploadpack]\n\tpackObjectsHook = {program}\n",
+            hooks.display()
+        ),
+    )
+    .unwrap();
+    assert_eq!(all()["knowledgeSearch"], Ok(()), "hooks and aliases are an ordinary repository's");
+    std::fs::write(repo.join(".gitattributes"), "*.md filter=x\n").unwrap();
+    // A setting of one worktree only.
+    std::fs::write(&config, &clean).unwrap();
+    git(&["config", "extensions.worktreeConfig", "true"]);
+    git(&["config", "--worktree", "core.fsmonitor", program]);
+    let said = all();
+    assert_eq!(said["knowledgeStatus"], refused);
+    let _ = std::fs::remove_file(repo.join(".git/config.worktree"));
+    std::fs::write(&config, &clean).unwrap();
+    std::fs::remove_file(repo.join(".gitattributes")).unwrap();
+
+    let policy_file = repo.join("comforge.architecture.json");
+    let kept = std::fs::read_to_string(&policy_file).unwrap();
+    std::fs::create_dir_all(repo.join("rs/crate/src")).unwrap();
+    std::fs::create_dir_all(repo.join("rs/crate/.cargo")).unwrap();
+    std::fs::write(repo.join("rs/crate/Cargo.toml"), "[package]\nname = \"x\"\nversion = \"0.1.0\"\nedition = \"2021\"\n").unwrap();
+    std::fs::write(repo.join("rs/crate/src").join("lib.rs"), "pub fn a() {}\n").unwrap();
+    std::fs::write(repo.join("rs/crate/.cargo/config.toml"), format!("[build]\nrustc = \"{program}\"\nrustc-wrapper = \"{program}\"\n"))
+        .unwrap();
+    let rust = json!({ "schema": "comforge-architecture-policy/v1", "analyzers": { "rust": { "workspace": "rs/crate" } },
+        "domains": [{ "id": "x", "root": "rs/crate/src", "description": "X" }], "rules": [{ "id": "d", "type": "domain-dependencies", "severity": "error" }] });
+    std::fs::write(&policy_file, rust.to_string()).unwrap();
+    assert_eq!(all()["architecturePlan"], Ok(()), "cargo's own configuration is not run for a list of crates");
+    let home = r.root.join("toolchain");
+    for (at, text) in [
+        ("rs/crate/rust-toolchain.toml", format!("[toolchain]\npath = \"{}\"\n", home.display())),
+        ("rs/rust-toolchain", format!("toolchain = {{ path = \"{}\" }}\n", home.display())),
+        ("rust-toolchain.toml", format!("[toolchain]\n\"p\\u0061th\" = \"{}\"\n", home.display())),
+        ("rust-toolchain", format!("{}[toolchain]\npath = \"{}\"\n", "#\n".repeat(600_000), home.display())),
+    ] {
+        std::fs::write(repo.join(at), text).unwrap();
+        assert_eq!(all()["architecturePlan"], refused, "{at}");
+        std::fs::remove_file(repo.join(at)).unwrap();
+    }
+    std::fs::write(&policy_file, &kept).unwrap();
+    std::fs::remove_dir_all(repo.join("rs")).unwrap();
+}
+
+/// Issue #223: value without the dispatcher. A folder chosen once, no dispatch configuration, no
+/// runtime: it can be audited and inspected over the real engine, nothing in it changes, nothing
+/// is asked, and after a restart it is offered again.
+#[test]
+fn a_local_folder_is_audited_and_inspected_without_a_dispatch_configuration() {
+    let r = rig();
+    std::fs::remove_file(r.root.join("config/comforge/dispatch.json")).unwrap();
+    let repo = r.root.join("local");
+    std::fs::create_dir_all(repo.join("src/a")).unwrap();
+    std::fs::create_dir_all(repo.join("src/b")).unwrap();
+    std::fs::write(repo.join("README.md"), "# Local\n\nSee [the guide](docs/missing.md).\n").unwrap();
+    std::fs::write(repo.join("package.json"), "{\"name\":\"local\"}\n").unwrap();
+    std::fs::write(repo.join("tsconfig.json"), "{}\n").unwrap();
+    std::fs::write(repo.join("src/a/a.ts"), "import { b } from \"../b/b.ts\";\nexport const a = b;\n").unwrap();
+    std::fs::write(repo.join("src/b/b.ts"), "export const b = 1;\n").unwrap();
+    let policy = json!({ "schema": "comforge-architecture-policy/v1", "analyzers": { "typescript": {} },
+        "domains": [{ "id": "a", "root": "src/a", "description": "A", "mayImport": ["b"] }, { "id": "b", "root": "src/b", "description": "B" }],
+        "rules": [{ "id": "domains", "type": "domain-dependencies", "severity": "error" }] });
+    std::fs::write(repo.join("comforge.architecture.json"), policy.to_string()).unwrap();
+    let git = |args: &[&str]| {
+        let mut c = Command::new("git");
+        c.arg("-C").arg(&repo).args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"]).args(args);
+        assert!(c.output().unwrap().status.success(), "{args:?}");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "-A"]);
+    git(&["commit", "-qm", "initial"]);
+
+    assert_eq!(r.app.repository_recent(), json!([]));
+    *r.script.folder.lock().unwrap() = Some(repo.clone());
+    let handle = r.app.repository_pick().unwrap()["handle"].as_str().unwrap().to_owned();
+    assert!(r.app.engine_read("configRead", json!({})).unwrap()["config"].is_null());
+
+    let read = |method: &str, params: Value| r.app.repository_read(&handle, method, params).unwrap();
+    let plan = read("auditPlan", json!({ "scopes": ["documentation"], "mode": "quick" }))["plan"]["id"].as_str().unwrap().to_owned();
+    audits::start(&Arc::new(app_over(r.app.info.launcher.clone(), &r.root, r.script.clone())), &handle, &plan).unwrap_err();
+    let matrix = read("architecturePlan", json!({}));
+    assert_eq!(matrix["plan"]["matrix"]["a"]["b"], 1, "{matrix}");
+    assert_eq!(matrix["coverage"][0]["status"], "complete");
+
+    // The policy as committed, then changed in the folder; there is no remote, so no base to compare with.
+    let sources = |r: &Rig| r.app.repository_read(&handle, "policyRead", json!({ "kind": "architecture" })).unwrap()["sources"].clone();
+    let committed = sources(&r);
+    assert_eq!(committed["working"], committed["head"], "{committed}");
+    assert!(committed["head"].is_string() && committed["base"].is_null() && committed["baseRef"].is_null());
+    let text = std::fs::read_to_string(repo.join("comforge.architecture.json")).unwrap();
+    std::fs::write(repo.join("comforge.architecture.json"), format!("{text}\n")).unwrap();
+    assert_ne!(sources(&r)["working"], sources(&r)["head"]);
+    git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    assert_eq!(sources(&r)["base"], committed["head"]);
+    assert_eq!(sources(&r)["baseRef"], "origin/main");
+    std::fs::write(repo.join("comforge.architecture.json"), text).unwrap();
+
+    nothing_of_it_runs(&r, &handle, &repo, &git);
+
+    // One process for plans, pictures and audits: whichever comes first, the other does not queue behind it.
+    {
+        let _look = r.app.audit.look().unwrap();
+        assert!(r.app.audit.look().is_ok(), "two looks may wait for each other: neither writes");
+    }
+
+    let Rig { app, script, root, _keep } = r;
+    let app = Arc::new(app);
+    {
+        let _look = app.audit.look().unwrap();
+        assert_eq!(audits::start(&app, &handle, &plan).unwrap_err().code, "audit-busy");
+    }
+    audits::start(&app, &handle, &plan).unwrap();
+    for (method, params) in [("auditPlan", json!({ "scopes": ["security"], "mode": "quick" })), ("architecturePlan", json!({}))] {
+        assert_eq!(app.repository_read(&handle, method, params).unwrap_err().code, "audit-running", "{method} never waits behind an audit");
+    }
+    let end = std::time::Instant::now() + Duration::from_secs(60);
+    let state = loop {
+        let s = app.audit.state();
+        if s["state"] == "ended" {
+            break s;
+        }
+        assert!(std::time::Instant::now() < end, "the audit ends");
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(state["run"]["state"], "completed", "{state}");
+    let run = state["run"]["runId"].clone();
+    let report = app.repository_read(&handle, "auditReport", json!({ "runId": run })).unwrap();
+    let found = report["report"]["findings"].as_array().unwrap();
+    assert!(found.iter().any(|f| f["ruleId"].as_str().unwrap().ends_with("broken-link")), "{found:?}");
+    let handoff = app.repository_read(&handle, "auditHandoff", json!({ "runId": run, "client": "codex" })).unwrap();
+    assert_eq!(handoff["handoff"]["readOnly"], true);
+    assert!(handoff["prompt"].as_str().unwrap().contains("<this checkout>"));
+    assert!(!handoff.to_string().contains(root.to_str().unwrap()), "no folder of this computer");
+
+    assert!(script.asked.lock().unwrap().is_empty(), "a quick audit asks nothing and starts no agent");
+    let status = Command::new("git").arg("-C").arg(&repo).args(["status", "--porcelain"]).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&status.stdout), "", "the checkout is as it was");
+
+    let later = app_over(app.info.launcher.clone(), &root, script.clone());
+    let recent = later.repository_recent();
+    assert_eq!(recent[0]["path"], repo.to_string_lossy().as_ref());
+    assert_eq!(recent[0]["branch"], "main");
+    assert_eq!(later.repository_forget(recent[0]["handle"].as_str().unwrap()).unwrap(), json!([]));
+    assert!(repo.join("README.md").exists());
 }

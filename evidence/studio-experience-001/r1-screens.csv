@@ -1,0 +1,35 @@
+screen,solid_before,solid_after,action_before,action_after,buttons_before,buttons_after,words_before,words_after,height_before,height_after
+overview,2,1,Review approval + Resolve,Review approval,13,13,78,91,728,728
+"overview, first start",1,1,Choose a folder,Choose a folder,1,1,63,65,728,728
+"overview, large",10,1,Review approval + Resolve,Review approval,63,53,344,297,2325,2045
+workflows,0,0,,,13,13,73,73,728,728
+executions,0,0,,,54,54,496,496,3493,3493
+"execution, running",0,0,,,15,15,114,114,788,788
+"execution, blocked",1,1,Retry,Retry,17,17,126,126,867,867
+"execution, question",1,1,Send answer,Send answer,16,16,146,146,954,954
+"execution, unknown outcome",1,1,Reconcile,Reconcile,18,18,131,131,886,886
+"execution, delivered",1,1,Open PR,Open PR,20,20,224,224,1348,1348
+handoff,1,1,Copy continuation prompt,Copy continuation prompt,22,22,173,173,1116,1116
+approval,1,1,Approve 1 launch,Approve 1 launch,9,9,182,182,1103,1103
+repositories,1,1,Add repository,Add repository,6,6,36,36,728,728
+workspace,2,1,Review findings + Set up Comforge,Review findings,20,20,194,196,1085,1105
+"workspace, new",2,1,Run quick audit + Set up Comforge,Run quick audit,18,18,180,182,972,992
+governance,2,1,Preview changes,Preview changes,51,32,730,467,3404,1947
+architecture,0,0,,,14,14,106,106,774,774
+readiness,1,1,Resolve,Resolve,14,14,141,141,740,740
+environment,1,1,Import from .env,Import from .env,15,15,109,109,728,728
+capabilities,0,0,,,34,34,321,321,1369,1369
+automation,0,0,,,16,16,137,137,728,728
+health,2,1,Run quick audit + Draft specification,Draft specification,29,30,242,246,897,897
+"health, empty",1,1,Run quick audit,Run quick audit,3,3,60,60,728,728
+"health, running",1,0,Run quick audit,,4,4,117,117,728,728
+"health, failed",1,1,Run quick audit,Run quick audit,15,15,131,131,728,728
+knowledge,1,1,Search,Search,13,13,57,57,728,728
+specification,1,1,Review publication,Review publication,8,8,155,155,1100,1100
+files,1,1,Open PR,Open PR,49,49,324,324,2092,2092
+setup,1,1,Choose a folder,Choose a folder,1,1,63,65,728,728
+settings,0,0,,,15,15,106,106,728,728
+"settings, notifications",0,0,,,15,15,163,163,965,965
+"settings, updates",1,1,Download 0.1.2,Download 0.1.2,9,9,148,148,728,728
+"settings, advanced",0,0,,,11,11,186,186,940,940
+dispatcher limits,0,0,,,6,6,83,83,728,728

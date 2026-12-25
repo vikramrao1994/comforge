@@ -1,16 +1,25 @@
 <script setup lang="ts">
+/**
+ * The way in (issue #223). First a repository on this computer: its folder is all that is needed to audit
+ * it, read its rules and search its documents. Then, for who wants agents to work on its issues, the
+ * dispatcher: GitHub, a route, an agent, a start. GitHub is asked only once that part is opened.
+ */
 import AppNotice from "../components/AppNotice.vue";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { action, type Block } from "../blocks.ts";
+import NextStep from "../components/NextStep.vue";
 import FlowStepper, { type FlowStep } from "../components/FlowStepper.vue";
 import StatusTag from "../components/StatusTag.vue";
 import { addRepository, setDefaultAgent } from "../draft.ts";
 import type { Label } from "../model.ts";
 import type { SignInState } from "../bridge.ts";
 import { useBridge, useDispatcher } from "../store.ts";
+import { localName, useWorkspace } from "../workspaceStore.ts";
 import type { DoctorResult, RepositoryHandle } from "../types.ts";
 
 const store = useDispatcher();
 const bridge = useBridge();
+const workspace = useWorkspace();
 const github = ref<{ connected: boolean; login?: string; remedy?: string } | null>(null);
 const picked = ref<RepositoryHandle | null>(null);
 const doctor = ref<DoctorResult | null>(null);
@@ -50,10 +59,36 @@ async function checkGithub() {
 async function readiness() {
   doctor.value = await store.run("doctor", () => bridge.read<DoctorResult>("doctor"));
 }
-onMounted(async () => {
+/** The dispatcher's part: open for who has one, a choice for who does not. */
+const dispatcher = ref(store.configured);
+let begun = false;
+async function begin() {
+  if (begun || !dispatcher.value) return;
+  begun = true;
   await checkGithub();
   if (store.configured) await readiness();
+}
+onMounted(async () => {
+  await Promise.all([workspace.loadLocal(true), begin()]);
 });
+async function toggle(event: Event) {
+  dispatcher.value = (event.target as HTMLDetailsElement).open;
+  await begin();
+}
+const folder = computed<Block>(() => ({
+  id: "open-folder",
+  role: "action",
+  state: "idle",
+  label: "Choose its folder",
+  detail: "Any Git repository you have cloned. Nothing in it is run or changed, and no account is needed.",
+  primaryAction: action("open", "Choose a folder", { icon: "i-lucide-folder-open", availability: store.busy !== null ? "unavailable" : "available" }),
+}));
+/** The stage the dispatcher's part is at has the solid button; the folder's is quiet while it is open. */
+const stage = computed(() => (dispatcher.value ? (steps.value.find((s) => s.state === "current")?.name ?? null) : null));
+async function openFolder() {
+  const chosen = await workspace.choose();
+  if (chosen) store.go({ name: "repository", handle: chosen.handle });
+}
 
 // ── GitHub: the GitHub CLI's own browser sign-in, checked again until it ends ─────────────
 const signIn = ref<SignInState | null>(null);
@@ -92,7 +127,7 @@ onUnmounted(() => {
 });
 
 async function choose() {
-  picked.value = await store.run("pick", () => bridge.repositoryPick());
+  picked.value = await workspace.choose();
 }
 async function addRoute() {
   const handle = picked.value;
@@ -129,16 +164,33 @@ async function start() {
 <template>
   <div class="page-head">
     <div>
-      <h1 tabindex="-1">Set up your dispatcher</h1>
-      <p class="lead">Connect a repository and choose how jobs may run. You can come back to any step.</p>
+      <h1 tabindex="-1">Open a repository</h1>
+      <p class="lead">Audit it, read its rules and search its decisions. All of it stays on this computer.</p>
     </div>
   </div>
+  <NextStep :block="folder" :quiet="stage !== null" @act="openFolder" />
+  <section v-if="workspace.unrouted.length" aria-labelledby="opened-before">
+    <h2 id="opened-before">Opened before</h2>
+    <div class="rows">
+      <button v-for="l in workspace.unrouted" :key="l.handle" type="button" class="pref-row glance" @click="store.go({ name: 'repository', handle: l.handle })">
+        <UIcon name="i-lucide-folder-git-2" class="size-4 glance-icon" aria-hidden="true" />
+        <span class="pref-text">
+          <span class="pref-label">{{ localName(l) }}</span>
+          <span class="pref-description">{{ l.branch ?? "no branch" }} · {{ l.head?.slice(0, 7) ?? "no commit" }}</span>
+        </span>
+        <UIcon name="i-lucide-chevron-right" class="size-4" aria-hidden="true" />
+      </button>
+    </div>
+  </section>
+
+  <details class="setup-dispatcher" :open="dispatcher" @toggle="toggle">
+    <summary><h2>Let agents work on its issues</h2> <small class="muted">Optional: the dispatcher. It needs GitHub and a coding agent; you approve each job.</small></summary>
   <section aria-label="Progress" class="mt-4"><FlowStepper :steps="steps" label="Setup stages" /></section>
 
   <div class="panel list">
     <div>
       <div class="row">
-        <h2>1. GitHub account</h2>
+        <h3>1. GitHub account</h3>
         <StatusTag :label="github ? tag(github.connected, 'Not connected') : { text: 'Checking…', tone: 'neutral' }" />
       </div>
       <p v-if="github?.connected">Signed in as <strong>{{ github.login }}</strong>, through the GitHub CLI on this computer. This app never sees or stores your GitHub credential.</p>
@@ -152,7 +204,7 @@ async function start() {
         </div>
         <AppNotice v-if="signIn?.state === 'failed'" tone="warn">{{ signIn.remedy }}</AppNotice>
         <div class="bar">
-          <UButton :disabled="store.busy !== null || signIn?.state === 'waiting'" @click="startSignIn" icon="i-lucide-github">Sign in with GitHub</UButton>
+          <UButton :disabled="store.busy !== null || signIn?.state === 'waiting'" @click="startSignIn" :color="stage === 'GitHub' ? 'primary' : 'neutral'" :variant="stage === 'GitHub' ? 'solid' : 'outline'" icon="i-lucide-github">Sign in with GitHub</UButton>
           <UButton color="neutral" variant="outline" @click="checkGithub">Check again</UButton>
         </div>
       </template>
@@ -160,7 +212,7 @@ async function start() {
 
     <div>
       <div class="row">
-        <h2>2. Repository and workspace</h2>
+        <h3>2. Repository and workspace</h3>
         <StatusTag :label="tag(repositories.length > 0)" />
       </div>
       <ul v-if="repositories.length">
@@ -183,7 +235,7 @@ async function start() {
           <dd>{{ picked.branch ?? "detached" }}</dd>
         </dl>
         <div class="bar">
-          <UButton :disabled="!picked.repository || store.busy !== null" @click="addRoute" icon="i-lucide-folder-plus">Add this repository</UButton>
+          <UButton :color="stage === 'Repository' ? 'primary' : 'neutral'" :variant="stage === 'Repository' ? 'solid' : 'outline'" :disabled="!picked.repository || store.busy !== null" @click="addRoute" icon="i-lucide-folder-plus">Add this repository</UButton>
           <UButton color="neutral" variant="outline" @click="picked = null">Dismiss</UButton>
         </div>
         <small v-if="!picked.repository">Only a repository with a GitHub remote can be dispatched.</small>
@@ -192,7 +244,7 @@ async function start() {
 
     <div>
       <div class="row">
-        <h2>3. Coding agent</h2>
+        <h3>3. Coding agent</h3>
         <StatusTag :label="agentCheck ? (agentCheck.status === 'pass' ? { text: 'Ready', tone: 'ok' } : { text: 'Not ready', tone: 'warn' }) : tag(false)" />
       </div>
       <label for="agent">Agent installed and signed in on this computer</label>
@@ -207,7 +259,7 @@ async function start() {
     </div>
 
     <div>
-      <h2>4. Readiness and start</h2>
+      <h3>4. Readiness and start</h3>
       <dl class="facts">
         <dt>Mode</dt>
         <dd>{{ isolation?.status === "pass" ? "Unattended: an isolated deployment is declared and its checks hold" : "Attended: you stay at this computer while jobs run" }}</dd>
@@ -220,7 +272,7 @@ async function start() {
       </ul>
       <div class="bar">
         <UButton color="neutral" variant="outline" :disabled="!store.configured || store.busy !== null" @click="readiness">Run readiness check</UButton>
-        <UButton :disabled="!doctor || failed.length > 0 || store.busy !== null || store.runtime?.state === 'listening'" @click="start">Start listening</UButton>
+        <UButton :disabled="!doctor || failed.length > 0 || store.busy !== null || store.runtime?.state === 'listening'" :color="stage === 'Start' ? 'primary' : 'neutral'" :variant="stage === 'Start' ? 'solid' : 'outline'" @click="start">Start listening</UButton>
       </div>
       <small v-if="!doctor">Start is available once the readiness check has run without a failed check.</small>
     </div>
@@ -232,5 +284,6 @@ async function start() {
     <ul v-else>
       <li v-for="check in doctor.checks" :key="check.id"><code>{{ check.status }}</code> {{ check.id }} — {{ check.detail }}</li>
     </ul>
+  </details>
   </details>
 </template>

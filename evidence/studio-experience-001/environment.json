@@ -1,0 +1,61 @@
+{
+ "schema": "comforge-studio-experience-environment/v1",
+ "measured": "2026-12-24",
+ "machine": {
+  "cpu": "Apple M2 Pro",
+  "logicalCores": 10,
+  "memoryGiB": 16,
+  "os": "26.5.1",
+  "power": "AC",
+  "display": "on; the person was at the computer during some runs"
+ },
+ "tools": {
+  "bun": "1.4.1",
+  "rustc": "1.99.1",
+  "cli": "0.29.0",
+  "dispatch": "0.9.0",
+  "playwright": "1.65.2"
+ },
+ "source": {
+  "A": "0eecd30600c0452d02ff91a9815dcad576c8af11",
+  "B": "443bf31d",
+  "C": "443bf31d, B's bundle with the runtime's entitlement",
+  "D": "ded4599f: revision R1, with allow-jit",
+  "E": "ded4599f, D's bundle without the entitlement",
+  "F": "963d4654: the revised head, with allow-jit",
+  "G": "b5fca1c7: revision R2, with allow-jit; the head after it (ec66508b) only merges style rules"
+ },
+ "executables": {
+  "A": {
+   "application": "110fbc32ac91f735f75a8654639cf21ea00de97ba5ee012c5dc8efcb4bd26058",
+   "runtime": "7fda38695ffbe94ec1b922f412e5c3616bf496768c9b95e6ecbdcc0cfbd7c6e1"
+  },
+  "B": {
+   "application": "b290d049467690af781ffe524558e42334fbd4cd0ce389909c6b0ac7e02abf3f",
+   "runtime": "834e68c4c173a8b631f0ff86577fdc2e7d4aac2685a07e2f6b93c7727af51b92"
+  },
+  "C": {
+   "application": "a7876d27dd5498283af17e3759f08153318a51f86a781ad8939699b64c367e21",
+   "runtime": "a468eb768eebe341bced6d6f83abbb337a7b25d189b8ddee03d2e9ee08a3911f"
+  },
+  "D": {
+   "application": "96cc0ac7f88f80ebcf55f46f3bf170305c37ca5286f43d451790cf7187ce7775",
+   "runtime": "a468eb768eebe341bced6d6f83abbb337a7b25d189b8ddee03d2e9ee08a3911f"
+  },
+  "E": {
+   "application": "e0d5a8e87a875f8c93c6675980ddf46fe200026dc047cdce8334f34bf8cc0148",
+   "runtime": "834e68c4c173a8b631f0ff86577fdc2e7d4aac2685a07e2f6b93c7727af51b92"
+  },
+  "F": {
+   "application": "151b85d5b2c904c060aaedb3136e1f2a85fca77b9623ec2bf124db4fd1af1340",
+   "runtime": "a468eb768eebe341bced6d6f83abbb337a7b25d189b8ddee03d2e9ee08a3911f"
+  },
+  "G": {
+   "application": "3314b66a2d93bf319e3451b7efa875c33d2762b31df365898048a42cbdb59668",
+   "runtime": "a468eb768eebe341bced6d6f83abbb337a7b25d189b8ddee03d2e9ee08a3911f"
+  }
+ },
+ "state": "apps/desktop/engine/test/perf-seed.ts <directory> 3 100 125",
+ "revisionR1": "measured in the evening of the same day; a browser tab of the person's used about one core during most of it",
+ "revisionR2": "measured in the night to 25 December; a browser tab of the person's used about one core"
+}

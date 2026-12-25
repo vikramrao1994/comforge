@@ -60,7 +60,8 @@ ones are red and name what they end; icon-only utilities (search, bell) have a n
 
 Surfaces: the canvas, one framed sheet for the screen's content, the floating top bar. Inside the
 sheet, groups are the inset tint; a group inside a group is a hairline. One primary action per
-region (a solid chip); secondary actions are quiet chips; tertiary ones have no chrome; a row's
+screen (a solid chip), the next step of the task the person is at (#223, R1; `e2e/revision1.spec.ts` counts
+them on every kind of screen); secondary actions are quiet chips; tertiary ones have no chrome; a row's
 own small actions are icon actions. Muted words on a tint take the toned step, so they keep 4.5:1.
 
 ## Components
@@ -69,6 +70,9 @@ own small actions are icon actions. Muted words on a tint take the toned step, s
 |---|---|---|
 | `StatusStrip` | the one status strip in the top bar | three facts kept apart (#201): the dispatcher's state (a polite live region, with what needs the person in words for assistive technology; visually that count is Overview's badge), a late heartbeat only when it is late, and when this window last read the record (never announced; "Out of date" when the last read failed) |
 | `StatusTag` | a status as a pill | glyph and words, never colour alone; keyed on its words in the shared `state` transition, so the same status keeps the same element |
+| `NextStep` | one block with its one recommended action (#223, R1) | draws a `Block` (`blocks.ts`): what it is for, the state's glyph, why, what pressing does, why it cannot be pressed, what is out of date; its type has room for one primary action only. On the overview it is held while the person's focus or pointer is on it, and its job has no second row below |
+| `FocusFrame`, `InboxFocus` | one item of a list at a time (#223, R1) | the list's own records, filter and choice, with the true place in it; only the person moves it, never an action or a refresh; an item that left the list says so and stays; it stands still while a draft of it is open; its place and name are announced; leaving restores the scroll and focuses the row |
+| `FoldSection` | a part of a long screen that its next step does not need (#223, R1) | its name, what it holds and its state stay visible; never for a warning, a refusal or a consent |
 | `StateBanner` | what is happening, why, the next step, the one action | tone is a border, a glyph and words; the exact code under **Details**; `live` only when the banner's appearance is the news |
 | `JobRow` | one job in a list | its action visible at every width, named with the job for assistive technology; focus returns to it on the way back |
 | `ExecutionMap` | one execution's stages over an inspector (#201) | `execution.ts` decides every state; a `StageLane` over the inspector's facts (reason, source, time) and, for the agent, its recorded attempts; where the job is, the job's card already says the sentence, so the inspector does not repeat it; selecting only reads; ids are the instance's own |
@@ -82,6 +86,11 @@ own small actions are icon actions. Muted words on a tint take the toned step, s
 | `ViewBoundary` | a screen that cannot be drawn (#214) | keyed by its screen, so leaving clears it; catches drawing only, never a handler |
 | `EmptyState`, `SkeletonRows` | empty, unknown and loading | an empty inbox says "nothing needs you" only after a successful read; skeletons keep the rows' geometry and never pulse |
 | `FlowStepper` | the stages of setup and of a policy edit | a stage is done only when what it needs holds now; the base branch is never claimed |
+| `WorkspaceHome` | a repository's front page (#223) | `workspace.ts` decides the next step and the six tasks from what was read; a state that was not read is left out, never a zero; no task starts anything but its screen, except **Run quick audit** |
+| `RepositoryRules` | the repository's rules to read (#223) | `governance.ts` puts a rule in words; a type it does not know keeps its name and gets no explanation; "run by" is claimed only for a command that names the engine |
+| `RepositoryArchitecture` | the dependency picture (#223) | `architecture.ts` places the engine's own matrix; one tab stop, arrows between domains; the table says the same; read when opened, never in the background |
+| `HealthMatrix`, `FindingInspector` | an audit's categories, while it runs and after; one finding with its evidence (#223) | the matrix shows recorded check states only; the inspector copies and drafts, and writes nothing |
+| `CopyForAgent` | a prompt for the person's own agent (#223) | the text can be read first; its note says that copying starts and allows nothing; the home directory's name is taken out |
 | `IconAction` | an icon-only row action (delete, inspect, open on GitHub, refresh) | one glyph and weight per action, a required name that is also the tooltip, focus kept while pending; never a region's primary action |
 | `AppNotice`, `ErrorNotice` | Nuxt UI's alert, for notes and native errors | an error is announced; a declined native dialog is not an error |
 | `ToastStack` | the one toast container (`feedback.ts` owns its content) | never takes focus; held on hover and focus; errors never time out; at most three; each message announced once, errors assertively; never the only sign of a failure or a decision |
@@ -151,6 +160,22 @@ stateDiagram-v2
   Answered --> [*]
 ```
 
+A state that is recorded has one glyph everywhere (`STATES` in `blocks.ts`, #223 R1), beside words and never
+instead of them:
+
+| State | Glyph | When |
+|---|---|---|
+| idle | circle | known and available |
+| pending | loader, still | asked for, or waiting for its turn |
+| running | activity | the engine's record says so |
+| needs input | message | a recorded approval or question |
+| complete | check | a recorded completion |
+| blocked | shield | a recorded refusal |
+| unknown | question mark | the outcome was not seen: look before trying again |
+| failed | alert | a recorded failure |
+| cancelled | stop | a recorded cancellation |
+| stale | clock | the commit moved, or the last read failed |
+
 The others, in words:
 
 | Flow | States | Rules |
@@ -160,7 +185,9 @@ The others, in words:
 | A lost control | sent, answer lost (unknown) | recorded as unknown and never sent again; settled by the next change of the job's record |
 | Data | loading, fresh, stale | a failed refresh keeps what was shown and says it is old; a refresh asked for during another reads once more after it; read when the record changes, or every four seconds where nobody can say so (#211) |
 | A policy edit | edit, review, written locally | a stale write (`plan-stale`, `plan-expired`, `policy-stale`) keeps the draft and asks for a new preview |
-| Setup | GitHub, repository, agent, readiness, start | each done only when its prerequisite holds now |
+| Setup | GitHub, repository, agent, readiness, start | each done only when its prerequisite holds now; optional, and GitHub is asked only once this part is opened (#223) |
+| A repository's facts | not read, read (with its time), of another commit | `workspaceStore.ts`: kept under the repository's own name; a late answer never shows for another; what the person chose in Health is kept for the way back (#223) |
+| A policy file | not set up, changed here, committed, on the base, missing here, not readable | `governance.ts` `standing`: only the one on the base branch is green (#223) |
 | Updates | as `update.rs` reports them | the window names no feed, file or version; read every four seconds only while Settings shows them or an operation runs, otherwise once a minute (#201) |
 | An execution | done, in progress, needs you, waiting, failed, blocked, outcome unknown, out of date, unknown, stopped here, not reached | `execution.ts`: done only when the record shows it; the stage a job stopped at is the one its stopping transition left (or its reason names, said to be inferred); checks pending or unknown are not done; a stale read shows nothing in progress |
 | An agent | approval, queued, preparing, running, question, blocked before launch, blocked, verifying, delivering, job completed, failed, cancelled, outcome unknown, out of date, unknown | `agents.ts`: from the job's state and its recorded attempts; a stale read lights nothing; a job blocked before launch is never a launched agent; "job completed" says nothing of checks or merge |
@@ -186,7 +213,8 @@ Vue draws nothing in place of a component whose drawing threw. In the shell that
 
 An exception in a handler or a promise changes nothing that is drawn and is only noted. `health.ts`
 keeps what is noted: the kind of error, its place in the bundle, the component and the screen, never
-a message. `session.ts` keeps the place and the drafts across a reload; recovery only reads. A field
+a message. `session.ts` keeps the place and the drafts across a reload, and `auditSession.ts` what was chosen in Repository
+Health with an unfinished draft (#223, R1); recovery only reads. A field
 of an engine record is typed from what the engine writes: `contract/status-refused.json` is the pinned
 engine's own answer, kept true by `engine/test/statusContract.test.ts` and drawn by the window's tests.
 A hand-written record repeats the mistake it should catch.
@@ -195,16 +223,24 @@ A hand-written record repeats the mistake it should catch.
 
 | Class | Duration and curve | The transition it names |
 |---|---|---|
-| `view-enter-*` | `--motion-fast`, standard | a new screen fades in; the old one is removed at once (its leave ends immediately) |
-| `state-*` (shared) | `--motion-base`, standard | a status changes in place, only when its words change |
-| `list-move`, `list-enter-*` | `--motion-base`, standard | rows arrive or reorder after a recorded change; a leaving row goes at once |
-| `arrive-enter-*` | `--motion-slow`, standard | a newly recorded activity row arrives with one finite halo; never on the first read or the read after a reconnect (`.feed-quiet`), never repeated by a refresh |
+| `view-enter-*`, `panel-enter-*` | `--motion-fast`, entrance | a new screen, a tab's panel or the next step comes in; the old one is removed at once |
+| `step-enter-*` | `--motion-fast`, entrance | the next item of the one-at-a-time view, 6 px from the side the person went to; none for steps closer than 300 ms (`motion.ts` `pace`), none on leaving |
+| `state-enter-*` (shared name) | `--motion-fast`, standard | a status changes in place, only when its words change; the new one is there from the first frame at 40 % and settles, the old one is gone. A stop, a warning, an unknown and what a load brings are there whole (`StatusTag`, `StageLane`) |
+| `list-enter-*` | `--motion-base`, entrance | a job the list did not have (`motion.ts` `arrivals`, at most five at once); never one that moved, stopped, or that a first read, a filter, a page or **Show all** brought; an error or a warning toast is there whole; the other rows take their place at once, a leaving one is gone at once |
+| `arrive-enter-*` | `--motion-slow`, entrance | a newly recorded activity row, or the findings of an audit that ended while it was watched (#223), with a line at the edge that fades once, its words there from the first frame; never on the first read or the read after a reconnect (`.feed-quiet`), never repeated by a refresh |
 | `.switch`, `.switch-thumb` | `--motion-fast`, standard | a preference switch changes, after the native side saved it |
-| `.agent-avatar .eye` | `--motion-base`, standard | an agent's recorded state becomes or stops being an observed activity (running, verifying); once, never a pulse |
-| `.chip` (shared) | `--motion-fast`, standard | a button presses |
+| `.agent-avatar .eye`, `.mouth`, `.agent-badge` | `--motion-base` and `--motion-fast`, standard | an agent's recorded state changes its face and its badge; once, never a pulse |
+| `.chip` (shared) | `--motion-press`, standard | a button presses |
+| `.tabs [role="tab"]::after`, `.graph-node::after` | `--motion-fast`, standard | the mark of the chosen tab or domain: drawn in each, shown by its opacity |
+| `.task`, `.graph-line`, `.fold > summary::before` | `--motion-fast` | a task answers the pointer, the chosen domain's imports light up, a folded part's arrow turns; its content is there at once |
+
+Only opacity, transform and colour change over time: no shadow, size or place, no `will-change`, and no
+transition that makes a new state wait for the old one. `ui/test/design.test.ts` refuses the rest, and
+`e2e/revision2.spec.ts` checks that nothing moves at rest. The command palette, a policy's progress bar and
+Escape have no motion: they are used often, or say a count.
 
 No keyframes, no `animation`, no loop, no timer for motion. The window's timers are data refreshes
-(the queue, a sign-in, an update's progress) and a toast's dismissal (`feedback.ts`), each cleared
+(the queue, a sign-in, an update's progress), one wait for the next recorded expiry (`deadline.ts`, #223) and a toast's dismissal (`feedback.ts`), each cleared
 by its owner. Overlays are native `<dialog>` elements: they need no inline style and no motion. Reduced motion, from the
 system or from Settings › Appearance, collapses every token at once.
 

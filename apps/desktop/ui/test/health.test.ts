@@ -196,12 +196,17 @@ describe("the window", () => {
   test("a finding opens its evidence; repository text is text; an unverified one cannot be selected", async () => {
     await open({ audit: done() }, health);
     const row = wrapper.findAll(".finding").find((f) => f.text().includes("README names an option"));
+    // The worst finding is open at once; choosing another shows that one, beside the list.
+    expect(wrapper.get(".finding-inspector h3").text()).toBe("A focused test hides the others");
     await row?.find(".finding-open").trigger("click");
-    expect(row?.text()).toContain("widgets import --retry-count 3");
-    expect(row?.text()).toContain("<img src=x onerror=alert(1)> stays text");
-    expect(row?.find("img").exists()).toBe(false);
+    const inspector = wrapper.get(".finding-inspector");
+    expect(inspector.text()).toContain("widgets import --retry-count 3");
+    expect(inspector.text()).toContain("<img src=x onerror=alert(1)> stays text");
+    expect(inspector.find("img").exists()).toBe(false);
     const unverified = wrapper.findAll(".finding").find((f) => f.text().includes("retried forever"));
     expect(unverified?.find('[role="checkbox"]').attributes("disabled")).toBeDefined();
+    await unverified?.find(".finding-open").trigger("click");
+    expect(button("Draft specification")?.attributes("disabled")).toBeDefined();
   });
 
   test("selected findings become a draft to edit; continuing opens New specification and publishes nothing", async () => {
@@ -212,7 +217,7 @@ describe("the window", () => {
         .find((f) => f.text().includes(words))
         ?.find('[role="checkbox"]')
         .trigger("click");
-    await click("Preview remediation");
+    await click("Draft from selection");
     expect(bridge.calls.find((c) => c.name === "repositoryRead:auditDraft")?.args[1]).toMatchObject({ findings: [fingerprint(1), fingerprint(3)] });
     await wrapper.find<HTMLTextAreaElement>("textarea.editor-text").setValue("## Goal\n\nMy own words.\n");
     await click("Continue to review and publish");
@@ -225,7 +230,7 @@ describe("the window", () => {
     await open({ audit: done() }, health);
     localStorage.setItem("comforge.desktop.spec-draft.v1", JSON.stringify({ title: "Mine", ticket: "WIDGET-9", body: "mine", template: "feature" }));
     await wrapper.find('.finding [role="checkbox"]').trigger("click");
-    await click("Preview remediation");
+    await click("Draft from selection");
     await click("Continue to review and publish");
     expect(loadDraft()?.title).toBe("Mine");
     await click("Replace it and continue");
