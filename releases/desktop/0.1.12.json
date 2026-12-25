@@ -1,0 +1,201 @@
+{
+  "schema": "comforge-desktop-release/v1",
+  "version": "0.1.12",
+  "tag": "desktop/v0.1.12",
+  "commit": "bfd103a646772fcede6c65823d5bcfbafb86ae24",
+  "channel": "preview",
+  "published": "2026-12-25T12:13:48+01:00",
+  "summary": "Open any repository on this computer and audit it, read its rules and see who imports whom, without the dispatcher, GitHub or an account.",
+  "changes": [
+    "Choose a folder and run a quick audit: two steps, with no setup. The folder is offered again at the next start.",
+    "A repository opens on one next step and six things to do: health, governance, architecture, knowledge, validation and capabilities, each with what is known now.",
+    "Governance shows each rule in words: what it does, where its file stands against the base branch, and what is known to run it. Architecture draws the imports the analyzers counted.",
+    "A finding has its evidence beside the list, can be copied or drafted as a specification in one step, and a draft can be copied as a prompt for your own coding agent. Copying starts nothing.",
+    "Each screen recommends one next step. Findings and what needs you can be looked at one at a time, with the keyboard, and an edited draft is still there after a reload.",
+    "On macOS the bundled JavaScript engine may compile to machine code again (the allow-jit entitlement, for that one program and nothing else), so audits and reads take less processor time.",
+    "A second look at a repository can no longer end an audit that is running, and the end of an approval or a question is shown when it comes.",
+    "Two window commands were added: they list the folders you opened and take one off that list. No permission to change a repository was added."
+  ],
+  "platforms": [
+    {
+      "target": "aarch64-apple-darwin",
+      "os": "macOS (Apple silicon)",
+      "support": "supported",
+      "signing": "adhoc",
+      "label": "supported; ad-hoc signed, not notarized (macOS asks before it opens it)"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "os": "Linux (x86-64)",
+      "support": "preview",
+      "signing": "unsigned",
+      "label": "preview; no code signature (verify the checksum)"
+    }
+  ],
+  "candidates": [
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.12",
+      "commit": "bfd103a646772fcede6c65823d5bcfbafb86ae24",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.29.0",
+          "@comforge/dispatch": "0.9.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "tree-sitter-go": "0.25.0",
+          "tree-sitter-rust": "0.24.0",
+          "ts-morph": "28.0.0",
+          "web-tree-sitter": "0.27.2",
+          "zod": "4.6.6"
+        },
+        "integrity": "9b789fdf9912d2aadb630cb677c668b43887e64d32a450dc9c36d3b74f66ed3a"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.12-aarch64-apple-darwin-adhoc-preview.dmg",
+          "sha256": "a5c7a3b93f29221290d736e82211302e925227c89b3f45e47e17cbce6244819e",
+          "bytes": 36266688
+        }
+      ],
+      "update": {
+        "name": "comforge-dispatcher-0.1.12-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "sha256": "480212b7249f91151c66bb6a27c5494126586d82569a2081fde2441acb979b32",
+        "bytes": 37045936,
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bkJQcElrSUF4VnVHa3FGbjE1NFZWUzJRU3o5NFdVclkvVUJtUzlrLzloZmlmOEg5TUQ5YUpJVlduQlRjR2NCdC9Yb2xDWGVhTC9HelR2V2RHSHdFZnd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTk5ODEyCWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMTIKUVAzNDJnUmExY01JdDVpNDhjRFBsbit3T2xNdWVaWWlPQm5xcllvZkZ1ZmVQanozUzVmQm5vUDVYOTNqT0VncUFoS1lqL3hWd2tucTN5Mks0VVcrREE9PQo="
+      }
+    },
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.12",
+      "commit": "bfd103a646772fcede6c65823d5bcfbafb86ae24",
+      "target": "x86_64-unknown-linux-gnu",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.29.0",
+          "@comforge/dispatch": "0.9.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "tree-sitter-go": "0.25.0",
+          "tree-sitter-rust": "0.24.0",
+          "ts-morph": "28.0.0",
+          "web-tree-sitter": "0.27.2",
+          "zod": "4.6.6"
+        },
+        "integrity": "6ec220e83137c456cc3dce4a116b4174a60cab9f1301704227280633f5cab614"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.12-x86_64-unknown-linux-gnu-preview.deb",
+          "sha256": "5e9d93080b46e482a91b6b436ecbd5a9a291211db35ad473ee29c8d81782b2d7",
+          "bytes": 49068756
+        },
+        {
+          "name": "comforge-dispatcher-0.1.12-x86_64-unknown-linux-gnu-preview.AppImage",
+          "sha256": "06387548c5f6a7aea7ed7aa67ffff51ff1d77b890ea9344c379dff5d25eafda9",
+          "bytes": 128719352
+        }
+      ]
+    }
+  ],
+  "installChecks": [
+    {
+      "schema": "comforge-desktop-install-check/v1",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "image": {
+        "name": "comforge-dispatcher-0.1.12-aarch64-apple-darwin-adhoc-preview.dmg",
+        "sha256": "a5c7a3b93f29221290d736e82211302e925227c89b3f45e47e17cbce6244819e",
+        "bytes": 36266688
+      },
+      "application": {
+        "identifier": "dev.comforge.dispatcher",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 1810,
+        "infoPlistBound": true,
+        "hardenedRuntime": true
+      },
+      "runtime": {
+        "identifier": "comforge-runtime-555549444c4c440755553144a14e3ddc7a476075",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 0,
+        "infoPlistBound": false,
+        "hardenedRuntime": true
+      },
+      "code": [
+        {
+          "path": "Contents/MacOS/comforge-desktop",
+          "entitlements": {},
+          "hardenedRuntime": true,
+          "team": null,
+          "cdhash": "df1e156162d427ebf66abf0e6701c3e700399b48"
+        },
+        {
+          "path": "Contents/MacOS/comforge-runtime",
+          "entitlements": {
+            "com.apple.security.cs.allow-jit": true
+          },
+          "hardenedRuntime": true,
+          "team": null,
+          "cdhash": "be3265fac32e567ede8f65df8cfbb9303bd65a28"
+        }
+      ],
+      "jit": true,
+      "selfCheck": {
+        "desktop": "0.1.12",
+        "signing": "adhoc",
+        "verification": "verified",
+        "ok": true
+      },
+      "updateArchive": {
+        "name": "comforge-dispatcher-0.1.12-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "application": {
+          "identifier": "dev.comforge.dispatcher",
+          "kind": "adhoc",
+          "team": null,
+          "sealedFiles": 1810,
+          "infoPlistBound": true,
+          "hardenedRuntime": true
+        },
+        "code": [
+          {
+            "path": "Contents/MacOS/comforge-desktop",
+            "entitlements": {},
+            "hardenedRuntime": true,
+            "team": null,
+            "cdhash": "df1e156162d427ebf66abf0e6701c3e700399b48"
+          },
+          {
+            "path": "Contents/MacOS/comforge-runtime",
+            "entitlements": {
+              "com.apple.security.cs.allow-jit": true
+            },
+            "hardenedRuntime": true,
+            "team": null,
+            "cdhash": "be3265fac32e567ede8f65df8cfbb9303bd65a28"
+          }
+        ]
+      }
+    }
+  ],
+  "feed": {
+    "version": "0.1.12",
+    "notes": "Open any repository on this computer and audit it, read its rules and see who imports whom, without the dispatcher, GitHub or an account.\n- Choose a folder and run a quick audit: two steps, with no setup. The folder is offered again at the next start.\n- A repository opens on one next step and six things to do: health, governance, architecture, knowledge, validation and capabilities, each with what is known now.\n- Governance shows each rule in words: what it does, where its file stands against the base branch, and what is known to run it. Architecture draws the imports the analyzers counted.\n- A finding has its evidence beside the list, can be copied or drafted as a specification in one step, and a draft can be copied as a prompt for your own coding agent. Copying starts nothing.\n- Each screen recommends one next step. Findings and what needs you can be looked at one at a time, with the keyboard, and an edited draft is still there after a reload.\n- On macOS the bundled JavaScript engine may compile to machine code again (the allow-jit entitlement, for that one program and nothing else), so audits and reads take less processor time.\n- A second look at a repository can no longer end an audit that is running, and the end of an approval or a question is shown when it comes.\n- Two window commands were added: they list the folders you opened and take one off that list. No permission to change a repository was added.",
+    "pub_date": "2026-12-25T12:13:48+01:00",
+    "platforms": {
+      "darwin-aarch64": {
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bkJQcElrSUF4VnVHa3FGbjE1NFZWUzJRU3o5NFdVclkvVUJtUzlrLzloZmlmOEg5TUQ5YUpJVlduQlRjR2NCdC9Yb2xDWGVhTC9HelR2V2RHSHdFZnd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTk5ODEyCWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMTIKUVAzNDJnUmExY01JdDVpNDhjRFBsbit3T2xNdWVaWWlPQm5xcllvZkZ1ZmVQanozUzVmQm5vUDVYOTNqT0VncUFoS1lqL3hWd2tucTN5Mks0VVcrREE9PQo=",
+        "url": "https://github.com/vikramrao1994/comforge/releases/download/desktop/v0.1.12/comforge-dispatcher-0.1.12-aarch64-apple-darwin-adhoc-preview.app.tar.gz"
+      }
+    }
+  }
+}
