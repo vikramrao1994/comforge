@@ -5,11 +5,11 @@ all uploaded by the owner with Wrangler. This initiative replaces that with one 
 CI activates the snapshot of each `main` commit whose gate passed. It keeps the manual command
 only for recovery. Specification: issue #112. Base: `2cb2742`.
 
-**Live acceptance is outstanding.** The deployment needs a one-time owner setup: a per-Worker
-Cloudflare token, a `main`-only environment, and the switch `KNOWLEDGE_DEPLOY=enabled`. Nothing
-was deployed, and no setting, secret or credential was created or changed. The proof that two
-consecutive merges deploy themselves, and the measured activation times, come after that setup.
-They are listed under [what remains](#what-remains).
+**Live.** After the owner's one-time setup, the merge of #113 (`d6d4a5a`) deployed itself
+([live acceptance](#live-acceptance)). The merge of this report's own addition is the second,
+report-only merge. Its result is in its CI run's deployment record, not in this text, which is
+written before that merge. The agent deployed nothing, and created or changed no setting, secret
+or credential: the owner did the setup.
 
 ## Observed before the change
 
@@ -110,28 +110,44 @@ gzipped. The snapshot has 119 documents and 884 sections
 |---|---|---|
 | Activation path | manual, unbounded | CI: the merge's run, then one activation job |
 | Wait for CI | Workers Builds (never connected) would have polled for at most 900 s; 14 of 30 runs took longer | none: the job starts after the gate in the same run |
-| Extra runner time per merge | none | `knowledge-build` (the same work as the 27–113 s host job, in parallel) plus `knowledge-deploy`, not yet measured |
-| Time from merge to active | not recorded | not yet measured; recorded at the first live deployment |
+| Extra runner time per merge | none | `knowledge-build` 15 s, in parallel with the other jobs; `knowledge-deploy` 19 s after the gate (`d6d4a5a`) |
+| Time from merge to active | not recorded | 16 min 49 s for `d6d4a5a`: merged 20:26:50, gate done 20:43:11, active 20:43:39. Activation itself took 11 s |
+
+## Live acceptance
+
+The owner did the setup on 2026-12-08:
+
+- an account-owned Cloudflare token with the granular **Workers › Editor** permission;
+- the `knowledge-production` environment, with deployment branches `main` only, the token and
+  the account id;
+- `KNOWLEDGE_DEPLOY=enabled` (20:24 UTC).
+
+Then #113 merged as `d6d4a5a`, a non-document change: code, workflow and tests, with docs.
+
+| Check | Result | Evidence |
+|---|---|---|
+| CI run for the push to `main` | success; build, host tests, gate and activation all green | [CI run](../../evidence/knowledge-cd-001/ci-run-d6d4a5a.json) |
+| Deployment record | `activated`, "advances 2cb2742b2d80 → d6d4a5ac6cd3" | [record](../../evidence/knowledge-cd-001/deployment-d6d4a5a.json) |
+| Active version | `6eabcce7…` at 100%, tagged `d6d4a5a`. Its message carries the bundle checksum from the build job | record; an independent `wrangler deployments status` and `versions view`, read-only |
+| Previous version kept for rollback | `a62cd046…` (`2cb2742`) | record |
+| Snapshot | 121 documents, 897 sections, logical digest `3c693106…` | record |
+| Probe | `/health` 200; anonymous `/mcp` 401 with the OAuth challenge; first attempt | record |
+| Runtime secrets preserved | `AUDIT_PEPPER`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` on the new version | `versions view`, binding names only |
+| Custom Domain with the Editor-only token | no zone permission was needed | the activation succeeded |
+
+Still the owner's, and not claimed here:
+
+- **A signed-in read.** `comforge_knowledge_status` names `indexedHead` `d6d4a5a`, and a search
+  and a get answer. CI holds no OAuth session.
+- **The second merge.** This report-only change, when it merges, should end its own CI run with
+  an `activated` record whose tag is that merge commit.
+- **Freshness.** `snapshot` freshness also needs `GITHUB_READ_TOKEN` as a Worker secret (#106);
+  until then a read may say `unknown`.
 
 ## What remains
 
-Owner actions ([owner setup](../../apps/knowledge-mcp/README.md#owner-setup)):
-
-1. Create a Cloudflare token with Editor on the one Worker, adding the zone's Workers Routes
-   permission only if the Custom Domain needs it.
-2. Create the `knowledge-production` environment, with deployment branches `main` only, the
-   secret, and the account id.
-3. Confirm the Worker has no Workers Builds project.
-4. Set `KNOWLEDGE_DEPLOY=enabled`.
-5. Optionally, set `GITHUB_READ_TOKEN` as a Worker secret (#106).
-
-Then, as live acceptance:
-
-- two consecutive merges, one report-only and one not, each `activated` with no manual step;
-- each version tag and `indexedHead` equal to the merge commit;
-- time from merge to active, and the duration of each job.
-
-Signed-in reads remain owner acceptance: CI holds no OAuth session.
+- The second merge's record and a signed-in read, both above.
+- Optional: `GITHUB_READ_TOKEN` as a Worker secret (#106).
 
 Residual limits:
 
@@ -146,6 +162,8 @@ Residual limits:
 | Identity | Value |
 |---|---|
 | Base | `2cb2742` |
-| Tested code | the delivered head of this branch (CI run of the pull request) |
-| Merge commit | assigned when the owner merges |
-| Active Worker version and indexed revision at audit | `a62cd046…`, `2cb2742` |
+| Tested code | `64f8180` (#113's head; `comforge verify` and the pull request's CI) |
+| Merge commit | `d6d4a5a` |
+| Active Worker version and indexed revision before | `a62cd046…`, `2cb2742` |
+| Active Worker version and indexed revision after the first automatic deployment | `6eabcce7…`, `d6d4a5a` |
+| Evidence-only commit | this phase's change; its own merge is the second deployment |
