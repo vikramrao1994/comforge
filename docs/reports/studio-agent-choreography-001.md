@@ -516,7 +516,8 @@ WebKit and Chromium: 470 pass, 276 skipped (on demand), of which `e2e/choreograp
 | R1.4 | Linux packaged build, smoke and measurements | built and tested by CI | **UNAVAILABLE** on this machine |
 | R1.4 | Three blind reviews of the revised flows | truthfulness, usability and motion, performance | done and recorded under `review/`; every blocking finding fixed, the rest listed with what was decided. The performance review confirmed no budget broken and three not shown (start-up, change to paint, idle), and found the quiet rule too wide: fixed |
 | R1.5 | The failing Website check | the site's search index was 249,960 of 250,000 bytes on `main`; the owner raised it to 260,000 | PASS locally; CI on the pushed head is the proof |
-| R1.5 | The failing Linux desktop check | one WebKit test set reduced motion while the load's own transitions ran | fixed in the test's setup; CI on the pushed head is the proof |
+| R1.5 | The failing Linux desktop check | one WebKit test set reduced motion while the load's own transitions ran | fixed in the test's setup; that test passed on Linux at `2c1bd10f` |
+| R1.5 | The Linux desktop check on the revision | at `2c1bd10f` one new test failed there, in WebKit: the thing passed did travel, but the test looked for 900 ms and a headless engine without a graphics card drew its first frames a quarter of a second apart | reproduced in Linux WebKit in a container (8 of 8), where the travel was seen from 280 ms on; the test now looks until the thing rests and reads the travel's set length, 12 of 12 there. The window was not changed; CI on the pushed head is the proof |
 | R1.5 | Website captures and tour of 0.1.13 | after publication, in the records pull request | follow-up, by the release workflow |
 | R1.5 | A packaged native recording | not made: no recorder is driven here | **UNAVAILABLE**; every recording is of the window over synthetic records |
 

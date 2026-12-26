@@ -292,19 +292,35 @@ test("a resting tile's edge and the role's ring are drawn in a text colour, so t
 
 // ── Revision R1: a handoff that is drawn, and what must stay quiet ───────────────────────────────
 
-/** Where the thing passed is, frame by frame, from the press that brought another record. */
+/**
+ * Where the thing passed is, frame by frame, from the press that brought another record, until it is
+ * at rest; and how long its travel is set to take. It is looked at for 900 ms at least and for as
+ * long as it moves: a headless engine without a graphics card draws a frame in a quarter of a second,
+ * and a fixed window of time then ends before the travel has begun (the Linux job, #227 R1).
+ */
 const travel = (page: Page, selector: string) =>
   page.evaluate(
     (sel) =>
-      new Promise<{ xs: number[]; ms: number }>((done) => {
+      new Promise<{ xs: number[]; ms: number; lasts: number | null }>((done) => {
+        let lasts: number | null = null;
+        const ran = (e: Event) => {
+          const el = e.target as Element;
+          if (!el.matches(sel) || (e as TransitionEvent).propertyName !== "transform") return;
+          const timing = el.getAnimations().map((a) => a.effect?.getComputedTiming().endTime);
+          lasts = Math.max(lasts ?? 0, ...timing.map((end) => Number(end ?? 0)));
+        };
+        document.addEventListener("transitionrun", ran, true);
         (document.querySelector('[data-step="next"]') as HTMLElement).click();
         const xs: number[] = [];
         const began = performance.now();
         const tick = () => {
           const el = document.querySelector(sel);
           if (el) xs.push(Math.round(el.getBoundingClientRect().left));
-          if (performance.now() - began < 900) requestAnimationFrame(tick);
-          else done({ xs, ms: performance.now() - began });
+          const at = performance.now() - began;
+          const moving = !!el && (/handoff-enter/.test(el.className) || el.getAnimations().length > 0);
+          if (at < 900 || (moving && at < 8_000)) return requestAnimationFrame(tick);
+          document.removeEventListener("transitionrun", ran, true);
+          done({ xs, ms: at, lasts });
         };
         requestAnimationFrame(tick);
       }),
@@ -324,9 +340,10 @@ test("the thing passed travels the line from its source to its receiver, once, a
   expect(last - first).toBeGreaterThan(40);
   // It only ever goes on: no step back, no second run.
   for (let i = 1; i < handed.xs.length; i += 1) expect(handed.xs[i] as number).toBeGreaterThanOrEqual((handed.xs[i - 1] as number) - 1);
-  // It is at rest within 700 ms, and stays.
-  const settled = handed.xs.indexOf(last);
-  expect(settled).toBeLessThan(handed.xs.length * (700 / 900));
+  // Its travel is set to end within 700 ms, and it stays where it ended.
+  expect(handed.lasts).not.toBeNull();
+  expect(handed.lasts as number).toBeLessThanOrEqual(700);
+  expect(await page.locator(`${scene} .flow-packet`).evaluate((el) => Math.round(el.getBoundingClientRect().left))).toBe(last);
   await expect(page.locator(`${scene} .flow-packet`)).toHaveText("Specification #42 WIDGET-42");
   await expect(page.locator(`${scene} .flow-text`)).toHaveText("The dispatcher handed the specification to Claude Code");
   await expect(page.locator(`${scene} .flow-end[data-end="to"]`)).toHaveText("Claude Code");
