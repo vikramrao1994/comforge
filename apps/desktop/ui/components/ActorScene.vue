@@ -59,12 +59,12 @@ const facts = computed<Fact[]>(() => {
       <p v-if="!plain" class="actor-activity">{{ actor.activityLabel }}</p>
       <p v-if="actor.reason && tag" class="actor-reason">{{ actor.reason }}</p>
       <!-- What it holds comes in once, when a record brought it; a refresh that read the same keeps the element. -->
-      <div v-if="held && (actor.object || handoff)" class="actor-held">
+      <div v-if="held && actor.object && !handoff" class="actor-held">
         <Transition name="arrive" :css="beat.beat === 'arrival'" @leave="leaveAtOnce">
           <ContextObject v-if="actor.object" :key="objectKey(actor.object) ?? ''" :object="actor.object" />
         </Transition>
-        <ActorHandoff v-if="handoff" :handoff="handoff" />
       </div>
+      <ActorHandoff v-if="held && handoff" :handoff="handoff" :size="32" />
       <slot />
       <details class="actor-source">
         <summary>About {{ actor.kind === "human" ? "this step" : "this actor" }}</summary>

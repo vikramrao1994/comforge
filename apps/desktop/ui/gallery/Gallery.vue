@@ -7,8 +7,9 @@
  */
 import { computed, onMounted, ref } from "vue";
 import { type ActorPresentation, jobActor, restingActor, unknownActor } from "../actors.ts";
-import { auditActor, findingActor, guideActor, handoffOf, knowledgeActor, MOTION_CATALOGUE, ruleActor, validationActor } from "../actorSources.ts";
+import { auditActor, auditFlow, findingActor, guideActor, handoffOf, knowledgeActor, MOTION_CATALOGUE, ruleActor, ruleFlow, searchFlow, validationActor } from "../actorSources.ts";
 import ActorAvatar from "../components/ActorAvatar.vue";
+import ActorHandoff from "../components/ActorHandoff.vue";
 import ActorScene from "../components/ActorScene.vue";
 import ActivityPanel from "../components/ActivityPanel.vue";
 import CommandPalette from "../components/CommandPalette.vue";
@@ -25,6 +26,7 @@ import AgentIdentity from "../components/AgentIdentity.vue";
 import ExecutionMap from "../components/ExecutionMap.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
 import StateBanner from "../components/StateBanner.vue";
+import StageLane from "../components/StageLane.vue";
 import StatusTag from "../components/StatusTag.vue";
 import type { Label, Tone } from "../model.ts";
 import { execution } from "../execution.ts";
@@ -76,13 +78,42 @@ const STEPS = [
   { state: "verifying", attempts: 1, agent: "claude-code" },
   { state: "delivering", attempts: 1, agent: "claude-code", pullRequest: 57 },
   { state: "completed", attempts: 1, agent: "claude-code", pullRequest: 57, cleanup: { state: "awaiting-merge" } },
-  { state: "failed", attempts: 1, agent: "claude-code" },
-  { state: "running", attempts: 2, agent: "claude-code", kind: "revision" },
+  { state: "failed", reason: "verification-failed", attempts: 1, agent: "claude-code" },
+  { state: "running", attempts: 2, agent: "claude-code", kind: "revision", followUpOf: { root: "job-gallery", round: 1, trigger: "ci", evidence: [] } },
 ] as const;
 const stepAt = ref(0);
 const stale = ref(false);
 const stepJob = computed(() => job({ jobId: "job-gallery", ...STEPS[stepAt.value] } as never));
 const stepActor = computed(() => jobActor(stepJob.value, [], { configured: "claude-code", stale: stale.value }));
+// R1: handoffs as drawn, one of each status and direction.
+const flowOf = (over: Record<string, unknown>) => {
+  const j = job({ jobId: "job-flow", ...over } as never);
+  return handoffOf(jobActor(j, [], { configured: "claude-code" }), j);
+};
+const deepRun = auditRun({ mode: "deep", checks: [{ id: "deep.investigation", state: "running" }] });
+const FLOWS = [
+  { name: "Planned: not launched", flow: flowOf({ state: "ready", authorized: true }) },
+  { name: "Passed on to a recorded agent", flow: flowOf({ state: "running", attempts: 1, agent: "claude-code" }) },
+  { name: "Passed on, the runner not recorded", flow: flowOf({ state: "running", attempts: 1, agent: null }) },
+  { name: "To validation", flow: flowOf({ state: "verifying", attempts: 1, agent: "codex" }) },
+  { name: "A question, to you", flow: flowOf({ state: "running", attempts: 1, agent: "codex", intervention: question }) },
+  { name: "Delivered, to you", flow: flowOf({ state: "completed", attempts: 1, agent: "codex", pullRequest: 57, cleanup: { state: "awaiting-merge" } }) },
+  { name: "Stopped at a launch check", flow: flowOf({ state: "blocked", reason: "preflight-failed", attempts: 0, preflight: { check: "validation-commands" } }) },
+  { name: "Stopped: validation failed", flow: flowOf({ state: "failed", reason: "verification-failed", attempts: 1, agent: "codex" }) },
+  { name: "Back: failed checks, a follow-up", flow: flowOf({ state: "running", attempts: 1, agent: "opencode", followUpOf: { root: "r", round: 1, trigger: "ci", evidence: [] } }) },
+  { name: "A rule no command was seen to run", flow: ruleFlow({ id: "r2", name: "comforge.architecture.json", runs: false, standing: "other" }, "No validation command names comforge architecture.") },
+  { name: "A search's sources, to you", flow: searchFlow({ query: "release signing", state: "results", hits: 2, commit: "784acc4eb098aa" }) },
+  { name: "A deep audit: launch not confirmed", flow: auditFlow(deepRun, auditActor(deepRun)) },
+];
+const LANE = [
+  { id: "authorization", short: "Approval", icon: "i-lucide-shield-check", state: "done", status: "Recorded" },
+  { id: "agent", short: "Agent", icon: "i-lucide-bot", state: "pending", status: "Stage" },
+  { id: "verification", short: "Validate", icon: "i-lucide-check-check", state: "pending", status: "Stage" },
+  { id: "delivery", short: "Delivery", icon: "i-lucide-git-pull-request", state: "pending", status: "Stage" },
+  { id: "review", short: "Review", icon: "i-lucide-user-check", state: "pending", status: "Stage" },
+];
+const STAGE_OF: Record<string, string> = { ready: "authorization", preparing: "agent", running: "agent", verifying: "verification", delivering: "delivery", completed: "review", failed: "verification" };
+const stepStage = computed(() => STAGE_OF[STEPS[stepAt.value]?.state ?? ""] ?? "agent");
 const stepHandoff = computed(() => handoffOf(stepActor.value, stepJob.value));
 // #201, R8: the avatar family (identity) and the observed states (each in words).
 const RUNNERS = ["claude-code", "codex", "opencode", "my-runner", null] as const;
@@ -278,6 +309,11 @@ const cycle = () => {
         <ul class="actor-gallery">
           <li v-for="a in ACTORS" :key="a.name"><small class="eyebrow">{{ a.name }}</small><ActorScene :actor="a.actor" tag /></li>
         </ul>
+        <h3 id="g-flows">Handoffs</h3>
+        <p class="muted">Who passed what to whom: at the receiver when it was passed on, before a named boundary when it was stopped, at the source when it is only planned. Nothing here moves: each is as a first look finds it.</p>
+        <ul class="actor-gallery">
+          <li v-for="f in FLOWS" :key="f.name"><small class="eyebrow">{{ f.name }}</small><ActorHandoff v-if="f.flow" :handoff="f.flow" :size="32" /></li>
+        </ul>
         <h3 id="g-actor-steps">One job, record by record</h3>
         <p class="muted">Each press is one recorded change. Reading the same record again, or an out-of-date read, moves nothing.</p>
         <div class="bar" role="group" aria-labelledby="g-actor-steps">
@@ -288,6 +324,7 @@ const cycle = () => {
           <small class="muted" data-step-at>{{ stepAt + 1 }} of {{ STEPS.length }}: {{ STEPS[stepAt]?.state }}</small>
         </div>
         <ActorScene id="g-actor-scene" :actor="stepActor" :handoff="stepHandoff" :size="64" tag />
+        <StageLane id="g-actor-lane" class="mt-3" :items="LANE" :selected="stepStage" :at="stepStage" label="Where the synthetic job is" id-prefix="g-lane" panel-id="g-actor-scene" />
         <details>
           <summary>The motion catalogue</summary>
           <table class="actor-catalogue">

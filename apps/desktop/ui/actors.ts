@@ -177,6 +177,39 @@ export const OBJECTS: Record<ObjectKind, string> = {
   graph: "i-lucide-network",
 };
 
+const MOVING_JOB_STATES = new Set([
+  "ready",
+  "claimed",
+  "preparing",
+  "running",
+  "verifying",
+  "delivering",
+]);
+
+/**
+ * A job's status as a screen may show it. From a read that failed, a job that was going on is not
+ * said to be going on: its tag is "Out of date" and its sentence says what was last read, and when.
+ * What had stopped, finished or waited for the person is still that. Used by every place that draws
+ * a job's tag or sentence, so the page head, the list, the lane and the scene say one thing.
+ */
+export function shownStatus(
+  job: Pick<JobSummary, "state" | "intervention">,
+  status: JobStatus,
+  read: { stale?: boolean; at?: string | null } = {},
+): JobStatus {
+  if (!read.stale || !MOVING_JOB_STATES.has(job.state) || job.intervention?.state === "pending")
+    return status;
+  const was = `${status.headline.charAt(0).toLowerCase()}${status.headline.slice(1)}`.replace(
+    /\.$/,
+    "",
+  );
+  return {
+    ...status,
+    label: STATES.stale,
+    headline: `Last read${read.at ? ` at ${read.at}` : ""}: ${was}. It may have moved on since.`,
+  };
+}
+
 /** The face of a state. Stale, unknown, cancelled, planned and queued rest: nothing is implied. */
 export function expressionFor(state: ActorState): ActorExpression {
   switch (state) {

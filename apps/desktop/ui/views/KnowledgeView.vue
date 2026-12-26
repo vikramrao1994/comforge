@@ -7,7 +7,8 @@
  * instruction. A section is cited only when the index is fresh enough to be evidence.
  */
 import { computed, onMounted, ref } from "vue";
-import { knowledgeActor, searchStateOf } from "../actorSources.ts";
+import { knowledgeActor, type SearchFacts, searchFlow, searchStateOf } from "../actorSources.ts";
+import ActorHandoff from "../components/ActorHandoff.vue";
 import ActorScene from "../components/ActorScene.vue";
 import EmptyState from "../components/EmptyState.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
@@ -133,14 +134,16 @@ function freshnessLabel(f: KnowledgeFreshness | undefined): Label {
 const citable = (key: string) => CITABLE.includes(sources.value[key]?.result?.freshness.status ?? "");
 const total = computed(() => selected.value.reduce((n, k) => n + (sources.value[k]?.result?.results.length ?? 0), 0));
 // The librarian (#227): this computer's index, at work only while a search the person asked for runs.
-const librarian = computed(() => {
+const outcome = computed<SearchFacts>(() => {
   const read = selected.value.map((k) => sources.value[k]);
   const head = read.find((s) => s?.result)?.result?.freshness.indexedHead ?? null;
   // Nothing found is said only when every selected repository answered; one that could not be read makes it unknown.
   const state = searchStateOf({ searching: searching.value, searched: searched.value, hits: total.value, answered: read.map((s) => !!s && !s.error && !!s.result) });
   // About the search that ran, never about words typed since.
-  return knowledgeActor({ query: searching.value ? query.value.trim() : asked.value, state, hits: total.value, commit: selected.value.length === 1 ? head : null });
+  return { query: searching.value ? query.value.trim() : asked.value, state, hits: total.value, commit: selected.value.length === 1 ? head : null };
 });
+const librarian = computed(() => knowledgeActor(outcome.value));
+const found = computed(() => (searching.value ? null : searchFlow(outcome.value)));
 const nameOf = (key: string) => repositories.value.find((r) => r.key === key)?.name ?? key;
 
 async function openHit(key: string, hit: KnowledgeHit) {
@@ -267,7 +270,9 @@ async function rebuild(key: string) {
     <div class="knowledge" :data-open="open ? '' : undefined">
       <section class="panel results" aria-labelledby="results-title" :aria-busy="searching">
         <h2 id="results-title">{{ searched ? `${total} result${total === 1 ? "" : "s"}` : "Results" }}</h2>
-        <ActorScene v-if="searching || searched" :actor="librarian" tag compact class="mb-3" />
+        <!-- What the index returned to you, or where the search stopped (#227, R1); while it runs, who searches. -->
+        <ActorHandoff v-if="found" :handoff="found" compact class="mb-3" />
+        <ActorScene v-else-if="searching" :actor="librarian" tag compact class="mb-3" />
         <SkeletonRows v-if="searching && !searched" :rows="3" />
         <p v-else-if="!searched" class="muted">Type a few words, a ticket id or a path, and search.</p>
         <p v-else-if="total === 0 && !searching" class="muted">Nothing matched in the selected repositories{{ types.length ? " for these kinds of document" : "" }}.</p>

@@ -9,14 +9,14 @@ import { refOf, rowAction } from "../overview.ts";
 import { type InboxCategory, jobStatus } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { JobSummary } from "../types.ts";
-import { jobActor } from "../actors.ts";
+import { jobActor, shownStatus } from "../actors.ts";
 import { identity } from "../agents.ts";
 import ActorAvatar from "./ActorAvatar.vue";
 import StatusTag from "./StatusTag.vue";
 
 const props = defineProps<{ job: JobSummary; category?: InboxCategory; selected?: boolean; arrived?: boolean }>();
 const store = useDispatcher();
-const status = computed(() => jobStatus(props.job));
+const status = computed(() => shownStatus(props.job, jobStatus(props.job), { stale: store.stale }));
 // The job's agent (#201, R10): the recorded runner, else the repository's configured one.
 const context = computed(() => {
   const config = store.config?.config;

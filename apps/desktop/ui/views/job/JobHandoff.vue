@@ -6,6 +6,8 @@
  * authority, and what the terminal agent claims is verified like any other work.
  */
 import { computed, ref, watch } from "vue";
+import { flowEnd, localFlow } from "../../actorSources.ts";
+import ActorHandoff from "../../components/ActorHandoff.vue";
 import AppNotice from "../../components/AppNotice.vue";
 import ChoiceControl from "../../components/ChoiceControl.vue";
 import StatusTag from "../../components/StatusTag.vue";
@@ -47,6 +49,11 @@ const CLIENTS: { value: Client; label: string }[] = [
   { value: "generic", label: "Other" },
 ];
 const taken = computed(() => props.job.manual?.state === "active");
+// A local step: the prompt is copied to the person. Whether an agent is started with it is theirs,
+// outside Studio, so that end is planned and never drawn as reached.
+const pack = computed(() =>
+  localFlow(`pack:${props.job.jobId}`, flowEnd("neutral", "human", "You"), flowEnd("builder", "agent", "Your terminal agent"), { kind: "context", label: "Continuation prompt" }, "Copying puts the prompt on your clipboard. Studio starts no agent: yours is started by you, in your terminal", { status: "planned" }),
+);
 const open = ref(false);
 const client = ref<Client>("claude-code");
 const read = ref<Handoff | null>(null);
@@ -150,6 +157,9 @@ async function save() {
           <dd>{{ read.handoff.validation.status.replace("-", " ") }}</dd>
         </dl>
         <template v-if="read.handoff">
+          <!-- What copying does and does not do, drawn (#227, R1): the context goes to you, and from you
+               to an agent only if you start one. The agent's end stays "not reached": Studio launches nothing. -->
+          <ActorHandoff :handoff="pack" compact />
           <p id="handoff-client" class="label">Your terminal agent</p>
           <ChoiceControl v-model="client" :items="CLIENTS" labelledby="handoff-client" />
           <details>

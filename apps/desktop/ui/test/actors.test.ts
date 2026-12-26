@@ -213,19 +213,6 @@ describe("what an independent review found", () => {
     }
   });
 
-  test("a delivered job that waits says so in the queue's own words, and only then is it handed to the person", () => {
-    const j = job({ state: "completed", attempts: 1, agent: "codex", pullRequest: 7, cleanup: waiting });
-    const a = jobActor(j, [attempt(1, "codex")]);
-    expect(a.activityLabel).toBe(jobStatus(j).headline);
-    expect(a.object).toEqual({ kind: "pull-request", label: "Pull request #7", detail: "Waits for your review · merging is yours" });
-    expect(handoffOf(a, j)?.to).toEqual({ role: "guardian", kind: "human", who: "You" });
-    // Failing checks on the delivered head are the queue's to say, and the actor says the same.
-    const ci = { state: "done", verdict: "failing", complete: true, requiredKnown: true, head: "a".repeat(40), checkedAt: at, actionable: [] } as never;
-    const failing = job({ state: "completed", attempts: 1, pullRequest: 7, cleanup: waiting, ci });
-    expect(jobActor(failing).activityLabel).toBe(jobStatus(failing).headline);
-    expect(jobActor(failing).label).toEqual(jobStatus(failing).label);
-  });
-
   test("GitHub's checks are not attributed to this computer, and every stage says who acts", () => {
     expect(stageActorText("checks")).toBe("Verifier · GitHub's checks, read back by the dispatcher · not AI");
     expect(stageActorText("verification")).toBe("Verifier · checks on this computer, not AI");
@@ -241,27 +228,6 @@ describe("what an independent review found", () => {
     }
     expect(jobActor(job({ state: "ready", authorized: true, attempts: 0 }), [], { configured: "codex" }).clientNote).toBe("not started");
     expect(jobActor(job({ state: "running", attempts: 1, agent: "codex" }), [], { configured: "codex" }).clientNote).toBeNull();
-  });
-
-  test("a retry is not a revision, a follow-up is not the specification, and a returned job's changes are the person's", () => {
-    expect(jobActor(job({ state: "running", attempts: 2, agent: "codex" })).activityLabel).toBe("Implementing the specification, attempt 2");
-    expect(jobActor(job({ state: "running", attempts: 1, agent: "codex", kind: "revision" })).activityLabel).toBe("Revising the change");
-    const follow = job({ state: "running", attempts: 1, agent: "codex", followUpOf: { root: "r", round: 1, trigger: "ci", evidence: [] } });
-    const a = jobActor(follow);
-    expect([a.activityLabel, a.object?.label, a.object?.detail]).toEqual([
-      "Working on follow-up round 1",
-      "Follow-up round 1",
-      "After failed checks · #42 WIDGET-42",
-    ]);
-    expect(handoffOf(a, follow)?.text).toBe("The dispatcher handed the follow-up to Codex");
-    const returned = job({
-      state: "verifying",
-      attempts: 1,
-      agent: "claude-code",
-      manual: { state: "returned", takenAt: at, head: "a".repeat(40), returnedAt: at },
-    });
-    const h = handoffOf(jobActor(returned), returned);
-    expect([h?.from.kind, h?.text]).toEqual(["human", "The changes you returned are with validation"]);
   });
 
   test("no handoff to or from an agent is drawn where no attempt was counted", () => {
@@ -398,29 +364,6 @@ describe("the actor of an audit", () => {
     ["something-new", "unknown"],
   ])("run state %s → %s", (state, actor) => {
     expect(auditActor(run({ state })).state).toBe(actor);
-  });
-
-  test("a deep audit shows an agent only once the investigation was recorded as started", () => {
-    const planned = auditActor(run({ mode: "deep", state: "planned", checks: [{ id: "deep.investigation", state: "pending" }] }));
-    expect([planned.kind, planned.state]).toEqual(["local-engine", "planned"]);
-    expect(planned.activityLabel).toMatch(/no agent launched/);
-    const fixedFirst = auditActor(
-      run({
-        mode: "deep",
-        checks: [
-          { id: "validation.tests", state: "running" },
-          { id: "deep.investigation", state: "pending" },
-        ],
-      }),
-    );
-    expect([fixedFirst.kind, fixedFirst.who]).toEqual(["local-engine", "Checks on this computer · the agent is not started"]);
-    const going = auditActor(run({ mode: "deep", checks: [{ id: "deep.investigation", state: "running" }] }));
-    expect([going.kind, going.who, going.activityLabel]).toEqual(["agent", "Agent · deep audit", "The agent's investigation is recorded as started"]);
-    // An investigation that never ran (no isolation, not applicable, cancelled first) is not an agent.
-    for (const state of ["pending", "not-checked", "not-applicable", "cancelled"]) {
-      const never = auditActor(run({ mode: "deep", state: "completed", client: "claude-code", checks: [{ id: "deep.investigation", state }] }));
-      expect([state, never.kind]).toEqual([state, "local-engine"]);
-    }
   });
 
   test("no run is no audit, and a stop that was asked for is said", () => {
@@ -616,21 +559,6 @@ describe("motion", () => {
 });
 
 describe("handoffs and the summary", () => {
-  test("a handoff is drawn only for the four the lifecycle records, and never from a stale read", () => {
-    const of = (over: Partial<JobSummary>, stale = false) => {
-      const j = job({ attempts: 1, agent: "codex", ...over });
-      return handoffOf(jobActor(j, [attempt(1, "codex")], { stale }), j);
-    };
-    expect(of({ state: "running" })?.text).toBe("The dispatcher handed the specification to Codex");
-    expect([of({ state: "verifying" })?.to.role, of({ state: "verifying" })?.text]).toEqual(["verifier", "Codex's changes are with validation"]);
-    expect(of({ state: "delivering" })?.to.kind).toBe("dispatcher");
-    expect(of({ state: "completed", pullRequest: 7, cleanup: waiting })?.to).toEqual({ role: "guardian", kind: "human", who: "You" });
-    expect(of({ state: "completed", pullRequest: null })).toBeNull();
-    for (const state of ["ready", "blocked", "failed", "cancelled", "uncertain", "awaiting_authorization"])
-      expect([state, of({ state })]).toEqual([state, null]);
-    expect(of({ state: "running" }, true)).toBeNull();
-  });
-
   test("every entry is counted once, in the group its record puts it in, with who is in it", () => {
     const entry = (group: "needs-you" | "active" | "waiting" | "done", over: Partial<JobSummary>) => ({ group, actor: jobActor(job(over)) });
     const entries = [

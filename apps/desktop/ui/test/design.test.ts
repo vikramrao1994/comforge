@@ -57,10 +57,10 @@ describe("the window's design", () => {
     }
   });
 
-  test("every transition the window names is defined, by the website (state) or the window (view, list, panel, arrive, step)", () => {
+  test("every transition the window names is defined, by the website (state) or the window (view, list, panel, arrive, step, handoff)", () => {
     const css = `${MAIN_CSS}\n${text("ui/styles.css")}`;
     const names = new Set(sources.flatMap((s) => [...s.text.matchAll(/<Transition(?:Group)?\b[^>]*\bname="([a-z-]+)"/g)].map((m) => m[1] as string)));
-    expect([...names].sort()).toEqual(["arrive", "list", "panel", "state", "step", "view"]);
+    expect([...names].sort()).toEqual(["arrive", "handoff", "list", "panel", "state", "step", "view"]);
     for (const name of names) expect([name, css.includes(`.${name}-enter-active`)]).toEqual([name, true]);
   });
 

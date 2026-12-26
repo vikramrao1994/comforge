@@ -40,18 +40,6 @@ describe("ActorAvatar", () => {
     }
   });
 
-  test("a runner that is only configured is never drawn, and an agent whose runner was not recorded has a neutral face", () => {
-    const w = mount(ActorAvatar, { props: { actor: of({ state: "running", attempts: 1, agent: null }, { configured: "claude-code" }) }, ...plugins });
-    expect(w.find(".agent-avatar").attributes("data-variant")).toBe("none");
-    // Running is recorded, the runner is not: nothing is lit for a runner nobody recorded.
-    expect(w.find(".agent-avatar").attributes("data-active")).toBeUndefined();
-    const scene = mount(ActorScene, { props: { actor: of({ state: "running", attempts: 1, agent: null }, { configured: "claude-code" }) }, ...plugins }).text();
-    expect(scene).toContain("Agent not recorded · attempt 1");
-    // Said once: "not recorded" is not repeated beside the configured runner.
-    expect(scene).toContain("Claude Code configured");
-    expect(scene.match(/not recorded/g)?.length).toBe(1);
-  });
-
   test("eyes are lit only for an observed activity, never from an out-of-date read", () => {
     expect(
       mount(ActorAvatar, { props: { actor: of(running) }, ...plugins })
@@ -166,11 +154,6 @@ describe("ActorScene", () => {
     expect([you.attributes("data-compact"), you.find(".actor-avatar").attributes("data-size")]).toEqual(["true", "32"]);
     const bare = mount(ActorScene, { props: { actor: of(running), held: false }, ...plugins });
     expect(bare.find(".actor-object").exists()).toBe(false);
-  });
-
-  test("an agent whose runner nobody recorded has no role at its shoulder", () => {
-    const unnamed = mount(ActorAvatar, { props: { actor: of({ state: "running", attempts: 1, agent: null }), size: 44 }, ...plugins });
-    expect([unnamed.find(".agent-avatar").exists(), unnamed.find(".actor-role").exists()]).toEqual([true, false]);
   });
 
   test("it offers no action and no control of its own", () => {

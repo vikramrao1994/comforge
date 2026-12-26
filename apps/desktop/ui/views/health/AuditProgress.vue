@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /** A running audit, check by check, as its record says. Nothing is estimated and nothing loops. */
 import { computed, ref } from "vue";
-import { auditActor } from "../../actorSources.ts";
+import { auditActor, auditFlow } from "../../actorSources.ts";
+import ActorHandoff from "../../components/ActorHandoff.vue";
 import ActorAvatar from "../../components/ActorAvatar.vue";
 import ActorScene from "../../components/ActorScene.vue";
 import StatusTag from "../../components/StatusTag.vue";
@@ -15,6 +16,7 @@ const now = computed(() => props.run.checks.find((c) => c.state === "running"));
 // Who audits (#227): this computer's checks, and an agent only once its investigation was recorded
 // as started. Which client it is, the run does not say: it is not named here.
 const actor = computed(() => auditActor(props.run));
+const flow = computed(() => auditFlow(props.run, actor.value));
 const asked = ref(false);
 const stopping = computed(() => asked.value || props.run.cancelRequested);
 function cancel() {
@@ -32,6 +34,8 @@ function cancel() {
       <span class="packet">commit <b>{{ run.commit.slice(0, 12) }}</b></span>
     </div>
     <ActorScene :key="run.runId" :actor="actor" compact :held="false" />
+    <!-- A deep audit's two parts (#227, R1): an agent is drawn as reached only where its launch is evidenced. -->
+    <ActorHandoff v-if="flow" :handoff="flow" compact />
     <progress class="audit-progress" :value="at.done" :max="at.total" :aria-label="`${at.done} of ${at.total} checks done`" />
     <p class="muted" role="status">{{ stopping ? "Stopping…" : `${at.done} of ${at.total} checks done` }}<template v-if="now && !stopping"> · {{ checkName(now.id) }}</template></p>
     <div class="bar">

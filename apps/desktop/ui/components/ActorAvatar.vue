@@ -19,10 +19,11 @@ const props = withDefaults(defineProps<{ actor: ActorPresentation; size?: 18 | 2
   still: false,
   badge: false,
 });
-const face = computed(() => props.actor.kind === "agent");
-// A runner only configured is not attributed: a neutral face.
-const who = computed(() => identity(props.actor.clientSource === "recorded" ? props.actor.actualClient : null));
-const GLYPHS = { human: "i-lucide-user", guide: "i-lucide-info", unknown: "i-lucide-circle-help" } as const;
+// A face is a runner that was recorded (R1.3): a job state or a count of attempts alone names no one,
+// and an agent nobody named is a tile like every other thing without a face.
+const face = computed(() => props.actor.kind === "agent" && props.actor.clientSource === "recorded" && !!props.actor.actualClient);
+const who = computed(() => identity(props.actor.actualClient));
+const GLYPHS = { human: "i-lucide-user", guide: "i-lucide-info", unknown: "i-lucide-circle-help", agent: "i-lucide-bot" } as const;
 const glyph = computed(() => GLYPHS[props.actor.kind as keyof typeof GLYPHS] ?? ROLES[props.actor.role].icon);
 </script>
 
@@ -31,6 +32,7 @@ const glyph = computed(() => GLYPHS[props.actor.kind as keyof typeof GLYPHS] ?? 
     :key="subjectOf(actor.stableId)"
     class="actor-avatar"
     :data-kind="actor.kind"
+    :data-unnamed="(actor.kind === 'agent' && !face) || undefined"
     :data-role="actor.role"
     :data-state="actor.state"
     :data-tone="actor.label.tone"
@@ -41,8 +43,9 @@ const glyph = computed(() => GLYPHS[props.actor.kind as keyof typeof GLYPHS] ?? 
     :aria-label="label"
     :aria-hidden="label ? undefined : 'true'"
   >
-    <AgentAvatar v-if="face" :identity="who" :size="size" :tone="badge ? actor.label.tone : null" :active="isObserved(actor) && actor.clientSource === 'recorded'" :expression="actor.expression === 'settled' ? 'idle' : actor.expression" />
+    <AgentAvatar v-if="face" :identity="who" :size="size" :tone="badge ? actor.label.tone : null" :active="isObserved(actor)" :expression="actor.expression === 'settled' ? 'idle' : actor.expression" />
     <span v-else class="actor-tile"><UIcon :name="glyph" aria-hidden="true" /></span>
-    <span v-if="face && size >= 32 && actor.role !== 'neutral' && actor.clientSource === 'recorded'" class="actor-role"><UIcon :name="ROLES[actor.role].icon" aria-hidden="true" /></span>
+    <!-- What it does, held at its side where there is room: the role's own tool. -->
+    <span v-if="face && size >= 32 && actor.role !== 'neutral'" class="actor-role"><UIcon :name="ROLES[actor.role].icon" aria-hidden="true" /></span>
   </span>
 </template>

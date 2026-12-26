@@ -620,11 +620,14 @@ test("agents: a blocked-before-launch job shows no lit agent, a running one a li
   await expect(page.locator(".exec-now")).toContainText("no agent was started");
   await expect(agent.locator(".agent-avatar")).toHaveCount(0);
   // The drawing is decorative: its name is the words beside it.
-  await expect(agent.locator(".actor-avatar")).toHaveAttribute("aria-hidden", "true");
+  await expect(agent.locator("> .actor-avatar")).toHaveAttribute("aria-hidden", "true");
+  // What was stopped, drawn (R1): the specification before a named boundary, the agent not reached.
+  await expect(agent.locator(".actor-flow")).toHaveAttribute("data-status", "stopped");
+  await expect(agent.locator(".flow-boundary")).toHaveText("Launch check");
   // Running, but the record names no agent: still not attributed, still not lit.
   await open(page, "inbox", "running");
-  await expect(page.locator(".job-meta .agent-avatar")).toHaveAttribute("data-variant", "none");
-  await expect(page.locator(".job-meta .agent-avatar")).not.toHaveAttribute("data-active", /.*/);
+  await expect(page.locator(".job-meta .agent-avatar")).toHaveCount(0);
+  await expect(page.locator(".job-meta .actor-scene > .actor-avatar")).toHaveAttribute("data-unnamed", "true");
   await expect(page.locator(".job-meta")).toContainText("Agent not recorded");
   // Nothing in the window animates forever: no running CSS animation on any avatar.
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.effect && (a as CSSAnimation).animationName).length)).toBe(0);

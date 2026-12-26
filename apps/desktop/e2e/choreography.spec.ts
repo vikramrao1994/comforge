@@ -28,6 +28,8 @@ const moving = (page: Page, within = "body") =>
         })),
     within,
   );
+/** Two frames on: a movement that a record started is running by then. */
+const frames = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 const ALLOWED = [
   "opacity",
   "transform",
@@ -97,7 +99,7 @@ test("a change of record moves once, for at most 520 ms, in opacity, transform o
   }
   // What the last record says is what is shown: a later attempt, by its own number.
   await expect(page.locator(scene)).toContainText("Claude Code · attempt 2");
-  await expect(page.locator(scene)).toContainText("Revising the change, attempt 2");
+  await expect(page.locator(scene)).toContainText("Working on follow-up round 1, attempt 2");
 });
 
 test("the same record read again, and an out-of-date read, move nothing; the facts say which it is", async ({ page }) => {
@@ -136,7 +138,7 @@ test("a stop is whole in its first frame: the words and the thing held are not f
       }),
     );
   }, scene);
-  expect(first.text).toContain("The job failed after attempt 1");
+  expect(first.text).toContain("Validation failed");
   expect(first.opacity).toBe("1");
 });
 
@@ -155,8 +157,8 @@ test("with reduced motion every record is there at once, with the same words", a
     "Validating the changes",
     "Delivering the pull request",
     "Pull request #57 is open for your review.",
-    "The job failed after attempt 1",
-    "Revising the change, attempt 2",
+    "Validation failed",
+    "Working on follow-up round 1, attempt 2",
   ]);
 });
 
@@ -174,7 +176,9 @@ test("in the queue, a job that goes on to validation changes who acts, without a
   await open(page, "scenario=inbox&view=running");
   const meta = page.locator(".job-meta");
   await expect(meta).toContainText("Builder");
-  await expect(meta.locator(".agent-avatar")).toHaveCount(1);
+  // The record names no runner (R1): no face is drawn for a state alone, and nothing is lit.
+  await expect(meta.locator(".agent-avatar")).toHaveCount(0);
+  await expect(meta.locator(".actor-scene > .actor-avatar")).toHaveAttribute("data-unnamed", "true");
   // The record names no runner: the configured one is not put in its place.
   await expect(meta).toContainText("Agent not recorded · attempt 1");
   await page.waitForTimeout(800);
@@ -186,15 +190,19 @@ test("in the queue, a job that goes on to validation changes who acts, without a
   await expect(meta).toContainText("Checks on this computer · not AI");
   // Validation is not an agent: the face is gone, a tile stands for it.
   await expect(meta.locator(".agent-avatar")).toHaveCount(0);
-  await expect(meta.locator(".actor-tile")).toHaveCount(1);
-  await page.waitForTimeout(700);
+  await expect(meta.locator(".actor-scene > .actor-avatar")).toHaveAttribute("data-kind", "local-engine");
+  // What was handed over is drawn: the agent's changes, at validation.
+  await expect(meta.locator(".actor-flow")).toHaveAttribute("data-status", "done");
+  await expect(meta.locator(".flow-text")).toHaveText("The agent's changes are with validation");
+  await page.waitForTimeout(900);
   expect(await moving(page, ".job-meta")).toEqual([]);
 });
 
 test("before a launch no face is shown, and a quick audit is never an agent", async ({ page }) => {
   await open(page, "scenario=inbox&view=approval");
-  await expect(page.locator(".actor-scene").first()).toContainText("Waits for your approval");
-  await expect(page.locator(".actor-scene .agent-avatar")).toHaveCount(0);
+  await expect(page.locator(".actor-flow").first()).toContainText("The dispatcher asks for your approval");
+  await expect(page.locator(".actor-flow").first().locator('.flow-end[data-end="to"]')).toHaveText("You");
+  await expect(page.locator(".actor-flow .agent-avatar")).toHaveCount(0);
   await open(page, "scenario=inbox&view=blocked");
   await expect(page.locator(".job-meta")).toContainText("Checks on this computer · not AI");
   await expect(page.locator(".exec-now")).toContainText("no agent was started");
@@ -279,4 +287,184 @@ test("a resting tile's edge and the role's ring are drawn in a text colour, so t
     expect(seen.length).toBeGreaterThan(10);
     expect([colorScheme, Math.min(...seen) >= 4.5, Math.min(...seen)]).toEqual([colorScheme, true, Math.min(...seen)]);
   }
+});
+
+// ── Revision R1: a handoff that is drawn, and what must stay quiet ───────────────────────────────
+
+/** Where the thing passed is, frame by frame, from the press that brought another record. */
+const travel = (page: Page, selector: string) =>
+  page.evaluate(
+    (sel) =>
+      new Promise<{ xs: number[]; ms: number }>((done) => {
+        (document.querySelector('[data-step="next"]') as HTMLElement).click();
+        const xs: number[] = [];
+        const began = performance.now();
+        const tick = () => {
+          const el = document.querySelector(sel);
+          if (el) xs.push(Math.round(el.getBoundingClientRect().left));
+          if (performance.now() - began < 900) requestAnimationFrame(tick);
+          else done({ xs, ms: performance.now() - began });
+        };
+        requestAnimationFrame(tick);
+      }),
+    selector,
+  );
+
+test("the thing passed travels the line from its source to its receiver, once, and is whole in its first frame", async ({ page }) => {
+  await stepper(page);
+  // ready → preparing: the launch is still only planned, and nothing travels.
+  const planned = await travel(page, `${scene} .flow-packet`);
+  expect(new Set(planned.xs).size).toBe(1);
+  await page.waitForTimeout(300);
+  // preparing → running: the specification was handed to the agent.
+  const handed = await travel(page, `${scene} .flow-packet`);
+  const [first, last] = [handed.xs[0] as number, handed.xs.at(-1) as number];
+  // It starts at the source's end of the line and ends at the receiver's.
+  expect(last - first).toBeGreaterThan(40);
+  // It only ever goes on: no step back, no second run.
+  for (let i = 1; i < handed.xs.length; i += 1) expect(handed.xs[i] as number).toBeGreaterThanOrEqual((handed.xs[i - 1] as number) - 1);
+  // It is at rest within 700 ms, and stays.
+  const settled = handed.xs.indexOf(last);
+  expect(settled).toBeLessThan(handed.xs.length * (700 / 900));
+  await expect(page.locator(`${scene} .flow-packet`)).toHaveText("Specification #42 WIDGET-42");
+  await expect(page.locator(`${scene} .flow-text`)).toHaveText("The dispatcher handed the specification to Claude Code");
+  await expect(page.locator(`${scene} .flow-end[data-end="to"]`)).toHaveText("Claude Code");
+});
+
+test("with reduced motion the thing passed is at its receiver in the first frame, with the same words", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await stepper(page);
+  await travel(page, `${scene} .flow-packet`);
+  const handed = await travel(page, `${scene} .flow-packet`);
+  expect(Math.max(...handed.xs) - Math.min(...handed.xs)).toBeLessThanOrEqual(1);
+  await expect(page.locator(`${scene} .flow-text`)).toHaveText("The dispatcher handed the specification to Claude Code");
+});
+
+test("a stop does not reach its receiver: the thing passed ends before a named boundary", async ({ page }) => {
+  await stepper(page);
+  for (let i = 0; i < 6; i += 1) {
+    await step(page, "next");
+    await page.waitForTimeout(650);
+  }
+  const flow = page.locator(`${scene} .actor-flow`);
+  await expect(flow).toHaveAttribute("data-status", "stopped");
+  await expect(flow.locator(".flow-boundary")).toHaveText("Validation failed");
+  await expect(flow.locator('.flow-end[data-end="to"]')).toContainText("not reached");
+  const [packet, boundary, to] = await Promise.all([
+    flow.locator(".flow-packet").boundingBox(),
+    flow.locator(".flow-boundary").boundingBox(),
+    flow.locator('.flow-end[data-end="to"]').boundingBox(),
+  ]);
+  expect((packet?.x ?? 0) + (packet?.width ?? 0)).toBeLessThanOrEqual((boundary?.x ?? 0) + 1);
+  expect((boundary?.x ?? 0) + (boundary?.width ?? 0)).toBeLessThan(to?.x ?? 0);
+  // The failed checks went back to a next attempt: the same line, marked as a return.
+  await step(page, "next");
+  await expect(flow).toHaveAttribute("data-way", "back");
+  await expect(flow.locator(".flow-text")).toHaveText("Failed checks went back to Claude Code as follow-up round 1");
+});
+
+test("the stage a job is at comes in from the stage before, and is simply there on a first look", async ({ page }) => {
+  await stepper(page);
+  const lane = "#g-actor-lane";
+  expect(await moving(page, lane)).toEqual([]);
+  await expect(page.locator(`${lane} .lane-item[data-at] .lane-name`)).toHaveText("Approval");
+  await step(page, "next");
+  await expect(page.locator(`${lane} .lane-item[data-at] .lane-name`)).toHaveText("Agent");
+  await frames(page);
+  const seen = await moving(page, lane);
+  expect(seen.some((m) => m.property === "transform")).toBe(true);
+  for (const m of seen) expect(m.ms).toBeLessThanOrEqual(520);
+  await expect.poll(() => moving(page, lane), { timeout: 4_000 }).toEqual([]);
+  // The same stage read again does not come in again.
+  await step(page, "next");
+  await expect(page.locator(`${lane} .lane-item[data-at] .lane-name`)).toHaveText("Agent");
+  await frames(page);
+  expect((await moving(page, lane)).filter((m) => m.property === "transform")).toEqual([]);
+});
+
+/** Hides or shows the page as the window's visibility would. */
+const visibility = (page: Page, state: "hidden" | "visible") =>
+  page.evaluate((s) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => s });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, state);
+
+test("a window that was away plays nothing while hidden, nothing of what happened meanwhile on its return, and the next change once", async ({ page }) => {
+  await stepper(page);
+  await step(page, "next");
+  await expect.poll(() => moving(page, ACTORS), { timeout: 4_000 }).toEqual([]);
+  await visibility(page, "hidden");
+  await step(page, "next");
+  await frames(page);
+  expect(await moving(page, ACTORS)).toEqual([]);
+  await expect(page.locator(scene)).toContainText("Implementing the specification");
+  await visibility(page, "visible");
+  expect(await moving(page, ACTORS)).toEqual([]);
+  // The first change after the return is what happened meanwhile: the latest state, without a movement.
+  await step(page, "next");
+  await frames(page);
+  expect(await moving(page, ACTORS)).toEqual([]);
+  await expect(page.locator(scene)).toContainText("Validating the changes");
+  await expect(page.locator(`${scene} .flow-packet`)).toHaveText("Changes");
+  // The one after it is news of now.
+  await step(page, "next");
+  await frames(page);
+  expect((await moving(page, ACTORS)).length).toBeGreaterThan(0);
+  await expect(page.locator(scene)).toContainText("Delivering the pull request");
+});
+
+test("hidden in the middle of a movement: it ends there, and nothing is left to play on return", async ({ page }) => {
+  await stepper(page);
+  await step(page, "next");
+  await page.waitForTimeout(300);
+  await page.evaluate(() => (document.querySelector('[data-step="next"]') as HTMLElement).click());
+  await frames(page);
+  expect((await moving(page, ACTORS)).length).toBeGreaterThan(0);
+  await visibility(page, "hidden");
+  await frames(page);
+  expect(await moving(page, ACTORS)).toEqual([]);
+  await visibility(page, "visible");
+  await page.waitForTimeout(100);
+  expect(await moving(page, ACTORS)).toEqual([]);
+});
+
+test("rapid records end on the last one, with at most one movement left", async ({ page }) => {
+  await stepper(page);
+  await page.evaluate(() => {
+    const next = document.querySelector('[data-step="next"]') as HTMLElement;
+    for (let i = 0; i < 7; i += 1) next.click();
+  });
+  await expect(page.locator(scene)).toContainText("Working on follow-up round 1, attempt 2");
+  await expect(page.locator(`${scene} .flow-packet`)).toHaveCount(1);
+  for (const m of await moving(page, ACTORS)) expect(m.ms).toBeLessThanOrEqual(520);
+  await expect.poll(() => moving(page, ACTORS), { timeout: 4_000 }).toEqual([]);
+});
+
+test("from a read that failed, the page head, the row, the scene and the lane say 'out of date' together, and the read that works again moves nothing", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await open(page, "scenario=inbox&view=running");
+  const head = page.locator(".page-head");
+  await expect(head.locator(".pill").first()).toHaveText("Running");
+  await page.evaluate(() => {
+    (window as unknown as { __fake: { state: { fail: Record<string, unknown> } } }).__fake.state.fail["read:status"] = {
+      code: "engine-lost",
+      message: "the engine stopped",
+      detail: {},
+    };
+  });
+  await expect(head.locator(".pill").first()).toHaveText("Out of date", { timeout: 20_000 });
+  await expect(page.locator(".exec-now .headline").first()).toContainText("Last read at");
+  await expect(page.locator("#main")).not.toContainText("The agent is working.");
+  await expect(page.locator(".job-meta .actor-flow")).toHaveCount(0);
+  await expect(page.locator(".job-meta .agent-avatar[data-active]")).toHaveCount(0);
+  expect(await moving(page, ".job-meta")).toEqual([]);
+  // The list says the same of the same job.
+  await page.evaluate(() => {
+    (window as unknown as { __fake: { state: { fail: Record<string, unknown> } } }).__fake.state.fail["read:status"] = undefined;
+  });
+  await expect(head.locator(".pill").first()).toHaveText("Running", { timeout: 20_000 });
+  expect(await moving(page, ".job-meta")).toEqual([]);
+  await expect(page.locator(".job-meta .actor-flow")).toHaveCount(1);
 });

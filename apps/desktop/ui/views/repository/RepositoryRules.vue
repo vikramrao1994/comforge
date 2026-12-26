@@ -5,7 +5,8 @@
  * change is drafted as a specification, or edited below through the reviewed preview.
  */
 import { computed, nextTick, ref, watch } from "vue";
-import { ruleActor } from "../../actorSources.ts";
+import { ruleActor, ruleFlow } from "../../actorSources.ts";
+import ActorHandoff from "../../components/ActorHandoff.vue";
 import ActorAvatar from "../../components/ActorAvatar.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import SkeletonRows from "../../components/SkeletonRows.vue";
@@ -43,6 +44,11 @@ const guardian = computed(() => {
   if (!rule || !runs.value) return null;
   const stands = !f || f.unread || f.problem ? "unreadable" : !f.exists ? "missing" : standing(f).label.tone === "ok" ? "base" : "other";
   return ruleActor({ id: rule.id, name: rule.path, runs: runs.value.known, standing: stands, stands: standing(f).label.text, head: props.handle?.head ?? null }, { repositoryKey: props.place.key });
+});
+const boundary = computed(() => {
+  const [rule, f] = [current.value, file.value];
+  if (!rule || !runs.value || !f?.exists || f.unread || f.problem) return null;
+  return ruleFlow({ id: rule.id, name: rule.path, runs: runs.value.known, standing: "other" }, runs.value.text);
 });
 const areaIcon = (area: Area) => AREAS.find((a) => a.value === area)?.icon ?? "i-lucide-circle";
 async function onKey(event: KeyboardEvent) {
@@ -141,6 +147,9 @@ watch(current, () => {
             <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-file-text" @click="draft">{{ replacing ? "Replace it" : "Draft a change" }}</UButton>
             <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-copy" @click="copyText(withoutHome(ruleEvidence(current, file), handle?.path), 'Rule', `${current.path}${current.pointer}`)">Copy evidence</UButton>
           </div>
+          <!-- The boundary, drawn (#227, R1): the policy file on one side, a validation command on the other,
+               and "Not verified" across the line where none was seen to run the rule. After the actions. -->
+          <ActorHandoff v-if="boundary" :key="current.id" :handoff="boundary" class="mt-3" />
         </section>
       </div>
     </template>

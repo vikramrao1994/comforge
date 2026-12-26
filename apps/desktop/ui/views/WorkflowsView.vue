@@ -7,7 +7,7 @@
  */
 import { leaveAtOnce } from "../motion.ts";
 import { computed, ref, useId, watch } from "vue";
-import { jobActor, ROLES } from "../actors.ts";
+import { jobActor, ROLES, shownStatus } from "../actors.ts";
 import { STAGE_ACTORS, stageActorText } from "../actorSources.ts";
 import ActorAvatar from "../components/ActorAvatar.vue";
 import ChoiceControl from "../components/ChoiceControl.vue";
@@ -82,7 +82,7 @@ const open = (jobId: string) => store.go({ name: "job", jobId });
               <span class="agent-words"><span class="agent-name">{{ a.who }}</span><span class="agent-state">{{ a.activityLabel }}</span></span>
             </span>
             <span class="ref">#{{ j.issue ?? "?" }} {{ j.ticket ?? "" }}</span>
-            <StatusTag :label="jobStatus(j).label" />
+            <StatusTag :label="shownStatus(j, jobStatus(j), { stale: store.stale }).label" />
             <span class="flow-job-actions">
               <UButton v-if="jobStatus(j).action?.kind === 'review-approval'" size="xs" icon="i-lucide-shield-check" :aria-label="`Review approval: #${j.issue ?? '?'} ${j.ticket ?? ''}`" @click="store.go({ name: 'approval', jobId: j.jobId })">Review</UButton>
               <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-paperclip" :aria-label="`Files of #${j.issue ?? '?'} ${j.ticket ?? ''}`" title="Files: the specification's and the pull request's" @click="store.go({ name: 'job', jobId: j.jobId, query: 'files' })" />

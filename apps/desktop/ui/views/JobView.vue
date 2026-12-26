@@ -11,7 +11,7 @@ import ActivityFeed from "../components/ActivityFeed.vue";
 import ArtifactsPanel from "../components/ArtifactsPanel.vue";
 import QuestionSurface from "../components/QuestionSurface.vue";
 import { evidenceOf, KIND_LABELS } from "../evidence.ts";
-import { jobActor } from "../actors.ts";
+import { jobActor, shownStatus } from "../actors.ts";
 import { handoffOf, validationActor } from "../actorSources.ts";
 import { presence } from "../agents.ts";
 import ActorScene from "../components/ActorScene.vue";
@@ -69,7 +69,9 @@ watch(
 );
 
 const merged = computed(() => (job.value ? { ...job.value, cancelRequested: record.value?.cancelRequested === true } : null));
-const status = computed(() => (merged.value ? jobStatus(merged.value) : null));
+// From a read that failed, a job that was going on is not said to be going on (#227, R1): the tag,
+// the sentence, the lane and the scene say "out of date" together, with when it was last read.
+const status = computed(() => (merged.value ? shownStatus(merged.value, jobStatus(merged.value), { stale: store.stale, at: clockTime(store.lastRefreshed) }) : null));
 const controls = computed(() => (merged.value ? controlsFor(merged.value) : []));
 const events = computed(() => store.events.filter((e) => e.jobId === jobId.value));
 // The execution map: what the record shows, stage by stage (execution.ts).

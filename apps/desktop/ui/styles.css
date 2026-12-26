@@ -912,8 +912,8 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .actor-avatar[data-tone="error"] .actor-tile { border-color: var(--ui-error); color: var(--ui-text-highlighted); }
 .actor-avatar[data-tone="info"] .actor-tile { border-color: var(--ui-info); color: var(--ui-text-highlighted); }
 .actor-avatar[data-tone="ok"] .actor-tile { border-color: var(--ui-success); }
-/* The role of a face, at its shoulder, where there is room for it. */
-.actor-role { position: absolute; left: -4px; top: -4px; display: grid; place-items: center; width: 42%; height: 42%; min-width: 16px; min-height: 16px; border: 1.5px solid var(--ui-text-toned); border-radius: 999px; background: var(--agent-sheet, var(--ui-bg)); color: var(--ui-text-toned); }
+/* The role of a face, held at its side like a tool, where there is room for it. */
+.actor-role { position: absolute; right: -5px; bottom: -4px; display: grid; place-items: center; width: 42%; height: 42%; min-width: 16px; min-height: 16px; border: 1.5px solid var(--ui-text-toned); border-radius: 999px; background: var(--agent-sheet, var(--ui-bg)); color: var(--ui-text-toned); }
 .actor-role > * { width: 68%; height: 68%; }
 /* A recorded completion: the face settles, once. */
 .actor-avatar[data-expression="settled"] .eye { transform: scaleY(0.7); opacity: 0.85; }
@@ -959,3 +959,49 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 /* The row of the thing held keeps its height while a record brings another, so nothing below it jumps. */
 .actor-scene:not([data-compact]) .actor-held { min-height: 2.75rem; }
 .rule-guardian { margin-left: auto; color: var(--ui-text-toned); }
+
+/* ── Handoffs (issue #227, revision R1): who passed what to whom, drawn ─────────────────────────────
+   The thing passed lies on the line between the two: at the receiver when it was passed on, before
+   a named boundary when it was stopped, at the source when the handoff is only planned. It travels
+   the line once, when a record moved it while the person watched (`handoff-enter-*`): opacity and
+   transform only, on the shared tokens, and the words are whole from the first frame. */
+.actor-flow { display: grid; grid-template-columns: auto minmax(8rem, 1fr) auto; align-items: center; gap: var(--desk-space-1) var(--desk-space-2); max-width: 34rem; width: 100%; }
+.flow-end { display: grid; justify-items: center; gap: 2px; min-width: 0; font-size: var(--desk-text-label); color: var(--ui-text-toned); text-align: center; }
+.flow-end small { max-width: 9rem; overflow-wrap: anywhere; line-height: 1.2; }
+.flow-end[data-at] small { font-weight: 600; color: var(--ui-text-highlighted); }
+.actor-flow:not([data-status="done"]) .flow-end[data-end="to"] .actor-avatar { opacity: 0.6; }
+.flow-track { container-type: inline-size; position: relative; display: flex; align-items: center; gap: var(--desk-space-1); min-height: 1.75rem; align-self: start; margin-top: 2px; }
+.flow-track::before { content: ""; position: absolute; inset: 50% 0 auto 0; border-top: 1.5px solid var(--ui-text-toned); }
+.actor-flow[data-status="planned"] .flow-track::before { border-top-style: dashed; }
+.actor-flow[data-status="done"] .flow-track { justify-content: flex-end; }
+.actor-flow[data-status="stopped"] .flow-track { justify-content: center; }
+.flow-packet, .flow-boundary { position: relative; display: inline-flex; align-items: center; gap: var(--desk-space-1); max-width: 100%; padding: 2px var(--desk-space-2); border-radius: 999px; font-size: var(--desk-text-label); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.flow-packet { border: 1.5px solid var(--ui-text-toned); background: var(--agent-sheet, var(--ui-bg)); color: var(--ui-text-highlighted); }
+.actor-flow[data-status="planned"] .flow-packet { border-style: dashed; font-weight: 500; color: var(--ui-text-toned); }
+/* Where it stopped: a boundary across the line, with its name. */
+.flow-boundary { border: 1.5px solid var(--ui-error); background: var(--agent-sheet, var(--ui-bg)); color: var(--ui-text-highlighted); }
+.flow-back { position: relative; color: var(--ui-text-toned); background: var(--agent-sheet, var(--ui-bg)); }
+.flow-text { grid-column: 1 / -1; margin: 0; font-size: var(--desk-text-meta); color: var(--ui-text-toned); }
+.handoff-enter-active { transition: transform var(--motion-slow) var(--motion-ease-entrance), opacity var(--motion-slow) var(--motion-ease-entrance); }
+/* From the source's end of the line to where it is: the whole line when it arrived, half when it was stopped. */
+.flow-packet.handoff-enter-from { opacity: 0.4; transform: translateX(calc(-100cqw + 100%)); }
+.actor-flow[data-status="stopped"] .flow-packet.handoff-enter-from { transform: translateX(calc(-50cqw + 50%)); }
+@container (max-width: 34rem) { .actor-flow { grid-template-columns: auto minmax(5rem, 1fr) auto; } }
+
+/* The stage a job is at: a bar that comes in from the stage before, or from the one after when a failure sent it back. */
+.lane-packet { position: absolute; inset: 0 0 auto 0; height: 3px; border-radius: 3px; background: var(--ui-primary); pointer-events: none; }
+.lane-packet.handoff-enter-from { opacity: 0.4; transform: translateX(-100%); }
+.lane-packet.handoff-enter-from[data-way="back"] { transform: translateX(100%); }
+
+/* Posture: a recorded agent turns to what it is about. Things without a face do not gesture. */
+.actor-avatar .agent-avatar { transition: transform var(--motion-base) var(--motion-ease-standard); }
+.actor-avatar[data-expression="working"] .agent-avatar { transform: rotate(4deg); }
+.actor-avatar[data-expression="attentive"] .agent-avatar { transform: rotate(-6deg) translateY(-1px); }
+.actor-avatar[data-expression="alarmed"] .agent-avatar { transform: translateX(-1px); }
+.actor-avatar[data-still] .agent-avatar { transition: none; }
+.actor-avatar[data-unnamed] .actor-tile { border-style: dashed; }
+/* A window that is away plays nothing, and has nothing left to play when it comes back. */
+:root[data-away] :is(.actor-avatar, .actor-flow, .actor-scene, .lane) * { transition: none; }
+/* Reduced motion: the thing passed and the stage's bar are where they are from the first frame. */
+@media (prefers-reduced-motion: reduce) { :root .flow-packet.handoff-enter-from, :root .lane-packet.handoff-enter-from, :root .actor-flow[data-status] .flow-packet.handoff-enter-from { opacity: 1; transform: none; } }
+:root[data-motion="reduce"] .flow-packet.handoff-enter-from, :root[data-motion="reduce"] .lane-packet.handoff-enter-from, :root[data-motion="reduce"] .actor-flow[data-status] .flow-packet.handoff-enter-from { opacity: 1; transform: none; }
