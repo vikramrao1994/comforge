@@ -8,6 +8,8 @@
  * cannot be confirmed until it is read again.
  */
 import { computed, onMounted, ref, watch } from "vue";
+import { jobActor } from "../actors.ts";
+import ActorScene from "../components/ActorScene.vue";
 import AppNotice from "../components/AppNotice.vue";
 import StateBanner from "../components/StateBanner.vue";
 import LaunchProfile from "../components/LaunchProfile.vue";
@@ -24,6 +26,7 @@ const store = useDispatcher();
 const bridge = useBridge();
 const jobId = computed(() => store.route.jobId ?? "");
 const job = computed(() => store.job(jobId.value));
+const actor = computed(() => (job.value ? jobActor(job.value, [], { stale: store.stale }) : null));
 /** The record this screen shows (read when it opened, or when the person reviews again). */
 const record = ref<Record<string, any> | null>(null);
 /** The newest record read (on every change of the job), to compare with what is shown. */
@@ -206,6 +209,8 @@ async function approve() {
     <div>
       <h1 tabindex="-1">Review authorization</h1>
       <p v-if="job" class="lead">{{ job.repository }} · Issue #{{ job.issue }} · {{ job.ticket }}</p>
+      <!-- The decision is yours (#227): who decides, on what, and that nothing was launched. -->
+      <ActorScene v-if="actor" :key="jobId" :actor="actor" compact :held="false" class="mt-2" />
     </div>
     <StatusTag v-if="job" :label="jobLabel(job)" />
   </div>

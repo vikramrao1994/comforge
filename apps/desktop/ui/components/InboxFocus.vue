@@ -5,6 +5,7 @@
  * needs the person says so and stays until they move on.
  */
 import { computed, ref, watch } from "vue";
+import { jobActor } from "../actors.ts";
 import { action, type Block } from "../blocks.ts";
 import type { Fact } from "../execution.ts";
 import { shortTime } from "../model.ts";
@@ -59,11 +60,14 @@ const block = computed<Block>(() => {
     ...(store.stale ? { staleReason: "From the last read that worked. The queue could not be read since." } : {}),
   };
 });
+// Who it waits for, or who acts on it now (#227), from the same record.
+const actor = computed(() => (job.value ? jobActor(job.value, [], { stale: store.stale }) : null));
 const facts = computed<Fact[]>(() => {
   const j = job.value;
   if (!j) return [];
   return [
     { icon: "i-lucide-folder-git-2", label: "Repository", value: j.repository },
+    ...(actor.value ? [{ icon: "i-lucide-user", label: "Who acts now", value: `${actor.value.who}: ${actor.value.activityLabel.toLowerCase()}` }] : []),
     ...(item.value ? [{ icon: "i-lucide-inbox", label: "Kind", value: CATEGORY_LABELS[item.value.category] }] : []),
     { icon: "i-lucide-hash", label: "Attempts", value: String(j.attempts) },
     ...(item.value?.expiresAt ? [{ icon: "i-lucide-clock-alert", label: "Until", value: shortTime(item.value.expiresAt) }] : []),
@@ -82,7 +86,7 @@ function act(id: string) {
 
 <template>
   <FocusFrame name="Needs you" :at="at >= 0 ? at : null" :total="store.inbox.length" :item="store.focusJob ?? ''" :title="block.label" :before="before" :after="after" @previous="step(-1)" @next="step(1)" @leave="leave">
-    <NextStep :key="store.focusJob ?? ''" :block="block" @act="act" />
+    <NextStep :key="store.focusJob ?? ''" :block="block" :actor="actor" @act="act" />
     <FactGroup v-if="facts.length" :facts="facts" />
   </FocusFrame>
 </template>

@@ -7,8 +7,9 @@
  */
 import { leaveAtOnce } from "../motion.ts";
 import { computed, ref, useId, watch } from "vue";
-import { presence } from "../agents.ts";
-import AgentIdentity from "../components/AgentIdentity.vue";
+import { jobActor, ROLES } from "../actors.ts";
+import { STAGE_ACTORS, stageActorText } from "../actorSources.ts";
+import ActorAvatar from "../components/ActorAvatar.vue";
 import ChoiceControl from "../components/ChoiceControl.vue";
 import EmptyState from "../components/EmptyState.vue";
 import FactGroup from "../components/FactGroup.vue";
@@ -43,6 +44,8 @@ const current = computed(() => stages.value.find((s) => s.id === stage.value) ??
 const items = computed<LaneItem[]>(() =>
   stages.value.map((s) => ({ id: s.id, short: s.short, icon: s.icon, state: s.stopped ? "failed" : s.jobs.length ? "busy" : "idle", status: count(s) })),
 );
+/** The first eight at the stage, each with who acts on it: worked out when the stage or the queue changes. */
+const shown = computed(() => (current.value?.jobs ?? []).slice(0, 8).map((job) => ({ job, actor: jobActor(job, [], { configured: configured.value, stale: store.stale }) })));
 const open = (jobId: string) => store.go({ name: "job", jobId });
 </script>
 
@@ -72,8 +75,12 @@ const open = (jobId: string) => store.go({ name: "job", jobId });
           <span class="muted">{{ current.jobs.length }} execution{{ current.jobs.length === 1 ? "" : "s" }}</span>
         </div>
         <ul v-if="current.jobs.length" class="flow-jobs" :aria-label="`Executions at ${current.name}`">
-          <li v-for="j in current.jobs.slice(0, 8)" :key="j.jobId" class="flow-job-row">
-            <AgentIdentity :presence="presence(j, [], { configured, stale: store.stale })" :size="24" />
+          <li v-for="{ job: j, actor: a } in shown" :key="j.jobId" class="flow-job-row">
+            <!-- Who acts on it now (#227): a face only for a recorded agent; before a launch, the dispatcher, the checks or you. -->
+            <span class="agent-identity">
+              <ActorAvatar :actor="a" :size="24" still />
+              <span class="agent-words"><span class="agent-name">{{ a.who }}</span><span class="agent-state">{{ a.activityLabel }}</span></span>
+            </span>
             <span class="ref">#{{ j.issue ?? "?" }} {{ j.ticket ?? "" }}</span>
             <StatusTag :label="jobStatus(j).label" />
             <span class="flow-job-actions">
@@ -84,7 +91,7 @@ const open = (jobId: string) => store.go({ name: "job", jobId });
           </li>
           <li v-if="current.jobs.length > 8" class="muted">and {{ current.jobs.length - 8 }} more under Executions</li>
         </ul>
-        <FactGroup :facts="[...current.chips, { icon: 'i-lucide-user', label: 'Decided by', value: current.decidedBy }]" />
+        <FactGroup :facts="[{ icon: STAGE_ACTORS[current.id].kind === 'human' ? 'i-lucide-user' : ROLES[STAGE_ACTORS[current.id].role].icon, label: 'Acts here', value: stageActorText(current.id) }, ...current.chips, { icon: 'i-lucide-user', label: 'Decided by', value: current.decidedBy }]" />
         <details>
           <summary>Stage details</summary>
           <p>{{ current.does }}</p>

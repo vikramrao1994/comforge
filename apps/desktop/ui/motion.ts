@@ -3,6 +3,14 @@
  * from classes; nothing here waits, asks for a frame or keeps a timer.
  */
 import { shallowRef, watch } from "vue";
+import {
+  type ActorPresentation,
+  type Motion,
+  motionFor,
+  type Seen,
+  seenOf,
+  subjectOf,
+} from "./actors.ts";
 
 /** The old one goes as the new one comes: two are never on screen, and nothing waits on motion. */
 export const leaveAtOnce = (_el: Element, done: () => void) => done();
@@ -54,4 +62,54 @@ export function pace(now: () => number = () => performance.now()) {
     last = at;
     return rapid;
   };
+}
+
+/**
+ * The one movement a change of an actor's record gets (actors.ts `motionFor`, issue #227), and the
+ * words that say it once. The first look, the same record read again, another subject in the same
+ * place, a stale read and a hidden window give none. It keeps the last look only: no timer, no
+ * frame, nothing to clear.
+ */
+export function beats(actor: () => ActorPresentation | null) {
+  const beat = shallowRef<Motion>({ beat: "none", token: null, ms: 0 });
+  const said = shallowRef("");
+  const loading = settling();
+  let before: Seen | null = null;
+  watch(
+    // A key, so that a look that saw the same is not a change at all.
+    () => {
+      const a = actor();
+      const s = a ? seenOf(a) : null;
+      return s ? `${s.stableId}|${s.state}|${s.freshness}|${s.objectKey ?? ""}` : null;
+    },
+    (key) => {
+      const seen = actor();
+      const now = key && seen ? seenOf(seen) : null;
+      if (!now) return;
+      const was = before;
+      if (
+        was &&
+        was.stableId === now.stableId &&
+        was.state === now.state &&
+        was.freshness === now.freshness &&
+        was.objectKey === now.objectKey
+      )
+        return;
+      before = now;
+      beat.value = motionFor(was, now, {
+        visible: typeof document === "undefined" || document.visibilityState === "visible",
+        settling: loading(),
+      });
+      const a = actor();
+      // Said when the record changed under the person, also where nothing is drawn moving (a hidden
+      // window, a state that rests). A failed read and the first good one after it are the status
+      // strip's to say: what they bring was already true.
+      const same = !!was && subjectOf(was.stableId) === subjectOf(now.stableId);
+      if (same && a && was?.freshness === "fresh" && now.freshness === "fresh")
+        said.value = `${a.label.text}: ${a.activityLabel}`;
+      else if (!same) said.value = "";
+    },
+    { immediate: true, flush: "sync" },
+  );
+  return { beat, said };
 }

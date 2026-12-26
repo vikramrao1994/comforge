@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /** A running audit, check by check, as its record says. Nothing is estimated and nothing loops. */
 import { computed, ref } from "vue";
-import AgentAvatar from "../../../../website/app/components/AgentAvatar.vue";
+import { auditActor } from "../../actorSources.ts";
+import ActorAvatar from "../../components/ActorAvatar.vue";
+import ActorScene from "../../components/ActorScene.vue";
 import StatusTag from "../../components/StatusTag.vue";
-import { identity } from "../../agents.ts";
 import HealthMatrix from "./HealthMatrix.vue";
 import { CHECK_LABEL, checkName, progress, reasonWords, type Run } from "../../audits.ts";
 
@@ -11,6 +12,9 @@ const props = defineProps<{ run: Run }>();
 const emit = defineEmits<{ cancel: [] }>();
 const at = computed(() => progress(props.run));
 const now = computed(() => props.run.checks.find((c) => c.state === "running"));
+// Who audits (#227): this computer's checks, and an agent only once its investigation was recorded
+// as started. Which client it is, the run does not say: it is not named here.
+const actor = computed(() => auditActor(props.run));
 const asked = ref(false);
 const stopping = computed(() => asked.value || props.run.cancelRequested);
 function cancel() {
@@ -27,6 +31,7 @@ function cancel() {
       <h2 id="audit-progress" tabindex="-1">Audit in progress</h2>
       <span class="packet">commit <b>{{ run.commit.slice(0, 12) }}</b></span>
     </div>
+    <ActorScene :key="run.runId" :actor="actor" compact :held="false" />
     <progress class="audit-progress" :value="at.done" :max="at.total" :aria-label="`${at.done} of ${at.total} checks done`" />
     <p class="muted" role="status">{{ stopping ? "Stopping…" : `${at.done} of ${at.total} checks done` }}<template v-if="now && !stopping"> · {{ checkName(now.id) }}</template></p>
     <div class="bar">
@@ -39,7 +44,7 @@ function cancel() {
     <ul class="evidence-list">
       <li v-for="c in run.checks" :key="c.id" class="evidence-row" :aria-current="c.state === 'running' ? 'step' : undefined">
         <span class="evidence-title audit-step">
-          <AgentAvatar v-if="c.id === 'deep.investigation'" :identity="identity(c.state === 'pending' ? null : 'claude-code')" :size="24" tone="info" :active="c.state === 'running'" />
+          <ActorAvatar v-if="c.id === 'deep.investigation'" :actor="actor" :size="24" still />
           {{ checkName(c.id) }}
         </span>
         <StatusTag :label="CHECK_LABEL[c.state]" />

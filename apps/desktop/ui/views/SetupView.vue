@@ -7,6 +7,7 @@
 import AppNotice from "../components/AppNotice.vue";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { action, type Block } from "../blocks.ts";
+import { guideActor } from "../actorSources.ts";
 import NextStep from "../components/NextStep.vue";
 import FlowStepper, { type FlowStep } from "../components/FlowStepper.vue";
 import StatusTag from "../components/StatusTag.vue";
@@ -168,7 +169,8 @@ async function start() {
       <p class="lead">Audit it, read its rules and search its decisions. All of it stays on this computer.</p>
     </div>
   </div>
-  <NextStep :block="folder" :quiet="stage !== null" @act="openFolder" />
+  <!-- The window's own guidance (#227): not an agent, and it starts nothing. -->
+  <NextStep :block="folder" :actor="guideActor({ id: 'setup', activity: folder.label })" :quiet="stage !== null" @act="openFolder" />
   <section v-if="workspace.unrouted.length" aria-labelledby="opened-before">
     <h2 id="opened-before">Opened before</h2>
     <div class="rows">

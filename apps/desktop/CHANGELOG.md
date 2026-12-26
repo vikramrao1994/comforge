@@ -6,6 +6,38 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.13
+
+Who is acting, and as what, on every screen (issue #227). A developer preview, like 0.1.12.
+
+- **Who acts now.** A job, an audit, a rule, a search and a check each say what is acting: a coding
+  agent that was recorded, the fixed checks on this computer, the dispatcher, Studio's own guidance,
+  or you. Six responsibilities are named the same way everywhere: Builder, Inspector, Guardian,
+  Librarian, Verifier and Coordinator. They are ways of showing a responsibility, not new workers.
+- **A face only for an agent.** Only a coding agent that was recorded at work has the robot's face.
+  Everything else is a tile of its own shape and says "not AI". Before a launch the configured agent
+  is named as configured and not started. A quick audit is never shown as an agent; a deep audit
+  shows its agent once the investigation was recorded as started.
+- **What it is about, and how it got there.** The specification, the context, the checks, the
+  question, the pull request or the report an actor's state is about is shown beside it, with the
+  recorded handoff that led there: the dispatcher to the agent, the agent to validation, validation
+  to delivery, delivery to you.
+- **Where it comes from**, opened in place: the kind, the client as recorded or configured, the
+  model as approved, the attempt, the commit, the source and its time, and whether the read is out
+  of date.
+- **Said as it is.** Completed is not shown as validated, approved or merged. A rule that is only
+  configured is not said to run. An outcome that is unknown is never said to be sent again. No
+  thought, reason, tool call, percentage or time left is shown that no record holds.
+- **Motion once, for a change of record.** The thing an actor holds comes in once when a record
+  brought it, in at most 520 ms; a stop only changes the face. A reload, the same record read again,
+  an out-of-date read, another job in the same place and a hidden window move nothing. With reduced
+  motion everything is there at once, with the same words.
+- **The overview across repositories** counts all jobs by where they stand, with who is at work in
+  each group; a count opens exactly those jobs.
+- The presentation contract (`contract/presentation-v1.json`) gains `actors`: kinds, roles, states
+  and the motion catalogue. Nothing in it was renamed or removed.
+- No command, permission, timer or network request was added. A scene offers no action of its own.
+
 ## 0.1.12
 
 A repository first, the dispatcher when you want it (issue #223). A developer preview, like 0.1.11.

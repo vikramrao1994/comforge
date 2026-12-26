@@ -612,16 +612,20 @@ for (const scale of [125, 150] as const)
 
 test("agents: a blocked-before-launch job shows no lit agent, a running one a lit one, each named in words", async ({ page }) => {
   await open(page, "inbox", "blocked");
-  const agent = page.locator(".job-meta .agent-identity");
-  // Only configured, not recorded: named as configured, a neutral face, nothing lit.
-  await expect(agent).toContainText("(configured)");
-  await expect(agent.locator(".agent-avatar")).toHaveAttribute("data-variant", "none");
-  await expect(agent.locator(".agent-avatar")).not.toHaveAttribute("data-active", /.*/);
-  // The avatar is decorative: its name is the words beside it.
-  await expect(agent.locator("svg")).toHaveAttribute("aria-hidden", "true");
+  const agent = page.locator(".job-meta .actor-scene");
+  // Nothing was launched (#227): no face at all, the checks that stopped it, the runner named as configured only.
+  await expect(agent).toContainText("Claude Code configured · not started");
+  await expect(agent).toContainText("Checks on this computer · not AI");
+  // What happened is said once, by the banner under the lane.
+  await expect(page.locator(".exec-now")).toContainText("no agent was started");
+  await expect(agent.locator(".agent-avatar")).toHaveCount(0);
+  // The drawing is decorative: its name is the words beside it.
+  await expect(agent.locator(".actor-avatar")).toHaveAttribute("aria-hidden", "true");
   // Running, but the record names no agent: still not attributed, still not lit.
   await open(page, "inbox", "running");
+  await expect(page.locator(".job-meta .agent-avatar")).toHaveAttribute("data-variant", "none");
   await expect(page.locator(".job-meta .agent-avatar")).not.toHaveAttribute("data-active", /.*/);
+  await expect(page.locator(".job-meta")).toContainText("Agent not recorded");
   // Nothing in the window animates forever: no running CSS animation on any avatar.
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.effect && (a as CSSAnimation).animationName).length)).toBe(0);
 });

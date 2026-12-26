@@ -11,6 +11,9 @@
  * Labels here are Studio's English defaults; a consumer may localize them. A change that removes
  * or renames a key is a new major version.
  */
+
+import { MOTION_CATALOGUE } from "./actorSources.ts";
+import { STATES as ACTOR_STATES, type ActorState, expressionFor, KINDS, ROLES } from "./actors.ts";
 import { type AgentState, type expressionOf, identity, presence } from "./agents.ts";
 import { KIND_LABELS } from "./evidence.ts";
 import { WORKFLOW } from "./execution.ts";
@@ -229,6 +232,33 @@ export function presentationContract() {
       other: identity("my-runner"),
       none: identity(null),
       expressions: ["attentive", "alarmed", "working", "idle"],
+    },
+    // Added in Studio 0.1.13 (issue #227): who acts, as what. Additive: v1 consumers ignore it.
+    actors: {
+      kinds: KINDS,
+      roles: ROLES,
+      states: Object.fromEntries(
+        (Object.keys(ACTOR_STATES) as ActorState[]).map((s) => [
+          s,
+          { label: ACTOR_STATES[s].text, tone: ACTOR_STATES[s].tone, expression: expressionFor(s) },
+        ]),
+      ),
+      motion: MOTION_CATALOGUE.map((m) => ({
+        change: m.change,
+        trigger: m.trigger,
+        key: m.key,
+        shows: m.shows,
+        role: m.motion.beat,
+        ms: m.motion.ms,
+        reducedMotion: m.reduced,
+      })),
+      rules: [
+        "Only a recorded coding agent is drawn with a face; checks on this computer, the dispatcher, the window's guidance and the person are not.",
+        "A role is a way of showing a responsibility, never another worker.",
+        "A configured runner is named as configured and not started; a quick audit is never an agent.",
+        "Completed is not validated, approved or merged; configured is not enforced; an unknown outcome is never said to be sent again.",
+        "Nothing moves on a first read, a duplicate, a reconnect, an out-of-date read or in a hidden window.",
+      ],
     },
     rules: [
       "Every state comes from the dispatcher's record; nothing is inferred from visibility, animation or elapsed time.",

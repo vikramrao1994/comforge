@@ -5,6 +5,7 @@
  * and asks no network, and works the same whether a dispatcher runs or not.
  */
 import { computed, onBeforeUnmount, ref } from "vue";
+import { auditActor, guideActor } from "../../actorSources.ts";
 import NextStep from "../../components/NextStep.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import { supportsAudits } from "../../audits.ts";
@@ -39,6 +40,14 @@ function open(task: Task) {
   if ("route" in task.target) store.go(task.target.route);
   else emit("open", task.target.tab, task.target.focus);
 }
+// Who the next step is about (#227): this computer's checks for an audit, the window's guidance otherwise.
+// A step that starts a quick audit shows what would run it, not who ran the last one; an audit that
+// was not read yet shows no one.
+const stepActor = computed(() => {
+  if (step.value?.do === "governance") return guideActor({ id: `home:${props.place.key ?? props.place.handle}`, activity: step.value.title });
+  if (step.value?.do === "audit") return auditActor(null, { repositoryKey: props.place.key, mode: "quick" });
+  return known.value.audit === undefined ? null : auditActor(known.value.audit, { repositoryKey: props.place.key });
+});
 const pending = ref(false);
 const block = computed(() => stepBlock(facts.value, pending.value, !props.handle || audits.running || audits.planning || audits.elsewhere !== null));
 let here = true;
@@ -64,7 +73,7 @@ async function act() {
 </script>
 
 <template>
-  <NextStep v-if="block" :block="block" @act="act" />
+  <NextStep v-if="block" :block="block" :actor="stepActor" @act="act" />
   <ul class="task-grid" aria-label="What to do here">
     <li v-for="t in list" :key="t.id">
       <button type="button" class="task" @click="open(t)">
