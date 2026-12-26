@@ -1,0 +1,32 @@
+{
+  "schema": "comforge-studio-agent-choreography-environment/v1",
+  "measured": "2026-12-26",
+  "machine": {
+    "cpu": "Apple M2 Pro",
+    "logicalCores": 10,
+    "memoryGiB": 16,
+    "os": "26.5.1",
+    "power": "AC",
+    "display": "on, kept awake; nobody at the computer during the native runs"
+  },
+  "tools": {
+    "bun": "1.4.1",
+    "rustc": "1.99.1",
+    "cli": "0.29.0",
+    "dispatch": "0.9.0",
+    "playwright": "1.65.2"
+  },
+  "source": {
+    "before": "3a4e0461c00d0f148ac50e8c20ab8429290de072: main, Studio 0.1.12 as released",
+    "after": "ddff145fd5efb6bb32071920db73d08f64161cf0: this change, Studio 0.1.13; later commits change documents and evidence only. The files in raw/first-build are of 4ac3bbeb"
+  },
+  "builds": {
+    "packaged": "bunx tauri build --bundles app --features proof, identifier dev.comforge.studio.perf, on both revisions; the probe is in no release",
+    "preview": "bunx vite build --config vite.preview.config.ts on both revisions, served from disk: the window over a synthetic bridge, in Chromium"
+  },
+  "executables": {
+    "before": { "application": "b51474f84ac698881808952355e85a3d80eb970d1161e9ce9c27072a10fd70f7", "runtime": "a468eb768eebe341bced6d6f83abbb337a7b25d189b8ddee03d2e9ee08a3911f" },
+    "after": { "application": "b355e822a30d5f089279d7f296d012c5df232759b0db591d462185583d73b707", "runtime": "a468eb768eebe341bced6d6f83abbb337a7b25d189b8ddee03d2e9ee08a3911f" }
+  },
+  "state": "bun engine/test/perf-seed.ts <dir> 3 100 125: 3 repositories, 100 jobs, 10,000 events, synthetic"
+}

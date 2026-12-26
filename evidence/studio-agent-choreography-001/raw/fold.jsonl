@@ -1,0 +1,8 @@
+{"kind":"fold","build":"before","screen":"scenario=inbox&view=approval","action":"/Approve/","bottom":747,"viewport":800}
+{"kind":"fold","build":"before","screen":"scenario=workspace&view=rules","action":"/Draft a change/","bottom":775,"viewport":800}
+{"kind":"fold","build":"before","screen":"scenario=inbox&view=blocked","action":"/^Retry/","bottom":599,"viewport":800}
+{"kind":"fold","build":"before","screen":"scenario=health-running&view=health","action":"/Cancel audit/","bottom":309,"viewport":800}
+{"kind":"fold","build":"after","screen":"scenario=inbox&view=approval","action":"/Approve/","bottom":792,"viewport":800}
+{"kind":"fold","build":"after","screen":"scenario=workspace&view=rules","action":"/Draft a change/","bottom":791,"viewport":800}
+{"kind":"fold","build":"after","screen":"scenario=inbox&view=blocked","action":"/^Retry/","bottom":675,"viewport":800}
+{"kind":"fold","build":"after","screen":"scenario=health-running&view=health","action":"/Cancel audit/","bottom":345,"viewport":800}

@@ -373,12 +373,23 @@ attachment and nothing else; it is not a repository setting.
 you choose it, what the record says about it: the exact reason where the job stopped, what may be
 done next, and its source (a recorded event, the queue's summary or the job record) with its time.
 Choosing a stage only reads; the job's one action stays on its banner, and anything that changes
-an authorization still asks in a system dialog. The job's current agent is shown under its title,
-with the state the record shows; the Agent stage lists every recorded attempt with its agent, and
-a handoff only where a later attempt was run by a different agent. A job stopped before launch
-says no agent was launched. An agent's face is its runner's identity (Claude Code, Codex,
-OpenCode, or another runner under its own name), never a sign that it is installed, online or
-using a given model. A delivered pull request whose checks are pending or cannot be judged is not shown as
+an authorization still asks in a system dialog. The Agent stage lists every recorded attempt with
+its agent, and a handoff only where a later attempt was run by a different agent.
+
+From Studio 0.1.13, under the job's title you see **who acts on it now**: the coding agent with its
+attempt, the dispatcher, the repository's validation, or you. Beside it is the thing that state is
+about (the specification, the checks, the pull request, a question) and what was handed over to get
+there. **About this actor** opens where each of these was read from: the client as recorded or as
+configured, the model as approved, the attempt, the source and its time.
+
+Only a coding agent that was recorded at work has the robot's face, in its runner's colour (Claude
+Code, Codex, OpenCode, or another runner under its own name). The checks on this computer, the
+dispatcher and Studio's own guidance are tiles without a face and say "not AI"; you are a round
+tile. Before a launch no agent is shown, and the configured one is named as "configured · not
+started". A face is never a sign that an agent is installed, online or using a given model. The
+same is true on every screen: a quick audit, a rule, a search and a check are never drawn as an
+agent. When a job's record changes while you watch, the thing it holds comes in once, in at most
+half a second; a reload or an out-of-date read moves nothing. A delivered pull request whose checks are pending or cannot be judged is not shown as
 done, and a stage in progress while no dispatcher listens says it is not advancing.
 
 What is happening and the one action you can take stand right under the stages; where each fact was

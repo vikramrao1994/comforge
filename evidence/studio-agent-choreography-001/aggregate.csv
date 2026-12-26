@@ -1,0 +1,30 @@
+acceptance_id,metric,unit,n_before,p50_before,p95_before,mean_before,n_after,p50_after,p95_after,mean_after,budget,outcome,uncertainty,raw
+P1,"press to paint, packaged",ms,80,41.0,69,42.67,80,45.0,60,44.91,p50 <= 100,PASS,"2 launches a side, 40 presses each; host load average 3 to 8 during the runs: a system process held one core",raw/display.jsonl
+P2,"cached navigation, packaged",ms,180,21.0,29,19.63,180,22.0,31,20.06,p95 <= 50,PASS,"6 launches a side, 30 each",raw/use.jsonl
+P3,"record change to document, packaged",ms,90,74.0,138,80.58,90,77.0,120,86.12,p50 <= 100; p95 <= 250,PASS,"6 launches a side, 15 each; none missed",raw/use.jsonl
+P3b,"record change to paint, packaged, display on",ms,30,103.5,533,171.83,30,100.0,174,109.3,p50 <= 100; p95 <= 250,MARGINAL at the p50 for both; p95 PASS,"2 launches a side, 15 each; each build is above 100 ms in one launch",raw/display.jsonl
+P4,"frame interval while navigating, packaged (p95 of each launch)",ms,2,24.5,25,24.5,2,25.0,28,25,p95 <= 33.3,PASS,"2 launches a side; frames over 33 ms: 10 and 8 of about 287 before, 11 and 11 after",raw/display.jsonl
+P4b,"frame interval at rest and while scrolling, packaged (p95 of each launch)",ms,4,18.5,19,18.5,4,19.0,19,18.75,p95 <= 33.3,PASS,none over 33 ms in either,raw/display.jsonl
+P5,"start to heading, packaged",ms,30,488.0,680,502.5,30,502.0,703,521.6,<= 5 % regression,NOT SHOWN,"30 launches a side, alternated; host load average 3 to 8 during the runs: a system process held one core; no difference detectable at about 15 %: the reviewer pooled 62 a side, +4.7 % with a 95 % interval of -15 % to +18 %",raw/launch.jsonl
+P5b,"start to first data, packaged",ms,30,620.5,1290,710.67,30,618.5,1074,693.13,<= 5 % regression,NOT SHOWN,as P5; the six launches of raw/use.jsonl have it at 734.5 and 779,raw/launch.jsonl
+P6,"idle reads per minute, packaged",calls,6,8.0,8,7,6,8.0,8,7,<= 5 % regression,PASS,6 idle minutes a side,raw/use.jsonl
+P7,"idle processor time, packaged",% of one core,6,1.12,1.3,1.08,6,1.21,1.31,1.09,<= 5 % regression; goal <= 1 %,NOT SHOWN for the regression; the 1 % goal is MISSED by both,"6 idle minutes a side with the probe attached, on a busy host; launch-to-launch spread is about 0.2 points",raw/use.jsonl
+P8,"memory after 200 changes of screen, packaged",MiB footprint,2,367.55,371,367.55,2,377.45,381.1,377.45,no unbounded retention,PASS,"2 launches a side; no upward trend in either; after rest 250.9 and 256.4 before, 276.5 and 254.8 after",raw/display.jsonl
+M1,"record change to readable words, fixture in Chromium",ms,12,2683.5,2692,2683.25,12,2683.5,2699,2682.67,not later than before,PASS,"12 runs a side; the time is the synthetic bridge's refresh, not the application's",raw/tasks.jsonl
+M2,"readable to at rest, fixture in Chromium",ms,12,246.0,255,246.58,12,541.0,552,540.58,<= 700,PASS; longer than before by design,12 runs a side: one 520 ms arrival where there was a 240 ms change,raw/tasks.jsonl
+M3,"longest single movement, fixture in Chromium",ms,12,240.0,240,240,12,520.0,520,520,<= 520,PASS,12 runs a side,raw/tasks.jsonl
+M4,"frames over 33 ms during the change, fixture in Chromium",frames,12,0.0,1,0.08,12,0.0,0,0,p95 frame <= 33.3,PASS,12 runs a side; at most 1 of about 194 frames,raw/tasks.jsonl
+T1-actor-and-phase,presses until every fact is drawn as text,presses,5,1,,,5,1,,,no more than before,same,"facts drawn: 3 of 3 before, 3 of 3 after; 5 identical runs a side",raw/tasks.jsonl
+T2-blocked-reason-and-next,presses until every fact is drawn as text,presses,5,0,,,5,0,,,no more than before,same,"facts drawn: 3 of 3 before, 3 of 3 after; 5 identical runs a side",raw/tasks.jsonl
+T3-ready-validated-merged,presses until every fact is drawn as text,presses,5,not stated,,,5,2,,,no more than before,stated where it was not,"facts drawn: 3 of 4 before, 4 of 4 after; 5 identical runs a side",raw/tasks.jsonl
+T4-who-waits-for-approval,presses until every fact is drawn as text,presses,5,0,,,5,0,,,no more than before,same,"facts drawn: 2 of 2 before, 2 of 2 after; 5 identical runs a side",raw/tasks.jsonl
+T5-deterministic-or-agent-audit,presses until every fact is drawn as text,presses,5,1,,,5,0,,,no more than before,fewer,"facts drawn: 1 of 1 before, 1 of 1 after; 5 identical runs a side",raw/tasks.jsonl
+T6-rule-enforcement,presses until every fact is drawn as text,presses,5,not stated,,,5,0,,,no more than before,stated where it was not,"facts drawn: 2 of 3 before, 3 of 3 after; 5 identical runs a side",raw/tasks.jsonl
+T7-manual-transfer,presses until every fact is drawn as text,presses,5,1,,,5,1,,,no more than before,same,"facts drawn: 3 of 3 before, 3 of 3 after; 5 identical runs a side",raw/tasks.jsonl
+T8-first-local-audit,presses until every fact is drawn as text,presses,5,1,,,5,1,,,no more than before,same,"facts drawn: 2 of 2 before, 2 of 2 after; 5 identical runs a side",raw/tasks.jsonl
+F:scenario=health-running&view=health,bottom edge of the screen's one action at 1280x800,px,1,309,,,1,345,,,<= 800,PASS,"one reading a side, Chromium",raw/fold.jsonl
+F:scenario=inbox&view=approval,bottom edge of the screen's one action at 1280x800,px,1,747,,,1,792,,,<= 800,PASS,"one reading a side, Chromium",raw/fold.jsonl
+F:scenario=inbox&view=blocked,bottom edge of the screen's one action at 1280x800,px,1,599,,,1,675,,,<= 800,PASS,"one reading a side, Chromium",raw/fold.jsonl
+F:scenario=workspace&view=rules,bottom edge of the screen's one action at 1280x800,px,1,775,,,1,791,,,<= 800,PASS,"one reading a side, Chromium",raw/fold.jsonl
+S1,first script and stylesheet,bytes,1,698626,,,1,717528,,,<= 5 % regression,PASS (+2.71 %),bun run ui:build on both revisions: 390402 + 308224 and 403856 + 313672,dist/assets/index-*
+S1b,first script alone,bytes,1,390402,,,1,403856,,,<= 5 % regression,PASS (+3.45 %); it was +6.03 % before the split the review asked for,the build at 4ac3bbeb had 413926,dist/assets/index-*.js
