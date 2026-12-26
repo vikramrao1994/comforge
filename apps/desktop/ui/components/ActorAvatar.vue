@@ -24,7 +24,7 @@ const props = withDefaults(defineProps<{ actor: ActorPresentation; size?: 18 | 2
 const face = computed(() => props.actor.kind === "agent" && props.actor.clientSource === "recorded" && !!props.actor.actualClient);
 const who = computed(() => identity(props.actor.actualClient));
 const GLYPHS = { human: "i-lucide-user", guide: "i-lucide-info", unknown: "i-lucide-circle-help", agent: "i-lucide-bot" } as const;
-const glyph = computed(() => GLYPHS[props.actor.kind as keyof typeof GLYPHS] ?? ROLES[props.actor.role].icon);
+const glyph = computed(() => (props.actor.kind === "unknown" && props.actor.role !== "neutral" ? ROLES[props.actor.role].icon : (GLYPHS[props.actor.kind as keyof typeof GLYPHS] ?? ROLES[props.actor.role].icon)));
 </script>
 
 <template>

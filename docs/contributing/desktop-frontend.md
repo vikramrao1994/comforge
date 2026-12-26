@@ -81,7 +81,8 @@ own small actions are icon actions. Muted words on a tint take the toned step, s
 | `AgentAvatar` | an agent's face (#201, R8) | the website's component (`apps/website/app/components/AgentAvatar.vue`, with `utils/agentIdentity.ts`), one source for the site and the window since #203, imported by path like the logo; one original robot silhouette in inline SVG, its accent the runner's identity token; a badge with the status tone; eyes lit only for an observed activity; decorative (`aria-hidden`) when words beside it name the agent, `label` otherwise; nothing loops |
 | `AgentIdentity` | an agent with its name and observed state | `agents.ts` decides the state from the record (`presence`; the identity and its expressions are the website's `agentIdentity.ts`, re-exported); "configured" says nothing was recorded yet; never online, available or a model; a handoff only where a later attempt names another runner (`handoffs`) |
 | `ActorAvatar` | who acts, drawn (#227) | `actors.ts` decides the kind, the role and the state from the record; only a recorded coding agent has the face (`AgentAvatar`), in its runner's accent, with its role at the shoulder from 32 px; every other kind is a tile without a face: square for this computer's checks, a double edge for the dispatcher, round for the person, round and dashed for Studio's guidance, dashed for what is not recorded; the glyph is the role's; decorative unless `label` is given; 18, 24 and 32 px in rows, 44 and 64 px in a scene |
-| `ActorScene`, `ContextObject`, `ActorHandoff` | one actor in its context (#227) | who acts and as what, what is observed, the recorded thing it is about, the recorded handoff that led here; where it is read from under **Who this is, and where it comes from** (kind, role, client as recorded or configured, model as approved, attempt, commit, source, time, freshness); what is not a coding agent says "not AI"; `tag` shows the state's own words where no tag beside it does; one per focused context; no action of its own; a change of record is shown once and said once (`motion.ts` `beats`) |
+| `ActorScene`, `ContextObject` | one actor in its context (#227) | who acts and as what, what is observed, the recorded thing it is about, the recorded handoff that led here; where it is read from under **Who this is, and where it comes from** (kind, role, client as recorded or configured, model as approved, attempt, commit, source, time, freshness); what is not a coding agent says "not AI"; `tag` shows the state's own words where no tag beside it does; one per focused context; no action of its own; a change of record is shown once and said once (`motion.ts` `beats`) |
+| `ActorHandoff` | a handoff, drawn (#227, R1) | `actorSources.ts` `handoffOf` decides it from the record: the source on the left, the receiver on the right, the thing passed on the line between them; at the receiver when it was passed on, before a named boundary when it was stopped, at the source when it is only the lifecycle's next one; a return is marked; a receiver that was not reached says so; an end is a face only where the record names the runner; both ends, the thing and the sentence are words, and `compact` keeps the sentence for assistive technology only; local steps of the person (a copied prompt, evidence put in a draft) use the same line with an agent's end "not reached", since Studio starts nothing |
 | `ActorSummary` | every job by where it stands, with who is in each group (#227) | the queue's own phases and counts, across repositories; a count opens exactly those jobs; shown where there is more than one repository, since one repository's row already says it |
 | `PreferenceRow` | one preference on one row (#201) | label, optional one-line description, the control aligned at the end, at least 44 px; a boolean is a `role="switch"` named by its label; it shows what the native side saved, busy while a save is in flight, never flipped first |
 | `ChoiceControl` | a small exclusive choice (#201) | a segmented radio group, one tab stop, arrows choose; two to four short options, a longer list is a select |
@@ -127,6 +128,27 @@ none. A role is a way of drawing, never another worker: no role starts, owns or 
 - Completed is not validated, approved or merged; an unknown outcome is never said to be sent again.
 - A tile's edge takes the tone of the state's own words, never one of its own; a record that cannot
   be read costs its own actor, never the screen.
+- A face is a runner that was recorded. A state or a count of attempts names no one: an agent that
+  nobody named is a dashed tile, at an end of a handoff too (R1).
+- From a read that failed, a job that was going on is "Out of date" in the page head, the list, the
+  lane and the scene together (`shownStatus`), with when it was last read; it has no handoff and
+  nothing lit.
+- A deep audit's investigation that is "running" is not a launch: the engine records it before it
+  checks again that an agent can start. An agent is drawn only once the investigation ended with a
+  result of its own (pass or findings). The client a report names is the one that was chosen, written
+  before any process exists, also when the agent could not be started: it names an evidenced agent,
+  and evidences none.
+- The window is quiet (`motion.ts` `hush`, `:root[data-quiet]`) while it is hidden, from its return
+  until the read after the first one that ended well, and likewise from the first good read after
+  a failed one. While it is quiet no transition runs anywhere in it, the older parts included, and
+  a movement that was under way ends where it is: what such a read brings already happened. The
+  quiet ends where the next read begins, so it needs no timer. From a read that failed, the last
+  handoff stays where it was, marked "As last read", so the page does not jump.
+- A blocked job is drawn as stopped only where the record says where: a launch check before any
+  agent, or validation's own refusal. For any other reason (a limit, a moved head, a cancellation,
+  a retry that was refused) no line is drawn.
+- A rule that a command names is "configured to run", drawn as planned: the configuration is not
+  a recorded run.
 - An actor says what is observed ("Validating the changes"). It never says a thought, a reason, a
   tool call, a percentage or a time left that no record holds.
 - A scene offers no action. Starting, approving, retrying and copying stay where they were, behind
@@ -270,6 +292,7 @@ A hand-written record repeats the mistake it should catch.
 | `.agent-avatar .eye`, `.mouth`, `.agent-badge` | `--motion-base` and `--motion-fast`, standard | an agent's recorded state changes its face and its badge; once, never a pulse |
 | `.actor-avatar` face and `.actor-tile` | `--motion-base`, standard | the record of the same job, audit or rule changed its state: the face or the tile's edge changes once; at once (`data-still`) on the first look, for the same record read again, into a state that rests (planned, queued, idle, cancelled, out of date, unknown), out of a stale read, for another job in the same place, and while the window is hidden (`actors.ts` `motionFor`, `motion.ts` `beats`) |
 | `arrive-enter-*` in an `ActorScene` | `--motion-slow`, entrance | the thing an actor holds, when a record brought another one (the context, the specification, the checks, the pull request, a question, a report); never for a stop (blocked, failed), which only changes the face; the words are there from the first frame |
+| `handoff-enter-*` | `--motion-slow`, entrance | the thing passed travels its line from the source to where it is (the whole line when it arrived, half when it was stopped), and the bar of the stage a job is at comes in from the stage before (from the one after when a failure sent it back); transform and opacity only, once, when a record moved it while the person watched (`motion.ts` `moved`); never for a planned handoff, a first look, the same record read again, a hidden window, or the first read after the window came back; with reduced motion it is where it is from the first frame |
 | `.chip` (shared) | `--motion-press`, standard | a button presses |
 | `.tabs [role="tab"]::after`, `.graph-node::after` | `--motion-fast`, standard | the mark of the chosen tab or domain: drawn in each, shown by its opacity |
 | `.task`, `.graph-line`, `.fold > summary::before` | `--motion-fast` | a task answers the pointer, the chosen domain's imports light up, a folded part's arrow turns; its content is there at once |
@@ -298,8 +321,9 @@ bun run test:e2e                         # WebKit and Chromium: CSP, axe in both
 
 `ui/test/design.test.ts` runs the website's `check:design` rules over the window's sources, with
 the window's timer owners and signal owner as options, and adds its own: no keyframes, every named
-transition defined, the reduce-motion collapse covering every token. `ui/test/actors.test.ts` and
-`ui/test/actorComponents.test.ts` hold the actor tables and what moves when; `e2e/choreography.spec.ts`
-checks the same in both engines. On demand only:
+transition defined, the reduce-motion collapse covering every token. `ui/test/actors.test.ts`,
+`ui/test/actorComponents.test.ts` and `ui/test/choreographyR1.test.ts` hold the actor tables, the
+handoffs and what moves when; `e2e/choreography.spec.ts` checks the same in both engines, and measures
+the thing passed travelling its line. On demand only:
 `e2e/capture.spec.ts` (every screen, both themes, two window sizes), `e2e/measure.spec.ts` and
 `ui/test/render.measure.test.ts` (costs; [desktop UX 002](../reports/desktop-ux-002.md#measurements)).

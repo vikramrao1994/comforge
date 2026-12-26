@@ -48,7 +48,7 @@ const guardian = computed(() => {
 const boundary = computed(() => {
   const [rule, f] = [current.value, file.value];
   if (!rule || !runs.value || !f?.exists || f.unread || f.problem) return null;
-  return ruleFlow({ id: rule.id, name: rule.path, runs: runs.value.known, standing: "other" }, runs.value.text);
+  return ruleFlow({ id: rule.id, name: "Rule", runs: runs.value.known, standing: "other" }, runs.value.text);
 });
 const areaIcon = (area: Area) => AREAS.find((a) => a.value === area)?.icon ?? "i-lucide-circle";
 async function onKey(event: KeyboardEvent) {
@@ -149,7 +149,7 @@ watch(current, () => {
           </div>
           <!-- The boundary, drawn (#227, R1): the policy file on one side, a validation command on the other,
                and "Not verified" across the line where none was seen to run the rule. After the actions. -->
-          <ActorHandoff v-if="boundary" :key="current.id" :handoff="boundary" class="mt-3" />
+          <ActorHandoff v-if="boundary" :key="current.id" :handoff="boundary" compact class="mt-3" />
         </section>
       </div>
     </template>

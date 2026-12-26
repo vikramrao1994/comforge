@@ -3,20 +3,21 @@
  * comes next; and four things an actor may not claim. A job that was going on is not said to be
  * going on from a read that failed; a deep audit's agent is not shown before a launch is evidenced;
  * a window that was away plays nothing of what happened meanwhile; a face is a runner that was
- * recorded, never a state or a count.
+ * recorded, never a state or a count. The later groups hold what three blinded readers and two
+ * independent reviews found in the revision itself, each as the record that showed it.
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { nextTick, ref } from "vue";
-import { auditActor, auditFlow, endActor, handoffOf, ruleFlow, searchFlow } from "../actorSources.ts";
+import { auditActor, auditFlow, endActor, handoffOf, ruleActor, ruleFlow, searchFlow } from "../actorSources.ts";
 import { jobActor, shownStatus } from "../actors.ts";
 import ActorAvatar from "../components/ActorAvatar.vue";
 import ActorHandoff from "../components/ActorHandoff.vue";
 import ActorScene from "../components/ActorScene.vue";
 import StageLane from "../components/StageLane.vue";
 import type { AttemptRecord } from "../execution.ts";
-import { beats, moved, watching } from "../motion.ts";
+import { beats, hush, isQuiet, moved, readBegins, readEnded, watching } from "../motion.ts";
 import { jobStatus } from "../presentation.ts";
 import type { JobSummary } from "../types.ts";
 import ui from "../ui.ts";
@@ -41,13 +42,33 @@ const show = (state: "visible" | "hidden") => {
   vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
   document.dispatchEvent(new Event("visibilitychange"));
 };
+/** One read of the records, as the store makes it: it begins, brings what it brings, and ends well. */
+const read = (bring: () => void = () => undefined) => {
+  readBegins();
+  bring();
+  readEnded();
+};
+/** A visible window that has been read twice since anything quieted it: what comes now is news. */
+const calm = () => {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  read();
+  read();
+};
+/** Something that has been on screen for longer than a load settles. */
+const settled = () => {
+  const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+  return () => clock.mockReturnValue(5000);
+};
+beforeEach(calm);
 afterEach(() => {
   vi.restoreAllMocks();
-  document.documentElement.removeAttribute("data-away");
+  calm();
 });
 
 describe("a handoff, as the record has it", () => {
   type Row = [string, Partial<JobSummary>, AttemptRecord[], string, string, string, "done" | "stopped" | "planned", "forward" | "back"];
+  const question = { requestId: "q", kind: "question", state: "pending" } as never;
+  const permission = { requestId: "p", kind: "permission", state: "pending" } as never;
   const rows: Row[] = [
     ["an approval is asked of the person", { state: "awaiting_authorization" }, [], "dispatcher", "human", "plan", "done", "forward"],
     ["queued: the launch is only planned", { state: "ready", authorized: true }, [], "dispatcher", "agent", "specification", "planned", "forward"],
@@ -64,7 +85,7 @@ describe("a handoff, as the record has it", () => {
     ],
     [
       "a question goes to the person",
-      { state: "running", attempts: 1, agent: "codex", intervention: { requestId: "q", kind: "question", state: "pending" } as never },
+      { state: "running", attempts: 1, agent: "codex", intervention: question },
       [],
       "agent",
       "human",
@@ -74,7 +95,7 @@ describe("a handoff, as the record has it", () => {
     ],
     [
       "a permission goes to the person",
-      { state: "running", attempts: 1, agent: "codex", intervention: { requestId: "p", kind: "permission", state: "pending" } as never },
+      { state: "running", attempts: 1, agent: "codex", intervention: permission },
       [],
       "agent",
       "human",
@@ -123,22 +144,22 @@ describe("a handoff, as the record has it", () => {
       "forward",
     ],
     [
-      "an agent stopped before validation",
-      { state: "blocked", reason: "agent-blocked", attempts: 1, agent: "codex" },
+      "validation refused the changes",
+      { state: "blocked", reason: "verify-failed", attempts: 1, agent: "codex" },
       [attempt(1, "codex")],
-      "agent",
       "local-engine",
-      "changes",
+      "dispatcher",
+      "checks",
       "stopped",
       "forward",
     ],
     [
-      "validation failed: nothing was delivered",
+      "validation failed: nothing went on to delivery",
       { state: "failed", reason: "verification-failed", attempts: 1, agent: "codex" },
       [attempt(1, "codex")],
-      "agent",
+      "local-engine",
       "dispatcher",
-      "changes",
+      "checks",
       "stopped",
       "forward",
     ],
@@ -146,7 +167,7 @@ describe("a handoff, as the record has it", () => {
       "failed checks went back as a follow-up",
       { state: "running", attempts: 1, agent: "codex", followUpOf: { root: "r", round: 1, trigger: "ci", evidence: [] } },
       [],
-      "dispatcher",
+      "unknown",
       "agent",
       "context",
       "done",
@@ -181,14 +202,13 @@ describe("a handoff, as the record has it", () => {
     expect(!!h?.boundary).toBe(status === "stopped");
   });
 
-  test("no handoff where the record has none: a failure that is not validation's, a cancellation, a merge, an unknown outcome, a stale read", () => {
+  test("no handoff where the record has none: a failure that is not validation's, a cancellation, a merge, an unknown outcome", () => {
     expect(flow({ state: "failed", attempts: 1, agent: "codex" }, [attempt(1, "codex", { outcome: { status: "failed" } })])).toBeNull();
     expect(flow({ state: "cancelled" })).toBeNull();
     expect(flow({ state: "uncertain", attempts: 1 })).toBeNull();
     expect(flow({ state: "completed", attempts: 1, pullRequest: 7, cleanup: "cleaned" })).toBeNull();
     expect(flow({ state: "completed", attempts: 1, pullRequest: null })).toBeNull();
     expect(flow({ state: "running", attempts: 1, agent: "codex", cancelRequested: true })).toBeNull();
-    expect(flow({ state: "running", attempts: 1, agent: "codex" }, [], { stale: true })).toBeNull();
     expect(flow({ state: "running", attempts: 0, agent: null })).toBeNull();
     expect(flow({ state: "verifying", attempts: 0, agent: null })).toBeNull();
     expect(flow({ state: "teleporting" })).toBeNull();
@@ -204,20 +224,6 @@ describe("a handoff, as the record has it", () => {
     expect([planned?.to.who, planned?.to.client, planned?.text]).toEqual(["the agent", null, "Next: the dispatcher starts an agent with the specification"]);
   });
 
-  test("a retry is not a revision, and a returned job's changes are the person's", () => {
-    expect(jobActor(job({ state: "running", attempts: 2, agent: "codex" })).activityLabel).toBe("Implementing the specification, attempt 2");
-    expect(jobActor(job({ state: "running", attempts: 1, agent: "codex", kind: "revision" })).activityLabel).toBe("Revising the change");
-    const back = flow({ state: "running", attempts: 1, agent: "codex", followUpOf: { root: "r", round: 1, trigger: "ci", evidence: [] } });
-    expect([back?.from.who, back?.text]).toEqual(["GitHub's checks", "Failed checks went back to Codex as follow-up round 1"]);
-    const returned = flow({
-      state: "verifying",
-      attempts: 1,
-      agent: "claude-code",
-      manual: { state: "returned", takenAt: at, head: "a".repeat(40), returnedAt: at },
-    });
-    expect([returned?.from.kind, returned?.text]).toEqual(["human", "The changes you returned are with validation"]);
-  });
-
   test("the same record read again is the same handoff; a later attempt is another", () => {
     const a = flow({ state: "running", attempts: 1, agent: "codex" });
     expect(flow({ state: "running", attempts: 1, agent: "codex" })?.id).toBe(a?.id);
@@ -225,15 +231,85 @@ describe("a handoff, as the record has it", () => {
     expect(flow({ state: "verifying", attempts: 1, agent: "codex" })?.id).not.toBe(a?.id);
   });
 
-  test("a rule's boundary, a search's outcome and a deep audit's two parts", () => {
-    const rule = { id: "r", name: "comforge.security.json", standing: "base" as const };
-    expect([ruleFlow({ ...rule, runs: true }, "x").status, ruleFlow({ ...rule, runs: false }, "x").boundary?.label]).toEqual(["done", "Not verified"]);
+  test("a search's outcome and a quick audit's single part", () => {
     expect(searchFlow({ query: "q", state: "results", hits: 2 })?.status).toBe("done");
     expect(searchFlow({ query: "q", state: "failed" })?.boundary?.label).toBe("Search failed");
     expect(searchFlow({ query: "q", state: "empty" })?.boundary?.label).toBe("Nothing found");
     expect([searchFlow({ query: "q", state: "none" }), searchFlow({ query: "q", state: "searching" })]).toEqual([null, null]);
     const quick = { runId: "r", mode: "quick" as const, state: "running", commit: "a", current: true, checks: [] };
     expect(auditFlow(quick, auditActor(quick))).toBeNull();
+  });
+});
+
+describe("what the second review of truthfulness found", () => {
+  test("a blocked job is drawn as stopped only where the record says where: not for a limit, a moved head, a cancellation or a refused retry", () => {
+    for (const reason of ["agent-usage-limit", "head-moved", "agent-cancelled", "agent-unavailable", "agent-blocked", null]) {
+      const h = flow({ state: "blocked", reason, attempts: 1, agent: "codex", launches: { used: 1, authorized: 2, remaining: 1 } }, [attempt(1, "codex")]);
+      expect([reason, h]).toEqual([reason, null]);
+    }
+    // Validation's own refusal is said as that: it was reached, and nothing went on to delivery.
+    const refused = flow({ state: "blocked", reason: "verify-failed", attempts: 1, agent: "codex" }, [attempt(1, "codex")]);
+    expect([refused?.from.who, refused?.to.who, refused?.boundary?.label, refused?.text]).toEqual([
+      "Validation",
+      "Dispatcher",
+      "Refused",
+      "Validation refused the changes: nothing went on to delivery",
+    ]);
+    expect(refused?.text).not.toMatch(/did not reach validation|nothing went on to validation/);
+  });
+
+  test("a review that went back is a reviewer's, not said to be the person's; GitHub's checks are neither this computer's nor the dispatcher's", () => {
+    const review = flow({ state: "running", attempts: 1, agent: "codex", followUpOf: { root: "r", round: 2, trigger: "review", evidence: [] } });
+    expect([review?.from.who, review?.from.kind]).toEqual(["A reviewer", "human"]);
+    const ci = flow({ state: "running", attempts: 1, agent: "codex", followUpOf: { root: "r", round: 1, trigger: "ci", evidence: [] } });
+    expect([ci?.from.who, ci?.from.kind, ci?.text]).toEqual(["GitHub's checks", "unknown", "Failed checks went back to Codex as follow-up round 1"]);
+    const tile = mount(ActorAvatar, { props: { actor: endActor(ci?.from as never) }, ...plugins });
+    expect([tile.attributes("data-kind"), tile.find(".agent-avatar").exists()]).toEqual(["unknown", false]);
+  });
+
+  test("changes that the person returned are the person's, also when validation then failed or refused them", () => {
+    const manual = { state: "returned" as const, takenAt: at, head: "a".repeat(40), returnedAt: at };
+    const verifying = flow({ state: "verifying", attempts: 1, agent: "claude-code", manual });
+    expect([verifying?.from.kind, verifying?.object.label, verifying?.text]).toEqual(["human", "Your changes", "The changes you returned are with validation"]);
+    for (const over of [
+      { state: "failed", reason: "verify-failed" },
+      { state: "blocked", reason: "verify-failed" },
+    ]) {
+      const h = flow({ ...over, attempts: 1, agent: "claude-code", manual });
+      expect([over.state, h?.object.label, h?.from.who]).toEqual([over.state, "Result for your changes", "Validation"]);
+      expect(h?.text).not.toMatch(/Claude Code/);
+    }
+  });
+
+  test("a revision is handed over as a revision, and a retry is not called one", () => {
+    expect(flow({ state: "running", attempts: 1, agent: "codex", kind: "revision" })?.text).toBe("The dispatcher handed the revision to Codex");
+    expect(flow({ state: "running", attempts: 2, agent: "codex" })?.text).toBe("The dispatcher handed the specification to Codex");
+    expect(jobActor(job({ state: "running", attempts: 2, agent: "codex" })).activityLabel).toBe("Implementing the specification, attempt 2");
+    expect(jobActor(job({ state: "running", attempts: 1, agent: "codex", kind: "revision" })).activityLabel).toBe("Revising the change");
+  });
+
+  test("a rule that a command names is configured to run, not recorded as run; one that nothing names is not verified", () => {
+    const rule = { id: "r", name: "Rule", standing: "base" as const };
+    const named = ruleFlow({ ...rule, runs: true }, 'The validation command "security" runs it.');
+    expect([named.status, named.boundary, named.text]).toEqual([
+      "planned",
+      null,
+      'Configured to run it: The validation command "security" runs it. No run is recorded here',
+    ]);
+    const none = ruleFlow({ ...rule, runs: false }, "Not seen.");
+    expect([none.status, none.boundary?.label]).toEqual(["stopped", "Not verified"]);
+    expect(ruleActor({ ...rule, runs: true }).label).toEqual({ text: "Named by a command", tone: "info" });
+  });
+
+  test("a reason is drawn bounded, and a malformed record draws nothing instead of nonsense", () => {
+    const long = flow({ state: "blocked", reason: `preflight-${"x".repeat(2000)}`, attempts: 0 });
+    expect(long?.boundary?.detail?.length).toBe(80);
+    expect(flow({ state: "completed", attempts: 1, pullRequest: {} as never, cleanup: waiting })).toBeNull();
+    expect(flow({ state: "running", attempts: 1, agent: "codex", followUpOf: "x" as never })).toBeNull();
+    const broken = { ...job({ state: "running" }), attempts: "many", agent: 7, launches: "x", followUpOf: 3 } as unknown as JobSummary;
+    expect(() => handoffOf(jobActor(broken), broken)).not.toThrow();
+    const none = { jobId: "j" } as unknown as JobSummary;
+    expect([jobActor(none).kind, handoffOf(jobActor(none), none)]).toEqual(["unknown", null]);
   });
 });
 
@@ -244,8 +320,6 @@ describe("a job from a read that failed", () => {
       const s = shownStatus(j, jobStatus(j), { stale: true, at: "10:04 AM" });
       expect([state, s.label.text, s.label.tone, s.label.state]).toEqual([state, "Out of date", "warn", "stale"]);
       expect(s.headline).toMatch(/^Last read at 10:04 AM: .+ It may have moved on since\.$/);
-      expect(s.headline).not.toMatch(/^The agent is working/);
-      // A good read says what the queue says.
       expect(shownStatus(j, jobStatus(j), { stale: false })).toEqual(jobStatus(j));
     }
   });
@@ -266,15 +340,24 @@ describe("a job from a read that failed", () => {
     expect(shownStatus(asked, jobStatus(asked), { stale: true })).toEqual(jobStatus(asked));
   });
 
-  test("the scene, the tag and the handoff agree: nothing of it says 'running'", () => {
-    const j = job({ state: "running", attempts: 1, agent: "codex" });
-    const actor = jobActor(j, [attempt(1, "codex")], { stale: true });
-    const status = shownStatus(j, jobStatus(j), { stale: true });
-    expect([actor.label.text, status.label.text, handoffOf(actor, j)]).toEqual(["Out of date", "Out of date", null]);
-    const w = mount(ActorScene, { props: { actor, handoff: handoffOf(actor, j), tag: true }, ...plugins });
-    expect(w.text()).not.toMatch(/Running|is working|Implementing the specification(?!\b)/);
-    expect(w.text()).toContain("Last read: implementing the specification");
+  test("the last handoff stays where it was, marked as last read: nothing of it says 'running', and it does not move", async () => {
+    const leave = settled();
+    const j = job({ jobId: "job-1", state: "running", attempts: 1, agent: "codex" });
+    const fresh = jobActor(j, [attempt(1, "codex")]);
+    const stale = jobActor(j, [attempt(1, "codex")], { stale: true });
+    const last = handoffOf(stale, j);
+    expect([stale.label.text, last?.lastRead, last?.status, last?.id]).toEqual(["Out of date", true, "done", handoffOf(fresh, j)?.id]);
+    expect(last?.text).toBe("As last read: the dispatcher handed the specification to Codex");
+    const w = mount(ActorScene, { props: { actor: fresh, handoff: handoffOf(fresh, j), tag: true }, ...plugins, attachTo: document.body });
+    leave();
+    const packet = w.find(".flow-packet").element;
+    await w.setProps({ actor: stale, handoff: last });
+    // The same thing, in the same place: no page jump, and nothing arrives.
+    expect(w.find(".flow-packet").element).toBe(packet);
+    expect(w.find(".actor-flow").attributes("data-last-read")).toBe("true");
+    expect(w.text()).not.toMatch(/Running|is working/);
     expect(w.find(".agent-avatar").attributes("data-active")).toBeUndefined();
+    w.unmount();
   });
 });
 
@@ -291,47 +374,46 @@ describe("a deep audit before a launch is evidenced", () => {
     ],
     ...over,
   });
+  // The engine writes the client it chose into the report before any process exists, also when the
+  // agent could not be started: a client is no evidence. Only a result of the investigation is.
   test.each([
     ["pending", "running", null, "local-engine"],
     ["running", "running", null, "local-engine"],
-    ["running", "running", "claude-code", "agent"],
-    ["not-checked", "completed", null, "local-engine"],
+    ["running", "running", "claude-code", "local-engine"],
     ["not-checked", "completed", "claude-code", "local-engine"],
     ["not-applicable", "completed", null, "local-engine"],
-    ["cancelled", "cancelled", null, "local-engine"],
+    ["cancelled", "cancelled", "claude-code", "local-engine"],
+    ["failed", "incomplete", "claude-code", "local-engine"],
     ["failed", "failed", null, "local-engine"],
-    ["failed", "failed", "claude-code", "agent"],
-    ["incomplete", "incomplete", null, "local-engine"],
+    ["incomplete", "incomplete", "claude-code", "local-engine"],
     ["pass", "completed", null, "agent"],
     ["findings", "completed", "claude-code", "agent"],
   ])("investigation %s, run %s, report client %s → %s", (investigation, state, client, kind) => {
-    expect(auditActor(run(investigation, { state, client })).kind).toBe(kind);
+    const actor = auditActor(run(investigation, { state, client }));
+    expect(actor.kind).toBe(kind);
+    if (kind !== "agent") expect([actor.actualClient, actor.who.includes("Claude Code")]).toEqual([null, false]);
   });
 
-  test("'running' is not a launch: the words say that it is not confirmed, and the agent is drawn as not reached", () => {
+  test("a spawn that failed, with the client the engine wrote: no agent, no name, a boundary", () => {
+    const facts = run("failed", { state: "incomplete", client: "claude-code" });
+    const actor = auditActor(facts);
+    expect([actor.kind, actor.who, actor.clientSource]).toEqual(["local-engine", "Checks on this computer · the agent is not started", "none"]);
+    const f = auditFlow(facts, actor);
+    expect([f?.status, f?.boundary?.label, f?.to.client, f?.text]).toEqual(["stopped", "Failed", null, "No agent investigation is recorded"]);
+    const w = mount(ActorHandoff, { props: { handoff: f as never }, ...plugins });
+    expect(w.find(".agent-avatar").exists()).toBe(false);
+  });
+
+  test("'running' is not a launch: it is drawn as planned, and the agent as not reached", () => {
     const facts = run("running");
     const actor = auditActor(facts);
-    expect([actor.kind, actor.who]).toEqual(["local-engine", "Checks on this computer · an agent's launch is not confirmed"]);
+    expect([actor.kind, actor.who]).toEqual(["local-engine", "Checks on this computer · not AI"]);
     expect(actor.activityLabel).toBe("The investigation is recorded as started · the agent's launch is not confirmed");
     const f = auditFlow(facts, actor);
     expect([f?.status, f?.to.kind, f?.to.client]).toEqual(["planned", "agent", null]);
-    expect(f?.text).toMatch(/not confirmed/);
     const w = mount(ActorHandoff, { props: { handoff: f as never }, ...plugins });
     expect(w.find(".agent-avatar").exists()).toBe(false);
     expect(w.text()).toContain("not reached");
-  });
-
-  test("a spawn that failed, a cancellation before launch and an agent that was unavailable are boundaries, not agents", () => {
-    for (const [investigation, state, label] of [
-      ["failed", "failed", "Failed"],
-      ["cancelled", "cancelled", "Cancelled"],
-      ["not-checked", "completed", "Not run"],
-      ["not-applicable", "completed", "Not run"],
-    ] as const) {
-      const facts = run(investigation, { state });
-      const f = auditFlow(facts, auditActor(facts));
-      expect([investigation, f?.status, f?.boundary?.label]).toEqual([investigation, "stopped", label]);
-    }
   });
 
   test("an observed launch is an agent, named only as the report names it", () => {
@@ -357,6 +439,7 @@ describe("a face is a runner that was recorded", () => {
       ]);
       expect(w.find(".actor-role").exists()).toBe(false);
     }
+    expect(jobActor(job({ state: "running", attempts: 1, agent: null })).who).toBe("An agent, its runner not recorded · attempt 1");
   });
   test("a recorded runner has its face, its accent and its role at its side", () => {
     const w = avatar({ state: "running", attempts: 1, agent: "codex" });
@@ -372,24 +455,62 @@ describe("a face is a runner that was recorded", () => {
     const face = mount(ActorAvatar, { props: { actor: endActor({ role: "builder", kind: "agent", who: "Codex", client: "codex" }) }, ...plugins });
     expect(face.find(".agent-avatar").attributes("data-variant")).toBe("codex");
   });
-  test("a record that is malformed costs its own actor and no handoff, never the screen", () => {
-    const broken = { ...job({ state: "running" }), attempts: "many", agent: 7, launches: "x", followUpOf: 3 } as unknown as JobSummary;
-    expect(() => jobActor(broken)).not.toThrow();
-    expect(() => handoffOf(jobActor(broken), broken)).not.toThrow();
-    const none = { jobId: "j" } as unknown as JobSummary;
-    expect(jobActor(none).kind).toBe("unknown");
-    expect(handoffOf(jobActor(none), none)).toBeNull();
+});
+
+describe("what three blinded readers found in the revision", () => {
+  test("a job the person took over is 'Continued by you', not 'Blocked'", () => {
+    const j = job({ state: "blocked", attempts: 1, manual: { state: "active", takenAt: at, head: "a".repeat(40), returnedAt: null } });
+    expect(shownStatus(j, jobStatus(j)).label).toEqual({ text: "Continued by you", tone: "info" });
+    const held = job({ state: "blocked", attempts: 1 });
+    expect(shownStatus(held, jobStatus(held)).label.text).not.toBe("Continued by you");
+  });
+  test("an approval says on the line itself that nothing was launched", () => {
+    const h = flow({ state: "awaiting_authorization" });
+    expect([h?.object.label, h?.text]).toEqual(["Approval request · nothing launched", "The dispatcher asks for your approval. Nothing has been launched"]);
+  });
+  test("the scene does not draw its actor twice: where it is an end of the handoff, the line draws it", () => {
+    const j = job({ jobId: "job-1", state: "running", attempts: 1, agent: "codex" });
+    const actor = jobActor(j);
+    const lined = mount(ActorScene, { props: { actor, handoff: handoffOf(actor, j) }, ...plugins });
+    expect([lined.attributes("data-lined"), lined.findAll(".agent-avatar").length, lined.find(".flow-end[data-focus]").attributes("data-end")]).toEqual([
+      "to",
+      1,
+      "to",
+    ]);
+    // Validation that failed is the source of what did not go on: it is on the line too.
+    const f = job({ jobId: "job-1", state: "failed", reason: "verification-failed", attempts: 1, agent: "codex" });
+    const verifier = jobActor(f);
+    const failed = mount(ActorScene, { props: { actor: verifier, handoff: handoffOf(verifier, f) }, ...plugins });
+    expect([failed.attributes("data-lined"), failed.find(".flow-boundary").text()]).toEqual(["from", "Failed"]);
+    // An actor that is neither end keeps its own drawing: the checks that stopped a launch.
+    const b = job({ jobId: "job-1", state: "blocked", reason: "preflight-failed", attempts: 0 });
+    const guard = jobActor(b);
+    const own = mount(ActorScene, { props: { actor: guard, handoff: handoffOf(guard, b) }, ...plugins });
+    expect([own.attributes("data-lined"), own.find(".actor-avatar").attributes("data-kind")]).toEqual([undefined, "local-engine"]);
   });
 });
 
 describe("the handoff, drawn", () => {
   const h = (over: Partial<JobSummary>) => flow(over) as NonNullable<ReturnType<typeof flow>>;
-  test("both ends, the thing passed and the sentence are words; the drawing adds nothing they do not say", () => {
+  test("both ends, the thing passed and the sentence are words", () => {
     const w = mount(ActorHandoff, { props: { handoff: h({ state: "running", attempts: 1, agent: "codex" }) }, ...plugins });
     expect(w.findAll(".flow-end").map((e) => e.text())).toEqual(["Dispatcher", "Codex"]);
     expect(w.find(".flow-packet").text()).toBe("Specification #42 WIDGET-42");
     expect(w.find(".flow-text").text()).toBe("The dispatcher handed the specification to Codex");
     expect([w.attributes("data-status"), w.attributes("data-way")]).toEqual(["done", "forward"]);
+  });
+  test("it is said once to assistive technology: the drawing is hidden, the sentence is not, and nothing in it takes the focus", () => {
+    const w = mount(ActorHandoff, {
+      props: { handoff: h({ state: "blocked", reason: "preflight-failed", attempts: 0, preflight: { check: "validation-commands" } }), compact: true },
+      ...plugins,
+    });
+    expect(w.findAll(".flow-end").map((e) => e.attributes("aria-hidden"))).toEqual(["true", "true"]);
+    expect(w.find(".flow-track").attributes("aria-hidden")).toBe("true");
+    expect([w.find(".flow-text").attributes("aria-hidden"), w.find(".flow-text").text()]).toEqual([
+      undefined,
+      "Stopped at a launch check (validation-commands)",
+    ]);
+    expect(w.findAll("button, a, input, [tabindex]").length).toBe(0);
   });
   test("what was stopped shows its boundary by name and a receiver that was not reached", () => {
     const w = mount(ActorHandoff, {
@@ -399,38 +520,32 @@ describe("the handoff, drawn", () => {
     expect(w.attributes("data-status")).toBe("stopped");
     expect(w.find(".flow-boundary").text()).toBe("Launch check");
     expect(w.findAll(".flow-end")[1]?.text()).toBe("the agent · not reached");
-    expect(w.find(".flow-text").text()).toContain("(validation-commands)");
+    expect(w.findAll(".flow-end")[1]?.attributes("data-unreached")).toBe("true");
     expect(w.find(".agent-avatar").exists()).toBe(false);
   });
-  test("a planned handoff has no boundary and a receiver not reached; a return is marked", () => {
+  test("a planned handoff has no boundary and a receiver not reached; a return is marked on the thing itself", () => {
     const planned = mount(ActorHandoff, { props: { handoff: h({ state: "ready", authorized: true }) }, ...plugins });
     expect([planned.attributes("data-status"), planned.find(".flow-boundary").exists()]).toEqual(["planned", false]);
     const back = mount(ActorHandoff, {
       props: { handoff: h({ state: "running", attempts: 1, agent: "codex", followUpOf: { root: "r", round: 1, trigger: "ci", evidence: [] } }) },
       ...plugins,
     });
-    expect([back.attributes("data-way"), back.find(".flow-back").exists()]).toEqual(["back", true]);
+    expect(back.attributes("data-way")).toBe("back");
+    expect(back.find(".flow-packet").attributes("data-return")).toBe("true");
   });
-  test("compact keeps the sentence for assistive technology only", () => {
+  test("compact keeps the sentence for assistive technology only, and what matters is on the line", () => {
     const w = mount(ActorHandoff, { props: { handoff: h({ state: "awaiting_authorization" }), compact: true }, ...plugins });
     expect(w.find(".flow-text").classes()).toContain("sr-only");
-    expect(w.find(".flow-text").text()).toBe("The dispatcher asks for your approval");
+    expect(w.find(".flow-packet").text()).toBe("Approval request · nothing launched");
   });
 });
 
-describe("what moves, and when it must not", () => {
-  /** Something that has been on screen for longer than a load settles. */
-  const open = () => {
-    const clock = vi.spyOn(performance, "now").mockReturnValue(0);
-    return clock;
-  };
-
+describe("quiet: what comes now is not news", () => {
   test("a key moves only when it changed under the person's eyes: not on the first look, not read again", () => {
-    const clock = open();
-    show("visible");
+    const leave = settled();
     const key = ref<string | null>("a");
     const changed = moved(() => key.value);
-    clock.mockReturnValue(5000);
+    leave();
     expect(changed.value).toBe(false);
     key.value = "a";
     expect(changed.value).toBe(false);
@@ -441,8 +556,7 @@ describe("what moves, and when it must not", () => {
   });
 
   test("while a screen is still loading nothing moves", () => {
-    const clock = open();
-    show("visible");
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0);
     const key = ref("a");
     const changed = moved(() => key.value);
     clock.mockReturnValue(400);
@@ -450,71 +564,112 @@ describe("what moves, and when it must not", () => {
     expect(changed.value).toBe(false);
   });
 
-  test("a hidden window moves nothing, and the first change after it came back is the new baseline, not news", () => {
-    const clock = open();
-    show("visible");
+  test("a hidden window is quiet; on its return the first read is drawn quietly, and the read after it is news", () => {
+    const leave = settled();
     const key = ref("a");
     const changed = moved(() => key.value);
-    clock.mockReturnValue(5000);
+    leave();
     show("hidden");
-    expect(document.documentElement.hasAttribute("data-away")).toBe(true);
-    key.value = "b";
+    expect([isQuiet(), document.documentElement.hasAttribute("data-quiet")]).toEqual([true, true]);
+    read(() => {
+      key.value = "b";
+    });
     expect(changed.value).toBe(false);
-    clock.mockReturnValue(9000);
     show("visible");
-    expect(document.documentElement.hasAttribute("data-away")).toBe(false);
+    expect(isQuiet()).toBe(true);
     // Nothing was read while it was away: what the first read brings happened meanwhile.
-    clock.mockReturnValue(12000);
-    key.value = "c";
+    read(() => {
+      key.value = "c";
+    });
+    expect([changed.value, isQuiet()]).toEqual([false, true]);
+    // The next read is news of now, and the window is not quiet any more.
+    read(() => {
+      key.value = "d";
+    });
+    expect([changed.value, isQuiet(), document.documentElement.hasAttribute("data-quiet")]).toEqual([true, false, false]);
+  });
+
+  test("a return, then a read that brings the same record, then a real change: the change is shown", () => {
+    const leave = settled();
+    const key = ref("a");
+    const changed = moved(() => key.value);
+    leave();
+    show("hidden");
+    show("visible");
+    read();
     expect(changed.value).toBe(false);
-    // The next one is news of now.
-    clock.mockReturnValue(16000);
-    key.value = "d";
+    read(() => {
+      key.value = "b";
+    });
     expect(changed.value).toBe(true);
   });
 
-  test("the same holds for an actor's beat and what is said of it: quiet on return, the latest state shown", () => {
-    const clock = open();
-    show("visible");
-    const of = (over: Partial<JobSummary>) => jobActor(job({ jobId: "job-1", ...over }));
-    const actor = ref(of({ state: "running", attempts: 1, agent: "codex" }));
-    const { beat } = beats(() => actor.value);
-    clock.mockReturnValue(5000);
-    show("hidden");
-    clock.mockReturnValue(9000);
-    show("visible");
-    clock.mockReturnValue(12000);
-    actor.value = of({ state: "verifying", attempts: 1, agent: "codex" });
-    expect(beat.value.beat).toBe("none");
-    clock.mockReturnValue(16000);
-    actor.value = of({ state: "delivering", attempts: 1, agent: "codex", pullRequest: 7 });
-    expect(beat.value.beat).toBe("arrival");
-  });
-
-  test("a burst, a repeat and a reordering end on the last record, and each look is judged once", () => {
-    const clock = open();
-    show("visible");
+  test("a visibility event without a change, and two returns in a row, quiet one read and no more", () => {
+    const leave = settled();
     const key = ref("a");
     const changed = moved(() => key.value);
-    clock.mockReturnValue(5000);
+    leave();
+    show("visible");
+    show("visible");
+    read();
+    read(() => {
+      key.value = "b";
+    });
+    expect(changed.value).toBe(true);
+  });
+
+  test("the first good read after a failed one is quiet, by the same rule", () => {
+    const leave = settled();
+    const of = (over: Partial<JobSummary>, context = {}) => jobActor(job({ jobId: "job-1", ...over }), [], context);
+    const actor = ref(of({ state: "running", attempts: 1, agent: "codex" }));
+    const { beat, said } = beats(() => actor.value);
+    leave();
+    read(() => {
+      actor.value = of({ state: "running", attempts: 1, agent: "codex" }, { stale: true });
+    });
+    expect(beat.value.beat).toBe("none");
+    // As the store does: the read that works again quiets the window before it brings anything.
+    readBegins();
+    hush();
+    actor.value = of({ state: "verifying", attempts: 1, agent: "codex" });
+    readEnded();
+    expect([beat.value.beat, said.value, isQuiet()]).toEqual(["none", "", true]);
+    read(() => {
+      actor.value = of({ state: "delivering", attempts: 1, agent: "codex", pullRequest: 7 });
+    });
+    expect([beat.value.beat, isQuiet()]).toEqual(["arrival", false]);
+  });
+
+  test("a burst ends on the last record: each change is one look, and a repeat is not a look at all", () => {
+    const leave = settled();
+    const key = ref("a");
+    const looks: (string | null)[] = [];
+    const changed = moved(() => {
+      looks.push(key.value);
+      return key.value;
+    });
+    leave();
     const seen: boolean[] = [];
-    for (const k of ["b", "b", "c", "b", "b", "d", "d"]) {
+    let before = looks.length;
+    const news: boolean[] = [];
+    for (const k of ["b", "b", "c", "b", "d", "d"]) {
       key.value = k;
       seen.push(changed.value);
+      news.push(looks.length > before);
+      before = looks.length;
     }
-    expect(seen).toEqual([true, true, true, true, true, true, true]);
+    // b, c, b and d are changes; the two repeats do not even reach the watcher.
+    expect(news).toEqual([true, false, true, true, true, false]);
+    expect(seen.every(Boolean)).toBe(true);
     expect(key.value).toBe("d");
-    const look = watching();
-    clock.mockReturnValue(9000);
-    expect([look(), look()]).toEqual([true, true]);
+    expect(watching()()).toBe(false);
   });
 
   test("the thing passed travels only for a handoff that a record brought, and keeps its element when read again", async () => {
-    const clock = open();
-    show("visible");
+    const leave = settled();
     const first = flow({ state: "running", attempts: 1, agent: "codex" }) as never;
     const w = mount(ActorHandoff, { props: { handoff: first }, ...plugins, attachTo: document.body });
-    clock.mockReturnValue(5000);
+    leave();
     const packet = w.find(".flow-packet").element;
     await w.setProps({ handoff: flow({ state: "running", attempts: 1, agent: "codex" }) as never });
     expect(w.find(".flow-packet").element).toBe(packet);
@@ -526,8 +681,7 @@ describe("what moves, and when it must not", () => {
   });
 
   test("the stage a job is at comes from the stage before, from the one after when a failure sent it back, and from nowhere on a first look", async () => {
-    const clock = open();
-    show("visible");
+    const leave = settled();
     const items = ["specification", "agent", "verification", "delivery"].map((id) => ({
       id,
       short: id,
@@ -540,9 +694,8 @@ describe("what moves, and when it must not", () => {
       ...plugins,
       attachTo: document.body,
     });
-    clock.mockReturnValue(5000);
+    leave();
     expect(w.findAll(".lane-packet").length).toBe(1);
-    expect(w.find(".lane-item[data-at] .lane-name").text()).toBe("agent");
     await w.setProps({ at: "verification" });
     expect([w.find(".lane-item[data-at] .lane-name").text(), w.find(".lane-packet").attributes("data-way")]).toEqual(["verification", "forward"]);
     await w.setProps({ at: "agent" });
@@ -554,25 +707,58 @@ describe("what moves, and when it must not", () => {
   });
 });
 
-describe("the knowledge scene stays with the search that ran", () => {
-  test("words typed after a search do not change what its outcome is about", async () => {
+describe("through the window itself", () => {
+  const open = async (state: Record<string, unknown> = {}) => {
     const { default: App } = await import("../App.vue");
     const { fakeBridge } = await import("./fake.ts");
     const { useBridge, useDispatcher } = await import("../store.ts");
     const pinia = createPinia();
     setActivePinia(pinia);
-    useBridge(fakeBridge({ engine: { cli: "0.29.0", dispatch: "0.9.0" } }));
+    const bridge = fakeBridge({ engine: { cli: "0.29.0", dispatch: "0.9.0" }, ...state });
+    useBridge(bridge);
     const w = mount(App, { global: { plugins: [pinia, ui] }, attachTo: document.body });
     for (let i = 0; i < 4; i += 1) await flushPromises();
-    useDispatcher().go({ name: "knowledge", query: "retries" });
+    return { w, store: useDispatcher(), bridge };
+  };
+
+  test("the knowledge outcome stays with the search that ran while other words are typed", async () => {
+    const { w, store } = await open();
+    store.go({ name: "knowledge", query: "retries" });
     for (let i = 0; i < 12; i += 1) await flushPromises();
-    // The index returned sources to the person: the outcome names the search that ran.
     expect(w.find(".actor-flow .flow-text").text()).toContain("for “retries”");
     expect(w.find(".actor-flow").attributes("data-status")).toBe("done");
     await w.find("#knowledge-q").setValue("payments");
     await flushPromises();
     expect(w.find(".actor-flow .flow-text").text()).toContain("for “retries”");
     expect(w.find(".actor-flow .flow-text").text()).not.toContain("payments");
+    w.unmount();
+  });
+
+  test("one at a time, from a read that failed: a job that no longer needs the person is not said to be working", async () => {
+    const { w, store } = await open({ jobs: [job({ jobId: "job-run", state: "running", attempts: 1, authorized: true, agent: "codex" })] });
+    const running = store.jobs.find((j) => j.state === "running");
+    expect(running).toBeTruthy();
+    await import("../components/InboxFocus.vue");
+    store.go({ name: "inbox" });
+    store.focusJob = running?.jobId ?? null;
+    store.stale = true;
+    for (let i = 0; i < 10; i += 1) await flushPromises();
+    const frame = w.find(".focus-frame");
+    expect(frame.exists()).toBe(true);
+    expect(frame.text()).toContain("Last read");
+    expect(frame.text()).not.toContain("The agent is working.");
+    expect(frame.text()).toContain("From the last read that worked");
+    w.unmount();
+  });
+
+  test("the overview, from a read that failed: no count of what 'is working', and 'in progress' is said as last read", async () => {
+    const { w, store } = await open();
+    store.stale = true;
+    for (let i = 0; i < 4; i += 1) await flushPromises();
+    expect(w.find(".actor-summary").exists()).toBe(false);
+    const heading = w.find("#in-progress");
+    if (heading.exists()) expect(heading.text()).toBe("In progress, as last read");
+    for (const chip of w.findAll(".count-chip")) expect(chip.attributes("aria-label")).toContain("as last read");
     w.unmount();
   });
 });

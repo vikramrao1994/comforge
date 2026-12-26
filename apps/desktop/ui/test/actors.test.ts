@@ -163,7 +163,7 @@ describe("the actor of a job", () => {
   test("a runner that is only configured is never named as the one at work, even while the job runs", () => {
     const j = job({ state: "running", attempts: 1, agent: null });
     const a = jobActor(j, [], { configured: "claude-code" });
-    expect([a.kind, a.who, a.clientSource, a.clientNote]).toEqual(["agent", "Agent not recorded · attempt 1", "configured", null]);
+    expect([a.kind, a.who, a.clientSource, a.clientNote]).toEqual(["agent", "An agent, its runner not recorded · attempt 1", "configured", null]);
     expect(handoffOf(a, j)?.text).toBe("The dispatcher handed the specification to the agent");
   });
 
@@ -377,7 +377,7 @@ describe("guardian, librarian, verifier and guide", () => {
   test("a rule that was not seen to run is not said to run; an unreadable one is unknown", () => {
     const of = (runs: boolean, standing: "base" | "other" | "missing" | "unreadable" = "base") =>
       ruleActor({ id: "r", name: "comforge.security.json", runs, standing, stands: standing === "other" ? "In this folder" : undefined });
-    expect(of(true).label).toEqual({ text: "Seen to run", tone: "ok" });
+    expect(of(true).label).toEqual({ text: "Named by a command", tone: "info" });
     expect(of(false).label).toEqual({ text: "Not verified", tone: "neutral" });
     expect(of(true, "missing").state).toBe("unknown");
     expect(of(true, "unreadable").label.text).toBe("Not readable");

@@ -9,6 +9,7 @@ import { computed, onMounted, ref } from "vue";
 import { type ActorPresentation, jobActor, restingActor, unknownActor } from "../actors.ts";
 import { auditActor, auditFlow, findingActor, guideActor, handoffOf, knowledgeActor, MOTION_CATALOGUE, ruleActor, ruleFlow, searchFlow, validationActor } from "../actorSources.ts";
 import ActorAvatar from "../components/ActorAvatar.vue";
+import { readBegins, readEnded } from "../motion.ts";
 import ActorHandoff from "../components/ActorHandoff.vue";
 import ActorScene from "../components/ActorScene.vue";
 import ActivityPanel from "../components/ActivityPanel.vue";
@@ -81,6 +82,12 @@ const STEPS = [
   { state: "failed", reason: "verification-failed", attempts: 1, agent: "claude-code" },
   { state: "running", attempts: 2, agent: "claude-code", kind: "revision", followUpOf: { root: "job-gallery", round: 1, trigger: "ci", evidence: [] } },
 ] as const;
+/** A press is a read of the synthetic record: it begins, brings what it brings, and ends (motion.ts). */
+function record(change: () => void) {
+  readBegins();
+  change();
+  readEnded();
+}
 const stepAt = ref(0);
 const stale = ref(false);
 const stepJob = computed(() => job({ jobId: "job-gallery", ...STEPS[stepAt.value] } as never));
@@ -317,9 +324,9 @@ const cycle = () => {
         <h3 id="g-actor-steps">One job, record by record</h3>
         <p class="muted">Each press is one recorded change. Reading the same record again, or an out-of-date read, moves nothing.</p>
         <div class="bar" role="group" aria-labelledby="g-actor-steps">
-          <UButton size="sm" color="neutral" variant="outline" data-step="previous" :aria-disabled="stepAt === 0 || undefined" @click="stepAt = Math.max(0, stepAt - 1)">Previous record</UButton>
-          <UButton size="sm" color="neutral" variant="outline" data-step="next" :aria-disabled="stepAt === STEPS.length - 1 || undefined" @click="stepAt = Math.min(STEPS.length - 1, stepAt + 1)">Next record</UButton>
-          <UButton size="sm" color="neutral" variant="outline" data-step="same" @click="stepAt = Number(stepAt)">Read the same again</UButton>
+          <UButton size="sm" color="neutral" variant="outline" data-step="previous" :aria-disabled="stepAt === 0 || undefined" @click="record(() => { stepAt = Math.max(0, stepAt - 1); })">Previous record</UButton>
+          <UButton size="sm" color="neutral" variant="outline" data-step="next" :aria-disabled="stepAt === STEPS.length - 1 || undefined" @click="record(() => { stepAt = Math.min(STEPS.length - 1, stepAt + 1); })">Next record</UButton>
+          <UButton size="sm" color="neutral" variant="outline" data-step="same" @click="record(() => { stepAt = Number(stepAt); })">Read the same again</UButton>
           <UButton size="sm" color="neutral" variant="outline" data-step="stale" :aria-pressed="stale" @click="stale = !stale">Out-of-date read</UButton>
           <small class="muted" data-step-at>{{ stepAt + 1 }} of {{ STEPS.length }}: {{ STEPS[stepAt]?.state }}</small>
         </div>

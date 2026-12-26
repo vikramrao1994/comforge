@@ -87,6 +87,7 @@ test("a change of record moves once, for at most 520 ms, in opacity, transform o
   for (let i = 0; i < 7; i += 1) {
     await step(page, "next");
     const at = (await page.locator("[data-step-at]").textContent()) ?? "";
+    await frames(page);
     seen.push(...(await moving(page, scene)).map((m) => ({ at, ...m })));
     // It ends: on a busy machine a transition may start late, so its end is waited for, not timed.
     await expect.poll(async () => [at, await moving(page, scene)], { timeout: 4_000 }).toEqual([at, []]);
@@ -178,9 +179,9 @@ test("in the queue, a job that goes on to validation changes who acts, without a
   await expect(meta).toContainText("Builder");
   // The record names no runner (R1): no face is drawn for a state alone, and nothing is lit.
   await expect(meta.locator(".agent-avatar")).toHaveCount(0);
-  await expect(meta.locator(".actor-scene > .actor-avatar")).toHaveAttribute("data-unnamed", "true");
+  await expect(meta.locator('.flow-end[data-end="to"] .actor-avatar')).toHaveAttribute("data-unnamed", "true");
   // The record names no runner: the configured one is not put in its place.
-  await expect(meta).toContainText("Agent not recorded · attempt 1");
+  await expect(meta).toContainText("An agent, its runner not recorded · attempt 1");
   await page.waitForTimeout(800);
   await page.evaluate(() => {
     const f = (window as unknown as { __fake: { state: { jobs: { jobId: string; state: string; updatedAt: string }[] } } }).__fake;
@@ -190,7 +191,7 @@ test("in the queue, a job that goes on to validation changes who acts, without a
   await expect(meta).toContainText("Checks on this computer · not AI");
   // Validation is not an agent: the face is gone, a tile stands for it.
   await expect(meta.locator(".agent-avatar")).toHaveCount(0);
-  await expect(meta.locator(".actor-scene > .actor-avatar")).toHaveAttribute("data-kind", "local-engine");
+  await expect(meta.locator('.flow-end[data-end="to"] .actor-avatar')).toHaveAttribute("data-kind", "local-engine");
   // What was handed over is drawn: the agent's changes, at validation.
   await expect(meta.locator(".actor-flow")).toHaveAttribute("data-status", "done");
   await expect(meta.locator(".flow-text")).toHaveText("The agent's changes are with validation");
@@ -348,7 +349,9 @@ test("a stop does not reach its receiver: the thing passed ends before a named b
   }
   const flow = page.locator(`${scene} .actor-flow`);
   await expect(flow).toHaveAttribute("data-status", "stopped");
-  await expect(flow.locator(".flow-boundary")).toHaveText("Validation failed");
+  await expect(flow.locator(".flow-boundary")).toHaveText("Failed");
+  await expect(flow.locator('.flow-end[data-end="from"]')).toHaveText("Validation");
+  await expect(flow.locator(".flow-text")).toContainText("Validation failed: nothing went on to delivery");
   await expect(flow.locator('.flow-end[data-end="to"]')).toContainText("not reached");
   const [packet, boundary, to] = await Promise.all([
     flow.locator(".flow-packet").boundingBox(),
@@ -440,13 +443,23 @@ test("rapid records end on the last one, with at most one movement left", async 
   await expect.poll(() => moving(page, ACTORS), { timeout: 4_000 }).toEqual([]);
 });
 
-test("from a read that failed, the page head, the row, the scene and the lane say 'out of date' together, and the read that works again moves nothing", async ({
+test("from a read that failed, the page head, the lane and the scene say 'out of date' together; nothing jumps, and the read that works again moves nothing anywhere", async ({
   page,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   await open(page, "scenario=inbox&view=running");
   const head = page.locator(".page-head");
+  const heading = page.locator("#execution");
   await expect(head.locator(".pill").first()).toHaveText("Running");
+  const before = (await heading.boundingBox())?.y;
+  // Whatever moves from now on, anywhere in the window, is caught as it starts.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __moved: string[] }).__moved = seen;
+    for (const type of ["transitionrun", "animationstart"])
+      document.addEventListener(type, (e) => seen.push(`${type}:${(e.target as Element).className}`), true);
+  });
+  const movedSince = () => page.evaluate(() => (window as unknown as { __moved: string[] }).__moved.splice(0));
   await page.evaluate(() => {
     (window as unknown as { __fake: { state: { fail: Record<string, unknown> } } }).__fake.state.fail["read:status"] = {
       code: "engine-lost",
@@ -457,14 +470,57 @@ test("from a read that failed, the page head, the row, the scene and the lane sa
   await expect(head.locator(".pill").first()).toHaveText("Out of date", { timeout: 20_000 });
   await expect(page.locator(".exec-now .headline").first()).toContainText("Last read at");
   await expect(page.locator("#main")).not.toContainText("The agent is working.");
-  await expect(page.locator(".job-meta .actor-flow")).toHaveCount(0);
+  // The last handoff stays where it was, marked as last read: the page does not jump under the person.
+  await expect(page.locator(".job-meta .actor-flow")).toHaveAttribute("data-last-read", "true");
+  await expect(page.locator(".job-meta .flow-text")).toContainText("As last read:");
   await expect(page.locator(".job-meta .agent-avatar[data-active]")).toHaveCount(0);
-  expect(await moving(page, ".job-meta")).toEqual([]);
-  // The list says the same of the same job.
+  expect((await heading.boundingBox())?.y).toBe(before);
+  await page.waitForTimeout(600);
+  await movedSince();
+  // The job went on while the queue could not be read. The read that works again brings that back.
   await page.evaluate(() => {
-    (window as unknown as { __fake: { state: { fail: Record<string, unknown> } } }).__fake.state.fail["read:status"] = undefined;
+    const f = (window as unknown as { __fake: { state: { fail: Record<string, unknown>; jobs: { state: string; updatedAt: string }[] } } }).__fake;
+    f.state.jobs = f.state.jobs.map((j) => (j.state === "running" ? { ...j, state: "verifying", updatedAt: new Date().toISOString() } : j));
+    f.state.fail["read:status"] = undefined;
   });
-  await expect(head.locator(".pill").first()).toHaveText("Running", { timeout: 20_000 });
-  expect(await moving(page, ".job-meta")).toEqual([]);
-  await expect(page.locator(".job-meta .actor-flow")).toHaveCount(1);
+  await expect(head.locator(".pill").first()).toHaveText("Verifying", { timeout: 20_000 });
+  await frames(page);
+  expect(await moving(page)).toEqual([]);
+  await page.waitForTimeout(700);
+  // Not the pill, not the lane's words or colours, not the stage's bar, not the panel, not the thing passed.
+  expect(await movedSince()).toEqual([]);
+  expect((await heading.boundingBox())?.y).toBe(before);
+  await expect(page.locator(".job-meta .actor-flow")).not.toHaveAttribute("data-last-read", "true");
+  // The next change is news again, and moves once.
+  await page.waitForTimeout(4_500);
+  await page.evaluate(() => {
+    const f = (window as unknown as { __fake: { state: { jobs: { state: string; updatedAt: string }[] } } }).__fake;
+    f.state.jobs = f.state.jobs.map((j) => (j.state === "verifying" ? { ...j, state: "delivering", updatedAt: new Date().toISOString() } : j));
+  });
+  await expect(head.locator(".pill").first()).toHaveText("Delivering", { timeout: 20_000 });
+  await page.waitForTimeout(200);
+  expect((await movedSince()).length).toBeGreaterThan(0);
+});
+
+test("the window comes back from being hidden: the first read moves nothing anywhere, also not the older parts", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page, "scenario=inbox&view=running");
+  await page.waitForTimeout(1_200);
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __moved: string[] }).__moved = seen;
+    for (const type of ["transitionrun", "animationstart"])
+      document.addEventListener(type, (e) => seen.push(`${type}:${(e.target as Element).className}`), true);
+  });
+  const movedSince = () => page.evaluate(() => (window as unknown as { __moved: string[] }).__moved.splice(0));
+  await visibility(page, "hidden");
+  await page.evaluate(() => {
+    const f = (window as unknown as { __fake: { state: { jobs: { state: string; updatedAt: string }[] } } }).__fake;
+    f.state.jobs = f.state.jobs.map((j) => (j.state === "running" ? { ...j, state: "delivering", updatedAt: new Date().toISOString() } : j));
+  });
+  await visibility(page, "visible");
+  await expect(page.locator(".page-head .pill").first()).toHaveText("Delivering", { timeout: 20_000 });
+  await page.waitForTimeout(700);
+  expect(await movedSince()).toEqual([]);
+  await expect(page.locator(".job-meta .flow-text")).toHaveText("Validation handed its result to the dispatcher for delivery");
 });

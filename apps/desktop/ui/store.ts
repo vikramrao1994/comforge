@@ -10,6 +10,7 @@ import { type Bridge, type Change, isNativeError, type Json, type NativeError } 
 import { nextDeadline } from "./deadline.ts";
 import { useFeedback } from "./feedback.ts";
 import { gaps, mergeEvents } from "./model.ts";
+import { hush, readBegins, readEnded } from "./motion.ts";
 import { inbox, type JobFilter } from "./presentation.ts";
 import { shareRuntime, shareStatus } from "./share.ts";
 import type {
@@ -439,6 +440,8 @@ export const useDispatcher = defineStore("dispatcher", {
       const began = this.refreshBegan;
       try {
         if (!this.begun) await this.begin();
+        // What this read brings is news again, unless the window is still quiet (motion.ts).
+        readBegins();
         const now = Date.now();
         // The update state is read with every refresh while Settings shows it or an operation runs.
         const updateLive =
@@ -456,6 +459,9 @@ export const useDispatcher = defineStore("dispatcher", {
           // The queue comes with the runtime's state; where it could not be read, its refusal does not.
           const read = record ?? (await b.read<StatusResult>("status"));
           if (this.refreshBegan !== began) return;
+          // The first read that works after one that failed brings back what was already true:
+          // nothing of it is a change, and nothing moves for it.
+          if (this.stale) hush();
           const status = shareStatus(toRaw(this.status), read);
           if (status !== toRaw(this.status)) this.status = status;
           await this.pullEvents();
@@ -464,6 +470,7 @@ export const useDispatcher = defineStore("dispatcher", {
         }
         this.stale = false;
         this.lastRefreshed = new Date().toISOString();
+        readEnded();
         this.awaitDeadline();
       } catch (error) {
         // Keep what was shown, and say it may be old. A stale snapshot never reads as "stopped".

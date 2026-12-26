@@ -64,32 +64,49 @@ export function pace(now: () => number = () => performance.now()) {
   };
 }
 
-// ── A window that was away: what it finds on its return was already true ────────────────────────
-/** When the window was last shown again after being hidden, on the page's own clock. */
-let shownAt = Number.NEGATIVE_INFINITY;
+// ── Quiet: what comes now is not news ───────────────────────────────────────────────────────────
+/**
+ * The window is quiet while it is hidden, from its return until the read after the first one that
+ * ended well, and likewise from the first good read after a failed one. In that time nothing in the
+ * window moves (styles.css `[data-quiet]`): with nothing read meanwhile, what the next read brings
+ * already happened, and a record that only came back is not a change. The quiet ends where a read
+ * begins, so it needs no timer: the read that follows the first good one is news again.
+ */
+let quiet = false;
+let readsSince = 0;
 const visible = () => typeof document === "undefined" || document.visibilityState === "visible";
+const mark = () => {
+  if (typeof document !== "undefined")
+    document.documentElement.toggleAttribute("data-quiet", quiet);
+};
+/** From now on nothing moves, until a read has ended well and the next one begins. */
+export function hush(): void {
+  quiet = true;
+  readsSince = 0;
+  mark();
+}
+/** A read of the records begins: what it brings is news again, once one read has been drawn quietly. */
+export function readBegins(): void {
+  if (!quiet || readsSince < 1 || !visible()) return;
+  quiet = false;
+  mark();
+}
+/** A read of the records ended well. */
+export function readEnded(): void {
+  if (quiet) readsSince += 1;
+}
+export const isQuiet = (): boolean => quiet;
 if (typeof document !== "undefined")
-  // One listener for the window's life. While it is away, what was moving stops (styles.css
-  // `[data-away]`), so nothing is left to play on its return.
-  document.addEventListener("visibilitychange", () => {
-    if (visible()) shownAt = performance.now();
-    document.documentElement.toggleAttribute("data-away", !visible());
-  });
+  // One listener for the window's life: hidden, and shown again, are both the start of a quiet time.
+  document.addEventListener("visibilitychange", hush);
 
 /**
- * Whether a change may be drawn as a movement at all. Not while the window is away, not while a
- * screen is still loading, and not for the first change after the window came back: with nothing
- * read while it was hidden, that first read brings what happened meanwhile, which is not news of
- * now. `look()` is called at each change; the first look after a return is the new baseline.
+ * Whether a change may be drawn as a movement at all: not while the window is hidden or quiet, and
+ * not while a screen is still loading.
  */
 export function watching(now: () => number = () => performance.now()) {
   const loading = settling(now);
-  let lookedAt = now();
-  return (): boolean => {
-    const returned = lookedAt < shownAt;
-    lookedAt = now();
-    return visible() && !loading() && !returned;
-  };
+  return (): boolean => visible() && !quiet && !loading();
 }
 
 /**

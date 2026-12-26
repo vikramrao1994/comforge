@@ -33,11 +33,12 @@ function cancel() {
       <h2 id="audit-progress" tabindex="-1">Audit in progress</h2>
       <span class="packet">commit <b>{{ run.commit.slice(0, 12) }}</b></span>
     </div>
-    <ActorScene :key="run.runId" :actor="actor" compact :held="false" />
-    <!-- A deep audit's two parts (#227, R1): an agent is drawn as reached only where its launch is evidenced. -->
+    <!-- A deep audit's two parts (#227, R1): an agent is drawn as reached only where its launch is evidenced.
+         A quick audit has one part, and says who it is. One drawing either way. -->
     <ActorHandoff v-if="flow" :handoff="flow" compact />
+    <ActorScene v-else :key="run.runId" :actor="actor" compact :held="false" />
     <progress class="audit-progress" :value="at.done" :max="at.total" :aria-label="`${at.done} of ${at.total} checks done`" />
-    <p class="muted" role="status">{{ stopping ? "Stopping…" : `${at.done} of ${at.total} checks done` }}<template v-if="now && !stopping"> · {{ checkName(now.id) }}</template></p>
+    <p class="muted" role="status">{{ stopping ? "Stopping…" : `${at.done} of ${at.total} checks done` }}<template v-if="now && !stopping"> · {{ now.id === "deep.investigation" && actor.kind !== "agent" ? "the investigation is recorded as started" : checkName(now.id) }}</template></p>
     <div class="bar">
       <UButton color="neutral" variant="outline" icon="i-lucide-circle-stop" :disabled="stopping" @click="cancel">Cancel audit</UButton>
       <small class="muted">You can leave this screen; the audit goes on.</small>

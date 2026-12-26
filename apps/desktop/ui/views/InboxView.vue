@@ -55,8 +55,11 @@ watch(expanded, settle, { flush: "sync", deep: true });
 const groups = computed(() => inboxGroups(rest.value, Number.POSITIVE_INFINITY).map((g) => ({ ...g, shown: expanded.value[g.category] ? g.items : g.items.slice(0, GROUP) })));
 const presenceText = (c: RepositoryCard) => {
   if (c.stale) return "Out of date: no one shown as working";
-  if (c.working.length) return `${c.working.map((a) => identity(a).name).join(", ")} working`;
-  if (c.counts.active) return `${c.counts.active} working · agent not recorded`;
+  // Who is at work, as the tiles beside it draw it (#227, R1): a recorded runner by its name,
+  // validation and the dispatcher as what they are.
+  const at = (faces.value.get(c.repository) ?? []).filter((a) => ["preparing", "active", "verifying", "delivering"].includes(a.state));
+  if (at.length) return `${[...new Set(at.map((a) => (a.kind === "agent" ? (a.clientSource === "recorded" ? identity(a.actualClient).name : "an agent") : a.kind === "local-engine" ? "validation" : "the dispatcher")))].join(", ")} at work`;
+  if (c.counts.active) return `${c.counts.active} at work`;
   return c.configuredAgent ? `${identity(c.configuredAgent).name} configured · idle` : "No agent configured";
 };
 const PROGRESS = 5;
@@ -214,7 +217,8 @@ function filtered(repository: string, phase: Phase) {
 
   <section v-if="showCards" aria-labelledby="at-a-glance">
     <h2 id="at-a-glance" class="sr-only">Repositories at a glance</h2>
-    <ActorSummary v-if="cards.length > 1" :groups="summary" @open="allIn" />
+    <!-- Not from a read that failed: counts of what "is working" would be of the past. The rows say so. -->
+    <ActorSummary v-if="cards.length > 1 && !store.stale" :groups="summary" @open="allIn" />
     <!-- One row per repository: who is recorded at work (never the configured runner), on what,
          and how many jobs stand where. A count opens Executions on exactly those jobs. -->
     <ul class="rows repo-rows">
@@ -236,7 +240,7 @@ function filtered(repository: string, phase: Phase) {
         </div>
         <div class="repo-counts">
           <template v-for="p in PHASES" :key="p">
-            <UButton v-if="c.counts[p]" size="xs" color="neutral" variant="ghost" class="count-chip" :data-phase="p" :aria-label="`${c.counts[p]} ${PHASE_LABELS[p].toLowerCase()} in ${c.repository}: show them`" @click="filtered(c.repository, p)"><b>{{ c.counts[p] }}</b> {{ PHASE_LABELS[p] }}</UButton>
+            <UButton v-if="c.counts[p]" size="xs" color="neutral" variant="ghost" class="count-chip" :data-phase="p" :aria-label="`${c.counts[p]} ${PHASE_LABELS[p].toLowerCase()} in ${c.repository}${store.stale ? ', as last read' : ''}: show them`" @click="filtered(c.repository, p)"><b>{{ c.counts[p] }}</b> {{ PHASE_LABELS[p] }}</UButton>
           </template>
         </div>
       </li>
@@ -268,7 +272,7 @@ function filtered(repository: string, phase: Phase) {
 
   <section v-if="inProgress.length" aria-labelledby="in-progress">
     <div class="section-head">
-      <h2 id="in-progress">In progress</h2>
+      <h2 id="in-progress">{{ store.stale ? "In progress, as last read" : "In progress" }}</h2>
       <UButton variant="link" color="neutral" class="px-0" @click="store.jobFilter = { scope: 'open', query: '' }; store.go({ name: 'jobs' })">{{ inProgress.length > PROGRESS ? `All ${inProgress.length} in progress` : "All jobs" }}</UButton>
     </div>
     <TransitionGroup tag="div" name="list" class="rows" @leave="leaveAtOnce">

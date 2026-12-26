@@ -67,7 +67,8 @@ export interface AuditFacts {
 /**
  * Who audits. A quick audit is this computer's fixed checks: never an agent, whatever is installed.
  * A deep audit shows an agent only where its launch is evidenced: the investigation ended with a
- * result of its own (pass or findings), or the report names the client it used. "Running" is not
+ * result of its own (pass or findings). The client a report names is the one that was chosen, and
+ * is used only to name an agent that such a result evidences. "Running" is not
  * that: the engine records the investigation as running before it checks again that an agent can
  * start, so until it ends the agent's launch is said to be not confirmed. The agent is named only
  * where a report names its client.
@@ -79,14 +80,10 @@ export function auditActor(
   const mode = run?.mode ?? context.mode ?? "quick";
   const deep = mode === "deep";
   const investigation = run?.checks.find((c) => c.id === "deep.investigation");
-  // Evidence of a launch: a result that only an agent gives, or a report that names its client.
-  // Running, failed, incomplete, not checked, not applicable and cancelled are not.
-  const agentSeen =
-    deep &&
-    !!investigation &&
-    (["pass", "findings"].includes(investigation.state) ||
-      (!!run?.client &&
-        !["pending", "not-checked", "not-applicable"].includes(investigation.state)));
+  // Evidence of a launch: a result that only an agent gives. The report's client is not: the engine
+  // writes the client it chose before any process exists, also when the agent could not be started.
+  // Running, failed, incomplete, cancelled, not checked and not applicable are not evidence either.
+  const agentSeen = deep && !!investigation && ["pass", "findings"].includes(investigation.state);
   const unconfirmed = deep && investigation?.state === "running";
   const ended = run
     ? run.checks.filter((c) => !["pending", "running"].includes(c.state)).length
@@ -198,7 +195,7 @@ export function auditActor(
           ? KINDS.unknown.name
           : deep
             ? unconfirmed
-              ? "Checks on this computer · an agent's launch is not confirmed"
+              ? "Checks on this computer · not AI"
               : "Checks on this computer · the agent is not started"
             : "Checks on this computer · not AI",
     source: run ? "The audit's record on this computer" : "No audit record",
@@ -297,7 +294,7 @@ export function ruleActor(
           role: "guardian",
           state: "idle",
           label: rule.runs
-            ? { text: "Seen to run", tone: "ok" }
+            ? { text: "Named by a command", tone: "info" }
             : { text: "Not verified", tone: "neutral" },
           activityLabel:
             rule.standing === "base"
@@ -617,6 +614,8 @@ export interface Handoff {
   /** `back`: what failed went back to a next attempt. */
   way: "forward" | "back";
   boundary?: { label: string; detail?: string } | null;
+  /** From a read that failed: the handoff as it was last read, drawn as that and never moving. */
+  lastRead?: boolean;
   /** All of it, in words: read without the drawing. */
   text: string;
 }
@@ -627,6 +626,12 @@ const end = (
   who: string,
   client: string | null = null,
 ): FlowEnd => ({ role, kind, who, client });
+/** A reason or a check's name as it may be drawn: text of the record, bounded. */
+const short = (text: string | null | undefined): string | undefined =>
+  typeof text === "string" && text ? text.slice(0, 80) : undefined;
+/** The dispatcher's reasons for a job that validation itself refused. */
+const refusedByValidation = (reason: string | null | undefined): boolean =>
+  /^(verify|verif|validation)/.test(reason ?? "");
 const DISPATCHER = end("coordinator", "dispatcher", "Dispatcher");
 const VALIDATION = end("verifier", "local-engine", "Validation");
 const YOU = end("neutral", "human", "You");
@@ -638,7 +643,10 @@ const YOU = end("neutral", "human", "You");
  * A stale read, a cancellation, an unknown outcome and a state this version does not know have none.
  */
 export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | null {
-  if (actor.freshness !== "fresh" || job.cancelRequested || !actor.jobId) return null;
+  if (actor.freshness === "unknown" || job.cancelRequested || !actor.jobId) return null;
+  // From a read that failed the last handoff stays where it was, marked as last read: taking it
+  // away would lose who held what, and shift the page under the person.
+  const lastRead = actor.freshness === "stale";
   const named = actor.clientSource === "recorded" ? clientName(actor.actualClient) : null;
   const agent = end(
     "builder",
@@ -662,11 +670,26 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
     status: "done",
     way: "forward",
     boundary: null,
-    text,
+    text: lastRead ? `As last read: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text,
+    ...(lastRead ? { lastRead } : {}),
     ...more,
   });
   const work = actor.object;
   const spec = { kind: "specification" as const, label: "Specification" };
+  // Whose changes they are: the person's where the job was returned from their terminal.
+  const returned = job.manual?.state === "returned";
+  const changedBy = returned
+    ? end("builder", "human", "You")
+    : attempt
+      ? agent
+      : end("builder", "agent", "the agent");
+  const changes: ContextObject = { kind: "changes", label: returned ? "Your changes" : "Changes" };
+  const result: ContextObject = {
+    kind: "checks",
+    label: returned ? "Result for your changes" : "Validation result",
+  };
+  // A follow-up whose round the record does not give as a number draws nothing.
+  const round = job.followUpOf && typeof job.followUpOf.round === "number" ? job.followUpOf : null;
   if (job.manual?.state === "active")
     return make(
       "manual",
@@ -698,8 +721,13 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
         "approval",
         DISPATCHER,
         YOU,
-        { kind: "plan", label: "Approval request" },
-        "The dispatcher asks for your approval",
+        {
+          kind: "plan",
+          label: attempt ? "Approval request" : "Approval request · nothing launched",
+        },
+        attempt
+          ? "The dispatcher asks for your approval"
+          : "The dispatcher asks for your approval. Nothing has been launched",
       );
     case "ready":
     case "claimed":
@@ -714,13 +742,17 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
       );
     case "running":
       if (actor.kind !== "agent" || !attempt || !work) return null;
-      if (job.followUpOf)
+      if (job.followUpOf && !round) return null;
+      if (round)
+        // A review is a reviewer's: the record does not say that it was the person at this window.
         return make(
           "follow-up",
-          job.followUpOf.trigger === "ci" ? end("verifier", "dispatcher", "GitHub's checks") : YOU,
+          round.trigger === "ci"
+            ? end("verifier", "unknown", "GitHub's checks")
+            : end("neutral", "human", "A reviewer"),
           agent,
           work,
-          `${job.followUpOf.trigger === "ci" ? "Failed checks" : "A review"} went back to ${named ?? "the agent"} as follow-up round ${job.followUpOf.round}`,
+          `${round.trigger === "ci" ? "Failed checks" : "A review"} went back to ${named ?? "the agent"} as follow-up round ${round.round}`,
           { way: "back" },
         );
       return make(
@@ -728,26 +760,19 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
         DISPATCHER,
         agent,
         work,
-        `The dispatcher handed ${work.kind === "specification" ? "the specification" : "the follow-up"} to ${named ?? "the agent"}`,
+        `The dispatcher handed ${job.kind === "revision" ? "the revision" : "the specification"} to ${named ?? "the agent"}`,
       );
     case "verifying":
-      if (job.manual?.state === "returned")
-        return make(
-          "returned",
-          end("builder", "human", "You"),
-          VALIDATION,
-          { kind: "changes", label: "Your changes" },
-          "The changes you returned are with validation",
-        );
-      return attempt
-        ? make(
-            "changes",
-            agent,
-            VALIDATION,
-            { kind: "changes", label: "Changes" },
-            `${named ? `${named}'s` : "The agent's"} changes are with validation`,
-          )
-        : null;
+      if (!returned && !attempt) return null;
+      return make(
+        returned ? "returned" : "changes",
+        changedBy,
+        VALIDATION,
+        changes,
+        returned
+          ? "The changes you returned are with validation"
+          : `${named ? `${named}'s` : "The agent's"} changes are with validation`,
+      );
     case "delivering":
       return make(
         "result",
@@ -757,7 +782,7 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
         "Validation handed its result to the dispatcher for delivery",
       );
     case "completed":
-      return awaitingReview(job)
+      return awaitingReview(job) && typeof job.pullRequest === "number"
         ? make(
             "review",
             DISPATCHER,
@@ -767,41 +792,41 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
           )
         : null;
     case "blocked":
-      return actor.kind === "agent"
+      // Where a blocked job stopped is said only where the record says it: a launch check before any
+      // agent, or validation's own refusal. A job blocked for any other reason (a limit, a moved
+      // head, a cancellation, a retry that was refused) may have stopped before, in or after
+      // validation, so no line is drawn for it.
+      if (actor.kind !== "agent")
+        return make(
+          "refused",
+          DISPATCHER,
+          end("builder", "agent", "the agent"),
+          spec,
+          "Stopped at a launch check",
+          {
+            status: "stopped",
+            boundary: { label: "Launch check", detail: short(job.preflight?.check ?? job.reason) },
+          },
+        );
+      return refusedByValidation(job.reason)
         ? make(
-            "blocked",
-            agent,
+            "validation-refused",
             VALIDATION,
-            { kind: "changes", label: "Changes" },
-            `${named ?? "The agent"} stopped: its changes did not reach validation`,
-            { status: "stopped", boundary: { label: "Blocked", detail: job.reason ?? undefined } },
-          )
-        : make(
-            "refused",
             DISPATCHER,
-            end("builder", "agent", "the agent"),
-            spec,
-            "A launch check stopped it: no agent was started",
-            {
-              status: "stopped",
-              boundary: {
-                label: "Launch check",
-                detail: job.preflight?.check ?? job.reason ?? undefined,
-              },
-            },
-          );
+            result,
+            "Validation refused the changes: nothing went on to delivery",
+            { status: "stopped", boundary: { label: "Refused", detail: short(job.reason) } },
+          )
+        : null;
     case "failed":
       return actor.role === "verifier"
         ? make(
             "validation-failed",
-            attempt ? agent : end("builder", "agent", "the agent"),
+            VALIDATION,
             DISPATCHER,
-            { kind: "changes", label: "Changes" },
-            "Validation failed: the changes were not delivered",
-            {
-              status: "stopped",
-              boundary: { label: "Validation failed", detail: job.reason ?? undefined },
-            },
+            result,
+            "Validation failed: nothing went on to delivery",
+            { status: "stopped", boundary: { label: "Failed", detail: short(job.reason) } },
           )
         : null;
     default:
@@ -837,16 +862,27 @@ export const flowEnd = end;
 
 /** What reads a rule, and whether a validation command was seen to run it: a boundary where none was. */
 export function ruleFlow(rule: RuleFacts, runBy: string): Handoff {
-  return localFlow(
-    `rule:${rule.id}`,
-    end("guardian", "local-engine", "Policy file"),
-    end("verifier", "local-engine", "Validation"),
-    { kind: "rule", label: rule.name },
-    rule.runs
-      ? `A validation command runs this rule: ${runBy}`
-      : `No validation command was seen to run this rule. ${runBy}`,
-    rule.runs ? {} : { status: "stopped", boundary: { label: "Not verified" } },
-  );
+  const file = end("guardian", "local-engine", "Policy file");
+  const to = end("verifier", "local-engine", "Validation");
+  // What names the rule is the repository's configuration: it says what would run the rule, not
+  // that anything ran. So the line is planned where something is named, and stopped where nothing is.
+  return rule.runs
+    ? localFlow(
+        `rule:${rule.id}`,
+        file,
+        to,
+        { kind: "rule", label: rule.name },
+        `Configured to run it: ${runBy} No run is recorded here`,
+        { status: "planned" },
+      )
+    : localFlow(
+        `rule:${rule.id}`,
+        file,
+        to,
+        { kind: "rule", label: rule.name },
+        `Nothing was seen to name this rule. ${runBy}`,
+        { status: "stopped", boundary: { label: "Not verified" } },
+      );
 }
 
 /** What a search came to: sources that the index returned to the person, or where it stopped. */

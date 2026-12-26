@@ -16,12 +16,22 @@ Who is acting, and as what, on every screen (issue #227). A developer preview, l
   Librarian, Verifier and Coordinator. They are ways of showing a responsibility, not new workers.
 - **A face only for an agent.** Only a coding agent that was recorded at work has the robot's face.
   Everything else is a tile of its own shape and says "not AI". Before a launch the configured agent
-  is named as configured and not started. A quick audit is never shown as an agent; a deep audit
-  shows its agent once the investigation was recorded as started.
+  is named as configured and not started. A face is a runner that was recorded: a job whose record
+  names none shows a dashed tile, however many attempts were counted. A quick audit is never shown
+  as an agent; a deep audit shows one only once its investigation ended with a result or its report
+  names the client, and says until then that the agent's launch is not confirmed.
 - **What it is about, and how it got there.** The specification, the context, the checks, the
   question, the pull request or the report an actor's state is about is shown beside it, with the
   recorded handoff that led there: the dispatcher to the agent, the agent to validation, validation
   to delivery, delivery to you.
+- **A handoff you can see.** Who passed what to whom is drawn as a line with the thing on it: at the
+  receiver when it was passed on, before a named boundary when something stopped it (a launch check,
+  a failed validation), still at the source when it is only what comes next. When a job's record
+  changes while you watch, the thing travels the line once, and the stage the job is at comes in
+  from the stage before. A step that is your own (a copied prompt, evidence put in a draft) is drawn
+  the same way, with the agent's end "not reached": Studio starts nothing.
+- **Nothing is said to be going on from a read that failed.** The job's tag, its sentence, its stage
+  and its actor say "Out of date" together, with when it was last read.
 - **Where it comes from**, opened in place: the kind, the client as recorded or configured, the
   model as approved, the attempt, the commit, the source and its time, and whether the read is out
   of date.
@@ -30,7 +40,8 @@ Who is acting, and as what, on every screen (issue #227). A developer preview, l
   thought, reason, tool call, percentage or time left is shown that no record holds.
 - **Motion once, for a change of record.** The thing an actor holds comes in once when a record
   brought it, in at most 520 ms; a stop only changes the face. A reload, the same record read again,
-  an out-of-date read, another job in the same place and a hidden window move nothing. With reduced
+  an out-of-date read, another job in the same place, a hidden window and the first read after the
+  window came back move nothing. With reduced
   motion everything is there at once, with the same words.
 - **The overview across repositories** counts all jobs by where they stand, with who is at work in
   each group; a count opens exactly those jobs.

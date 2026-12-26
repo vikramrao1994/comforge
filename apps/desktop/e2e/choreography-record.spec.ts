@@ -106,6 +106,54 @@ const FLOWS: Record<string, (page: Page, url: string) => Promise<void>> = {
       }
     }
   },
+  "09-governance-boundary": async (page, url) => {
+    await open(page, url, "scenario=workspace&view=rules");
+    const rules = page.locator(".finding-open");
+    if (
+      await rules
+        .first()
+        .isVisible()
+        .catch(() => false)
+    ) {
+      await rules.first().focus();
+      for (let i = 0; i < 3; i += 1) {
+        await page.keyboard.press("ArrowDown");
+        await page.waitForTimeout(700);
+      }
+      await page.locator(".finding-inspector").evaluate((el) => el.scrollIntoView({ block: "end" }));
+      await page.waitForTimeout(1_500);
+    }
+  },
+  "10-architecture-selection": async (page, url) => {
+    await open(page, url, "scenario=workspace&view=architecture");
+    const node = page.locator(".graph-node[tabindex='0']");
+    if (await node.isVisible().catch(() => false)) {
+      await node.focus();
+      for (let i = 0; i < 3; i += 1) {
+        await page.keyboard.press("ArrowDown");
+        await page.waitForTimeout(900);
+      }
+    }
+  },
+  "11-knowledge-search": async (page, url) => {
+    await open(page, url, "scenario=workspace&view=knowledge");
+    const q = page.locator("#knowledge-q");
+    if (await q.isVisible().catch(() => false)) {
+      await q.fill("retries");
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(2_500);
+      await q.fill("payments, typed and not searched");
+      await page.waitForTimeout(1_500);
+    }
+  },
+  "12-onboarding-selection": async (page, url) => {
+    await open(page, url, "scenario=workspace-first");
+    await page.waitForTimeout(1_200);
+    await open(page, url, "scenario=workspace-local&view=repositories");
+    await page.waitForTimeout(1_200);
+    await open(page, url, "scenario=workspace-new");
+    await page.waitForTimeout(1_500);
+  },
   "08-first-run-offline": async (page, url) => {
     await open(page, url, "scenario=workspace-first");
     await page.waitForTimeout(1_000);
@@ -126,3 +174,45 @@ for (const [build, url] of BUILDS)
         await page.close();
         await page.video()?.saveAs(path.join(DIR, `${name}${motion === "reduce" ? "-reduced" : ""}-${build}.webm`));
       });
+
+/**
+ * Close-ups: the scene of one synthetic job in the component gallery, frame by frame from the press
+ * that brings the next record. `<dir>/closeups/<build>/<step>-<ms>.png`. A build without the stepper
+ * (0.1.12) has none.
+ */
+const CLOSEUPS: [string, number][] = [
+  ["02-specification-to-agent", 3],
+  ["03-changes-to-validation", 4],
+  ["04-result-to-delivery", 5],
+  ["05-pull-request-to-you", 6],
+  ["06-stopped-at-validation", 7],
+  ["07-back-to-a-next-attempt", 8],
+];
+for (const [build, url] of BUILDS)
+  for (const motion of ["no-preference", "reduce"] as const)
+    test(`close-ups of the handoff on ${build}${motion === "reduce" ? ", reduced motion" : ""}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      await page.goto(`${url}/preview.html?view=gallery`);
+      const scene = page.locator("#g-actor-scene");
+      if (!(await scene.isVisible().catch(() => false))) return;
+      await scene.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1_300);
+      const out = path.join(DIR, "closeups", `${build}${motion === "reduce" ? "-reduced" : ""}`);
+      mkdirSync(out, { recursive: true });
+      let at = 1;
+      for (const [name, step] of CLOSEUPS) {
+        while (at < step - 1) {
+          await page.locator('[data-step="next"]').click();
+          await page.waitForTimeout(700);
+          at += 1;
+        }
+        await page.locator('[data-step="next"]').click();
+        at += 1;
+        const began = Date.now();
+        for (const ms of [40, 140, 260, 400, 700]) {
+          await page.waitForTimeout(Math.max(0, ms - (Date.now() - began)));
+          await scene.screenshot({ path: path.join(out, `${name}-${String(ms).padStart(3, "0")}ms.png`) });
+        }
+      }
+      await page.close();
+    });

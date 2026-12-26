@@ -193,10 +193,13 @@ const MOVING_JOB_STATES = new Set([
  * a job's tag or sentence, so the page head, the list, the lane and the scene say one thing.
  */
 export function shownStatus(
-  job: Pick<JobSummary, "state" | "intervention">,
+  job: Pick<JobSummary, "state" | "intervention" | "manual">,
   status: JobStatus,
   read: { stale?: boolean; at?: string | null } = {},
 ): JobStatus {
+  // A job the person took over is theirs now: "Blocked" is how it got there, not what it is.
+  if ((job as Pick<JobSummary, "manual">).manual?.state === "active")
+    return { ...status, label: { text: "Continued by you", tone: "info" } };
   if (!read.stale || !MOVING_JOB_STATES.has(job.state) || job.intervention?.state === "pending")
     return status;
   const was = `${status.headline.charAt(0).toLowerCase()}${status.headline.slice(1)}`.replace(
@@ -603,7 +606,7 @@ function readJobActor(
   // Named only as recorded: a runner that is merely configured is never said to be the one at work.
   const name = clientName(recorded);
   const who = isAgent
-    ? `${name ?? "Agent not recorded"}${attempt ? ` · attempt ${attempt}` : ""}`
+    ? `${name ?? "An agent, its runner not recorded"}${attempt ? ` · attempt ${attempt}` : ""}`
     : d.kind === "human"
       ? "You"
       : d.kind === "unknown"

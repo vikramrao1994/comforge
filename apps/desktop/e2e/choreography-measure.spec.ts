@@ -48,7 +48,12 @@ const TASKS: Task[] = [
     question: "Who acts on the running job now, in which attempt, doing what?",
     start: "scenario=inbox",
     presses: [/^#41 WIDGET-41$/],
-    facts: { who: /Claude Code|Agent not recorded|agent not recorded/, attempt: /attempt 1/i, what: /Implementing the specification|The agent is working/ },
+    facts: {
+      who: /Claude Code|Agent not recorded|agent not recorded|runner not recorded/,
+      given: /handed the specification|Specification #41/i,
+      attempt: /attempt 1/i,
+      what: /Implementing the specification|The agent is working/,
+    },
   },
   {
     id: "T2-blocked-reason-and-next",
@@ -103,7 +108,12 @@ const TASKS: Task[] = [
     question: "Can the held job be continued by hand, and what authority does the copied prompt carry?",
     start: "scenario=handoff-offered&view=blocked",
     presses: [/^Continue manually/],
-    facts: { offered: /Continue manually/, authority: /gives it no authority|uses its own permissions/i, copy: /Copy continuation prompt|Preview prompt/ },
+    facts: {
+      offered: /Continue manually/,
+      authority: /gives it no authority|uses its own permissions/i,
+      copy: /Copy continuation prompt|Preview prompt/,
+      launches: /Studio starts no agent|starts no agent/i,
+    },
   },
   {
     id: "T8-first-local-audit",

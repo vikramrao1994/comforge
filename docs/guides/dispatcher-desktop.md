@@ -377,9 +377,10 @@ an authorization still asks in a system dialog. The Agent stage lists every reco
 its agent, and a handoff only where a later attempt was run by a different agent.
 
 From Studio 0.1.13, under the job's title you see **who acts on it now**: the coding agent with its
-attempt, the dispatcher, the repository's validation, or you. Beside it is the thing that state is
-about (the specification, the checks, the pull request, a question) and what was handed over to get
-there. **About this actor** opens where each of these was read from: the client as recorded or as
+attempt, the dispatcher, the repository's validation, or you. Under it, what was handed over is
+drawn as a line: the source on the left, the receiver on the right, and the thing passed between
+them. It is at the receiver when it was passed on, before a named boundary when something stopped
+it, and still at the source when it is only what comes next. **About this actor** opens where each of these was read from: the client as recorded or as
 configured, the model as approved, the attempt, the source and its time.
 
 Only a coding agent that was recorded at work has the robot's face, in its runner's colour (Claude
@@ -388,8 +389,9 @@ dispatcher and Studio's own guidance are tiles without a face and say "not AI"; 
 tile. Before a launch no agent is shown, and the configured one is named as "configured · not
 started". A face is never a sign that an agent is installed, online or using a given model. The
 same is true on every screen: a quick audit, a rule, a search and a check are never drawn as an
-agent. When a job's record changes while you watch, the thing it holds comes in once, in at most
-half a second; a reload or an out-of-date read moves nothing. A delivered pull request whose checks are pending or cannot be judged is not shown as
+agent. When a job's record changes while you watch, the thing passed travels its line once, in at
+most half a second; a reload, an out-of-date read and a window you come back to move nothing. When
+the queue cannot be read, a job that was running says "Out of date" and when it was last read. A delivered pull request whose checks are pending or cannot be judged is not shown as
 done, and a stage in progress while no dispatcher listens says it is not advancing.
 
 What is happening and the one action you can take stand right under the stages; where each fact was

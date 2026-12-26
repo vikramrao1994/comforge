@@ -5,7 +5,7 @@
  * needs the person says so and stays until they move on.
  */
 import { computed, ref, watch } from "vue";
-import { jobActor } from "../actors.ts";
+import { jobActor, shownStatus } from "../actors.ts";
 import { action, type Block } from "../blocks.ts";
 import type { Fact } from "../execution.ts";
 import { shortTime } from "../model.ts";
@@ -46,7 +46,9 @@ const block = computed<Block>(() => {
       role: "status",
       state: "idle",
       label: job.value ? `${refOf(job.value)} does not need you now` : "This job is not in the queue any more",
-      detail: job.value ? jobStatus(job.value).headline : "Go on to the next one, or back to the list.",
+      // From a read that failed, what it was doing is said as last read, never as going on.
+      detail: job.value ? shownStatus(job.value, jobStatus(job.value), { stale: store.stale }).headline : "Go on to the next one, or back to the list.",
+      ...(store.stale && job.value ? { state: "stale" as const, staleReason: "From the last read that worked. The queue could not be read since." } : {}),
     };
   const { status } = item.value;
   return {

@@ -334,7 +334,7 @@ describe("the overview", () => {
     });
     const { store, wrapper } = await open(bridge);
     await settle();
-    expect(wrapper.text()).toContain("Codex working");
+    expect(wrapper.text()).toContain("Codex at work");
     const working = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
       /1 working in example\/widgets/.test(b.getAttribute("aria-label") ?? ""),
     );
