@@ -2,37 +2,35 @@
 
 Raw measurements, the coverage matrix and the reviews behind the report
 [`docs/reports/studio-agent-choreography-001.md`](../../docs/reports/studio-agent-choreography-001.md). One
-machine, synthetic data only, 26 December 2026. "Before" is Studio 0.1.12 at `3a4e0461`, "after" this
-change at `ddff145f`.
+machine, synthetic data only, 26 and 27 December 2026. Three builds: Studio 0.1.12 at `3a4e0461`
+("before"), the first delivery at `ddff145f` ("after", and in revision R1 "candidate"), and revision R1 at
+`e0c66604` ("revised").
 
-- [`environment.json`](environment.json): the machine, the tools, both revisions, and the SHA-256 of each
+- [`environment.json`](environment.json): the machine, the tools, the revisions, and the SHA-256 of each
   measured executable.
-- [`coverage.csv`](coverage.csv): every screen, tab and overlay with the record it reads, the actor it
-  shows or the reason it shows none, its states, its interaction and its motion.
-- [`aggregate.csv`](aggregate.csv): each metric with sample sizes, median, nearest-rank p95, mean, budget
-  and outcome. A miss is written as a miss.
-- [`smoke.json`](smoke.json): the packaged 0.1.13 at `ddff145f`, built as a release is: the engine's
-  self-check, every signed file, a tampered copy refused, and a launch that leaves nothing behind.
-- [`review/`](review/): three reviewing sessions that were given criteria and not the expected results:
-  [truthfulness](review/truthfulness.md), [usability](review/usability.md) and
-  [performance](review/performance.md), each with what was done about its findings.
+- [`coverage.csv`](coverage.csv): every screen, tab and overlay with the record it reads, what it draws,
+  the thing, the source and the receiver, the next action and the motion. As of revision R1.
+- [`aggregate.csv`](aggregate.csv): the first delivery against 0.1.12.
+  [`aggregate-r1.csv`](aggregate-r1.csv): revision R1 against 0.1.12, with a bootstrap 95 % interval of the
+  difference of medians. A miss is written as a miss, and what a busy host cannot tell as inconclusive.
+- [`smoke.json`](smoke.json): the packaged 0.1.13 of the first delivery, built as a release is.
+- [`review/`](review/): sessions that were given criteria and not the expected results. First delivery:
+  [truthfulness](review/truthfulness.md), [usability](review/usability.md),
+  [performance](review/performance.md). Revision R1: [three blinded readers](review/readers.md),
+  [truthfulness](review/truthfulness-r1.md), [usability and motion](review/usability-r1.md),
+  [performance](review/performance-r1.md).
 
 ## Raw samples
 
-One JSON object per line. In the packaged files `base` is before and `head` is after.
+One JSON object per line. In the packaged files `base` is 0.1.12 and `head` the build under test.
 
 | File | What it is |
 |---|---|
-| [`tasks.jsonl`](raw/tasks.jsonl) | `kind: "task"`: eight questions, five runs a side, the presses until each fact is stated. `kind: "change"`: a job going on to validation, twelve runs a side. Both in Chromium over the synthetic bridge |
-| [`fold.jsonl`](raw/fold.jsonl) | where the one action of four screens ends, at 1280×800 |
-| [`use.jsonl`](raw/use.jsonl) | packaged: six launches a side, each with 30 cached navigations, 15 record changes and an idle minute |
-| [`launch.jsonl`](raw/launch.jsonl) | packaged: thirty launches a side, start-up only |
-| [`display.jsonl`](raw/display.jsonl) | packaged, display on: paint, frames, and memory over 200 changes of screen, two launches a side |
+| [`raw/r1/tasks.jsonl`](raw/r1/tasks.jsonl) | three builds in Chromium: eight questions, five runs each; a job going on to validation, twelve runs each |
+| [`raw/r1/fold.jsonl`](raw/r1/fold.jsonl) | where four screens' one action ends at 1280×800, and where the execution heading sits |
+| [`raw/r1/launch.jsonl`](raw/r1/launch.jsonl), [`use.jsonl`](raw/r1/use.jsonl), [`display.jsonl`](raw/r1/display.jsonl) | packaged: sixty launches a side; six launches with navigation, record changes and an idle minute; two with paint, frames and memory |
+| [`raw/r1/render.jsonl`](raw/r1/render.jsonl), [`stress.jsonl`](raw/r1/stress.jsonl) | both trees in happy-dom: render and idle calls; a 500-finding audit in the browser |
+| [`raw/`](raw/) | the first delivery: the same files for `ddff145f`, and in `first-build/` for `4ac3bbeb` |
 
-[`raw/first-build/`](raw/first-build/) holds the same three packaged files for the build at `4ac3bbeb`,
-which the performance review read, before the first script was split. The reviewer's own samples are
-`review/performance-*.jsonl`.
-
-The packaged builds carry a probe that no release has. The host was busy during the packaged runs (a
-system process held one core, load average 3 to 8); the builds alternate, so both saw it. Captures and
-recordings are attached to the pull request, not committed. Nothing here runs in CI.
+The packaged builds carry a probe that no release has. Captures and recordings are attached to the pull
+request, not committed. Nothing here runs in CI.

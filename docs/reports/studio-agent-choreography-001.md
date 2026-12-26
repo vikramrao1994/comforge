@@ -5,6 +5,11 @@ touched, and showed nothing at all for the fixed checks, the dispatcher and the 
 work out from the words whether an AI was involved. This change says who is acting on each screen, as
 what, and in which recorded state, and draws only a recorded coding agent with a face.
 
+**Revision R1** then made the handoff something that is seen, a line with the thing passed on it, and
+corrected four things an actor could still claim: [below](#revision-r1-a-handoff-that-is-drawn-and-four-things-an-actor-may-not-claim).
+The sections before it describe the first delivery at `ddff145f`; where R1 changed what they say, R1
+is the one that holds.
+
 **Result.** Thirty-five screens, tabs and overlays were audited; twenty-four now say who acts, from the
 record. Two questions that took a press are answered on the first screen, two facts that 0.1.12 never
 stated are stated, and no question takes more presses. Three blind reviews found 31 things, four of
@@ -346,8 +351,195 @@ no npm release intent is needed. Merging to `main` starts the desktop release; p
 the release record are the owner's, and the record, the website's captures and its tour follow in the
 records pull request, as for 0.1.12. Nothing in this pull request merges, approves or publishes.
 
+## Revision R1: a handoff that is drawn, and four things an actor may not claim
+
+The owner reviewed the delivery at `f358176a` and asked for more than it gave: the identity and its
+provenance were sound, but what a person saw was small icons, labels and a sentence. R1 asks for the
+agent to be a visual explanation, for the same choreography on every surface, and for four truthfulness
+points that the first report had itself disclosed. This section is what was done, at `1cd39547`.
+
+| | |
+|---|---|
+| 0.1.12 | `3a4e0461` |
+| Delivered candidate | `f358176a`, reviewed in R1 |
+| Revision | `1cd39547`: Studio 0.1.13. The packaged build that was measured is `e0c66604`. The commit after it narrows the quiet rule to what a record drives, after the performance review, and changes one template line; the packaged measurements were not repeated on it, the sizes and every test were |
+
+**What is drawn now.** A handoff is a line. Its source is on the left, its receiver on the right, and
+the thing passed lies on the line between them: at the receiver when it was passed on, before a
+boundary that is named when something stopped it, still at the source when it is only what the lifecycle
+does next. An arrowhead says which way; a line that was stopped is solid up to its boundary and dashed
+after it; a receiver that was not reached has a dashed edge and says "not reached"; what went back to a
+new attempt carries a return mark. Both ends are drawn as what they are: a recorded runner's face, or
+the tile of a kind without one. The scene's own actor is the end of the line where it is one, and is
+not drawn a second time. One sentence says all of it, once, also to assistive technology.
+
+```text
+   Dispatcher ──────────────────[ Specification #41 ]──▶ Claude Code        passed on
+   Dispatcher ───[ Specification ][⊘ Launch check ]- - -▶ the agent · not reached     stopped
+   Dispatcher [ Specification ]- - - - - - - - - - - - -▶ the agent · not reached     planned
+   GitHub's checks ─────────────[ ↺ Follow-up round 1 ]─▶ Claude Code       went back
+```
+
+When a record brings another handoff while the person watches, the thing travels its line once, in
+520 ms, and the bar of the stage the job is at comes in from the stage before, or from the one after
+when a failure sent the job back. One transition name was added, `handoff`, on the shared tokens,
+transform and opacity only; the design test names it, and there is still no keyframe, loop or timer.
+
+**The transitions, and what each rests on.**
+
+| Recorded | Source | Thing | Receiver | Drawn as | Moves |
+|---|---|---|---|---|---|
+| awaiting authorization | dispatcher | approval request, "nothing launched" | you | passed on | once, when the request is recorded |
+| ready, claimed, preparing | dispatcher | specification, context | the agent | planned, not reached | never: nothing was handed over |
+| running, an attempt counted | dispatcher | the specification, or the revision | the recorded runner, else "the agent" as a tile | passed on | once |
+| running, a follow-up with its trigger | GitHub's checks, or a reviewer | the follow-up round | the agent | passed on, marked as a return | once |
+| a pending question or permission | the agent | the question, the request | you | passed on | once |
+| verifying | the agent, or you where the job was returned | the changes | validation | passed on | once |
+| delivering | validation | its result | dispatcher | passed on | once |
+| completed, a pull request that still waits | dispatcher | the pull request | you | passed on | once |
+| blocked by a launch check | dispatcher | the specification | the agent | stopped at "Launch check" | half the line, once |
+| blocked or failed by validation | validation | its result | dispatcher | stopped at "Refused" or "Failed" | half the line, once |
+| blocked for any other reason; failed otherwise; cancelled; an unknown outcome; merged | | | | no line: the record does not say where it stopped, or nothing is with anyone | never |
+| a read that failed | as last read | as last read | as last read | the same line, dotted, "As last read" | never |
+| continued by you | dispatcher | the job's checkout | you | passed on | once |
+| a copied prompt; evidence put in a draft | you; the audit report | the prompt; the findings | your own agent; you | planned, not reached; passed on | never: a local step |
+| a rule | policy file | the rule | validation | planned where a command names it; stopped at "Not verified" | never |
+| a search | index on this computer | the sources | you | passed on; stopped at "Search failed" or "Nothing found" | never: the person's action |
+| a deep audit | checks on this computer | the commit's copy | an agent | planned while the investigation runs; stopped where it did not; passed on once it gave a result | never |
+
+**The four blocking points.**
+
+1. *A job from a read that failed.* The page head's tag, the sentence under the lane, the lane, the
+   list rows, the one-at-a-time view and the scene say "Out of date" together, with when it was last
+   read (`shownStatus`). The last handoff stays where it was, dotted, "As last read", so the page does
+   not jump. Nothing is lit, and the overview shows no count of what "is working".
+2. *A deep audit before a launch.* The engine records the investigation as running before it checks
+   again that an agent can start, and writes the client it chose into the report before any process
+   exists. So neither is evidence. An agent is drawn only once the investigation ended with a result of
+   its own. Until then it is "recorded as started", drawn as planned, the agent "not reached". No engine
+   field was added: the coarse state is truthful and is said.
+3. *Hidden, return, reconnect.* The window has one quiet time (`motion.ts` `hush`): while it is hidden,
+   from its return until the read after the first one that ended well, and likewise after a failed read
+   came back. While it is quiet nothing that a record drives moves, the parts from before this change
+   included, and a movement that was under way ends where it is. The rule names those things one by
+   one, so a press and a hover keep their feedback: the performance review found that the first form
+   of it, which silenced the whole window, could last until the next record changed. The quiet ends where a read begins, so
+   it has no timer. The change after it is news again and moves once.
+4. *Identity.* A face is a runner that was recorded. A job whose record names none shows a dashed tile,
+   whatever is configured and however many attempts were counted, on the line and on the question card.
+   A handoff is drawn only where the record gives both ends and the thing.
+
+**Three blinded readers.** Three sessions each read the same 19 captures of the three builds under
+shuffled letters and answered ten questions, scoring the effort of each answer from 1 (at a glance) to
+5 (could not tell). Summed over the ten: 0.1.12 31.8, the candidate 22.2, the revision 19.2 at
+`55cd49c9`. That is 40 % less than 0.1.12 and 13 % less than the candidate; one of the three scored the
+candidate and the revision the same. The revision was best or tied on 9 of 10 questions for two readers
+and 7 of 10 for the third, and worse than the candidate for all three on one: the line had taken the
+place of the words "nothing has been launched". They are on the line now. The readers are models: they
+show what a screen states and how much must be read to find it, and nothing about people
+([readers](../../evidence/studio-agent-choreography-001/review/readers.md)).
+
+**Two more reviews, and what they overturned.** A second truthfulness review was asked to verify the
+four points adversarially and found that three did not hold: the first good read after a failed one
+still animated the older parts; a deep audit whose agent could not be started was drawn as a named
+agent; and "stopped before validation" was drawn for jobs that validation had refused or passed. A
+second usability review measured the approval button on the fold, 29 px more on every execution screen,
+a page jump on a failed read and a line that wrapped mid-word. Both sets are fixed, each as a test
+([truthfulness](../../evidence/studio-agent-choreography-001/review/truthfulness-r1.md),
+[usability](../../evidence/studio-agent-choreography-001/review/usability-r1.md)). The usability
+review's own table: who, what and where it goes can all three be read from the picture on five of nine
+focused screens in the revision at `55cd49c9`, on none in 0.1.12 and on none in the candidate.
+
+**Measured.** In Chromium over the synthetic bridge, three builds, the same presses:
+
+| | 0.1.12 | Candidate | Revision |
+|---|---|---|---|
+| Questions of eight whose every fact is drawn as text | 4 | 7 | 8 |
+| Presses, on the four that 0.1.12 answers in full | 2 | 1 | 1 |
+| A change of record: readable after | 2683 ms | 2684 ms | 2684 ms |
+| Readable to at rest | 246 ms | 540 ms | 552 ms |
+| Longest single movement | 240 ms | 520 ms | 520 ms |
+| Approve's lower edge at 1280×800 | 747 px | 792 px | 767 px |
+| Execution heading at 1280×800 | 266 px | 342 px | 348 px |
+| 500 findings: first finding drawn, median of 5 | 162 ms | | 146 ms |
+| 50 jobs: list drawn, median of 10 (happy-dom) | 56 ms | | 52 ms |
+
+Packaged, 0.1.12 against the revision at `e0c66604`, alternated, on a host that was not quiet: two
+system processes each held a core throughout, and the load average ran from 3 to 20. A quiet host was
+not available, so the differences come with a bootstrap 95 % interval of the difference of medians.
+
+| | 0.1.12 | Revision | Difference, interval | Budget | |
+|---|---|---|---|---|---|
+| Start to heading, median of 60 launches a side | 473 ms | 522.5 ms | +10.5 %, −1.0 to +24.3 | no 5 % regression | **inconclusive** |
+| Start to first data | 602.5 ms | 648.5 ms | +7.6 %, −3.3 to +21.0 | no 5 % regression | **inconclusive** |
+| Idle processor time, 6 minutes a side | 1.19 % of a core | 1.08 % | −9.7 %, −22.7 to +17.2 | no 5 % regression; goal 1 % | **inconclusive; both above the 1 % goal** |
+| Idle reads a minute | 8 | 8 | the same calls | no 5 % regression | PASS |
+| Press to paint, 80 presses a side | 45 ms | 56 ms | +24 %, +7.5 to +39 | p50 100 | PASS, and slower |
+| Cached navigation, 180 a side, p50 and p95 | 20 and 30 ms | 23 and 34 ms | +15 %, +4.8 to +21 | p95 50 | PASS, and slower |
+| Record change to document, 90 a side, p50 and p95 | 74.5 and 114 ms | 76 and 107 ms | +2 %, −1.4 to +5.6 | 100 and 250 | PASS |
+| Record change to paint, display on, 30 a side, p50 | 99.5 ms | 106 ms | +6.5 %, −1.0 to +18 | 100 | **over by 6 ms as measured** |
+| Frames while navigating, p95 of each of 2 launches | 25 and 27 ms | 24 and 28 ms | | 33.3 | PASS |
+| Memory after 200 changes of screen | 370 and 377 MiB | 377 and 377 MiB | no trend | no unbounded growth | PASS |
+| First script | 390,402 bytes | 405,286 | +3.8 % | 5 % | PASS |
+| First stylesheet, as committed | 308,224 bytes | 319,413 | +3.6 % | 5 % | PASS |
+
+The start-up interval reaches from no change to a quarter slower: sixty launches a side on this host
+neither show nor refute a 5 % regression, and earlier samples of the same builds pointed both ways. It is
+reported as inconclusive, not as a pass. Two costs are real and inside their budgets: a press is answered
+about 11 ms later and a cached screen opens 3 ms later, since an execution's screen now also draws a
+scene and a line. A record change to paint was at its 100 ms budget in 0.1.12 and is 6 ms over it here,
+in 30 samples whose interval includes no change.
+
+**Tests at `1cd39547`.** The window's unit suite: 694 pass, 2 skipped (on demand). Its browser suite in
+WebKit and Chromium: 470 pass, 276 skipped (on demand), of which `e2e/choreography.spec.ts` is 68.
+
+**Acceptance of R1.** At `1cd39547`.
+
+| | Asked | Result | |
+|---|---|---|---|
+| R1.1 | A focused context shows who acts, on what, and where it goes | the handoff line on executions, approvals, questions, manual continuation, the audit, a rule, a search and a draft | PASS, by the second review's table; not on the governance first view at 1280×800 |
+| R1.1 | Distinct finite motions for the kinds of action | the thing travels to its receiver, or half-way to a named boundary, or not at all when planned; a return is marked; a completion settles the face | PASS in part: receiving, verification, delivery and a question differ by their ends and their thing, not by a gesture of their own |
+| R1.1 | A reusable handoff primitive with a text alternative | `ActorHandoff` on `handoffOf` and four local builders | PASS |
+| R1.1 | A gallery with every role, kind, handoff and the progression | "Actors", "Handoffs" and "One job, record by record" with its stage lane | PASS |
+| R1.2 | The 35-surface matrix revised: response, object, source and receiver, next action | `coverage.csv` | PASS |
+| R1.2 | Richer focused flows on the listed surfaces | executions, approvals, questions, manual continuation, health, governance, knowledge | PASS; Workflows and the lists keep avatars and words; Architecture is as 0.1.12 draws it |
+| R1.3.1 | A stale header fixed across header, lane, list, scene and labels | `shownStatus`; tested through the window and in both engines | PASS |
+| R1.3.2 | No agent before a launch is evidenced | a result of the investigation only | PASS; no engine field was added |
+| R1.3.3 | Hide, show, reconnect, remount and scope switch are quiet; the next event moves once | the quiet time; every `transitionrun` listened for | PASS in Chromium and WebKit; the packaged window's own visibility events were not driven: **UNAVAILABLE** |
+| R1.3.4 | No face from a state or a counter; no handoff without evidence; the knowledge scene bound to its search | tested, the knowledge view through the mounted window | PASS |
+| R1.3.5 | No automatic approval, retry, launch, write or network; no permission; nothing sensitive | no bridge call, timer or network request in the diff; one document listener | PASS, read by both truthfulness reviews |
+| R1.4 | A browser test that measures movement from source to receiver, and its static equivalent | `e2e/choreography.spec.ts`: the thing's place frame by frame; reduced motion in the first frame | PASS |
+| R1.4 | Timed tasks on three builds; blinded readers | above | PASS for model readers; human interpretation **UNAVAILABLE**: no person was tested |
+| R1.4 | 25 % fewer avoidable steps or 20 % faster interpretation | presses 2 to 1 on the questions 0.1.12 answers; effort 31.8 to 19.2 | PASS on both proxies; neither is a person's time |
+| R1.4 | Packaged measurements on a quiet host with an interval | 60 launches a side and intervals; the host was not quiet | start-up and idle **INCONCLUSIVE**; idle above the 1 % goal in both builds; record change to paint **6 ms over** its p50 budget as measured; the other budgets PASS; a quiet host **UNAVAILABLE** |
+| R1.4 | A large audit, a near-cap artifact, more than 100 jobs | 500 findings in the browser; 100 jobs and 10,000 events packaged | PASS for the audit and the jobs; a near-cap artifact was not stressed again: the change does not touch the viewer, whose caps are unit-tested. **UNAVAILABLE** as a stress run |
+| R1.4 | Linux packaged build, smoke and measurements | built and tested by CI | **UNAVAILABLE** on this machine |
+| R1.4 | Three blind reviews of the revised flows | truthfulness, usability and motion, performance | done and recorded under `review/`; every blocking finding fixed, the rest listed with what was decided. The performance review confirmed no budget broken and three not shown (start-up, change to paint, idle), and found the quiet rule too wide: fixed |
+| R1.5 | The failing Website check | the site's search index was 249,960 of 250,000 bytes on `main`; the owner raised it to 260,000 | PASS locally; CI on the pushed head is the proof |
+| R1.5 | The failing Linux desktop check | one WebKit test set reduced motion while the load's own transitions ran | fixed in the test's setup; CI on the pushed head is the proof |
+| R1.5 | Website captures and tour of 0.1.13 | after publication, in the records pull request | follow-up, by the release workflow |
+| R1.5 | A packaged native recording | not made: no recorder is driven here | **UNAVAILABLE**; every recording is of the window over synthetic records |
+
 ## Limitations and reproduction
 
+- **R1: what is not shown.** Start-up and idle processor time are inconclusive on a host that was
+  never quiet. The packaged window's own hide and show were not driven; the quiet time is tested in
+  both browser engines with simulated visibility. No packaged recording was made. A near-cap artifact
+  was not stressed. Linux was not measured.
+- **R1: what costs.** A press is answered about 11 ms later and a cached screen opens 3 ms later. An
+  execution's heading sits 82 px lower than in 0.1.12 (6 px lower than the first delivery). For a
+  change, an execution's screen is in motion for about 550 ms where 0.1.12 took 250 ms: the travel
+  uses the slow token (520 ms), inside the 700 ms the revision allows. After the window comes back,
+  and after a failed read recovers, a panel that a record opens appears without its fade until the
+  next read; a press, a hover and a sheet keep theirs.
+- **R1: what is still one gesture.** Receiving, verification, delivery and a question move alike:
+  the thing travels to its receiver. They differ by their ends and by the thing, not by a gesture
+  of their own. A retry is drawn forward, since its record says a new attempt and not a return.
+- **R1: what was left as 0.1.12 has it.** "Stops the check" beside "Not verified" on a rule; the
+  stage lane's words ("Agent · Blocked" where no agent started, "Recorded" where a reader wants
+  "passed"); "Listening" in green during an out-of-date read. Three readers named each of them.
+- **R1: on the governance screen the line is under the action**, so at 1280×800 it is below the
+  first view. Above the action it would have pushed "Draft a change" out of the window.
 - **No person used it.** The reading test is one model reader over captures. Whether people find the
   roles helpful, or the tiles legible, is not known.
 - **One machine, one operating system, a busy host.** Linux is built and tested in CI and was not

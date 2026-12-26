@@ -1,0 +1,10 @@
+{"kind":"large-audit","build":"before","run":0,"findings":500,"firstFindingMs":187,"rows":500,"nodes":6416,"longTasks":1,"longestTaskMs":187,"heapMB":40.1,"stepMs":{"p50":11,"p95":25}}
+{"kind":"large-audit","build":"revised","run":0,"findings":500,"firstFindingMs":145,"rows":500,"nodes":6434,"longTasks":1,"longestTaskMs":145,"heapMB":37.8,"stepMs":{"p50":11,"p95":29}}
+{"kind":"large-audit","build":"before","run":1,"findings":500,"firstFindingMs":153,"rows":500,"nodes":6416,"longTasks":1,"longestTaskMs":153,"heapMB":37.8,"stepMs":{"p50":11,"p95":29}}
+{"kind":"large-audit","build":"revised","run":1,"findings":500,"firstFindingMs":146,"rows":500,"nodes":6434,"longTasks":1,"longestTaskMs":145,"heapMB":37.8,"stepMs":{"p50":11,"p95":13}}
+{"kind":"large-audit","build":"before","run":2,"findings":500,"firstFindingMs":158,"rows":500,"nodes":6416,"longTasks":1,"longestTaskMs":158,"heapMB":37.8,"stepMs":{"p50":11,"p95":29}}
+{"kind":"large-audit","build":"revised","run":2,"findings":500,"firstFindingMs":160,"rows":500,"nodes":6434,"longTasks":1,"longestTaskMs":160,"heapMB":37.8,"stepMs":{"p50":11,"p95":30}}
+{"kind":"large-audit","build":"before","run":3,"findings":500,"firstFindingMs":188,"rows":500,"nodes":6416,"longTasks":1,"longestTaskMs":187,"heapMB":37.8,"stepMs":{"p50":11,"p95":28}}
+{"kind":"large-audit","build":"revised","run":3,"findings":500,"firstFindingMs":148,"rows":500,"nodes":6434,"longTasks":1,"longestTaskMs":147,"heapMB":37.8,"stepMs":{"p50":11,"p95":29}}
+{"kind":"large-audit","build":"before","run":4,"findings":500,"firstFindingMs":162,"rows":500,"nodes":6416,"longTasks":1,"longestTaskMs":163,"heapMB":37.8,"stepMs":{"p50":12,"p95":28}}
+{"kind":"large-audit","build":"revised","run":4,"findings":500,"firstFindingMs":140,"rows":500,"nodes":6434,"longTasks":1,"longestTaskMs":140,"heapMB":37.8,"stepMs":{"p50":11,"p95":13}}
