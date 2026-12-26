@@ -7,7 +7,8 @@
  * It offers no action of its own and starts nothing: actions are its slot's, from the screen.
  */
 import { computed } from "vue";
-import { type ActorPresentation, type Handoff, KINDS, objectKey, ROLES } from "../actors.ts";
+import { type ActorPresentation, KINDS, objectKey, ROLES } from "../actors.ts";
+import { type Handoff } from "../actorSources.ts";
 import { identity } from "../agents.ts";
 import type { Fact } from "../execution.ts";
 import { shortTime } from "../model.ts";

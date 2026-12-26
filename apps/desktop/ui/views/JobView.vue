@@ -11,7 +11,8 @@ import ActivityFeed from "../components/ActivityFeed.vue";
 import ArtifactsPanel from "../components/ArtifactsPanel.vue";
 import QuestionSurface from "../components/QuestionSurface.vue";
 import { evidenceOf, KIND_LABELS } from "../evidence.ts";
-import { handoffOf, jobActor, validationActor } from "../actors.ts";
+import { jobActor } from "../actors.ts";
+import { handoffOf, validationActor } from "../actorSources.ts";
 import { presence } from "../agents.ts";
 import ActorScene from "../components/ActorScene.vue";
 import ExecutionMap from "../components/ExecutionMap.vue";
@@ -90,6 +91,7 @@ const actor = computed(() =>
     repositoryKey: repositoryKey.value,
   }),
 );
+const validation = computed(() => validationActor({ jobId: jobId.value, state: merged.value?.state ?? "", verifiedHead: record.value?.verifiedHead ?? null, attempt: merged.value?.attempts }, { stale: store.stale }));
 const handoff = computed(() => (merged.value ? handoffOf(actor.value, merged.value) : null));
 // A refusal before launch about what the repository permits: its permissions are one click away.
 // A stopped job leads with the recorded reason itself, not a general "stopped" sentence.
@@ -298,7 +300,7 @@ function primary() {
         <div v-else-if="tab === 'checks'" id="job-panel-checks" key="checks" role="tabpanel" aria-labelledby="job-tab-checks" class="inspector-panel">
           <!-- Each fact on its own: a pull request is not a merge, CI is not validation, a merge is not a cleanup. -->
           <!-- The verifier (#227): validated only where a verified head was recorded. CI is GitHub's, below. -->
-          <ActorScene tag compact :held="false" :actor="validationActor({ jobId, state: merged.state, verifiedHead: record?.verifiedHead ?? null, attempt: merged.attempts }, { stale: store.stale })" class="mb-3" />
+          <ActorScene tag compact :held="false" :actor="validation" class="mb-3" />
           <dl class="facts">
             <dt>Validation</dt>
             <dd>{{ record?.verifiedHead ? `verified at ${record.verifiedHead.slice(0, 12)}` : "no verified head recorded" }}</dd>

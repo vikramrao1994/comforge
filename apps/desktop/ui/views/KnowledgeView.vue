@@ -7,7 +7,7 @@
  * instruction. A section is cited only when the index is fresh enough to be evidence.
  */
 import { computed, onMounted, ref } from "vue";
-import { knowledgeActor, searchStateOf } from "../actors.ts";
+import { knowledgeActor, searchStateOf } from "../actorSources.ts";
 import ActorScene from "../components/ActorScene.vue";
 import EmptyState from "../components/EmptyState.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";

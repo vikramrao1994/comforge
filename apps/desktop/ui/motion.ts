@@ -76,11 +76,15 @@ export function beats(actor: () => ActorPresentation | null) {
   const loading = settling();
   let before: Seen | null = null;
   watch(
+    // A key, so that a look that saw the same is not a change at all.
     () => {
       const a = actor();
-      return a ? seenOf(a) : null;
+      const s = a ? seenOf(a) : null;
+      return s ? `${s.stableId}|${s.state}|${s.freshness}|${s.objectKey ?? ""}` : null;
     },
-    (now) => {
+    (key) => {
+      const seen = actor();
+      const now = key && seen ? seenOf(seen) : null;
       if (!now) return;
       const was = before;
       if (

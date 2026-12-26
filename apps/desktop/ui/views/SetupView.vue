@@ -7,7 +7,7 @@
 import AppNotice from "../components/AppNotice.vue";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { action, type Block } from "../blocks.ts";
-import { guideActor } from "../actors.ts";
+import { guideActor } from "../actorSources.ts";
 import NextStep from "../components/NextStep.vue";
 import FlowStepper, { type FlowStep } from "../components/FlowStepper.vue";
 import StatusTag from "../components/StatusTag.vue";

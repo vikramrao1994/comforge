@@ -5,7 +5,7 @@
  * audit whose agent cannot be limited to the snapshot is offered as the quick one it would be.
  */
 import { computed, onMounted, ref, watch } from "vue";
-import { auditActor } from "../../actors.ts";
+import { auditActor } from "../../actorSources.ts";
 import ActorScene from "../../components/ActorScene.vue";
 import AppNotice from "../../components/AppNotice.vue";
 import ChoiceControl from "../../components/ChoiceControl.vue";

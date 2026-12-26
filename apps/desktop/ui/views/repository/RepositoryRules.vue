@@ -5,7 +5,7 @@
  * change is drafted as a specification, or edited below through the reviewed preview.
  */
 import { computed, nextTick, ref, watch } from "vue";
-import { ruleActor } from "../../actors.ts";
+import { ruleActor } from "../../actorSources.ts";
 import ActorAvatar from "../../components/ActorAvatar.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import SkeletonRows from "../../components/SkeletonRows.vue";

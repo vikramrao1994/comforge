@@ -10,7 +10,7 @@ import { type InboxCategory, jobStatus } from "../presentation.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { JobSummary } from "../types.ts";
 import { jobActor } from "../actors.ts";
-import { presence } from "../agents.ts";
+import { identity } from "../agents.ts";
 import ActorAvatar from "./ActorAvatar.vue";
 import StatusTag from "./StatusTag.vue";
 
@@ -23,9 +23,8 @@ const context = computed(() => {
   const entry = Object.values(config?.repositories ?? {}).find((r) => r.repository === props.job.repository);
   return { configured: entry?.agent ?? (config?.agents?.default as string | undefined) ?? null, stale: store.stale };
 });
-const agent = computed(() => presence(props.job, [], context.value));
 // Who acts now (#227): a face only for a recorded agent at work; the dispatcher, the checks or you otherwise.
-const actor = computed(() => jobActor(props.job, [], context.value));
+const actor = computed(() => jobActor(props.job, [], { ...context.value, status: status.value }));
 const detailLine = computed(() => {
   const stopped = ["blocked", "failed", "uncertain"].includes(props.job.state) || props.job.intervention?.state === "pending";
   const reason = stopped ? (status.value.reason?.summary ?? status.value.headline) : null;
@@ -47,7 +46,7 @@ function act() {
       <!-- Who acts now, as recorded: named for assistive technology, since the row's words name the job. -->
       <ActorAvatar :actor="actor" :size="24" badge still :label="`${actor.who}: ${actor.activityLabel}`" />
       <UButton variant="link" color="neutral" class="ref px-0" data-open @click="store.go({ name: 'job', jobId: job.jobId })">{{ ref_ }}</UButton>
-      <small class="truncate">{{ job.repository }}<template v-if="agent.source === 'recorded'"> · {{ agent.identity.name }}</template></small>
+      <small class="truncate">{{ job.repository }}<template v-if="actor.clientSource === 'recorded'"> · {{ identity(actor.actualClient).name }}</template></small>
     </div>
     <!-- The reason only where the pill cannot say it (a stop, a question); never the pill again. -->
     <div v-if="detailLine" class="what">{{ detailLine }}</div>

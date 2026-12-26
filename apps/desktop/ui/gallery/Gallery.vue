@@ -6,7 +6,8 @@
  * docs/contributing/desktop-frontend.md; this page shows them.
  */
 import { computed, onMounted, ref } from "vue";
-import { type ActorPresentation, auditActor, findingActor, guideActor, handoffOf, jobActor, knowledgeActor, MOTION_CATALOGUE, restingActor, ruleActor, unknownActor, validationActor } from "../actors.ts";
+import { type ActorPresentation, jobActor, restingActor, unknownActor } from "../actors.ts";
+import { auditActor, findingActor, guideActor, handoffOf, knowledgeActor, MOTION_CATALOGUE, ruleActor, validationActor } from "../actorSources.ts";
 import ActorAvatar from "../components/ActorAvatar.vue";
 import ActorScene from "../components/ActorScene.vue";
 import ActivityPanel from "../components/ActivityPanel.vue";

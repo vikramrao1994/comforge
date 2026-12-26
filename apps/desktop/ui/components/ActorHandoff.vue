@@ -3,7 +3,8 @@
  * A recorded handoff: who passed what to whom. The sentence says all of it; the three glyphs are
  * the same thing drawn, hidden from assistive technology.
  */
-import { type Handoff, OBJECTS, ROLES } from "../actors.ts";
+import { OBJECTS, ROLES } from "../actors.ts";
+import { type Handoff } from "../actorSources.ts";
 
 defineProps<{ handoff: Handoff }>();
 const glyph = (side: Handoff["from"]) => (side.kind === "human" ? "i-lucide-user" : ROLES[side.role].icon);

@@ -7,33 +7,35 @@
  */
 import { describe, expect, test } from "vitest";
 import {
-  type ActorKind,
-  type ActorRole,
-  type ActorState,
   auditActor,
-  expressionFor,
   findingActor,
   guideActor,
   handoffOf,
+  knowledgeActor,
+  MOTION_CATALOGUE,
+  ruleActor,
+  STAGE_ACTORS,
+  searchStateOf,
+  stageActorText,
+  validationActor,
+} from "../actorSources.ts";
+import {
+  type ActorKind,
+  type ActorRole,
+  type ActorState,
+  expressionFor,
   isObserved,
   jobActor,
   KINDS,
-  knowledgeActor,
-  MOTION_CATALOGUE,
   motionFor,
   OBJECTS,
   objectKey,
   ROLES,
-  ruleActor,
   type Seen,
-  STAGE_ACTORS,
   STATES,
-  searchStateOf,
   seenOf,
-  stageActorText,
   summarize,
   unknownActor,
-  validationActor,
 } from "../actors.ts";
 import { type AttemptRecord, WORKFLOW } from "../execution.ts";
 import { ICONS } from "../icon-names.ts";

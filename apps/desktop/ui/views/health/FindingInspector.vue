@@ -5,7 +5,7 @@
  * neither writes to the repository, and copying starts no agent.
  */
 import { computed } from "vue";
-import { findingActor } from "../../actors.ts";
+import { findingActor } from "../../actorSources.ts";
 import ActorAvatar from "../../components/ActorAvatar.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import { ASSURANCE, checkName, type Evidence, type Finding, notSelectable, place, type Run, scopeName, severityLabel } from "../../audits.ts";

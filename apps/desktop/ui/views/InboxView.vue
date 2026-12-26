@@ -71,7 +71,7 @@ const summary = computed(() =>
   summarize(store.jobs.map((j) => ({ group: phaseOf(j, store.jobs), actor: actorOf(j) })), PHASES).map((g) => ({ ...g, label: PHASE_LABELS[g.group] })),
 );
 /** The faces of a repository's row: who is recorded at work there now, one of each; else who it waits for; else at rest. */
-const facesOf = (c: RepositoryCard): ActorPresentation[] => {
+const facesFor = (c: RepositoryCard): ActorPresentation[] => {
   if (c.stale) return [restingActor(`repository:${c.repository}`, "Out of date")];
   const working = store.jobs.filter((j) => j.repository === c.repository && isActive(j)).map(actorOf);
   // One of each kind, in one order on every row: agents, then validation, then the dispatcher.
@@ -80,6 +80,8 @@ const facesOf = (c: RepositoryCard): ActorPresentation[] => {
   if (one.length) return one;
   return [c.current && c.counts["needs-you"] ? actorOf(c.current.job) : restingActor(`repository:${c.repository}`)];
 };
+/** Worked out once for the cards, not at every drawing of a row. */
+const faces = computed(() => new Map(cards.value.map((c) => [c.repository, facesFor(c)])));
 function allIn(phase: string) {
   store.jobFilter = { scope: "all", query: "", phase: phase as Phase };
   store.go({ name: "jobs" });
@@ -218,7 +220,7 @@ function filtered(repository: string, phase: Phase) {
     <ul class="rows repo-rows">
       <li v-for="c in cards" :key="c.repository" class="repo-row" :data-stale="c.stale || undefined">
         <span class="repo-faces">
-          <ActorAvatar v-for="a in facesOf(c)" :key="a.stableId" :actor="a" :size="32" still :label="`${a.who}: ${a.activityLabel}`" />
+          <ActorAvatar v-for="a in faces.get(c.repository) ?? []" :key="a.stableId" :actor="a" :size="32" still :label="`${a.who}: ${a.activityLabel}`" />
         </span>
         <div class="repo-who">
           <UButton v-if="c.key" variant="link" color="neutral" class="px-0 repo-name" @click="store.go({ name: 'repository', repositoryKey: c.key ?? undefined })">{{ c.repository }}</UButton>

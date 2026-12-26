@@ -11,14 +11,9 @@
  * Labels here are Studio's English defaults; a consumer may localize them. A change that removes
  * or renames a key is a new major version.
  */
-import {
-  STATES as ACTOR_STATES,
-  type ActorState,
-  expressionFor,
-  KINDS,
-  MOTION_CATALOGUE,
-  ROLES,
-} from "./actors.ts";
+
+import { MOTION_CATALOGUE } from "./actorSources.ts";
+import { STATES as ACTOR_STATES, type ActorState, expressionFor, KINDS, ROLES } from "./actors.ts";
 import { type AgentState, type expressionOf, identity, presence } from "./agents.ts";
 import { KIND_LABELS } from "./evidence.ts";
 import { WORKFLOW } from "./execution.ts";

@@ -12,7 +12,7 @@ import EmptyState from "../components/EmptyState.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
 import FocusFrame from "../components/FocusFrame.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
-import { auditActor } from "../actors.ts";
+import { auditActor } from "../actorSources.ts";
 import { identity } from "../agents.ts";
 import ActorAvatar from "../components/ActorAvatar.vue";
 import StatusTag from "../components/StatusTag.vue";

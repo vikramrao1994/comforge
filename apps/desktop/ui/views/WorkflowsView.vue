@@ -7,7 +7,8 @@
  */
 import { leaveAtOnce } from "../motion.ts";
 import { computed, ref, useId, watch } from "vue";
-import { jobActor, ROLES, STAGE_ACTORS, stageActorText } from "../actors.ts";
+import { jobActor, ROLES } from "../actors.ts";
+import { STAGE_ACTORS, stageActorText } from "../actorSources.ts";
 import ActorAvatar from "../components/ActorAvatar.vue";
 import ChoiceControl from "../components/ChoiceControl.vue";
 import EmptyState from "../components/EmptyState.vue";
@@ -43,6 +44,8 @@ const current = computed(() => stages.value.find((s) => s.id === stage.value) ??
 const items = computed<LaneItem[]>(() =>
   stages.value.map((s) => ({ id: s.id, short: s.short, icon: s.icon, state: s.stopped ? "failed" : s.jobs.length ? "busy" : "idle", status: count(s) })),
 );
+/** The first eight at the stage, each with who acts on it: worked out when the stage or the queue changes. */
+const shown = computed(() => (current.value?.jobs ?? []).slice(0, 8).map((job) => ({ job, actor: jobActor(job, [], { configured: configured.value, stale: store.stale }) })));
 const open = (jobId: string) => store.go({ name: "job", jobId });
 </script>
 
@@ -72,9 +75,9 @@ const open = (jobId: string) => store.go({ name: "job", jobId });
           <span class="muted">{{ current.jobs.length }} execution{{ current.jobs.length === 1 ? "" : "s" }}</span>
         </div>
         <ul v-if="current.jobs.length" class="flow-jobs" :aria-label="`Executions at ${current.name}`">
-          <li v-for="j in current.jobs.slice(0, 8)" :key="j.jobId" class="flow-job-row">
+          <li v-for="{ job: j, actor: a } in shown" :key="j.jobId" class="flow-job-row">
             <!-- Who acts on it now (#227): a face only for a recorded agent; before a launch, the dispatcher, the checks or you. -->
-            <span v-for="a in [jobActor(j, [], { configured, stale: store.stale })]" :key="a.stableId" class="agent-identity">
+            <span class="agent-identity">
               <ActorAvatar :actor="a" :size="24" still />
               <span class="agent-words"><span class="agent-name">{{ a.who }}</span><span class="agent-state">{{ a.activityLabel }}</span></span>
             </span>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** A running audit, check by check, as its record says. Nothing is estimated and nothing loops. */
 import { computed, ref } from "vue";
-import { auditActor } from "../../actors.ts";
+import { auditActor } from "../../actorSources.ts";
 import ActorAvatar from "../../components/ActorAvatar.vue";
 import ActorScene from "../../components/ActorScene.vue";
 import StatusTag from "../../components/StatusTag.vue";

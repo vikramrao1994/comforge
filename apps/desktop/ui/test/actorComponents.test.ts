@@ -6,7 +6,8 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { nextTick, ref } from "vue";
-import { type ActorPresentation, auditActor, guideActor, handoffOf, jobActor, ruleActor, unknownActor } from "../actors.ts";
+import { auditActor, guideActor, handoffOf, ruleActor } from "../actorSources.ts";
+import { type ActorPresentation, jobActor, unknownActor } from "../actors.ts";
 import ActorAvatar from "../components/ActorAvatar.vue";
 import ActorScene from "../components/ActorScene.vue";
 import ActorSummary from "../components/ActorSummary.vue";

@@ -5,7 +5,7 @@
  * and asks no network, and works the same whether a dispatcher runs or not.
  */
 import { computed, onBeforeUnmount, ref } from "vue";
-import { auditActor, guideActor } from "../../actors.ts";
+import { auditActor, guideActor } from "../../actorSources.ts";
 import NextStep from "../../components/NextStep.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import { supportsAudits } from "../../audits.ts";
