@@ -94,23 +94,23 @@ const TASKS: Task[] = [
     presses: [],
     facts: {
       runs: /Not verified|Not seen|Known to run|Enforcement unknown|runs it/i,
-      stands: /In this folder|On main|not known to be the base branch/i,
+      stands: /On origin\/main|Committed, not on the base|In this folder|not known to be the base branch/i,
       what: /not AI|Policy as read/i,
     },
   },
   {
     id: "T7-manual-transfer",
-    question: "Can the held job be continued by hand, and does copying start an agent?",
+    question: "Can the held job be continued by hand, and what authority does the copied prompt carry?",
     start: "scenario=handoff-offered&view=blocked",
-    presses: [],
-    facts: { offered: /Continue it yourself|your own terminal|Continue in/i, starts: /starts nothing|starts no|Nothing is started|does not start/i },
+    presses: [/^Continue manually/],
+    facts: { offered: /Continue manually/, authority: /gives it no authority|uses its own permissions/i, copy: /Copy continuation prompt|Preview prompt/ },
   },
   {
     id: "T8-first-local-audit",
-    question: "With the dispatcher off, what runs a first audit of a local folder?",
+    question: "With the dispatcher off, what runs a first audit of a local folder, and did it run?",
     start: "scenario=workspace-new",
-    presses: [/^Open /, /Run quick audit/],
-    facts: { ran: /Audit completed|Completed|Incomplete|findings|checks done/i, kind: /not AI|No agent, no model|fixed checks/i },
+    presses: [/Run quick audit/],
+    facts: { ran: /checks done|Audit completed|Completed|Incomplete|\d+ findings?/i, kind: /fixed checks|not AI/i },
   },
 ];
 
@@ -132,6 +132,12 @@ for (const [build, url] of BUILDS)
     test(`${task.id} on ${build}`, async ({ page }) => {
       test.setTimeout(120_000);
       for (let run = 0; run < RUNS; run += 1) {
+        // Each run starts as a first start: nothing of the run before is kept in the page's storage.
+        await page.goto(`${url}/preview.html?view=gallery`);
+        await page.evaluate(() => {
+          sessionStorage.clear();
+          localStorage.clear();
+        });
         await page.goto(`${url}/preview.html?${task.start}`);
         await expect(page.locator("h1")).toBeVisible();
         await page.waitForTimeout(900);

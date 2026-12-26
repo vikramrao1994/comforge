@@ -6,7 +6,7 @@
  * docs/contributing/desktop-frontend.md; this page shows them.
  */
 import { computed, onMounted, ref } from "vue";
-import { type ActorPresentation, auditActor, checkActor, findingActor, guideActor, handoffOf, jobActor, knowledgeActor, MOTION_CATALOGUE, restingActor, ruleActor, unknownActor, validationActor } from "../actors.ts";
+import { type ActorPresentation, auditActor, findingActor, guideActor, handoffOf, jobActor, knowledgeActor, MOTION_CATALOGUE, restingActor, ruleActor, unknownActor, validationActor } from "../actors.ts";
 import ActorAvatar from "../components/ActorAvatar.vue";
 import ActorScene from "../components/ActorScene.vue";
 import ActivityPanel from "../components/ActivityPanel.vue";
@@ -45,35 +45,38 @@ const ACTORS: { name: string; actor: ActorPresentation }[] = [
   { name: "A question for you", actor: jobActor(job({ state: "running", attempts: 1, agent: "codex", intervention: question })) },
   { name: "Validation", actor: jobActor(job({ state: "verifying", attempts: 1, agent: "codex" })) },
   { name: "Delivery", actor: jobActor(job({ state: "delivering", attempts: 1, agent: "codex", pullRequest: 57 })) },
-  { name: "Completed, not merged", actor: jobActor(job({ state: "completed", attempts: 1, agent: "codex", pullRequest: 57 })) },
+  { name: "Delivered, waits for review", actor: jobActor(job({ state: "completed", attempts: 1, agent: "codex", pullRequest: 57, cleanup: { state: "awaiting-merge" } })) },
   { name: "Blocked before launch", actor: jobActor(job({ state: "blocked", reason: "preflight-failed", attempts: 0 })) },
-  { name: "Failed in attempt 2", actor: jobActor(job({ state: "failed", attempts: 2, agent: "opencode" })) },
+  { name: "Failed after attempt 2", actor: jobActor(job({ state: "failed", attempts: 2, agent: "opencode" })) },
+  { name: "Validation failed", actor: jobActor(job({ state: "failed", reason: "verification-failed", attempts: 1, agent: "codex" })) },
+  { name: "Merged and cleaned up", actor: jobActor(job({ state: "completed", attempts: 1, agent: "codex", pullRequest: 57, cleanup: "cleaned" })) },
   { name: "Outcome unknown", actor: jobActor(job({ state: "uncertain", attempts: 1 })) },
   { name: "Out of date", actor: jobActor(job({ state: "running", attempts: 1, agent: "codex" }), [], { stale: true }) },
   { name: "Quick audit: fixed checks", actor: auditActor(auditRun({})) },
   { name: "Deep audit, planned", actor: auditActor(auditRun({ mode: "deep", state: "planned", checks: [{ id: "deep.investigation", state: "pending" }] })) },
-  { name: "Deep audit, investigating", actor: auditActor(auditRun({ mode: "deep", provider: "claude-code", checks: [{ id: "deep.investigation", state: "running" }] })) },
+  { name: "Deep audit, investigating", actor: auditActor(auditRun({ mode: "deep", client: "claude-code", checks: [{ id: "deep.investigation", state: "running" }] })) },
   { name: "A finding of a fixed check", actor: findingActor({ fingerprint: "f1", assurance: "deterministic", check: "Focused tests" }, { commit: "784acc4eb098aa" }) },
   { name: "A finding an agent reported", actor: findingActor({ fingerprint: "f2", assurance: "unverified", check: "Agent investigation" }, { commit: "784acc4eb098aa" }) },
-  { name: "A rule known to run", actor: ruleActor({ id: "r1", name: "comforge.security.json", enforced: "verified", standing: "base", stands: "On main" }) },
-  { name: "A rule not shown to run", actor: ruleActor({ id: "r2", name: "comforge.architecture.json", enforced: "unknown", standing: "other", stands: "In this folder" }) },
+  { name: "A rule known to run", actor: ruleActor({ id: "r1", name: "comforge.security.json", runs: true, standing: "base", stands: "On main" }) },
+  { name: "A rule not shown to run", actor: ruleActor({ id: "r2", name: "comforge.architecture.json", runs: false, standing: "other", stands: "In this folder" }) },
   { name: "Knowledge: results", actor: knowledgeActor({ query: "release signing", state: "results", hits: 2, commit: "784acc4eb098aa", method: "bm25" }) },
   { name: "Knowledge: nothing found", actor: knowledgeActor({ query: "teleport", state: "empty" }) },
-  { name: "Checks passed", actor: checkActor({ id: "c", passed: 3, failed: 0, skipped: 1, pending: 0, unknown: 0, complete: true }) },
   { name: "Not validated", actor: validationActor({ jobId: "j", state: "blocked" }) },
   { name: "Studio's guidance", actor: guideActor({ id: "g", activity: "Choose a folder" }) },
   { name: "At rest", actor: restingActor("rest") },
   { name: "Not recorded", actor: unknownActor("u") },
 ];
+/** One of each shape, at every size. */
+const SIZED = ["A recorded agent at work", "Validation", "Queued, not launched", "Approval is yours", "Studio's guidance", "Not recorded"].map((n) => ACTORS.find((x) => x.name === n));
 const STEPS = [
   { state: "ready", authorized: true },
   { state: "preparing", authorized: true },
   { state: "running", attempts: 1, agent: "claude-code" },
   { state: "verifying", attempts: 1, agent: "claude-code" },
   { state: "delivering", attempts: 1, agent: "claude-code", pullRequest: 57 },
-  { state: "completed", attempts: 1, agent: "claude-code", pullRequest: 57 },
+  { state: "completed", attempts: 1, agent: "claude-code", pullRequest: 57, cleanup: { state: "awaiting-merge" } },
   { state: "failed", attempts: 1, agent: "claude-code" },
-  { state: "running", attempts: 2, agent: "claude-code" },
+  { state: "running", attempts: 2, agent: "claude-code", kind: "revision" },
 ] as const;
 const stepAt = ref(0);
 const stale = ref(false);
@@ -267,12 +270,12 @@ const cycle = () => {
         <h2 id="g-actors">Actors</h2>
         <p class="muted">Who acts, as what, holding what (issue #227). Only a recorded coding agent has a face; this computer's checks, the dispatcher, Studio's guidance and you are tiles of their own shape. Synthetic records.</p>
         <div class="bar">
-          <template v-for="a in [ACTORS[3], ACTORS[5], ACTORS[1], ACTORS[0], ACTORS[23], ACTORS[25]]" :key="a?.name">
+          <template v-for="a in SIZED" :key="a?.name">
             <ActorAvatar v-for="size in [18, 24, 32, 44, 64] as const" :key="size" :actor="a!.actor" :size="size" :label="`${a!.name}, ${size} pixels`" />
           </template>
         </div>
         <ul class="actor-gallery">
-          <li v-for="a in ACTORS" :key="a.name"><small class="eyebrow">{{ a.name }}</small><ActorScene :actor="a.actor" /></li>
+          <li v-for="a in ACTORS" :key="a.name"><small class="eyebrow">{{ a.name }}</small><ActorScene :actor="a.actor" tag /></li>
         </ul>
         <h3 id="g-actor-steps">One job, record by record</h3>
         <p class="muted">Each press is one recorded change. Reading the same record again, or an out-of-date read, moves nothing.</p>
@@ -283,7 +286,7 @@ const cycle = () => {
           <UButton size="sm" color="neutral" variant="outline" data-step="stale" :aria-pressed="stale" @click="stale = !stale">Out-of-date read</UButton>
           <small class="muted" data-step-at>{{ stepAt + 1 }} of {{ STEPS.length }}: {{ STEPS[stepAt]?.state }}</small>
         </div>
-        <ActorScene id="g-actor-scene" :actor="stepActor" :handoff="stepHandoff" :size="64" />
+        <ActorScene id="g-actor-scene" :actor="stepActor" :handoff="stepHandoff" :size="64" tag />
         <details>
           <summary>The motion catalogue</summary>
           <table class="actor-catalogue">

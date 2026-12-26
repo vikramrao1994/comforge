@@ -298,7 +298,7 @@ function primary() {
         <div v-else-if="tab === 'checks'" id="job-panel-checks" key="checks" role="tabpanel" aria-labelledby="job-tab-checks" class="inspector-panel">
           <!-- Each fact on its own: a pull request is not a merge, CI is not validation, a merge is not a cleanup. -->
           <!-- The verifier (#227): validated only where a verified head was recorded. CI is GitHub's, below. -->
-          <ActorScene :actor="validationActor({ jobId, state: merged.state, verifiedHead: record?.verifiedHead ?? null, attempt: merged.attempts }, { stale: store.stale })" class="mb-3" />
+          <ActorScene tag :actor="validationActor({ jobId, state: merged.state, verifiedHead: record?.verifiedHead ?? null, attempt: merged.attempts }, { stale: store.stale })" class="mb-3" />
           <dl class="facts">
             <dt>Validation</dt>
             <dd>{{ record?.verifiedHead ? `verified at ${record.verifiedHead.slice(0, 12)}` : "no verified head recorded" }}</dd>

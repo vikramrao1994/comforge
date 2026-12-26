@@ -51,6 +51,8 @@ interface Source {
 const sources = ref<Record<string, Source>>({});
 const searching = ref(false);
 const searched = ref(false);
+/** The words of the last search that ended: what the results, or their absence, are about. */
+const asked = ref("");
 let generation = 0;
 const open = ref<{ key: string; hit: KnowledgeHit; outline: KnowledgeGet | null; section: KnowledgeGet | null; error: string | null } | null>(null);
 
@@ -117,6 +119,7 @@ async function search() {
   if (mine === generation) {
     searching.value = false;
     searched.value = true;
+    asked.value = q;
   }
 }
 
@@ -133,8 +136,10 @@ const total = computed(() => selected.value.reduce((n, k) => n + (sources.value[
 const librarian = computed(() => {
   const read = selected.value.map((k) => sources.value[k]);
   const head = read.find((s) => s?.result)?.result?.freshness.indexedHead ?? null;
-  const state = searching.value ? "searching" : !searched.value ? "none" : total.value > 0 ? "results" : read.length && read.every((s) => s?.error) ? "failed" : "empty";
-  return knowledgeActor({ query: query.value.trim(), state, hits: total.value, commit: selected.value.length === 1 ? head : null });
+  // Nothing found is said only when every selected repository answered; one that could not be read makes it unknown.
+  const state = searching.value ? "searching" : !searched.value ? "none" : total.value > 0 ? "results" : read.some((s) => !s || s.error || !s.result) ? "failed" : "empty";
+  // About the search that ran, never about words typed since.
+  return knowledgeActor({ query: searching.value ? query.value.trim() : asked.value, state, hits: total.value, commit: selected.value.length === 1 ? head : null });
 });
 const nameOf = (key: string) => repositories.value.find((r) => r.key === key)?.name ?? key;
 
@@ -262,7 +267,7 @@ async function rebuild(key: string) {
     <div class="knowledge" :data-open="open ? '' : undefined">
       <section class="panel results" aria-labelledby="results-title" :aria-busy="searching">
         <h2 id="results-title">{{ searched ? `${total} result${total === 1 ? "" : "s"}` : "Results" }}</h2>
-        <ActorScene v-if="searching || searched" :actor="librarian" class="mb-3" />
+        <ActorScene v-if="searching || searched" :actor="librarian" tag class="mb-3" />
         <SkeletonRows v-if="searching && !searched" :rows="3" />
         <p v-else-if="!searched" class="muted">Type a few words, a ticket id or a path, and search.</p>
         <p v-else-if="total === 0 && !searching" class="muted">Nothing matched in the selected repositories{{ types.length ? " for these kinds of document" : "" }}.</p>

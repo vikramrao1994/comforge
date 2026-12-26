@@ -61,7 +61,7 @@ describe("ActorAvatar", () => {
         .attributes("data-active"),
     ).toBeUndefined();
     expect(
-      mount(ActorAvatar, { props: { actor: of({ state: "failed", attempts: 1, agent: "codex" }) }, ...plugins })
+      mount(ActorAvatar, { props: { actor: of({ state: "blocked", reason: "agent-blocked", attempts: 1, agent: "codex" }) }, ...plugins })
         .find(".agent-avatar")
         .attributes("data-active"),
     ).toBeUndefined();
@@ -119,7 +119,7 @@ describe("ActorScene", () => {
     expect(mount(ActorScene, { props: { actor: auditActor(null) }, ...plugins }).text()).toContain("Checks on this computer · not AI");
     expect(
       mount(ActorScene, {
-        props: { actor: ruleActor({ id: "r", name: "comforge.security.json", enforced: "unknown", standing: "other", stands: "In this folder" }) },
+        props: { actor: ruleActor({ id: "r", name: "comforge.security.json", runs: false, standing: "other", stands: "In this folder" }) },
         ...plugins,
       }).text(),
     ).toContain("not known to be the base branch's");
@@ -132,6 +132,28 @@ describe("ActorScene", () => {
       .text();
     for (const words of ["Coding agent", "not another worker", "Client, as recorded", "Codex", "model-x", "Out of date: from the last read that worked"])
       expect(text).toContain(words);
+  });
+
+  test("the state's own words are shown where no tag beside the scene says them, with the tile in their tone", () => {
+    const rule = ruleActor({ id: "r", name: "comforge.security.json", runs: false, standing: "base" });
+    const w = mount(ActorScene, { props: { actor: rule, tag: true }, ...plugins });
+    expect(w.find(".pill").text()).toBe("Not seen to run");
+    expect(w.find(".actor-avatar").attributes("data-tone")).toBe("neutral");
+    expect(
+      mount(ActorScene, { props: { actor: rule }, ...plugins })
+        .find(".pill")
+        .exists(),
+    ).toBe(false);
+    const moved = auditActor({ runId: "r", mode: "quick", state: "completed", commit: "a".repeat(40), current: false, checks: [] });
+    expect(mount(ActorScene, { props: { actor: moved, tag: true }, ...plugins }).text()).toContain("The ref has moved since: this is about an older commit");
+  });
+
+  test("a configured runner is 'not started' before a launch, and 'not recorded' after one", () => {
+    const before = mount(ActorScene, { props: { actor: of({ state: "ready", authorized: true }, { configured: "codex" }) }, ...plugins }).text();
+    expect(before).toContain("Codex configured · not started");
+    const after = mount(ActorScene, { props: { actor: of({ state: "verifying", attempts: 1, agent: null }, { configured: "codex" }) }, ...plugins }).text();
+    expect(after).toContain("Codex configured · the runner was not recorded");
+    expect(after).not.toContain("not started");
   });
 
   test("it offers no action and no control of its own", () => {
@@ -179,7 +201,7 @@ describe("a change of record", () => {
   test("a stop changes the face once and brings nothing in", () => {
     visible("visible");
     const { actor, beat } = watched(of(running));
-    actor.value = of({ state: "failed", attempts: 1, agent: "codex" });
+    actor.value = of({ state: "blocked", reason: "agent-blocked", attempts: 1, agent: "codex" });
     expect([beat.value.beat, beat.value.ms]).toEqual(["state", 240]);
   });
 
@@ -190,6 +212,39 @@ describe("a change of record", () => {
     expect(beat.value.beat).toBe("none");
     actor.value = of({ state: "verifying", attempts: 1, agent: "codex" });
     expect(beat.value.beat).toBe("none");
+  });
+
+  test("a failed read and the first good one after it are not said as a change of the job", () => {
+    visible("visible");
+    const { actor, said } = watched(of(running));
+    actor.value = of({ state: "verifying", attempts: 1, agent: "codex" });
+    const words = said.value;
+    actor.value = of({ state: "verifying", attempts: 1, agent: "codex" }, { stale: true });
+    expect(said.value).toBe(words);
+    actor.value = of({ state: "verifying", attempts: 1, agent: "codex" });
+    expect(said.value).toBe(words);
+  });
+
+  test("a running audit's count changes in place: the thing held keeps its element and nothing arrives", async () => {
+    visible("visible");
+    const run = (ended: number) =>
+      auditActor({
+        runId: "r",
+        mode: "quick",
+        state: "running",
+        commit: "a".repeat(40),
+        current: true,
+        checks: [0, 1, 2].map((i) => ({ id: `c${i}`, state: i < ended ? "pass" : "running" })),
+      });
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+    const w = mount(ActorScene, { props: { actor: run(1) }, ...plugins, attachTo: document.body });
+    clock.mockReturnValue(5000);
+    const held = w.find(".actor-object").element;
+    await w.setProps({ actor: run(2) });
+    expect(w.find(".actor-object").element).toBe(held);
+    expect(w.find(".actor-object").text()).toContain("2 of 3 checks ended");
+    expect(w.find(".actor-avatar").attributes("data-still")).toBeDefined();
+    w.unmount();
   });
 
   test("a hidden window plays nothing, and still says what changed", () => {

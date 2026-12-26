@@ -41,9 +41,13 @@ function open(task: Task) {
   else emit("open", task.target.tab, task.target.focus);
 }
 // Who the next step is about (#227): this computer's checks for an audit, the window's guidance otherwise.
-const stepActor = computed(() =>
-  step.value?.do === "governance" ? guideActor({ id: `home:${props.place.key ?? props.place.handle}`, activity: step.value.title }) : auditActor(known.value.audit ?? null, { repositoryKey: props.place.key }),
-);
+// A step that starts a quick audit shows what would run it, not who ran the last one; an audit that
+// was not read yet shows no one.
+const stepActor = computed(() => {
+  if (step.value?.do === "governance") return guideActor({ id: `home:${props.place.key ?? props.place.handle}`, activity: step.value.title });
+  if (step.value?.do === "audit") return auditActor(null, { repositoryKey: props.place.key, mode: "quick" });
+  return known.value.audit === undefined ? null : auditActor(known.value.audit, { repositoryKey: props.place.key });
+});
 const pending = ref(false);
 const block = computed(() => stepBlock(facts.value, pending.value, !props.handle || audits.running || audits.planning || audits.elsewhere !== null));
 let here = true;

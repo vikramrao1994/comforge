@@ -906,10 +906,10 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .actor-avatar[data-kind="human"] .actor-tile { border-radius: 999px; }
 .actor-avatar[data-kind="guide"] .actor-tile { border-radius: 999px; border-style: dashed; }
 .actor-avatar[data-kind="unknown"] .actor-tile { border-style: dashed; }
-.actor-avatar:is([data-state="waiting-input"], [data-state="waiting-approval"]) .actor-tile { border-color: var(--ui-warning); color: var(--ui-text-highlighted); }
-.actor-avatar:is([data-state="blocked"], [data-state="failed"]) .actor-tile { border-color: var(--ui-error); color: var(--ui-text-highlighted); }
-.actor-avatar:is([data-state="preparing"], [data-state="active"], [data-state="verifying"], [data-state="delivering"]) .actor-tile { border-color: var(--ui-info); color: var(--ui-text-highlighted); }
-.actor-avatar[data-state="completed"] .actor-tile { border-color: var(--ui-success); }
+.actor-avatar[data-tone="warn"] .actor-tile { border-color: var(--ui-warning); color: var(--ui-text-highlighted); }
+.actor-avatar[data-tone="error"] .actor-tile { border-color: var(--ui-error); color: var(--ui-text-highlighted); }
+.actor-avatar[data-tone="info"] .actor-tile { border-color: var(--ui-info); color: var(--ui-text-highlighted); }
+.actor-avatar[data-tone="ok"] .actor-tile { border-color: var(--ui-success); }
 /* The role of a face, at its shoulder, where there is room for it. */
 .actor-role { position: absolute; left: -4px; top: -4px; display: grid; place-items: center; width: 42%; height: 42%; min-width: 16px; min-height: 16px; border: 1.5px solid var(--ui-border-accented); border-radius: 999px; background: var(--agent-sheet, var(--ui-bg)); color: var(--ui-text-toned); }
 .actor-role > * { width: 68%; height: 68%; }
@@ -946,3 +946,6 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .actor-gallery > li { display: grid; gap: var(--desk-space-1); align-content: start; }
 .actor-catalogue { width: 100%; font-size: var(--desk-text-meta); border-collapse: collapse; }
 .actor-catalogue th, .actor-catalogue td { padding: var(--desk-space-1) var(--desk-space-2); text-align: left; vertical-align: top; border-bottom: 1px solid var(--ui-border); }
+/* Tiles do not overlap as faces do: each is read on its own. */
+.repo-faces > .actor-avatar + .actor-avatar { margin-left: 2px; }
+.actor-reason { margin: 0; font-size: var(--desk-text-meta); color: var(--ui-text-toned); overflow-wrap: anywhere; }

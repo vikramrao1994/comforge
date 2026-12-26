@@ -13,8 +13,8 @@ const emit = defineEmits<{ cancel: [] }>();
 const at = computed(() => progress(props.run));
 const now = computed(() => props.run.checks.find((c) => c.state === "running"));
 // Who audits (#227): this computer's checks, and an agent only once its investigation was recorded
-// as started. A deep audit's client is Claude Code (the one client an audit starts).
-const actor = computed(() => auditActor({ ...props.run, provider: props.run.mode === "deep" ? "claude-code" : null }));
+// as started. Which client it is, the run does not say: it is not named here.
+const actor = computed(() => auditActor(props.run));
 const asked = ref(false);
 const stopping = computed(() => asked.value || props.run.cancelRequested);
 function cancel() {

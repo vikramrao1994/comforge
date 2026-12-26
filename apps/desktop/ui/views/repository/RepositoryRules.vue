@@ -42,7 +42,7 @@ const guardian = computed(() => {
   const [rule, f] = [current.value, file.value];
   if (!rule || !runs.value) return null;
   const stands = !f || f.unread || f.problem ? "unreadable" : !f.exists ? "missing" : standing(f).label.tone === "ok" ? "base" : "other";
-  return ruleActor({ id: rule.id, name: rule.path, enforced: runs.value.known ? "verified" : "unknown", standing: stands, stands: standing(f).label.text, head: props.handle?.head ?? null }, { repositoryKey: props.place.key });
+  return ruleActor({ id: rule.id, name: rule.path, runs: runs.value.known, standing: stands, stands: standing(f).label.text, head: props.handle?.head ?? null }, { repositoryKey: props.place.key });
 });
 const areaIcon = (area: Area) => AREAS.find((a) => a.value === area)?.icon ?? "i-lucide-circle";
 async function onKey(event: KeyboardEvent) {
@@ -116,7 +116,7 @@ watch(current, () => {
         <section v-if="current && runs" :key="current.id" class="finding-inspector" aria-labelledby="rule-title">
           <div class="finding-inspector-head"><StatusTag :label="current.consequence" still /><small>{{ current.type }}</small></div>
           <h3 id="rule-title">{{ current.title }}</h3>
-          <ActorScene v-if="guardian" :actor="guardian" />
+          <ActorScene v-if="guardian" :actor="guardian" tag />
           <p>{{ current.does ?? "This version of Studio does not know this type of rule. The engine that reads it does." }}</p>
           <p v-if="current.why">{{ current.why }}</p>
           <dl class="facts">

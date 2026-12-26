@@ -97,11 +97,13 @@ export function beats(actor: () => ActorPresentation | null) {
         settling: loading(),
       });
       const a = actor();
-      // Said when the record changed under the person, also where nothing is drawn moving.
-      said.value =
-        was && a && subjectOf(was.stableId) === subjectOf(now.stableId)
-          ? `${a.label.text}: ${a.activityLabel}`
-          : "";
+      // Said when the record changed under the person, also where nothing is drawn moving (a hidden
+      // window, a state that rests). A failed read and the first good one after it are the status
+      // strip's to say: what they bring was already true.
+      const same = !!was && subjectOf(was.stableId) === subjectOf(now.stableId);
+      if (same && a && was?.freshness === "fresh" && now.freshness === "fresh")
+        said.value = `${a.label.text}: ${a.activityLabel}`;
+      else if (!same) said.value = "";
     },
     { immediate: true, flush: "sync" },
   );

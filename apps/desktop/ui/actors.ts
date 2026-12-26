@@ -14,6 +14,7 @@
  */
 import type { AttemptRecord, StageId } from "./execution.ts";
 import type { Label, Tone } from "./model.ts";
+import { awaitingReview, jobStatus } from "./presentation.ts";
 import type { JobSummary } from "./types.ts";
 
 export type ActorKind = "agent" | "local-engine" | "dispatcher" | "guide" | "human" | "unknown";
@@ -67,6 +68,8 @@ export interface ContextObject {
   label: string;
   /** Its identity: a ticket, a commit, a count, a place in a file. */
   detail?: string;
+  /** What makes it the same thing while its words change (a running audit's checks). */
+  key?: string;
 }
 
 export interface ActorPresentation {
@@ -78,6 +81,8 @@ export interface ActorPresentation {
   actualClient?: string | null;
   /** Whether `actualClient` was recorded at work, or is only what is configured to run. */
   clientSource: "recorded" | "configured" | "none";
+  /** For a runner that is only configured: whether nothing was started, or an agent ran unnamed. */
+  clientNote?: string | null;
   model?: string | null;
   repositoryKey?: string | null;
   head?: string | null;
@@ -179,11 +184,13 @@ export const STAGE_ACTORS: Record<StageId, { kind: ActorKind; role: ActorRole }>
   agent: { kind: "agent", role: "builder" },
   verification: { kind: "local-engine", role: "verifier" },
   delivery: { kind: "dispatcher", role: "coordinator" },
-  checks: { kind: "local-engine", role: "verifier" },
+  checks: { kind: "dispatcher", role: "verifier" },
   review: { kind: "human", role: "guardian" },
   cleanup: { kind: "dispatcher", role: "coordinator" },
 };
 export const stageActorText = (id: StageId): string => {
+  // GitHub's checks are GitHub's: the dispatcher only reads them back.
+  if (id === "checks") return "Verifier · GitHub's checks, read back by the dispatcher · not AI";
   const { kind, role } = STAGE_ACTORS[id];
   return kind === "human"
     ? "You"
@@ -257,7 +264,8 @@ function finish(
     kind: d.kind,
     role: d.role,
     state,
-    expression: expressionFor(state),
+    // A completion with a reservation (an incomplete audit) does not settle the face.
+    expression: state === "completed" && label.tone !== "ok" ? "idle" : expressionFor(state),
     label,
     activityLabel:
       state === "stale"
@@ -265,18 +273,14 @@ function finish(
         : d.activityLabel,
     object: d.object,
     freshness,
-    reason: d.reason ?? null,
+    reason: d.reason ?? more.reason ?? null,
   };
 }
 
 const refOf = (job: JobSummary) => `#${job.issue ?? "?"}${job.ticket ? ` ${job.ticket}` : ""}`;
-const pull = (job: JobSummary): ContextObject | undefined =>
+const pull = (job: JobSummary, detail?: string): ContextObject | undefined =>
   job.pullRequest
-    ? {
-        kind: "pull-request",
-        label: `Pull request #${job.pullRequest}`,
-        detail: "Open for review · not merged by Studio",
-      }
+    ? { kind: "pull-request", label: `Pull request #${job.pullRequest}`, detail }
     : undefined;
 const spec = (job: JobSummary, detail?: string): ContextObject => ({
   kind: "specification",
@@ -295,30 +299,69 @@ export interface JobContext {
 /**
  * The actor of one job as its record shows it now. Before a launch the dispatcher or the person is
  * shown, with the runner only named as configured; a coding agent is shown only for an attempt that
- * was recorded.
+ * was recorded. The words of the state are `jobStatus`'s own, so a row's tag and its actor never
+ * say two things. A record that cannot be read costs its own actor, never the screen (#214).
  */
 export function jobActor(
   job: JobSummary,
   attempts: readonly AttemptRecord[] = [],
   context: JobContext = {},
 ): ActorPresentation {
+  try {
+    return readJobActor(job, attempts, context);
+  } catch {
+    return unknownActor(
+      `job:${String((job as { jobId?: unknown } | null)?.jobId ?? "?")}:0`,
+      "This job's record could not be read",
+    );
+  }
+}
+
+const outcomeOf = (a: AttemptRecord | undefined): string | null =>
+  typeof a?.outcome === "string" ? a.outcome : (a?.outcome?.status ?? null);
+
+function readJobActor(
+  job: JobSummary,
+  attempts: readonly AttemptRecord[],
+  context: JobContext,
+): ActorPresentation {
+  const status = jobStatus(job);
   const last = attempts.at(-1);
   const recorded = last?.agent ?? job.agent ?? null;
   const attempt = last?.n ?? (job.attempts > 0 ? job.attempts : null);
-  const launched = job.attempts > 0 && last?.started !== false;
-  const revision = (attempt ?? 0) > 1;
+  // Whether an agent was started: the attempt's own record, else the launches the grant counted,
+  // else the attempts the queue counted.
+  const launched = last
+    ? last.started !== false
+    : job.launches
+      ? job.launches.used > 0
+      : job.attempts > 0;
+  const followUp = job.followUpOf ?? null;
+  const nth = (attempt ?? 0) > 1 ? `, attempt ${attempt}` : "";
+  const work: ContextObject = followUp
+    ? {
+        kind: "context",
+        label: `Follow-up round ${followUp.round}`,
+        detail: `After ${followUp.trigger === "ci" ? "failed checks" : "a review"} · ${refOf(job)}`,
+      }
+    : spec(job, attempt ? `Attempt ${attempt}` : undefined);
+  const doing = followUp
+    ? `Working on follow-up round ${followUp.round}`
+    : job.kind === "revision"
+      ? "Revising the change"
+      : "Implementing the specification";
+  const after = attempt ? `After attempt ${attempt}` : undefined;
   let d: Draft;
   if (job.manual?.state === "active")
     d = {
       kind: "human",
       role: "builder",
       state: "active",
-      label: { text: "Continued by you", tone: "info" },
       activityLabel: "You continue this job in your own terminal",
       object: {
         kind: "context",
         label: "The job's checkout",
-        detail: `Taken at ${job.manual.head.slice(0, 12)}`,
+        detail: job.manual.head ? `Taken at ${String(job.manual.head).slice(0, 12)}` : undefined,
       },
     };
   else if (job.intervention?.state === "pending")
@@ -328,7 +371,6 @@ export function jobActor(
             kind: "human",
             role: "guardian",
             state: "waiting-approval",
-            label: { text: "Permission requested", tone: "warn", state: "needs-input" },
             activityLabel: "A permission is asked of you",
             object: {
               kind: "rule",
@@ -344,7 +386,7 @@ export function jobActor(
             object: {
               kind: "question",
               label: "Question",
-              detail: `Asked in attempt ${attempt ?? "?"}`,
+              detail: attempt ? `Asked in attempt ${attempt}` : undefined,
             },
           };
   else
@@ -359,7 +401,7 @@ export function jobActor(
           object: {
             kind: "plan",
             label: `Approval request ${refOf(job)}`,
-            detail: "Nothing has been launched",
+            detail: launched ? undefined : "Nothing has been launched",
           },
         };
         break;
@@ -387,10 +429,8 @@ export function jobActor(
           kind: "agent",
           role: "builder",
           state: "active",
-          activityLabel: revision
-            ? `Revising, attempt ${attempt}`
-            : "Implementing the specification",
-          object: spec(job, attempt ? `Attempt ${attempt}` : undefined),
+          activityLabel: `${doing}${nth}`,
+          object: work,
         };
         break;
       case "verifying":
@@ -399,11 +439,7 @@ export function jobActor(
           role: "verifier",
           state: "verifying",
           activityLabel: "Validating the changes",
-          object: {
-            kind: "checks",
-            label: "The repository's validation",
-            detail: attempt ? `After attempt ${attempt}` : undefined,
-          },
+          object: { kind: "checks", label: "The repository's validation", detail: after },
         };
         break;
       case "delivering":
@@ -416,61 +452,89 @@ export function jobActor(
         };
         break;
       case "completed":
+        // What became of the pull request is the record's to say: waiting, merged or cleaned up.
         d = {
           kind: "dispatcher",
           role: "coordinator",
           state: "completed",
-          label: { text: "Job completed", tone: "ok", state: "complete" },
-          activityLabel: job.pullRequest
-            ? "Delivered for your review · not merged"
-            : "The job is completed",
-          object: pull(job) ?? { kind: "report", label: "Completion report", detail: refOf(job) },
+          activityLabel: status.headline,
+          object: pull(
+            job,
+            awaitingReview(job) ? "Waits for your review · merging is yours" : undefined,
+          ) ?? { kind: "report", label: "Completion report", detail: refOf(job) },
         };
         break;
       case "blocked":
-        d =
-          !launched || (!last && /^preflight/.test(job.reason ?? ""))
-            ? {
-                kind: "local-engine",
-                role: "guardian",
-                state: "blocked",
-                label: { text: "Blocked before launch", tone: "error", state: "blocked" },
-                activityLabel: "Stopped before any agent was launched",
-                object: {
-                  kind: "rule",
-                  label: "Launch check",
-                  detail: job.preflight?.check ?? job.reason ?? undefined,
-                },
-                reason: job.preflight?.reason ?? job.reason,
-              }
-            : {
-                kind: "agent",
-                role: "builder",
-                state: "blocked",
-                activityLabel: "Stopped and needs a look",
-                object: spec(job, attempt ? `Attempt ${attempt}` : undefined),
-                reason: job.reason,
-              };
-        break;
-      case "failed":
-        d = launched
+        d = !launched
           ? {
-              kind: "agent",
-              role: "builder",
-              state: "failed",
-              activityLabel: `Attempt ${attempt ?? "?"} failed`,
-              object: spec(job, attempt ? `Attempt ${attempt}` : undefined),
-              reason: job.reason,
+              kind: "local-engine",
+              role: "guardian",
+              state: "blocked",
+              activityLabel: "Stopped before any agent was launched",
+              object: {
+                kind: "rule",
+                label: "Launch check",
+                detail: job.preflight?.check ?? job.reason ?? undefined,
+              },
+              reason: job.preflight?.reason ?? job.reason,
             }
           : {
-              kind: "dispatcher",
-              role: "coordinator",
-              state: "failed",
-              activityLabel: "Failed before any agent ran",
-              object: spec(job),
+              kind: "agent",
+              role: "builder",
+              state: "blocked",
+              activityLabel: "Stopped and needs a look",
+              object: work,
               reason: job.reason,
             };
         break;
+      case "failed": {
+        const ended = outcomeOf(last);
+        const attemptFailed =
+          !!last &&
+          (ended === "failed" ||
+            last.exit?.timedOut === true ||
+            (typeof last.exit?.code === "number" && last.exit.code !== 0));
+        // Which part failed is said only where the record says it: validation by its reason, the
+        // attempt by its own outcome. Otherwise the job failed, and the agent is not blamed.
+        d = /^(verif|validation)/.test(job.reason ?? "")
+          ? {
+              kind: "local-engine",
+              role: "verifier",
+              state: "failed",
+              activityLabel: "Validation failed",
+              object: { kind: "checks", label: "The repository's validation", detail: after },
+              reason: job.reason,
+            }
+          : !launched
+            ? {
+                kind: "dispatcher",
+                role: "coordinator",
+                state: "failed",
+                activityLabel: "Failed before any agent ran",
+                object: spec(job),
+                reason: job.reason,
+              }
+            : attemptFailed
+              ? {
+                  kind: "agent",
+                  role: "builder",
+                  state: "failed",
+                  activityLabel: `Attempt ${attempt ?? "?"} ended in failure`,
+                  object: work,
+                  reason: job.reason,
+                }
+              : {
+                  kind: "dispatcher",
+                  role: "coordinator",
+                  state: "failed",
+                  activityLabel: attempt
+                    ? `The job failed after attempt ${attempt}`
+                    : "The job failed",
+                  object: work,
+                  reason: job.reason,
+                };
+        break;
+      }
       case "cancelled":
       case "superseded":
         d = {
@@ -485,7 +549,6 @@ export function jobActor(
           kind: "dispatcher",
           role: "coordinator",
           state: "unknown",
-          label: { text: "Outcome unknown", tone: "warn", state: "unknown" },
           activityLabel: "The outcome was not recorded · nothing is sent again",
           object: pull(job),
           reason: job.reason,
@@ -496,10 +559,16 @@ export function jobActor(
           kind: "unknown",
           role: "neutral",
           state: "unknown",
-          label: { text: job.state || "Unknown", tone: "warn", state: "unknown" },
           activityLabel: "A state this version does not know",
         };
     }
+  // A cancellation that was asked for is said, whatever is still recorded as going on.
+  if (
+    job.cancelRequested &&
+    ["queued", "preparing", "active", "verifying", "delivering"].includes(d.state)
+  )
+    d.activityLabel = status.headline;
+  d.label = status.label;
   const isAgent = d.kind === "agent";
   const client = recorded ?? context.configured ?? null;
   const clientSource: ActorPresentation["clientSource"] = recorded
@@ -521,9 +590,14 @@ export function jobActor(
     source: last ? "The job's record and its latest attempt" : "The queue's summary of the job",
     actualClient: client,
     clientSource,
+    clientNote:
+      clientSource === "configured"
+        ? launched
+          ? "the runner was not recorded"
+          : "not started"
+        : null,
     model: job.profile?.modelId ?? null,
     repositoryKey: context.repositoryKey ?? null,
-    head: job.reviewedHead ?? null,
     jobId: job.jobId,
     attemptId: attempt,
     sourceTime: last?.endedAt ?? last?.startedAt ?? job.updatedAt ?? null,
@@ -545,14 +619,14 @@ export interface AuditFacts {
   checks: readonly { id: string; state: string }[];
   /** Findings in its report, when read. */
   findings?: number | null;
-  /** The provider a deep audit's plan names, when it names one. */
-  provider?: string | null;
+  /** The client its report names as used, when a report was read. Never assumed. */
+  client?: string | null;
 }
 
 /**
  * Who audits. A quick audit is this computer's fixed checks: never an agent, whatever is installed.
- * A deep audit shows its agent only once the investigation was recorded as started; until then it
- * is planned.
+ * A deep audit shows an agent only once the investigation was recorded as started or ended with a
+ * result; until then it is planned. The agent is named only where a report names its client.
  */
 export function auditActor(
   run: AuditFacts | null,
@@ -566,13 +640,19 @@ export function auditActor(
     deep &&
     !!investigation &&
     ["running", "pass", "findings", "incomplete", "failed"].includes(investigation.state);
-  const done = run ? run.checks.filter((c) => !["pending", "running"].includes(c.state)).length : 0;
-  const commit = run?.commit.slice(0, 12);
+  const ended = run
+    ? run.checks.filter((c) => !["pending", "running"].includes(c.state)).length
+    : 0;
+  const about = run
+    ? `commit ${run.commit.slice(0, 12)}${run.current ? "" : " · not the newest"}`
+    : undefined;
+  // One thing while it runs: the count in it changes, the thing does not arrive again.
   const scope: ContextObject | undefined = run
     ? {
         kind: "checks",
-        label: `${done} of ${run.checks.length} checks recorded`,
-        detail: `commit ${commit}`,
+        key: `checks:${run.runId}`,
+        label: `${ended} of ${run.checks.length} checks ended`,
+        detail: about,
       }
     : undefined;
   let d: Draft;
@@ -594,7 +674,7 @@ export function auditActor(
           role: "inspector",
           state: "planned",
           activityLabel: deep ? "Planned · no agent launched" : "Planned · not started",
-          object: { kind: "plan", label: "Audit plan", detail: `commit ${commit}` },
+          object: { kind: "plan", label: "Audit plan", detail: about },
         };
         break;
       case "running":
@@ -606,7 +686,7 @@ export function auditActor(
           activityLabel: run.cancelRequested
             ? "Stopping the audit"
             : agentSeen && investigation?.state === "running"
-              ? "Investigating the repository"
+              ? "The agent's investigation is recorded as started"
               : "Running the selected checks",
           object: scope,
         };
@@ -621,7 +701,7 @@ export function auditActor(
             run.findings == null
               ? "The audit ended"
               : `${run.findings} finding${run.findings === 1 ? "" : "s"} recorded`,
-          object: { kind: "report", label: "Audit report", detail: `commit ${commit}` },
+          object: { kind: "report", label: "Audit report", detail: about },
         };
         break;
       case "incomplete":
@@ -660,26 +740,25 @@ export function auditActor(
           activityLabel: "A state this version does not know",
         };
     }
-  const provider = agentSeen ? (run?.provider ?? null) : null;
-  // A report of another commit is still a report: it is said to be of that commit, not out of date work.
-  const freshness: ActorFreshness = run && !run.current ? "stale" : "fresh";
+  const client = agentSeen ? (run?.client ?? null) : null;
+  // A report of a commit the ref has left was still read: it says which commit, and is not "out of date".
   return finish(`audit:${run?.runId ?? "none"}`, d, {
     who:
       d.kind === "agent"
-        ? `${clientName(provider) ?? "Agent"} · deep audit`
+        ? `${clientName(client) ?? "Agent"} · deep audit`
         : d.kind === "unknown"
           ? KINDS.unknown.name
           : deep
             ? "Checks on this computer · the agent is not started"
             : "Checks on this computer · not AI",
     source: run ? "The audit's record on this computer" : "No audit record",
-    actualClient: provider,
-    clientSource: provider ? "recorded" : "none",
+    actualClient: client,
+    clientSource: client ? "recorded" : "none",
     repositoryKey: context.repositoryKey ?? null,
     head: run?.commit ?? null,
     sourceTime: run?.updatedAt ?? null,
-    freshness,
     evidenceRef: run ? `audit:${run.runId}` : null,
+    reason: run && !run.current ? "The ref has moved since: this is about an older commit" : null,
   });
 }
 
@@ -729,8 +808,8 @@ export function findingActor(
 export interface RuleFacts {
   id: string;
   name: string;
-  /** Whether something is known to run it: a workflow, a hook, a check. */
-  enforced: "verified" | "configured" | "unknown";
+  /** Whether a validation command was seen to run it (governance.ts `enforcement`). */
+  runs: boolean;
   /** Whether the file is the base branch's own, another one, not there, or not readable. */
   standing: "base" | "other" | "missing" | "unreadable";
   /** Where the file stands, in the words of its own standing (governance.ts `standing`). */
@@ -738,7 +817,7 @@ export interface RuleFacts {
   head?: string | null;
 }
 
-/** The guardian of a rule: this computer's reading of a policy file. Configured is not enforced. */
+/** The guardian of a rule: this computer's reading of a policy file. Written down is not enforced. */
 export function ruleActor(
   rule: RuleFacts | null,
   context: { repositoryKey?: string | null } = {},
@@ -767,12 +846,9 @@ export function ruleActor(
           kind: "local-engine",
           role: "guardian",
           state: "idle",
-          label:
-            rule.enforced === "verified"
-              ? { text: "Known to run", tone: "ok" }
-              : rule.enforced === "configured"
-                ? { text: "Configured · not shown to run", tone: "neutral" }
-                : { text: "Enforcement unknown", tone: "warn", state: "unknown" },
+          label: rule.runs
+            ? { text: "Seen to run", tone: "ok" }
+            : { text: "Not seen to run", tone: "neutral" },
           activityLabel:
             rule.standing === "base"
               ? "The rule as the base branch has it"
@@ -786,7 +862,7 @@ export function ruleActor(
         };
   return finish(`rule:${context.repositoryKey ?? ""}:${rule?.id ?? "none"}`, d, {
     who: "Policy as read on this computer · not AI",
-    source: "The repository's policy files, and what is known to run them",
+    source: "The repository's policy files, and the validation commands that name them",
     repositoryKey: context.repositoryKey ?? null,
     head: rule?.head ?? null,
     evidenceRef: rule ? `rule:${rule.id}` : null,
@@ -796,7 +872,7 @@ export function ruleActor(
 /** One search of the committed knowledge, as the window holds it. */
 export interface SearchFacts {
   query: string;
-  state: "none" | "searching" | "results" | "empty" | "failed" | "unavailable";
+  state: "none" | "searching" | "results" | "empty" | "failed";
   hits?: number;
   commit?: string | null;
   /** How it was matched, where the index says: "bm25", "semantic". */
@@ -857,99 +933,12 @@ export function knowledgeActor(
       activityLabel: "The search could not be read",
       object: query,
     },
-    unavailable: {
-      kind: "local-engine",
-      role: "librarian",
-      state: "unknown",
-      label: { text: "No index", tone: "warn", state: "unknown" },
-      activityLabel: "This repository has no knowledge index",
-    },
   };
   return finish(`knowledge:${context.repositoryKey ?? ""}:${search.query}`, table[search.state], {
     who: "Index on this computer · not AI",
     source: "The repository's committed knowledge index",
     repositoryKey: context.repositoryKey ?? null,
     head: search.commit ?? null,
-  });
-}
-
-/** Recorded checks, counted by what each said. */
-export interface CheckFacts {
-  id: string;
-  passed: number;
-  failed: number;
-  skipped: number;
-  pending: number;
-  unknown: number;
-  head?: string | null;
-  /** Whether every required check reported: only then can "passed" mean validated. */
-  complete: boolean;
-}
-
-/** The verifier: recorded checks. Passed is said only when every one reported and none failed. */
-export function checkActor(
-  c: CheckFacts | null,
-  context: { repositoryKey?: string | null } = {},
-): ActorPresentation {
-  const total = c ? c.passed + c.failed + c.skipped + c.pending + c.unknown : 0;
-  const object: ContextObject | undefined = c
-    ? {
-        kind: "checks",
-        label: `${c.passed} passed · ${c.failed} failed${c.skipped ? ` · ${c.skipped} skipped` : ""}${c.pending ? ` · ${c.pending} pending` : ""}${c.unknown ? ` · ${c.unknown} unknown` : ""}`,
-        detail: c.head ? `commit ${c.head.slice(0, 12)}` : undefined,
-      }
-    : undefined;
-  const d: Draft =
-    !c || total === 0
-      ? {
-          kind: "local-engine",
-          role: "verifier",
-          state: "idle",
-          label: { text: "No checks recorded", tone: "neutral" },
-          activityLabel: "No check was recorded",
-        }
-      : c.failed > 0
-        ? {
-            kind: "local-engine",
-            role: "verifier",
-            state: "failed",
-            label: { text: "Checks failed", tone: "error", state: "failed" },
-            activityLabel: `${c.failed} check${c.failed === 1 ? "" : "s"} failed`,
-            object,
-          }
-        : c.pending > 0
-          ? {
-              kind: "local-engine",
-              role: "verifier",
-              state: "verifying",
-              label: { text: "Checks pending", tone: "info", state: "running" },
-              activityLabel: `${c.pending} check${c.pending === 1 ? "" : "s"} not reported yet`,
-              object,
-            }
-          : c.unknown > 0 || !c.complete
-            ? {
-                kind: "local-engine",
-                role: "verifier",
-                state: "unknown",
-                label: { text: "Not all checks known", tone: "warn", state: "unknown" },
-                activityLabel: "Some checks did not report: not validated",
-                object,
-              }
-            : {
-                kind: "local-engine",
-                role: "verifier",
-                state: "completed",
-                label: { text: "Checks passed", tone: "ok", state: "complete" },
-                activityLabel: c.skipped
-                  ? `Passed, ${c.skipped} skipped`
-                  : "Every recorded check passed",
-                object,
-              };
-  return finish(`checks:${context.repositoryKey ?? ""}:${c?.id ?? "none"}`, d, {
-    who: "Recorded checks · not AI",
-    source: "The checks as they were recorded",
-    repositoryKey: context.repositoryKey ?? null,
-    head: c?.head ?? null,
   });
 }
 
@@ -1076,11 +1065,14 @@ export interface Seen {
   /** The identity of what it holds: another one is an arrival. */
   objectKey?: string | null;
 }
+/** What makes a held thing the same one: its own key, else its kind and words. */
+export const objectKey = (o: ContextObject | undefined): string | null =>
+  o ? (o.key ?? `${o.kind}:${o.label}`) : null;
 export const seenOf = (a: ActorPresentation): Seen => ({
   stableId: a.stableId,
   state: a.state,
   freshness: a.freshness,
-  objectKey: a.object ? `${a.object.kind}:${a.object.label}` : null,
+  objectKey: objectKey(a.object),
 });
 
 /** What an actor is about, whichever attempt: `job:<id>` of `job:<id>:<attempt>`. */
@@ -1243,35 +1235,48 @@ export interface Handoff {
 
 /**
  * The handoff a job's recorded state stands for: who passed what to whom to get here. Only the
- * four the lifecycle records; anything else has none.
+ * four the lifecycle records, and each only where its own condition is recorded: an attempt for the
+ * agent, a return for the person's own changes, a pull request that still waits for a review.
  */
 export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | null {
-  const runner =
-    (actor.clientSource === "recorded" ? clientName(actor.actualClient) : null) ?? "the agent";
+  const named = actor.clientSource === "recorded" ? clientName(actor.actualClient) : null;
   const side = (role: ActorRole, kind: ActorKind, who: string) => ({ role, kind, who });
   const dispatcher = side("coordinator", "dispatcher", "Dispatcher");
-  const agent = side("builder", "agent", runner);
+  const agent = side("builder", "agent", named ?? "the agent");
   const verifier = side("verifier", "local-engine", "Validation");
-  const you = side("guardian", "human", "You");
   const make = (
     from: Handoff["from"],
     to: Handoff["to"],
     object: ContextObject,
     text: string,
   ): Handoff => ({ id: `${actor.stableId}:${actor.state}`, from, to, object, text });
-  if (actor.freshness !== "fresh") return null;
+  if (actor.freshness !== "fresh" || job.cancelRequested) return null;
   switch (job.state) {
     case "running":
-      return actor.kind === "agent"
-        ? make(dispatcher, agent, spec(job), `The dispatcher handed the specification to ${runner}`)
+      return actor.kind === "agent" && actor.attemptId && actor.object
+        ? make(
+            dispatcher,
+            agent,
+            actor.object,
+            `The dispatcher handed ${actor.object.kind === "specification" ? "the specification" : "the follow-up"} to ${named ?? "the agent"}`,
+          )
         : null;
     case "verifying":
-      return make(
-        agent,
-        verifier,
-        { kind: "changes", label: "The attempt's changes" },
-        `${runner}'s changes are with validation`,
-      );
+      if (job.manual?.state === "returned")
+        return make(
+          side("builder", "human", "You"),
+          verifier,
+          { kind: "changes", label: "Your changes" },
+          "The changes you returned are with validation",
+        );
+      return actor.attemptId
+        ? make(
+            agent,
+            verifier,
+            { kind: "changes", label: "The attempt's changes" },
+            `${named ? `${named}'s` : "The agent's"} changes are with validation`,
+          )
+        : null;
     case "delivering":
       return make(
         verifier,
@@ -1280,10 +1285,10 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
         "Validation handed its result to the dispatcher for delivery",
       );
     case "completed":
-      return job.pullRequest
+      return awaitingReview(job)
         ? make(
             dispatcher,
-            you,
+            side("guardian", "human", "You"),
             pull(job) as ContextObject,
             `Pull request #${job.pullRequest} is with you for review`,
           )

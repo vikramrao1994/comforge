@@ -98,9 +98,10 @@ const starting = computed(() => audits.planning || (audits.running && !live.valu
 const report = computed(() => audits.report);
 const findings = computed(() => report.value?.findings ?? null);
 // Who audited (#227): fixed checks on this computer, and an agent only where its investigation was recorded.
-const auditor = computed(() => auditActor(run.value ? { ...run.value, provider: run.value.mode === "deep" ? "claude-code" : null } : null));
+// The agent is named only where the report names the client it used.
+const auditor = computed(() => auditActor(run.value ? { ...run.value, client: report.value?.usage?.client ?? null, findings: report.value ? report.value.findings.length : null } : null));
 const auditorWords = computed(() =>
-  run.value?.mode !== "deep" ? "fixed checks on this computer, not AI" : auditor.value.kind === "agent" ? `fixed checks and ${identity(auditor.value.actualClient).name}` : "fixed checks; the agent did not start",
+  run.value?.mode !== "deep" ? "fixed checks on this computer, not AI" : auditor.value.kind === "agent" ? `fixed checks and an agent${auditor.value.actualClient ? ` (${identity(auditor.value.actualClient).name})` : ""}` : "fixed checks; no agent investigation is recorded",
 );
 const covered = computed(
   () => SCOPES.filter((s) => (run.value?.checks ?? []).some((c) => c.scope === s.value && (c.state === "pass" || c.state === "findings"))).length,

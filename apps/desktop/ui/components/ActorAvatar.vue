@@ -5,6 +5,7 @@
  * never taken for one: this computer's checks and the dispatcher are a tile with the glyph of
  * their responsibility, the window's guidance and the person a round one. The shape tells the kind
  * and the glyph the role; the words beside it say both. Decorative unless `label` is given.
+ * The edge of a tile takes the tone of the state's own words (the tag beside it), never a tone of its own.
  * Nothing loops: a face changes once when the recorded state does, and `still` makes it change at once.
  */
 import { computed } from "vue";
@@ -32,6 +33,7 @@ const glyph = computed(() => GLYPHS[props.actor.kind as keyof typeof GLYPHS] ?? 
     :data-kind="actor.kind"
     :data-role="actor.role"
     :data-state="actor.state"
+    :data-tone="actor.label.tone"
     :data-expression="actor.expression"
     :data-size="size"
     :data-still="still || undefined"

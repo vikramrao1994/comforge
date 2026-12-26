@@ -97,7 +97,7 @@ test("a change of record moves once, for at most 520 ms, in opacity, transform o
   }
   // What the last record says is what is shown: a later attempt, by its own number.
   await expect(page.locator(scene)).toContainText("Claude Code · attempt 2");
-  await expect(page.locator(scene)).toContainText("Revising, attempt 2");
+  await expect(page.locator(scene)).toContainText("Revising the change, attempt 2");
 });
 
 test("the same record read again, and an out-of-date read, move nothing; the facts say which it is", async ({ page }) => {
@@ -136,7 +136,7 @@ test("a stop is whole in its first frame: the words and the thing held are not f
       }),
     );
   }, scene);
-  expect(first.text).toContain("Attempt 1 failed");
+  expect(first.text).toContain("The job failed after attempt 1");
   expect(first.opacity).toBe("1");
 });
 
@@ -154,9 +154,9 @@ test("with reduced motion every record is there at once, with the same words", a
     "Implementing the specification",
     "Validating the changes",
     "Delivering the pull request",
-    "Delivered for your review · not merged",
-    "Attempt 1 failed",
-    "Revising, attempt 2",
+    "Pull request #57 is open for your review.",
+    "The job failed after attempt 1",
+    "Revising the change, attempt 2",
   ]);
 });
 
@@ -165,9 +165,9 @@ test("a change of record is said once to assistive technology, and not again by 
   const said = page.locator(`${scene} [role="status"]`);
   await expect(said).toHaveText("");
   await step(page, "next");
-  await expect(said).toHaveText("Preparing: Preparing the checkout and the context");
+  await expect(said).toHaveText("Starting: Preparing the checkout and the context");
   await step(page, "same");
-  await expect(said).toHaveText("Preparing: Preparing the checkout and the context");
+  await expect(said).toHaveText("Starting: Preparing the checkout and the context");
 });
 
 test("in the queue, a job that goes on to validation changes who acts, without a reload", async ({ page }) => {
