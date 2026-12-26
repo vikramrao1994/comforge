@@ -39,7 +39,7 @@ const glyph = computed(() => GLYPHS[props.actor.kind as keyof typeof GLYPHS] ?? 
     :aria-label="label"
     :aria-hidden="label ? undefined : 'true'"
   >
-    <AgentAvatar v-if="face" :identity="who" :size="size" :tone="badge ? actor.label.tone : null" :active="isObserved(actor)" :expression="actor.expression === 'settled' ? 'idle' : actor.expression" />
+    <AgentAvatar v-if="face" :identity="who" :size="size" :tone="badge ? actor.label.tone : null" :active="isObserved(actor) && actor.clientSource === 'recorded'" :expression="actor.expression === 'settled' ? 'idle' : actor.expression" />
     <span v-else class="actor-tile"><UIcon :name="glyph" aria-hidden="true" /></span>
     <span v-if="face && size >= 32 && actor.role !== 'neutral'" class="actor-role"><UIcon :name="ROLES[actor.role].icon" aria-hidden="true" /></span>
   </span>

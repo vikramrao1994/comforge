@@ -20,7 +20,8 @@ import FactGroup from "./FactGroup.vue";
 const props = withDefaults(defineProps<{ actor: ActorPresentation; handoff?: Handoff | null; size?: 44 | 64; plain?: boolean }>(), { handoff: null, size: 44, plain: false });
 const { beat, said } = beats(() => props.actor);
 const role = computed(() => (props.actor.role === "neutral" ? null : ROLES[props.actor.role]));
-const configured = computed(() => (props.actor.clientSource === "configured" && props.actor.kind !== "agent" ? identity(props.actor.actualClient).name : null));
+// A runner that is only configured: named as that, whoever acts, and never as the one at work.
+const configured = computed(() => (props.actor.clientSource === "configured" ? identity(props.actor.actualClient).name : null));
 const facts = computed<Fact[]>(() => {
   const a = props.actor;
   return [
@@ -41,7 +42,7 @@ const facts = computed<Fact[]>(() => {
   <div class="actor-scene" role="group" :aria-label="`${role?.name ?? KINDS[actor.kind].name}: ${actor.activityLabel}`" :data-state="actor.state" :data-kind="actor.kind" :data-size="size">
     <ActorAvatar :actor="actor" :size="size" :still="beat.beat === 'none'" />
     <div class="actor-words">
-      <p class="actor-who"><b v-if="role">{{ role.name }}</b><span>{{ actor.who }}</span><small v-if="configured">{{ configured }} configured · not started</small><slot name="beside" /></p>
+      <p class="actor-who"><b v-if="role">{{ role.name }}</b><span>{{ actor.who }}</span><small v-if="configured">{{ configured }} configured{{ actor.kind === "agent" ? " · the runner was not recorded" : " · not started" }}</small><slot name="beside" /></p>
       <p v-if="!plain" class="actor-activity">{{ actor.activityLabel }}</p>
       <!-- What it holds comes in once, when a record brought it; a refresh that read the same keeps the element. -->
       <div v-if="actor.object || handoff" class="actor-held">

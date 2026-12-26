@@ -340,7 +340,7 @@ export function jobActor(
             kind: "human",
             role: "builder",
             state: "waiting-input",
-            activityLabel: "A question waits for your answer",
+            activityLabel: "A question from the agent waits for you",
             object: {
               kind: "question",
               label: "Question",
@@ -507,7 +507,8 @@ export function jobActor(
     : client
       ? "configured"
       : "none";
-  const name = clientName(client);
+  // Named only as recorded: a runner that is merely configured is never said to be the one at work.
+  const name = clientName(recorded);
   const who = isAgent
     ? `${name ?? "Agent not recorded"}${attempt ? ` · attempt ${attempt}` : ""}`
     : d.kind === "human"
@@ -560,7 +561,11 @@ export function auditActor(
   const mode = run?.mode ?? context.mode ?? "quick";
   const deep = mode === "deep";
   const investigation = run?.checks.find((c) => c.id === "deep.investigation");
-  const agentSeen = deep && !!investigation && investigation.state !== "pending";
+  // Recorded as started: running, or ended with a result. Not checked, not applicable and cancelled before it ran are not.
+  const agentSeen =
+    deep &&
+    !!investigation &&
+    ["running", "pass", "findings", "incomplete", "failed"].includes(investigation.state);
   const done = run ? run.checks.filter((c) => !["pending", "running"].includes(c.state)).length : 0;
   const commit = run?.commit.slice(0, 12);
   const scope: ContextObject | undefined = run
@@ -1241,7 +1246,8 @@ export interface Handoff {
  * four the lifecycle records; anything else has none.
  */
 export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | null {
-  const runner = clientName(actor.actualClient) ?? "the agent";
+  const runner =
+    (actor.clientSource === "recorded" ? clientName(actor.actualClient) : null) ?? "the agent";
   const side = (role: ActorRole, kind: ActorKind, who: string) => ({ role, kind, who });
   const dispatcher = side("coordinator", "dispatcher", "Dispatcher");
   const agent = side("builder", "agent", runner);

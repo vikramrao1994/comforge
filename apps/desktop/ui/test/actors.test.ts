@@ -110,6 +110,13 @@ describe("the actor of a job", () => {
     expect(jobActor(job({ state: "ready", authorized: true })).activityLabel).toMatch(/not launched/);
   });
 
+  test("a runner that is only configured is never named as the one at work, even while the job runs", () => {
+    const j = job({ state: "running", attempts: 1, agent: null });
+    const a = jobActor(j, [], { configured: "claude-code" });
+    expect([a.kind, a.who, a.clientSource]).toEqual(["agent", "Agent not recorded · attempt 1", "configured"]);
+    expect(handoffOf(a, j)?.text).toBe("The dispatcher handed the specification to the agent");
+  });
+
   test("a recorded runner is named with its attempt, model as approved, and a stable identity", () => {
     const j = job({ state: "running", attempts: 2, agent: "claude-code", profile: { client: "claude-code", modelId: "model-x" } });
     const a = jobActor(j, [attempt(1, "codex"), attempt(2, "claude-code", { endedAt: null })], { repositoryKey: "widgets" });
@@ -205,6 +212,12 @@ describe("the actor of an audit", () => {
     expect([fixedFirst.kind, fixedFirst.who]).toEqual(["local-engine", "Checks on this computer · the agent is not started"]);
     const going = auditActor(run({ mode: "deep", provider: "claude-code", checks: [{ id: "deep.investigation", state: "running" }] }));
     expect([going.kind, going.who, going.activityLabel]).toEqual(["agent", "Claude Code · deep audit", "Investigating the repository"]);
+    // An investigation that never ran (no isolation, not applicable, cancelled first) is not an agent.
+    for (const state of ["pending", "not-checked", "not-applicable", "cancelled"])
+      expect([
+        state,
+        auditActor(run({ mode: "deep", state: "completed", provider: "claude-code", checks: [{ id: "deep.investigation", state }] })).kind,
+      ]).toEqual([state, "local-engine"]);
     // The provider is named only as the plan names it: none recorded, none invented.
     expect(auditActor(run({ mode: "deep", checks: [{ id: "deep.investigation", state: "running" }] })).who).toBe("Agent · deep audit");
   });

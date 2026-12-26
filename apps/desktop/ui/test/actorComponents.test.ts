@@ -42,6 +42,11 @@ describe("ActorAvatar", () => {
   test("a runner that is only configured is never drawn, and an agent whose runner was not recorded has a neutral face", () => {
     const w = mount(ActorAvatar, { props: { actor: of({ state: "running", attempts: 1, agent: null }, { configured: "claude-code" }) }, ...plugins });
     expect(w.find(".agent-avatar").attributes("data-variant")).toBe("none");
+    // Running is recorded, the runner is not: nothing is lit for a runner nobody recorded.
+    expect(w.find(".agent-avatar").attributes("data-active")).toBeUndefined();
+    const scene = mount(ActorScene, { props: { actor: of({ state: "running", attempts: 1, agent: null }, { configured: "claude-code" }) }, ...plugins }).text();
+    expect(scene).toContain("Agent not recorded · attempt 1");
+    expect(scene).toContain("Claude Code configured · the runner was not recorded");
   });
 
   test("eyes are lit only for an observed activity, never from an out-of-date read", () => {

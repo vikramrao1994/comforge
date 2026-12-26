@@ -226,6 +226,274 @@
       "idle"
     ]
   },
+  "actors": {
+    "kinds": {
+      "agent": {
+        "name": "Coding agent",
+        "note": "A coding agent's process, started by the dispatcher or by you."
+      },
+      "local-engine": {
+        "name": "Checks on this computer",
+        "note": "Fixed checks that run on this computer. Not AI: no model is asked."
+      },
+      "dispatcher": {
+        "name": "Dispatcher",
+        "note": "The dispatcher's own record of the queue. Not AI."
+      },
+      "guide": {
+        "name": "Studio",
+        "note": "This window's own guidance. Not AI, and it starts nothing."
+      },
+      "human": {
+        "name": "You",
+        "note": "A decision or a step that is yours."
+      },
+      "unknown": {
+        "name": "Not recorded",
+        "note": "The record does not say what acted."
+      }
+    },
+    "roles": {
+      "builder": {
+        "name": "Builder",
+        "does": "Implements the specification",
+        "icon": "i-lucide-wrench"
+      },
+      "inspector": {
+        "name": "Inspector",
+        "does": "Audits the repository",
+        "icon": "i-lucide-heart-pulse"
+      },
+      "guardian": {
+        "name": "Guardian",
+        "does": "Rules, permissions and approvals",
+        "icon": "i-lucide-shield-check"
+      },
+      "librarian": {
+        "name": "Librarian",
+        "does": "Finds what the repository recorded",
+        "icon": "i-lucide-book-open"
+      },
+      "verifier": {
+        "name": "Verifier",
+        "does": "Validation and checks",
+        "icon": "i-lucide-check-check"
+      },
+      "coordinator": {
+        "name": "Coordinator",
+        "does": "Queue, handoffs and delivery",
+        "icon": "i-lucide-workflow"
+      },
+      "neutral": {
+        "name": "Not recorded",
+        "does": "No responsibility is recorded",
+        "icon": "i-lucide-circle"
+      }
+    },
+    "states": {
+      "idle": {
+        "label": "Ready",
+        "tone": "neutral",
+        "expression": "idle"
+      },
+      "planned": {
+        "label": "Planned · not started",
+        "tone": "neutral",
+        "expression": "idle"
+      },
+      "queued": {
+        "label": "Queued",
+        "tone": "neutral",
+        "expression": "idle"
+      },
+      "preparing": {
+        "label": "Preparing",
+        "tone": "info",
+        "expression": "working"
+      },
+      "active": {
+        "label": "Running",
+        "tone": "info",
+        "expression": "working"
+      },
+      "waiting-input": {
+        "label": "Needs an answer",
+        "tone": "warn",
+        "expression": "attentive"
+      },
+      "waiting-approval": {
+        "label": "Approval required",
+        "tone": "warn",
+        "expression": "attentive"
+      },
+      "verifying": {
+        "label": "Verifying",
+        "tone": "info",
+        "expression": "working"
+      },
+      "delivering": {
+        "label": "Delivering",
+        "tone": "info",
+        "expression": "working"
+      },
+      "blocked": {
+        "label": "Blocked",
+        "tone": "error",
+        "expression": "alarmed"
+      },
+      "failed": {
+        "label": "Failed",
+        "tone": "error",
+        "expression": "alarmed"
+      },
+      "cancelled": {
+        "label": "Cancelled",
+        "tone": "neutral",
+        "expression": "idle"
+      },
+      "completed": {
+        "label": "Completed",
+        "tone": "ok",
+        "expression": "settled"
+      },
+      "stale": {
+        "label": "Out of date",
+        "tone": "warn",
+        "expression": "idle"
+      },
+      "unknown": {
+        "label": "Unknown",
+        "tone": "warn",
+        "expression": "idle"
+      }
+    },
+    "motion": [
+      {
+        "change": "first sight, reload, remount, reconnect",
+        "trigger": "the first read of a record",
+        "key": "stableId",
+        "shows": "the state as it is",
+        "role": "none",
+        "ms": 0,
+        "reducedMotion": "the same"
+      },
+      {
+        "change": "the same record read again",
+        "trigger": "a refresh or a duplicate event",
+        "key": "stableId + state + object",
+        "shows": "nothing changes",
+        "role": "none",
+        "ms": 0,
+        "reducedMotion": "the same"
+      },
+      {
+        "change": "→ planned, queued, idle, cancelled",
+        "trigger": "the queue or the run's state",
+        "key": "stableId + state",
+        "shows": "a resting face, its words",
+        "role": "none",
+        "ms": 0,
+        "reducedMotion": "the same"
+      },
+      {
+        "change": "→ stale, unknown",
+        "trigger": "a failed read; a state not known",
+        "key": "stableId + freshness",
+        "shows": "a resting face, qualified words",
+        "role": "none",
+        "ms": 0,
+        "reducedMotion": "the same"
+      },
+      {
+        "change": "queued → preparing",
+        "trigger": "job state claimed or preparing",
+        "key": "job + attempt",
+        "shows": "the context arrives once",
+        "role": "arrival",
+        "ms": 520,
+        "reducedMotion": "there at once"
+      },
+      {
+        "change": "preparing → active",
+        "trigger": "job state running",
+        "key": "job + attempt",
+        "shows": "the specification arrives, eyes lit",
+        "role": "arrival",
+        "ms": 520,
+        "reducedMotion": "there at once"
+      },
+      {
+        "change": "active → verifying",
+        "trigger": "job state verifying",
+        "key": "job + attempt",
+        "shows": "the checks arrive, handed to the verifier",
+        "role": "arrival",
+        "ms": 520,
+        "reducedMotion": "there at once"
+      },
+      {
+        "change": "verifying → delivering",
+        "trigger": "job state delivering",
+        "key": "job + attempt",
+        "shows": "the pull request arrives, handed to the coordinator",
+        "role": "arrival",
+        "ms": 520,
+        "reducedMotion": "there at once"
+      },
+      {
+        "change": "→ waiting-input, waiting-approval",
+        "trigger": "a pending intervention; awaiting authorization",
+        "key": "job + request",
+        "shows": "the face looks up, the question arrives",
+        "role": "arrival",
+        "ms": 520,
+        "reducedMotion": "there at once"
+      },
+      {
+        "change": "→ blocked, failed",
+        "trigger": "job or run state",
+        "key": "job + attempt",
+        "shows": "the face changes once; nothing comes in",
+        "role": "state",
+        "ms": 240,
+        "reducedMotion": "there at once"
+      },
+      {
+        "change": "→ completed",
+        "trigger": "job or run state completed",
+        "key": "job + attempt",
+        "shows": "the face settles, the report arrives",
+        "role": "arrival",
+        "ms": 520,
+        "reducedMotion": "there at once"
+      },
+      {
+        "change": "a later attempt",
+        "trigger": "a new attempt record",
+        "key": "job + attempt",
+        "shows": "another actor, the earlier one kept in the history",
+        "role": "arrival",
+        "ms": 520,
+        "reducedMotion": "there at once"
+      },
+      {
+        "change": "window hidden or screen left",
+        "trigger": "visibility, unmount",
+        "key": "—",
+        "shows": "the latest state when it is seen again",
+        "role": "none",
+        "ms": 0,
+        "reducedMotion": "the same"
+      }
+    ],
+    "rules": [
+      "Only a recorded coding agent is drawn with a face; checks on this computer, the dispatcher, the window's guidance and the person are not.",
+      "A role is a way of showing a responsibility, never another worker.",
+      "A configured runner is named as configured and not started; a quick audit is never an agent.",
+      "Completed is not validated, approved or merged; configured is not enforced; an unknown outcome is never said to be sent again.",
+      "Nothing moves on a first read, a duplicate, a reconnect, an out-of-date read or in a hidden window."
+    ]
+  },
   "rules": [
     "Every state comes from the dispatcher's record; nothing is inferred from visibility, animation or elapsed time.",
     "A configured agent is not a working agent: only a recorded runner on a running job is shown as working.",

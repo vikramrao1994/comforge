@@ -80,6 +80,9 @@ own small actions are icon actions. Muted words on a tint take the toned step, s
 | `FactGroup` | facts as glyph, short label and value | the value is the record's or the configuration's, never inferred from the glyph; one description list |
 | `AgentAvatar` | an agent's face (#201, R8) | the website's component (`apps/website/app/components/AgentAvatar.vue`, with `utils/agentIdentity.ts`), one source for the site and the window since #203, imported by path like the logo; one original robot silhouette in inline SVG, its accent the runner's identity token; a badge with the status tone; eyes lit only for an observed activity; decorative (`aria-hidden`) when words beside it name the agent, `label` otherwise; nothing loops |
 | `AgentIdentity` | an agent with its name and observed state | `agents.ts` decides the state from the record (`presence`; the identity and its expressions are the website's `agentIdentity.ts`, re-exported); "configured" says nothing was recorded yet; never online, available or a model; a handoff only where a later attempt names another runner (`handoffs`) |
+| `ActorAvatar` | who acts, drawn (#227) | `actors.ts` decides the kind, the role and the state from the record; only a recorded coding agent has the face (`AgentAvatar`), in its runner's accent, with its role at the shoulder from 32 px; every other kind is a tile without a face: square for this computer's checks, a double edge for the dispatcher, round for the person, round and dashed for Studio's guidance, dashed for what is not recorded; the glyph is the role's; decorative unless `label` is given; 18, 24 and 32 px in rows, 44 and 64 px in a scene |
+| `ActorScene`, `ContextObject`, `ActorHandoff` | one actor in its context (#227) | who acts and as what, what is observed, the recorded thing it is about, the recorded handoff that led here; where it is read from under **Who this is, and where it comes from** (kind, role, client as recorded or configured, model as approved, attempt, commit, source, time, freshness); what is not a coding agent says "not AI"; one per focused context; no action of its own; a change of record is shown once and said once (`motion.ts` `beats`) |
+| `ActorSummary` | every job by where it stands, with who is in each group (#227) | the queue's own phases and counts, across repositories; a count opens exactly those jobs; shown where there is more than one repository, since one repository's row already says it |
 | `PreferenceRow` | one preference on one row (#201) | label, optional one-line description, the control aligned at the end, at least 44 px; a boolean is a `role="switch"` named by its label; it shows what the native side saved, busy while a save is in flight, never flipped first |
 | `ChoiceControl` | a small exclusive choice (#201) | a segmented radio group, one tab stop, arrows choose; two to four short options, a longer list is a select |
 | `EventTimeline` | recorded events, newest first, bounded | rows read after mount slide in once; none animate on mount |
@@ -97,6 +100,31 @@ own small actions are icon actions. Muted words on a tint take the toned step, s
 | `ActivityPanel` | the activity history behind the bell | a native `<dialog>` sheet; read state is ids only; reading changes nothing about a job |
 | `CommandPalette` | Cmd/Ctrl+K | a native `<dialog>` with the combobox pattern; every item navigates (`commands.ts`); focus returns to the opener |
 | `MarkdownView` | a specification's preview | a token tree (`markdown.ts`) rendered by text interpolation: no HTML, no image fetch, no followed link |
+
+### Actors
+
+`ui/actors.ts` says who acts, as what and in which recorded state, for every screen (#227). Three
+things are kept apart. The **kind** is what acts: a coding agent's process, this computer's fixed
+checks, the dispatcher, Studio's own guidance, the person, or not recorded. The **role** is the
+responsibility it is shown in: Builder, Inspector, Guardian, Librarian, Verifier, Coordinator, or
+none. A role is a way of drawing, never another worker: no role starts, owns or runs anything. The
+**state** is what was recorded, with its freshness beside it.
+
+- A coding agent is shown only for an attempt that was recorded. Before a launch the dispatcher or
+  the person is shown, and the configured runner is named as "configured · not started".
+- A quick audit is this computer's checks, whatever is installed. A deep audit shows its agent only
+  once its investigation was recorded as started.
+- A rule that is only configured is not said to run, and a file that is not known to be the base
+  branch's is not said to be it or to differ from it. Passed is said only when every check reported.
+- Completed is not validated, approved or merged; an unknown outcome is never said to be sent again.
+- An actor says what is observed ("Validating the changes"). It never says a thought, a reason, a
+  tool call, a percentage or a time left that no record holds.
+- A scene offers no action. Starting, approving, retrying and copying stay where they were, behind
+  the same confirmations.
+
+A screen without an actor has none because none would say anything its words do not: Settings, the
+command palette, the top bar, the activity panel, a failed screen, an update, the specification
+composer and the artifact viewer. They use the same states, glyphs and motion classes.
 
 The component gallery shows each of them in every variant, both themes, over synthetic data:
 `bunx vite --config vite.preview.config.ts`, then `preview.html?view=gallery`. It is part of the
@@ -230,6 +258,8 @@ A hand-written record repeats the mistake it should catch.
 | `arrive-enter-*` | `--motion-slow`, entrance | a newly recorded activity row, or the findings of an audit that ended while it was watched (#223), with a line at the edge that fades once, its words there from the first frame; never on the first read or the read after a reconnect (`.feed-quiet`), never repeated by a refresh |
 | `.switch`, `.switch-thumb` | `--motion-fast`, standard | a preference switch changes, after the native side saved it |
 | `.agent-avatar .eye`, `.mouth`, `.agent-badge` | `--motion-base` and `--motion-fast`, standard | an agent's recorded state changes its face and its badge; once, never a pulse |
+| `.actor-avatar` face and `.actor-tile` | `--motion-base`, standard | the record of the same job, audit or rule changed its state: the face or the tile's edge changes once; at once (`data-still`) on the first look, for the same record read again, into a state that rests (planned, queued, idle, cancelled, out of date, unknown), out of a stale read, for another job in the same place, and while the window is hidden (`actors.ts` `motionFor`, `motion.ts` `beats`) |
+| `arrive-enter-*` in an `ActorScene` | `--motion-slow`, entrance | the thing an actor holds, when a record brought another one (the context, the specification, the checks, the pull request, a question, a report); never for a stop (blocked, failed), which only changes the face; the words are there from the first frame |
 | `.chip` (shared) | `--motion-press`, standard | a button presses |
 | `.tabs [role="tab"]::after`, `.graph-node::after` | `--motion-fast`, standard | the mark of the chosen tab or domain: drawn in each, shown by its opacity |
 | `.task`, `.graph-line`, `.fold > summary::before` | `--motion-fast` | a task answers the pointer, the chosen domain's imports light up, a folded part's arrow turns; its content is there at once |
@@ -258,6 +288,8 @@ bun run test:e2e                         # WebKit and Chromium: CSP, axe in both
 
 `ui/test/design.test.ts` runs the website's `check:design` rules over the window's sources, with
 the window's timer owners and signal owner as options, and adds its own: no keyframes, every named
-transition defined, the reduce-motion collapse covering every token. On demand only:
+transition defined, the reduce-motion collapse covering every token. `ui/test/actors.test.ts` and
+`ui/test/actorComponents.test.ts` hold the actor tables and what moves when; `e2e/choreography.spec.ts`
+checks the same in both engines. On demand only:
 `e2e/capture.spec.ts` (every screen, both themes, two window sizes), `e2e/measure.spec.ts` and
 `ui/test/render.measure.test.ts` (costs; [desktop UX 002](../reports/desktop-ux-002.md#measurements)).
