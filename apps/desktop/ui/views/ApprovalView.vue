@@ -209,7 +209,7 @@ async function approve() {
       <h1 tabindex="-1">Review authorization</h1>
       <p v-if="job" class="lead">{{ job.repository }} · Issue #{{ job.issue }} · {{ job.ticket }}</p>
       <!-- The decision is yours (#227): who decides, on what, and that nothing was launched. -->
-      <ActorScene v-if="job" :key="jobId" :actor="jobActor(job, [], { stale: store.stale })" class="mt-2" />
+      <ActorScene v-if="job" :key="jobId" :actor="jobActor(job, [], { stale: store.stale })" compact :held="false" class="mt-2" />
     </div>
     <StatusTag v-if="job" :label="jobLabel(job)" />
   </div>

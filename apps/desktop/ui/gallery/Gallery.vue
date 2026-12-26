@@ -280,8 +280,8 @@ const cycle = () => {
         <h3 id="g-actor-steps">One job, record by record</h3>
         <p class="muted">Each press is one recorded change. Reading the same record again, or an out-of-date read, moves nothing.</p>
         <div class="bar" role="group" aria-labelledby="g-actor-steps">
-          <UButton size="sm" color="neutral" variant="outline" data-step="previous" :disabled="stepAt === 0" @click="stepAt -= 1">Previous record</UButton>
-          <UButton size="sm" color="neutral" variant="outline" data-step="next" :disabled="stepAt === STEPS.length - 1" @click="stepAt += 1">Next record</UButton>
+          <UButton size="sm" color="neutral" variant="outline" data-step="previous" :aria-disabled="stepAt === 0 || undefined" @click="stepAt = Math.max(0, stepAt - 1)">Previous record</UButton>
+          <UButton size="sm" color="neutral" variant="outline" data-step="next" :aria-disabled="stepAt === STEPS.length - 1 || undefined" @click="stepAt = Math.min(STEPS.length - 1, stepAt + 1)">Next record</UButton>
           <UButton size="sm" color="neutral" variant="outline" data-step="same" @click="stepAt = Number(stepAt)">Read the same again</UButton>
           <UButton size="sm" color="neutral" variant="outline" data-step="stale" :aria-pressed="stale" @click="stale = !stale">Out-of-date read</UButton>
           <small class="muted" data-step-at>{{ stepAt + 1 }} of {{ STEPS.length }}: {{ STEPS[stepAt]?.state }}</small>

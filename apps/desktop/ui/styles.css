@@ -900,9 +900,11 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .actor-avatar[data-size="32"] { --actor-size: 32px; }
 .actor-avatar[data-size="44"] { --actor-size: 44px; }
 .actor-avatar[data-size="64"] { --actor-size: 64px; }
-.actor-tile { display: grid; place-items: center; width: var(--actor-size); height: var(--actor-size); border: 1.5px solid var(--ui-border-accented); border-radius: 22%; background: var(--surface-inset); color: var(--ui-text-toned); transition: border-color var(--motion-base) var(--motion-ease-standard), color var(--motion-base) var(--motion-ease-standard); }
+.actor-tile { display: grid; place-items: center; width: var(--actor-size); height: var(--actor-size); border: 1.5px solid var(--ui-text-toned); border-radius: 22%; background: var(--surface-inset); color: var(--ui-text-toned); transition: border-color var(--motion-base) var(--motion-ease-standard), color var(--motion-base) var(--motion-ease-standard); }
 .actor-tile > * { width: 58%; height: 58%; }
-.actor-avatar[data-kind="dispatcher"] .actor-tile { border-style: double; border-width: 3px; }
+/* A double edge needs room: from 32 px. Below that the square, the round and the face are told apart, and the words say the rest. */
+.actor-avatar:is([data-size="32"], [data-size="44"], [data-size="64"])[data-kind="dispatcher"] .actor-tile { border-style: double; border-width: 3px; }
+.actor-avatar:is([data-size="18"], [data-size="24"]) .actor-tile > * { width: 68%; height: 68%; }
 .actor-avatar[data-kind="human"] .actor-tile { border-radius: 999px; }
 .actor-avatar[data-kind="guide"] .actor-tile { border-radius: 999px; border-style: dashed; }
 .actor-avatar[data-kind="unknown"] .actor-tile { border-style: dashed; }
@@ -911,7 +913,7 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .actor-avatar[data-tone="info"] .actor-tile { border-color: var(--ui-info); color: var(--ui-text-highlighted); }
 .actor-avatar[data-tone="ok"] .actor-tile { border-color: var(--ui-success); }
 /* The role of a face, at its shoulder, where there is room for it. */
-.actor-role { position: absolute; left: -4px; top: -4px; display: grid; place-items: center; width: 42%; height: 42%; min-width: 16px; min-height: 16px; border: 1.5px solid var(--ui-border-accented); border-radius: 999px; background: var(--agent-sheet, var(--ui-bg)); color: var(--ui-text-toned); }
+.actor-role { position: absolute; left: -4px; top: -4px; display: grid; place-items: center; width: 42%; height: 42%; min-width: 16px; min-height: 16px; border: 1.5px solid var(--ui-text-toned); border-radius: 999px; background: var(--agent-sheet, var(--ui-bg)); color: var(--ui-text-toned); }
 .actor-role > * { width: 68%; height: 68%; }
 /* A recorded completion: the face settles, once. */
 .actor-avatar[data-expression="settled"] .eye { transform: scaleY(0.7); opacity: 0.85; }
@@ -938,7 +940,7 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .actor-source > summary { color: var(--ui-text-toned); cursor: pointer; }
 @container (max-width: 34rem) { .actor-scene[data-size="64"] { grid-template-columns: minmax(0, 1fr); } }
 .actor-summary { display: flex; flex-wrap: wrap; gap: var(--desk-space-1) var(--desk-space-2); list-style: none; margin: 0 0 var(--desk-space-2); padding: 0; }
-.actor-summary-roles { display: inline-flex; gap: 2px; color: var(--ui-text-toned); }
+.actor-summary-who { font-size: var(--desk-text-label); color: var(--ui-text-toned); }
 .next-step > .actor-avatar { align-self: flex-start; }
 .next-step > .actor-avatar + div { flex: 1 1 20rem; min-width: 0; }
 .actor-held { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-2) var(--desk-space-3); }
@@ -949,3 +951,11 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 /* Tiles do not overlap as faces do: each is read on its own. */
 .repo-faces > .actor-avatar + .actor-avatar { margin-left: 2px; }
 .actor-reason { margin: 0; font-size: var(--desk-text-meta); color: var(--ui-text-toned); overflow-wrap: anywhere; }
+/* One row, where the screen's own content is the point: the avatar, who, what, the thing held and the source. */
+.actor-scene[data-compact] { align-items: center; gap: var(--desk-space-2) var(--desk-space-3); }
+.actor-scene[data-compact] .actor-words { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-1) var(--desk-space-3); }
+.actor-scene[data-compact] .actor-activity { font-size: var(--desk-text-meta); }
+.actor-scene[data-compact] .actor-source[open] { flex-basis: 100%; }
+/* The row of the thing held keeps its height while a record brings another, so nothing below it jumps. */
+.actor-scene:not([data-compact]) .actor-held { min-height: 2.75rem; }
+.rule-guardian { margin-left: auto; color: var(--ui-text-toned); }

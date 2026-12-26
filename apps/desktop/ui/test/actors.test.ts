@@ -28,6 +28,7 @@ import {
   type Seen,
   STAGE_ACTORS,
   STATES,
+  searchStateOf,
   seenOf,
   stageActorText,
   summarize,
@@ -160,7 +161,7 @@ describe("the actor of a job", () => {
   test("a runner that is only configured is never named as the one at work, even while the job runs", () => {
     const j = job({ state: "running", attempts: 1, agent: null });
     const a = jobActor(j, [], { configured: "claude-code" });
-    expect([a.kind, a.who, a.clientSource, a.clientNote]).toEqual(["agent", "Agent not recorded · attempt 1", "configured", "the runner was not recorded"]);
+    expect([a.kind, a.who, a.clientSource, a.clientNote]).toEqual(["agent", "Agent not recorded · attempt 1", "configured", null]);
     expect(handoffOf(a, j)?.text).toBe("The dispatcher handed the specification to the agent");
   });
 
@@ -266,6 +267,18 @@ describe("what an independent review found", () => {
     expect(handoffOf(jobActor(j), j)).toBeNull();
     const v = job({ state: "verifying", attempts: 0, agent: null });
     expect(handoffOf(jobActor(v), v)).toBeNull();
+  });
+
+  test("a launch check's refusal after an earlier attempt is not an agent, from the queue's summary alone", () => {
+    const a = jobActor(job({ state: "blocked", reason: "preflight-failed", attempts: 1, agent: "codex" }));
+    expect([a.kind, a.role, a.activityLabel]).toEqual(["local-engine", "guardian", "Stopped before any agent was launched"]);
+  });
+
+  test("a later attempt is given the work again: the thing held is another one", () => {
+    const first = jobActor(job({ state: "failed", attempts: 1, agent: "codex" }));
+    const second = jobActor(job({ state: "running", attempts: 2, agent: "codex" }));
+    expect(objectKey(first.object)).not.toBe(objectKey(second.object));
+    expect(motionFor(seenOf(first), seenOf(second)).beat).toBe("arrival");
   });
 
   test("a list and the detail agree on whether an agent launched: the grant's launch count is read", () => {
@@ -420,7 +433,7 @@ describe("guardian, librarian, verifier and guide", () => {
     const of = (runs: boolean, standing: "base" | "other" | "missing" | "unreadable" = "base") =>
       ruleActor({ id: "r", name: "comforge.security.json", runs, standing, stands: standing === "other" ? "In this folder" : undefined });
     expect(of(true).label).toEqual({ text: "Seen to run", tone: "ok" });
-    expect(of(false).label).toEqual({ text: "Not seen to run", tone: "neutral" });
+    expect(of(false).label).toEqual({ text: "Not verified", tone: "neutral" });
     expect(of(true, "missing").state).toBe("unknown");
     expect(of(true, "unreadable").label.text).toBe("Not readable");
     // A file that is not known to be the base branch's is never said to be it, or to differ from it.
@@ -441,6 +454,16 @@ describe("guardian, librarian, verifier and guide", () => {
     expect([of("empty").state, of("empty").label.text]).toEqual(["idle", "Nothing found"]);
     expect(of("failed").state).toBe("failed");
     for (const s of ["none", "searching", "results", "empty", "failed"] as const) expect(of(s).kind).toBe("local-engine");
+  });
+
+  test("nothing found is said only when every repository that was asked answered", () => {
+    const of = (over: Partial<Parameters<typeof searchStateOf>[0]>) => searchStateOf({ searching: false, searched: true, hits: 0, answered: [true], ...over });
+    expect(of({})).toBe("empty");
+    expect(of({ answered: [true, false] })).toBe("failed");
+    expect(of({ answered: [] })).toBe("failed");
+    expect(of({ hits: 2, answered: [true, false] })).toBe("results");
+    expect(of({ searched: false })).toBe("none");
+    expect(of({ searching: true, searched: true, hits: 3 })).toBe("searching");
   });
 
   test("validated is said only where a verified head was recorded, and at that head", () => {
@@ -586,7 +609,7 @@ describe("motion", () => {
 
   test("what is seen of an actor is its record's identity, state, freshness and object", () => {
     const a = jobActor(job({ state: "running", attempts: 1, agent: "codex" }), [attempt(1, "codex")]);
-    expect(seenOf(a)).toEqual({ stableId: a.stableId, state: "active", freshness: "fresh", objectKey: "specification:Specification #42 WIDGET-42" });
+    expect(seenOf(a)).toEqual({ stableId: a.stableId, state: "active", freshness: "fresh", objectKey: `specification:${a.jobId}:1` });
   });
 });
 

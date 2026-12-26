@@ -25,7 +25,7 @@ const SCREENS: [string, string][] = [
   ["executions", "scenario=large&view=jobs"],
   ["execution-running", "scenario=inbox&view=running"],
   ["execution-blocked", "scenario=inbox&view=blocked"],
-  ["execution-uncertain", "scenario=inbox&view=uncertain"],
+  ["execution-uncertain", "scenario=smoke&view=uncertain"],
   ["execution-question", "scenario=question&view=running"],
   ["execution-manual", "scenario=handoff-taken&view=blocked"],
   ["approval", "scenario=inbox&view=approval"],

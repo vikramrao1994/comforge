@@ -7,7 +7,7 @@
  * instruction. A section is cited only when the index is fresh enough to be evidence.
  */
 import { computed, onMounted, ref } from "vue";
-import { knowledgeActor } from "../actors.ts";
+import { knowledgeActor, searchStateOf } from "../actors.ts";
 import ActorScene from "../components/ActorScene.vue";
 import EmptyState from "../components/EmptyState.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
@@ -137,7 +137,7 @@ const librarian = computed(() => {
   const read = selected.value.map((k) => sources.value[k]);
   const head = read.find((s) => s?.result)?.result?.freshness.indexedHead ?? null;
   // Nothing found is said only when every selected repository answered; one that could not be read makes it unknown.
-  const state = searching.value ? "searching" : !searched.value ? "none" : total.value > 0 ? "results" : read.some((s) => !s || s.error || !s.result) ? "failed" : "empty";
+  const state = searchStateOf({ searching: searching.value, searched: searched.value, hits: total.value, answered: read.map((s) => !!s && !s.error && !!s.result) });
   // About the search that ran, never about words typed since.
   return knowledgeActor({ query: searching.value ? query.value.trim() : asked.value, state, hits: total.value, commit: selected.value.length === 1 ? head : null });
 });
@@ -267,7 +267,7 @@ async function rebuild(key: string) {
     <div class="knowledge" :data-open="open ? '' : undefined">
       <section class="panel results" aria-labelledby="results-title" :aria-busy="searching">
         <h2 id="results-title">{{ searched ? `${total} result${total === 1 ? "" : "s"}` : "Results" }}</h2>
-        <ActorScene v-if="searching || searched" :actor="librarian" tag class="mb-3" />
+        <ActorScene v-if="searching || searched" :actor="librarian" tag compact class="mb-3" />
         <SkeletonRows v-if="searching && !searched" :rows="3" />
         <p v-else-if="!searched" class="muted">Type a few words, a ticket id or a path, and search.</p>
         <p v-else-if="total === 0 && !searching" class="muted">Nothing matched in the selected repositories{{ types.length ? " for these kinds of document" : "" }}.</p>

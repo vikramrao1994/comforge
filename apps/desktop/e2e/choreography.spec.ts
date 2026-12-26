@@ -196,7 +196,8 @@ test("before a launch no face is shown, and a quick audit is never an agent", as
   await expect(page.locator(".actor-scene").first()).toContainText("Waits for your approval");
   await expect(page.locator(".actor-scene .agent-avatar")).toHaveCount(0);
   await open(page, "scenario=inbox&view=blocked");
-  await expect(page.locator(".job-meta")).toContainText("Stopped before any agent was launched");
+  await expect(page.locator(".job-meta")).toContainText("Checks on this computer · not AI");
+  await expect(page.locator(".exec-now")).toContainText("no agent was started");
   await expect(page.locator(".job-meta .agent-avatar")).toHaveCount(0);
   // Studio's own guidance is never a face.
   await open(page, "scenario=empty&view=setup");
@@ -233,4 +234,49 @@ test("a scene is read by keyboard: its source opens with Enter and it takes no f
   await expect(page.locator(".job-meta details.actor-source")).toHaveAttribute("open", "");
   await expect(page.locator(".job-meta details.actor-source")).toContainText("not another worker");
   await expect(page.locator(".job-meta").locator("button, a, input")).toHaveCount(0);
+});
+
+test("a scene never pushes a screen's one action out of a 1280×800 window", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const [query, name] of [
+    ["scenario=inbox&view=approval", /Approve/],
+    ["scenario=workspace&view=rules", /Draft a change/],
+    ["scenario=inbox&view=blocked", /^Retry/],
+    ["scenario=health-running&view=health", /Cancel audit/],
+  ] as const) {
+    await open(page, query);
+    const box = await page.getByRole("button", { name }).first().boundingBox();
+    expect([query, (box?.y ?? 0) + (box?.height ?? 0) <= 800]).toEqual([query, true]);
+  }
+});
+
+test("a resting tile's edge and the role's ring are drawn in a text colour, so the shape is seen", async ({ page }) => {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await open(page, "view=gallery");
+    const seen = await page.evaluate((scheme) => {
+      const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const lum = (c: string) => {
+        const [r, g, b] = rgb(c).map((v) => {
+          const s = v / 255;
+          return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        }) as [number, number, number];
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+      // The sheet the window is drawn on (styles.css --desk-sheet); the panels on it differ from it by 4 % at most.
+      const sheet = scheme === "dark" ? "rgb(15, 23, 42)" : "rgb(255, 255, 255)";
+      // The edges without a tone of their own: the ones a review measured at 1.4:1.
+      return [
+        ...document.querySelectorAll(
+          'section[aria-labelledby="g-actors"] .actor-avatar[data-tone="neutral"] .actor-tile, section[aria-labelledby="g-actors"] .actor-role',
+        ),
+      ]
+        .map((el) => getComputedStyle(el).borderTopColor)
+        .filter((c) => c.startsWith("rgb("))
+        .map((c) => +ratio(c, sheet).toFixed(2));
+    }, colorScheme);
+    expect(seen.length).toBeGreaterThan(10);
+    expect([colorScheme, Math.min(...seen) >= 4.5, Math.min(...seen)]).toEqual([colorScheme, true, Math.min(...seen)]);
+  }
 });

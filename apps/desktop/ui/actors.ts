@@ -344,7 +344,18 @@ function readJobActor(
         label: `Follow-up round ${followUp.round}`,
         detail: `After ${followUp.trigger === "ci" ? "failed checks" : "a review"} · ${refOf(job)}`,
       }
-    : spec(job, attempt ? `Attempt ${attempt}` : undefined);
+    : {
+        ...spec(job, attempt ? `Attempt ${attempt}` : undefined),
+        key: `specification:${job.jobId}:${attempt ?? 0}`,
+      };
+  // A later attempt is given the work again: the same words, another handing over.
+  // What stopped this job before a launch: nothing counted, a spawn that failed, a launch check's
+  // refusal, or a grant that counted no launch.
+  const stoppedBeforeLaunch =
+    job.attempts === 0 ||
+    (last
+      ? last.started === false
+      : /^preflight/.test(job.reason ?? "") || (job.launches ? job.launches.used === 0 : false));
   const doing = followUp
     ? `Working on follow-up round ${followUp.round}`
     : job.kind === "revision"
@@ -397,12 +408,10 @@ function readJobActor(
           kind: "human",
           role: "guardian",
           state: "waiting-approval",
-          activityLabel: "Waits for your approval",
-          object: {
-            kind: "plan",
-            label: `Approval request ${refOf(job)}`,
-            detail: launched ? undefined : "Nothing has been launched",
-          },
+          activityLabel: launched
+            ? "Waits for your approval"
+            : "Waits for your approval · nothing has been launched",
+          object: { kind: "plan", label: `Approval request ${refOf(job)}` },
         };
         break;
       case "ready":
@@ -465,7 +474,7 @@ function readJobActor(
         };
         break;
       case "blocked":
-        d = !launched
+        d = stoppedBeforeLaunch
           ? {
               kind: "local-engine",
               role: "guardian",
@@ -590,12 +599,15 @@ function readJobActor(
     source: last ? "The job's record and its latest attempt" : "The queue's summary of the job",
     actualClient: client,
     clientSource,
+    // Said once: an agent whose runner is unknown already says "Agent not recorded".
     clientNote:
-      clientSource === "configured"
-        ? launched
-          ? "the runner was not recorded"
-          : "not started"
-        : null,
+      clientSource !== "configured"
+        ? null
+        : !launched
+          ? "not started"
+          : isAgent
+            ? null
+            : "the runner was not recorded",
     model: job.profile?.modelId ?? null,
     repositoryKey: context.repositoryKey ?? null,
     jobId: job.jobId,
@@ -848,7 +860,7 @@ export function ruleActor(
           state: "idle",
           label: rule.runs
             ? { text: "Seen to run", tone: "ok" }
-            : { text: "Not seen to run", tone: "neutral" },
+            : { text: "Not verified", tone: "neutral" },
           activityLabel:
             rule.standing === "base"
               ? "The rule as the base branch has it"
@@ -877,6 +889,22 @@ export interface SearchFacts {
   commit?: string | null;
   /** How it was matched, where the index says: "bm25", "semantic". */
   method?: string | null;
+}
+
+/**
+ * What a search came to. "Nothing found" only when every repository that was asked answered: one
+ * that could not be read makes the absence unknown, so the search failed.
+ */
+export function searchStateOf(v: {
+  searching: boolean;
+  searched: boolean;
+  hits: number;
+  answered: readonly boolean[];
+}): SearchFacts["state"] {
+  if (v.searching) return "searching";
+  if (!v.searched) return "none";
+  if (v.hits > 0) return "results";
+  return v.answered.length === 0 || v.answered.some((ok) => !ok) ? "failed" : "empty";
 }
 
 /** The librarian: this computer's index. It is at work only while a search the person asked for runs. */

@@ -6,7 +6,7 @@
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { ruleActor } from "../../actors.ts";
-import ActorScene from "../../components/ActorScene.vue";
+import ActorAvatar from "../../components/ActorAvatar.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import SkeletonRows from "../../components/SkeletonRows.vue";
 import { copyText } from "../../copy.ts";
@@ -114,9 +114,9 @@ watch(current, () => {
           </li>
         </ul>
         <section v-if="current && runs" :key="current.id" class="finding-inspector" aria-labelledby="rule-title">
-          <div class="finding-inspector-head"><StatusTag :label="current.consequence" still /><small>{{ current.type }}</small></div>
+          <!-- The guardian (#227), in the head: what reads the rule, said once; where it stands and what runs it are the facts below. -->
+          <div class="finding-inspector-head"><StatusTag :label="current.consequence" still /><small>{{ current.type }}</small><span v-if="guardian" class="agent-line rule-guardian"><ActorAvatar :actor="guardian" :size="18" still /><small>{{ guardian.who }}</small></span></div>
           <h3 id="rule-title">{{ current.title }}</h3>
-          <ActorScene v-if="guardian" :actor="guardian" tag />
           <p>{{ current.does ?? "This version of Studio does not know this type of rule. The engine that reads it does." }}</p>
           <p v-if="current.why">{{ current.why }}</p>
           <dl class="facts">

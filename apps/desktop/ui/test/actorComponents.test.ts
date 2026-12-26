@@ -46,7 +46,9 @@ describe("ActorAvatar", () => {
     expect(w.find(".agent-avatar").attributes("data-active")).toBeUndefined();
     const scene = mount(ActorScene, { props: { actor: of({ state: "running", attempts: 1, agent: null }, { configured: "claude-code" }) }, ...plugins }).text();
     expect(scene).toContain("Agent not recorded · attempt 1");
-    expect(scene).toContain("Claude Code configured · the runner was not recorded");
+    // Said once: "not recorded" is not repeated beside the configured runner.
+    expect(scene).toContain("Claude Code configured");
+    expect(scene.match(/not recorded/g)?.length).toBe(1);
   });
 
   test("eyes are lit only for an observed activity, never from an out-of-date read", () => {
@@ -105,11 +107,11 @@ describe("ActorScene", () => {
       "Implementing the specification",
       "Specification #42 WIDGET-42",
       "The dispatcher handed the specification to Codex",
-      "Who this is, and where it comes from",
+      "About this actor",
     ])
       expect(text).toContain(words);
-    expect(w.attributes("role")).toBe("group");
-    expect(w.attributes("aria-label")).toBe("Builder: Implementing the specification");
+    // Its words are its name: no group label repeats them to assistive technology.
+    expect([w.attributes("role"), w.attributes("aria-label")]).toEqual([undefined, undefined]);
   });
 
   test("what is not a coding agent says it is not AI, and a configured runner says it was not started", () => {
@@ -137,7 +139,7 @@ describe("ActorScene", () => {
   test("the state's own words are shown where no tag beside the scene says them, with the tile in their tone", () => {
     const rule = ruleActor({ id: "r", name: "comforge.security.json", runs: false, standing: "base" });
     const w = mount(ActorScene, { props: { actor: rule, tag: true }, ...plugins });
-    expect(w.find(".pill").text()).toBe("Not seen to run");
+    expect(w.find(".pill").text()).toBe("Not verified");
     expect(w.find(".actor-avatar").attributes("data-tone")).toBe("neutral");
     expect(
       mount(ActorScene, { props: { actor: rule }, ...plugins })
@@ -154,6 +156,20 @@ describe("ActorScene", () => {
     const after = mount(ActorScene, { props: { actor: of({ state: "verifying", attempts: 1, agent: null }, { configured: "codex" }) }, ...plugins }).text();
     expect(after).toContain("Codex configured · the runner was not recorded");
     expect(after).not.toContain("not started");
+  });
+
+  test("the person has no role word, and a compact scene is one row with a smaller avatar", () => {
+    const you = mount(ActorScene, { props: { actor: of({ state: "awaiting_authorization" }), compact: true }, ...plugins });
+    expect(you.find(".actor-who b").exists()).toBe(false);
+    expect(you.find(".actor-who").text()).toContain("You");
+    expect([you.attributes("data-compact"), you.find(".actor-avatar").attributes("data-size")]).toEqual(["true", "32"]);
+    const bare = mount(ActorScene, { props: { actor: of(running), held: false }, ...plugins });
+    expect(bare.find(".actor-object").exists()).toBe(false);
+  });
+
+  test("an agent whose runner nobody recorded has no role at its shoulder", () => {
+    const unnamed = mount(ActorAvatar, { props: { actor: of({ state: "running", attempts: 1, agent: null }), size: 44 }, ...plugins });
+    expect([unnamed.find(".agent-avatar").exists(), unnamed.find(".actor-role").exists()]).toEqual([true, false]);
   });
 
   test("it offers no action and no control of its own", () => {
@@ -310,7 +326,10 @@ describe("ActorSummary", () => {
     ];
     const w = mount(ActorSummary, { props: { groups }, ...plugins });
     const buttons = w.findAll("button");
-    expect(buttons.map((b) => b.attributes("aria-label"))).toEqual(["1 need you: 1 guardian. Show them", "3 working: 2 builder, 1 verifier. Show them"]);
+    // Who is at work is said in words, and only for the group that is at work.
+    expect(buttons.map((b) => b.attributes("aria-label"))).toEqual(["1 need you: show them", "3 working (2 agents, 1 in validation): show them"]);
+    expect(buttons[1]?.text()).toContain("2 agents, 1 in validation");
+    expect(buttons[0]?.text()).not.toMatch(/guardian|coordinator/i);
     await buttons[1]?.trigger("click");
     expect(w.emitted("open")).toEqual([["active"]]);
   });

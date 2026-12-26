@@ -615,7 +615,9 @@ test("agents: a blocked-before-launch job shows no lit agent, a running one a li
   const agent = page.locator(".job-meta .actor-scene");
   // Nothing was launched (#227): no face at all, the checks that stopped it, the runner named as configured only.
   await expect(agent).toContainText("Claude Code configured · not started");
-  await expect(agent).toContainText("Stopped before any agent was launched");
+  await expect(agent).toContainText("Checks on this computer · not AI");
+  // What happened is said once, by the banner under the lane.
+  await expect(page.locator(".exec-now")).toContainText("no agent was started");
   await expect(agent.locator(".agent-avatar")).toHaveCount(0);
   // The drawing is decorative: its name is the words beside it.
   await expect(agent.locator(".actor-avatar")).toHaveAttribute("aria-hidden", "true");

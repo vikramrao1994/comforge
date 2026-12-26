@@ -74,7 +74,9 @@ const summary = computed(() =>
 const facesOf = (c: RepositoryCard): ActorPresentation[] => {
   if (c.stale) return [restingActor(`repository:${c.repository}`, "Out of date")];
   const working = store.jobs.filter((j) => j.repository === c.repository && isActive(j)).map(actorOf);
-  const one = [...new Map(working.map((a) => [`${a.kind}:${a.role}:${a.clientSource === "recorded" ? a.actualClient : ""}`, a])).values()].slice(0, 3);
+  // One of each kind, in one order on every row: agents, then validation, then the dispatcher.
+  const ORDER = ["agent", "local-engine", "dispatcher", "human", "guide", "unknown"];
+  const one = [...new Map(working.map((a) => [`${a.kind}:${a.role}:${a.clientSource === "recorded" ? a.actualClient : ""}`, a])).values()].sort((x, y) => ORDER.indexOf(x.kind) - ORDER.indexOf(y.kind)).slice(0, 3);
   if (one.length) return one;
   return [c.current && c.counts["needs-you"] ? actorOf(c.current.job) : restingActor(`repository:${c.repository}`)];
 };
@@ -216,7 +218,7 @@ function filtered(repository: string, phase: Phase) {
     <ul class="rows repo-rows">
       <li v-for="c in cards" :key="c.repository" class="repo-row" :data-stale="c.stale || undefined">
         <span class="repo-faces">
-          <ActorAvatar v-for="a in facesOf(c)" :key="a.stableId" :actor="a" :size="32" still />
+          <ActorAvatar v-for="a in facesOf(c)" :key="a.stableId" :actor="a" :size="32" still :label="`${a.who}: ${a.activityLabel}`" />
         </span>
         <div class="repo-who">
           <UButton v-if="c.key" variant="link" color="neutral" class="px-0 repo-name" @click="store.go({ name: 'repository', repositoryKey: c.key ?? undefined })">{{ c.repository }}</UButton>

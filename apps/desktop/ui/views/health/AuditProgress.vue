@@ -31,7 +31,7 @@ function cancel() {
       <h2 id="audit-progress" tabindex="-1">Audit in progress</h2>
       <span class="packet">commit <b>{{ run.commit.slice(0, 12) }}</b></span>
     </div>
-    <ActorScene :key="run.runId" :actor="actor" plain />
+    <ActorScene :key="run.runId" :actor="actor" compact :held="false" />
     <progress class="audit-progress" :value="at.done" :max="at.total" :aria-label="`${at.done} of ${at.total} checks done`" />
     <p class="muted" role="status">{{ stopping ? "Stopping…" : `${at.done} of ${at.total} checks done` }}<template v-if="now && !stopping"> · {{ checkName(now.id) }}</template></p>
     <div class="bar">

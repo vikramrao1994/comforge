@@ -97,7 +97,7 @@ async function start() {
         <p v-if="scopes.length === 0" class="muted">Choose at least one category.</p>
         <p v-else-if="!plan" class="muted">{{ working ? "Looking at the commit…" : "No plan." }}</p>
         <template v-else>
-          <ActorScene v-if="actor" :actor="actor" tag class="mb-3" />
+          <ActorScene v-if="actor" :actor="actor" compact :held="false" class="mb-3" />
           <dl class="facts">
             <dt>Commit</dt>
             <dd>{{ plan.ref }} · <span class="packet">commit <b>{{ plan.commit.slice(0, 12) }}</b></span></dd>
