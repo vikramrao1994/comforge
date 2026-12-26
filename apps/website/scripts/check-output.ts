@@ -54,9 +54,11 @@ export const BUDGETS = {
   totalJsGzip: 900_000,
   /**
    * Raised from 90 000 by the owner (PR #111) and from 100 000 (PR #128), then to 250 000 by the
-   * #145 amendment, so the index can carry every page's full text instead of an excerpt.
+   * #145 amendment, so the index can carry every page's full text instead of an excerpt. Raised to
+   * 260 000 by the owner on issue #227 (PR #228): `main` at 3a4e0461 measured 249 960, and one more
+   * report page with a guide's new section brought it to 250 884.
    */
-  searchIndexGzip: 250_000,
+  searchIndexGzip: 260_000,
   /** The homepage document (was 14 400, the first-round-trip budget; see above). */
   homeDocumentGzip: 35_000,
 };

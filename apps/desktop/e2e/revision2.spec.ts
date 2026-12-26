@@ -117,7 +117,12 @@ for (const by of ["system", "person"] as const)
   test(`reduced motion, by the ${by}: every change is there and nothing moves`, async ({ page }) => {
     if (by === "system") await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, "scenario=workspace&view=health");
-    if (by === "person") await page.evaluate(() => document.documentElement.setAttribute("data-motion", "reduce"));
+    // The person chooses it on a screen that is at rest: what the load itself plays has ended (a slow
+    // machine may still be in it 450 ms after the heading is there, #227).
+    if (by === "person") {
+      await expect.poll(() => moving(page), { timeout: 5_000 }).toEqual([]);
+      await page.evaluate(() => document.documentElement.setAttribute("data-motion", "reduce"));
+    }
     await enter(page, "One at a time");
     await page.keyboard.press("ArrowRight");
     await expect(page.locator(".focus-place")).toHaveText(/^2 of/);

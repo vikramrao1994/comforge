@@ -22,7 +22,7 @@ evidence: nothing here is taken from them as a fact about Studio. Raw samples, t
 reviews and the environment:
 [`evidence/studio-agent-choreography-001/`](../../evidence/studio-agent-choreography-001/README.md).
 
-## Baseline and what the audit found
+## The audit
 
 | | |
 |---|---|
@@ -83,7 +83,7 @@ No animation library, canvas, image asset, bridge command, timer, polling or per
 six roles are ways of drawing a responsibility. No role is a worker, and none starts, owns or runs
 anything.
 
-### Kinds, and why only one has a face
+**Kinds, and why only one has a face.**
 
 | Kind | Drawn as | Says |
 |---|---|---|
@@ -100,7 +100,7 @@ face would have made a deterministic program look like a model. So the shape tel
 the role, and the words say both. Colour carries neither: a tile's edge takes the tone of the state's
 own label, which is always beside it in words.
 
-### What each statement rests on
+**What each statement rests on.**
 
 | Statement on screen | Rests on | Never on |
 |---|---|---|
@@ -120,26 +120,21 @@ own label, which is always beside it in words.
 | Nothing found | every repository that was asked answered, with no hit | an error, or words typed after the search |
 | Out of date | the window's last read failed | an audit of an older commit, which says which commit |
 
-## Motion
+**Motion.**
 
 One change of record gets one movement. The catalogue is `MOTION_CATALOGUE` in `ui/actors.ts`, printed in
 the gallery and in the contract.
 
-| Change of record | Trigger | Key | Shown | Duration | Reduced motion |
-|---|---|---|---|---|---|
-| first sight, reload, remount, reconnect | the first read of a record | actor identity | the state as it is | none | the same |
-| the same record read again | a refresh, a duplicate event | identity, state, object | nothing changes | none | the same |
-| into planned, queued, idle, cancelled | the queue's or the run's state | identity, state | a resting face, its words | none | the same |
-| into out of date or unknown | a failed read; a state not known | identity, freshness | a resting face, qualified words | none | the same |
-| queued to preparing | job state claimed or preparing | job, attempt | the context arrives once | 520 ms | there at once |
-| preparing to active | job state running | job, attempt | the specification arrives, eyes lit | 520 ms | there at once |
-| active to verifying | job state verifying | job, attempt | the checks arrive, handed to the verifier | 520 ms | there at once |
-| verifying to delivering | job state delivering | job, attempt | the pull request arrives | 520 ms | there at once |
-| into a question or an approval | a pending intervention; awaiting authorization | job, request | the question arrives | 520 ms | there at once |
-| into blocked or failed | job or run state | job, attempt | the face changes once; nothing comes in | 240 ms | there at once |
-| into completed | job or run state | job, attempt | the face settles, the report arrives | 520 ms | there at once |
-| a later attempt | a new attempt record | job, attempt | another actor; the earlier one stays in the history | 520 ms | there at once |
-| window hidden, screen left | visibility, unmount | none | the latest state when it is seen again | none | the same |
+| Change of record | Trigger and key | Shown | Duration |
+|---|---|---|---|
+| first sight, reload, remount, reconnect; the same record read again | a first read, a refresh, a duplicate; the actor's identity, state and object | the state as it is | none |
+| into planned, queued, idle, cancelled, out of date, unknown | the queue's or the run's state; a failed read | a resting face, qualified words | none |
+| queued to preparing, to active, to verifying, to delivering; a question; a completion; a later attempt | the job's state, a pending request, a new attempt record; job and attempt | the thing held arrives once: the context, the specification, the checks, the pull request, the question, the report | 520 ms |
+| into blocked or failed | job or run state; job and attempt | the face or the tile's edge changes once; nothing comes in | 240 ms |
+| window hidden, screen left | visibility, unmount | the latest state when it is seen again | none |
+
+With reduced motion every row is there at once, with the same words. The thirteen rows one by one are
+`MOTION_CATALOGUE`, in the gallery and in `contract/presentation-v1.json`.
 
 - **Interruption.** A newer record replaces the element (it is keyed by the thing held) or changes the
   attribute the transition reads, so a superseded movement ends where the new state begins. Nothing
@@ -155,23 +150,22 @@ the gallery and in the contract.
   moves for an action of the person's, since that is not an observed change. Loading shows no
   percentage; an audit's count of ended checks changes in place.
 
-## Screens
+**Screens.**
 
 Thirty-five surfaces are in the matrix. Twenty-four show who acts; eleven show none, each with its
 reason. The ones that changed:
 
 | Screen | Before | Now |
 |---|---|---|
-| Overview | a neutral robot face on every row and repository | who acts on each job; with several repositories, all jobs by phase with who is in each; the next step shows who it is about |
-| Workflows | "Claude Code (configured)" with a face on jobs nothing had launched | who acts on each job in words; each stage says who acts there, GitHub's checks as GitHub's |
-| Execution | the agent's name and a face in every state | a scene: who acts, what is observed, the thing it is about, the recorded handoff, the source on request |
-| Execution, checks | "verified at…" as a fact line | the verifier: validated only at a recorded verified head |
+| Overview | a neutral robot face on every row | who acts on each job; across repositories, all jobs by phase with who is at work |
+| Workflows | a face and "configured" on jobs nothing had launched | who acts on each job; each stage says who acts there |
+| Execution | the agent's name and a face in every state | who acts, the thing it is about, the recorded handoff, the source on request |
+| Execution, checks | "verified at…" as a fact line | validated only at a recorded verified head |
 | Approval | a title | the decision is yours; nothing has been launched |
-| Repository home | no actor | the next step shows what would run it: fixed checks, or Studio's guidance |
-| Governance | facts | the guardian: the file as read here, seen to run or not, and whether it is the base branch's |
-| Repository Health | Claude Code's face from a literal; nothing for a quick audit | fixed checks or an agent, from the run; the client only where the report names it; each finding says what found it |
-| Knowledge | results | the librarian: an index on this computer, at work only while a search runs |
-| Setup | a next step | Studio's own guidance, drawn as that |
+| Repository home, Setup | no actor | what would run the next step: fixed checks, or Studio's guidance |
+| Governance | facts | what reads the rule, in the rule's head |
+| Repository Health | Claude Code's face from a literal; nothing for a quick audit | fixed checks or an agent, from the run; each finding says what found it |
+| Knowledge | results | an index on this computer, at work only while a search runs |
 
 Architecture already lit the recorded imports of a chosen domain and nothing else (#223); that was
 audited and left as it is. Settings, the command palette, the top bar, the activity panel, a failed
@@ -185,7 +179,7 @@ over a synthetic bridge in Chromium. They are never mixed in one row. One machin
 macOS 26.5.1, mains power, display on). The table with sample sizes is
 [`aggregate.csv`](../../evidence/studio-agent-choreography-001/aggregate.csv).
 
-### Reading a screen
+**Reading a screen.**
 
 Eight questions from the specification, each as the presses that lead to its answer and the facts an
 answer needs, as patterns over what the screen says. The same presses and patterns ran on both builds,
@@ -212,7 +206,7 @@ one from neither ([usability review](../../evidence/studio-agent-choreography-00
 It is one model reader. **No person was tested**, so there is no time-to-correct-answer and no error
 rate from people, and the 20 % target on interpretation time is not shown.
 
-### A change of record
+**A change of record.**
 
 A job goes on from running to validation while its screen is open, twelve times a side, in Chromium.
 
@@ -227,7 +221,7 @@ The first row is the synthetic bridge's refresh and not the application's. The s
 taken on purpose: the thing the verifier holds comes in once over 520 ms, where before only a tag
 changed over 240 ms. The words are whole in the frame the record arrives in, and nothing is waited for.
 
-### The packaged application
+**The packaged application.**
 
 Measured on the final build (`ddff145f`), alternating with 0.1.12. The same runs on the build the
 performance review read (`4ac3bbeb`) are in `raw/first-build/`.
@@ -325,7 +319,7 @@ The reviews also found what the author's own tests had not: the tests passed at 
 commits. Each finding is now a named test, grouped in `actors.test.ts` under "what an independent
 review found".
 
-## Tests
+**Tests.**
 
 | Suite | What it holds | Result |
 |---|---|---|
@@ -344,7 +338,7 @@ Three on-demand specs were added and are not run in CI: `choreography-measure` (
 change of record), `choreography-record` (the eight flows as video) and `choreography-capture` (every
 screen, both themes, two sizes).
 
-## Release
+**Release.**
 
 Studio 0.1.13: `apps/desktop/release.json`, `CHANGELOG.md`, and the version in `package.json`,
 `tauri.conf.json`, `Cargo.toml` and `Cargo.lock`. No bundled package changed, so no engine pin moved and
@@ -352,7 +346,7 @@ no npm release intent is needed. Merging to `main` starts the desktop release; p
 the release record are the owner's, and the record, the website's captures and its tour follow in the
 records pull request, as for 0.1.12. Nothing in this pull request merges, approves or publishes.
 
-## Limitations
+## Limitations and reproduction
 
 - **No person used it.** The reading test is one model reader over captures. Whether people find the
   roles helpful, or the tiles legible, is not known.
@@ -378,8 +372,11 @@ records pull request, as for 0.1.12. Nothing in this pull request merges, approv
 - **The knowledge scene's words** (that it is about the search that ran, not what was typed since) are
   in the view and have no test of their own; the outcome it shows does.
 - **The website** still shows 0.1.12 until the records pull request.
+- **The site's search index budget was raised**, by the owner, from 250,000 to 260,000 B gzip. `main`
+  stood 40 B under it, so no new page could be added. This report was first cut to six sections to
+  take less of the index (1.8 kB of entry instead of 3.8), and still did not fit.
 
-## Reproduce
+**Reproduce.**
 
 ```sh
 cd apps/desktop
