@@ -416,6 +416,24 @@ test("a window that was away plays nothing while hidden, nothing of what happene
   await expect(page.locator(scene)).toContainText("Delivering the pull request");
 });
 
+test("the quiet time leaves what the person's own hand moves alone: a control keeps its transition", async ({ page }) => {
+  await stepper(page);
+  const own = () =>
+    page.evaluate(
+      () =>
+        // A stage's node is a button too, but its colour is the stage's state: the record's, and quiet.
+        [...document.querySelectorAll(":is(button, [role='tab'], summary):not(.lane-node)")]
+          .map((el) => getComputedStyle(el).transitionDuration)
+          .filter((d) => d.split(",").some((part) => Number.parseFloat(part) > 0)).length,
+    );
+  const before = await own();
+  expect(before).toBeGreaterThan(0);
+  await visibility(page, "hidden");
+  await visibility(page, "visible");
+  expect(await page.evaluate(() => document.documentElement.hasAttribute("data-quiet"))).toBe(true);
+  expect(await own()).toBe(before);
+});
+
 test("hidden in the middle of a movement: it ends there, and nothing is left to play on return", async ({ page }) => {
   await stepper(page);
   await step(page, "next");

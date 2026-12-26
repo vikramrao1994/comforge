@@ -140,9 +140,12 @@ none. A role is a way of drawing, never another worker: no role starts, owns or 
   and evidences none.
 - The window is quiet (`motion.ts` `hush`, `:root[data-quiet]`) while it is hidden, from its return
   until the read after the first one that ended well, and likewise from the first good read after
-  a failed one. While it is quiet no transition runs anywhere in it, the older parts included, and
+  a failed one. While it is quiet nothing that a record drives moves, the older parts included, and
   a movement that was under way ends where it is: what such a read brings already happened. The
-  quiet ends where the next read begins, so it needs no timer. From a read that failed, the last
+  rule names those things one by one (lists, in-place states, panels, arrivals, the lane, the
+  handoff, pills, the banner, actors); a new record-driven transition is added to it, and what the
+  person's own hand moves (a press, a hover, a switch, a sheet) is never in it. The quiet ends
+  where the next read begins, so it needs no timer. From a read that failed, the last
   handoff stays where it was, marked "As last read", so the page does not jump.
 - A blocked job is drawn as stopped only where the record says where: a launch check before any
   agent, or validation's own refusal. For any other reason (a limit, a moved head, a cancellation,

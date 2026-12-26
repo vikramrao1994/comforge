@@ -1008,10 +1008,14 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .actor-avatar[data-still] .agent-avatar { transition: none; }
 .actor-avatar[data-unnamed] .actor-tile { border-style: dashed; }
 /* Quiet (motion.ts): while the window is hidden, from its return until the read after the first good
-   one, and after a failed read came back, nothing moves, whatever it is: what is true is there at
-   once, and a movement that was under way ends where it is. */
-:root[data-quiet] *, :root[data-quiet] *::before, :root[data-quiet] *::after { transition: none !important; }
-:root[data-quiet] [class*="-enter-from"] { opacity: 1 !important; transform: none !important; }
+   one, and after a failed read came back, nothing that a record drives moves: what is true is there
+   at once, and a movement that was under way ends where it is. Named one by one, so that what the
+   person's own hand moves (a press, a hover, a focus ring, a switch, a sheet) keeps its transition however long the
+   quiet lasts, and so that setting it restyles these and not the whole window. */
+:root[data-quiet] :is(.banner, .list-enter-active, .list-leave-active, .state-enter-active, .state-leave-active, .panel-enter-active, .arrive-enter-active, .handoff-enter-active, .handoff-leave-active, .lane-item, .lane-glyph, .lane-node, .lane-status, .lane-packet, .flow-packet, .flow-boundary, .pill, .actor-avatar, .actor-avatar *),
+:root[data-quiet] :is(.arrive-enter-active, .lane-item, .actor-avatar, .actor-avatar *)::before,
+:root[data-quiet] :is(.arrive-enter-active, .lane-item, .actor-avatar, .actor-avatar *)::after { transition: none !important; }
+:root[data-quiet] :is(.list-enter-from, .state-enter-from, .panel-enter-from, .arrive-enter-from, .handoff-enter-from) { opacity: 1 !important; transform: none !important; }
 /* Reduced motion: the thing passed and the stage's bar are where they are from the first frame. */
 @media (prefers-reduced-motion: reduce) { :root .flow-packet.handoff-enter-from, :root .lane-packet.handoff-enter-from, :root .actor-flow[data-status] .flow-packet.handoff-enter-from { opacity: 1; transform: none; } }
 :root[data-motion="reduce"] .flow-packet.handoff-enter-from, :root[data-motion="reduce"] .lane-packet.handoff-enter-from, :root[data-motion="reduce"] .actor-flow[data-status] .flow-packet.handoff-enter-from { opacity: 1; transform: none; }

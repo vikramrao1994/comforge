@@ -67,8 +67,9 @@ export function pace(now: () => number = () => performance.now()) {
 // ── Quiet: what comes now is not news ───────────────────────────────────────────────────────────
 /**
  * The window is quiet while it is hidden, from its return until the read after the first one that
- * ended well, and likewise from the first good read after a failed one. In that time nothing in the
- * window moves (styles.css `[data-quiet]`): with nothing read meanwhile, what the next read brings
+ * ended well, and likewise from the first good read after a failed one. In that time nothing that a
+ * record drives moves (styles.css `[data-quiet]`, which names those things and leaves what the
+ * person's own hand moves alone): with nothing read meanwhile, what the next read brings
  * already happened, and a record that only came back is not a change. The quiet ends where a read
  * begins, so it needs no timer: the read that follows the first good one is news again.
  */

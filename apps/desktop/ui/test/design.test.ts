@@ -92,6 +92,15 @@ describe("the window's design", () => {
     }
   });
 
+  test("the quiet time silences what a record drives, by name, and never the whole window", () => {
+    const css = sources.find((s) => s.path === "ui/styles.css")?.text ?? "";
+    const rules = css.split("\n").filter((line) => line.includes(":root[data-quiet]"));
+    expect(rules.length).toBeGreaterThan(0);
+    // A universal rule turned off a press's and a hover's own feedback until the next record changed.
+    for (const rule of rules) expect(/\[data-quiet\]\s+\*|\[class\*=/.test(rule)).toBe(false);
+    for (const name of ["list", "state", "panel", "arrive", "handoff"]) expect(rules.join("\n")).toContain(`.${name}-enter-active`);
+  });
+
   test("no transition of the window makes a new state wait for the old one, or a row travel (#223, R2)", () => {
     for (const s of sources) expect([s.path, /mode="(out-in|in-out)"|-move\s*[,{]/.test(s.text)]).toEqual([s.path, false]);
   });
