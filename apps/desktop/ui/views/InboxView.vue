@@ -8,13 +8,15 @@
  */
 import { arrivals, leaveAtOnce } from "../motion.ts";
 import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from "vue";
-import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
+import { type ActorPresentation, jobActor, restingActor, summarize } from "../actors.ts";
 import { identity } from "../agents.ts";
+import ActorAvatar from "../components/ActorAvatar.vue";
+import ActorSummary from "../components/ActorSummary.vue";
 import { openDraft } from "../auditSession.ts";
 import EmptyState from "../components/EmptyState.vue";
 import NextStep from "../components/NextStep.vue";
 import { CATEGORY_LABELS, inboxGroups, overviewStep, PHASE_LABELS, PHASES, type RepositoryCard, repositoryCards, without } from "../overview.ts";
-import { jobStatus, type Phase } from "../presentation.ts";
+import { jobStatus, type Phase, phaseOf } from "../presentation.ts";
 import JobRow from "../components/JobRow.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
 import { emptyInbox, freshness, isFinished } from "../presentation.ts";
@@ -58,6 +60,28 @@ const presenceText = (c: RepositoryCard) => {
   return c.configuredAgent ? `${identity(c.configuredAgent).name} configured · idle` : "No agent configured";
 };
 const PROGRESS = 5;
+// Who acts (#227): every job's actor from its own record, the configured runner only named as configured.
+const actorOf = (j: (typeof store.jobs)[number]): ActorPresentation => {
+  const config = store.config?.config;
+  const entry = Object.values(config?.repositories ?? {}).find((r) => r.repository === j.repository);
+  return jobActor(j, [], { configured: entry?.agent ?? (config?.agents?.default as string | undefined) ?? null, stale: store.stale });
+};
+/** All jobs by the queue's own phase, with who is in each: shown across repositories, where one row cannot say it. */
+const summary = computed(() =>
+  summarize(store.jobs.map((j) => ({ group: phaseOf(j, store.jobs), actor: actorOf(j) })), PHASES).map((g) => ({ ...g, label: PHASE_LABELS[g.group] })),
+);
+/** The faces of a repository's row: who is recorded at work there now, one of each; else who it waits for; else at rest. */
+const facesOf = (c: RepositoryCard): ActorPresentation[] => {
+  if (c.stale) return [restingActor(`repository:${c.repository}`, "Out of date")];
+  const working = store.jobs.filter((j) => j.repository === c.repository && isActive(j)).map(actorOf);
+  const one = [...new Map(working.map((a) => [`${a.kind}:${a.role}:${a.clientSource === "recorded" ? a.actualClient : ""}`, a])).values()].slice(0, 3);
+  if (one.length) return one;
+  return [c.current && c.counts["needs-you"] ? actorOf(c.current.job) : restingActor(`repository:${c.repository}`)];
+};
+function allIn(phase: string) {
+  store.jobFilter = { scope: "all", query: "", phase: phase as Phase };
+  store.go({ name: "jobs" });
+}
 
 // ── The next step, and one at a time (issue #223, R1) ──────────────────────────────────────────
 /** Unfinished work, read when the screen opens: nothing here changes it. */
@@ -113,6 +137,10 @@ function release(event: Event) {
   if (at.contains(document.activeElement) || (event.type === "focusout" && (at.contains(next) || at.matches(":hover")))) return;
   held.value = null;
 }
+const stepActor = computed(() => {
+  const j = stepJob.value ? store.job(stepJob.value) : null;
+  return j ? actorOf(j) : null;
+});
 const starting = computed(() => step.value?.block.primaryAction?.commandId === "start");
 const block = computed(() => {
   const b = moved.value && step.value ? { ...step.value.block, staleReason: moved.value } : step.value?.block;
@@ -175,19 +203,20 @@ function filtered(repository: string, phase: Phase) {
   <InboxFocus v-if="store.focusJob" @leave="back" />
   <template v-else>
   <Transition name="panel" :css="drawn" @leave="leaveAtOnce">
-    <NextStep v-if="block" :key="stepJob ?? block.label" :block="block" :data-job="stepJob" @focusin="hold" @pointerenter="hold" @focusout="release" @pointerleave="release" :count="block.role === 'attention' && !moved && store.inbox.length > 1 ? `the first of ${store.inbox.length}` : undefined" class="mb-5" @act="act" />
+    <NextStep v-if="block" :key="stepJob ?? block.label" :block="block" :actor="stepActor" :data-job="stepJob" @focusin="hold" @pointerenter="hold" @focusout="release" @pointerleave="release" :count="block.role === 'attention' && !moved && store.inbox.length > 1 ? `the first of ${store.inbox.length}` : undefined" class="mb-5" @act="act" />
   </Transition>
   <p v-if="state === 'crashed' && !starting && store.jobs.length" class="muted">The dispatcher {{ runtimeLabel(store.runtime).text.toLowerCase() }}. It is not restarted automatically: check the jobs below, then start it again.</p>
   <p v-else-if="state === 'external'" class="muted">A dispatcher started elsewhere (for example from a terminal) is running. This app observes it and can pause it; it does not stop or replace it.</p>
 
   <section v-if="showCards" aria-labelledby="at-a-glance">
     <h2 id="at-a-glance" class="sr-only">Repositories at a glance</h2>
+    <ActorSummary v-if="cards.length > 1" :groups="summary" @open="allIn" />
     <!-- One row per repository: who is recorded at work (never the configured runner), on what,
          and how many jobs stand where. A count opens Executions on exactly those jobs. -->
     <ul class="rows repo-rows">
       <li v-for="c in cards" :key="c.repository" class="repo-row" :data-stale="c.stale || undefined">
         <span class="repo-faces">
-          <AgentAvatar v-for="a in c.working.length ? c.working : [null]" :key="a ?? 'none'" :identity="identity(a)" :size="32" :active="!!a" :expression="a ? 'working' : c.counts['needs-you'] && !c.stale ? 'attentive' : 'idle'" />
+          <ActorAvatar v-for="a in facesOf(c)" :key="a.stableId" :actor="a" :size="32" still />
         </span>
         <div class="repo-who">
           <UButton v-if="c.key" variant="link" color="neutral" class="px-0 repo-name" @click="store.go({ name: 'repository', repositoryKey: c.key ?? undefined })">{{ c.repository }}</UButton>

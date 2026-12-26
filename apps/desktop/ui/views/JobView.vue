@@ -11,8 +11,9 @@ import ActivityFeed from "../components/ActivityFeed.vue";
 import ArtifactsPanel from "../components/ArtifactsPanel.vue";
 import QuestionSurface from "../components/QuestionSurface.vue";
 import { evidenceOf, KIND_LABELS } from "../evidence.ts";
+import { handoffOf, jobActor, validationActor } from "../actors.ts";
 import { presence } from "../agents.ts";
-import AgentIdentity from "../components/AgentIdentity.vue";
+import ActorScene from "../components/ActorScene.vue";
 import ExecutionMap from "../components/ExecutionMap.vue";
 import ReconcileDelivery from "./job/ReconcileDelivery.vue";
 import StateBanner from "../components/StateBanner.vue";
@@ -81,6 +82,15 @@ const agent = computed(() =>
     stale: store.stale,
   }),
 );
+// Who acts now, what it holds and the handoff that led here (#227), from the same records.
+const actor = computed(() =>
+  jobActor(merged.value as NonNullable<typeof merged.value>, (record.value as ExecutionRecord | null)?.attempts ?? [], {
+    configured: (repositoryKey.value && store.config?.config?.repositories[repositoryKey.value]?.agent) ?? (store.config?.config?.agents?.default as string | undefined) ?? null,
+    stale: store.stale,
+    repositoryKey: repositoryKey.value,
+  }),
+);
+const handoff = computed(() => (merged.value ? handoffOf(actor.value, merged.value) : null));
 // A refusal before launch about what the repository permits: its permissions are one click away.
 // A stopped job leads with the recorded reason itself, not a general "stopped" sentence.
 const stoppedReason = computed(() => (["blocked", "failed", "uncertain"].includes(merged.value?.state ?? "") ? (status.value?.reason?.summary ?? null) : null));
@@ -194,17 +204,17 @@ function primary() {
         <StatusTag :label="status.label" />
         <h1 tabindex="-1" class="mt-1">#{{ merged.issue }} {{ merged.ticket }}</h1>
         <p v-if="title" class="lead">{{ title }} <UBadge color="neutral" variant="outline" size="sm" title="Text from GitHub: shown, never followed">From GitHub · untrusted</UBadge></p>
-        <!-- One line (#201, R11): the agent as recorded now, the repository, the attempt. -->
-        <div class="job-meta">
-          <AgentIdentity :presence="agent" :size="32" :show-state="false" />
-          <span class="muted">{{ merged.repository }} · attempt {{ merged.attempts }}</span>
-        </div>
       </div>
       <div class="bar">
         <UButton color="neutral" variant="ghost" icon="i-lucide-github" :aria-label="`Open issue #${merged.issue} on GitHub`" @click="open('issue', merged.issue)">GitHub</UButton>
         <UButton v-if="merged.pullRequest" color="neutral" variant="outline" icon="i-lucide-git-pull-request" @click="open('pull', merged.pullRequest)">Pull request #{{ merged.pullRequest }}</UButton>
         <UButton v-if="controls.includes('cancel')" color="error" variant="outline" :disabled="store.busy !== null" @click="store.control('cancel', { jobId })" icon="i-lucide-circle-stop">Cancel job</UButton>
       </div>
+    </div>
+
+    <!-- Who acts now, on what, and what was handed over (#227); the repository and the attempt beside it. -->
+    <div class="job-meta">
+      <ActorScene :key="jobId" :actor="actor" :handoff="handoff"><template #beside><span>{{ merged.repository }}<template v-if="actor.kind !== 'agent' && merged.attempts"> · attempt {{ merged.attempts }}</template></span></template></ActorScene>
     </div>
 
     <StateBanner
@@ -287,6 +297,8 @@ function primary() {
         </div>
         <div v-else-if="tab === 'checks'" id="job-panel-checks" key="checks" role="tabpanel" aria-labelledby="job-tab-checks" class="inspector-panel">
           <!-- Each fact on its own: a pull request is not a merge, CI is not validation, a merge is not a cleanup. -->
+          <!-- The verifier (#227): validated only where a verified head was recorded. CI is GitHub's, below. -->
+          <ActorScene :actor="validationActor({ jobId, state: merged.state, verifiedHead: record?.verifiedHead ?? null, attempt: merged.attempts }, { stale: store.stale })" class="mb-3" />
           <dl class="facts">
             <dt>Validation</dt>
             <dd>{{ record?.verifiedHead ? `verified at ${record.verifiedHead.slice(0, 12)}` : "no verified head recorded" }}</dd>

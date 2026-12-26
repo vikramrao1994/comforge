@@ -5,6 +5,8 @@
  * audit whose agent cannot be limited to the snapshot is offered as the quick one it would be.
  */
 import { computed, onMounted, ref, watch } from "vue";
+import { auditActor } from "../../actors.ts";
+import ActorScene from "../../components/ActorScene.vue";
 import AppNotice from "../../components/AppNotice.vue";
 import ChoiceControl from "../../components/ChoiceControl.vue";
 import { type AuditPlan, checkName, reasonWords, SCOPES, type Scope } from "../../audits.ts";
@@ -58,6 +60,8 @@ watch(
 const set = (s: Scope, on: boolean | "indeterminate") => {
   scopes.value = on === true ? [...scopes.value, s] : scopes.value.filter((x) => x !== s);
 };
+// Who would audit (#227), from the plan itself: planned, nothing started.
+const actor = computed(() => (plan.value ? auditActor({ runId: `plan:${plan.value.id}`, mode: plan.value.isolation === "unavailable" ? "quick" : plan.value.mode, state: "planned", commit: plan.value.commit, current: true, checks: plan.value.checks.map((c) => ({ id: c.id, state: "pending" })) }) : null));
 const runnable = computed(() => plan.value?.checks.filter((c) => c.availability === "available") ?? []);
 const idle = computed(() => plan.value?.checks.filter((c) => c.availability !== "available") ?? []);
 async function start() {
@@ -93,6 +97,7 @@ async function start() {
         <p v-if="scopes.length === 0" class="muted">Choose at least one category.</p>
         <p v-else-if="!plan" class="muted">{{ working ? "Looking at the commit…" : "No plan." }}</p>
         <template v-else>
+          <ActorScene v-if="actor" :actor="actor" class="mb-3" />
           <dl class="facts">
             <dt>Commit</dt>
             <dd>{{ plan.ref }} · <span class="packet">commit <b>{{ plan.commit.slice(0, 12) }}</b></span></dd>

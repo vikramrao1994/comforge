@@ -8,6 +8,8 @@
  * cannot be confirmed until it is read again.
  */
 import { computed, onMounted, ref, watch } from "vue";
+import { jobActor } from "../actors.ts";
+import ActorScene from "../components/ActorScene.vue";
 import AppNotice from "../components/AppNotice.vue";
 import StateBanner from "../components/StateBanner.vue";
 import LaunchProfile from "../components/LaunchProfile.vue";
@@ -206,6 +208,8 @@ async function approve() {
     <div>
       <h1 tabindex="-1">Review authorization</h1>
       <p v-if="job" class="lead">{{ job.repository }} · Issue #{{ job.issue }} · {{ job.ticket }}</p>
+      <!-- The decision is yours (#227): who decides, on what, and that nothing was launched. -->
+      <ActorScene v-if="job" :key="jobId" :actor="jobActor(job, [], { stale: store.stale })" class="mt-2" />
     </div>
     <StatusTag v-if="job" :label="jobLabel(job)" />
   </div>

@@ -5,6 +5,7 @@
  * and asks no network, and works the same whether a dispatcher runs or not.
  */
 import { computed, onBeforeUnmount, ref } from "vue";
+import { auditActor, guideActor } from "../../actors.ts";
 import NextStep from "../../components/NextStep.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import { supportsAudits } from "../../audits.ts";
@@ -39,6 +40,10 @@ function open(task: Task) {
   if ("route" in task.target) store.go(task.target.route);
   else emit("open", task.target.tab, task.target.focus);
 }
+// Who the next step is about (#227): this computer's checks for an audit, the window's guidance otherwise.
+const stepActor = computed(() =>
+  step.value?.do === "governance" ? guideActor({ id: `home:${props.place.key ?? props.place.handle}`, activity: step.value.title }) : auditActor(known.value.audit ?? null, { repositoryKey: props.place.key }),
+);
 const pending = ref(false);
 const block = computed(() => stepBlock(facts.value, pending.value, !props.handle || audits.running || audits.planning || audits.elsewhere !== null));
 let here = true;
@@ -64,7 +69,7 @@ async function act() {
 </script>
 
 <template>
-  <NextStep v-if="block" :block="block" @act="act" />
+  <NextStep v-if="block" :block="block" :actor="stepActor" @act="act" />
   <ul class="task-grid" aria-label="What to do here">
     <li v-for="t in list" :key="t.id">
       <button type="button" class="task" @click="open(t)">

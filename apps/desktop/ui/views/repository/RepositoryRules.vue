@@ -5,6 +5,8 @@
  * change is drafted as a specification, or edited below through the reviewed preview.
  */
 import { computed, nextTick, ref, watch } from "vue";
+import { ruleActor } from "../../actors.ts";
+import ActorScene from "../../components/ActorScene.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import SkeletonRows from "../../components/SkeletonRows.vue";
 import { copyText } from "../../copy.ts";
@@ -35,6 +37,13 @@ const chosen = ref<string | null>(null);
 const current = computed(() => shown.value.find((r) => r.id === chosen.value) ?? shown.value[0] ?? null);
 const file = computed(() => (current.value ? files.value[AREAS.find((a) => a.value === current.value?.area)?.kind ?? ""] : null));
 const runs = computed(() => (current.value ? enforcement(current.value.area, files.value.config) : null));
+// The guardian of the chosen rule (#227): this computer's reading of the file. Configured is not enforced.
+const guardian = computed(() => {
+  const [rule, f] = [current.value, file.value];
+  if (!rule || !runs.value) return null;
+  const stands = !f || f.unread || f.problem ? "unreadable" : !f.exists ? "missing" : standing(f).label.tone === "ok" ? "base" : "other";
+  return ruleActor({ id: rule.id, name: rule.path, enforced: runs.value.known ? "verified" : "unknown", standing: stands, stands: standing(f).label.text, head: props.handle?.head ?? null }, { repositoryKey: props.place.key });
+});
 const areaIcon = (area: Area) => AREAS.find((a) => a.value === area)?.icon ?? "i-lucide-circle";
 async function onKey(event: KeyboardEvent) {
   const at = shown.value.findIndex((r) => r.id === current.value?.id);
@@ -107,6 +116,7 @@ watch(current, () => {
         <section v-if="current && runs" :key="current.id" class="finding-inspector" aria-labelledby="rule-title">
           <div class="finding-inspector-head"><StatusTag :label="current.consequence" still /><small>{{ current.type }}</small></div>
           <h3 id="rule-title">{{ current.title }}</h3>
+          <ActorScene v-if="guardian" :actor="guardian" />
           <p>{{ current.does ?? "This version of Studio does not know this type of rule. The engine that reads it does." }}</p>
           <p v-if="current.why">{{ current.why }}</p>
           <dl class="facts">

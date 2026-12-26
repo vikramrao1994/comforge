@@ -7,8 +7,8 @@
  */
 import { leaveAtOnce } from "../motion.ts";
 import { computed, ref, useId, watch } from "vue";
-import { presence } from "../agents.ts";
-import AgentIdentity from "../components/AgentIdentity.vue";
+import { jobActor, ROLES, STAGE_ACTORS, stageActorText } from "../actors.ts";
+import ActorAvatar from "../components/ActorAvatar.vue";
 import ChoiceControl from "../components/ChoiceControl.vue";
 import EmptyState from "../components/EmptyState.vue";
 import FactGroup from "../components/FactGroup.vue";
@@ -73,7 +73,11 @@ const open = (jobId: string) => store.go({ name: "job", jobId });
         </div>
         <ul v-if="current.jobs.length" class="flow-jobs" :aria-label="`Executions at ${current.name}`">
           <li v-for="j in current.jobs.slice(0, 8)" :key="j.jobId" class="flow-job-row">
-            <AgentIdentity :presence="presence(j, [], { configured, stale: store.stale })" :size="24" />
+            <!-- Who acts on it now (#227): a face only for a recorded agent; before a launch, the dispatcher, the checks or you. -->
+            <span v-for="a in [jobActor(j, [], { configured, stale: store.stale })]" :key="a.stableId" class="agent-identity">
+              <ActorAvatar :actor="a" :size="24" still />
+              <span class="agent-words"><span class="agent-name">{{ a.who }}</span><span class="agent-state">{{ a.activityLabel }}</span></span>
+            </span>
             <span class="ref">#{{ j.issue ?? "?" }} {{ j.ticket ?? "" }}</span>
             <StatusTag :label="jobStatus(j).label" />
             <span class="flow-job-actions">
@@ -84,7 +88,7 @@ const open = (jobId: string) => store.go({ name: "job", jobId });
           </li>
           <li v-if="current.jobs.length > 8" class="muted">and {{ current.jobs.length - 8 }} more under Executions</li>
         </ul>
-        <FactGroup :facts="[...current.chips, { icon: 'i-lucide-user', label: 'Decided by', value: current.decidedBy }]" />
+        <FactGroup :facts="[{ icon: STAGE_ACTORS[current.id].kind === 'human' ? 'i-lucide-user' : ROLES[STAGE_ACTORS[current.id].role].icon, label: 'Acts here', value: stageActorText(current.id) }, ...current.chips, { icon: 'i-lucide-user', label: 'Decided by', value: current.decidedBy }]" />
         <details>
           <summary>Stage details</summary>
           <p>{{ current.does }}</p>

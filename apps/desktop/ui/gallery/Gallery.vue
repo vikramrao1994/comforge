@@ -5,7 +5,10 @@
  * (`preview.html?view=gallery`), never part of the packaged application. The contracts are in
  * docs/contributing/desktop-frontend.md; this page shows them.
  */
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { type ActorPresentation, auditActor, checkActor, findingActor, guideActor, handoffOf, jobActor, knowledgeActor, MOTION_CATALOGUE, restingActor, ruleActor, unknownActor, validationActor } from "../actors.ts";
+import ActorAvatar from "../components/ActorAvatar.vue";
+import ActorScene from "../components/ActorScene.vue";
 import ActivityPanel from "../components/ActivityPanel.vue";
 import CommandPalette from "../components/CommandPalette.vue";
 import MarkdownView from "../components/MarkdownView.vue";
@@ -30,6 +33,53 @@ import { job } from "../test/fake.ts";
 const TONES: Tone[] = ["neutral", "info", "ok", "warn", "error"];
 const STATES = ["awaiting_authorization", "ready", "running", "verifying", "delivering", "completed", "blocked", "failed", "uncertain", "cancelled", "superseded"];
 const labels: Label[] = STATES.map((state) => jobStatus(job({ state, pullRequest: state === "completed" ? 57 : null, cleanup: state === "completed" ? { state: "awaiting-merge" } : null })).label);
+// #227: who acts, as what. Every kind and role once, then one synthetic job stepped through its
+// recorded states by hand, so each change of record can be seen (and is what the browser tests drive).
+const question = { requestId: "q", kind: "question", state: "pending", text: "Which?", expiresAt: null } as never;
+const auditRun = (over: Record<string, unknown>) => ({ runId: "run-g", mode: "quick" as const, state: "running", commit: "784acc4eb098aa", current: true, checks: [{ id: "validation.tests", state: "pass" }, { id: "docs.links", state: "running" }], ...over });
+const ACTORS: { name: string; actor: ActorPresentation }[] = [
+  { name: "Approval is yours", actor: jobActor(job({ state: "awaiting_authorization" }), [], { configured: "claude-code" }) },
+  { name: "Queued, not launched", actor: jobActor(job({ state: "ready", authorized: true }), [], { configured: "claude-code" }) },
+  { name: "Preparing", actor: jobActor(job({ state: "preparing", authorized: true })) },
+  { name: "A recorded agent at work", actor: jobActor(job({ state: "running", attempts: 1, agent: "claude-code" })) },
+  { name: "A question for you", actor: jobActor(job({ state: "running", attempts: 1, agent: "codex", intervention: question })) },
+  { name: "Validation", actor: jobActor(job({ state: "verifying", attempts: 1, agent: "codex" })) },
+  { name: "Delivery", actor: jobActor(job({ state: "delivering", attempts: 1, agent: "codex", pullRequest: 57 })) },
+  { name: "Completed, not merged", actor: jobActor(job({ state: "completed", attempts: 1, agent: "codex", pullRequest: 57 })) },
+  { name: "Blocked before launch", actor: jobActor(job({ state: "blocked", reason: "preflight-failed", attempts: 0 })) },
+  { name: "Failed in attempt 2", actor: jobActor(job({ state: "failed", attempts: 2, agent: "opencode" })) },
+  { name: "Outcome unknown", actor: jobActor(job({ state: "uncertain", attempts: 1 })) },
+  { name: "Out of date", actor: jobActor(job({ state: "running", attempts: 1, agent: "codex" }), [], { stale: true }) },
+  { name: "Quick audit: fixed checks", actor: auditActor(auditRun({})) },
+  { name: "Deep audit, planned", actor: auditActor(auditRun({ mode: "deep", state: "planned", checks: [{ id: "deep.investigation", state: "pending" }] })) },
+  { name: "Deep audit, investigating", actor: auditActor(auditRun({ mode: "deep", provider: "claude-code", checks: [{ id: "deep.investigation", state: "running" }] })) },
+  { name: "A finding of a fixed check", actor: findingActor({ fingerprint: "f1", assurance: "deterministic", check: "Focused tests" }, { commit: "784acc4eb098aa" }) },
+  { name: "A finding an agent reported", actor: findingActor({ fingerprint: "f2", assurance: "unverified", check: "Agent investigation" }, { commit: "784acc4eb098aa" }) },
+  { name: "A rule known to run", actor: ruleActor({ id: "r1", name: "comforge.security.json", enforced: "verified", standing: "base", stands: "On main" }) },
+  { name: "A rule not shown to run", actor: ruleActor({ id: "r2", name: "comforge.architecture.json", enforced: "unknown", standing: "other", stands: "In this folder" }) },
+  { name: "Knowledge: results", actor: knowledgeActor({ query: "release signing", state: "results", hits: 2, commit: "784acc4eb098aa", method: "bm25" }) },
+  { name: "Knowledge: nothing found", actor: knowledgeActor({ query: "teleport", state: "empty" }) },
+  { name: "Checks passed", actor: checkActor({ id: "c", passed: 3, failed: 0, skipped: 1, pending: 0, unknown: 0, complete: true }) },
+  { name: "Not validated", actor: validationActor({ jobId: "j", state: "blocked" }) },
+  { name: "Studio's guidance", actor: guideActor({ id: "g", activity: "Choose a folder" }) },
+  { name: "At rest", actor: restingActor("rest") },
+  { name: "Not recorded", actor: unknownActor("u") },
+];
+const STEPS = [
+  { state: "ready", authorized: true },
+  { state: "preparing", authorized: true },
+  { state: "running", attempts: 1, agent: "claude-code" },
+  { state: "verifying", attempts: 1, agent: "claude-code" },
+  { state: "delivering", attempts: 1, agent: "claude-code", pullRequest: 57 },
+  { state: "completed", attempts: 1, agent: "claude-code", pullRequest: 57 },
+  { state: "failed", attempts: 1, agent: "claude-code" },
+  { state: "running", attempts: 2, agent: "claude-code" },
+] as const;
+const stepAt = ref(0);
+const stale = ref(false);
+const stepJob = computed(() => job({ jobId: "job-gallery", ...STEPS[stepAt.value] } as never));
+const stepActor = computed(() => jobActor(stepJob.value, [], { configured: "claude-code", stale: stale.value }));
+const stepHandoff = computed(() => handoffOf(stepActor.value, stepJob.value));
 // #201, R8: the avatar family (identity) and the observed states (each in words).
 const RUNNERS = ["claude-code", "codex", "opencode", "my-runner", null] as const;
 const AGENT_STATES = [
@@ -211,6 +261,36 @@ const cycle = () => {
         <ul class="flow-jobs">
           <li v-for="(p, i) in AGENT_STATES" :key="i"><AgentIdentity :presence="p" :size="32" detail /></li>
         </ul>
+      </section>
+
+      <section aria-labelledby="g-actors" class="panel">
+        <h2 id="g-actors">Actors</h2>
+        <p class="muted">Who acts, as what, holding what (issue #227). Only a recorded coding agent has a face; this computer's checks, the dispatcher, Studio's guidance and you are tiles of their own shape. Synthetic records.</p>
+        <div class="bar">
+          <template v-for="a in [ACTORS[3], ACTORS[5], ACTORS[1], ACTORS[0], ACTORS[23], ACTORS[25]]" :key="a?.name">
+            <ActorAvatar v-for="size in [18, 24, 32, 44, 64] as const" :key="size" :actor="a!.actor" :size="size" :label="`${a!.name}, ${size} pixels`" />
+          </template>
+        </div>
+        <ul class="actor-gallery">
+          <li v-for="a in ACTORS" :key="a.name"><small class="eyebrow">{{ a.name }}</small><ActorScene :actor="a.actor" /></li>
+        </ul>
+        <h3 id="g-actor-steps">One job, record by record</h3>
+        <p class="muted">Each press is one recorded change. Reading the same record again, or an out-of-date read, moves nothing.</p>
+        <div class="bar" role="group" aria-labelledby="g-actor-steps">
+          <UButton size="sm" color="neutral" variant="outline" data-step="previous" :disabled="stepAt === 0" @click="stepAt -= 1">Previous record</UButton>
+          <UButton size="sm" color="neutral" variant="outline" data-step="next" :disabled="stepAt === STEPS.length - 1" @click="stepAt += 1">Next record</UButton>
+          <UButton size="sm" color="neutral" variant="outline" data-step="same" @click="stepAt = Number(stepAt)">Read the same again</UButton>
+          <UButton size="sm" color="neutral" variant="outline" data-step="stale" :aria-pressed="stale" @click="stale = !stale">Out-of-date read</UButton>
+          <small class="muted" data-step-at>{{ stepAt + 1 }} of {{ STEPS.length }}: {{ STEPS[stepAt]?.state }}</small>
+        </div>
+        <ActorScene id="g-actor-scene" :actor="stepActor" :handoff="stepHandoff" :size="64" />
+        <details>
+          <summary>The motion catalogue</summary>
+          <table class="actor-catalogue">
+            <thead><tr><th>Change of record</th><th>Shown</th><th>Duration</th><th>With reduced motion</th></tr></thead>
+            <tbody><tr v-for="m in MOTION_CATALOGUE" :key="m.change"><td>{{ m.change }}</td><td>{{ m.shows }}</td><td>{{ m.motion.ms }} ms</td><td>{{ m.reduced }}</td></tr></tbody>
+          </table>
+        </details>
       </section>
 
       <section aria-labelledby="g-rail" class="panel">

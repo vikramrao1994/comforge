@@ -12,6 +12,8 @@ import EmptyState from "../components/EmptyState.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
 import FocusFrame from "../components/FocusFrame.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
+import { auditActor } from "../actors.ts";
+import ActorAvatar from "../components/ActorAvatar.vue";
 import StatusTag from "../components/StatusTag.vue";
 import {
   askedScopes,
@@ -310,6 +312,7 @@ onBeforeUnmount(() => {
 
     <template v-else-if="run">
       <div id="audit-result" class="audit-line" tabindex="-1">
+        <ActorAvatar :actor="auditActor({ ...run, provider: run.mode === 'deep' ? 'claude-code' : null })" :size="24" still />
         <StatusTag :label="RUN_LABEL[run.state]" />
         <span>{{ shortTime(run.startedAt) }} · {{ run.mode === "deep" ? "Deep audit" : "Quick audit" }} · {{ covered }} of {{ SCOPES.length }} categories checked</span>
       </div>
