@@ -599,6 +599,8 @@ export interface FlowEnd {
   who: string;
   /** The runner as recorded, where this end is a recorded agent: its face's accent. */
   client?: string | null;
+  /** A pose the record gives this end itself (checks that failed), over the verb's own. */
+  pose?: Pose;
 }
 export interface Handoff {
   /** The subject and what was passed: another one is another handoff, the same read again is not. */
@@ -614,11 +616,14 @@ export interface Handoff {
   status: "done" | "stopped" | "planned" | "unproven";
   /** What is done with the thing: how it is drawn and how it moves (`VERBS`). */
   verb: Verb;
+  /** The verb's mark is not earned here: the record does not say that everything passed. */
+  unmarked?: boolean;
   /** What in the record proves the status, in words: read on request. */
   proof: string;
   /** `back`: what failed went back to a next attempt. */
   way: "forward" | "back";
-  boundary?: { label: string; detail?: string } | null;
+  /** `unknown`: nothing was stopped; the record ends here. Drawn as a doubt, not as a failure. */
+  boundary?: { label: string; detail?: string; unknown?: boolean } | null;
   /** What is said of a receiver that nothing reached, where "not reached" is not it (a relation). */
   missed?: string;
   /** From a read that failed: the handoff as it was last read, drawn as that and never moving. */
@@ -656,9 +661,9 @@ export const VERBS: Record<Verb, { from: Pose; to: Pose; mark?: "pass" | "stop" 
   // No mark: a pull request that waits for review is neither approved nor merged.
   deliver: { from: "rest", to: "review" },
   stop: { from: "rest", to: "rest", mark: "stop" },
-  return: { from: "stopped", to: "work" },
+  return: { from: "rest", to: "work" },
   find: { from: "gather", to: "rest" },
-  take: { from: "rest", to: "work" },
+  take: { from: "rest", to: "rest" },
   relate: { from: "rest", to: "rest" },
 };
 /** The glyph of a pose, held at the side of who takes it; at rest there is none. */
@@ -684,7 +689,20 @@ const short = (text: string | null | undefined): string | undefined =>
   typeof text === "string" && text ? text.slice(0, 80) : undefined;
 /** The dispatcher's reasons for a job that validation itself refused. */
 const refusedByValidation = (reason: string | null | undefined): boolean =>
-  /^(verify|verif|validation)/.test(reason ?? "");
+  /^(verify|verification|validation)-?(failed)?$/.test(reason ?? "");
+/** Whether an answer was used up: the launch that took it ran. One whose spawn failed gives it back. */
+const stillAnswered = (by: number | null | undefined, attempts: HandoffRecord["attempts"]) =>
+  typeof by === "number" && attempts?.find((a) => a.n === by)?.started !== false;
+/** What the job's own record adds to the queue's summary. Not read: less is drawn, never guessed. */
+export interface HandoffRecord {
+  attempts?: readonly { n?: number; started?: boolean; startedAt?: string }[];
+  /** `verify`: the work is kept, and validated next without a launch. */
+  resumeAt?: string | null;
+  verifiedHead?: string | null;
+  intervention?: { answer?: { consumedBy?: number | null } | null } | null;
+  authorization?: { authorization?: { deferrals?: readonly unknown[] | null } | null } | null;
+  recovery?: { action?: string | null } | null;
+}
 const DISPATCHER = end("coordinator", "dispatcher", "Dispatcher");
 const VALIDATION = end("verifier", "local-engine", "Validation");
 const YOU = end("neutral", "human", "You");
@@ -695,7 +713,11 @@ const YOU = end("neutral", "human", "You");
  * an attempt for the agent, a return for the person's own changes, a pull request that still waits.
  * A stale read, a cancellation, an unknown outcome and a state this version does not know have none.
  */
-export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | null {
+export function handoffOf(
+  actor: ActorPresentation,
+  job: JobSummary,
+  record: HandoffRecord | null = null,
+): Handoff | null {
   if (actor.freshness === "unknown" || job.cancelRequested || !actor.jobId) return null;
   // From a read that failed the last handoff stays where it was, marked as last read: taking it
   // away would lose who held what, and shift the page under the person.
@@ -732,14 +754,24 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
     ...more,
   });
   const work = actor.object;
+  const verified = !!record?.verifiedHead;
+  const deferred = (record?.authorization?.authorization?.deferrals?.length ?? 0) > 0;
   const spec = { kind: "specification" as const, label: "Specification" };
   // Whose changes they are: the person's where the job was returned from their terminal.
-  const returned = job.manual?.state === "returned";
-  const changedBy = returned
-    ? end("builder", "human", "You")
-    : attempt
-      ? agent
-      : end("builder", "agent", "the agent");
+  // A launch after the return makes them the agent's again, and only the record tells the two apart.
+  const gaveBack = job.manual?.state === "returned" ? (job.manual.returnedAt ?? "") : null;
+  const relaunched =
+    gaveBack !== null &&
+    (record?.attempts ?? []).some((a) => a.started !== false && (a.startedAt ?? "") > gaveBack);
+  const undecided = gaveBack !== null && attempt > 0 && !record;
+  const returned = gaveBack !== null && !relaunched && !undecided;
+  const changedBy = undecided
+    ? end("builder", "unknown", "The job's work")
+    : returned
+      ? end("builder", "human", "You")
+      : attempt
+        ? agent
+        : end("builder", "agent", "the agent");
   const changes: ContextObject = { kind: "changes", label: returned ? "Your changes" : "Changes" };
   const result: ContextObject = {
     kind: "checks",
@@ -798,7 +830,11 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
     case "claimed":
     case "preparing":
       // The person's own answer, recorded and not yet handed to a launch.
-      if (job.intervention?.answered)
+      if (
+        job.intervention?.answered &&
+        record &&
+        !stillAnswered(record.intervention?.answer?.consumedBy, record.attempts)
+      )
         return make(
           "answer",
           "answer",
@@ -808,6 +844,24 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
           { kind: "question", label: "Your answer" },
           "Your answer is recorded. The dispatcher gives it to the next launch",
         );
+      if (record?.resumeAt === "verify")
+        return make(
+          "kept",
+          "hold",
+          "The job's record: it goes on at validation",
+          changedBy,
+          VALIDATION,
+          { kind: "changes", label: "The work so far" },
+          "Next: the work that is kept is validated. No agent is launched for it",
+          { status: "planned" },
+        );
+      // Work was done, and what comes next is not said by the summary, or is another step than a launch.
+      if (
+        (attempt > 0 || job.manual) &&
+        (!record ||
+          (record.recovery?.action && !["none", "launch"].includes(record.recovery.action)))
+      )
+        return null;
       return make(
         "launch",
         "hold",
@@ -852,7 +906,7 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
           "return",
           "The follow-up's own record, and a process recorded as started",
           round.trigger === "ci"
-            ? end("verifier", "unknown", "GitHub's checks")
+            ? { ...end("verifier", "unknown", "GitHub's checks"), pose: "stopped" }
             : end("neutral", "human", "A reviewer"),
           agent,
           work,
@@ -873,7 +927,7 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
       return make(
         returned ? "returned" : "changes",
         "check",
-        "The queue: the job is in validation. No result is recorded",
+        "The queue: the job is in validation",
         changedBy,
         VALIDATION,
         changes,
@@ -885,11 +939,16 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
       return make(
         "result",
         "result",
-        "The queue: delivery starts only after validation passed",
+        deferred
+          ? "The job's record: verified for a draft; the checks you took on yourself were not run"
+          : verified
+            ? "The job's record: a verified head"
+            : "The queue: delivery starts after validation",
         VALIDATION,
         DISPATCHER,
         { kind: "checks", label: "Validation result" },
         "Validation handed its result to the dispatcher for delivery",
+        { unmarked: !verified || deferred },
       );
     case "completed":
       return awaitingReview(job) && typeof job.pullRequest === "number"
@@ -936,16 +995,18 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
           },
         );
       }
+      // A verdict of validation makes a job "failed". Blocked at it means that it did not judge the
+      // work: something else was in the way (uncommitted files, another head, a missing trailer).
       return refusedByValidation(job.reason)
         ? make(
-            "validation-refused",
+            "not-validated",
             "stop",
             `The queue's reason: ${short(job.reason)}`,
+            changedBy,
             VALIDATION,
-            DISPATCHER,
-            result,
-            "Validation refused the changes: nothing went on to delivery",
-            { status: "stopped", boundary: { label: "Refused", detail: short(job.reason) } },
+            changes,
+            "Stopped at validation, without a verdict on the work",
+            { status: "stopped", boundary: { label: "Not validated", detail: short(job.reason) } },
           )
         : null;
     case "failed":
@@ -1007,7 +1068,7 @@ export function ruleFlow(rule: RuleFacts, runBy: string, declared = "a rule"): H
           verb: "relate",
           missed: "not known",
           proof: "The policy file and the configured commands: none names it",
-          boundary: { label: "No run seen" },
+          boundary: { label: "No run seen", unknown: true },
         },
       );
 }
@@ -1016,34 +1077,43 @@ export function ruleFlow(rule: RuleFacts, runBy: string, declared = "a rule"): H
 export function domainFlow(d: {
   id: string;
   imports: readonly { to: string; listed: boolean }[];
-  findings: number;
+  /** What the rules reported about it, in their own words. */
+  findings: readonly string[];
   complete: boolean;
 }): Handoff {
   const n = d.imports.length;
-  const unlisted = d.imports.filter((e) => !e.listed).length;
+  const others = d.imports.filter((e) => !e.listed).map((e) => e.to);
+  const [unlisted, reported] = [others.length, d.findings.length];
   const what = `${n} import${n === 1 ? "" : "s"}`;
   const from = end("coordinator", "unknown", d.id);
   const to = end("guardian", "local-engine", "The policy's list");
   const object: ContextObject = { kind: "graph", label: what };
-  const id = `domain:${d.id}:${n}:${unlisted}:${d.findings}`;
+  const id = `domain:${d.id}:${n}:${unlisted}:${reported}`;
   const proof = d.complete
     ? "The analyzers' count of the source, against the architecture policy"
     : "The analyzers' count of the source, which is not complete";
-  if (unlisted || d.findings)
+  if (unlisted || reported)
     return localFlow(
       id,
       from,
       to,
       object,
-      d.findings
-        ? `${d.findings} thing${d.findings === 1 ? " was" : "s were"} reported about ${d.id}`
-        : `${unlisted} of ${what} of ${d.id} ${unlisted === 1 ? "is" : "are"} not in the policy's list`,
+      [
+        unlisted
+          ? `${d.id} imports ${others.slice(0, 3).join(", ")}${unlisted > 3 ? ` and ${unlisted - 3} more` : ""}, which the policy's list does not name.`
+          : "",
+        reported
+          ? `Reported: ${d.findings[0]}${reported > 1 ? ` And ${reported - 1} more, below.` : ""}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
       {
         status: "stopped",
         verb: "check",
-        missed: d.findings ? "see below" : "not all in it",
+        missed: unlisted ? "not all in it" : "see what was reported",
         proof,
-        boundary: { label: d.findings ? `${d.findings} reported` : `${unlisted} not listed` },
+        boundary: { label: unlisted ? `${unlisted} not listed` : `${reported} reported` },
       },
     );
   return localFlow(
@@ -1096,7 +1166,7 @@ export function searchFlow(search: SearchFacts): Handoff | null {
       status: "stopped",
       verb: "find",
       proof,
-      boundary: { label: "Nothing found" },
+      boundary: { label: "Nothing found", unknown: true },
     });
   return null;
 }
@@ -1120,7 +1190,8 @@ export function auditFlow(run: AuditFacts, actor: ActorPresentation): Handoff | 
     localFlow(id, checks, agent, object, text, more);
   if (seen)
     return flow("An agent investigated a copy of the commit", {
-      verb: "result",
+      // Investigated, not passed: what it found is in the report.
+      verb: "check",
       proof: "The investigation ended with a result of its own",
     });
   if (state === "running")
@@ -1133,14 +1204,19 @@ export function auditFlow(run: AuditFacts, actor: ActorPresentation): Handoff | 
       },
     );
   if (["not-checked", "not-applicable", "cancelled", "failed", "incomplete"].includes(state))
-    return flow("No agent investigation is recorded", {
-      status: "stopped",
-      verb: "stop",
-      proof: `The audit's record: the investigation is "${state}"`,
-      boundary: {
-        label: state === "cancelled" ? "Cancelled" : state === "failed" ? "Failed" : "Not run",
+    return flow(
+      state === "failed"
+        ? "The investigation failed. Whether an agent ran is not recorded"
+        : "No agent investigation is recorded",
+      {
+        status: "stopped",
+        verb: "stop",
+        proof: `The audit's record: the investigation is "${state}"`,
+        boundary: {
+          label: state === "cancelled" ? "Cancelled" : state === "failed" ? "Failed" : "Not run",
+        },
       },
-    });
+    );
   return flow("Planned: an agent investigates after the fixed checks. None was launched", {
     status: "planned",
     verb: "hold",

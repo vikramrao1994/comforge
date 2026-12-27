@@ -35,7 +35,7 @@ const current = computed(() => graph.value.nodes.find((n) => n.id === chosen.val
 /** What the chosen domain imports, against the policy's own list (#227, R2): counted, not run. */
 const flow = computed(() => {
   const n = current.value;
-  return n ? domainFlow({ id: n.id, imports: n.imports, findings: n.findings.filter((f) => !f.rule.startsWith("coverage/")).length, complete: complete.value?.label.tone === "ok" }) : null;
+  return n ? domainFlow({ id: n.id, imports: n.imports, findings: n.findings.filter((f) => !f.rule.startsWith("coverage/")).map((f) => f.message), complete: complete.value?.label.tone === "ok" }) : null;
 });
 /** Which way a domain stands to the chosen one: imported by it, or importing it. */
 const direction = (id: string) => (!current.value || id === current.value.id ? null : current.value.imports.some((e) => e.to === id) ? "imported" : current.value.importedBy.some((e) => e.from === id) ? "imports" : null);

@@ -42,6 +42,10 @@
 .actor-flow[data-status="planned"] .flow-chip { border-style: dashed; font-weight: 500; color: var(--ui-text-toned); }
 /* Where it stopped: a bar across the line, with its name. */
 .flow-boundary { flex: none; border-color: var(--ui-error); border-left-width: 5px; border-radius: 3px; }
+/* Not a stop: what is known ends here. */
+.flow-boundary[data-unknown] { border: 1.5px dashed var(--ui-text-toned); border-radius: 999px; }
+/* On a short line the bar takes the arrow's place. */
+@container (max-width: 16rem) { .actor-flow[data-status="stopped"] .flow-arrow { display: none; } }
 .flow-words .actor-who { width: auto; flex: 1 1 auto; }
 .flow-words { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--desk-space-3); font-size: var(--desk-text-meta); color: var(--ui-text-toned); }
 .flow-text { margin: 0; color: var(--ui-text-highlighted); }

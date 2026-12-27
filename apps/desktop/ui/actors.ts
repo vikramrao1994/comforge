@@ -394,7 +394,14 @@ function readJobActor(
   // What stopped this job before a launch: nothing counted, a spawn that failed, or a launch
   // check's refusal. A grant that counts no launch is not that: a new grant starts from none.
   const refusedAtCheck = /^preflight/.test(job.reason ?? "");
-  const stoppedBeforeLaunch = job.attempts === 0 || last?.started === false || refusedAtCheck;
+  // Nor is a job the person worked on and gave back: its work is theirs, and stopped later.
+  const stoppedBeforeLaunch =
+    refusedAtCheck || (!job.manual && (job.attempts === 0 || last?.started === false));
+  // The agent's own end, by the reason; any other reason is the dispatcher's, after an attempt or
+  // before the next one, and the agent is not shown as the one that is blocked.
+  const agentsOwn =
+    launch === "started" &&
+    /^(agent-(?!unavailable|cooldown|settings)|completion-invalid)/.test(job.reason ?? "");
   const doing = followUp
     ? `Working on follow-up round ${followUp.round}`
     : job.kind === "revision"
@@ -474,27 +481,35 @@ function readJobActor(
         break;
       case "running":
         d =
-          launch === "started"
+          launch === "started" && last?.phase === "exited"
             ? {
-                kind: "agent",
-                role: "builder",
-                state: "active",
-                activityLabel: `${doing}${nth}`,
-                object: work,
-              }
-            : {
-                // Only the dispatcher's own step is recorded: a launch, not an agent that started.
                 kind: "dispatcher",
                 role: "coordinator",
-                state: "unconfirmed",
-                activityLabel:
-                  launch === "not-started"
-                    ? "The agent could not be started"
-                    : launch === "none"
-                      ? "Recorded as running, with no launch"
-                      : `Launch${attempt ? ` ${attempt}` : ""} recorded · the start is not confirmed`,
+                state: "preparing",
+                activityLabel: "The agent's process ended · its result is being read",
                 object: work,
-              };
+              }
+            : launch === "started"
+              ? {
+                  kind: "agent",
+                  role: "builder",
+                  state: "active",
+                  activityLabel: `${doing}${nth}`,
+                  object: work,
+                }
+              : {
+                  // Only the dispatcher's own step is recorded: a launch, not an agent that started.
+                  kind: "dispatcher",
+                  role: "coordinator",
+                  state: "unconfirmed",
+                  activityLabel:
+                    launch === "not-started"
+                      ? "The agent could not be started"
+                      : launch === "none"
+                        ? "Recorded as running, with no launch"
+                        : `Launch${attempt ? ` ${attempt}` : ""} recorded · the start is not confirmed`,
+                  object: work,
+                };
         break;
       case "verifying":
         d = {
@@ -546,12 +561,12 @@ function readJobActor(
                 label: refusedAtCheck ? "Launch check" : "Not launched",
                 detail: (refusedAtCheck ? job.preflight?.check : null) ?? job.reason ?? undefined,
               },
-              reason: job.preflight?.reason ?? job.reason,
+              reason: (refusedAtCheck ? job.preflight?.reason : null) ?? job.reason,
             }
           : {
               // Whose stop it is, the state does not say; an agent is shown only where one ran.
-              kind: launch === "started" ? "agent" : "dispatcher",
-              role: launch === "started" ? "builder" : "coordinator",
+              kind: agentsOwn ? "agent" : "dispatcher",
+              role: agentsOwn ? "builder" : "coordinator",
               state: "blocked",
               activityLabel: "Stopped and needs a look",
               object: work,
@@ -567,7 +582,7 @@ function readJobActor(
             (typeof last.exit?.code === "number" && last.exit.code !== 0));
         // Which part failed is said only where the record says it: validation by its reason, the
         // attempt by its own outcome. Otherwise the job failed, and the agent is not blamed.
-        d = /^(verif|validation)/.test(job.reason ?? "")
+        d = /^(verify|verification|validation)-?(failed)?$/.test(job.reason ?? "")
           ? {
               kind: "local-engine",
               role: "verifier",

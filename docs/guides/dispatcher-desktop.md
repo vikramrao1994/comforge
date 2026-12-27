@@ -99,8 +99,8 @@ only what was read: a count that is missing has not been read, and there is no s
 | Task | What you get |
 |---|---|
 | **Health** | the newest audit's findings, or a first audit |
-| **Governance** | each rule in words: what it does, what breaking it means, its file and place, whether that file is the one on the base branch, and which validation command runs it. **Not verified** means that none was seen to: a script, a hook or CI may still do it |
-| **Architecture** | the imports between the domains your policy names, counted from the folder as it is now. Choose a domain to see its imports; **The same as a table** has them all. An analyzer that did not read everything is said first |
+| **Governance** | each rule in words: what it does, what breaking it means, its file and place, whether that file is the one on the base branch, and which validation command would run it. **Set to stop** is what the file declares. **Enforcement not verified** means that no command was seen to run it: a script, a hook or CI may still do it |
+| **Architecture** | the imports between the domains your policy names, counted from the folder as it is now. Choose a domain to see its imports against the policy's own list; **The same as a table** has them all. An analyzer that did not read everything is said first |
 | **Knowledge** | [search](#search-knowledge) of the committed documents |
 | **Validation** | the commands that must pass before delivery. Studio does not run them: use your terminal |
 | **Capabilities** | the skills, hooks and tools that are set up |
@@ -380,7 +380,10 @@ From Studio 0.1.13, under the job's title you see **who acts on it now**: the co
 attempt, the dispatcher, the repository's validation, or you. Under it, what was handed over is
 drawn as a line: the source on the left, the receiver on the right, and the thing passed between
 them. It is at the receiver when it was passed on, before a named boundary when something stopped
-it, and still at the source when it is only what comes next. **About this actor** opens where each of these was read from: the client as recorded or as
+it, and still at the source when it is only what comes next. **Start not confirmed** means that the
+dispatcher recorded a launch and no agent process yet: the specification stays with the dispatcher
+until the process is recorded. A pull request that waits for you carries no tick, since it is
+neither approved nor merged. **About this actor** opens where each of these was read from: the client as recorded or as
 configured, the model as approved, the attempt, the source and its time.
 
 Only a coding agent that was recorded at work has the robot's face, in its runner's colour (Claude
@@ -389,7 +392,7 @@ dispatcher and Studio's own guidance are tiles without a face and say "not AI"; 
 tile. Before a launch no agent is shown, and the configured one is named as "configured · not
 started". A face is never a sign that an agent is installed, online or using a given model. The
 same is true on every screen: a quick audit, a rule, a search and a check are never drawn as an
-agent. When a job's record changes while you watch, the thing passed travels its line once, in at
+agent. When a job's record changes while you watch, the step plays once, a question rising to you and a failed check coming back the other way, in at
 most half a second; a reload, an out-of-date read and a window you come back to move nothing. When
 the queue cannot be read, a job that was running says "Out of date" and when it was last read. A delivered pull request whose checks are pending or cannot be judged is not shown as
 done, and a stage in progress while no dispatcher listens says it is not advancing.

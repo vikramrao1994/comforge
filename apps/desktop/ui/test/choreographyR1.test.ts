@@ -10,7 +10,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { nextTick, ref } from "vue";
-import { auditActor, auditFlow, handoffOf, ruleActor, ruleFlow, searchFlow } from "../actorSources.ts";
+import { auditActor, auditFlow, type HandoffRecord, handoffOf, ruleActor, ruleFlow, searchFlow } from "../actorSources.ts";
 import { jobActor, shownStatus } from "../actors.ts";
 import ActorAvatar from "../components/ActorAvatar.vue";
 import ActorHandoff from "../components/ActorHandoff.vue";
@@ -33,9 +33,9 @@ const attempt = (n: number, agent: string, over: Partial<AttemptRecord> = {}): A
   endedAt: at,
   ...over,
 });
-const flow = (over: Partial<JobSummary>, attempts: AttemptRecord[] = [], context = {}) => {
+const flow = (over: Partial<JobSummary>, attempts: AttemptRecord[] = [], context = {}, record: HandoffRecord | null = null) => {
   const j = job({ jobId: "job-1", ...over });
-  return handoffOf(jobActor(j, attempts, context), j);
+  return handoffOf(jobActor(j, attempts, context), j, record);
 };
 const waiting = { state: "awaiting-merge" };
 const show = (state: "visible" | "hidden") => {
@@ -144,12 +144,12 @@ describe("a handoff, as the record has it", () => {
       "forward",
     ],
     [
-      "validation refused the changes",
+      "blocked at validation: no verdict on the work (R2)",
       { state: "blocked", reason: "verify-failed", attempts: 1, agent: "codex" },
       [attempt(1, "codex")],
+      "agent",
       "local-engine",
-      "dispatcher",
-      "checks",
+      "changes",
       "stopped",
       "forward",
     ],
@@ -247,13 +247,13 @@ describe("what the second review of truthfulness found", () => {
       const h = flow({ state: "blocked", reason, attempts: 1, agent: "codex", launches: { used: 1, authorized: 2, remaining: 1 } }, [attempt(1, "codex")]);
       expect([reason, h]).toEqual([reason, null]);
     }
-    // Validation's own refusal is said as that: it was reached, and nothing went on to delivery.
+    // Blocked at validation is no verdict (R2): a verdict makes a job "failed".
     const refused = flow({ state: "blocked", reason: "verify-failed", attempts: 1, agent: "codex" }, [attempt(1, "codex")]);
     expect([refused?.from.who, refused?.to.who, refused?.boundary?.label, refused?.text]).toEqual([
+      "Codex",
       "Validation",
-      "Dispatcher",
-      "Refused",
-      "Validation refused the changes: nothing went on to delivery",
+      "Not validated",
+      "Stopped at validation, without a verdict on the work",
     ]);
     expect(refused?.text).not.toMatch(/did not reach validation|nothing went on to validation/);
   });
@@ -269,16 +269,19 @@ describe("what the second review of truthfulness found", () => {
 
   test("changes that the person returned are the person's, also when validation then failed or refused them", () => {
     const manual = { state: "returned" as const, takenAt: at, head: "a".repeat(40), returnedAt: at };
-    const verifying = flow({ state: "verifying", attempts: 1, agent: "claude-code", manual });
+    const verifying = flow(
+      { state: "verifying", attempts: 1, agent: "claude-code", manual },
+      [],
+      {},
+      { attempts: [{ n: 1, startedAt: "2026-01-01T00:00:00.000Z" }] },
+    );
     expect([verifying?.from.kind, verifying?.object.label, verifying?.text]).toEqual(["human", "Your changes", "The changes you returned are with validation"]);
-    for (const over of [
-      { state: "failed", reason: "verify-failed" },
-      { state: "blocked", reason: "verify-failed" },
-    ]) {
-      const h = flow({ ...over, attempts: 1, agent: "claude-code", manual });
-      expect([over.state, h?.object.label, h?.from.who]).toEqual([over.state, "Result for your changes", "Validation"]);
-      expect(h?.text).not.toMatch(/Claude Code/);
-    }
+    const read = { attempts: [{ n: 1, startedAt: "2026-01-01T00:00:00.000Z" }] };
+    const failed = flow({ state: "failed", reason: "verify-failed", attempts: 1, agent: "claude-code", manual }, [], {}, read);
+    expect([failed?.object.label, failed?.from.who]).toEqual(["Result for your changes", "Validation"]);
+    const held = flow({ state: "blocked", reason: "verify-failed", attempts: 1, agent: "claude-code", manual }, [], {}, read);
+    expect([held?.object.label, held?.from.who, held?.boundary?.label]).toEqual(["Your changes", "You", "Not validated"]);
+    for (const h of [failed, held]) expect(h?.text).not.toMatch(/Claude Code/);
   });
 
   test("a revision is handed over as a revision, and a retry is not called one", () => {
@@ -400,7 +403,12 @@ describe("a deep audit before a launch is evidenced", () => {
     const actor = auditActor(facts);
     expect([actor.kind, actor.who, actor.clientSource]).toEqual(["local-engine", "Checks on this computer · the agent is not started", "none"]);
     const f = auditFlow(facts, actor);
-    expect([f?.status, f?.boundary?.label, f?.to.client, f?.text]).toEqual(["stopped", "Failed", null, "No agent investigation is recorded"]);
+    expect([f?.status, f?.boundary?.label, f?.to.client, f?.text]).toEqual([
+      "stopped",
+      "Failed",
+      null,
+      "The investigation failed. Whether an agent ran is not recorded",
+    ]);
     const w = mount(ActorHandoff, { props: { handoff: f as never }, ...plugins });
     expect(w.find(".agent-avatar").exists()).toBe(false);
   });
@@ -482,11 +490,16 @@ describe("what three blinded readers found in the revision", () => {
     const verifier = jobActor(f);
     const failed = mount(ActorScene, { props: { actor: verifier, handoff: handoffOf(verifier, f) }, ...plugins });
     expect([failed.attributes("data-lined"), failed.find(".flow-boundary").text()]).toEqual(["from", "Failed"]);
-    // An actor that is neither end keeps its own drawing: the checks that stopped a launch.
+    // The checks that stopped a launch are neither end: they are the boundary, and no third tile (R2).
     const b = job({ jobId: "job-1", state: "blocked", reason: "preflight-failed", attempts: 0 });
     const guard = jobActor(b);
     const own = mount(ActorScene, { props: { actor: guard, handoff: handoffOf(guard, b) }, ...plugins });
-    expect([own.attributes("data-lined"), own.find(".actor-avatar").attributes("data-kind")]).toEqual([undefined, "local-engine"]);
+    expect([
+      own.attributes("data-lined"),
+      own.findAll(".actor-avatar").length,
+      own.find(".flow-boundary").text(),
+      own.text().includes("Checks on this computer"),
+    ]).toEqual(["none", 2, "Launch check", true]);
   });
 });
 

@@ -619,8 +619,8 @@ test("agents: a blocked-before-launch job shows no lit agent, a running one a li
   // What happened is said once, by the banner under the lane.
   await expect(page.locator(".exec-now")).toContainText("no agent was started");
   await expect(agent.locator(".agent-avatar")).toHaveCount(0);
-  // The drawing is decorative: its name is the words beside it.
-  await expect(agent.locator("> .actor-avatar")).toHaveAttribute("aria-hidden", "true");
+  // Beside a line no third tile (R2): the check that stopped it is the boundary on it.
+  await expect(agent.locator("> .actor-avatar")).toHaveCount(0);
   // What was stopped, drawn (R1): the specification before a named boundary, the agent not reached.
   await expect(agent.locator(".actor-flow")).toHaveAttribute("data-status", "stopped");
   await expect(agent.locator(".flow-boundary")).toHaveText("Launch check");

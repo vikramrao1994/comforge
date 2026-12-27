@@ -64,7 +64,7 @@ describe("the actor of a job", () => {
     ["ready", { state: "ready", authorized: true }, [], "dispatcher", "coordinator", "queued"],
     ["claimed", { state: "claimed", authorized: true }, [], "dispatcher", "coordinator", "preparing"],
     ["preparing", { state: "preparing", authorized: true }, [], "dispatcher", "coordinator", "preparing"],
-    ["running", { state: "running", attempts: 1, agent: "codex" }, [attempt(1, "codex", { endedAt: null })], "agent", "builder", "active"],
+    ["running", { state: "running", attempts: 1, agent: "codex" }, [attempt(1, "codex", { phase: "running", endedAt: null })], "agent", "builder", "active"],
     ["verifying", { state: "verifying", attempts: 1, agent: "codex" }, [attempt(1, "codex")], "local-engine", "verifier", "verifying"],
     ["delivering", { state: "delivering", attempts: 1, agent: "codex" }, [attempt(1, "codex")], "dispatcher", "coordinator", "delivering"],
     [
@@ -169,7 +169,7 @@ describe("the actor of a job", () => {
 
   test("a recorded runner is named with its attempt, the model as approved, and a stable identity", () => {
     const j = job({ state: "running", attempts: 2, agent: "claude-code", kind: "revision", profile: { client: "claude-code", modelId: "model-x" } });
-    const a = jobActor(j, [attempt(1, "codex"), attempt(2, "claude-code", { endedAt: null })], { repositoryKey: "widgets" });
+    const a = jobActor(j, [attempt(1, "codex"), attempt(2, "claude-code", { phase: "running", endedAt: null })], { repositoryKey: "widgets" });
     expect(a.who).toBe("Claude Code · attempt 2");
     expect([a.clientSource, a.clientNote, a.model, a.attemptId, a.jobId, a.repositoryKey]).toEqual(["recorded", null, "model-x", 2, j.jobId, "widgets"]);
     expect(a.stableId).toBe(`job:${j.jobId}:2`);
@@ -265,7 +265,7 @@ describe("what an independent review found", () => {
     const fromRecord = jobActor(j, [attempt(1, "claude-code", { started: false })]);
     expect([fromSummary.kind, fromSummary.activityLabel]).toEqual(["dispatcher", "Stopped and needs a look"]);
     expect([fromRecord.kind, fromRecord.role, fromRecord.activityLabel]).toEqual(["local-engine", "guardian", "The agent could not be started"]);
-    const ended = { state: "blocked", attempts: 1, agent: "codex", checkpoint: "agent-exited" } as const;
+    const ended = { state: "blocked", reason: "agent-usage-limit", attempts: 1, agent: "codex", checkpoint: "agent-exited" } as const;
     expect(jobActor(job({ ...ended, launches: { used: 1, authorized: 1, remaining: 0, started: 1 } })).kind).toBe("agent");
     expect(jobActor(job({ ...ended, launches: { used: 0, authorized: 1, remaining: 1, started: 0 } })).kind).toBe("dispatcher");
   });
@@ -566,7 +566,7 @@ describe("motion", () => {
   });
 
   test("what is seen of an actor is its record's identity, state, freshness and object", () => {
-    const a = jobActor(job({ state: "running", attempts: 1, agent: "codex" }), [attempt(1, "codex")]);
+    const a = jobActor(job({ state: "running", attempts: 1, agent: "codex" }), [attempt(1, "codex", { phase: "running" })]);
     expect(seenOf(a)).toEqual({ stableId: a.stableId, state: "active", freshness: "fresh", objectKey: `specification:${a.jobId}:1` });
   });
 });

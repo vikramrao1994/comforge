@@ -234,9 +234,8 @@ function filtered(repository: string, phase: Phase) {
         </div>
         <div class="repo-now">
           <template v-if="c.current">
-            <UButton variant="link" color="neutral" class="px-0 repo-task" :aria-label="`Open #${c.current.job.issue} ${c.current.job.ticket ?? ''}`" @click="store.go({ name: 'job', jobId: c.current.job.jobId })">#{{ c.current.job.issue }} {{ c.current.job.ticket }}</UButton>
-            <StageTicks :job="c.current.job" :stale="c.stale" />
-            <small class="muted">{{ jobStatus(c.current.job).label.text }}<template v-if="c.current.job.attempts"> · attempt {{ c.current.job.attempts }}</template></small>
+            <span class="repo-place"><UButton variant="link" color="neutral" class="px-0 repo-task" :aria-label="`Open #${c.current.job.issue} ${c.current.job.ticket ?? ''}`" @click="store.go({ name: 'job', jobId: c.current.job.jobId })">#{{ c.current.job.issue }} {{ c.current.job.ticket }}</UButton><StageTicks :job="c.current.job" :stale="c.stale" part="marks" /></span>
+            <small class="muted">{{ jobStatus(c.current.job).label.text }}<template v-if="c.current.job.attempts"> · attempt {{ c.current.job.attempts }}</template><StageTicks :job="c.current.job" :stale="c.stale" part="next" /></small>
           </template>
           <small v-else class="muted">Nothing running or waiting for you</small>
         </div>

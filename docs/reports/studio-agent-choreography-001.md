@@ -7,8 +7,11 @@ what, and in which recorded state, and draws only a recorded coding agent with a
 
 **Revision R1** then made the handoff something that is seen, a line with the thing passed on it, and
 corrected four things an actor could still claim: [below](#revision-r1-a-handoff-that-is-drawn-and-four-things-an-actor-may-not-claim).
-The sections before it describe the first delivery at `ddff145f`; where R1 changed what they say, R1
-is the one that holds.
+**Revision R2** draws a handoff only as far as it is proven, after the review found an agent shown with
+a specification that no record says it got, and gives each recorded step a gesture of its own:
+[below](#revision-r2-drawn-as-far-as-it-is-proven-and-a-gesture-for-each-step). The sections before R1
+describe the first delivery at `ddff145f`. Where a later revision changed what an earlier section says,
+the later one holds, and the statements it overturns are marked.
 
 **Result.** Thirty-five screens, tabs and overlays were audited; twenty-four now say who acts, from the
 record. Two questions that took a press are answered on the first screen, two facts that 0.1.12 never
@@ -109,11 +112,11 @@ own label, which is always beside it in words.
 
 | Statement on screen | Rests on | Never on |
 |---|---|---|
-| A coding agent acts | an attempt record that was started, else the launches the grant counted, else the queue's attempt count | the configured runner, the state's name alone |
+| A coding agent acts | a recorded process (R2). *At first delivery: a counted launch or attempt, which is written before the process is spawned* | the configured runner, the state's name, a counter |
 | The runner's name | `attempt.agent`, else `job.agent` | the repository's configured agent, which is shown as "configured" |
 | "not started" | no attempt and no launch counted | a job state |
 | The state's words | `jobStatus(job).label` and, for a finished or cancelling job, its headline | a second vocabulary |
-| A handoff | the job's state, an attempt for the agent's side, `manual.state` for the person's changes, `awaitingReview` for the pull request | time, order of events, visibility |
+| A handoff | the job's state, a recorded process for the agent's side (R2), `manual.state` for the person's changes, `awaitingReview` for the pull request | time, order of events, visibility |
 | The attempt failed | the attempt's own outcome, exit code or timeout | the job's state |
 | Validation failed | the job's reason | the job's state |
 | Validated | a recorded verified head, and at that commit | a completed job, passing CI |
@@ -391,7 +394,7 @@ transform and opacity only; the design test names it, and there is still no keyf
 |---|---|---|---|---|---|
 | awaiting authorization | dispatcher | approval request, "nothing launched" | you | passed on | once, when the request is recorded |
 | ready, claimed, preparing | dispatcher | specification, context | the agent | planned, not reached | never: nothing was handed over |
-| running, an attempt counted | dispatcher | the specification, or the revision | the recorded runner, else "the agent" as a tile | passed on | once |
+| running, an attempt counted (**wrong**, corrected in R2: a counter is not a start) | dispatcher | the specification, or the revision | the recorded runner, else "the agent" as a tile | passed on | once |
 | running, a follow-up with its trigger | GitHub's checks, or a reviewer | the follow-up round | the agent | passed on, marked as a return | once |
 | a pending question or permission | the agent | the question, the request | you | passed on | once |
 | verifying | the agent, or you where the job was returned | the changes | validation | passed on | once |
@@ -533,13 +536,13 @@ WebKit and Chromium: 470 pass, 276 skipped (on demand), of which `e2e/choreograp
   uses the slow token (520 ms), inside the 700 ms the revision allows. After the window comes back,
   and after a failed read recovers, a panel that a record opens appears without its fade until the
   next read; a press, a hover and a sheet keep theirs.
-- **R1: what is still one gesture.** Receiving, verification, delivery and a question move alike:
+- **R1: what was still one gesture.** **Superseded by [R2](#revision-r2-drawn-as-far-as-it-is-proven-and-a-gesture-for-each-step).** Receiving, verification, delivery and a question move alike:
   the thing travels to its receiver. They differ by their ends and by the thing, not by a gesture
   of their own. A retry is drawn forward, since its record says a new attempt and not a return.
-- **R1: what was left as 0.1.12 has it.** "Stops the check" beside "Not verified" on a rule; the
+- **R1: what was left as 0.1.12 has it.** **Superseded by [R2](#revision-r2-drawn-as-far-as-it-is-proven-and-a-gesture-for-each-step).** "Stops the check" beside "Not verified" on a rule; the
   stage lane's words ("Agent · Blocked" where no agent started, "Recorded" where a reader wants
   "passed"); "Listening" in green during an out-of-date read. Three readers named each of them.
-- **R1: on the governance screen the line is under the action**, so at 1280×800 it is below the
+- **R1: on the governance screen the line was under the action.** **Superseded by [R2](#revision-r2-drawn-as-far-as-it-is-proven-and-a-gesture-for-each-step).** It was under the action, so at 1280×800 it is below the
   first view. Above the action it would have pushed "Draft a change" out of the window.
 - **No person used it.** The reading test is one model reader over captures. Whether people find the
   roles helpful, or the tiles legible, is not known.
@@ -550,15 +553,16 @@ WebKit and Chromium: 470 pass, 276 skipped (on demand), of which `e2e/choreograp
 - **At 18 and 24 px the kind is the shape and the words.** The dispatcher's double edge is drawn from
   32 px. In a dense list a tile says "not a coding agent" by having no face; which kind it is, is in
   its name for assistive technology and in the row's words.
-- **A deep audit's agent can be shown for a moment before it is known to be available.** The engine
+- **A deep audit's agent could be shown for a moment before it was known to be available.** *Fixed in R1: an agent is drawn only after a result of its own.* The engine
   records the investigation as running before it checks again. The scene says "recorded as started",
   and a run that ends as not checked shows no agent.
 - **An audit's client is named only after its report was read.** While it runs, it is "Agent".
-- **The page head of an execution still says "Running" on an out-of-date read**, as in 0.1.12; the
-  scene beside it says "Last read". Changing the page head was outside this change.
+- **The page head of an execution said "Running" on an out-of-date read** at first delivery. *Fixed in
+  R1: it says "Out of date".*
 - **A hidden window was not measured.** Nothing is read while the window is hidden, so nothing moves;
   the guard in `motionFor` is reached only by a pushed event, and is unit-tested, not observed in the
-  packaged application. What accumulated plays once on return.
+  packaged application. *Since R1 what accumulated is there
+  without a movement.*
 - **An arrival is not free of timers.** Vue's transition sets one timer, one listener and four frame
   requests for each arrival and clears them. Nothing recurs, and the window's own code sets none.
 - **Not stressed again**: a large audit and a large artifact, which this change does not touch.

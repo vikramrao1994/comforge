@@ -12,7 +12,7 @@ import ArtifactsPanel from "../components/ArtifactsPanel.vue";
 import QuestionSurface from "../components/QuestionSurface.vue";
 import { evidenceOf, KIND_LABELS } from "../evidence.ts";
 import { jobActor, shownStatus } from "../actors.ts";
-import { handoffOf, validationActor } from "../actorSources.ts";
+import { type HandoffRecord, handoffOf, validationActor } from "../actorSources.ts";
 import { presence } from "../agents.ts";
 import ActorScene from "../components/ActorScene.vue";
 import ExecutionMap from "../components/ExecutionMap.vue";
@@ -94,7 +94,7 @@ const actor = computed(() =>
   }),
 );
 const validation = computed(() => validationActor({ jobId: jobId.value, state: merged.value?.state ?? "", verifiedHead: record.value?.verifiedHead ?? null, attempt: merged.value?.attempts }, { stale: store.stale }));
-const handoff = computed(() => (merged.value ? handoffOf(actor.value, merged.value) : null));
+const handoff = computed(() => (merged.value ? handoffOf(actor.value, merged.value, record.value as HandoffRecord | null) : null));
 // A refusal before launch about what the repository permits: its permissions are one click away.
 // A stopped job leads with the recorded reason itself, not a general "stopped" sentence.
 const stoppedReason = computed(() => (["blocked", "failed", "uncertain"].includes(merged.value?.state ?? "") ? (status.value?.reason?.summary ?? null) : null));

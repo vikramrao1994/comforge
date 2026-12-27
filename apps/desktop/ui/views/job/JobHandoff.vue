@@ -57,7 +57,7 @@ const pack = computed(() => {
   const id = `pack:${props.job.jobId}:${client.value}`;
   return copied.value === `${client.value}:${read.value?.prompt}`
     ? localFlow(`${id}:copied`, studio, you, prompt, "Copied: it is on your clipboard. Whether your terminal agent took it is not known here", { verb: "take", proof: "Your own press, in this window" })
-    : localFlow(id, studio, you, prompt, "Prepared, not copied. Studio starts no agent: yours is started by you, in your terminal", { status: "planned", verb: "hold", proof: "The prompt the engine prepared" });
+    : localFlow(id, studio, you, prompt, read.value?.ready ? "Prepared, not copied. Studio starts no agent: yours is started by you, in your terminal" : "To look at only: no work starts from it before you take the job over", { status: "planned", verb: "hold", proof: "The prompt the engine prepared" });
 });
 const open = ref(false);
 const client = ref<Client>("claude-code");

@@ -43,12 +43,12 @@ const ends = computed(() => {
   return (["from", "to"] as const).map((side) => {
     const e = h[side];
     // An end takes its pose only once the thing got there; from an old read nobody is at work.
-    const pose: Pose = h.lastRead || (side === "to" && h.status !== "done") ? "rest" : VERBS[h.verb][side];
+    const pose: Pose = h.lastRead || (side === "to" && h.status !== "done") ? "rest" : (e.pose ?? VERBS[h.verb][side]);
     const missed = side === "to" && h.status !== "done" ? (h.missed ?? (h.status === "unproven" ? "not confirmed" : "not reached")) : null;
     return { side, e, pose, missed, face: e.kind === "agent" && e.client ? identity(e.client) : null, expression: FACES[pose] ?? ("idle" as const), glyph: GLYPHS[e.kind] ?? ROLES[e.role].icon, prop: PROPS[pose] };
   });
 });
-const mark = computed(() => (props.handoff.status === "done" ? VERBS[props.handoff.verb].mark : undefined));
+const mark = computed(() => (props.handoff.status === "done" && !props.handoff.unmarked ? VERBS[props.handoff.verb].mark : undefined));
 </script>
 
 <template>
@@ -73,7 +73,7 @@ const mark = computed(() => (props.handoff.status === "done" ? VERBS[props.hando
       </Transition>
       <!-- Where it stopped: the boundary comes down as the thing reaches it, and stays. -->
       <Transition name="state" :css="plays" @leave="leaveAtOnce">
-        <span v-if="handoff.boundary" :key="handoff.id" class="flow-boundary"><UIcon name="i-lucide-ban" class="size-3.5 shrink-0" />{{ handoff.boundary.label }}</span>
+        <span v-if="handoff.boundary" :key="handoff.id" class="flow-boundary" :data-unknown="handoff.boundary.unknown || undefined"><UIcon :name="handoff.boundary.unknown ? 'i-lucide-circle-help' : 'i-lucide-ban'" class="size-3.5 shrink-0" />{{ handoff.boundary.label }}</span>
       </Transition>
       <UIcon name="i-lucide-chevron-right" class="size-4 flow-arrow" />
     </span>

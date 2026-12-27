@@ -80,7 +80,8 @@ interface LaunchAttempt {
   exit?: { code?: number | null } | null;
   outcome?: unknown;
 }
-const AFTER_SPAWN = new Set(["process-recorded", "verified", "delivery-started", "delivered"]);
+/** Reached once the attempt is closed, or without one: a job can be verified with no launch at all. */
+const AFTER_ATTEMPT = new Set(["agent-exited", "verified", "delivery-started", "delivered"]);
 /** A job that is recorded as running, with no proof that an agent started. */
 export const START_UNCONFIRMED: Label = { text: "Start not confirmed", tone: "neutral" };
 /** The latest attempt by its number, whatever order the record gives them in. */
@@ -98,9 +99,11 @@ export function launchProof(
     if (!last.phase && (last.outcome || typeof last.exit?.code === "number")) return "started";
   }
   if (!last && !(job.attempts > 0)) return "none";
-  if (AFTER_SPAWN.has(job.checkpoint ?? "")) return "started";
+  // The checkpoint is about the attempt the summary counts: a newer one of the record has its own.
+  if (last && (last.n ?? attempts.length) > job.attempts) return "recorded";
+  if (job.checkpoint === "process-recorded") return "started";
   // The latest attempt is closed, and a failed spawn is not counted: where none is missing, it ran.
-  if (job.checkpoint === "agent-exited" && (job.launches?.started ?? -1) >= job.attempts)
+  if (AFTER_ATTEMPT.has(job.checkpoint ?? "") && (job.launches?.started ?? -1) >= job.attempts)
     return "started";
   return "recorded";
 }
@@ -186,7 +189,15 @@ function readStatus(job: JobSummary, attempts: readonly LaunchAttempt[]): JobSta
       return status("active", "Preparing the checkout.", null, null);
     case "running": {
       const proof = launchProof(job, attempts);
-      if (proof === "started") return status("active", "The agent is working.", null, null);
+      if (proof === "started")
+        return status(
+          "active",
+          latestAttempt(attempts)?.phase === "exited"
+            ? "The agent's process ended. Its result is being read."
+            : "The agent is working.",
+          null,
+          null,
+        );
       return {
         ...status(
           "active",

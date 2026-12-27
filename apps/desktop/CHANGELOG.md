@@ -26,11 +26,28 @@ Who is acting, and as what, on every screen (issue #227). A developer preview, l
   to delivery, delivery to you.
 - **A handoff you can see.** Who passed what to whom is drawn as a line with the thing on it: at the
   receiver when it was passed on, before a named boundary when something stopped it (a launch check,
-  a failed validation), still at the source when it is only what comes next. When a job's record
-  changes while you watch, the thing travels the line once, and the stage the job is at comes in
-  from the stage before. A step that is your own (a copied prompt, evidence put in a draft) is drawn
-  the same way, with the agent's end "not reached": Studio starts nothing.
-- **Nothing is said to be going on from a read that failed.** The job's tag, its sentence, its stage
+  a failed validation), still at the source when it is only what comes next.
+- **A start is shown when it is recorded.** The dispatcher counts an attempt and names its agent just
+  before it starts the process. Until the process itself is recorded, the job says **Start not
+  confirmed**, the specification stays with the dispatcher, and nobody is shown at work.
+- **Each step has a gesture of its own.** A question is a balloon that rises to you; changes go into
+  a gate that closes; a verified result gets its tick; a pull request opens as a card, without a tick, since it
+  is not merged; what is stopped rests against a bar; a failed check comes back the other way. When
+  a job's record changes while you watch, the step plays once. At rest, without colour and with reduced
+  motion, the drawing says the same.
+- **What comes next is what will happen.** Work that is kept is validated next without a launch, an
+  answer is drawn as yours only until a launch has used it, and your returned changes are yours until
+  an agent works on them again. Where the queue does not say, nothing is drawn.
+- **Copying a prompt is your step.** It is drawn as prepared, then as on your clipboard. Whether an
+  agent took it, Studio does not know, and says so.
+- **Stages in their own words.** Verified, Delivered, Merged and Not launched, where the lane said
+  Recorded and Blocked; the stage that comes next is marked. The overview shows where each repository's
+  job is, and Workflows draws each job's step in its row.
+- **A rule in one view.** The file that declares it, what would run it, and **Draft a change** are in
+  the rule's own panel. **Set to stop** is what the file declares; **Enforcement not verified** is what
+  is known. In Architecture, a chosen domain shows its imports against the policy's list.
+- **Nothing is said to be going on from a read that failed.** The dispatcher is not shown in green, and
+  the job's tag, its sentence, its stage
   and its actor say "Out of date" together, with when it was last read.
 - **Where it comes from**, opened in place: the kind, the client as recorded or configured, the
   model as approved, the attempt, the commit, the source and its time, and whether the read is out

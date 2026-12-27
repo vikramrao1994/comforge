@@ -94,9 +94,10 @@ const stale = ref(false);
 const stepJob = computed(() => job({ jobId: "job-gallery", ...STEPS[stepAt.value] } as never));
 const stepActor = computed(() => jobActor(stepJob.value, [], { configured: "claude-code", stale: stale.value }));
 // R1: handoffs as drawn, one of each status and direction.
+const RECORD = { attempts: [], verifiedHead: "784acc4eb098aa" };
 const flowOf = (over: Record<string, unknown>) => {
   const j = job({ jobId: "job-flow", ...over } as never);
-  return handoffOf(jobActor(j, [], { configured: "claude-code" }), j);
+  return handoffOf(jobActor(j, [], { configured: "claude-code" }), j, RECORD);
 };
 const deepRun = auditRun({ mode: "deep", checks: [{ id: "deep.investigation", state: "running" }] });
 const FLOWS = [
@@ -151,7 +152,7 @@ const LOOP = [
 const loopAt = ref(0);
 const loopJob = computed(() => job({ jobId: "job-loop", ...LOOP[loopAt.value] } as never));
 const loopActor = computed(() => jobActor(loopJob.value, [], { configured: "claude-code" }));
-const loopFlow = computed(() => handoffOf(loopActor.value, loopJob.value));
+const loopFlow = computed(() => handoffOf(loopActor.value, loopJob.value, RECORD));
 const LANE = [
   { id: "authorization", short: "Approval", icon: "i-lucide-shield-check", state: "done", status: "Recorded" },
   { id: "agent", short: "Agent", icon: "i-lucide-bot", state: "pending", status: "Stage" },
@@ -161,7 +162,7 @@ const LANE = [
 ];
 const STAGE_OF: Record<string, string> = { ready: "authorization", preparing: "agent", running: "agent", verifying: "verification", delivering: "delivery", completed: "review", failed: "verification" };
 const stepStage = computed(() => STAGE_OF[STEPS[stepAt.value]?.state ?? ""] ?? "agent");
-const stepHandoff = computed(() => handoffOf(stepActor.value, stepJob.value));
+const stepHandoff = computed(() => handoffOf(stepActor.value, stepJob.value, RECORD));
 // #201, R8: the avatar family (identity) and the observed states (each in words).
 const RUNNERS = ["claude-code", "codex", "opencode", "my-runner", null] as const;
 const AGENT_STATES = [

@@ -66,9 +66,10 @@ const facts = computed<Fact[]>(() => {
 </script>
 
 <template>
-  <div class="actor-scene" :data-state="actor.state" :data-kind="actor.kind" :data-size="size" :data-compact="compact || undefined" :data-lined="onLine || undefined">
-    <!-- Where the actor is one end of the handoff, the line draws it: it is not drawn twice. -->
-    <ActorAvatar v-if="!onLine" :actor="actor" :size="compact ? 32 : size" :still="beat.beat === 'none'" />
+  <div class="actor-scene" :data-state="actor.state" :data-kind="actor.kind" :data-size="size" :data-compact="compact || undefined" :data-lined="(held && handoff && (onLine ?? 'none')) || undefined">
+    <!-- Beside a line there is no other tile: its ends are who passed what to whom, and a check that
+         stopped it is the boundary on it. A third tile would read as a third party. -->
+    <ActorAvatar v-if="!(held && handoff)" :actor="actor" :size="compact ? 32 : size" :still="beat.beat === 'none'" />
     <div class="actor-words">
       <!-- One drawing: who, the thing and to whom, large enough to be read from the picture; the words in one line under it. -->
       <component :is="frame.is" v-bind="frame.props">

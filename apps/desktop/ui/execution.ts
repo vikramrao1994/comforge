@@ -229,7 +229,8 @@ const DONE: Record<StageId, string> = {
   specification: "Found",
   authorization: "Approved",
   agent: "Finished",
-  verification: "Passed",
+  // The dispatcher's own word: it also verifies for a draft with checks that the owner took on.
+  verification: "Verified",
   delivery: "Delivered",
   checks: "Passed",
   review: "Merged",
@@ -400,7 +401,7 @@ export function execution(
   const reason = job.reason ?? "";
   const byReason: StageId | null = /^(preflight|launch|agent|attempt|checkout|prepare)/.test(reason)
     ? "agent"
-    : /^(verification|validation)/.test(reason)
+    : /^(verify|verification|validation)/.test(reason)
       ? "verification"
       : /^delivery/.test(reason)
         ? "delivery"
@@ -487,7 +488,7 @@ export function execution(
         break;
       case "verification":
         summary = reached.verification
-          ? "The repository's validation passed at the verified head."
+          ? "The dispatcher verified this head with the repository's validation."
           : "Runs after the agent commits its work.";
         break;
       case "delivery":
@@ -600,6 +601,13 @@ export function execution(
             : "Replaced here by a newer revision of the issue.";
       } else state = "not-reached";
     }
+    // Its question waits for an answer, or the person took the job: that is theirs, not going on, not stopped.
+    if (
+      w.id === at &&
+      ((state === "current" && job.intervention?.state === "pending") ||
+        (w.id === "agent" && state === "blocked" && job.manual?.state === "active"))
+    )
+      state = "waiting-you";
     if (context.stale && state === "current") state = "stale";
 
     // The stage in words: a pass says passed, and an agent that never ran is not said to be blocked.
@@ -611,8 +619,8 @@ export function execution(
       if (id !== "agent") return LABELS[s];
       if (s === "current" && job.state === "running" && proof !== "started")
         return { ...START_UNCONFIRMED, text: "Unconfirmed" };
-      if (s === "blocked" && job.manual?.state === "active")
-        return { text: "With you", tone: "info" };
+      if (s === "waiting-you" && job.manual?.state === "active")
+        return { ...LABELS["waiting-you"], text: "With you" };
       const last = latestAttempt(attempts);
       if (
         s === "blocked" &&
@@ -640,7 +648,7 @@ export function execution(
             historyNote:
               job.attempts === 0
                 ? "No agent launched."
-                : `${job.attempts} attempt${job.attempts === 1 ? "" : "s"} counted; records not read.`,
+                : `${job.attempts} attempt${job.attempts === 1 ? "" : "s"} counted. No record of it was read.`,
           }
         : {}),
     };

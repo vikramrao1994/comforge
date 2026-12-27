@@ -111,17 +111,23 @@ responsibility it is shown in: Builder, Inspector, Guardian, Librarian, Verifier
 none. A role is a way of drawing, never another worker: no role starts, owns or runs anything. The
 **state** is what was recorded, with its freshness beside it.
 
-- A coding agent is shown only for an attempt that was recorded. Before a launch the dispatcher or
-  the person is shown, and the configured runner is named as "configured · not started".
+- A coding agent is shown at work only where its **start** is proven (`presentation.ts` `launchProof`,
+  R2). The dispatcher writes the state `running`, the runner's name, the attempt with its `startedAt`
+  and the spent launch in one step before it spawns the process, so none of these proves it. The
+  checkpoint `process-recorded`, or an attempt that ran, does. Without it the job says "Start not
+  confirmed" in the head, the lane, the scene and the sentence, and the dispatcher is the actor.
+  Before a launch the configured runner is named as "configured · not started".
+- Who it is and whether it started are two facts. A name proves no start; a start without a name is
+  shown without one; two names for one attempt show neither. A record that ends before the attempt
+  the queue counts proves nothing about it. No record says that an agent took the work in, so
+  nothing says "accepted" or "received".
 - The words of a job's state are `jobStatus`'s own, so a row's tag and its actor never say two
   things; what became of a pull request (waiting, merged, cleaned up) is the record's to say.
 - An agent is named only as recorded. A configured runner is "not started" before a launch and
-  "the runner was not recorded" after one. Whether an agent launched is read from the attempt, else
-  from the launches the grant counted, so a list and the detail agree.
+  "the runner was not recorded" after one.
 - A failed job blames the agent only where the attempt's own outcome says so, and validation only
   where the reason does. A retry is not called a revision; a follow-up is not called the specification.
-- A quick audit is this computer's checks, whatever is installed. A deep audit shows an agent only
-  once its investigation was recorded as started, and names it only where the report names its client.
+- A quick audit is this computer's checks, whatever is installed.
 - A rule that was not seen to run is not said to run, and a file that is not known to be the base
   branch's is not said to be it or to differ from it. GitHub's checks are GitHub's, read back by the
   dispatcher. "Nothing found" is said only when every repository that was asked answered.
@@ -147,11 +153,26 @@ none. A role is a way of drawing, never another worker: no role starts, owns or 
   person's own hand moves (a press, a hover, a switch, a sheet) is never in it. The quiet ends
   where the next read begins, so it needs no timer. From a read that failed, the last
   handoff stays where it was, marked "As last read", so the page does not jump.
-- A blocked job is drawn as stopped only where the record says where: a launch check before any
-  agent, or validation's own refusal. For any other reason (a limit, a moved head, a cancellation,
+- Each recorded step has one **verb** (`actorSources.ts` `VERBS`), and the verb decides the shape of the
+  thing, its path, its mark and the pose of both ends, in `components/handoff.css`. A view never
+  chooses a gesture. Verbs must differ at rest, without words and without colour
+  (`e2e/choreography.spec.ts` compares them). A tick is a recorded result: changes in validation and a
+  pull request that waits have none. A new step gets a row in
+  [the evidence contract](../../evidence/studio-agent-choreography-001/contract-r2.csv).
+- In a list, `FlowMini` draws the same three places as glyphs and never moves; `StageTicks` marks the
+  stage. A drawing beside a line adds no third tile.
+- A blocked job is drawn as stopped only where the record says where: a launch check by its reason,
+  a failed spawn, nothing launched, or validation's own refusal. For any other reason (a limit, a moved head, a cancellation,
   a retry that was refused) no line is drawn.
 - A rule that a command names is "configured to run", drawn as planned: the configuration is not
-  a recorded run.
+  a recorded run. What a file declares ("Set to stop") is said apart from what is known to enforce it.
+- `handoffOf` takes the job's record beside the summary. What only the record says (whether an answer was
+  used, whether work is validated next without a launch, whose changes they are after a return, whether
+  every check ran) is drawn only where it was read; a list draws less, and never guesses.
+- A block is the agent's only by its own reason (`agent-usage-limit`); a refused next launch is the
+  dispatcher's. Blocked at validation is no verdict: a verdict makes a job "failed".
+- "Done" is each stage's own word (Verified, Delivered, Merged); an agent stage that never ran is "Not
+  launched", not "Blocked".
 - An actor says what is observed ("Validating the changes"). It never says a thought, a reason, a
   tool call, a percentage or a time left that no record holds.
 - A scene offers no action. Starting, approving, retrying and copying stay where they were, behind

@@ -38,7 +38,7 @@ const configured = computed(() => entry.value?.agent ?? (store.config?.config?.a
 // What is at a stage, in a word or two.
 const NOUN: Partial<Record<StageId, string>> = { authorization: "waiting", agent: "active", verification: "validating", delivery: "delivering", review: "ready", checks: "checking" };
 const count = (s: { id: StageId; jobs: unknown[]; stopped: number }) =>
-  s.jobs.length === 0 ? "0" : s.stopped ? `${s.stopped} stopped${s.jobs.length > s.stopped ? ` +${s.jobs.length - s.stopped}` : ""}` : `${s.jobs.length} ${NOUN[s.id] ?? "here"}`;
+  s.jobs.length === 0 ? "0" : s.stopped ? `${s.jobs.length > s.stopped ? `${s.stopped}/${s.jobs.length}` : s.stopped} stopped` : `${s.jobs.length} ${NOUN[s.id] ?? "here"}`;
 
 const stage = ref<StageId>("agent");
 const current = computed(() => stages.value.find((s) => s.id === stage.value) ?? stages.value[0]);
