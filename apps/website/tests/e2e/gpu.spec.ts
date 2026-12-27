@@ -57,7 +57,7 @@ async function open(page: Page) {
       return out;
     };
   });
-  await page.goto("/?renderer=webgpu");
+  await page.goto("/");
   await expect(scene(page).getByRole("tab", { name: "Build" })).toBeEnabled();
   expect(await page.evaluate(async () => !!(await navigator.gpu?.requestAdapter()))).toBe(true);
 }

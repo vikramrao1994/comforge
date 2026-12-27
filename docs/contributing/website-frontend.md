@@ -138,7 +138,7 @@ Meaning and movement are two files, and only the first may read a record:
 | `utils/handoffMotion.ts` | where every shape is for a progress from 0 to 1: a pure function with no clock. At 1 it is the picture that the server sends. The figures, the way, the token and the boundary share one box, so that a hand meets the token at every width. An agent is a rig: a head that turns, eyes that narrow, two bones to an arm, a hand with fingers; `detail` says how much of it is drawn. What is not known does not move; what was stopped ends before its boundary; only agents move |
 | `HandoffStage` | draws those shapes as SVG; under them, in a row of their own, the two names and between them the name of the thing |
 | `useOneMovement` | the site's only frame clock (`check:design`, `timers`): 720 ms, then nothing is scheduled |
-| `useStagePainter`, `utils/framePace.ts`, `gpu/` | the same shapes once more with volume and every joint, by WebGPU, **off by default** ([below](#webgpu)) |
+| `useStagePainter`, `utils/framePace.ts`, `gpu/` | the same shapes once more with volume and every joint, by WebGPU ([below](#webgpu)) |
 
 A pose is changed in `poseOf` and looked at for every step at 0, .2, .5, .8 and 1. `tests/logic/scenes.test.ts` then
 holds what the eye misses: no part of an agent on the token or near a boundary, bones of constant length, and no
@@ -150,10 +150,10 @@ it imports by path; the homepage does not use it since R4, and a change to one i
 
 ### WebGPU
 
-A pinned [`vgpu`](https://vgpu.sh) can draw the hero's figures over the SVG, from the same shapes (#227, R4 and R5).
-It is **off**: `?renderer=webgpu` in the address asks for it. It stays off until people who do not know the
-page have been shown to gain from it, and real phones have been measured
-([homepage-008](../reports/homepage-008.md#limitations)). Nothing depends on it:
+A pinned [`vgpu`](https://vgpu.sh) draws the hero's figures over the SVG, from the same shapes (#227, R4 and R5).
+It is on by the owner's decision, before people were asked or real phones measured
+([homepage-008](../reports/homepage-008.md#limitations)); `?renderer=svg` in the address leaves it out, and
+one condition in `useStagePainter` turns it off for everyone. Nothing depends on it:
 
 - its code, adapter and device are asked for only when a step moves, never on load, with reduced motion, off
   screen or in a hidden page; `check:output` fails if a page names the chunk, or if it is over 51,200 B gzip;

@@ -5,7 +5,7 @@
  * reader or played once from the first to the last. A replay of records: nothing here runs a command,
  * reaches an agent or sends a request. What may be drawn of a step is utils/handoffProjection.ts, how
  * it moves is utils/handoffMotion.ts, on one clock that runs only while a step moves (useOneMovement). The
- * SVG is the picture; WebGPU can redraw the same shapes over it, off by default (useStagePainter), and
+ * SVG is the picture; WebGPU redraws the same shapes over it once a step moves (useStagePainter), and
  * nothing depends on that.
  *
  * The server's HTML is a complete, readable scene, and every step is in the disclosure under it, so

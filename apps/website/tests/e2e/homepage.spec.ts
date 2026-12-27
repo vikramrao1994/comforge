@@ -687,7 +687,7 @@ test.describe("the handoff scene", () => {
   });
 
   // WebGPU (R4) is an addition: the counts hold with a device and without one.
-  test("WebGPU is off: it is neither asked for nor loaded, whatever moves, until the address asks for it", async ({
+  test("WebGPU is neither asked for nor loaded before a step moves, with reduced motion, or where the address says SVG", async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -722,12 +722,16 @@ test.describe("the handoff scene", () => {
     await scene(page).getByRole("tab", { name: "Blocked" }).click();
     await page.waitForTimeout(300);
     expect([await asked(), code.length]).toEqual([0, 0]);
+    // Switched off in the address: whatever moves, it is not asked for.
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/?renderer=svg");
+    await live(page);
     await scene(page).getByRole("tab", { name: "Revise" }).click();
+    await expect(stage(page)).toHaveAttribute("data-moving", "true");
     await page.waitForTimeout(900);
     expect([await asked(), code.length]).toEqual([0, 0]);
-    // Asked for in the address: with a step that moves, once; there is no adapter, and the picture is the page's own.
-    await page.goto("/?renderer=webgpu");
+    // With a step that moves it is asked for, once; there is no adapter, and the picture is the page's own.
+    await page.goto("/");
     await live(page);
     await page.waitForTimeout(500);
     expect([await asked(), code.length]).toEqual([0, 0]);

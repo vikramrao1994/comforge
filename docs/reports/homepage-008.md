@@ -4,13 +4,13 @@ Revision R3 gave the homepage one story in six recorded steps, drawn as a thin l
 ([homepage-007](homepage-007.md)). Revision R4 asked for expressive agents and for a WebGPU drawing that nothing
 depends on. Revision R5 asked for agents that physically do what the step says, with arms, hands and eyes, for a
 Stop that stops, for a small phone that shows a whole step at once, and for WebGPU to stay off until people have
-judged it. R4 is measured against `main` at `2dea25c6`, R5 against R4 at `8fe1e095`.
+judged it. The owner then decided to turn it on. R4 is measured against `main` at `2dea25c6`, R5 against R4 at `8fe1e095`.
 
 **Result.** An agent now draws its elbow in and offers, opens its hand before the thing arrives, points at the check
 that failed, and holds a level palm against a stop with its eyes narrowed to a line. At 320 by 568 the claim, both
 actions and a whole step are in the first screen. A cold load is level with R4 and no budget was raised. WebGPU
-works, passed its technical gates and is **off by default**, because its two other gates were not met: **no person
-was asked and no real phone was measured.** Two independent reviews found serious faults that the tests of the time
+passed its technical gates and is **on by the owner's decision**, although the two other gates of R5 were not met:
+**no person was asked and no real phone was measured.** `?renderer=svg` leaves it out. Two independent reviews found serious faults that the tests of the time
 did not see, a failed GPU frame that hid the working picture in R4 and an elbow that changed sides within a frame in
 R5. Both are fixed and tested.
 
@@ -49,9 +49,9 @@ Nine alternating cold loads of each build and profile, in Chromium on an Apple M
 The first build of R5 shifted by 0.012 on a desktop, over the 0.01 that is allowed: a line broke at another word when
 the web font arrived. It has a line of its own now, and R4's shift of 0.07 at 360 px is gone too.
 
-| Gate | Limit | SVG, the default | WebGPU, on request | |
+| Gate | Limit | SVG | WebGPU | |
 |---|---|---|---|---|
-| WebGPU code and adapter unless asked for | none | none | | met |
+| WebGPU code and adapter before a step moves | none | none | none | met |
 | Its code, gzip | 51,200 B | | 51,101 B | met, by 99 B |
 | Press to the changed page, p95, desktop and mobile | 100 ms | 25, 26 ms | 24, 30 ms | met |
 | First GPU frame, cold network, p95 | 750 ms | | 116, 567 ms | met |
@@ -63,8 +63,8 @@ the web font arrived. It has a line of its own now, and R4's shift of 0.07 at 36
 | Frames or submissions at rest, off screen | none | none | none | met |
 | 200 changes, 60 visits to another page | no growth | flat | flat, no device left | met |
 | 24 forced failures of six kinds | the SVG stays | | 24 of 24 | met |
-| Four of five people name the action before reading it, and prefer WebGPU | 4 of 5 | not asked | not asked | **not met: WebGPU is off** |
-| A real phone's GPU | measured | | not measured | **not met: WebGPU is off** |
+| Four of five people name the action before reading it, and prefer WebGPU | 4 of 5 | not asked | not asked | **not met**; on by the owner's decision |
+| A real phone's GPU | measured | | not measured | **not met**; on by the owner's decision |
 
 Pacing at 72, 75, 90, 100, 120, 144, 165 and 240 Hz was computed with a screen's timestamps, not seen on one.
 
@@ -187,10 +187,11 @@ Blocked was lowered, the clients came back above the fold, and the marks got the
 
 - **No person was asked.** Both revisions asked for five unfamiliar reviewers. The four readers of R4 were sessions of a
   model that had this repository's instructions in view; they answered everything right for R3 and for R4, which
-  shows no loss and no gain in comprehension. Human validation is pending, and WebGPU is off until it is done.
+  shows no loss and no gain in comprehension. Human validation is pending. R5 asked for WebGPU to
+  stay off until then; the owner turned it on without it.
 - **No real phone, no other computer, no field data.** Mobile is a slowed desktop with a desktop's GPU.
-- **WebKit 27.2 drew R4 with and without WebGPU here**, and was not measured. Firefox was not available. A browser
-  without WebGPU has the same page: the SVG is the default everywhere.
+- **WebKit 27.2 drew R4 and R5 with WebGPU here**, and was not measured. Firefox was not available. A browser
+  without WebGPU keeps the SVG, which says the same.
 - **The WebGPU code has 99 B of room.** 49.5 kB of it is the library, so an update of `vgpu` may not fit.
 - **At 320 px with text at 200 %** some words still do not fit their place; at 150 % all do.
 - **The six steps are of three runs**, and the page says so above them; a reader may still see one story.

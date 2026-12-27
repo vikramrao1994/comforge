@@ -8,9 +8,8 @@ const PATIENCE_MS = 10_000;
 let unanswered = false;
 
 /**
- * The life of the hero's WebGPU drawing (issue #227, R4 and R5). **Off by default**: the SVG is the page's
- * drawing until people and real phones have been shown to gain from this one (docs/reports/homepage-008.md);
- * `?renderer=webgpu` asks for it.
+ * The life of the hero's WebGPU drawing (issue #227, R4 and R5). On by the owner's decision, before people or
+ * real phones were tested (docs/reports/homepage-008.md); `?renderer=svg` leaves the page's own drawing.
  *
  * A session is one gesture of the reader: a step chosen, or Play and the steps that follow. In a session the
  * device is asked for once. Whatever fails, the SVG under it is the picture for the rest of that session, and
@@ -68,7 +67,7 @@ export function useStagePainter() {
     due = framePace();
     if (gesture) failed = false;
     if (wanted.value || failed || unanswered || !("gpu" in navigator)) return;
-    if (new URLSearchParams(window.location.search).get("renderer") !== "webgpu") return;
+    if (new URLSearchParams(window.location.search).get("renderer") === "svg") return;
     const mine = ++life;
     wanted.value = true;
     unanswered = true;

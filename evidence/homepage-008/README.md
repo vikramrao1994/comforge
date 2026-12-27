@@ -2,8 +2,8 @@
 
 Behind [`docs/reports/homepage-008.md`](../../docs/reports/homepage-008.md).
 
-- [`measurements-r5.csv`](measurements-r5.csv): R5, one value per line. A is R4 at `8fe1e095`; B is R5 on a cold load; C is R5 as it is by
-  default, an SVG; D is R5 with `?renderer=webgpu`. `submitted_interval` is the time between frames that were given to
+- [`measurements-r5.csv`](measurements-r5.csv): R5, one value per line. A is R4 at `8fe1e095`; B is R5 on a cold load; C is R5 as an
+  SVG; D is R5 with WebGPU, which was asked for in the address when this was measured and is on since. `submitted_interval` is the time between frames that were given to
   the device, `frame_interval` between callbacks of the page. Cold loads and long tasks are of `2a7faaa0`, the rest of
   `b67f830b`, before a sentence of the claim got a line of its own.
 - [`measurements.csv`](measurements.csv): R4, every sample, one value per line. A is `main` at `2dea25c6`; B is R4 on a
