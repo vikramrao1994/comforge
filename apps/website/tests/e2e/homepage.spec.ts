@@ -344,15 +344,9 @@ test.describe("ambient scene", () => {
     await disclose(page, "session-replay");
     await page.getByTestId("session-replay").scrollIntoViewIfNeeded();
     await expect(page.getByTestId("session-replay")).toBeVisible();
-    // Its own code comes when it is seen: the count is read once it is live.
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            (window as unknown as { watched: Record<string, Set<unknown>> }).watched.session?.size,
-        ),
-      )
-      .toBe(1);
+    // Its own code comes when it is seen: the count is read once its controls are live, because until then
+    // the framework's one-shot observer is the one that is counted.
+    await expect(page.getByTestId("session-play")).toBeEnabled();
     const counts = await page.evaluate(() => {
       const w = window as unknown as { mq: number; watched: Record<string, Set<unknown>> };
       return {
