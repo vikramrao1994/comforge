@@ -524,13 +524,178 @@ WebKit and Chromium: 470 pass, 276 skipped (on demand), of which `e2e/choreograp
 | R1.5 | Website captures and tour of 0.1.13 | after publication, in the records pull request | follow-up, by the release workflow |
 | R1.5 | A packaged native recording | not made: no recorder is driven here | **UNAVAILABLE**; every recording is of the window over synthetic records |
 
+## Revision R2: drawn as far as it is proven, and a gesture for each step
+
+The owner reviewed R1 at `493c17ea` and found a capture that contradicted itself: "The dispatcher handed
+the specification to the agent", with the specification drawn at the agent, beside "1 attempt counted;
+records not read" and "its runner not recorded". R2 asks that a handoff be drawn only as far as it is
+proven, that each recorded step be told apart by what is seen and not only by its label, that governance,
+architecture and workflows use the same drawing, and that none of it costs responsiveness. This is what
+was done, at `a62cbf83`.
+
+| | |
+|---|---|
+| 0.1.12 | `3a4e0461` |
+| R1 | reviewed at `493c17ea`; the packaged build that is compared is `e0c66604`, the browser's is `1cd39547` |
+| R2 | `a62cbf83`: Studio 0.1.13. The packaged build that was measured is `406c1af7`. The commit after it changes one sentence of the question card, a test and the recording script |
+
+**What a launch proves.** The dispatcher writes the state `running`, the runner's name, the attempt with its
+`startedAt`, the spent launch and the checkpoint `launch-recorded` in one step, and only then spawns the
+process (`packages/dispatch/src/dispatcher.ts`, so that a crash between the two is never taken for a launch
+that did not run). So all of them together prove no start, a name included. After the spawn it writes the
+checkpoint `process-recorded` and gives the attempt its process. The queue's summary has carried that
+checkpoint since dispatch 0.9.0, which Studio bundles; the window did not read it. No engine, bridge or
+permission changed.
+
+```text
+  the record                                    proof          drawn
+  ──────────                                    ─────          ─────
+  running · attempts 1 · agent codex        ─▶  recorded    ─▶ Dispatcher [Specification]- - -▶ Codex · not confirmed
+  … checkpoint process-recorded, or         ─▶  started     ─▶ Dispatcher ───[Specification]──▶ Codex, at work
+    an attempt whose process ran
+  attempt.started false                     ─▶  not started ─▶ Dispatcher ─[Specification]▌Not started   Codex · not reached
+  no record says that an agent took it in   ─▶  —           ─▶ nothing says "accepted" or "received"
+```
+
+Header, lane, scene, sentence and the text for assistive technology read one function (`launchProof`), so
+they cannot disagree. Who it is and whether it started are two facts: an unnamed agent whose process is
+recorded did start, a named one without a process did not, and two names for one attempt show neither. In
+the bundled engine the unproven state lasts for the moment of the spawn; it stays only where a spawn never
+came back, which is when it matters.
+
+A review of this revision found the same overclaim one step further on, and it is closed too: an answer is
+yours to give until a launch that ran has used it; kept work is validated next, without a launch; returned
+changes are yours until a launch after the return; a block is the agent's only by its own reason; blocked at
+validation is no verdict; and a tick needs a verified head with no check left to you. What only the job's
+record says is drawn on the job's page, where it is read. A list draws less. The full contract, field by
+field, is [`contract-r2.csv`](../../evidence/studio-agent-choreography-001/contract-r2.csv).
+
+**Eleven verbs.** One table maps a recorded step to a verb, and the verb decides the shape of the thing, its
+path, its mark and what both ends hold (`VERBS`, `components/handoff.css`). No view chooses a gesture.
+
+| Verb | Recorded | The thing | Its path, once, 520 ms | At rest |
+|---|---|---|---|---|
+| hold | planned; or a launch without a process | a sheet at its source | none | the line dashed, the receiver not reached or not confirmed |
+| start | a process | a sheet | the whole line | at the runner, who holds a wrench |
+| check | in validation | the changes, in a gate | the whole line; the gate closes | in the gate, no tick |
+| result | verified, in delivery | a sheet with a tick | half the line; the tick is pressed on | at the dispatcher |
+| ask | a question, a permission, an approval | a balloon | grows out of who asks, and rises | at you: a hand there, an hourglass here |
+| answer | your answer, not yet used | a sheet with a tick | the whole line | at the dispatcher |
+| deliver | a pull request that waits | a card | opens from narrow to wide | at you, an eye at your side, no tick |
+| stop | a stop whose place is known | a sheet | half the line; a bar comes down | at an angle against the bar |
+| return | a follow-up round that started | a tag | the whole line, right to left | at the runner, on the left |
+| find | sources, findings | a stack | rises and fans out | fanned |
+| take | the checkout, a copied prompt | a tray | set down from above | at you |
+
+An unknown is not a stop: "No run seen" and "Nothing found" are dashed outlines with a question mark. With
+reduced motion there is no path at all, in the first frame. No name, token, keyframe, loop or timer was
+added; the props of the two ends move on the 240 ms token. Two tests measure this: one follows all eleven
+paths frame by frame in both engines, and one compares their resting drawings with the words left out and
+reduced motion on, and requires eleven different ones.
+
+**Screens.**
+
+- *Execution*: one drawing with 44 px ends and one line of words, in place of a line of words over a small
+  drawing. The stages say Found, Approved, Finished, Verified, Delivered and Merged where they said
+  "Recorded" five times; "Not launched" where no agent ran; "Needs you" and "With you"; and "Next".
+- *Governance*: the file, the rule, what would run it and **Draft a change** are in the rule's own panel,
+  in the first view. "Set to stop" is what the file declares, "Enforcement not verified" what is known.
+- *Architecture*: a chosen domain shows its imports against the policy's list, names the one that is not in
+  it, and each neighbour shows which way it stands. The panel no longer covers the chosen domain.
+- *Workflows and the overview*: a job's step is three glyphs in its row; a stage that waits for you, one
+  that stopped and one last read look different; the overview marks the stage and names the next.
+- *Manual continuation*: a prompt is prepared, then on your clipboard. An agent that took it is never drawn.
+- *Top bar*: from a read that failed the dispatcher is "as last read", and not green.
+
+All 35 surfaces were gone through again; 14 changed, and
+[`coverage.csv`](../../evidence/studio-agent-choreography-001/coverage.csv) has what changed, or that nothing
+did, for each.
+
+**Read by two blinded readers.** Two sessions of a model answered nine questions from captures of R1 and R2
+in opposite orders. Both preferred R2 on eight of nine screens; one called governance and one workflows a
+near tie. The effort, summed, fell from 21 and 23 to 13 and 13. On the counter R1 was believed or found to
+contradict itself, and R2 was answered at once
+([readers](../../evidence/studio-agent-choreography-001/review/readers-r2.md)). They are models and not
+people: no usability test with a person was made.
+
+**Measured.**
+
+Packaged, the three builds, one at a time, with nothing else of ours running; the order inside each pair was
+swapped for half of them, since R1's fixed order had favoured one side. Two system processes still held a core
+each (load 3 to 10). Intervals are bootstrap 95 % of the difference of medians from 0.1.12.
+
+| | 0.1.12 | R1 | R2 | R2 against 0.1.12 | Budget | |
+|---|---|---|---|---|---|---|
+| Record change to paint, 100 a build, p50 and p95 | 101 and 169 ms | 102.5 and 164 | 102.5 and 178 | +1.5 %, −3.4 to +7.2 | 100 and 250 | p50 **not met by any build**; p95 PASS |
+| Press to paint, 160 a build, p50 | 42 ms | 44 | 42 | 0 %, −9.1 to +9.5 | 100 | PASS |
+| Cached navigation, 150 a side, p50 and p95 | 20 and 29 ms | | 22 and 31 | +10 %, 0 to +21 | p95 50 | PASS, 2 ms slower |
+| Record change to document, 50 a side, p50 and p95 | 80.5 and 144 ms | | 78 and 142 | −3.1 %, −9.6 to +8.8 | 100 and 250 | PASS |
+| Start to heading, 40, 20 and 60 launches | 509.5 ms | 543 | 508.5 | −0.2 %, −7.5 to +6.7 | no 5 % regression | not shown: the interval reaches 5 % |
+| Start to first data | 707.5 ms | 693.5 | 617 | −12.8 %, −24.4 to −1.2 | no 5 % regression | PASS as measured |
+| Idle processor time, 5 minutes a side | 1.27 % of a core | | 1.29 % | +1.6 %, −15 to +28 | no 5 % regression; 1 % | inconclusive; **1 % missed by both** |
+| Idle reads a minute | 8 | | 8 | the same calls | no 5 % regression | PASS |
+| Memory after 200 changes of screen | 381 MiB | | 410 MiB | no trend in either | no unbounded growth | PASS, one walk a side |
+| First script, first stylesheet | 390,402 and 308,224 bytes | 405,286 and 319,413 | 408,693 and 317,977 | +4.7 % and +3.2 % | 5 % | PASS |
+
+**Three things R1 reported were noise.** R1 said that a press is answered 11 ms later, that a record change
+is painted 6 ms later and that start-up may be 10 % slower. With more samples and a swapped order none of
+the three is there. What remains is that a change is painted at 102.5 ms where the budget is 100, and that
+0.1.12 is at 101. Of that time 77 ms pass before the window has the data: 22 while the native side gathers
+changes and 55 while the engine reads. Both are the same in every build and outside this revision. The
+window's own part is about 25 ms, and in Chromium a changed record reaches the next frame in 6.3, 7.0 and
+8.4 ms, with about 4 ms more style and layout work spread over the movement. So this budget is reported as **not
+met**, not as restored: meeting it means a faster engine read or a shorter gathering, which no window
+change can give.
+
+Two of the 146 packaged launches, one of 0.1.12 and one of R2, failed in the measuring probe and are in
+the raw files as failures.
+
+| Lower edge of the one action at 1280×800 | 0.1.12 | R1 | R2 |
+|---|---|---|---|
+| Approve | 747 px | 767 | 757 |
+| Draft a change (governance) | 775 | 791 | 657 |
+| Retry (a blocked job) | 599 | 680 | 672 |
+| Cancel audit | 309 | 366 | 359 |
+| Top of "Execution" | 266 | 348 | 340 |
+
+**Tests at `a62cbf83`.** The window's unit suite: 748 pass, 2 skipped (on demand). Its browser suite in WebKit and
+Chromium: 480 pass, 276 skipped (on demand). Run together with the unit suite on this machine, two of the 480
+and one unit test failed; alone all three passed, the browser ones in 16 of 16 repeats.
+
+**Acceptance of R2.**
+
+| | Asked | Evidence | Result |
+|---|---|---|---|
+| R2.1 | Evidence apart from identity: planned, recorded, transferred, stopped, last read, unknown | `launchProof`; `Handoff.status` and `proof`; `contract-r2.csv` | PASS |
+| R2.1 | A state and a counter leave the specification at its source, with no travel and no "handed over" | 19 named records, each through header, lane, scene and sentence | PASS |
+| R2.1 | The fixture of the contradictory capture | `preview.ts` `unproven`; its place on the line is measured in both engines, before and after its process is recorded | PASS |
+| R2.1 | The same rule for validation, delivery, follow-up, questions, copied prompts, audits, local steps | the truthfulness review's 17 findings, fixed | PASS; three of the 17 have no test of their own and say so |
+| R2.2 | Distinct, finite expressions from one mapping | `VERBS`; paths and resting shapes compared | PASS |
+| R2.2 | Told apart in grayscale, by keyboard, with reduced motion | shapes compared without words; axe in both themes; the drawing takes no focus | PASS |
+| R2.3 | Governance in the first view, intent apart from enforcement | the bar, the sentence and the action end above 700 px at 1280×800, tested | PASS |
+| R2.3 | Architecture, workflows, overview | above | PASS |
+| R2.3 | Every primary action at 1280×800 and 760×560 | at 1280×800 tested for five screens; at 760×560 the stages still fill the first view of a job, as in 0.1.12, and its action is below them | PASS at 1280×800; **NOT MET** at 760×560 for a job's page |
+| R2.4 | A gallery with verbs side by side, recordings, comparisons of three builds | the gallery's "Gestures" and "One job round the loop"; attached to the pull request | PASS; every recording is fixture replay |
+| R2.4 | A usability test with people | none was made | **UNAVAILABLE** |
+| R2.5 | Record change to paint, p50 100 ms | 102.5 ms; 101 ms in 0.1.12, 102.5 ms in R1; 100 changes a build | **NOT MET**, by any build |
+| R2.5 | Script and stylesheet within 5 % | 408,693 and 317,977 bytes: +4.7 % and +3.2 % | PASS; the script has 1.2 kB of room left |
+| R2.5 | Native Linux measurements, a packaged recording, a near-cap artifact | CI builds, tests and smokes Linux | **UNAVAILABLE** here |
+
 ## Limitations and reproduction
+
+- **R2: a record change is painted at 102.5 ms, over the 100 ms budget**, as in 0.1.12 (101) and R1.
+- **R2: at 760×560 the action of a job's page is below the first view**, as in 0.1.12: the stages fill it.
+- **R2: one walk a side for memory, five idle minutes a side**, and never a quiet host. Start-up cannot be
+  said to be within 5 %. R1's navigation, idle and memory were not measured again beside R2's.
+- **R2: what only the job's record says is not drawn in a list**: whether an answer was used, whose
+  changes they are after a return, whether validation is next. A list shows no line there.
+- **R2: no usability test with a person, no packaged recording, no Linux measurement, no near-cap artifact.**
 
 - **R1: what is not shown.** Start-up and idle processor time are inconclusive on a host that was
   never quiet. The packaged window's own hide and show were not driven; the quiet time is tested in
   both browser engines with simulated visibility. No packaged recording was made. A near-cap artifact
   was not stressed. Linux was not measured.
-- **R1: what costs.** A press is answered about 11 ms later and a cached screen opens 3 ms later. An
+- **R1: what costs.** *R2 measured again with more samples and a swapped order: the first two were noise.* A press is answered about 11 ms later and a cached screen opens 3 ms later. An
   execution's heading sits 82 px lower than in 0.1.12 (6 px lower than the first delivery). For a
   change, an execution's screen is in motion for about 550 ms where 0.1.12 took 250 ms: the travel
   uses the slow token (520 ms), inside the 700 ms the revision allows. After the window comes back,
