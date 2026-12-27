@@ -27,6 +27,10 @@ test("theme toggle switches and persists", async ({ page }) => {
   await expect(html).not.toHaveClass(/dark/);
   await page.getByTestId("theme-toggle").click();
   await expect(html).toHaveClass(/dark/);
+  // The colour-mode module stores a choice once the page is idle after its start, up to a second later.
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("comforge-color-mode")))
+    .toBe("dark");
   await page.reload();
   await expect(html).toHaveClass(/dark/);
 });

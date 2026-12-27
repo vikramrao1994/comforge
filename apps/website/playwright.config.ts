@@ -21,6 +21,8 @@ export default defineConfig({
     {
       name: "gpu",
       testMatch: /gpu\.spec/,
+      // After the others: a software device keeps every processor busy.
+      dependencies: ["desktop", "mobile"],
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
