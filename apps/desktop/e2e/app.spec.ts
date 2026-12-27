@@ -386,8 +386,6 @@ test("environment: new development values are selected, imported and saved from 
       ],
     ],
   ]);
-  // The import is written first, the configuration after it: the second write is waited for.
-  await expect.poll(async () => (await calls(page)).some((c) => c.name === "configSave")).toBe(true);
   const saved = (await calls(page)).find((c) => c.name === "configSave")?.args[0] as {
     repositories: { widgets: { agentPolicy: { secrets: { pass: { name: string; phases: string[] }[] } } } };
   };

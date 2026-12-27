@@ -45,8 +45,8 @@ const record = JSON.parse(readFileSync(recordFile, "utf8")) as {
 
 const VIEWPORT = { width: 1180, height: 780 };
 const SCALE = 2;
-/** WebP quality: legible text at a size the budget holds for every screen (0.82 until 0.1.5, 0.76 until 0.1.7, 0.68 until 0.1.12, 0.64 until 0.1.13). */
-const QUALITY = 0.61;
+/** WebP quality: legible text at a size the budget holds for every screen (0.82 until 0.1.5, 0.76 until 0.1.7, 0.68 until 0.1.12). */
+const QUALITY = 0.64;
 /** Longer than the window's longest view transition, so a picture is of the screen at rest. */
 const SETTLE_MS = 900;
 
@@ -90,9 +90,9 @@ const SHOTS: Shot[] = [
     scenario: "inbox",
     view: "running",
     heading: "WIDGET-41",
-    alt: "A running job: the specification handed from the dispatcher to the agent, and the execution as stages from specification to cleanup, the agent stage in progress, above its activity log.",
+    alt: "A running job: the agent with its recorded state, and the execution as stages from specification to cleanup, the agent stage in progress, above its activity log.",
     shows:
-      "A job shows who holds it: here the dispatcher handed the specification to the agent. Below it are the stages as recorded, and the dispatcher's own log of who did what.",
+      "A job is shown as its execution: the agent and its recorded state, each stage as recorded, and below them the dispatcher's own log of who did what.",
   },
   {
     id: "approval",
@@ -108,7 +108,7 @@ const SHOTS: Shot[] = [
     scenario: "question",
     act: (page) => activate(page, "Answer"),
     heading: "WIDGET-18",
-    alt: "A job waiting for an answer: the question on its way from the agent to you, its text marked as untrusted, with a field for the person's answer.",
+    alt: "A job waiting for an answer: the agent's question, marked as untrusted text from the agent, with a field for the person's answer.",
     shows:
       "An agent's question stops the job and waits. Its text is marked as the agent's own; the answer is bound to that one request.",
   },
@@ -131,9 +131,9 @@ const SHOTS: Shot[] = [
     scenario: "inbox",
     view: "blocked",
     heading: "WIDGET-18",
-    alt: "A blocked job: the specification stopped at a launch check before it reached the agent, with the finding and what to do.",
+    alt: "A blocked job: a check before launch failed, no agent was started, and the page names the finding and what to do.",
     shows:
-      "A blocked job shows where it stopped and why: here a check on this computer failed before launch, so no agent was started.",
+      "A blocked job says why, and what to fix before a retry: here a check before launch failed, so no agent was started.",
   },
   {
     id: "repositories",

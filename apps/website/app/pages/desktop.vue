@@ -44,7 +44,7 @@ const steps = [
   },
   {
     title: "Follow the job",
-    text: "A job shows who holds it now: the dispatcher, an agent, the checks on your computer or you. Each stage appears once it is recorded, and an agent is shown at work only once its process is. An agent's question stops the job and waits for your answer; a blocked job says why and what to fix.",
+    text: "A job is shown as its execution: each stage once the dispatcher recorded it, and the agent with its recorded state. An agent's question stops the job and waits for your answer; a blocked job says why and what to fix.",
     captures: ["execution", "job-question"],
   },
   {

@@ -107,10 +107,7 @@ export async function recordTour(browser: Browser, base: string, work: string) {
     // Approving opens the job: its execution, as the dispatcher records it.
     const agentAt = mark();
     await step(`{ state: "ready", reason: null, authorized: true }`);
-    // From 0.1.13 an agent is shown at work only once the record says that its process ran.
-    await step(
-      `{ state: "running", attempts: 1, agent: "claude-code", checkpoint: "process-recorded" }`,
-    );
+    await step(`{ state: "running", attempts: 1, agent: "claude-code" }`);
     const verifyAt = mark();
     await step(`{ state: "verifying" }`);
     await step(`{ state: "delivering" }`);
@@ -137,7 +134,7 @@ export async function recordTour(browser: Browser, base: string, work: string) {
         },
         {
           at: agentAt + REFRESH_MS / 1000,
-          text: "The agent works in its own checkout. It is shown at work only once its process is recorded.",
+          text: "The agent runs in its own checkout; its face lights only while it works.",
         },
         { at: verifyAt, text: "Verification on the exact commit, then delivery." },
         { at: prAt, text: "A draft pull request. Merging it is yours." },
