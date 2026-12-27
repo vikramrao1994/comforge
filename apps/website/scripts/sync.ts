@@ -772,7 +772,7 @@ export const STATIC_PAGES = [
   {
     route: "/",
     title: "Comforge",
-    text: "Your agents write code. Comforge makes the work hold together. An open-source engineering harness for the coding agents you already use: a recorded Comforge Studio tour and terminal session, agents sharing one repository's decisions, policies, specifications, files and evidence, a workflow playground of recorded runs, architecture and security rules enforced by code, measured benchmark evidence and a setup prompt.",
+    text: "Your agents change. Your engineering context stays. An open-source engineering harness for the coding agents you already use: a recorded Comforge Studio tour and terminal session, agents sharing one repository's decisions, policies, specifications, files and evidence, a workflow playground of recorded runs, architecture and security rules enforced by code, measured benchmark evidence and a setup prompt.",
   },
   {
     route: "/workflows",

@@ -100,7 +100,7 @@ describe("homepage content (utils/homepage.ts)", () => {
   it("leads with what stays while the agents change, and says what kind of thing Comforge is", () => {
     expect(HERO.headline).toEqual(HEADLINES.context);
     expect(HEADLINES.context).toEqual(["Your agents change.", "Your engineering context stays."]);
-    // The headline that the README and the social card keep, and the positioning line, stay on record.
+    // The headline before it and the positioning line stay on record.
     expect(HEADLINES.brand).toEqual([
       "Your agents write code.",
       "Comforge makes the work hold together.",

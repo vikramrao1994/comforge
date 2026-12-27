@@ -29,7 +29,7 @@ and nineteen kinds of false scene now fail the build. **No person was tested.**
 
 Every anchor the page had still lands on what it names; `#session` moved into the Studio chapter, as proof
 after the story. The headline is the owner's: *Your agents change. Your engineering context stays.* The
-README and the social card keep theirs.
+README, the social card and the prepared About text take it too, by the owner's decision.
 
 ## A scene cannot say more than its record
 

@@ -73,14 +73,13 @@ export function campaignMethod(c: Campaign): { term: string; detail: string }[] 
 
 /**
  * The headlines the page has had. `context` leads since #227 R3, on the owner's request: the reader's
- * agents change, and what their engineering knows does not. The two before it were compared blind
- * (#165, revision 2): `brand` is the brand headline
- * (docs/contributing/visual-identity.md#identity), shared with the README and the social card
- * since #162. `independence` is the owner's positioning: vendor independence, interoperability
- * and continuity first. Both were compared blind for comprehension: two of three assessors
- * understood the brand headline sooner (it says what the product is), and all three found the
- * other stronger on independence. The README and the
- * social card keep the brand headline (docs/reports/homepage-006.md#revision-2-positioning).
+ * agents change, and what their engineering knows does not. It is the brand headline
+ * (docs/contributing/visual-identity.md#identity), shared with the README and the social card.
+ * `brand` held that place from #162 until then. `independence` is the owner's positioning: vendor
+ * independence, interoperability and continuity first. Those two were compared blind for
+ * comprehension: two of three assessors understood `brand` sooner (it says what the product is),
+ * and all three found the other stronger on independence
+ * (docs/reports/homepage-006.md#revision-2-positioning).
  */
 export const HEADLINES = {
   context: ["Your agents change.", "Your engineering context stays."],
