@@ -4,6 +4,10 @@ import { expect, type Page, test } from "@playwright/test";
 // The hero's WebGPU drawing (#227, R4): when it may be shown, and that whatever
 // goes wrong leaves the page's own picture. Speed and looks are measured on real hardware
 // (docs/reports/homepage-008.md), not here.
+// A software device takes seconds for what a real one does in one frame: one test at a time, with room.
+test.describe.configure({ mode: "serial", timeout: 120_000 });
+const lit = (page: Page) =>
+  expect(stage(page)).toHaveAttribute("data-lit", "true", { timeout: 30_000 });
 const scene = (page: Page) => page.getByTestId("context-scene");
 const stage = (page: Page) => page.getByTestId("stage");
 const step = (page: Page, name: string) => scene(page).getByRole("tab", { name }).click();
@@ -69,7 +73,7 @@ test("covers the page's picture from its first good frame, rests, and goes with 
   await open(page);
   expect((await told(page)).made).toBe(0);
   await step(page, "Blocked");
-  await expect(stage(page)).toHaveAttribute("data-lit", "true");
+  await lit(page);
   await expect(stage(page)).not.toHaveAttribute("data-moving");
   await expect(stage(page).locator("svg")).toHaveCSS("visibility", "hidden");
   // The agent is there, as the reader sees it: its colour where it stands, the page's beside it.
@@ -117,13 +121,13 @@ for (const [kind, name] of [
     await step(page, "Verify");
     // The movement ends whatever the drawing does; a silent adapter is given up after a while.
     await expect(stage(page)).not.toHaveAttribute("data-moving");
-    await expect(page.locator(".stage-canvas")).toHaveCount(0, { timeout: 9_000 });
+    await expect(page.locator(".stage-canvas")).toHaveCount(0, { timeout: 20_000 });
     await plain(page);
     await expect(stage(page).locator(".i8")).toHaveCount(2);
     expect(errors).toEqual([]);
     await fault(page);
     await step(page, "Blocked");
-    await expect(stage(page)).toHaveAttribute("data-lit", "true");
+    await lit(page);
   });
 
 test("a device lost in the middle of a movement, a theme change and reduced motion each bring the picture back", async ({
@@ -133,7 +137,7 @@ test("a device lost in the middle of a movement, a theme change and reduced moti
   const lose = () =>
     page.evaluate(() => (window as unknown as { T: { device: GPUDevice } }).T.device.destroy());
   await step(page, "Blocked");
-  await expect(stage(page)).toHaveAttribute("data-lit", "true");
+  await lit(page);
   await step(page, "Verify");
   await page.waitForTimeout(150);
   await lose();
@@ -144,7 +148,7 @@ test("a device lost in the middle of a movement, a theme change and reduced moti
   ]) {
     await step(page, "Plan");
     await step(page, "Verify");
-    await expect(stage(page)).toHaveAttribute("data-lit", "true");
+    await lit(page);
     await change();
     await plain(page);
   }
@@ -157,7 +161,7 @@ test("leaving and coming back holds one device at most, and none on another page
   await open(page);
   for (let i = 0; i < 6; i++) {
     await step(page, "Verify");
-    if (i % 2) await expect(stage(page)).toHaveAttribute("data-lit", "true");
+    if (i % 2) await lit(page);
     expect((await told(page)).alive).toBeLessThanOrEqual(1);
     await page.locator("header").getByRole("link", { name: "Workflows" }).click();
     await page.waitForURL(/\/workflows/);

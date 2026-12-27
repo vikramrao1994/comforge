@@ -13,7 +13,7 @@ the change. Faults 1, 2 and 7 were injected, not seen to happen by themselves.
 | 4 | assistive technology lacks actor, direction or thing in several steps | fixed: `saidOf` in the scene, the status and the list |
 | 5 | Revise shows a failure beside a recorded pass | fixed: the failed check is quoted, the pass is a sentence |
 | 6 | Deliver looks received; Blocked shows the agent offering what a command without a named runner refused | Deliver says "Waits for you". Blocked kept: an earlier step of the run names the agent as the author of the change, and the words say no more |
-| 7 | an adapter that never answers blocks every retry | fixed: given up after 5 s; "an adapter that never answers" |
+| 7 | an adapter that never answers blocks every retry | fixed: given up after 10 s; "an adapter that never answers" |
 | 8 | Play on the first step does nothing visible for 3.2 s; nothing can be replayed | fixed |
 | 9 | on touch devices one frame can show the step before under new names | fixed: the first frame is always drawn |
 | 10 | the lazy code is at its limit and nothing checks it | fixed: a budget and a check that no page names it (`check:output`) |

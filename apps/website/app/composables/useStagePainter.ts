@@ -2,7 +2,7 @@ import type { StagePainter } from "../gpu/stagePainter";
 import type { Shape } from "../utils/handoffMotion";
 
 /** How long a device may take to answer before the reader's next step may ask again. */
-const PATIENCE_MS = 5_000;
+const PATIENCE_MS = 10_000;
 
 /**
  * The life of the hero's WebGPU drawing (issue #227, R4): asked for when a step is set in motion, shown

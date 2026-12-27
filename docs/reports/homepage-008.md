@@ -89,7 +89,7 @@ revision asked for, and it is a build dependency only.
 | "See the handoff" played again on every return to the page (in R3 too) | each press plays once |
 | assistive technology was not told who, to whom and what in several steps | the projection in words |
 | a red cross beside "pass" in Revise | the failed check is drawn and quoted |
-| an adapter that never answers blocked every later try | given up after 5 s |
+| an adapter that never answers blocked every later try | given up after 10 s |
 | Play did nothing for 3.2 s on the first step; no replay | it moves at once |
 | tests that could not fail: one ended on a picture that never changes, one skipped without a GPU | rewritten; WebGPU runs in CI on a software device, broken in five ways |
 
