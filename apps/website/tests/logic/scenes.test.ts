@@ -328,11 +328,10 @@ describe("how it moves (utils/handoffMotion.ts)", () => {
         for (let i = 0; i <= 40; i++) {
           const shapes = shapesOf(h, i / 40, detail);
           expect(shapes.length).toBeLessThanOrEqual(MAX_SHAPES);
-          for (const s of shapes) {
-            expect(s.every(Number.isFinite)).toBe(true);
-            expect(Math.min(s[2], s[3])).toBeGreaterThanOrEqual(0);
-            expect(s[6]).toBeLessThan(INKS);
-          }
+          const wrong = shapes.filter(
+            (s) => !s.every(Number.isFinite) || Math.min(s[2], s[3]) < 0 || s[6] >= INKS,
+          );
+          expect(wrong).toEqual([]);
         }
   });
   /** What a shape covers, its round corners and its turn taken into account. */
@@ -344,21 +343,23 @@ describe("how it moves (utils/handoffMotion.ts)", () => {
     return { l: x - ex, r: x + ex, t: y - ey, b: y + ey };
   };
   const BODY = [1, 2, 3, 10, 11, 12];
-  it("no part of an agent lies on the token or crosses a boundary, from the first frame to the last", () => {
+  it("no part of an agent lies on the token or comes near a boundary, from the first frame to the last", () => {
     for (const h of all)
-      for (const detail of [0, 1, 2] as const)
+      for (const detail of [0, 1, 2] as const) {
+        let [closest, reach] = [Number.POSITIVE_INFINITY, 0];
         for (let i = 0; i <= 200; i++) {
-          const p = i / 200;
-          const [x] = tokenAt(h, p);
-          for (const e of shapesOf(h, p, detail)
-            .filter((s) => BODY.includes(s[6]))
-            .map(extent)) {
-            const level = e.b > WAY.y - WAY.token && e.t < WAY.y + WAY.token;
-            const apart = Math.max(x - WAY.token - e.r, e.l - x - WAY.token);
-            if (level) expect(apart, `${h.stageId} ${p}`).toBeGreaterThanOrEqual(0);
-            if (h.outcome === "blocked") expect(e.r, h.stageId).toBeLessThan(BARRIER.x - 100);
+          const [x] = tokenAt(h, i / 200);
+          for (const s of shapesOf(h, i / 200, detail)) {
+            if (!BODY.includes(s[6])) continue;
+            const e = extent(s);
+            reach = Math.max(reach, e.r);
+            if (e.b > WAY.y - WAY.token && e.t < WAY.y + WAY.token)
+              closest = Math.min(closest, Math.max(x - WAY.token - e.r, e.l - x - WAY.token));
           }
         }
+        expect(closest, `${h.stageId}, detail ${detail}`).toBeGreaterThanOrEqual(0);
+        if (h.outcome === "blocked") expect(reach, h.stageId).toBeLessThan(BARRIER.x - 100);
+      }
   });
   it("a hand meets what it receives, and what was stopped keeps its distance from the boundary", () => {
     for (const id of ["build", "return"]) {
@@ -389,20 +390,24 @@ describe("how it moves (utils/handoffMotion.ts)", () => {
   it("nothing jumps: between neighbouring moments no shape goes further than the movement itself", () => {
     for (const h of all)
       for (const detail of [0, 1, 2] as const) {
+        // The furthest of every shape and moment, asserted once: hundreds of thousands are compared.
+        let furthest = { by: 0, at: 0 };
+        const added: number[] = [];
         let before = shapesOf(h, 0, detail);
         for (let i = 1; i <= 400; i++) {
           const now = shapesOf(h, i / 400, detail);
-          // The mark of a pass is added when it begins; nothing else comes or goes.
-          if (now.length === before.length)
-            for (const [k, s] of now.entries()) {
-              const b = before[k] as Shape;
-              expect(Math.hypot(s[0] - b[0], s[1] - b[1]), `${h.stageId} ${i / 400}`).toBeLessThan(
-                2.5,
-              );
+          if (now.length !== before.length) added.push(now.length - before.length);
+          else
+            for (let k = 0; k < now.length; k++) {
+              const [a, b] = [now[k] as Shape, before[k] as Shape];
+              const by = Math.hypot(a[0] - b[0], a[1] - b[1]);
+              if (by > furthest.by) furthest = { by, at: i / 400 };
             }
-          else expect([h.stageId, now.length - before.length]).toEqual(["verify", 2]);
           before = now;
         }
+        expect(furthest.by, `${h.stageId}, detail ${detail}, at ${furthest.at}`).toBeLessThan(2.5);
+        // The mark of a pass is added when it begins; nothing else comes or goes.
+        expect([h.stageId, added]).toEqual([h.stageId, h.stageId === "verify" ? [2] : []]);
       }
   });
   it("a stop narrows the eyes to a line, and holds the hand at the height of the chest", () => {
