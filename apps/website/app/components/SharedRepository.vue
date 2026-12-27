@@ -2,8 +2,8 @@
 /**
  * What different agents share, and what each keeps to itself (#203, revision 1; it replaces the
  * constellation of #165). Three roles, each with the face of who takes it, joined to one
- * repository: the records every session and every supported client reuses, each a link to the
- * chapter that shows it recorded. Beside them, what is configured per client and never shared.
+ * repository, whose records every session and supported client reuses (the hero's scene lists them,
+ * each linked to its chapter). Beside them, what is configured per client and never shared.
  *
  * A role is not a runner: planning, building and reviewing are roles; the faces are the runner
  * identities Comforge Studio knows (utils/agentIdentity.ts), shown neutral and unlit, because this
@@ -37,14 +37,8 @@ const faces = (ids: readonly string[]) => ids.map((id) => identity(id));
       <p class="flex items-center gap-2 font-mono text-sm font-semibold text-highlighted">
         <UIcon name="i-lucide-folder-git-2" class="size-5" aria-hidden="true" />your repository
       </p>
-      <ul class="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2" aria-label="Reused by every session">
-        <li v-for="x in SHARED.reused" :key="x.label">
-          <NuxtLink :to="x.to" class="group flex min-h-11 items-start gap-3 rounded-(--ui-radius) focus-visible:outline-2 focus-visible:outline-(--ui-primary)">
-            <UIcon :name="x.icon" class="mt-0.5 size-5 shrink-0 text-toned" aria-hidden="true" />
-            <span><span class="font-semibold text-highlighted underline-offset-4 group-hover:underline">{{ x.label }}</span><span class="block text-sm text-toned">{{ x.detail }}</span></span>
-          </NuxtLink>
-        </li>
-      </ul>
+      <!-- What it keeps is the hero's scene, item by item; here, that every path ends at it. -->
+      <p class="mt-2 text-toned">{{ SHARED.kept }}</p>
     </div>
     <p class="mt-4 flex items-start gap-2 text-sm text-toned" data-testid="per-client">
       <UIcon name="i-lucide-lock" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />

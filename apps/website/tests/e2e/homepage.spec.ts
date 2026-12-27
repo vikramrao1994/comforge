@@ -69,73 +69,43 @@ test.describe("layout", () => {
     await context.close();
   });
 
-  test("the hero shows the claim, what no lock-in means, the actions and a capture of the product in the first screen", async ({
+  test("the hero shows the claim, the three ways in, what no lock-in means and the scene in the first screen", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
-    // The brand headline, kept by the blind comparison; the positioning line directly under it
-    // (docs/reports/homepage-006.md#revision-2-positioning).
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      /Your agents write code\.\s*Comforge makes the work hold together\./,
+      /Your agents change\.\s*Your engineering context stays\./,
     );
-    await expect(page.getByTestId("hero-promise")).toHaveText(
-      "Your tools. Your agents. No lock-in.",
-    );
-    await expect(page.getByTestId("hero-promise")).toBeInViewport();
-    // The display size: 80–112 px on a desktop.
+    // Beside its scene the headline is large, not the whole screen: 56–80 px on a desktop.
     const size = await page
       .locator("h1")
       .evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize));
-    expect(size).toBeGreaterThanOrEqual(80);
-    expect(size).toBeLessThanOrEqual(112);
-    for (const name of ["Get started", "Watch it work"])
-      await expect(page.getByRole("link", { name })).toBeInViewport();
+    expect(size).toBeGreaterThanOrEqual(56);
+    expect(size).toBeLessThanOrEqual(80);
+    for (const name of ["Get started", "See the handoff", "CLI", "MCP server"])
+      await expect(page.getByRole("link", { name, exact: true }).first()).toBeInViewport();
+    await expect(
+      page.getByRole("link", { name: "Studio, an optional developer preview" }),
+    ).toHaveAttribute("href", "/desktop");
     // No lock-in is qualified where it is said.
     const qualifier = page.getByTestId("hero-qualifier");
     await expect(qualifier).toBeInViewport();
     await expect(qualifier).toContainText("one agent or provider");
     await expect(qualifier).toContainText("Not zero migration cost, not universal compatibility");
-    // The product's picture takes most of the hero's width: a capture of Comforge Studio's
-    // workflow lane, one image per theme, with its dimensions set (no layout shift) and a caption that says
-    // what it is. Install and client detail are in adoption.
-    const capture = page.locator("[data-hero-capture]");
-    const share = await capture.evaluate((n) => {
-      const hero = n.closest("section") as HTMLElement;
-      return n.getBoundingClientRect().width / hero.getBoundingClientRect().width;
-    });
-    expect(share).toBeGreaterThan(0.5);
-    const image = capture.locator("img:visible");
-    await expect(image).toHaveCount(1);
-    await expect(image).toBeInViewport();
-    expect(await image.getAttribute("alt")).toMatch(/lane of stages/i);
-    expect(await image.getAttribute("src")).toMatch(
-      /^\/desktop\/captures\/\d+\.\d+\.\d+\/workflows-light\.webp$/,
-    );
-    // It is fetched when it is about to be seen, not ahead of the headline; on this screen that is at once.
-    expect(await image.getAttribute("loading")).toBe("lazy");
-    await expect
-      .poll(() =>
-        image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 1000),
-      )
-      .toBe(true);
-    for (const attribute of ["width", "height"])
-      expect(Number(await image.getAttribute(attribute))).toBeGreaterThan(500);
-    // It is a picture of an optional preview over synthetic data, and says so beside the picture.
-    await expect(capture.locator("figcaption")).toContainText(
-      "optional and local, a developer preview",
-    );
-    await expect(capture.locator("figcaption")).toContainText(
-      "the released window over synthetic data",
-    );
-    await expect(page.getByRole("link", { name: "Studio preview" }).first()).toHaveAttribute(
-      "href",
-      "/desktop",
-    );
+    // The repository and what it keeps, whole in the first screen, and no picture to wait for.
+    const scene = page.getByTestId("context-scene");
+    await expect(scene).toBeInViewport({ ratio: 1 });
+    for (const kept of ["Decisions", "Policies", "Specifications", "Evidence"])
+      await expect(scene.getByRole("link", { name: kept })).toBeVisible();
+    expect(await page.locator("section[aria-labelledby=hero-title] img").count()).toBe(0);
     await expect(page.locator("section[aria-labelledby=hero-title]")).not.toContainText(
       "npm install",
     );
-    // What agents share through the repository opens the connected-agents chapter.
+    // Each client with how far it was verified: an untested one is said to be untested.
+    const clients = page.getByTestId("hero-clients");
+    await expect(clients).toContainText("Cursor untested");
+    await expect(clients).toContainText("Claude Code registration");
     await expect(page.locator("#connected-agents").getByTestId("shared-repository")).toHaveCount(1);
   });
 
@@ -158,7 +128,7 @@ test.describe("layout", () => {
     for (const width of [1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
-      const h2 = await px("#session-title");
+      const h2 = await px("#connected-title");
       expect(h2).toBeGreaterThanOrEqual(48);
       expect(h2).toBeLessThanOrEqual(72);
     }
@@ -221,7 +191,7 @@ test.describe("ambient scene", () => {
     const running = async () =>
       (await ambientAnimations(page)).filter(([, , state]) => state === "running");
     if (!isMobile) await page.getByRole("link", { name: "Get started" }).hover();
-    await page.getByRole("link", { name: "Watch it work" }).focus();
+    await page.getByRole("link", { name: "See the handoff" }).focus();
     expect(await running()).toEqual([]);
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
     await page.setViewportSize({ width: 800, height: 700 });
@@ -350,22 +320,24 @@ test.describe("ambient scene", () => {
   });
 });
 
-// The six chapters in order (#203), each anchor the page had before still on the page.
-test("chapters read in order: the work, connected agents, the workflow, Studio, governance and evidence, start", async ({
+// The chapters in order (#203, #227 R3), each anchor the page had before still on the page.
+test("chapters read in order: what it does, connected agents, the workflow, governance, Studio and the work itself, evidence, start", async ({
   page,
 }) => {
   await page.goto("/");
   const ids = [
-    "session",
+    "handoff",
+    "capabilities",
     "connected-agents",
     "artifacts",
     "knowledge",
     "workflow",
     "ledger",
-    "studio",
-    "policy-review",
     "governance",
     "validation",
+    "studio",
+    "policy-review",
+    "session",
     "proof",
     "measured",
     "start",
@@ -378,15 +350,165 @@ test("chapters read in order: the work, connected agents, the workflow, Studio, 
   for (const t of tops) expect(Number.isNaN(t)).toBe(false);
   expect([...tops].sort((a, b) => a - b)).toEqual(tops);
   await expect(page.locator("main h2")).toHaveText([
-    "The work itself, not a promise.",
+    "One repository. Many ways to work.",
     "Different agents. One engineering context.",
     "Step through real runs.",
-    "An optional window on the same work.",
     "Rules your agents can't talk their way past.",
+    "An optional window on the same work.",
+    "Evidence over promises.",
     "Your repository. Your agents. Your rules.",
   ]);
-  await page.getByRole("link", { name: "Watch it work" }).click();
+  await page.goto("/#session");
   await expect(page.getByTestId("media-studio-tour")).toBeInViewport();
+});
+
+// The hero's scene (#227, R3): recorded steps as handoffs, played only by the reader.
+test.describe("the handoff scene", () => {
+  const scene = (page: Page) => page.getByTestId("context-scene");
+  const live = async (page: Page) =>
+    expect(scene(page).getByRole("tab", { name: "Build" })).toBeEnabled();
+  /** What moves in the scene now. */
+  const moving = (page: Page) =>
+    page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter((a) =>
+            (a.effect as KeyframeEffect | null)?.target?.closest?.(
+              "[data-testid=context-scene] .actor-flow",
+            ),
+          ).length,
+    );
+  /** Where the thing lies on its line, from 0 at the source to 1 at the receiver. */
+  const place = (page: Page) =>
+    scene(page).evaluate((s) => {
+      const [track, thing] = [".flow-track", ".flow-packet"].map((q) =>
+        (s.querySelector(q) as HTMLElement).getBoundingClientRect(),
+      ) as [DOMRect, DOMRect];
+      return (thing.left - track.left) / Math.max(1, track.width - thing.width);
+    });
+
+  test("is a whole step on load, moves nothing, and names its record", async ({ page }) => {
+    await page.goto("/");
+    await live(page);
+    await expect(scene(page)).toHaveAttribute("data-scene", "build");
+    await expect(page.getByTestId("scene-origin")).toHaveText("Recorded MCP run, a test client");
+    await expect(scene(page).locator("code").first()).toContainText('"digest":"');
+    expect(await moving(page)).toBe(0);
+    await page.waitForTimeout(700);
+    expect(await moving(page)).toBe(0);
+    expect(await place(page)).toBeGreaterThan(0.8);
+  });
+
+  test("a stop ends before its boundary, and what comes back goes the other way", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await live(page);
+    await scene(page).getByRole("tab", { name: "Blocked" }).click();
+    await expect(scene(page).locator(".flow-boundary")).toHaveText("3 blocking");
+    await expect(scene(page)).toContainText("Pull request · not reached");
+    await expect(scene(page)).toContainText(
+      "Nothing is published until a check of this exact head passes.",
+    );
+    await expect.poll(() => moving(page), { timeout: 5_000 }).toBe(0);
+    expect(await place(page)).toBeLessThan(0.75);
+    await scene(page).getByRole("tab", { name: "Revise" }).click();
+    await expect(scene(page).locator(".actor-flow")).toHaveAttribute("data-way", "back");
+    await expect.poll(() => moving(page), { timeout: 5_000 }).toBe(0);
+    expect(await place(page)).toBeLessThan(0.4);
+    await scene(page).getByRole("tab", { name: "Deliver" }).click();
+    await expect(scene(page)).toContainText("You review and merge. Comforge never merges.");
+    await expect(scene(page).locator(".flow-mark")).toHaveCount(0);
+  });
+
+  test("its steps are tabs by keyboard, and a choice is said once", async ({ page }) => {
+    await page.goto("/");
+    await live(page);
+    await scene(page).getByRole("tab", { name: "Build" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(scene(page).getByRole("tab", { name: "Blocked" })).toBeFocused();
+    await expect(scene(page).getByRole("status")).toContainText("Blocked: Stopped.");
+    await page.keyboard.press("End");
+    await expect(scene(page).getByRole("tab", { name: "Deliver" })).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(scene(page)).toHaveAttribute("data-scene", "plan");
+  });
+
+  test("plays from the hero's action, once, to the last step; a choice or leaving the screen stops it", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.goto("/");
+    await live(page);
+    await page.getByRole("link", { name: "See the handoff" }).click();
+    const play = page.getByTestId("scene-play");
+    await expect(play).toHaveAttribute("aria-label", "Pause the handoff");
+    await expect(scene(page)).toHaveAttribute("data-scene", "plan");
+    await expect(scene(page)).toHaveAttribute("data-scene", "build", { timeout: 8_000 });
+    await scene(page).getByRole("tab", { name: "Verify" }).click();
+    await expect(play).toHaveAttribute("aria-label", /^Play/);
+    await page.waitForTimeout(3_600);
+    await expect(scene(page)).toHaveAttribute("data-scene", "verify");
+    // Off screen it stops, and does not catch up on return.
+    await play.click();
+    await expect(scene(page)).toHaveAttribute("data-scene", "plan");
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(play).toHaveAttribute("aria-label", /^Play/);
+    await page.waitForTimeout(3_600);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(scene(page)).toHaveAttribute("data-scene", "plan");
+    expect(await moving(page)).toBe(0);
+  });
+
+  test("with reduced motion a step is there in the first frame, and Play goes to the last", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await live(page);
+    await scene(page).getByRole("tab", { name: "Blocked" }).click();
+    expect(await moving(page)).toBe(0);
+    await page.getByTestId("scene-play").click();
+    await expect(scene(page)).toHaveAttribute("data-scene", "deliver");
+    expect(await moving(page)).toBe(0);
+  });
+
+  test("nothing in it sends a request", async ({ page }) => {
+    await page.goto("/");
+    await live(page);
+    await page.waitForLoadState("networkidle");
+    const sent: string[] = [];
+    page.on("request", (r) => {
+      if (!/\.(js|css|woff2|json|svg|webp)(\?|$)/.test(r.url())) sent.push(r.url());
+    });
+    for (const name of ["Plan", "Blocked", "Revise", "Verify", "Deliver"])
+      await scene(page).getByRole("tab", { name }).click();
+    await page.getByTestId("scene-play").click();
+    await page.waitForTimeout(1_000);
+    expect(sent).toEqual([]);
+  });
+
+  test("without JavaScript the step, all six in words and the capabilities are readable", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto("/");
+    await expect(scene(page).locator(".flow-text")).toHaveText(
+      "Another client starts from it, only because the digest is the one published.",
+    );
+    await page.getByTestId("scene-proof").locator("summary").click();
+    await expect(page.getByTestId("scene-proof").getByRole("listitem")).toHaveCount(6);
+    await expect(page.getByTestId("scene-proof")).toContainText("Blocked: Stopped.");
+    const blocks = page.getByTestId("capabilities");
+    await expect(blocks.locator("> li")).toHaveCount(6);
+    await expect(blocks.locator("[data-capability=recovery]")).toContainText("Outcome unknown");
+    await expect(blocks.locator("[data-capability=intelligence]")).toContainText(
+      "Schematic, not a run",
+    );
+    await context.close();
+  });
 });
 
 const session = (page: Page) => page.getByTestId("session-replay");
@@ -629,27 +751,24 @@ test.describe("connected agents", () => {
     page,
   }) => {
     await page.goto("/");
+    // What the repository keeps is in the hero's scene, each with its chapter (#227, R3).
+    const kept = page.getByTestId("context-scene");
+    for (const [name, to] of [
+      ["Decisions", "#knowledge"],
+      ["Policies", "#governance"],
+      ["Specifications", "#artifacts"],
+      ["Evidence", "#workflow"],
+    ] as const)
+      await expect(kept.getByRole("link", { name })).toHaveAttribute("href", to);
     const map = page.getByRole("navigation", { name: "What agents share through your repository" });
-    await expect(map.getByRole("link", { name: /^Decisions/ })).toHaveAttribute(
-      "href",
-      "#knowledge",
-    );
-    await expect(map.getByRole("link", { name: /^Policies/ })).toHaveAttribute(
-      "href",
-      "#governance",
-    );
-    await expect(map.getByRole("link", { name: /^Specifications and files/ })).toHaveAttribute(
-      "href",
-      "#artifacts",
-    );
-    await expect(map.getByRole("link", { name: /^Evidence/ })).toHaveAttribute("href", "#workflow");
+    await expect(map).toContainText("read by every session, and yours to keep");
     // Roles, not runners: three roles, the builders' faces neutral (a map, not activity).
     await expect(map.getByRole("list", { name: "Roles" }).getByRole("listitem")).toHaveCount(3);
     await expect(map.locator(".agent-avatar[data-active]")).toHaveCount(0);
     await expect(map.getByTestId("per-client")).toContainText(
       "Nothing shares a secret or passes an authorization",
     );
-    await map.getByRole("link", { name: /^Decisions/ }).click();
+    await kept.getByRole("link", { name: "Decisions" }).click();
     await expect(page.locator("#knowledge")).toBeInViewport();
   });
 
@@ -899,10 +1018,9 @@ test.describe("without JavaScript", () => {
     await expect(page.getByTestId("repository-case")).toContainText(
       "No connected review was recorded",
     );
+    // The repository's four kinds of record, each a link that works without JavaScript.
     await expect(
-      page
-        .getByRole("navigation", { name: "What agents share through your repository" })
-        .getByRole("link"),
+      page.getByTestId("context-scene").locator(".context-repository").getByRole("link"),
     ).toHaveCount(4);
     await expect(page.getByTestId("proof-method")).toContainText("No significance is claimed");
     await expect(page.locator(".reveal-armed")).toHaveCount(0);

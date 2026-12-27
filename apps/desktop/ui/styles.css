@@ -13,8 +13,10 @@
 @import "@fontsource/fira-sans/latin-400.css";
 @import "@fontsource/fira-sans/latin-500.css";
 @import "@fontsource/fira-sans/latin-600.css";
+@import "../../website/app/assets/css/actors.css";
 @source "./";
 @source "../../website/app/components/SiteLogo.vue";
+@source "../../website/app/components/HandoffLine.vue";
 
 /* ── Desktop tokens: density and layout, not colour ─────────────────────────────────────────
    A working window, not a reading page: 14 px body on the website's 8 px rhythm, with 4 px steps
@@ -894,28 +896,6 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
   .tabs [role="tab"] > :first-child:not(:only-child) { display: none; }
 }
 
-/* ── Actors (issue #227): who acts, as what, holding what ────────────────────────────────────────
-   A recorded coding agent has the robot's face (main.css .agent-avatar). Every other kind is a tile
-   without a face: square for this computer's checks, a double edge for the dispatcher, round for the
-   person, round and dashed for the window's own guidance, dashed for what is not recorded. The
-   shape tells the kind, the glyph the role, the words both: never the colour alone. */
-.actor-avatar { position: relative; display: inline-flex; flex: none; line-height: 0; --actor-size: 24px; }
-.actor-avatar[data-size="18"] { --actor-size: 18px; }
-.actor-avatar[data-size="32"] { --actor-size: 32px; }
-.actor-avatar[data-size="44"] { --actor-size: 44px; }
-.actor-avatar[data-size="64"] { --actor-size: 64px; }
-.actor-tile { display: grid; place-items: center; width: var(--actor-size); height: var(--actor-size); border: 1.5px solid var(--ui-text-toned); border-radius: 22%; background: var(--surface-inset); color: var(--ui-text-toned); transition: border-color var(--motion-base) var(--motion-ease-standard), color var(--motion-base) var(--motion-ease-standard); }
-.actor-tile > * { width: 58%; height: 58%; }
-/* A double edge needs room: from 32 px. Below that the square, the round and the face are told apart, and the words say the rest. */
-.actor-avatar:is([data-size="32"], [data-size="44"], [data-size="64"])[data-kind="dispatcher"] .actor-tile { border-style: double; border-width: 3px; }
-.actor-avatar:is([data-size="18"], [data-size="24"]) .actor-tile > * { width: 68%; height: 68%; }
-.actor-avatar[data-kind="human"] .actor-tile { border-radius: 999px; }
-.actor-avatar[data-kind="guide"] .actor-tile { border-radius: 999px; border-style: dashed; }
-.actor-avatar[data-kind="unknown"] .actor-tile { border-style: dashed; }
-.actor-avatar[data-tone="warn"] .actor-tile { border-color: var(--ui-warning); color: var(--ui-text-highlighted); }
-.actor-avatar[data-tone="error"] .actor-tile { border-color: var(--ui-error); color: var(--ui-text-highlighted); }
-.actor-avatar[data-tone="info"] .actor-tile { border-color: var(--ui-info); color: var(--ui-text-highlighted); }
-.actor-avatar[data-tone="ok"] .actor-tile { border-color: var(--ui-success); }
 /* The role of a face, held at its side like a tool, where there is room for it. */
 .actor-role { position: absolute; right: -5px; bottom: -4px; display: grid; place-items: center; width: 42%; height: 42%; min-width: 16px; min-height: 16px; border: 1.5px solid var(--ui-text-toned); border-radius: 999px; background: var(--agent-sheet, var(--ui-bg)); color: var(--ui-text-toned); }
 .actor-role > * { width: 68%; height: 68%; }
@@ -984,13 +964,6 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .lane-packet.handoff-enter-from { opacity: 0.4; transform: translateX(-100%); }
 .lane-packet.handoff-enter-from[data-way="back"] { transform: translateX(100%); }
 
-/* Posture: a recorded agent turns to what it is about. Things without a face do not gesture. */
-.actor-avatar .agent-avatar { transition: transform var(--motion-base) var(--motion-ease-standard); }
-.actor-avatar[data-expression="working"] .agent-avatar { transform: rotate(4deg); }
-.actor-avatar[data-expression="attentive"] .agent-avatar { transform: rotate(-6deg) translateY(-1px); }
-.actor-avatar[data-expression="alarmed"] .agent-avatar { transform: translateX(-1px); }
-.actor-avatar[data-still] .agent-avatar { transition: none; }
-.actor-avatar[data-unnamed] .actor-tile { border-style: dashed; }
 /* Quiet (motion.ts): while the window is hidden, from its return until the read after the first good
    one, and after a failed read came back, nothing that a record drives moves: what is true is there
    at once, and a movement that was under way ends where it is. Named one by one, so that what the

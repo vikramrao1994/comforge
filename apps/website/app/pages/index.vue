@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// The homepage places its six chapters in the documented order
+// The homepage places its chapters in the documented order
 // (docs/contributing/website-frontend.md#homepage) and owns their scale. Words and derivations live
 // in utils/homepage.ts; each visual reads recorded evidence itself; facts come from the generator.
 // Every anchor the page had before #203 still lands on the content it names.
 import benchmarks from "../../.generated/data/benchmarks.json";
-import { type Campaign, CHAPTERS, campaignMethod, DEEPER, HERO, measuredFigures, TITLE } from "~/utils/homepage";
+import { type Campaign, CHAPTERS, CLIENTS, campaignMethod, DEEPER, HERO, measuredFigures, TITLE } from "~/utils/homepage";
 
 const { site, repository } = useSite();
 useSeoMeta({
@@ -25,13 +25,16 @@ const tabs = [
 const measured = measuredFigures(v, condition);
 const method = campaignMethod(benchmarks.guided as unknown as Campaign);
 
-const session = ref<HTMLElement | null>(null);
+const capabilities = ref<HTMLElement | null>(null);
 const connected = ref<HTMLElement | null>(null);
 const workflow = ref<HTMLElement | null>(null);
 const studio = ref<HTMLElement | null>(null);
 const governance = ref<HTMLElement | null>(null);
+const proof = ref<HTMLElement | null>(null);
 const start = ref<HTMLElement | null>(null);
-useReveal([session, connected, workflow, studio, governance, start]);
+useReveal([capabilities, connected, workflow, governance, studio, proof, start]);
+/** The second action goes to the scene, and plays it once the page can. */
+const playHandoff = () => window.dispatchEvent(new CustomEvent("comforge:play-handoff"));
 
 // The page's scale: one inner grid (up to 96rem), one chapter rhythm, readable columns of ~60ch.
 const inner = "mx-auto w-full max-w-[96rem] px-5 sm:px-8 lg:px-12";
@@ -42,61 +45,52 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
 
 <template>
   <div>
-    <!-- 1. The claim, then the work itself (#session): Studio's tour and the recorded terminal. -->
+    <!-- 1. The claim, and the work that shows it: one repository, six recorded steps. -->
     <section class="ambient-scene relative isolate overflow-hidden border-b border-default" aria-labelledby="hero-title">
       <AmbientField />
       <div class="hero-grid grid-band pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
-      <!-- Anchored at the top, not centered: the content is taller than the minimum at every size,
-           so centering never showed, but while the page streamed in it moved the headline up as
-           the rest of the hero arrived (CLS 0.046–0.060 on a slow load; R5 on #206). -->
-      <div :class="inner" class="flex min-h-[min(88svh,58rem)] flex-col justify-start py-14 lg:min-h-[min(80svh,52rem)] lg:py-16">
-        <p class="eyebrow">{{ HERO.kicker }}</p>
-        <h1 id="hero-title" class="display-1 mt-5 text-highlighted">
-          {{ HERO.headline[0] }}<br><span class="text-toned">{{ HERO.headline[1] }}</span>
-        </h1>
-        <div class="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <div class="min-w-0 max-w-[52ch]">
-            <!-- The positioning, directly under the headline (#165, revision 2). -->
-            <p class="text-xl font-semibold tracking-tight text-highlighted sm:text-3xl" data-testid="hero-promise">{{ HERO.promise }}</p>
-            <p class="mt-3 text-lg text-toned sm:text-xl">{{ HERO.summary }}</p>
-            <div class="mt-8 flex flex-wrap gap-3">
-              <UButton to="/start" size="xl" class="min-h-11" icon="i-lucide-terminal">Get started</UButton>
-              <UButton to="#session" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play">Watch it work</UButton>
-              <UButton :to="HERO.desktop.to" size="xl" class="min-h-11" color="neutral" variant="ghost" icon="i-lucide-app-window">{{ HERO.desktop.label }}</UButton>
-            </div>
-            <!-- What "no lock-in" means here, and what it does not (#165, revision 2). -->
-            <p class="mt-6 text-sm text-muted" data-testid="hero-qualifier">{{ HERO.qualifier }}</p>
+      <!-- Anchored at the top, not centered: while the page streams in, centering moves the
+           headline up as the rest arrives (CLS 0.046–0.060 on a slow load; R5 on #206). -->
+      <div :class="inner" class="grid items-start gap-10 py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-14 lg:py-16">
+        <div class="min-w-0">
+          <p class="eyebrow">{{ HERO.kicker }}</p>
+          <h1 id="hero-title" class="display-1 mt-5 text-highlighted">
+            {{ HERO.headline[0] }}<br><span class="text-toned">{{ HERO.headline[1] }}</span>
+          </h1>
+          <p class="mt-6 max-w-[46ch] text-lg text-toned sm:text-xl">{{ HERO.summary }}</p>
+          <div class="mt-8 flex flex-wrap gap-3">
+            <UButton to="/start" size="xl" class="min-h-11" icon="i-lucide-terminal">Get started</UButton>
+            <UButton to="#handoff" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play" @click="playHandoff">See the handoff</UButton>
           </div>
-          <!-- One static image per theme, nothing to hydrate; not fetched eagerly: the headline is
-               the first paint that matters, and an eager capture delayed it on a slow connection
-               (docs/reports/website-desktop-001.md, and again in #203). On a phone the hero keeps
-               its height, so the capture starts below the first screen. -->
-          <ProductCapture name="workflows" :caption="HERO.desktop.caption" class="min-w-0" data-hero-capture />
+          <ul class="mt-6 flex flex-wrap gap-x-5 text-sm" aria-label="Ways to use it">
+            <li v-for="s in HERO.surfaces" :key="s.to"><NuxtLink :to="s.to" no-prefetch class="text-highlighted" :class="link">{{ s.label }}</NuxtLink></li>
+          </ul>
+          <!-- What "no lock-in" means here, and what it does not (#165, revision 2). -->
+          <p class="mt-3 max-w-[60ch] text-sm text-muted" data-testid="hero-qualifier">{{ HERO.qualifier }}</p>
         </div>
+        <LazyRepositoryContextScene hydrate-on-idle class="min-w-0" />
+      </div>
+      <!-- Not prefetched, as the ways in above: a visible link fetches its page's code, and here that
+           was 46 kB on a phone before anything was pressed (#227, R3).
+           The clients it sets up, each with how far that was verified: a configuration is not support. -->
+      <div :class="inner" class="border-t border-default py-5">
+        <ul class="flex flex-wrap gap-x-8 gap-y-1 text-sm" aria-label="Clients, and how far each was verified" data-testid="hero-clients">
+          <li v-for="c in CLIENTS" :key="c.name" class="text-muted"><NuxtLink :to="c.to" no-prefetch class="text-highlighted" :class="link">{{ c.name }}</NuxtLink> {{ c.verified }}</li>
+        </ul>
       </div>
     </section>
 
-    <section id="session" ref="session" class="scroll-mt-16 border-b border-default" aria-labelledby="session-title">
+    <!-- 2. What it does: six gestures, five of them recorded steps. -->
+    <section id="capabilities" ref="capabilities" class="scroll-mt-16 border-b border-default" aria-labelledby="capabilities-title">
       <div :class="[inner, chapter]">
-        <div class="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
-          <div>
-            <p class="eyebrow">{{ CHAPTERS.session.kicker }}</p>
-            <h2 id="session-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.session.heading }}</h2>
-          </div>
-          <p class="max-w-[60ch] text-lg text-toned">{{ CHAPTERS.session.lead }}</p>
-        </div>
-        <MediaPlayer media="studio-tour" class="mt-10" />
-        <details class="mt-6" data-testid="session-disclosure">
-          <summary :class="more">{{ CHAPTERS.session.replay }}</summary>
-          <!-- The session's own dark band, as before #203: its colours are the code surface's. -->
-          <div class="code-surface mt-2 rounded-2xl p-4 sm:p-8">
-            <LazySessionReplay hydrate-on-visible />
-          </div>
-        </details>
+        <p class="eyebrow">{{ CHAPTERS.capabilities.kicker }}</p>
+        <h2 id="capabilities-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.capabilities.heading }}</h2>
+        <p class="mt-4 max-w-[60ch] text-lg text-toned">{{ CHAPTERS.capabilities.lead }}</p>
+        <LazyCapabilityScenes hydrate-never class="mt-10" />
       </div>
     </section>
 
-    <!-- 2. Connected agents: what they share through the repository, the recorded handoff, and
+    <!-- 3. Connected agents: what they share through the repository, the recorded handoff, and
          (on request) how a session finds what was decided and which client takes which path. -->
     <section id="connected-agents" ref="connected" class="grid-band scroll-mt-16 border-b border-default bg-muted/50" aria-labelledby="connected-title">
       <div :class="[inner, chapter]">
@@ -132,7 +126,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       </div>
     </section>
 
-    <!-- 3. The interactive workflow: real runs, one scenario at a time. -->
+    <!-- 4. The interactive workflow: real runs, one scenario at a time. -->
     <section id="workflow" ref="workflow" class="scroll-mt-16 border-b border-default" aria-labelledby="workflow-title">
       <div :class="[inner, chapter]">
         <div class="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
@@ -150,31 +144,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       </div>
     </section>
 
-    <!-- 4. Comforge Studio: optional, local, a developer preview; a policy change under review. -->
-    <section id="studio" ref="studio" class="scroll-mt-16 border-b border-default bg-muted/50" aria-labelledby="studio-title">
-      <div :class="[inner, chapter]" class="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-16">
-        <div class="max-w-[52ch]">
-          <p class="eyebrow">{{ CHAPTERS.studio.kicker }}</p>
-          <h2 id="studio-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.studio.heading }}</h2>
-          <p class="mt-5 text-lg text-toned">{{ CHAPTERS.studio.lead }}</p>
-          <div class="mt-6 flex flex-wrap gap-3">
-            <UButton :to="CHAPTERS.studio.link.to" size="lg" class="min-h-11" icon="i-lucide-download">{{ CHAPTERS.studio.link.label }}</UButton>
-          </div>
-          <div id="policy-review" class="mt-10 scroll-mt-16 border-t border-default pt-6" data-testid="policy-review">
-            <h3 class="text-xl font-semibold tracking-tight text-highlighted">{{ CHAPTERS.policy.heading }}</h3>
-            <p class="mt-2 text-toned">{{ CHAPTERS.policy.lead }}</p>
-            <p class="mt-1 flex flex-wrap gap-x-6">
-              <NuxtLink :to="CHAPTERS.policy.link.to" class="text-highlighted" :class="link">{{ CHAPTERS.policy.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
-              <NuxtLink :to="CHAPTERS.policy.tdd.to" class="text-highlighted" :class="link">{{ CHAPTERS.policy.tdd.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
-            </p>
-          </div>
-        </div>
-        <ProductCapture name="policy-review" :caption="CHAPTERS.policy.caption" class="min-w-0 self-end" />
-      </div>
-    </section>
-
-    <!-- 5. Governance and evidence: what is blocked and where it holds, architecture rules, and
-         what was measured. -->
+    <!-- 5. Governance: what is blocked and where it holds, and architecture rules. -->
     <section id="governance" ref="governance" class="scroll-mt-16" aria-labelledby="governance-title">
       <div :class="[inner, chapter]">
         <div class="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
@@ -207,11 +177,56 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
             </template>
           </UCollapsible>
         </div>
+      </div>
+    </section>
 
-        <!-- What was measured: the four figures under their conditions, the method beside them. -->
-        <div id="proof" class="code-surface mt-14 scroll-mt-16 rounded-2xl p-6 sm:p-10" data-testid="proof">
+    <!-- 6. Comforge Studio: optional, local, a developer preview; a policy change under review. -->
+    <section id="studio" ref="studio" class="scroll-mt-16 border-b border-default bg-muted/50" aria-labelledby="studio-title">
+      <div :class="[inner, chapter]" class="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-16">
+        <div class="max-w-[52ch]">
+          <p class="eyebrow">{{ CHAPTERS.studio.kicker }}</p>
+          <h2 id="studio-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.studio.heading }}</h2>
+          <p class="mt-5 text-lg text-toned">{{ CHAPTERS.studio.lead }}</p>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <UButton :to="CHAPTERS.studio.link.to" size="lg" class="min-h-11" icon="i-lucide-download">{{ CHAPTERS.studio.link.label }}</UButton>
+          </div>
+          <div id="policy-review" class="mt-10 scroll-mt-16 border-t border-default pt-6" data-testid="policy-review">
+            <h3 class="text-xl font-semibold tracking-tight text-highlighted">{{ CHAPTERS.policy.heading }}</h3>
+            <p class="mt-2 text-toned">{{ CHAPTERS.policy.lead }}</p>
+            <p class="mt-1 flex flex-wrap gap-x-6">
+              <NuxtLink :to="CHAPTERS.policy.link.to" class="text-highlighted" :class="link">{{ CHAPTERS.policy.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+              <NuxtLink :to="CHAPTERS.policy.tdd.to" class="text-highlighted" :class="link">{{ CHAPTERS.policy.tdd.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+            </p>
+          </div>
+        </div>
+        <ProductCapture name="policy-review" :caption="CHAPTERS.policy.caption" class="min-w-0 self-end" />
+        <!-- The work itself: the released window in a tour, and the CLI in a recorded terminal. -->
+        <div id="session" class="scroll-mt-16 border-t border-default pt-12 lg:col-span-2" role="group" aria-labelledby="session-title">
+        <div class="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
+          <div>
+            <p class="eyebrow">{{ CHAPTERS.session.kicker }}</p>
+            <h3 id="session-title" class="mt-3 text-2xl font-semibold tracking-tight text-highlighted sm:text-3xl">{{ CHAPTERS.session.heading }}</h3>
+          </div>
+          <p class="max-w-[60ch] text-lg text-toned">{{ CHAPTERS.session.lead }}</p>
+        </div>
+        <MediaPlayer media="studio-tour" class="mt-10" />
+        <details class="mt-6" data-testid="session-disclosure">
+          <summary :class="more">{{ CHAPTERS.session.replay }}</summary>
+          <!-- The session's own dark band, as before #203: its colours are the code surface's. -->
+          <div class="code-surface mt-2 rounded-2xl p-4 sm:p-8">
+            <LazySessionReplay hydrate-on-visible />
+          </div>
+        </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. What was measured: the four figures under their conditions, the method beside them. -->
+    <section ref="proof" aria-labelledby="measured">
+      <div :class="[inner, chapter]">
+        <div id="proof" class="code-surface scroll-mt-16 rounded-2xl p-6 sm:p-10" data-testid="proof">
           <p class="eyebrow on-dark">{{ CHAPTERS.proof.kicker }}</p>
-          <h3 id="measured" class="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">{{ CHAPTERS.proof.heading }}</h3>
+          <h2 id="measured" class="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">{{ CHAPTERS.proof.heading }}</h2>
           <p class="mt-2 max-w-[60ch] on-dark-muted">{{ CHAPTERS.proof.lead }}</p>
           <dl class="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2 xl:grid-cols-4" data-testid="proof-figures">
             <div v-for="m in measured" :key="m.label" class="figure-cell min-w-0 border-t border-(--site-code-border) pt-4">
@@ -237,7 +252,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       </div>
     </section>
 
-    <!-- 6. The way in: the setup prompt, the install paths and the docs. -->
+    <!-- 8. The way in: the setup prompt, the install paths and the docs. -->
     <section id="start" ref="start" class="scroll-mt-16 border-t border-default" aria-labelledby="start-title">
       <div :class="[inner, chapter]" class="grid gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:gap-20">
         <div class="min-w-0">
@@ -269,11 +284,11 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
 </template>
 
 <style scoped>
-/* The page's type scale (#162, #203): a fluid display size for the hero (64–104 px on a desktop,
-   36–48 px on a phone) and for chapter headings (48–64 px, 36 px on a phone); figures sized to
+/* The page's type scale (#162, #203, #227): a fluid display size for the hero, beside its scene (60–76 px
+   on a desktop, 38–48 px on a phone) and for chapter headings (48–64 px, 36 px on a phone); figures sized to
    their cell. */
 .display-1 {
-  font-size: clamp(2.375rem, 1.2rem + 5vw, 6.5rem);
+  font-size: clamp(2.375rem, 1.55rem + 2.6vw, 4.75rem);
   line-height: 1;
   font-weight: 650;
   letter-spacing: -0.045em;

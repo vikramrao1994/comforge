@@ -34,13 +34,20 @@ export default defineNuxtConfig({
     },
   },
   // Icons are bundled at build time: no runtime request to an icon API. The scan reads templates
-  // by default; the capability registry (a .ts file) names glyphs too, so it is scanned as well,
-  // or its glyphs would render as empty boxes.
+  // by default; the capability registry, the verbs and the scenes (.ts files) name glyphs too, so they are scanned as
+  // well, or their glyphs would render as empty boxes.
   icon: {
     provider: "none",
     serverBundle: "local",
     clientBundle: {
-      scan: { globInclude: ["**/*.{vue,jsx,tsx,md,mdc,mdx,yml,yaml}", "**/utils/capabilities.ts"] },
+      scan: {
+        globInclude: [
+          "**/*.{vue,jsx,tsx,md,mdc,mdx,yml,yaml}",
+          "**/utils/{capabilities,verbs,sceneLine,homepage}.ts",
+          "**/lib/scenes.ts",
+          "lib/scenes.ts",
+        ],
+      },
       sizeLimitKb: 256,
     },
   },

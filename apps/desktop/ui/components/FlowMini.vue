@@ -4,7 +4,7 @@
  * the full drawing gives them. The thing stands at the receiver, before a bar, or at its source.
  * Decorative: the row's own words say who and what. It never moves: a list is read, not watched.
  */
-import "./handoff.css";
+import "./flowMini.css";
 import { computed } from "vue";
 import { OBJECTS, ROLES } from "../actors.ts";
 import type { FlowEnd, Handoff } from "../actorSources.ts";

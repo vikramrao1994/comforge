@@ -5,6 +5,8 @@
  * in `actors.ts`, which the first screen needs; this module is kept out of the first script. Pure,
  * tested with it (ui/test/actors.test.ts).
  */
+
+import type { Pose, Verb } from "../../website/app/utils/verbs.ts";
 import {
   type ActorKind,
   type ActorPresentation,
@@ -591,6 +593,8 @@ export const MOTION_CATALOGUE: readonly {
   },
 ];
 
+export { type Pose, PROPS, VERBS, type Verb } from "../../website/app/utils/verbs.ts";
+
 // ── Handoffs: what was passed on, between whom, as recorded ─────────────────────────────────────
 
 export interface FlowEnd {
@@ -631,52 +635,6 @@ export interface Handoff {
   /** All of it, in words: read without the drawing. */
   text: string;
 }
-
-/**
- * One verb for each kind of recorded step, and what its two ends do (#227, R2). The verb decides the
- * shape of the thing, its path and the props, in one place (styles.css `[data-verb]`): a view never
- * chooses a gesture. A pose is only ever what the record says of that end.
- */
-export type Pose = "rest" | "work" | "ask" | "decide" | "check" | "review" | "stopped" | "gather";
-export type Verb =
-  | "hold"
-  | "start"
-  | "check"
-  | "result"
-  | "ask"
-  | "answer"
-  | "deliver"
-  | "stop"
-  | "return"
-  | "find"
-  | "take"
-  | "relate";
-export const VERBS: Record<Verb, { from: Pose; to: Pose; mark?: "pass" | "stop" | "answer" }> = {
-  hold: { from: "rest", to: "rest" },
-  start: { from: "rest", to: "work" },
-  check: { from: "rest", to: "check" },
-  result: { from: "check", to: "rest", mark: "pass" },
-  ask: { from: "ask", to: "decide" },
-  answer: { from: "rest", to: "rest", mark: "answer" },
-  // No mark: a pull request that waits for review is neither approved nor merged.
-  deliver: { from: "rest", to: "review" },
-  stop: { from: "rest", to: "rest", mark: "stop" },
-  return: { from: "rest", to: "work" },
-  find: { from: "gather", to: "rest" },
-  take: { from: "rest", to: "rest" },
-  relate: { from: "rest", to: "rest" },
-};
-/** The glyph of a pose, held at the side of who takes it; at rest there is none. */
-export const PROPS: Record<Pose, string | null> = {
-  rest: null,
-  work: "i-lucide-wrench",
-  ask: "i-lucide-hand",
-  decide: "i-lucide-hourglass",
-  check: "i-lucide-scan-search",
-  review: "i-lucide-eye",
-  stopped: "i-lucide-x",
-  gather: "i-lucide-search",
-};
 
 const end = (
   role: ActorRole,

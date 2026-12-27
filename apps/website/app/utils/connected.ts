@@ -86,11 +86,12 @@ export const SHARED = {
     { role: "Review", who: "a review client, or you", runners: ["reviewer"] },
   ],
   reused: [
-    { label: "Decisions", detail: "searched and cited by section", to: "#knowledge", icon: CAPABILITY_ICONS.knowledge },
-    { label: "Policies", detail: "the base branch judges every change", to: "#governance", icon: "i-lucide-scale" },
-    { label: "Specifications and files", detail: "bound to a digest or a SHA-256", to: "#artifacts", icon: "i-lucide-file-check-2" },
-    { label: "Evidence", detail: "bound to the exact commit", to: "#workflow", icon: CAPABILITY_ICONS.evidence },
+    { id: "decisions", label: "Decisions", detail: "searched and cited by section", to: "#knowledge", icon: CAPABILITY_ICONS.knowledge },
+    { id: "policies", label: "Policies", detail: "the base branch judges every change", to: "#governance", icon: "i-lucide-scale" },
+    { id: "specifications", label: "Specifications", detail: "bound to a digest or a SHA-256", to: "#artifacts", icon: "i-lucide-file-check-2" },
+    { id: "evidence", label: "Evidence", detail: "bound to the exact commit", to: "#workflow", icon: CAPABILITY_ICONS.evidence },
   ],
+  kept: "Decisions, policies, specifications and evidence: read by every session, and yours to keep.",
   own: {
     label: "Kept per client:",
     detail: "its credential, grants and tools. Nothing shares a secret or passes an authorization between agents.",

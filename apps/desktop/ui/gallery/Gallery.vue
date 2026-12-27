@@ -10,6 +10,7 @@ import { type ActorPresentation, jobActor, restingActor, unknownActor } from "..
 import { auditActor, auditFlow, findingActor, guideActor, handoffOf, knowledgeActor, MOTION_CATALOGUE, ruleActor, ruleFlow, searchFlow, validationActor } from "../actorSources.ts";
 import ActorAvatar from "../components/ActorAvatar.vue";
 import { readBegins, readEnded } from "../motion.ts";
+import "../components/flowMini.css";
 import ActorHandoff from "../components/ActorHandoff.vue";
 import ActorScene from "../components/ActorScene.vue";
 import ActivityPanel from "../components/ActivityPanel.vue";

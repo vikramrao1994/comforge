@@ -587,9 +587,9 @@ test("the capture that contradicted itself: a state and a counter leave the spec
   });
   await expect(meta.locator(".actor-flow")).toHaveAttribute("data-status", "done", { timeout: 15_000 });
   await expect(page.locator(".page-head .pill").first()).toHaveText("Running");
+  // Its place is waited for, not a time: an engine without a graphics card draws its first frame late.
+  await expect.poll(async () => (await box(".flow-packet")).x - before.x, { timeout: 8_000 }).toBeGreaterThan(100);
   await expect.poll(() => moving(page, ".job-meta"), { timeout: 4_000 }).toEqual([]);
-  const after = await box(".flow-packet");
-  expect(after.x - before.x).toBeGreaterThan(100);
 });
 
 /** Where each gesture's thing starts and rests, measured on its own drawing: from the first frame after the press to rest. */
