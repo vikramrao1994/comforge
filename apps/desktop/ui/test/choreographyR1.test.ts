@@ -10,7 +10,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { nextTick, ref } from "vue";
-import { auditActor, auditFlow, endActor, handoffOf, ruleActor, ruleFlow, searchFlow } from "../actorSources.ts";
+import { auditActor, auditFlow, handoffOf, ruleActor, ruleFlow, searchFlow } from "../actorSources.ts";
 import { jobActor, shownStatus } from "../actors.ts";
 import ActorAvatar from "../components/ActorAvatar.vue";
 import ActorHandoff from "../components/ActorHandoff.vue";
@@ -263,8 +263,8 @@ describe("what the second review of truthfulness found", () => {
     expect([review?.from.who, review?.from.kind]).toEqual(["A reviewer", "human"]);
     const ci = flow({ state: "running", attempts: 1, agent: "codex", followUpOf: { root: "r", round: 1, trigger: "ci", evidence: [] } });
     expect([ci?.from.who, ci?.from.kind, ci?.text]).toEqual(["GitHub's checks", "unknown", "Failed checks went back to Codex as follow-up round 1"]);
-    const tile = mount(ActorAvatar, { props: { actor: endActor(ci?.from as never) }, ...plugins });
-    expect([tile.attributes("data-kind"), tile.find(".agent-avatar").exists()]).toEqual(["unknown", false]);
+    const tile = mount(ActorHandoff, { props: { handoff: ci as never }, ...plugins }).get('.flow-end[data-end="from"]');
+    expect([tile.get(".actor-avatar").attributes("data-kind"), tile.find(".agent-avatar").exists()]).toEqual(["unknown", false]);
   });
 
   test("changes that the person returned are the person's, also when validation then failed or refused them", () => {
@@ -282,8 +282,8 @@ describe("what the second review of truthfulness found", () => {
   });
 
   test("a revision is handed over as a revision, and a retry is not called one", () => {
-    expect(flow({ state: "running", attempts: 1, agent: "codex", kind: "revision" })?.text).toBe("The dispatcher handed the revision to Codex");
-    expect(flow({ state: "running", attempts: 2, agent: "codex" })?.text).toBe("The dispatcher handed the specification to Codex");
+    expect(flow({ state: "running", attempts: 1, agent: "codex", kind: "revision" })?.text).toBe("The dispatcher started Codex with the revision");
+    expect(flow({ state: "running", attempts: 2, agent: "codex" })?.text).toBe("The dispatcher started Codex with the specification");
     expect(jobActor(job({ state: "running", attempts: 2, agent: "codex" })).activityLabel).toBe("Implementing the specification, attempt 2");
     expect(jobActor(job({ state: "running", attempts: 1, agent: "codex", kind: "revision" })).activityLabel).toBe("Revising the change");
   });
@@ -294,10 +294,11 @@ describe("what the second review of truthfulness found", () => {
     expect([named.status, named.boundary, named.text]).toEqual([
       "planned",
       null,
-      'Configured to run it: The validation command "security" runs it. No run is recorded here',
+      'Declared: a rule. Configured to run: The validation command "security" runs it.',
     ]);
+    expect(named.proof).toContain("No run is recorded here");
     const none = ruleFlow({ ...rule, runs: false }, "Not seen.");
-    expect([none.status, none.boundary?.label]).toEqual(["stopped", "Not verified"]);
+    expect([none.status, none.boundary?.label]).toEqual(["stopped", "No run seen"]);
     expect(ruleActor({ ...rule, runs: true }).label).toEqual({ text: "Named by a command", tone: "info" });
   });
 
@@ -347,7 +348,7 @@ describe("a job from a read that failed", () => {
     const stale = jobActor(j, [attempt(1, "codex")], { stale: true });
     const last = handoffOf(stale, j);
     expect([stale.label.text, last?.lastRead, last?.status, last?.id]).toEqual(["Out of date", true, "done", handoffOf(fresh, j)?.id]);
-    expect(last?.text).toBe("As last read: the dispatcher handed the specification to Codex");
+    expect(last?.text).toBe("As last read: the dispatcher started Codex with the specification");
     const w = mount(ActorScene, { props: { actor: fresh, handoff: handoffOf(fresh, j), tag: true }, ...plugins, attachTo: document.body });
     leave();
     const packet = w.find(".flow-packet").element;
@@ -404,16 +405,16 @@ describe("a deep audit before a launch is evidenced", () => {
     expect(w.find(".agent-avatar").exists()).toBe(false);
   });
 
-  test("'running' is not a launch: it is drawn as planned, and the agent as not reached", () => {
+  test("'running' is not a launch: the copy stays with the checks, and the agent is not confirmed", () => {
     const facts = run("running");
     const actor = auditActor(facts);
     expect([actor.kind, actor.who]).toEqual(["local-engine", "Checks on this computer · not AI"]);
     expect(actor.activityLabel).toBe("The investigation is recorded as started · the agent's launch is not confirmed");
     const f = auditFlow(facts, actor);
-    expect([f?.status, f?.to.kind, f?.to.client]).toEqual(["planned", "agent", null]);
+    expect([f?.status, f?.to.kind, f?.to.client]).toEqual(["unproven", "agent", null]);
     const w = mount(ActorHandoff, { props: { handoff: f as never }, ...plugins });
     expect(w.find(".agent-avatar").exists()).toBe(false);
-    expect(w.text()).toContain("not reached");
+    expect(w.text()).toContain("not confirmed");
   });
 
   test("an observed launch is an agent, named only as the report names it", () => {
@@ -450,10 +451,9 @@ describe("a face is a runner that was recorded", () => {
     ]);
   });
   test("an end of a handoff without a recorded runner is a tile", () => {
-    const tile = mount(ActorAvatar, { props: { actor: endActor({ role: "builder", kind: "agent", who: "the agent", client: null }) }, ...plugins });
-    expect(tile.find(".agent-avatar").exists()).toBe(false);
-    const face = mount(ActorAvatar, { props: { actor: endActor({ role: "builder", kind: "agent", who: "Codex", client: "codex" }) }, ...plugins });
-    expect(face.find(".agent-avatar").attributes("data-variant")).toBe("codex");
+    const of = (agent: string | null) => mount(ActorHandoff, { props: { handoff: flow({ state: "running", attempts: 1, agent }) as never }, ...plugins });
+    expect(of(null).find(".agent-avatar").exists()).toBe(false);
+    expect(of("codex").find(".agent-avatar").attributes("data-variant")).toBe("codex");
   });
 });
 
@@ -496,7 +496,7 @@ describe("the handoff, drawn", () => {
     const w = mount(ActorHandoff, { props: { handoff: h({ state: "running", attempts: 1, agent: "codex" }) }, ...plugins });
     expect(w.findAll(".flow-end").map((e) => e.text())).toEqual(["Dispatcher", "Codex"]);
     expect(w.find(".flow-packet").text()).toBe("Specification #42 WIDGET-42");
-    expect(w.find(".flow-text").text()).toBe("The dispatcher handed the specification to Codex");
+    expect(w.find(".flow-text").text()).toBe("The dispatcher started Codex with the specification");
     expect([w.attributes("data-status"), w.attributes("data-way")]).toEqual(["done", "forward"]);
   });
   test("it is said once to assistive technology: the drawing is hidden, the sentence is not, and nothing in it takes the focus", () => {
@@ -531,11 +531,11 @@ describe("the handoff, drawn", () => {
       ...plugins,
     });
     expect(back.attributes("data-way")).toBe("back");
-    expect(back.find(".flow-packet").attributes("data-return")).toBe("true");
+    expect(back.attributes("data-verb")).toBe("return");
   });
   test("compact keeps the sentence for assistive technology only, and what matters is on the line", () => {
     const w = mount(ActorHandoff, { props: { handoff: h({ state: "awaiting_authorization" }), compact: true }, ...plugins });
-    expect(w.find(".flow-text").classes()).toContain("sr-only");
+    expect(w.find(".flow-words").classes()).toContain("sr-only");
     expect(w.find(".flow-packet").text()).toBe("Approval request · nothing launched");
   });
 });

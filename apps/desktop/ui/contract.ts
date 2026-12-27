@@ -174,6 +174,7 @@ const FROM_AGENT: Record<AgentState, VisualState> = {
   queued: "queued",
   preparing: "preparing",
   running: "working",
+  unconfirmed: "preparing",
   question: "needs-input",
   "blocked-before-launch": "blocked",
   blocked: "blocked",

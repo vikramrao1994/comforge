@@ -64,7 +64,7 @@ describe("rules in words", () => {
   const rules = rulesFrom(POLICIES);
   test("each says what it does, what breaking it means and where it is written", () => {
     const secrets = rules.find((r) => r.id === "security:secrets");
-    expect(secrets).toMatchObject({ area: "security", consequence: { text: "Stops the check" }, path: "comforge.security.json", pointer: "/rules/0" });
+    expect(secrets).toMatchObject({ area: "security", consequence: { text: "Set to stop" }, path: "comforge.security.json", pointer: "/rules/0" });
     expect(rules.find((r) => r.id === "config:/validation/commands:test")).toMatchObject({ area: "validation", consequence: { text: "Blocks delivery" } });
     expect(rules.find((r) => r.id === "config:authorization")?.facts[0]?.value).toBe("pulls:create, issues:comment");
   });
@@ -415,7 +415,8 @@ describe("rules and architecture in the window", () => {
     const inspector = wrapper.get(".finding-inspector");
     expect(inspector.text()).toContain("comforge.hygiene.json");
     expect(inspector.text()).toContain("Committed, not on the base");
-    expect(inspector.text()).toContain("Not verified");
+    expect(inspector.text()).toContain("Enforcement not verified");
+    expect(inspector.find(".flow-boundary").text()).toBe("No run seen");
     await click("Draft a change");
     expect(loadDraft()?.body).toContain("Source: comforge.hygiene.json#/rules/0");
     expect(outward()).toEqual([]);

@@ -16,6 +16,9 @@ import {
   type DeliveryRecord,
   deliveryEvidence,
   jobStatus,
+  latestAttempt,
+  launchProof,
+  START_UNCONFIRMED,
 } from "./presentation.ts";
 import type { DispatchEvent, JobSummary } from "./types.ts";
 
@@ -221,6 +224,18 @@ const LABELS: Record<StageState, Label> = {
   "not-reached": { text: "Not reached", tone: "neutral" },
 };
 
+/** What "done" is at each stage, in its own word: a pass is not a record, and a record is not a pass. */
+const DONE: Record<StageId, string> = {
+  specification: "Found",
+  authorization: "Approved",
+  agent: "Finished",
+  verification: "Passed",
+  delivery: "Delivered",
+  checks: "Passed",
+  review: "Merged",
+  cleanup: "Cleaned up",
+};
+
 /** The stage a job state belongs to. */
 export function stageOfState(state: string | undefined): StageId | null {
   if (!state) return null;
@@ -252,7 +267,11 @@ function attemptBranch(a: AttemptRecord, i: number, last: boolean, jobState: str
   } else if (a.phase === "launching") {
     state = "uncertain";
     detail = "Recorded as launching: whether the agent started is not known.";
-  } else if (a.phase === "running" || (!a.endedAt && !a.phase)) {
+  } else if (!a.endedAt && !a.phase) {
+    // `startedAt` alone is written with the launch, before the process is spawned (#227, R2).
+    state = "unknown";
+    detail = "The record does not say whether the agent started.";
+  } else if (a.phase === "running") {
     if (last && active) {
       state = "current";
       text = "Running";
@@ -333,7 +352,9 @@ export function execution(
   context: { listening: boolean; stale: boolean } = { listening: true, stale: false },
 ): Execution {
   const mine = events.filter((e) => e.jobId === job.jobId).sort((a, b) => b.sequence - a.sequence);
-  const status = jobStatus(job);
+  const attempts = record?.attempts ?? [];
+  const status = jobStatus(job, attempts);
+  const proof = launchProof(job, attempts);
   const stopped = ["blocked", "failed", "uncertain"].includes(job.state);
   const ended = ["cancelled", "superseded"].includes(job.state);
   // Where a stopped job stopped: the stage of the state it left, from the transition that stopped it.
@@ -343,7 +364,6 @@ export function execution(
   const delivery = deliveryEvidence(job, record);
   const cleanup = cleanupOf(job);
   const merged = cleanup !== null && !["awaiting-merge", "skipped"].includes(cleanup);
-  const attempts = record?.attempts ?? [];
   // Checks count only when they are about the head the record delivered.
   const deliveredHead = record?.verifiedHead ?? record?.head ?? null;
   const headMatches = !job.ci || !deliveredHead || job.ci.head === deliveredHead;
@@ -454,6 +474,8 @@ export function execution(
             : job.attempts > 0
               ? `${job.attempts} attempt${job.attempts === 1 ? "" : "s"}${job.agent ? ` · ${job.agent}` : ""}.`
               : "Not started.";
+        if (job.state === "running" && proof !== "started")
+          summary = `${status.headline} ${summary}`;
         if (job.launches)
           summary += ` ${job.launches.used} of ${job.launches.authorized} launches used.`;
         if (!event && attempts.length)
@@ -580,6 +602,25 @@ export function execution(
     }
     if (context.stale && state === "current") state = "stale";
 
+    // The stage in words: a pass says passed, and an agent that never ran is not said to be blocked.
+    const wordOf = (id: StageId, s: StageState): Label => {
+      if (s === "done")
+        return id === "delivery" && delivery.state === "left-to-owner"
+          ? { ...LABELS.done, text: "Left to you" }
+          : { ...LABELS.done, text: DONE[id] };
+      if (id !== "agent") return LABELS[s];
+      if (s === "current" && job.state === "running" && proof !== "started")
+        return { ...START_UNCONFIRMED, text: "Unconfirmed" };
+      if (s === "blocked" && job.manual?.state === "active")
+        return { text: "With you", tone: "info" };
+      const last = latestAttempt(attempts);
+      if (
+        s === "blocked" &&
+        (last ? last.started === false : job.attempts === 0 || /^preflight/.test(job.reason ?? ""))
+      )
+        return { ...LABELS.blocked, text: "Not launched" };
+      return LABELS[s];
+    };
     const branches =
       w.id === "agent"
         ? attempts.map((a, i) => attemptBranch(a, i, i === attempts.length - 1, job.state))
@@ -588,7 +629,7 @@ export function execution(
       id: w.id,
       name: w.name,
       state,
-      label: LABELS[state],
+      label: wordOf(w.id, state),
       summary,
       code,
       next,
@@ -604,6 +645,11 @@ export function execution(
         : {}),
     };
   });
+
+  // The one stage that comes after where the job is: said, so that what is next is not looked for.
+  const here = stages.findIndex((s) => s.id === at);
+  const after = here < 0 || stopped || ended ? undefined : stages[here + 1];
+  if (after?.state === "not-reached") after.label = { ...LABELS["not-reached"], text: "Next" };
 
   const branching =
     attempts.length > 1 ||

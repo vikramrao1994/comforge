@@ -46,6 +46,7 @@ const ACTORS: { name: string; actor: ActorPresentation }[] = [
   { name: "Queued, not launched", actor: jobActor(job({ state: "ready", authorized: true }), [], { configured: "claude-code" }) },
   { name: "Preparing", actor: jobActor(job({ state: "preparing", authorized: true })) },
   { name: "A recorded agent at work", actor: jobActor(job({ state: "running", attempts: 1, agent: "claude-code" })) },
+  { name: "A launch recorded, its start not", actor: jobActor(job({ state: "running", attempts: 1, agent: "claude-code", checkpoint: "launch-recorded" })) },
   { name: "A question for you", actor: jobActor(job({ state: "running", attempts: 1, agent: "codex", intervention: question })) },
   { name: "Validation", actor: jobActor(job({ state: "verifying", attempts: 1, agent: "codex" })) },
   { name: "Delivery", actor: jobActor(job({ state: "delivering", attempts: 1, agent: "codex", pullRequest: 57 })) },
@@ -101,9 +102,12 @@ const deepRun = auditRun({ mode: "deep", checks: [{ id: "deep.investigation", st
 const FLOWS = [
   { name: "Planned: not launched", flow: flowOf({ state: "ready", authorized: true }) },
   { name: "Passed on to a recorded agent", flow: flowOf({ state: "running", attempts: 1, agent: "claude-code" }) },
+  { name: "A launch recorded, its start not", flow: flowOf({ state: "running", attempts: 1, agent: "claude-code", checkpoint: "launch-recorded" }) },
   { name: "Passed on, the runner not recorded", flow: flowOf({ state: "running", attempts: 1, agent: null }) },
   { name: "To validation", flow: flowOf({ state: "verifying", attempts: 1, agent: "codex" }) },
   { name: "A question, to you", flow: flowOf({ state: "running", attempts: 1, agent: "codex", intervention: question }) },
+  { name: "Your answer, recorded", flow: flowOf({ state: "ready", authorized: true, attempts: 1, intervention: { ...(question as object), state: "answered", answered: true } }) },
+  { name: "Continued by you", flow: flowOf({ state: "blocked", attempts: 1, manual: { state: "active", takenAt: "", head: "784acc4eb098aa", returnedAt: null } }) },
   { name: "Delivered, to you", flow: flowOf({ state: "completed", attempts: 1, agent: "codex", pullRequest: 57, cleanup: { state: "awaiting-merge" } }) },
   { name: "Stopped at a launch check", flow: flowOf({ state: "blocked", reason: "preflight-failed", attempts: 0, preflight: { check: "validation-commands" } }) },
   { name: "Stopped: validation failed", flow: flowOf({ state: "failed", reason: "verification-failed", attempts: 1, agent: "codex" }) },
@@ -112,6 +116,42 @@ const FLOWS = [
   { name: "A search's sources, to you", flow: searchFlow({ query: "release signing", state: "results", hits: 2, commit: "784acc4eb098aa" }) },
   { name: "A deep audit: launch not confirmed", flow: auditFlow(deepRun, auditActor(deepRun)) },
 ];
+// R2: every gesture beside the others, from the handoff before it to its own, played together by one press.
+const flowNamed = (name: string) => FLOWS.find((f) => f.name === name)?.flow ?? null;
+const PLANNED = flowNamed("Planned: not launched");
+const GESTURES = (
+  [
+    ["start", "Passed on to a recorded agent"],
+    ["check", "To validation"],
+    ["result", null],
+    ["ask", "A question, to you"],
+    ["answer", "Your answer, recorded"],
+    ["deliver", "Delivered, to you"],
+    ["stop", "Stopped at a launch check"],
+    ["return", "Back: failed checks, a follow-up"],
+    ["find", "A search's sources, to you"],
+    ["take", "Continued by you"],
+    ["hold", "A launch recorded, its start not"],
+  ] as const
+).map(([verb, name]) => ({ verb, after: name ? flowNamed(name) : flowOf({ state: "delivering", attempts: 1, agent: "codex", pullRequest: 57 }) }));
+const played = ref(false);
+/** One job round the whole loop, by the record: a launch, its start, a question, an answer, a result, a failed check, a next round. */
+const LOOP = [
+  { state: "preparing", authorized: true },
+  { state: "running", attempts: 1, agent: "claude-code", checkpoint: "launch-recorded" },
+  { state: "running", attempts: 1, agent: "claude-code" },
+  { state: "running", attempts: 1, agent: "claude-code", intervention: question },
+  { state: "ready", authorized: true, attempts: 1, agent: "claude-code", intervention: { ...(question as object), state: "answered", answered: true } },
+  { state: "running", attempts: 2, agent: "claude-code" },
+  { state: "verifying", attempts: 2, agent: "claude-code" },
+  { state: "delivering", attempts: 2, agent: "claude-code", pullRequest: 57 },
+  { state: "completed", attempts: 2, agent: "claude-code", pullRequest: 57, cleanup: { state: "awaiting-merge" } },
+  { state: "running", attempts: 1, agent: "claude-code", kind: "revision", followUpOf: { root: "job-loop", round: 1, trigger: "ci", evidence: [] } },
+] as const;
+const loopAt = ref(0);
+const loopJob = computed(() => job({ jobId: "job-loop", ...LOOP[loopAt.value] } as never));
+const loopActor = computed(() => jobActor(loopJob.value, [], { configured: "claude-code" }));
+const loopFlow = computed(() => handoffOf(loopActor.value, loopJob.value));
 const LANE = [
   { id: "authorization", short: "Approval", icon: "i-lucide-shield-check", state: "done", status: "Recorded" },
   { id: "agent", short: "Agent", icon: "i-lucide-bot", state: "pending", status: "Stage" },
@@ -321,6 +361,18 @@ const cycle = () => {
         <ul class="actor-gallery">
           <li v-for="f in FLOWS" :key="f.name"><small class="eyebrow">{{ f.name }}</small><ActorHandoff v-if="f.flow" :handoff="f.flow" :size="32" /></li>
         </ul>
+        <h3 id="g-gestures">Gestures, side by side</h3>
+        <p class="muted">Each from the plan before it to its own record, all by one press. What is drawn when they rest says the same; with less motion that is all there is.</p>
+        <div class="bar"><UButton size="sm" color="neutral" variant="outline" data-gestures="play" @click="record(() => { played = !played; })">{{ played ? "Back to the plan" : "Play every gesture" }}</UButton></div>
+        <ul class="actor-gallery" data-wide aria-labelledby="g-gestures">
+          <li v-for="g in GESTURES" :key="g.verb" :data-gesture="g.verb"><small class="eyebrow">{{ g.verb }}</small><ActorHandoff v-if="PLANNED && g.after" :handoff="played ? g.after : PLANNED" :size="44" /></li>
+        </ul>
+        <h3 id="g-loop">One job round the loop</h3>
+        <div class="bar">
+          <UButton size="sm" color="neutral" variant="outline" data-loop="next" @click="record(() => { loopAt = (loopAt + 1) % LOOP.length; })">Next record of the loop</UButton>
+          <small class="muted">{{ loopAt + 1 }} of {{ LOOP.length }}: {{ LOOP[loopAt]?.state }}</small>
+        </div>
+        <ActorScene id="g-loop-scene" :actor="loopActor" :handoff="loopFlow" tag />
         <h3 id="g-actor-steps">One job, record by record</h3>
         <p class="muted">Each press is one recorded change. Reading the same record again, or an out-of-date read, moves nothing.</p>
         <div class="bar" role="group" aria-labelledby="g-actor-steps">

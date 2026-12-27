@@ -18,6 +18,7 @@ import NextStep from "../components/NextStep.vue";
 import { CATEGORY_LABELS, inboxGroups, overviewStep, PHASE_LABELS, PHASES, type RepositoryCard, repositoryCards, without } from "../overview.ts";
 import { jobStatus, type Phase, phaseOf } from "../presentation.ts";
 import JobRow from "../components/JobRow.vue";
+import StageTicks from "../components/StageTicks.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
 import { emptyInbox, freshness, isFinished } from "../presentation.ts";
 import { isActive, runtimeLabel } from "../model.ts";
@@ -59,7 +60,7 @@ const presenceText = (c: RepositoryCard) => {
   // validation and the dispatcher as what they are.
   const at = (faces.value.get(c.repository) ?? []).filter((a) => ["preparing", "active", "verifying", "delivering"].includes(a.state));
   if (at.length) return `${[...new Set(at.map((a) => (a.kind === "agent" ? (a.clientSource === "recorded" ? identity(a.actualClient).name : "an agent") : a.kind === "local-engine" ? "validation" : "the dispatcher")))].join(", ")} at work`;
-  if (c.counts.active) return `${c.counts.active} at work`;
+  if (c.counts.active) return `${c.counts.active} in progress · no one recorded at work`;
   return c.configuredAgent ? `${identity(c.configuredAgent).name} configured · idle` : "No agent configured";
 };
 const PROGRESS = 5;
@@ -234,6 +235,7 @@ function filtered(repository: string, phase: Phase) {
         <div class="repo-now">
           <template v-if="c.current">
             <UButton variant="link" color="neutral" class="px-0 repo-task" :aria-label="`Open #${c.current.job.issue} ${c.current.job.ticket ?? ''}`" @click="store.go({ name: 'job', jobId: c.current.job.jobId })">#{{ c.current.job.issue }} {{ c.current.job.ticket }}</UButton>
+            <StageTicks :job="c.current.job" :stale="c.stale" />
             <small class="muted">{{ jobStatus(c.current.job).label.text }}<template v-if="c.current.job.attempts"> · attempt {{ c.current.job.attempts }}</template></small>
           </template>
           <small v-else class="muted">Nothing running or waiting for you</small>

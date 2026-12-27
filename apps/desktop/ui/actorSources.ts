@@ -608,17 +608,70 @@ export interface Handoff {
   object: ContextObject;
   /**
    * `done`: recorded as passed on. `stopped`: it did not get past a boundary, which is named.
-   * `planned`: the next handoff of the lifecycle, not reached. Nothing else is drawn.
+   * `planned`: the next handoff of the lifecycle, not reached. `unproven`: a step of it is recorded
+   * (a launch), and that it arrived is not: the thing is still drawn at its source.
    */
-  status: "done" | "stopped" | "planned";
+  status: "done" | "stopped" | "planned" | "unproven";
+  /** What is done with the thing: how it is drawn and how it moves (`VERBS`). */
+  verb: Verb;
+  /** What in the record proves the status, in words: read on request. */
+  proof: string;
   /** `back`: what failed went back to a next attempt. */
   way: "forward" | "back";
   boundary?: { label: string; detail?: string } | null;
+  /** What is said of a receiver that nothing reached, where "not reached" is not it (a relation). */
+  missed?: string;
   /** From a read that failed: the handoff as it was last read, drawn as that and never moving. */
   lastRead?: boolean;
   /** All of it, in words: read without the drawing. */
   text: string;
 }
+
+/**
+ * One verb for each kind of recorded step, and what its two ends do (#227, R2). The verb decides the
+ * shape of the thing, its path and the props, in one place (styles.css `[data-verb]`): a view never
+ * chooses a gesture. A pose is only ever what the record says of that end.
+ */
+export type Pose = "rest" | "work" | "ask" | "decide" | "check" | "review" | "stopped" | "gather";
+export type Verb =
+  | "hold"
+  | "start"
+  | "check"
+  | "result"
+  | "ask"
+  | "answer"
+  | "deliver"
+  | "stop"
+  | "return"
+  | "find"
+  | "take"
+  | "relate";
+export const VERBS: Record<Verb, { from: Pose; to: Pose; mark?: "pass" | "stop" | "answer" }> = {
+  hold: { from: "rest", to: "rest" },
+  start: { from: "rest", to: "work" },
+  check: { from: "rest", to: "check" },
+  result: { from: "check", to: "rest", mark: "pass" },
+  ask: { from: "ask", to: "decide" },
+  answer: { from: "rest", to: "rest", mark: "answer" },
+  // No mark: a pull request that waits for review is neither approved nor merged.
+  deliver: { from: "rest", to: "review" },
+  stop: { from: "rest", to: "rest", mark: "stop" },
+  return: { from: "stopped", to: "work" },
+  find: { from: "gather", to: "rest" },
+  take: { from: "rest", to: "work" },
+  relate: { from: "rest", to: "rest" },
+};
+/** The glyph of a pose, held at the side of who takes it; at rest there is none. */
+export const PROPS: Record<Pose, string | null> = {
+  rest: null,
+  work: "i-lucide-wrench",
+  ask: "i-lucide-hand",
+  decide: "i-lucide-hourglass",
+  check: "i-lucide-scan-search",
+  review: "i-lucide-eye",
+  stopped: "i-lucide-x",
+  gather: "i-lucide-search",
+};
 
 const end = (
   role: ActorRole,
@@ -657,6 +710,8 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
   const attempt = actor.attemptId ?? 0;
   const make = (
     what: string,
+    verb: Verb,
+    proof: string,
     from: FlowEnd,
     to: FlowEnd,
     object: ContextObject,
@@ -664,6 +719,8 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
     more: Partial<Handoff> = {},
   ): Handoff => ({
     id: `job:${actor.jobId}:${attempt}:${what}`,
+    verb,
+    proof,
     from,
     to,
     object,
@@ -693,6 +750,8 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
   if (job.manual?.state === "active")
     return make(
       "manual",
+      "take",
+      "The job's record: you took it over",
       DISPATCHER,
       YOU,
       { kind: "context", label: "The job's checkout" },
@@ -702,6 +761,8 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
     return job.intervention.kind === "permission"
       ? make(
           "permission",
+          "ask",
+          "The job's record: a permission request that waits",
           agent,
           YOU,
           { kind: "rule", label: "Permission request" },
@@ -709,6 +770,8 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
         )
       : make(
           "question",
+          "ask",
+          "The job's record: a question that waits",
           agent,
           YOU,
           { kind: "question", label: "Question" },
@@ -719,6 +782,8 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
     case "awaiting_authorization":
       return make(
         "approval",
+        "ask",
+        "The queue: this job waits for an authorization",
         DISPATCHER,
         YOU,
         {
@@ -732,8 +797,21 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
     case "ready":
     case "claimed":
     case "preparing":
+      // The person's own answer, recorded and not yet handed to a launch.
+      if (job.intervention?.answered)
+        return make(
+          "answer",
+          "answer",
+          "The job's record: the request has an answer",
+          YOU,
+          DISPATCHER,
+          { kind: "question", label: "Your answer" },
+          "Your answer is recorded. The dispatcher gives it to the next launch",
+        );
       return make(
         "launch",
+        "hold",
+        "The queue: no launch is recorded for this step",
         DISPATCHER,
         end("builder", "agent", "the agent"),
         job.state === "ready" ? spec : { kind: "context", label: "Context" },
@@ -741,12 +819,38 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
         { status: "planned" },
       );
     case "running":
-      if (actor.kind !== "agent" || !attempt || !work) return null;
+      if (!attempt || !work) return null;
+      // The state, the count and the runner's name are written before the process is: with no more
+      // than that the specification has not left the dispatcher.
+      if (actor.launch !== "started")
+        return actor.launch === "not-started"
+          ? make(
+              "not-started",
+              "stop",
+              "The attempt's record: its process could not be started",
+              DISPATCHER,
+              agent,
+              spec,
+              "The agent could not be started: no process ran",
+              { status: "stopped", boundary: { label: "Not started" } },
+            )
+          : make(
+              "launch-recorded",
+              "hold",
+              "The queue: a launch is recorded. No process is",
+              DISPATCHER,
+              agent,
+              spec,
+              `The specification is still with the dispatcher: that ${named ?? "the agent"} started is not confirmed`,
+              { status: "unproven" },
+            );
       if (job.followUpOf && !round) return null;
       if (round)
         // A review is a reviewer's: the record does not say that it was the person at this window.
         return make(
           "follow-up",
+          "return",
+          "The follow-up's own record, and a process recorded as started",
           round.trigger === "ci"
             ? end("verifier", "unknown", "GitHub's checks")
             : end("neutral", "human", "A reviewer"),
@@ -757,15 +861,19 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
         );
       return make(
         "work",
+        "start",
+        "The dispatcher recorded the agent's process. That the agent took the work in is not recorded",
         DISPATCHER,
         agent,
         work,
-        `The dispatcher handed ${job.kind === "revision" ? "the revision" : "the specification"} to ${named ?? "the agent"}`,
+        `The dispatcher started ${named ?? "the agent"} with ${job.kind === "revision" ? "the revision" : "the specification"}`,
       );
     case "verifying":
       if (!returned && !attempt) return null;
       return make(
         returned ? "returned" : "changes",
+        "check",
+        "The queue: the job is in validation. No result is recorded",
         changedBy,
         VALIDATION,
         changes,
@@ -776,6 +884,8 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
     case "delivering":
       return make(
         "result",
+        "result",
+        "The queue: delivery starts only after validation passed",
         VALIDATION,
         DISPATCHER,
         { kind: "checks", label: "Validation result" },
@@ -785,6 +895,8 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
       return awaitingReview(job) && typeof job.pullRequest === "number"
         ? make(
             "review",
+            "deliver",
+            "The queue: a pull request that waits for its merge",
             DISPATCHER,
             YOU,
             pull(job) as ContextObject,
@@ -796,21 +908,39 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
       // agent, or validation's own refusal. A job blocked for any other reason (a limit, a moved
       // head, a cancellation, a retry that was refused) may have stopped before, in or after
       // validation, so no line is drawn for it.
-      if (actor.kind !== "agent")
+      if (actor.kind === "local-engine") {
+        // A launch check is named only where the reason is one. Otherwise only this is known: that
+        // nothing was launched.
+        const check = /^preflight/.test(job.reason ?? "");
+        const spawn = actor.launch === "not-started";
         return make(
           "refused",
+          "stop",
+          job.reason
+            ? `The queue's reason: ${short(job.reason)}`
+            : "The queue: blocked, with no launch",
           DISPATCHER,
           end("builder", "agent", "the agent"),
           spec,
-          "Stopped at a launch check",
+          check
+            ? "Stopped at a launch check"
+            : spawn
+              ? "The agent could not be started: no process ran"
+              : "Stopped before an agent was launched",
           {
             status: "stopped",
-            boundary: { label: "Launch check", detail: short(job.preflight?.check ?? job.reason) },
+            boundary: {
+              label: check ? "Launch check" : spawn ? "Not started" : "Not launched",
+              detail: short((check ? job.preflight?.check : null) ?? job.reason),
+            },
           },
         );
+      }
       return refusedByValidation(job.reason)
         ? make(
             "validation-refused",
+            "stop",
+            `The queue's reason: ${short(job.reason)}`,
             VALIDATION,
             DISPATCHER,
             result,
@@ -822,6 +952,8 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
       return actor.role === "verifier"
         ? make(
             "validation-failed",
+            "stop",
+            `The queue's reason: ${short(job.reason)}`,
             VALIDATION,
             DISPATCHER,
             result,
@@ -834,19 +966,6 @@ export function handoffOf(actor: ActorPresentation, job: JobSummary): Handoff | 
   }
 }
 
-/** One end of a handoff as something to draw: a recorded agent's face, or the tile of what it is. */
-export const endActor = (e: FlowEnd): ActorPresentation =>
-  finish(
-    `end:${e.kind}:${e.role}:${e.client ?? ""}`,
-    { kind: e.kind, role: e.role, state: "idle", activityLabel: e.who },
-    {
-      who: e.who,
-      source: "",
-      actualClient: e.client ?? null,
-      clientSource: e.client ? "recorded" : "none",
-    },
-  );
-
 /** A step that is the person's own, in this window: nothing is handed to an agent and nothing starts. */
 export function localFlow(
   id: string,
@@ -854,35 +973,96 @@ export function localFlow(
   to: FlowEnd,
   object: ContextObject,
   text: string,
-  more: Partial<Handoff> = {},
+  more: Partial<Handoff> & { verb: Verb; proof: string },
 ): Handoff {
   return { id, from, to, object, status: "done", way: "forward", boundary: null, text, ...more };
 }
 export const flowEnd = end;
 
-/** What reads a rule, and whether a validation command was seen to run it: a boundary where none was. */
-export function ruleFlow(rule: RuleFacts, runBy: string): Handoff {
+/**
+ * A rule, from what declares it to what would run it (#227, R2). What the file declares and what
+ * enforces it are two things: a command that names the rule is the repository's configuration, not a
+ * run, so the line is planned; where nothing was seen to name it, the line stops there.
+ */
+export function ruleFlow(rule: RuleFacts, runBy: string, declared = "a rule"): Handoff {
   const file = end("guardian", "local-engine", "Policy file");
   const to = end("verifier", "local-engine", "Validation");
-  // What names the rule is the repository's configuration: it says what would run the rule, not
-  // that anything ran. So the line is planned where something is named, and stopped where nothing is.
+  const object: ContextObject = { kind: "rule", label: rule.name };
+  const id = `rule:${rule.id}`;
   return rule.runs
-    ? localFlow(
-        `rule:${rule.id}`,
-        file,
-        to,
-        { kind: "rule", label: rule.name },
-        `Configured to run it: ${runBy} No run is recorded here`,
-        { status: "planned" },
-      )
+    ? localFlow(id, file, to, object, `Declared: ${declared}. Configured to run: ${runBy}`, {
+        status: "planned",
+        verb: "relate",
+        missed: "configured",
+        proof: "The policy file and the configured commands. No run is recorded here",
+      })
     : localFlow(
-        `rule:${rule.id}`,
+        id,
         file,
         to,
-        { kind: "rule", label: rule.name },
-        `Nothing was seen to name this rule. ${runBy}`,
-        { status: "stopped", boundary: { label: "Not verified" } },
+        object,
+        `Declared: ${declared}. Enforcement not verified: ${runBy.replace(/^Not seen: /, "")}`,
+        {
+          status: "stopped",
+          verb: "relate",
+          missed: "not known",
+          proof: "The policy file and the configured commands: none names it",
+          boundary: { label: "No run seen" },
+        },
       );
+}
+
+/** The chosen domain and what it imports, as the analyzers counted it: no agent, and no run of a check. */
+export function domainFlow(d: {
+  id: string;
+  imports: readonly { to: string; listed: boolean }[];
+  findings: number;
+  complete: boolean;
+}): Handoff {
+  const n = d.imports.length;
+  const unlisted = d.imports.filter((e) => !e.listed).length;
+  const what = `${n} import${n === 1 ? "" : "s"}`;
+  const from = end("coordinator", "unknown", d.id);
+  const to = end("guardian", "local-engine", "The policy's list");
+  const object: ContextObject = { kind: "graph", label: what };
+  const id = `domain:${d.id}:${n}:${unlisted}:${d.findings}`;
+  const proof = d.complete
+    ? "The analyzers' count of the source, against the architecture policy"
+    : "The analyzers' count of the source, which is not complete";
+  if (unlisted || d.findings)
+    return localFlow(
+      id,
+      from,
+      to,
+      object,
+      d.findings
+        ? `${d.findings} thing${d.findings === 1 ? " was" : "s were"} reported about ${d.id}`
+        : `${unlisted} of ${what} of ${d.id} ${unlisted === 1 ? "is" : "are"} not in the policy's list`,
+      {
+        status: "stopped",
+        verb: "check",
+        missed: d.findings ? "see below" : "not all in it",
+        proof,
+        boundary: { label: d.findings ? `${d.findings} reported` : `${unlisted} not listed` },
+      },
+    );
+  return localFlow(
+    id,
+    from,
+    to,
+    object,
+    !n
+      ? `${d.id} imports no other domain`
+      : d.complete
+        ? `Every import of ${d.id} is in the policy's list`
+        : `Every import of ${d.id} that was read is in the policy's list. Not everything was read`,
+    {
+      verb: n && d.complete ? "result" : "relate",
+      status: n ? "done" : "planned",
+      missed: "nothing to check",
+      proof,
+    },
+  );
 }
 
 /** What a search came to: sources that the index returned to the person, or where it stopped. */
@@ -890,36 +1070,34 @@ export function searchFlow(search: SearchFacts): Handoff | null {
   const index = end("librarian", "local-engine", "Index on this computer");
   const about = search.commit ? `commit ${search.commit.slice(0, 12)}` : undefined;
   const id = `knowledge:${search.query}:${search.state}:${search.hits ?? 0}`;
+  const found = `${search.hits ?? 0} source${search.hits === 1 ? "" : "s"}`;
+  const asked: ContextObject = { kind: "source", label: `“${search.query.slice(0, 40)}”` };
+  const proof = "The index's answer to this search";
   if (search.state === "results")
     return localFlow(
       id,
       index,
       YOU,
-      {
-        kind: "source",
-        label: `${search.hits} source${search.hits === 1 ? "" : "s"}`,
-        detail: about,
-      },
-      `The index returned ${search.hits} source${search.hits === 1 ? "" : "s"} for “${search.query}”`,
+      { kind: "source", label: found, detail: about },
+      `The index returned ${found} for “${search.query}”`,
+      { verb: "find", proof },
     );
   if (search.state === "failed")
     return localFlow(
       id,
       index,
       YOU,
-      { kind: "source", label: `“${search.query.slice(0, 40)}”` },
+      asked,
       "The search could not be read in every repository: what is missing is not known",
-      { status: "stopped", boundary: { label: "Search failed" } },
+      { status: "stopped", verb: "stop", proof, boundary: { label: "Search failed" } },
     );
   if (search.state === "empty")
-    return localFlow(
-      id,
-      index,
-      YOU,
-      { kind: "source", label: `“${search.query.slice(0, 40)}”` },
-      `No committed source matches “${search.query}”`,
-      { status: "stopped", boundary: { label: "Nothing found" } },
-    );
+    return localFlow(id, index, YOU, asked, `No committed source matches “${search.query}”`, {
+      status: "stopped",
+      verb: "find",
+      proof,
+      boundary: { label: "Nothing found" },
+    });
   return null;
 }
 
@@ -927,49 +1105,45 @@ export function searchFlow(search: SearchFacts): Handoff | null {
 export function auditFlow(run: AuditFacts, actor: ActorPresentation): Handoff | null {
   if (run.mode !== "deep") return null;
   const investigation = run.checks.find((c) => c.id === "deep.investigation");
+  const state = investigation?.state ?? "none";
   const checks = end("inspector", "local-engine", "Checks on this computer");
+  const seen = actor.kind === "agent";
   const agent = end(
     "inspector",
     "agent",
-    actor.kind === "agent" ? (clientName(actor.actualClient) ?? "Agent") : "Agent",
-    actor.kind === "agent" ? (actor.actualClient ?? null) : null,
+    seen ? (clientName(actor.actualClient) ?? "Agent") : "Agent",
+    seen ? (actor.actualClient ?? null) : null,
   );
   const object: ContextObject = { kind: "evidence", label: "The commit's copy" };
-  const id = `audit:${run.runId}:${investigation?.state ?? "none"}:${actor.kind}`;
-  if (actor.kind === "agent")
-    return localFlow(id, checks, agent, object, "An agent investigated a copy of the commit");
-  if (investigation?.state === "running")
-    return localFlow(
-      id,
-      checks,
-      agent,
-      object,
+  const id = `audit:${run.runId}:${state}:${actor.kind}`;
+  const flow = (text: string, more: Partial<Handoff> & { verb: Verb; proof: string }) =>
+    localFlow(id, checks, agent, object, text, more);
+  if (seen)
+    return flow("An agent investigated a copy of the commit", {
+      verb: "result",
+      proof: "The investigation ended with a result of its own",
+    });
+  if (state === "running")
+    return flow(
       "The investigation is recorded as started. That an agent was launched is not confirmed",
-      { status: "planned" },
+      {
+        status: "unproven",
+        verb: "hold",
+        proof: "The audit's record: written before it is known that an agent can start",
+      },
     );
-  if (
-    investigation &&
-    ["not-checked", "not-applicable", "cancelled", "failed", "incomplete"].includes(
-      investigation.state,
-    )
-  )
-    return localFlow(id, checks, agent, object, "No agent investigation is recorded", {
+  if (["not-checked", "not-applicable", "cancelled", "failed", "incomplete"].includes(state))
+    return flow("No agent investigation is recorded", {
       status: "stopped",
+      verb: "stop",
+      proof: `The audit's record: the investigation is "${state}"`,
       boundary: {
-        label:
-          investigation.state === "cancelled"
-            ? "Cancelled"
-            : investigation.state === "failed"
-              ? "Failed"
-              : "Not run",
+        label: state === "cancelled" ? "Cancelled" : state === "failed" ? "Failed" : "Not run",
       },
     });
-  return localFlow(
-    id,
-    checks,
-    agent,
-    object,
-    "Planned: an agent investigates after the fixed checks. None was launched",
-    { status: "planned" },
-  );
+  return flow("Planned: an agent investigates after the fixed checks. None was launched", {
+    status: "planned",
+    verb: "hold",
+    proof: "The audit's plan",
+  });
 }

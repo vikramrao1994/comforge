@@ -2,6 +2,7 @@
  * What the window's transitions share (docs/contributing/desktop-frontend.md#motion). Vue plays them
  * from classes; nothing here waits, asks for a frame or keeps a timer.
  */
+
 import { shallowRef, watch } from "vue";
 import {
   type ActorPresentation,
@@ -11,6 +12,7 @@ import {
   seenOf,
   subjectOf,
 } from "./actors.ts";
+import { reducedMotion } from "./appearance.ts";
 
 /** The old one goes as the new one comes: two are never on screen, and nothing waits on motion. */
 export const leaveAtOnce = (_el: Element, done: () => void) => done();
@@ -127,7 +129,7 @@ export function moved(key: () => string | null) {
       before = now;
       if (same) return;
       const may = look();
-      changed.value = !first && may && now !== null;
+      changed.value = !first && may && now !== null && !reducedMotion();
     },
     { immediate: true, flush: "sync" },
   );

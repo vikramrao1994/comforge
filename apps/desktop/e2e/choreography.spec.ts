@@ -99,7 +99,8 @@ test("a change of record moves once, for at most 520 ms, in opacity, transform o
     expect(m.times).toBe(1);
   }
   // What the last record says is what is shown: a later attempt, by its own number.
-  await expect(page.locator(scene)).toContainText("Claude Code · attempt 2");
+  await expect(page.locator(scene)).toContainText("Claude Code");
+  await expect(page.locator(scene)).toContainText("attempt 2");
   await expect(page.locator(scene)).toContainText("Working on follow-up round 1, attempt 2");
 });
 
@@ -181,14 +182,15 @@ test("in the queue, a job that goes on to validation changes who acts, without a
   await expect(meta.locator(".agent-avatar")).toHaveCount(0);
   await expect(meta.locator('.flow-end[data-end="to"] .actor-avatar')).toHaveAttribute("data-unnamed", "true");
   // The record names no runner: the configured one is not put in its place.
-  await expect(meta).toContainText("An agent, its runner not recorded · attempt 1");
+  await expect(meta.locator('.flow-end[data-end="to"]')).toHaveText("the agent");
+  await expect(meta).toContainText("Claude Code configured");
   await page.waitForTimeout(800);
   await page.evaluate(() => {
     const f = (window as unknown as { __fake: { state: { jobs: { jobId: string; state: string; updatedAt: string }[] } } }).__fake;
     f.state.jobs = f.state.jobs.map((j) => (j.state === "running" ? { ...j, state: "verifying", updatedAt: new Date().toISOString() } : j));
   });
   await expect(meta).toContainText("Verifier", { timeout: 15_000 });
-  await expect(meta).toContainText("Checks on this computer · not AI");
+  await expect(meta.locator('.flow-end[data-end="to"]')).toHaveText("Validation");
   // Validation is not an agent: the face is gone, a tile stands for it.
   await expect(meta.locator(".agent-avatar")).toHaveCount(0);
   await expect(meta.locator('.flow-end[data-end="to"] .actor-avatar')).toHaveAttribute("data-kind", "local-engine");
@@ -345,7 +347,7 @@ test("the thing passed travels the line from its source to its receiver, once, a
   expect(handed.lasts as number).toBeLessThanOrEqual(700);
   expect(await page.locator(`${scene} .flow-packet`).evaluate((el) => Math.round(el.getBoundingClientRect().left))).toBe(last);
   await expect(page.locator(`${scene} .flow-packet`)).toHaveText("Specification #42 WIDGET-42");
-  await expect(page.locator(`${scene} .flow-text`)).toHaveText("The dispatcher handed the specification to Claude Code");
+  await expect(page.locator(`${scene} .flow-text`)).toHaveText("The dispatcher started Claude Code with the specification");
   await expect(page.locator(`${scene} .flow-end[data-end="to"]`)).toHaveText("Claude Code");
 });
 
@@ -355,7 +357,7 @@ test("with reduced motion the thing passed is at its receiver in the first frame
   await travel(page, `${scene} .flow-packet`);
   const handed = await travel(page, `${scene} .flow-packet`);
   expect(Math.max(...handed.xs) - Math.min(...handed.xs)).toBeLessThanOrEqual(1);
-  await expect(page.locator(`${scene} .flow-text`)).toHaveText("The dispatcher handed the specification to Claude Code");
+  await expect(page.locator(`${scene} .flow-text`)).toHaveText("The dispatcher started Claude Code with the specification");
 });
 
 test("a stop does not reach its receiver: the thing passed ends before a named boundary", async ({ page }) => {
@@ -504,6 +506,8 @@ test("from a read that failed, the page head, the lane and the scene say 'out of
   });
   await expect(head.locator(".pill").first()).toHaveText("Out of date", { timeout: 20_000 });
   await expect(page.locator(".exec-now .headline").first()).toContainText("Last read at");
+  // The dispatcher's own state came with the same read: it is as last read, and not drawn as fine.
+  await expect(page.locator(".strip .pill").first()).toContainText("as last read");
   await expect(page.locator("#main")).not.toContainText("The agent is working.");
   // The last handoff stays where it was, marked as last read: the page does not jump under the person.
   await expect(page.locator(".job-meta .actor-flow")).toHaveAttribute("data-last-read", "true");
@@ -558,4 +562,163 @@ test("the window comes back from being hidden: the first read moves nothing anyw
   await page.waitForTimeout(700);
   expect(await movedSince()).toEqual([]);
   await expect(page.locator(".job-meta .flow-text")).toHaveText("Validation handed its result to the dispatcher for delivery");
+});
+
+// ── Revision R2: what is proven, and gestures that differ by more than their words ────────────────
+
+test("the capture that contradicted itself: a state and a counter leave the specification with the dispatcher, and its start moves it once", async ({
+  page,
+}) => {
+  await open(page, "scenario=unproven&view=running");
+  const meta = page.locator(".job-meta");
+  const box = async (sel: string) => (await meta.locator(sel).boundingBox()) as { x: number; width: number };
+  await expect(page.locator(".page-head .pill").first()).toHaveText("Start not confirmed");
+  await expect(meta.locator(".actor-flow")).toHaveAttribute("data-status", "unproven");
+  await expect(meta.locator(".flow-text")).toHaveText("The specification is still with the dispatcher: that the agent started is not confirmed");
+  await expect(page.locator(".lane-item[data-at] .lane-status")).toContainText("Unconfirmed");
+  // Where it lies: at the source's end of the line, by its place and not by a class.
+  const track = await box(".flow-track");
+  const before = await box(".flow-packet");
+  expect(before.x - track.x).toBeLessThan(8);
+  await page.waitForTimeout(1_100);
+  await page.evaluate(() => {
+    const f = (window as unknown as { __fake: { state: { jobs: { state: string }[] } } }).__fake;
+    f.state.jobs = f.state.jobs.map((j) => ({ ...j, checkpoint: "process-recorded", updatedAt: new Date().toISOString() }));
+  });
+  await expect(meta.locator(".actor-flow")).toHaveAttribute("data-status", "done", { timeout: 15_000 });
+  await expect(page.locator(".page-head .pill").first()).toHaveText("Running");
+  await expect.poll(() => moving(page, ".job-meta"), { timeout: 4_000 }).toEqual([]);
+  const after = await box(".flow-packet");
+  expect(after.x - before.x).toBeGreaterThan(100);
+});
+
+/** Where each gesture's thing starts and rests, measured on its own drawing: from the first frame after the press to rest. */
+const gestures = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<Record<string, { dx: number; dy: number; w: number; first: string; frames: number }>>((done) => {
+        const rows = [...document.querySelectorAll<HTMLElement>("[data-gesture]")];
+        const path: Record<string, { x: number; y: number; w: number }[]> = {};
+        (document.querySelector('[data-gestures="play"]') as HTMLElement).click();
+        const began = performance.now();
+        const words: Record<string, string> = {};
+        const tick = () => {
+          let moves = false;
+          for (const r of rows) {
+            const id = r.dataset.gesture as string;
+            const el = r.querySelector<HTMLElement>(".flow-packet");
+            if (!el) continue;
+            const chip = (el.querySelector(".flow-chip") as HTMLElement).getBoundingClientRect();
+            const track = (r.querySelector(".flow-track") as HTMLElement).getBoundingClientRect();
+            path[id] = [...(path[id] ?? []), { x: chip.x - track.x, y: chip.y - track.y, w: chip.width }];
+            words[id] ??= el.textContent?.trim() ?? "";
+            moves ||= /handoff-enter/.test(el.className) || el.getAnimations({ subtree: true }).length > 0;
+          }
+          const at = performance.now() - began;
+          if (at < 900 || (moves && at < 8_000)) return requestAnimationFrame(tick);
+          done(
+            Object.fromEntries(
+              Object.entries(path).map(([id, p]) => {
+                const [a, b] = [p[0], p.at(-1)] as [{ x: number; y: number; w: number }, { x: number; y: number; w: number }];
+                return [
+                  id,
+                  { dx: Math.round(b.x - a.x), dy: Math.round(b.y - a.y), w: Math.round((100 * a.w) / b.w) / 100, first: words[id] ?? "", frames: p.length },
+                ];
+              }),
+            ),
+          );
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+
+test("the gestures are different movements, not different labels on one", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "view=gallery");
+  await page.locator('[data-gestures="play"]').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1_100);
+  const g = await gestures(page);
+  const of = (id: string) => g[id] as (typeof g)[string];
+  // start: all along the line. result and deliver: from half of it. return: the other way.
+  expect(of("start").dx).toBeGreaterThan(60);
+  expect(of("return").dx).toBeLessThan(-60);
+  expect(of("result").dx).toBeGreaterThan(20);
+  expect(of("deliver").dx).toBeGreaterThan(20);
+  // ask: grows out of who asks, rising. take: comes down. find: rises in place.
+  expect(of("ask").w).toBeLessThan(0.6);
+  expect(of("ask").dy).toBeLessThan(-6);
+  expect(of("take").dy).toBeGreaterThan(20);
+  expect(Math.abs(of("take").dx)).toBeLessThan(4);
+  expect(of("find").dy).toBeLessThan(-6);
+  // deliver: opens like a card, from narrow to its width.
+  expect(of("deliver").w).toBeLessThan(0.5);
+  // hold: nothing is proven, so nothing moves.
+  expect([of("hold").dx, of("hold").dy, of("hold").w]).toEqual([0, 0, 1]);
+  await expect.poll(() => moving(page, '[aria-labelledby="g-gestures"]'), { timeout: 4_000 }).toEqual([]);
+});
+
+test("without their words and without colour the resting gestures are still told apart", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "view=gallery");
+  await page.locator('[data-gestures="play"]').click();
+  const shapes = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("[data-gesture]")].map((r) => {
+      const [flow, chip, packet] = [".actor-flow", ".flow-chip", ".flow-packet"].map((s) => r.querySelector<HTMLElement>(s) as HTMLElement) as [
+        HTMLElement,
+        HTMLElement,
+        HTMLElement,
+      ];
+      const css = getComputedStyle(chip);
+      const pose = (side: string) => (r.querySelector(`[data-end="${side}"]`) as HTMLElement).dataset.pose;
+      return JSON.stringify([
+        css.borderRadius,
+        css.borderLeftWidth,
+        css.borderBottomWidth,
+        getComputedStyle(packet).transform,
+        getComputedStyle(packet, "::before").content,
+        r.querySelectorAll(".flow-mark, .flow-sheet").length,
+        pose("from"),
+        pose("to"),
+        flow.dataset.status,
+      ]);
+    }),
+  );
+  expect(new Set(shapes).size).toBe(shapes.length);
+  // And with reduced motion all of it is there in the first frame.
+  expect(await moving(page, '[aria-labelledby="g-gestures"]')).toEqual([]);
+});
+
+test("one job round the loop: each record leaves its own drawing, and a recorded launch alone moves nothing", async ({ page }) => {
+  await open(page, "view=gallery");
+  const loop = page.locator("#g-loop-scene");
+  await loop.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1_100);
+  const verbs: (string | null)[] = [];
+  for (let i = 0; i < 9; i += 1) {
+    await page.locator('[data-loop="next"]').click();
+    await frames(page);
+    const verb = await loop.locator(".actor-flow").getAttribute("data-verb");
+    verbs.push(verb);
+    if (verb === "hold") expect(await moving(page, "#g-loop-scene .flow-track")).toEqual([]);
+    await expect.poll(() => moving(page, "#g-loop-scene"), { timeout: 4_000 }).toEqual([]);
+  }
+  expect(verbs).toEqual(["hold", "start", "ask", "answer", "start", "check", "result", "deliver", "return"]);
+});
+
+test("a rule's line, its stop and its action are in the first view at 1280×800; the architecture's graph is not covered", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, "scenario=workspace&view=rules");
+  for (const el of [
+    page.locator(".finding-inspector .flow-boundary"),
+    page.locator(".finding-inspector .flow-text"),
+    page.getByRole("button", { name: /Draft a change/ }),
+  ]) {
+    const box = await el.boundingBox();
+    expect((box?.y ?? 900) + (box?.height ?? 0)).toBeLessThanOrEqual(700);
+  }
+  await open(page, "scenario=workspace&view=architecture");
+  await page.locator(".graph-node").first().click();
+  const [node, panel] = [await page.locator('.graph-node[aria-pressed="true"]').boundingBox(), await page.locator(".graph-inspector").boundingBox()];
+  expect((node?.y ?? 0) + (node?.height ?? 0)).toBeLessThan(panel?.y ?? 0);
+  await expect(page.locator(".graph-dir[data-on]")).not.toHaveCount(0);
 });

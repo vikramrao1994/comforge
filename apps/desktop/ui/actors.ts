@@ -14,7 +14,15 @@
  */
 import type { AttemptRecord } from "./execution.ts";
 import type { Label, Tone } from "./model.ts";
-import { awaitingReview, type JobStatus, jobStatus } from "./presentation.ts";
+import {
+  awaitingReview,
+  type JobStatus,
+  jobStatus,
+  type LaunchProof,
+  latestAttempt,
+  launchProof,
+  START_UNCONFIRMED,
+} from "./presentation.ts";
 import type { JobSummary } from "./types.ts";
 
 export type ActorKind = "agent" | "local-engine" | "dispatcher" | "guide" | "human" | "unknown";
@@ -31,6 +39,7 @@ export type ActorState =
   | "planned"
   | "queued"
   | "preparing"
+  | "unconfirmed"
   | "active"
   | "waiting-input"
   | "waiting-approval"
@@ -79,7 +88,12 @@ export interface ActorPresentation {
   role: ActorRole;
   /** The runner as recorded or configured, by its own id (agents.ts `identity`). */
   actualClient?: string | null;
-  /** Whether `actualClient` was recorded at work, or is only what is configured to run. */
+  /**
+   * For a job: what the record proves about its latest launch (presentation.ts). It is kept apart
+   * from who it is: a runner's name is written with the launch, before anything is spawned.
+   */
+  launch?: LaunchProof;
+  /** Whether `actualClient` was recorded for the attempt, or is only what is configured to run. */
   clientSource: "recorded" | "configured" | "none";
   /** For a runner that is only configured: whether nothing was started, or an agent ran unnamed. */
   clientNote?: string | null;
@@ -147,6 +161,8 @@ export const STATES: Record<ActorState, Label> = {
   planned: { text: "Planned · not started", tone: "neutral" },
   queued: { text: "Queued", tone: "neutral" },
   preparing: { text: "Preparing", tone: "info", state: "pending" },
+  // Recorded as running, with no proof that an agent started: nobody is shown at work.
+  unconfirmed: START_UNCONFIRMED,
   active: { text: "Running", tone: "info", state: "running" },
   "waiting-input": { text: "Needs an answer", tone: "warn", state: "needs-input" },
   "waiting-approval": { text: "Approval required", tone: "warn", state: "needs-input" },
@@ -232,6 +248,7 @@ export function expressionFor(state: ActorState): ActorExpression {
     case "idle":
     case "planned":
     case "queued":
+    case "unconfirmed":
     case "cancelled":
     case "stale":
     case "unknown":
@@ -270,7 +287,14 @@ export function finish(
 ): ActorPresentation {
   const freshness = more.freshness ?? "fresh";
   // What a failed read left is not shown as going on: the state says so, the face rests.
-  const moving = ["queued", "preparing", "active", "verifying", "delivering"].includes(d.state);
+  const moving = [
+    "queued",
+    "preparing",
+    "unconfirmed",
+    "active",
+    "verifying",
+    "delivering",
+  ].includes(d.state);
   const state: ActorState = freshness === "stale" && moving ? "stale" : d.state;
   const label = state === d.state ? (d.label ?? STATES[state]) : STATES[state];
   return {
@@ -343,17 +367,17 @@ function readJobActor(
   attempts: readonly AttemptRecord[],
   context: JobContext,
 ): ActorPresentation {
-  const status = context.status ?? jobStatus(job);
-  const last = attempts.at(-1);
-  const recorded = last?.agent ?? job.agent ?? null;
+  const status = context.status ?? jobStatus(job, attempts);
+  const newest = latestAttempt(attempts);
+  // The attempt the queue counts. A record that ends before it is about an earlier one: older.
+  const last = newest && (newest.n ?? attempts.length) >= job.attempts ? newest : undefined;
+  // The queue and the record name two runners for one attempt: neither is taken for the one.
+  const disagree = !!last?.agent && !!job.agent && last.agent !== job.agent;
+  const recorded = disagree ? null : (last?.agent ?? job.agent ?? null);
   const attempt = last?.n ?? (job.attempts > 0 ? job.attempts : null);
-  // Whether an agent was started: the attempt's own record, else the launches the grant counted,
-  // else the attempts the queue counted.
-  const launched = last
-    ? last.started !== false
-    : job.launches
-      ? job.launches.used > 0
-      : job.attempts > 0;
+  const launch = launchProof(job, attempts);
+  // Whether anything was launched at all: a failed spawn is not, and gives its launch back.
+  const launched = launch !== "none" && launch !== "not-started";
   const followUp = job.followUpOf ?? null;
   const nth = (attempt ?? 0) > 1 ? `, attempt ${attempt}` : "";
   const work: ContextObject = followUp
@@ -367,13 +391,10 @@ function readJobActor(
         key: `specification:${job.jobId}:${attempt ?? 0}`,
       };
   // A later attempt is given the work again: the same words, another handing over.
-  // What stopped this job before a launch: nothing counted, a spawn that failed, a launch check's
-  // refusal, or a grant that counted no launch.
-  const stoppedBeforeLaunch =
-    job.attempts === 0 ||
-    (last
-      ? last.started === false
-      : /^preflight/.test(job.reason ?? "") || (job.launches ? job.launches.used === 0 : false));
+  // What stopped this job before a launch: nothing counted, a spawn that failed, or a launch
+  // check's refusal. A grant that counts no launch is not that: a new grant starts from none.
+  const refusedAtCheck = /^preflight/.test(job.reason ?? "");
+  const stoppedBeforeLaunch = job.attempts === 0 || last?.started === false || refusedAtCheck;
   const doing = followUp
     ? `Working on follow-up round ${followUp.round}`
     : job.kind === "revision"
@@ -452,13 +473,28 @@ function readJobActor(
         };
         break;
       case "running":
-        d = {
-          kind: "agent",
-          role: "builder",
-          state: "active",
-          activityLabel: `${doing}${nth}`,
-          object: work,
-        };
+        d =
+          launch === "started"
+            ? {
+                kind: "agent",
+                role: "builder",
+                state: "active",
+                activityLabel: `${doing}${nth}`,
+                object: work,
+              }
+            : {
+                // Only the dispatcher's own step is recorded: a launch, not an agent that started.
+                kind: "dispatcher",
+                role: "coordinator",
+                state: "unconfirmed",
+                activityLabel:
+                  launch === "not-started"
+                    ? "The agent could not be started"
+                    : launch === "none"
+                      ? "Recorded as running, with no launch"
+                      : `Launch${attempt ? ` ${attempt}` : ""} recorded · the start is not confirmed`,
+                object: work,
+              };
         break;
       case "verifying":
         d = {
@@ -497,17 +533,25 @@ function readJobActor(
               kind: "local-engine",
               role: "guardian",
               state: "blocked",
-              activityLabel: "Stopped before any agent was launched",
+              // An earlier attempt may have run: only this launch is said not to have.
+              activityLabel: !refusedAtCheck
+                ? last?.started === false
+                  ? "The agent could not be started"
+                  : "Stopped before any agent was launched"
+                : (attempt ?? 0) > 0
+                  ? "The next launch was refused by a check"
+                  : "Stopped before any agent was launched",
               object: {
                 kind: "rule",
-                label: "Launch check",
-                detail: job.preflight?.check ?? job.reason ?? undefined,
+                label: refusedAtCheck ? "Launch check" : "Not launched",
+                detail: (refusedAtCheck ? job.preflight?.check : null) ?? job.reason ?? undefined,
               },
               reason: job.preflight?.reason ?? job.reason,
             }
           : {
-              kind: "agent",
-              role: "builder",
+              // Whose stop it is, the state does not say; an agent is shown only where one ran.
+              kind: launch === "started" ? "agent" : "dispatcher",
+              role: launch === "started" ? "builder" : "coordinator",
               state: "blocked",
               activityLabel: "Stopped and needs a look",
               object: work,
@@ -592,7 +636,7 @@ function readJobActor(
   // A cancellation that was asked for is said, whatever is still recorded as going on.
   if (
     job.cancelRequested &&
-    ["queued", "preparing", "active", "verifying", "delivering"].includes(d.state)
+    ["queued", "preparing", "unconfirmed", "active", "verifying", "delivering"].includes(d.state)
   )
     d.activityLabel = status.headline;
   d.label = status.label;
@@ -614,7 +658,12 @@ function readJobActor(
         : `${KINDS[d.kind].name} · not AI`;
   return finish(`job:${job.jobId}:${attempt ?? 0}`, d, {
     who,
-    source: last ? "The job's record and its latest attempt" : "The queue's summary of the job",
+    source: disagree
+      ? "The queue and the job's record, which name different runners: neither is shown"
+      : last
+        ? "The job's record and its latest attempt"
+        : "The queue's summary of the job",
+    launch,
     actualClient: client,
     clientSource,
     // Said once: an agent whose runner is unknown already says "Agent not recorded".
@@ -625,7 +674,9 @@ function readJobActor(
           ? "not started"
           : isAgent
             ? null
-            : "the runner was not recorded",
+            : disagree
+              ? "the records disagree on the runner"
+              : "the runner was not recorded",
     model: job.profile?.modelId ?? null,
     repositoryKey: context.repositoryKey ?? null,
     jobId: job.jobId,
@@ -676,6 +727,7 @@ const RESTS: ReadonlySet<ActorState> = new Set([
   "idle",
   "planned",
   "queued",
+  "unconfirmed",
   "cancelled",
   "stale",
   "unknown",

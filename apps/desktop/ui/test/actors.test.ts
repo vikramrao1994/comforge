@@ -164,7 +164,7 @@ describe("the actor of a job", () => {
     const j = job({ state: "running", attempts: 1, agent: null });
     const a = jobActor(j, [], { configured: "claude-code" });
     expect([a.kind, a.who, a.clientSource, a.clientNote]).toEqual(["agent", "An agent, its runner not recorded · attempt 1", "configured", null]);
-    expect(handoffOf(a, j)?.text).toBe("The dispatcher handed the specification to the agent");
+    expect(handoffOf(a, j)?.text).toBe("The dispatcher started the agent with the specification");
   });
 
   test("a recorded runner is named with its attempt, the model as approved, and a stable identity", () => {
@@ -174,7 +174,9 @@ describe("the actor of a job", () => {
     expect([a.clientSource, a.clientNote, a.model, a.attemptId, a.jobId, a.repositoryKey]).toEqual(["recorded", null, "model-x", 2, j.jobId, "widgets"]);
     expect(a.stableId).toBe(`job:${j.jobId}:2`);
     expect(a.activityLabel).toBe("Revising the change, attempt 2");
-    expect(jobActor(j, [attempt(1, "codex")]).stableId).not.toBe(a.stableId);
+    // A record that ends before the attempt the queue counts is an older one: it names nobody here.
+    const older = jobActor(j, [attempt(1, "codex")]);
+    expect([older.stableId, older.who]).toEqual([a.stableId, "Claude Code · attempt 2"]);
     expect(jobActor(j, [attempt(1, "codex"), attempt(2, "claude-code")]).stableId).toBe(a.stableId);
   });
 
@@ -239,7 +241,7 @@ describe("what an independent review found", () => {
 
   test("a launch check's refusal after an earlier attempt is not an agent, from the queue's summary alone", () => {
     const a = jobActor(job({ state: "blocked", reason: "preflight-failed", attempts: 1, agent: "codex" }));
-    expect([a.kind, a.role, a.activityLabel]).toEqual(["local-engine", "guardian", "Stopped before any agent was launched"]);
+    expect([a.kind, a.role, a.activityLabel]).toEqual(["local-engine", "guardian", "The next launch was refused by a check"]);
   });
 
   test("a later attempt is given the work again: the thing held is another one", () => {
@@ -249,13 +251,23 @@ describe("what an independent review found", () => {
     expect(motionFor(seenOf(first), seenOf(second)).beat).toBe("arrival");
   });
 
-  test("a list and the detail agree on whether an agent launched: the grant's launch count is read", () => {
-    const j = job({ state: "blocked", reason: "agent-unavailable", attempts: 1, agent: "claude-code", launches: { used: 0, authorized: 1, remaining: 1 } });
+  test("a spawn that failed is known from the record; from the summary alone no agent is shown, and no launch is denied", () => {
+    // A new grant starts from no launch, so a count of none does not say that nothing ever ran.
+    const j = job({
+      state: "blocked",
+      reason: "agent-unavailable",
+      attempts: 1,
+      checkpoint: null,
+      agent: "claude-code",
+      launches: { used: 0, authorized: 1, remaining: 1 },
+    });
     const fromSummary = jobActor(j);
     const fromRecord = jobActor(j, [attempt(1, "claude-code", { started: false })]);
-    expect([fromSummary.kind, fromSummary.role, fromSummary.activityLabel]).toEqual(["local-engine", "guardian", "Stopped before any agent was launched"]);
-    expect([fromRecord.kind, fromRecord.role]).toEqual([fromSummary.kind, fromSummary.role]);
-    expect(jobActor(job({ state: "blocked", attempts: 1, agent: "codex", launches: { used: 1, authorized: 1, remaining: 0 } })).kind).toBe("agent");
+    expect([fromSummary.kind, fromSummary.activityLabel]).toEqual(["dispatcher", "Stopped and needs a look"]);
+    expect([fromRecord.kind, fromRecord.role, fromRecord.activityLabel]).toEqual(["local-engine", "guardian", "The agent could not be started"]);
+    const ended = { state: "blocked", attempts: 1, agent: "codex", checkpoint: "agent-exited" } as const;
+    expect(jobActor(job({ ...ended, launches: { used: 1, authorized: 1, remaining: 0, started: 1 } })).kind).toBe("agent");
+    expect(jobActor(job({ ...ended, launches: { used: 0, authorized: 1, remaining: 1, started: 0 } })).kind).toBe("dispatcher");
   });
 
   test("a cancellation that was asked for is said, and no handoff is drawn over it", () => {
@@ -458,6 +470,7 @@ describe("the vocabulary", () => {
       queued: "idle",
       cancelled: "idle",
       stale: "idle",
+      unconfirmed: "idle",
       unknown: "idle",
       preparing: "working",
       active: "working",

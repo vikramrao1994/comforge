@@ -311,6 +311,11 @@
         "tone": "info",
         "expression": "working"
       },
+      "unconfirmed": {
+        "label": "Start not confirmed",
+        "tone": "neutral",
+        "expression": "idle"
+      },
       "active": {
         "label": "Running",
         "tone": "info",

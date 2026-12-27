@@ -6,7 +6,7 @@
  * (motion.ts `beats`): the thing held arrives, and the change is said once to assistive technology.
  * It offers no action of its own and starts nothing: actions are its slot's, from the screen.
  */
-import { computed } from "vue";
+import { type Component, computed } from "vue";
 import { type ActorPresentation, KINDS, objectKey, ROLES } from "../actors.ts";
 import { type Handoff } from "../actorSources.ts";
 import { identity } from "../agents.ts";
@@ -42,6 +42,12 @@ const onLine = computed<"from" | "to" | null>(() => {
   const is = (e: { kind: string; role: string }) => e.kind === props.actor.kind && (e.role === props.actor.role || e.kind === "human");
   return is(h.to) && h.status === "done" ? "to" : is(h.from) ? "from" : is(h.to) ? "to" : null;
 });
+/** The line, with the words in it, where there is a handoff; else the words alone. */
+const frame = computed<{ is: Component | string; props: Record<string, unknown> }>(() =>
+  props.held && props.handoff ? { is: ActorHandoff, props: { handoff: props.handoff, size: 44, focus: onLine.value } } : { is: "div", props: { class: "actor-alone" } },
+);
+/** Beside the line, which already names both ends: only what the line does not say. */
+const beyond = computed(() => (onLine.value ? (props.actor.kind === "agent" && props.actor.attemptId ? `attempt ${props.actor.attemptId}` : null) : props.actor.who));
 const facts = computed<Fact[]>(() => {
   const a = props.actor;
   return [
@@ -51,6 +57,7 @@ const facts = computed<Fact[]>(() => {
     ...(a.model ? [{ icon: "i-lucide-hash", label: "Model, as approved", value: a.model }] : []),
     ...(a.attemptId ? [{ icon: "i-lucide-rotate-ccw", label: "Attempt", value: String(a.attemptId) }] : []),
     ...(a.head ? [{ icon: "i-lucide-hash", label: "Commit", value: a.head.slice(0, 12) }] : []),
+    ...(props.handoff ? [{ icon: "i-lucide-scan-search", label: "Known from", value: `${props.handoff.proof}.` }] : []),
     { icon: "i-lucide-file-text", label: "Read from", value: a.source },
     ...(a.sourceTime ? [{ icon: "i-lucide-clock", label: "Recorded", value: shortTime(a.sourceTime) }] : []),
     ...(a.freshness === "fresh" ? [] : [{ icon: "i-lucide-clock-alert", label: "Freshness", value: a.freshness === "stale" ? "Out of date: from the last read that worked" : "Not known" }]),
@@ -60,16 +67,19 @@ const facts = computed<Fact[]>(() => {
 
 <template>
   <div class="actor-scene" :data-state="actor.state" :data-kind="actor.kind" :data-size="size" :data-compact="compact || undefined" :data-lined="onLine || undefined">
-    <!-- Where the actor is one end of the handoff below, the line draws it: it is not drawn twice. -->
+    <!-- Where the actor is one end of the handoff, the line draws it: it is not drawn twice. -->
     <ActorAvatar v-if="!onLine" :actor="actor" :size="compact ? 32 : size" :still="beat.beat === 'none'" />
     <div class="actor-words">
-      <div class="actor-who"><b v-if="role">{{ role.name }}</b><span>{{ actor.who }}</span><small v-if="configured">{{ configured }} configured<template v-if="actor.clientNote"> · {{ actor.clientNote }}</template></small><StatusTag v-if="tag" :label="actor.label" still /><slot name="beside" />
+      <!-- One drawing: who, the thing and to whom, large enough to be read from the picture; the words in one line under it. -->
+      <component :is="frame.is" v-bind="frame.props">
+      <div class="actor-who"><b v-if="role">{{ role.name }}</b><span v-if="beyond">{{ beyond }}</span><small v-if="configured">{{ configured }} configured<template v-if="actor.clientNote"> · {{ actor.clientNote }}</template></small><StatusTag v-if="tag" :label="actor.label" still /><slot name="beside" />
         <!-- Where it is read from, on request, on the same line: it costs no row of its own. -->
         <details class="actor-source">
           <summary>About {{ actor.kind === "human" ? "this step" : "this actor" }}</summary>
           <FactGroup :facts="facts" />
         </details>
       </div>
+      </component>
       <p v-if="!plain" class="actor-activity">{{ actor.activityLabel }}</p>
       <p v-if="actor.reason && tag" class="actor-reason">{{ actor.reason }}</p>
       <!-- What it holds comes in once, when a record brought it; a refresh that read the same keeps the element. -->
@@ -78,7 +88,6 @@ const facts = computed<Fact[]>(() => {
           <ContextObject v-if="actor.object" :key="objectKey(actor.object) ?? ''" :object="actor.object" />
         </Transition>
       </div>
-      <ActorHandoff v-if="held && handoff" :handoff="handoff" :size="32" :focus="onLine" />
       <slot />
       <span class="sr-only" role="status">{{ said }}</span>
     </div>

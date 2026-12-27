@@ -92,10 +92,11 @@ describe("ActorScene", () => {
     const text = w.text();
     for (const words of [
       "Builder",
-      "Codex · attempt 1",
+      "Codex",
+      "attempt 1",
       "Implementing the specification",
       "Specification #42 WIDGET-42",
-      "The dispatcher handed the specification to Codex",
+      "The dispatcher started Codex with the specification",
       "About this actor",
     ])
       expect(text).toContain(words);

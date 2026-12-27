@@ -210,12 +210,11 @@ async function approve() {
   <UButton variant="ghost" color="neutral" size="sm" icon="i-lucide-arrow-left" class="back" @click="store.go({ name: store.back })">{{ store.back === "inbox" ? "Overview" : "Executions" }}</UButton>
   <div class="page-head">
     <div>
-      <h1 tabindex="-1">Review authorization</h1>
+      <div class="approval-title"><h1 tabindex="-1">Review authorization</h1><StatusTag v-if="job" :label="jobLabel(job)" /></div>
       <p v-if="job" class="lead">{{ job.repository }} · Issue #{{ job.issue }} · {{ job.ticket }}</p>
-      <!-- The decision is yours (#227): who decides, on what, and that nothing was launched. -->
     </div>
     <!-- The request is with you (#227, R1): drawn beside the title, so the decision below keeps its place. -->
-    <div class="approval-side"><StatusTag v-if="job" :label="jobLabel(job)" /><ActorHandoff v-if="flow" :key="jobId" :handoff="flow" compact /></div>
+    <div class="approval-side"><ActorHandoff v-if="flow" :key="jobId" :handoff="flow" :size="44" compact /></div>
   </div>
 
   <StateBanner v-if="state === 'stale'" tone="warn" live headline="This job changed while you were reviewing it." why="What is shown is no longer what would be authorized, so it cannot be approved. Read it again and review what it is now.">

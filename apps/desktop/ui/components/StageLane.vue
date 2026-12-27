@@ -75,7 +75,7 @@ async function onKey(event: KeyboardEvent) {
 <template>
   <ol class="lane" role="tablist" :aria-label="label" :data-count="items.length" @keydown="onKey">
     <li v-for="item in items" :key="item.id" role="presentation" class="lane-item" :data-state="item.state" :data-at="item.id === at || undefined">
-      <Transition name="handoff" :css="travelled" @leave="leaveAtOnce"><span v-if="item.id === at" :key="item.id" class="lane-packet" :data-way="way" aria-hidden="true" /></Transition>
+      <Transition v-if="item.id === at" name="handoff" appear :css="travelled"><span class="lane-packet" :data-way="way" aria-hidden="true" /></Transition>
       <button
         :id="`${idPrefix}-${item.id}`"
         type="button"

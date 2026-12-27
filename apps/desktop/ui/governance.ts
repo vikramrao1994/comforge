@@ -155,8 +155,8 @@ const sentence = (id: string) => {
 };
 const consequenceOf = (rule: Record<string, unknown>): Label => {
   const level = rule.severity ?? rule.action;
-  if (level === "error" || level === "deny") return { text: "Stops the check", tone: "info" };
-  if (level === "warning" || level === "warn") return { text: "Warns", tone: "neutral" };
+  if (level === "error" || level === "deny") return { text: "Set to stop", tone: "info" };
+  if (level === "warning" || level === "warn") return { text: "Set to warn", tone: "neutral" };
   return { text: level ? String(level) : "Not stated", tone: "neutral" };
 };
 /** Values a rule names, short: never a whole object, and never more than a few. */
@@ -387,7 +387,7 @@ export const ruleEvidence = (rule: PolicyRule, file: PolicyFile | null | undefin
     `Stands: ${standing(file).label.text}`,
     ...(rule.does ? [`Does: ${rule.does}`] : []),
     ...(rule.why ? [`Why: ${rule.why}`] : []),
-    `When broken: ${rule.consequence.text}`,
+    `When broken, as declared: ${rule.consequence.text}`,
     ...rule.facts.map((f) => `${f.label}: ${f.value}`),
     ...(rule.fix ? [`Fix: ${rule.fix}`] : []),
   ].join("\n");

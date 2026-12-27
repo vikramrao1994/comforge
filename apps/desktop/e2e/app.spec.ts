@@ -628,7 +628,7 @@ test("agents: a blocked-before-launch job shows no lit agent, a running one a li
   await open(page, "inbox", "running");
   await expect(page.locator(".job-meta .agent-avatar")).toHaveCount(0);
   await expect(page.locator('.job-meta .flow-end[data-end="to"] .actor-avatar')).toHaveAttribute("data-unnamed", "true");
-  await expect(page.locator(".job-meta")).toContainText("An agent, its runner not recorded");
+  await expect(page.locator(".job-meta")).toContainText("the agent");
   // Nothing in the window animates forever: no running CSS animation on any avatar.
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.effect && (a as CSSAnimation).animationName).length)).toBe(0);
 });

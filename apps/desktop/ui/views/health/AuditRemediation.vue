@@ -20,7 +20,7 @@ const audits = useAudits();
 // A local step, already done by the person's press: the selected evidence is in a draft that is theirs.
 const drafted = computed(() => {
   const n = audits.drafting?.from.length ?? audits.selected.length;
-  return localFlow(`draft:${audits.run?.runId ?? ""}:${n}`, flowEnd("inspector", "local-engine", "Audit report"), flowEnd("neutral", "human", "You"), { kind: "evidence", label: `${n} finding${n === 1 ? "" : "s"}` }, `The evidence of ${n} finding${n === 1 ? "" : "s"} is in a draft that is yours to edit. Nothing is published and no agent is started`);
+  return localFlow(`draft:${audits.run?.runId ?? ""}:${n}`, flowEnd("inspector", "local-engine", "Audit report"), flowEnd("neutral", "human", "You"), { kind: "evidence", label: `${n} finding${n === 1 ? "" : "s"}` }, `The evidence of ${n} finding${n === 1 ? "" : "s"} is in a draft that is yours to edit. Nothing is published and no agent is started`, { verb: "find", proof: "Your own selection, in this window" });
 });
 const store = useDispatcher();
 /** Kept in the store as it is typed: leaving the screen loses none of it. */

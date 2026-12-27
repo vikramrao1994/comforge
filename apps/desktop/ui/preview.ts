@@ -742,6 +742,31 @@ const scenarios: Record<string, () => Fake> = {
         event(id(4), 4, { from: "delivering", to: "completed" }),
       ],
     }),
+  // #227, R2: the running job of the capture that showed a specification with an agent whose start no
+  // record proved: the state and one counted attempt, and nothing else. The same job, as it was.
+  unproven: () =>
+    fakeBridge({
+      jobs: [
+        job({
+          jobId: id(3),
+          issue: 41,
+          ticket: "WIDGET-41",
+          reason: null,
+          state: "running",
+          authorized: true,
+          attempts: 1,
+          checkpoint: null,
+          updatedAt: "2026-12-18T10:04:00.000Z",
+        }),
+      ],
+      events: [
+        event(id(3), 1, { type: "discovered" }),
+        event(id(3), 2),
+        event(id(3), 3, { type: "authorized" }),
+        event(id(3), 4, { from: "ready", to: "claimed" }),
+        event(id(3), 5, { type: "attempt" }),
+      ],
+    }),
   inbox: () =>
     fakeBridge({
       jobs: [

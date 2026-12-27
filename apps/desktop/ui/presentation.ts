@@ -66,12 +66,52 @@ export const onUnreadable = (tell: (error: unknown) => void) => {
 };
 
 /**
+ * What the record proves about a job's latest launch (issue #227, R2). The dispatcher writes the
+ * state `running`, the runner's name, the attempt with its `startedAt` and the spent launch in one
+ * step before it spawns the process: none of them says that an agent started. Two things do, and are
+ * written after the spawn: the checkpoint `process-recorded`, and an attempt whose phase is
+ * `running`, or `exited` without a failed spawn. None of them says that the agent took the work in.
+ */
+export type LaunchProof = "none" | "recorded" | "started" | "not-started";
+interface LaunchAttempt {
+  n?: number;
+  phase?: string;
+  started?: boolean;
+  exit?: { code?: number | null } | null;
+  outcome?: unknown;
+}
+const AFTER_SPAWN = new Set(["process-recorded", "verified", "delivery-started", "delivered"]);
+/** A job that is recorded as running, with no proof that an agent started. */
+export const START_UNCONFIRMED: Label = { text: "Start not confirmed", tone: "neutral" };
+/** The latest attempt by its number, whatever order the record gives them in. */
+export const latestAttempt = <A extends LaunchAttempt>(attempts: readonly A[]): A | undefined =>
+  attempts.reduce<A | undefined>((a, b) => (a && (a.n ?? 0) > (b.n ?? 0) ? a : b), undefined);
+export function launchProof(
+  job: Pick<JobSummary, "attempts" | "checkpoint"> & Partial<Pick<JobSummary, "launches">>,
+  attempts: readonly LaunchAttempt[] = [],
+): LaunchProof {
+  const last = latestAttempt(attempts);
+  // A record that ends before the attempt the queue counts is about an earlier one: it proves nothing.
+  if (last && (last.n ?? attempts.length) >= (job.attempts ?? 0)) {
+    if (last.started === false) return "not-started";
+    if (last.phase === "running" || last.phase === "exited") return "started";
+    if (!last.phase && (last.outcome || typeof last.exit?.code === "number")) return "started";
+  }
+  if (!last && !(job.attempts > 0)) return "none";
+  if (AFTER_SPAWN.has(job.checkpoint ?? "")) return "started";
+  // The latest attempt is closed, and a failed spawn is not counted: where none is missing, it ran.
+  if (job.checkpoint === "agent-exited" && (job.launches?.started ?? -1) >= job.attempts)
+    return "started";
+  return "recorded";
+}
+
+/**
  * What a job's record says. Issue #214: one record this version cannot read costs its own row,
  * never the window: it is said to be unknown, which is what it is.
  */
-export function jobStatus(job: JobSummary): JobStatus {
+export function jobStatus(job: JobSummary, attempts: readonly LaunchAttempt[] = []): JobStatus {
   try {
-    return readStatus(job);
+    return readStatus(job, attempts);
   } catch (error) {
     unreadable(error);
     return {
@@ -87,7 +127,7 @@ export function jobStatus(job: JobSummary): JobStatus {
   }
 }
 
-function readStatus(job: JobSummary): JobStatus {
+function readStatus(job: JobSummary, attempts: readonly LaunchAttempt[]): JobStatus {
   const label = jobLabel(job);
   const why = explain(job.reason);
   const status = (
@@ -144,8 +184,23 @@ function readStatus(job: JobSummary): JobStatus {
     case "claimed":
     case "preparing":
       return status("active", "Preparing the checkout.", null, null);
-    case "running":
-      return status("active", "The agent is working.", null, null);
+    case "running": {
+      const proof = launchProof(job, attempts);
+      if (proof === "started") return status("active", "The agent is working.", null, null);
+      return {
+        ...status(
+          "active",
+          proof === "not-started"
+            ? "The agent could not be started. No process ran."
+            : proof === "none"
+              ? "The queue says running, and no launch is recorded."
+              : "The dispatcher recorded a launch. No agent process is recorded yet.",
+          null,
+          null,
+        ),
+        label: START_UNCONFIRMED,
+      };
+    }
     case "verifying":
       return status(
         "active",
