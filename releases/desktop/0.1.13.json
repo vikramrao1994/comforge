@@ -1,0 +1,203 @@
+{
+  "schema": "comforge-desktop-release/v1",
+  "version": "0.1.13",
+  "tag": "desktop/v0.1.13",
+  "commit": "2dea25c60fa89b56643b1bc38ef3f958c4398600",
+  "channel": "preview",
+  "published": "2026-12-27T14:28:06+01:00",
+  "summary": "Every screen shows who is acting and as what: a coding agent that was recorded, the checks on this computer, the dispatcher, or you. Nothing is shown as an agent that is not one.",
+  "changes": [
+    "A job says who acts on it now: the agent with its attempt, the dispatcher, the repository's validation, or you. It shows the thing that state is about, such as the specification or the pull request, and what was handed over to get there.",
+    "What was handed over is drawn as a line with the thing on it: at the receiver, before a named boundary, or still at the source. A question, a check, a result, a delivery, a stop and a return each have a shape and a movement of their own, played once when a job's record changes.",
+    "Only a coding agent that was recorded at work has the robot's face. A quick audit, a rule, a search and a check are drawn as the fixed checks on this computer they are, and say \"not AI\".",
+    "Before a launch no agent is shown: the configured one is named as configured and not started. An agent is shown at work only once its process is recorded; until then the job says \"Start not confirmed\".",
+    "A change of a job's record is shown once, for at most half a second. A reload, the same record read again, an out-of-date read, a hidden window and the first read after the window came back move nothing. With reduced motion everything is there at once.",
+    "From a read that failed, a job that was going on is not said to be going on: its tag, its sentence, its stage and its actor say \"Out of date\", with when it was last read.",
+    "A rule's panel shows the file that declares it, what would run it and the action together, and says what is declared apart from what is known to be enforced. The stages of a job say Verified, Delivered or Not launched, and which stage is next.",
+    "Where each of these comes from can be opened in place: the kind, the client as recorded or configured, the model as approved, the attempt, the commit, the source and its time.",
+    "With more than one repository, the overview counts all jobs by where they stand, with who is at work in each group. A count opens exactly those jobs.",
+    "No command, permission, timer or network request was added."
+  ],
+  "platforms": [
+    {
+      "target": "aarch64-apple-darwin",
+      "os": "macOS (Apple silicon)",
+      "support": "supported",
+      "signing": "adhoc",
+      "label": "supported; ad-hoc signed, not notarized (macOS asks before it opens it)"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "os": "Linux (x86-64)",
+      "support": "preview",
+      "signing": "unsigned",
+      "label": "preview; no code signature (verify the checksum)"
+    }
+  ],
+  "candidates": [
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.13",
+      "commit": "2dea25c60fa89b56643b1bc38ef3f958c4398600",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.29.0",
+          "@comforge/dispatch": "0.9.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "tree-sitter-go": "0.25.0",
+          "tree-sitter-rust": "0.24.0",
+          "ts-morph": "28.0.0",
+          "web-tree-sitter": "0.27.2",
+          "zod": "4.6.6"
+        },
+        "integrity": "de52c0e4124004d7164c21216660a4062fbd6ec3ec1185c5d45bfdc97fafd4ea"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.13-aarch64-apple-darwin-adhoc-preview.dmg",
+          "sha256": "42aea720925fca8607d86fac6cc16aedb5a6f869a63143e98dac479b91ffda8f",
+          "bytes": 36277277
+        }
+      ],
+      "update": {
+        "name": "comforge-dispatcher-0.1.13-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "sha256": "246ddae24dce8bc8d1facb38f20e107d5a0a668484de4d6c5e1cda07e5307462",
+        "bytes": 37065103,
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bk5wZ2Y1UG0wNG14Vnp0T1pvRjhubDV5emhMRnVBMWxGZWREalNITytheWRjMXdOblBFNjA4Q243dEhGdDhwMTkyTUo1WUt5bzF2dWZPZnJpeUZDNkFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzg0NDY0CWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMTMKeE9NVGovSGZhZld5Q0tWT01URTB2UXppQUNOUFkxeVY1a1JXQTlxaWhHQUVRYWxjUXRjU09Ccm82d1NlYTVMeEd1L3JYN0pEd2xmdlRGNzN6SldJRHc9PQo="
+      }
+    },
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.13",
+      "commit": "2dea25c60fa89b56643b1bc38ef3f958c4398600",
+      "target": "x86_64-unknown-linux-gnu",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.29.0",
+          "@comforge/dispatch": "0.9.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.7.1",
+          "tree-sitter-go": "0.25.0",
+          "tree-sitter-rust": "0.24.0",
+          "ts-morph": "28.0.0",
+          "web-tree-sitter": "0.27.2",
+          "zod": "4.6.6"
+        },
+        "integrity": "8b98bc753eb460c2ca62273b1eab2fff39fe4ff50a59e3d0e143d007fd414f6b"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.13-x86_64-unknown-linux-gnu-preview.deb",
+          "sha256": "5f42d21445c57a42eba85ac7574cdfe5f8f60d75641cfa93409ec522ac68edf2",
+          "bytes": 49091466
+        },
+        {
+          "name": "comforge-dispatcher-0.1.13-x86_64-unknown-linux-gnu-preview.AppImage",
+          "sha256": "fd82284c457b3c42b6eb2a26bc8518795e191ee4bbc5ab960905b59a43da97e0",
+          "bytes": 128743928
+        }
+      ]
+    }
+  ],
+  "installChecks": [
+    {
+      "schema": "comforge-desktop-install-check/v1",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "image": {
+        "name": "comforge-dispatcher-0.1.13-aarch64-apple-darwin-adhoc-preview.dmg",
+        "sha256": "42aea720925fca8607d86fac6cc16aedb5a6f869a63143e98dac479b91ffda8f",
+        "bytes": 36277277
+      },
+      "application": {
+        "identifier": "dev.comforge.dispatcher",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 1810,
+        "infoPlistBound": true,
+        "hardenedRuntime": true
+      },
+      "runtime": {
+        "identifier": "comforge-runtime-555549444c4c440755553144a14e3ddc7a476075",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 0,
+        "infoPlistBound": false,
+        "hardenedRuntime": true
+      },
+      "code": [
+        {
+          "path": "Contents/MacOS/comforge-desktop",
+          "entitlements": {},
+          "hardenedRuntime": true,
+          "team": null,
+          "cdhash": "35b9575551a09dc91a9e3b76f4e47107397110c5"
+        },
+        {
+          "path": "Contents/MacOS/comforge-runtime",
+          "entitlements": {
+            "com.apple.security.cs.allow-jit": true
+          },
+          "hardenedRuntime": true,
+          "team": null,
+          "cdhash": "be3265fac32e567ede8f65df8cfbb9303bd65a28"
+        }
+      ],
+      "jit": true,
+      "selfCheck": {
+        "desktop": "0.1.13",
+        "signing": "adhoc",
+        "verification": "verified",
+        "ok": true
+      },
+      "updateArchive": {
+        "name": "comforge-dispatcher-0.1.13-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "application": {
+          "identifier": "dev.comforge.dispatcher",
+          "kind": "adhoc",
+          "team": null,
+          "sealedFiles": 1810,
+          "infoPlistBound": true,
+          "hardenedRuntime": true
+        },
+        "code": [
+          {
+            "path": "Contents/MacOS/comforge-desktop",
+            "entitlements": {},
+            "hardenedRuntime": true,
+            "team": null,
+            "cdhash": "35b9575551a09dc91a9e3b76f4e47107397110c5"
+          },
+          {
+            "path": "Contents/MacOS/comforge-runtime",
+            "entitlements": {
+              "com.apple.security.cs.allow-jit": true
+            },
+            "hardenedRuntime": true,
+            "team": null,
+            "cdhash": "be3265fac32e567ede8f65df8cfbb9303bd65a28"
+          }
+        ]
+      }
+    }
+  ],
+  "feed": {
+    "version": "0.1.13",
+    "notes": "Every screen shows who is acting and as what: a coding agent that was recorded, the checks on this computer, the dispatcher, or you. Nothing is shown as an agent that is not one.\n- A job says who acts on it now: the agent with its attempt, the dispatcher, the repository's validation, or you. It shows the thing that state is about, such as the specification or the pull request, and what was handed over to get there.\n- What was handed over is drawn as a line with the thing on it: at the receiver, before a named boundary, or still at the source. A question, a check, a result, a delivery, a stop and a return each have a shape and a movement of their own, played once when a job's record changes.\n- Only a coding agent that was recorded at work has the robot's face. A quick audit, a rule, a search and a check are drawn as the fixed checks on this computer they are, and say \"not AI\".\n- Before a launch no agent is shown: the configured one is named as configured and not started. An agent is shown at work only once its process is recorded; until then the job says \"Start not confirmed\".\n- A change of a job's record is shown once, for at most half a second. A reload, the same record read again, an out-of-date read, a hidden window and the first read after the window came back move nothing. With reduced motion everything is there at once.\n- From a read that failed, a job that was going on is not said to be going on: its tag, its sentence, its stage and its actor say \"Out of date\", with when it was last read.\n- A rule's panel shows the file that declares it, what would run it and the action together, and says what is declared apart from what is known to be enforced. The stages of a job say Verified, Delivered or Not launched, and which stage is next.\n- Where each of these comes from can be opened in place: the kind, the client as recorded or configured, the model as approved, the attempt, the commit, the source and its time.\n- With more than one repository, the overview counts all jobs by where they stand, with who is at work in each group. A count opens exactly those jobs.\n- No command, permission, timer or network request was added.",
+    "pub_date": "2026-12-27T14:28:06+01:00",
+    "platforms": {
+      "darwin-aarch64": {
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bk5wZ2Y1UG0wNG14Vnp0T1pvRjhubDV5emhMRnVBMWxGZWREalNITytheWRjMXdOblBFNjA4Q243dEhGdDhwMTkyTUo1WUt5bzF2dWZPZnJpeUZDNkFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzg0NDY0CWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMTMKeE9NVGovSGZhZld5Q0tWT01URTB2UXppQUNOUFkxeVY1a1JXQTlxaWhHQUVRYWxjUXRjU09Ccm82d1NlYTVMeEd1L3JYN0pEd2xmdlRGNzN6SldJRHc9PQo=",
+        "url": "https://github.com/vikramrao1994/comforge/releases/download/desktop/v0.1.13/comforge-dispatcher-0.1.13-aarch64-apple-darwin-adhoc-preview.app.tar.gz"
+      }
+    }
+  }
+}
