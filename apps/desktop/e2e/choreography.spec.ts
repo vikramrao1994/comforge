@@ -197,8 +197,7 @@ test("in the queue, a job that goes on to validation changes who acts, without a
   // What was handed over is drawn: the agent's changes, at validation.
   await expect(meta.locator(".actor-flow")).toHaveAttribute("data-status", "done");
   await expect(meta.locator(".flow-text")).toHaveText("The agent's changes are with validation");
-  await page.waitForTimeout(900);
-  expect(await moving(page, ".job-meta")).toEqual([]);
+  await expect.poll(() => moving(page, ".job-meta"), { timeout: 5_000 }).toEqual([]);
 });
 
 test("before a launch no face is shown, and a quick audit is never an agent", async ({ page }) => {
@@ -689,6 +688,8 @@ test("without their words and without colour the resting gestures are still told
 });
 
 test("one job round the loop: each record leaves its own drawing, and a recorded launch alone moves nothing", async ({ page }) => {
+  // Nine records, each played and then at rest: over 20 s on a CI machine.
+  test.setTimeout(90_000);
   await open(page, "view=gallery");
   const loop = page.locator("#g-loop-scene");
   await loop.scrollIntoViewIfNeeded();
