@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { prepareShader } from "@vgpu/wgsl/prepare";
 import { describe, expect, it } from "vitest";
+import { framePace } from "../../app/utils/framePace";
 import {
   armOf,
   BARRIER,
@@ -384,6 +385,50 @@ describe("how it moves (utils/handoffMotion.ts)", () => {
         const d = Math.hypot(wrist[0] - elbow[0], wrist[1] - elbow[1]);
         expect(d).toBeCloseTo(BONES.fore, 6);
       }
+  });
+  it("nothing jumps: between neighbouring moments no shape goes further than the movement itself", () => {
+    for (const h of all)
+      for (const detail of [0, 1, 2] as const) {
+        let before = shapesOf(h, 0, detail);
+        for (let i = 1; i <= 400; i++) {
+          const now = shapesOf(h, i / 400, detail);
+          // The mark of a pass is added when it begins; nothing else comes or goes.
+          if (now.length === before.length)
+            for (const [k, s] of now.entries()) {
+              const b = before[k] as Shape;
+              expect(Math.hypot(s[0] - b[0], s[1] - b[1]), `${h.stageId} ${i / 400}`).toBeLessThan(
+                2.5,
+              );
+            }
+          else expect([h.stageId, now.length - before.length]).toEqual(["verify", 2]);
+          before = now;
+        }
+      }
+  });
+  it("a stop narrows the eyes to a line, and holds the hand at the height of the chest", () => {
+    const h = all.find((x) => x.stageId === "stop") as Handoff;
+    const eyes = shapesOf(h, 1).filter((s) => s[6] === INK.eye);
+    expect(eyes).toHaveLength(2);
+    for (const e of eyes) expect(e[2]).toBeGreaterThan(2.5 * e[3]);
+    const palm = shapesOf(h, 1).filter((s) => s[6] === INK.light && s[0] > 62 + 40);
+    for (const s of palm) expect(s[1]).toBeGreaterThan(80);
+  });
+  it("draws about sixty frames a second of any screen, evenly, and never fewer than fifty", () => {
+    for (const hz of [60, 72, 75, 90, 100, 120, 144, 165, 240]) {
+      const due = framePace();
+      const drawn: number[] = [];
+      for (let i = 0; i < 2 * hz; i++) {
+        const now = 1_000 + (i * 1_000) / hz;
+        if (due(now)) drawn.push(now);
+      }
+      const gaps = drawn.slice(4).map((t, i) => t - (drawn[i + 3] as number));
+      expect([
+        hz,
+        Math.max(...gaps) <= 20.01,
+        Math.max(...gaps) - Math.min(...gaps) < 0.01,
+      ]).toEqual([hz, true, true]);
+      expect(drawn.length / 2, `${hz} Hz`).toBeLessThanOrEqual(101);
+    }
   });
   it("a planning client and a coding agent differ in shape and in colour", () => {
     const inks = (id: string) =>

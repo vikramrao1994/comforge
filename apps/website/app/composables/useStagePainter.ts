@@ -1,10 +1,11 @@
 import type { StagePainter } from "../gpu/stagePainter";
+import { framePace } from "../utils/framePace";
 import type { Shape } from "../utils/handoffMotion";
 
 /** How long a device may take to answer before the page stops waiting for it. */
 const PATIENCE_MS = 10_000;
-/** At most this many frames a second, whatever the screen's own rate is. */
-const FPS = 60;
+/** A request that no device has answered yet, of this visit to the page or an earlier one: there is one at most. */
+let unanswered = false;
 
 /**
  * The life of the hero's WebGPU drawing (issue #227, R4 and R5). **Off by default**: the SVG is the page's
@@ -27,9 +28,8 @@ export function useStagePainter() {
   /** The step on screen: a frame of an earlier one never makes the canvas visible. */
   let step = 0;
   let failed = false;
-  let unanswered = false;
   let busy = false;
-  let last = 0;
+  let due = framePace();
 
   /** Back to the SVG, with nothing held and nothing pending. */
   function drop() {
@@ -46,16 +46,13 @@ export function useStagePainter() {
     failed = true;
     drop();
   }
-  /** `between`: a frame on the way. It is left out while the device still draws the one before, or too soon after it. */
-  function paint(shapes: readonly Shape[], between = false) {
-    if (!painter) return;
-    const now = performance.now();
-    if (between && (busy || now - last < 1000 / FPS - 3)) return;
-    last = now;
+  /** `now`: the time of a frame on the way, which is left out if it is not due or the device still draws the one before. */
+  function paint(shapes: () => readonly Shape[], now?: number) {
+    if (!painter || (now !== undefined && (!due(now) || busy))) return;
     busy = true;
     const [mine, at] = [life, step];
     try {
-      painter.paint(shapes).then((clean) => {
+      painter.paint(shapes()).then((clean) => {
         if (mine !== life) return;
         busy = false;
         if (!clean) fail();
@@ -68,6 +65,7 @@ export function useStagePainter() {
   /** A step begins to move. `gesture`: the reader's own, not one that Play goes on to. `still`: what to draw first. */
   async function ask(gesture: boolean, still: () => readonly Shape[]) {
     step++;
+    due = framePace();
     if (gesture) failed = false;
     if (wanted.value || failed || unanswered || !("gpu" in navigator)) return;
     if (new URLSearchParams(window.location.search).get("renderer") !== "webgpu") return;
@@ -83,7 +81,7 @@ export function useStagePainter() {
       painter = made;
       // Its size and its inks are read once, when it is made.
       window.addEventListener("resize", drop);
-      paint(still());
+      paint(still);
     } catch {
       if (mine === life) fail();
     } finally {

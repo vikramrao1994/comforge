@@ -23,8 +23,8 @@ function inksOf(el: Element): number[][] {
   const inks = Array.from({ length: INKS }, (_, i) => {
     if (!c) return [0, 0, 0, 0];
     c.clearRect(0, 0, 1, 1);
-    probe.style.color = `var(--ink-${i})`;
-    c.fillStyle = getComputedStyle(probe).color;
+    probe.className = `i${i}`;
+    c.fillStyle = getComputedStyle(probe).fill;
     c.fillRect(0, 0, 1, 1);
     return [...c.getImageData(0, 0, 1, 1).data].map((v) => v / 255);
   });

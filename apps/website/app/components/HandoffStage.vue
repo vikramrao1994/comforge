@@ -38,7 +38,7 @@ const box = ([x, y, w, h, r, turn]: Shape) => ({ x: n(x - w), y: n(y - h), width
 /* Not scoped: its class names are its own, and an attribute on every element costs the homepage document,
    which has a budget (#227, R3). The inks by number (utils/handoffMotion.ts); a robot has
    the colour of an agent without a brand of its own (main.css): the runs name roles, not products. */
-.stage { --agent: var(--agent-custom); --client: color-mix(in oklab, var(--ui-info) 55%, var(--ui-text-dimmed)); --ink-0: var(--border-subtle); --ink-1: var(--agent); --ink-2: color-mix(in oklab, var(--agent) 72%, var(--site-code-bg)); --ink-3: color-mix(in oklab, var(--agent) 45%, white); --ink-4: var(--site-code-bg); --ink-5: var(--site-code-fg); --ink-6: var(--ui-bg-accented); --ink-7: var(--ui-text-dimmed); --ink-8: var(--ui-success); --ink-9: var(--ui-error); --ink-10: var(--client); --ink-11: color-mix(in oklab, var(--client) 72%, var(--site-code-bg)); --ink-12: color-mix(in oklab, var(--client) 45%, white); --ink-13: var(--ui-bg); --ink-14: var(--ui-text-highlighted); }
+.stage { --agent: var(--agent-custom); --client: color-mix(in oklab, var(--ui-info) 55%, var(--ui-text-dimmed)); }
 .stage-box { position: relative; }
 .stage svg { display: block; width: 100%; }
 /* Each turns about its own centre: said once here, not with every shape. */
@@ -47,14 +47,14 @@ const box = ([x, y, w, h, r, turn]: Shape) => ({ x: n(x - w), y: n(y - h), width
 /* From the first finished frame, over the same picture; the SVG leaves once it is covered. */
 .stage[data-lit] .stage-canvas { opacity: 1; transition: opacity var(--motion-fast) var(--motion-ease-standard); }
 .stage[data-lit] svg { visibility: hidden; transition: visibility var(--motion-fast); }
-.i0 { fill: var(--ink-0); } .i1 { fill: var(--ink-1); } .i2 { fill: var(--ink-2); } .i3 { fill: var(--ink-3); } .i4 { fill: var(--ink-4); } .i5 { fill: var(--ink-5); } .i6 { fill: var(--ink-6); } .i7 { fill: var(--ink-7); } .i8 { fill: var(--ink-8); } .i9 { fill: var(--ink-9); } .i10 { fill: var(--ink-10); } .i11 { fill: var(--ink-11); } .i12 { fill: var(--ink-12); } .i13 { fill: var(--ink-13); } .i14 { fill: var(--ink-14); }
-.stage-stop { position: absolute; top: 0; padding-left: 0.375rem; color: var(--ui-error); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.i0 { fill: var(--border-subtle); } .i1 { fill: var(--agent); } .i2 { fill: color-mix(in oklab, var(--agent) 72%, var(--site-code-bg)); } .i3 { fill: color-mix(in oklab, var(--agent) 45%, white); } .i4 { fill: var(--site-code-bg); } .i5 { fill: var(--site-code-fg); } .i6 { fill: var(--ui-bg-accented); } .i7 { fill: var(--ui-text-dimmed); } .i8 { fill: var(--ui-success); } .i9 { fill: var(--ui-error); } .i10 { fill: var(--client); } .i11 { fill: color-mix(in oklab, var(--client) 72%, var(--site-code-bg)); } .i12 { fill: color-mix(in oklab, var(--client) 45%, white); } .i13 { fill: var(--ui-bg); } .i14 { fill: var(--ui-text-highlighted); }
+.stage-stop { position: absolute; top: 0; right: 0; padding-left: 6px; color: var(--ui-error); font-size: min(0.75rem, 5vw); font-weight: 600; line-height: 1.2; }
 /* Nothing was stopped: what is known ends here. */
 .stage-stop[data-unknown] { color: var(--ui-text-toned); }
 /* Two lines are kept for a name, so that nothing under it moves from one step to the next. */
-.stage-names { display: flex; overflow-wrap: anywhere; min-height: 2.75rem; justify-content: space-between; padding-top: 0.5rem; border-top: 2px solid var(--ui-text-highlighted); font-size: clamp(0.6875rem, 3vw, 0.75rem); font-weight: 600; color: var(--ui-text-highlighted); }
-.stage-names span { width: 26.4%; text-align: center; line-height: 1.25; }
-.stage-names b { align-self: start; max-width: 46%; padding: 0.0625rem 0.5rem; border: 1px solid var(--ui-border-accented); border-radius: 6px; text-align: center; line-height: 1.25; }
+.stage-names { display: flex; flex-wrap: wrap; min-height: 2.75rem; justify-content: space-between; gap: 0.125rem 0; padding-top: 0.25rem; border-top: 2px solid var(--ui-text-highlighted); font-size: clamp(0.6875rem, 3vw, 0.75rem); font-weight: 600; color: var(--ui-text-highlighted); }
+.stage-names span { width: 26.4%; min-width: min-content; text-align: center; line-height: 1.25; }
+.stage-names b { align-self: start; max-width: 46%; padding: 1px 6px; border: 1px solid var(--ui-border-accented); border-radius: 6px; text-align: center; line-height: 1.25; }
 .stage-names small { display: block; font-weight: 400; color: var(--ui-text-toned); }
 @media (min-width: 640px) { .stage-stop { font-size: 0.9375rem; } .stage-names { font-size: 0.875rem; } }
 </style>

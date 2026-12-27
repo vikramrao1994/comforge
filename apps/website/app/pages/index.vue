@@ -57,9 +57,9 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
           <h1 id="hero-title" class="display-1 mt-2 text-highlighted sm:mt-5">
             {{ HERO.headline[0] }}<br><span class="text-toned">{{ HERO.headline[1] }}</span>
           </h1>
-          <!-- On a phone half of each is left to the page below, so that the scene is in the first screen. -->
-          <p class="mt-3 max-w-[46ch] text-toned sm:mt-6 sm:text-xl">{{ HERO.summary }} <span class="hidden sm:inline">{{ HERO.keep }}</span></p>
-          <p class="mt-1 max-w-[46ch] font-semibold text-highlighted sm:mt-3 sm:text-lg" data-testid="hero-control"><span class="hidden sm:inline">{{ HERO.control[0] }}</span> {{ HERO.control[1] }}</p>
+          <!-- The smallest phones show the scene in the first screen instead of the second half of each. -->
+          <p class="mt-3 max-w-[46ch] text-toned sm:mt-6 sm:text-xl">{{ HERO.summary }} <span class="max-[359px]:hidden">{{ HERO.keep }}</span></p>
+          <p class="mt-1 max-w-[46ch] font-semibold text-highlighted sm:mt-3 sm:text-lg" data-testid="hero-control"><span class="max-[359px]:hidden">{{ HERO.control[0] }}</span> {{ HERO.control[1] }}</p>
           <div class="hero-actions mt-3 flex flex-wrap gap-2 sm:mt-8 sm:gap-3">
             <UButton to="/start" size="xl" class="min-h-11" icon="i-lucide-terminal">Get started</UButton>
             <UButton to="#handoff" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play" @click="asked += 1">See the handoff</UButton>
@@ -294,6 +294,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
    on a desktop, 38–48 px on a phone) and for chapter headings (48–64 px, 36 px on a phone); figures sized to
    their cell. */
 .display-1 {
+  overflow-wrap: anywhere;
   font-size: clamp(2.375rem, 1.55rem + 2.6vw, 4.75rem);
   line-height: 1;
   font-weight: 650;
@@ -302,7 +303,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
 }
 /* The smallest phones: the headline in three lines and both actions in one row. */
 @media (max-width: 359px) {
-  .display-1 { font-size: 1.75rem; }
+  .display-1 { font-size: 1.75rem; margin-top: 0; }
   .hero-actions :deep(.iconify) { display: none; }
   .hero-actions > * { padding-inline: 0.875rem; }
 }

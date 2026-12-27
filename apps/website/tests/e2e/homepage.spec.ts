@@ -132,7 +132,12 @@ test.describe("layout", () => {
           ratio: 1,
         });
       await expect(scene.locator(".stage-box")).toBeInViewport({ ratio: 1 });
-      await expect(scene.locator(".stage-names b")).toBeInViewport({ ratio: 1 });
+      await expect(scene.getByRole("tab", { name: "Blocked" })).toBeEnabled();
+      for (const name of ["Build", "Blocked", "Revise"]) {
+        await scene.getByRole("tab", { name }).click();
+        for (const part of await scene.locator(".stage-names > *").all())
+          await expect(part).toBeInViewport({ ratio: 1 });
+      }
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       ).toBeLessThanOrEqual(0);
@@ -141,18 +146,51 @@ test.describe("layout", () => {
         expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
       }
     }
-    // Text at twice its size: nothing is cut off at the side.
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
-    await page.addStyleTag({ content: "html { font-size: 200% }" });
-    expect(
-      await page.evaluate(() => {
-        const s = document.querySelector("[data-testid=stage]") as HTMLElement;
-        return [...s.querySelectorAll(".stage-names > *")].every(
-          (e) => (e as HTMLElement).scrollWidth <= (e as HTMLElement).clientWidth + 2,
-        );
-      }),
-    ).toBe(true);
+  });
+
+  test("with text at twice its size nothing in the scene is cut, covered or too small to press", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    // Twice the size from 390 px on; at 320 px, which a wider screen reaches only by zooming, half as much again.
+    for (const [width, size] of [
+      [320, 150],
+      [390, 200],
+      [768, 200],
+    ] as const) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/");
+      const scene = page.getByTestId("context-scene");
+      await expect(scene.getByRole("tab", { name: "Blocked" })).toBeEnabled();
+      await page.addStyleTag({ content: `html { font-size: ${size}% }` });
+      for (const name of ["Blocked", "Verify"]) {
+        await scene.getByRole("tab", { name }).click();
+        const faults = await scene.evaluate((root) => {
+          const card = root.getBoundingClientRect();
+          return [
+            ...root.querySelectorAll<HTMLElement>(
+              "[role=tab], .context-kept, .stage-stop, .stage-names > *, .stage-text, [data-testid=scene-play]",
+            ),
+          ].flatMap((e) => {
+            const b = e.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(e);
+            const words = range.getBoundingClientRect();
+            const out: string[] = [];
+            if (b.right > card.right + 1 || b.left < card.left - 1) out.push("outside the card");
+            if (words.right > b.right + 1 || words.left < b.left - 1)
+              out.push("words outside their place");
+            if (
+              e.matches("[role=tab], [data-testid=scene-play]") &&
+              Math.min(b.width, b.height) < 44
+            )
+              out.push("too small");
+            return out.map((o) => `${e.textContent?.trim()}: ${o}`);
+          });
+        });
+        expect([width, name, faults]).toEqual([width, name, []]);
+      }
+    }
   });
 
   test("display sizes follow the scale: 36–48 px on a phone, chapter headings 48–72 px on a desktop", async ({
@@ -585,6 +623,8 @@ test.describe("the handoff scene", () => {
     await expect(play).toHaveAttribute("aria-label", /^Play/);
     await page.waitForTimeout(3_600);
     await expect(scene(page)).toHaveAttribute("data-scene", "verify");
+    // The last step can be stopped too, as long as it moves.
+    await scene(page).getByRole("tab", { name: "Plan" }).click();
     // Off screen it stops, and does not catch up on return.
     await play.click();
     await expect(scene(page)).toHaveAttribute("data-scene", "plan");
@@ -699,7 +739,7 @@ test.describe("the handoff scene", () => {
     expect([await asked(), code.length]).toEqual([0, 0]);
     await scene(page).getByRole("tab", { name: "Verify" }).click();
     await expect.poll(asked).toBe(1);
-    expect(code.length).toBe(1);
+    await expect.poll(() => code.length).toBe(1);
     await expect(page.locator(".stage-canvas")).toHaveCount(0);
     await expect(stage(page)).not.toHaveAttribute("data-lit");
     await expect(stage(page).locator("svg")).toBeVisible();

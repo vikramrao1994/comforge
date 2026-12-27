@@ -40,7 +40,7 @@ const handoff = computed(() => handoffOf(scene.value));
 const { canvas, wanted, lit, ask, paint, drop } = useStagePainter();
 const drawn = () => shapesOf(handoff.value, progress.value, 2);
 /** How far the step on screen has come: 1 is its still picture, and the server's. */
-const { progress, start, settle } = useOneMovement(DURATION_MS, (between) => paint(drawn(), between));
+const { progress, start, settle } = useOneMovement(DURATION_MS, (between, now) => paint(drawn, between ? now : undefined));
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 /** Play goes no further. */
@@ -62,7 +62,7 @@ function move(gesture: boolean) {
   start();
   // Its first frame is its own, on every device: never the step before under new names.
   void ask(gesture, drawn);
-  paint(drawn());
+  paint(drawn);
 }
 function show(i: number, gesture: boolean) {
   used.value = true;
@@ -79,8 +79,9 @@ function schedule() {
     // Started off screen (the hero's action, on a phone), or left since: nothing goes on unseen.
     if (!visible.value || at.value >= SCENES.length - 1) return stop();
     show(at.value + 1, false);
-    if (at.value >= SCENES.length - 1) return quiet();
-    schedule();
+    if (at.value < SCENES.length - 1) return schedule();
+    // It plays until the last step has moved: until then the button stops it.
+    timer = setTimeout(quiet, DURATION_MS);
   }, DWELL_MS);
 }
 /** From the first step to the last, once. With reduced motion the last step is simply there. */
@@ -130,7 +131,7 @@ onBeforeUnmount(quiet);
     </figcaption>
 
     <!-- The steps before what they show: read and tabbed in that order. -->
-    <div class="mt-2 flex items-center gap-1 sm:mt-4 sm:gap-2">
+    <div class="mt-2 flex flex-wrap items-center gap-1 sm:mt-4 sm:gap-2">
       <div class="context-stages" role="tablist" aria-label="Steps of the handoff" @keydown="onKey">
         <button
           v-for="(s, i) in SCENES"
@@ -149,13 +150,14 @@ onBeforeUnmount(quiet);
     </div>
 
     <div id="handoff-panel" role="tabpanel" :aria-labelledby="`handoff-${scene.id}`">
-      <HandoffStage :scene="scene" :progress="progress" class="mt-2 sm:mt-3" :data-moving="progress < 1 || undefined" :data-lit="lit || undefined" data-testid="stage">
+      <!-- Covered by the canvas the SVG is at rest: whole, for when it is seen again. -->
+      <HandoffStage :scene="scene" :progress="lit ? 1 : progress" class="mt-2 sm:mt-3" :data-moving="progress < 1 || undefined" :data-lit="lit || undefined" data-testid="stage">
         <canvas v-if="wanted" ref="canvas" class="stage-canvas" />
       </HandoffStage>
       <!-- What stays, under every step: the same four things, the ones this step uses marked. -->
       <div class="stage-ground">
         <p class="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-highlighted"><UIcon name="i-lucide-folder-git-2" class="size-4" aria-hidden="true" />{{ CONTEXT.repository }} <span class="text-xs font-normal text-toned">{{ CONTEXT.marked }}</span></p>
-        <ul class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <ul class="context-list">
           <li v-for="k in SHARED.reused" :key="k.id">
             <NuxtLink :to="k.to" class="context-kept" :data-used="CONTEXT.uses[scene.id]?.includes(k.id) || undefined"><UIcon :name="k.icon" class="size-4 shrink-0" aria-hidden="true" />{{ k.label }}<span v-if="CONTEXT.uses[scene.id]?.includes(k.id)" class="sr-only">, used in this step</span></NuxtLink>
           </li>
@@ -165,7 +167,7 @@ onBeforeUnmount(quiet);
         <p class="stage-text">{{ scene.text }}</p>
         <p class="mt-1 text-sm text-toned"><span class="font-semibold text-highlighted">{{ wordOf(scene) }}.</span> {{ scene.next }}</p>
         <p v-if="scene.evidence" class="scene-line">
-          <span data-testid="scene-origin">{{ ORIGINS[scene.origin] }}: {{ scene.evidence.run }}</span> <code>{{ scene.evidence.line }}</code> <NuxtLink :to="scene.evidence.source" no-prefetch class="font-semibold text-highlighted underline-offset-4 hover:underline">Transcript</NuxtLink>
+          <span data-testid="scene-origin">{{ ORIGINS[scene.origin] }}: {{ scene.evidence.run }}</span> <code>{{ scene.evidence.line }}</code> <NuxtLink :to="scene.evidence.source" no-prefetch class="-my-3 py-3 font-semibold text-highlighted underline-offset-4 hover:underline">Transcript</NuxtLink>
         </p>
       </div>
       <p class="sr-only" role="status">{{ used ? `${scene.stage}. ${saidOf(scene)} ${scene.text}` : "" }}</p>
@@ -187,14 +189,14 @@ onBeforeUnmount(quiet);
 <style>
 /* Not scoped: its class names are its own, and an attribute on every element costs the homepage document,
    which has a budget (#227, R3). */
-.context-scene { padding: 0.75rem; background: var(--ui-bg); min-width: 0; }
+.context-scene { padding: 12px; background: var(--ui-bg); min-width: 0; }
 @media (min-width: 640px) { .context-scene { padding: 1.25rem 1.5rem 0.75rem; } }
-.stage-ground { margin-top: 0.75rem; padding: 0.75rem; border-radius: var(--radius-group); background: var(--surface-inset); }
+.stage-ground { margin-top: 0.75rem; padding: 12px; border-radius: var(--radius-group); background: var(--surface-inset); }
 .stage-words { margin-top: 0.75rem; min-height: 11rem; }
-@media (min-width: 640px) { .stage-words { min-height: 6.25rem; } .context-scene .scene-line { flex-wrap: nowrap; } .context-scene .scene-line span { flex: none; } }
+@media (min-width: 640px) { .stage-words { min-height: 6.25rem; } .context-scene .scene-line span { flex: 0 1 auto; } .context-scene .scene-line code { flex: 1 1 9rem; max-width: max-content; } }
 .stage-text { color: var(--ui-text-highlighted); }
-.context-kept { display: flex; align-items: center; gap: 0.375rem; min-width: 0; min-height: 2.75rem; padding: 0.25rem 0.5rem; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--ui-bg); color: var(--ui-text-toned); font-size: 0.8125rem; transition: border-color var(--motion-base) var(--motion-ease-standard), color var(--motion-base) var(--motion-ease-standard); }
-@media (max-width: 359px) { .context-kept { font-size: 0.75rem; padding-inline: 0.375rem; } }
+.context-kept { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 2.75rem; padding: 4px 8px; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--ui-bg); color: var(--ui-text-toned); font-size: 0.8125rem; transition: border-color var(--motion-base) var(--motion-ease-standard), color var(--motion-base) var(--motion-ease-standard); }
+@media (max-width: 359px) { .context-kept { font-size: 0.75rem; padding-inline: 6px; } }
 .context-kept:hover { border-color: var(--ui-text-toned); }
 .context-kept:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 1px; }
 /* Used by this step: told by its weight and edge, and in words to assistive technology. */
@@ -202,8 +204,11 @@ onBeforeUnmount(quiet);
 .scene-line { margin-top: 0.5rem; color: var(--ui-text-muted); font-size: 0.875rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 0.75rem; min-width: 0; }
 .scene-line span { flex: 1 0 100%; }
 .scene-line code { flex: 0 1 auto; max-width: calc(100% - 6rem); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.context-stages { display: grid; flex: 1 1 auto; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-inset); }
-@media (min-width: 480px) { .context-stages { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+/* As many columns as the words have room for, three on a phone and six beside each other: with larger text
+   there are fewer, and Play goes to a row of its own. */
+.context-stages { display: grid; flex: 1 1 12rem; grid-template-columns: repeat(auto-fit, minmax(max(4rem, 30%), 1fr)); gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-inset); }
+@media (min-width: 480px) { .context-stages { grid-template-columns: repeat(auto-fit, minmax(max(4.5rem, 14%), 1fr)); } }
+.context-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.75rem), 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
 .context-stages button { min-height: 2.75rem; border-radius: 8px; color: var(--ui-text-toned); font-size: 0.875rem; cursor: pointer; }
 .context-stages button:hover { color: var(--ui-text-highlighted); }
 .context-stages button[aria-selected="true"] { background: var(--ui-bg); color: var(--ui-text-highlighted); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border-subtle); }

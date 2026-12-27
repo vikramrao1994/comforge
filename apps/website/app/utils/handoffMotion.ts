@@ -14,7 +14,7 @@ import type { Handoff, Role } from "./handoffProjection";
 export const BOX = { y: 12, w: 470, h: 138 } as const;
 /** One finite movement. */
 export const DURATION_MS = 720;
-/** Centre, half size, corner, turn in degrees, and the ink's number (`--ink-n`, HandoffStage.vue). */
+/** Centre, half size, corner, turn in degrees, and the ink's number (`.i0` and on, HandoffStage.vue). */
 export type Shape = readonly [x: number, y: number, w: number, h: number, r: number, turn: number, ink: number];
 type Vec = readonly [number, number];
 /** 0: a still at a small cost, hands closed. 1: the hero, with fingers on the hand that acts. 2: every joint, for WebGPU. */
@@ -80,18 +80,18 @@ interface Pose {
   near: Hand;
   far: Hand;
 }
-const REST_NEAR: Hand = { at: [27, -25], palm: 60, spread: 0.2, curl: 0.5, point: 0 };
+const REST_NEAR: Hand = { at: [31, -15], palm: 75, spread: 0.2, curl: 0.5, point: 0 };
 const REST_FAR: Hand = { at: [-25, -24], palm: 110, spread: 0.2, curl: 0.5, point: 0 };
 const REST: Pose = { lean: 0, tilt: 0, yaw: 0.4, dip: 0, gaze: [3, 0], lid: 1, near: REST_NEAR, far: REST_FAR };
 const hand = (a: Hand, b: Hand, t: number): Hand => ({ at: [mix(a.at[0], b.at[0], t), mix(a.at[1], b.at[1], t)], palm: mix(a.palm, b.palm, t), spread: mix(a.spread, b.spread, t), curl: mix(a.curl, b.curl, t), point: mix(a.point, b.point, t) });
 
 /** The hands' keys. A hand that meets the token stops at its edge (`WAY.reach - WAY.token`), never on it. */
-const HOLD: Hand = { at: [29, -53], palm: 0, spread: 0.45, curl: 0.15, point: 0 };
+const HOLD: Hand = { at: [29.5, -53], palm: 0, spread: 1, curl: 0.5, point: 0 };
 const DRAWN: Hand = { at: [27, -47], palm: -10, spread: 0.1, curl: 0.7, point: 0 };
 const OFFER: Hand = { at: [44, -52], palm: -6, spread: 1, curl: 0, point: 0 };
 const RELEASED: Hand = { at: [38, -46], palm: 14, spread: 0.7, curl: 0.1, point: 0 };
 const OPEN: Hand = { at: [27, -58], palm: -20, spread: 1, curl: 0, point: 0 };
-const HALT: Hand = { at: [47, -44], palm: -90, spread: 1, curl: 0, point: 0 };
+const HALT: Hand = { at: [51, -42], palm: -88, spread: 0.35, curl: 0, point: 0 };
 const POINT: Hand = { at: [42, -53], palm: -4, spread: 0.2, curl: 0.9, point: 1 };
 const UNDER: Hand = { at: [15, -34], palm: 10, spread: 0.4, curl: 0.3, point: 0 };
 
@@ -99,10 +99,11 @@ const UNDER: Hand = { at: [15, -34], palm: 10, spread: 0.4, curl: 0.3, point: 0 
 function poseOf(h: Handoff, giver: boolean, p: number): Pose {
   if (!h.isKnown) return REST;
   if (h.outcome === "blocked") {
-    // It offers, the token stops: the hand turns upright, the fingers spread, the eyes narrow, the body gives way.
+    // It offers, the token stops: the palm is held out against it at the height of the chest, the eyes narrow to a line,
+    // the head goes down and the body back. Not a hand beside a tilted head: that is a greeting.
     const offer = span(p, 0.2, 0.42);
     const halt = span(p, 0.5, 0.78);
-    return { lean: mix(4 * offer, -5, halt), tilt: mix(2 * offer, -4, halt), yaw: 1, dip: 0.6 * pulse(p, 0.5, 0.86), gaze: [mix(4, 6, offer), 1.5 * halt], lid: 1 - 0.45 * halt, near: hand(hand(HOLD, OFFER, offer), HALT, halt), far: hand(UNDER, REST_FAR, offer) };
+    return { lean: mix(4 * offer, -5, halt), tilt: mix(2 * offer, 5, halt), yaw: 1, dip: 0.6 * pulse(p, 0.5, 0.86), gaze: [mix(4, 6, offer), 1.5 * halt], lid: 1 - 0.7 * halt, near: hand(hand(HOLD, OFFER, offer), HALT, halt), far: hand(UNDER, REST_FAR, offer) };
   }
   if (giver) {
     // It draws its elbow in, looks across, offers with an open hand, and lets go.
@@ -123,8 +124,9 @@ function poseOf(h: Handoff, giver: boolean, p: number): Pose {
 /** Bones: the upper arm and the forearm. */
 export const BONES = { upper: 19, fore: 18 } as const;
 /**
- * The elbow for a shoulder and a wrist: two bones of constant length, bent downwards. A wrist out of reach is
- * brought to where the arm ends.
+ * The elbow for a shoulder and a wrist: two bones of constant length that always bend the same way, down where
+ * the hand is ahead and back where it hangs. So an elbow never jumps, whatever way the hand goes. A wrist out of
+ * reach is brought to where the arm ends.
  */
 export function armOf(shoulder: Vec, wrist: Vec): { elbow: Vec; wrist: Vec } {
   const { upper, fore } = BONES;
@@ -133,8 +135,7 @@ export function armOf(shoulder: Vec, wrist: Vec): { elbow: Vec; wrist: Vec } {
   const d = clamp(far, Math.abs(upper - fore) + 2, upper + fore - 0.5);
   const end: Vec = [shoulder[0] + (dx / far) * d, shoulder[1] + (dy / far) * d];
   const inner = Math.acos(clamp((upper * upper + d * d - fore * fore) / (2 * upper * d), -1, 1));
-  // Down is towards the ground: ahead the elbow hangs under the line, behind it does so on the other side.
-  const a = Math.atan2(dy, dx) + (dx >= 0 ? inner : -inner);
+  const a = Math.atan2(dy, dx) + inner;
   return { elbow: [shoulder[0] + Math.cos(a) * upper, shoulder[1] + Math.sin(a) * upper], wrist: end };
 }
 
@@ -200,11 +201,12 @@ function robot(x: number, d: 1 | -1, role: Role, o: Pose, detail: Detail): Shape
     head(face / 2, -39, 21, 2.6, 2.6, light),
     head(face, -20, 25, 13.5, client ? 13 : 9, INK.dark),
     ...(detail === 2 ? [head(face - 4, -30, 14, 0.9, 0.9, shade)] : []),
-    head(face - 9 + gx, -20 + gy, 3.6, 6.2 * o.lid, 3.6, INK.eye),
-    head(face + 9 + gx, -20 + gy, 3.6, 6.2 * o.lid, 3.6, INK.eye),
+    // An eye that closes gets wider: narrowed, not small and round.
+    ...[-9, 9].map((e) => head(face + e + gx, -20 + gy, 3.6 + 2.6 * Math.max(0, 1 - o.lid), 6.2 * o.lid, 3.6, INK.eye)),
     // On its chest: lines of a record, or two brackets, the same from both sides. The prompt is Comforge's own mark.
     ...(detail === 0 ? [] : client ? [at(0, -36, 7, 1.6, 1.6, 0, light), at(-2, -30, 5, 1.6, 1.6, 0, light)] : [-1, 1].flatMap((e) => [at(7 * e, -35.8, 4, 1.5, 1.5, 42 * e, light), at(7 * e, -30.8, 4, 1.5, 1.5, -42 * e, light)])),
-    ...arm([14, -45], o.near, body, light, detail > 0),
+    // In the darker ink, so that it shows against the body it hangs beside.
+    ...arm([18, -45], o.near, shade, light, detail > 0),
   ];
 }
 
@@ -216,8 +218,8 @@ function thing(x: number, role: Role, mark: number, failed: boolean): Shape[] {
   if (role === "request") return [ground, [x, 100, 31, 42, 7, 0, INK.panel], [x - 11, 100, 2.4, 20, 2.4, 0, INK.line], [x - 11, 80, 6, 6, 6, 0, INK.line], [x - 11, 121, 6, 6, 6, 0, INK.line], [x + 11, 104, 2.4, 16, 2.4, 0, INK.line], [x + 5, 86, 7, 2.4, 2.4, 0, INK.line], [x + 11, 121, 6, 6, 6, 0, INK.line]];
   if (role === "checks") {
     const tick: Shape[] = failed
-      ? [[x, 100, 14 * mark, 3.4, 3.4, 45, INK.stop], [x, 100, 14 * mark, 3.4, 3.4, -45, INK.stop]]
-      : [[x - 7, 104, 8 * mark, 3.4, 3.4, 45, INK.ok], [x + 5, 99, 14 * mark, 3.4, 3.4, -48, INK.ok]];
+      ? [[x, 100, 14, 3.4, 3.4, 45, INK.stop], [x, 100, 14, 3.4, 3.4, -45, INK.stop]]
+      : [[x - 7 * mark, 101 + 3 * mark, 8 * mark, 3.4 * mark, 3.4, 45, INK.ok], [x + 5 * mark, 101 - 2 * mark, 14 * mark, 3.4 * mark, 3.4, -48, INK.ok]];
     // A gate: two posts, a beam, and a window that shows a mark or nothing.
     return [ground, [x - 34, 104, 5, 40, 3, 0, INK.line], [x + 34, 104, 5, 40, 3, 0, INK.line], [x, 66, 39, 6, 4, 0, INK.line], [x, 101, 26, 22, 8, 0, INK.panel], ...(mark > 0 ? tick : [])];
   }
@@ -257,5 +259,6 @@ export function shapesOf(h: Handoff, p: number, detail: Detail = 1): Shape[] {
     const passed = h.outcome === "complete" && !giver;
     return thing(x, role, passed ? span(p, 0.78, 0.96) : back && giver ? 1 : 0, back);
   };
-  return [...between(h, p), ...end(h.srcRole, true), ...end(h.dstRole, false)];
+  const all = [...between(h, p), ...end(h.srcRole, true), ...end(h.dstRole, false)];
+  return detail === 0 ? all.filter((s) => s[6] !== INK.shadow) : all;
 }

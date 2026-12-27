@@ -259,6 +259,29 @@ test("a step chosen while the device is on its way is the one that is drawn, by 
   await expect(scene(page)).toHaveAttribute("data-scene", "plan");
 });
 
+test("a visit that comes while an earlier request is unanswered does not ask for a second device", async ({
+  page,
+}) => {
+  await open(page);
+  await fault(page, "late");
+  for (let i = 0; i < 3; i++) {
+    await step(page, "Verify");
+    await page.locator("header").getByRole("link", { name: "Workflows" }).click();
+    await page.waitForURL(/\/workflows/);
+    await page.goBack();
+    await expect(scene(page).getByRole("tab", { name: "Build" })).toBeEnabled();
+  }
+  const { asked } = await told(page);
+  expect(asked).toBe(2); // the test's own probe, and one of the page's
+  await fault(page);
+  await page.evaluate(() => (window as unknown as { T: { answer: () => void } }).T.answer());
+  await expect.poll(async () => (await told(page)).made, { timeout: 30_000 }).toBe(1);
+  await expect.poll(async () => (await told(page)).alive).toBe(0);
+  await step(page, "Verify");
+  await lit(page);
+  expect(await told(page)).toMatchObject({ made: 2, alive: 1 });
+});
+
 test("leaving and coming back holds one device at most, and none on another page", async ({
   page,
 }) => {
