@@ -7,7 +7,7 @@
 import data from "../../.generated/data/scenes.json";
 import { ORIGINS, type Scene } from "../../lib/scenes";
 import { CAPABILITIES } from "../utils/homepage";
-import { OUTCOMES } from "../utils/handoffProjection";
+import { wordOf } from "../utils/handoffProjection";
 
 const SCENES = (data as unknown as { capabilities: Scene[] }).capabilities;
 const blocks = CAPABILITIES.map((c) => ({ ...c, scene: SCENES.find((s) => s.id === c.id) })).filter((c): c is typeof c & { scene: Scene } => !!c.scene);
@@ -20,7 +20,7 @@ const blocks = CAPABILITIES.map((c) => ({ ...c, scene: SCENES.find((s) => s.id =
       <HandoffStage :scene="c.scene" class="mt-4" />
       <p class="mt-3 text-toned">{{ c.scene.text }}</p>
       <p class="capability-foot">
-        <span>{{ OUTCOMES[c.scene.outcome] }} · {{ ORIGINS[c.scene.origin] }}</span>
+        <span>{{ wordOf(c.scene) }} · {{ ORIGINS[c.scene.origin] }}</span>
         <NuxtLink :to="c.link.to" no-prefetch class="capability-link">{{ c.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
       </p>
     </li>

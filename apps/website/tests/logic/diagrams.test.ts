@@ -404,12 +404,13 @@ describe("a committed asset is checked against a fresh rendering", () => {
 
 describe("the output budgets (scripts/check-output.ts budgetProblems)", () => {
   const at = { ...BUDGETS };
-  it("are the owner's ceilings from the #145 amendment, the search index's from #227", () => {
+  it("are the owner's ceilings from the #145 amendment, the search index's and the WebGPU island's from #227", () => {
     expect(BUDGETS).toEqual({
       largestChunkGzip: 250_000,
       totalJsGzip: 900_000,
       searchIndexGzip: 260_000,
       homeDocumentGzip: 35_000,
+      gpuIslandGzip: 51_200,
     });
   });
   it("pass a build exactly at every ceiling", () => {

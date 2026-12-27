@@ -78,7 +78,7 @@ export default defineNuxtConfig({
     prerender: { crawlLinks: true, failOnError: true, routes: ["/", "/sitemap.xml", "/showcase"] },
   },
   routeRules: { "/**": { prerender: true } },
-  vite: { plugins: [wgslVitePlugin()] },
+  vite: { plugins: [wgslVitePlugin({ minify: true })] },
   typescript: { strict: true },
   experimental: { payloadExtraction: true },
 });

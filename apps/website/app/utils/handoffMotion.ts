@@ -4,13 +4,13 @@
  * own. At 1 it is the still picture that the server sends. The thing itself, its name and the boundary
  * are HTML; `packetAt` says where it is.
  *
- * The box is 400 units wide, its floor at 144. A robot looks at what passes, reaches for it and settles;
+ * The box is 470 units wide, its floor at 144. A robot looks at what passes, reaches for it and settles;
  * a repository, checks, a pull request, Comforge's tile and a person never move, because no record says
  * that they did anything but hold, answer or receive.
  */
 import type { Handoff, Role } from "./handoffProjection";
 
-export const BOX = { y: 12, w: 400, h: 138 } as const;
+export const BOX = { y: 12, w: 470, h: 138 } as const;
 /** One finite movement. */
 export const DURATION_MS = 640;
 /** Centre, half size, corner, turn in degrees, and the ink's number (`--ink-n`, HandoffStage.vue). */
@@ -108,8 +108,8 @@ function robot(x: number, d: 1 | -1, role: Role, o: Pose): Shape[] {
     head(3, -20, 25, 13.5, client ? 13 : 9, INK.dark),
     head(-6 + gx, -20 + gy, 3.6, 6.2 * o.lid, 3.6, INK.eye),
     head(12 + gx, -20 + gy, 3.6, 6.2 * o.lid, 3.6, INK.eye),
-    // On its chest: lines of a record, or a prompt, which reads the same whichever way it faces.
-    ...(client ? [at(2, -36, 8, 1.6, 1.6, 0, INK.light), at(-1, -30, 5, 1.6, 1.6, 0, INK.light)] : [at(-4 * d, -36, 4, 1.6, 1.6, 40 * d, INK.light), at(-4 * d, -31.4, 4, 1.6, 1.6, -40 * d, INK.light), at(6 * d, -29.5, 4, 1.6, 1.6, 0, INK.light)]),
+    // On its chest: lines of a record, or two brackets, the same from both sides. The prompt is Comforge's own mark.
+    ...(client ? [at(2, -36, 8, 1.6, 1.6, 0, INK.light), at(-1, -30, 5, 1.6, 1.6, 0, INK.light)] : [-1, 1].flatMap((e) => [at(7 * e, -35.8, 4, 1.5, 1.5, 42 * e, INK.light), at(7 * e, -30.8, 4, 1.5, 1.5, -42 * e, INK.light)])),
     limb([15, -45], o.near, 4, INK.body),
     at(o.near[0], o.near[1], 6.5, 6.5, 6.5, 0, INK.light),
   ];
@@ -118,9 +118,9 @@ function robot(x: number, d: 1 | -1, role: Role, o: Pose): Shape[] {
 /** What is not an agent has no face, no limbs and no movement. `mark`: from 0 to 1, only for a result its record prints. */
 function thing(x: number, role: Role, mark: number, failed: boolean): Shape[] {
   const ground: Shape = [x, 145, 34, 3.5, 3.5, 0, INK.shadow];
-  if (role === "person") return [ground, [x, 98, 42, 42, 42, 0, INK.panel], [x, 86, 14, 14, 14, 0, INK.line], [x, 118, 25, 13, 13, 0, INK.line]];
+  if (role === "person") return [ground, [x, 101, 41, 41, 41, 0, INK.dark], [x, 88, 13, 13, 13, 0, INK.eye], [x, 119, 23, 12, 12, 0, INK.eye]];
   if (role === "comforge") return [ground, [x, 104, 36, 36, 11, 0, INK.dark], [x - 9, 97, 10, 3, 3, 40, INK.eye], [x - 9, 109, 10, 3, 3, -40, INK.eye], [x + 13, 115, 9, 3, 3, 0, INK.eye]];
-  if (role === "request") return [ground, [x, 98, 29, 42, 7, 0, INK.panel], [x - 6, 76, 14, 2.4, 2.4, 0, INK.line], [x, 88, 20, 2.4, 2.4, 0, INK.line], [x, 100, 20, 2.4, 2.4, 0, INK.line]];
+  if (role === "request") return [ground, [x, 100, 31, 42, 7, 0, INK.panel], [x - 11, 100, 2.4, 20, 2.4, 0, INK.line], [x - 11, 80, 6, 6, 6, 0, INK.line], [x - 11, 121, 6, 6, 6, 0, INK.line], [x + 11, 104, 2.4, 16, 2.4, 0, INK.line], [x + 5, 86, 7, 2.4, 2.4, 0, INK.line], [x + 11, 121, 6, 6, 6, 0, INK.line]];
   if (role === "checks") {
     const tick: Shape[] = failed
       ? [[x, 96, 15 * mark, 3.4, 3.4, 45, INK.stop], [x, 96, 15 * mark, 3.4, 3.4, -45, INK.stop]]
@@ -128,10 +128,11 @@ function thing(x: number, role: Role, mark: number, failed: boolean): Shape[] {
     // A gate: two posts, a beam, and a window that shows a mark or nothing.
     return [ground, [x - 34, 104, 5, 40, 3, 0, INK.line], [x + 34, 104, 5, 40, 3, 0, INK.line], [x, 66, 39, 6, 4, 0, INK.line], [x, 97, 26, 22, 8, 0, INK.panel], ...(mark > 0 ? tick : [])];
   }
-  return [ground, [x, 101, 36, 43, 10, 0, INK.panel], ...[74, 101, 128].flatMap((y): Shape[] => [[x, y, 28, 10, 5, 0, INK.line], [x + 17, y, 4, 4, 4, 0, INK.panel]])];
+  // A folder with a history of its own: not a server.
+  return [ground, [x - 19, 74, 20, 11, 6, 0, INK.line], [x, 106, 42, 36, 8, 0, INK.line], [x, 112, 42, 30, 8, 0, INK.panel], [x - 11, 112, 2.4, 14, 2.4, 0, INK.line], [x, 108, 12, 2.4, 2.4, -32, INK.line], [x - 11, 98, 5, 5, 5, 0, INK.line], [x - 11, 126, 5, 5, 5, 0, INK.line], [x + 11, 101, 5, 5, 5, 0, INK.line]];
 }
 
-const LEFT = 58;
+const LEFT = 62;
 const RIGHT = BOX.w - LEFT;
 export function shapesOf(h: Handoff, p: number): Shape[] {
   const back = flipped(h);

@@ -14,7 +14,31 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
+      testIgnore: /gpu\.spec/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+    // The homepage's WebGPU drawing: on Linux (CI) on a software device, on a Mac on its own.
+    {
+      name: "gpu",
+      testMatch: /gpu\.spec/,
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1440, height: 900 },
+        ...(process.platform === "darwin" ? { channel: "chromium" } : {}),
+        launchOptions: {
+          args:
+            process.platform === "darwin"
+              ? ["--enable-unsafe-webgpu"]
+              : [
+                  "--enable-unsafe-webgpu",
+                  "--use-webgpu-adapter=swiftshader",
+                  "--enable-features=Vulkan",
+                  "--use-vulkan=swiftshader",
+                  "--use-angle=swiftshader",
+                  "--disable-vulkan-surface",
+                ],
+        },
+      },
     },
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /responsive|routes|motion/ },
   ],

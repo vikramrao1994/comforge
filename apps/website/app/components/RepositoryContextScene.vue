@@ -18,7 +18,7 @@ import { ORIGINS, type Scene, UNKNOWN_SCENE } from "../../lib/scenes";
 import { SHARED } from "../utils/connected";
 import { CONTEXT } from "../utils/homepage";
 import { DURATION_MS, shapesOf } from "../utils/handoffMotion";
-import { handoffOf, OUTCOMES } from "../utils/handoffProjection";
+import { handoffOf, saidOf, wordOf } from "../utils/handoffProjection";
 
 const SCENES = (data as unknown as { hero: Scene[] }).hero;
 /** The runs the steps are of, each once. */
@@ -55,6 +55,8 @@ function move() {
     return paint(drawn());
   }
   start();
+  // Its first frame is its own, on every device: never the step before under new names.
+  paint(drawn());
   void ask(drawn);
 }
 function show(i: number) {
@@ -81,7 +83,9 @@ function play() {
   if (playing.value) return stop();
   stop();
   if (reduced.value) return show(SCENES.length - 1);
-  show(0);
+  // Also from the first step: a press is answered at once, and a replay is a replay.
+  if (at.value === 0) move();
+  else show(0);
   playing.value = true;
   schedule();
 }
@@ -109,11 +113,19 @@ watch(reduced, (r) => {
   settle();
   drop();
 });
-/** The hero's second action: counted, so that a press before this is live is played once it is. */
+/** The hero's second action: a press before this is live is played once it is, and each press only once. */
 const asked = useState("comforge-handoff-asked", () => 0);
 onMounted(() => {
   mounted.value = true;
-  watch(asked, (n) => n > 0 && !playing.value && play(), { immediate: true });
+  watch(
+    asked,
+    (n) => {
+      if (n === 0) return;
+      asked.value = 0;
+      if (!playing.value) play();
+    },
+    { immediate: true },
+  );
 });
 onBeforeUnmount(stop);
 </script>
@@ -122,7 +134,7 @@ onBeforeUnmount(stop);
   <figure id="handoff" ref="root" class="context-scene plate scroll-mt-24" data-testid="context-scene" :data-scene="scene.id">
     <figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <span class="text-lg font-semibold tracking-tight text-highlighted sm:text-xl">{{ CONTEXT.heading }}</span>
-      <span class="text-xs text-toned">Recorded, not live</span>
+      <span class="text-xs text-toned">Steps of three recorded runs, not live</span>
     </figcaption>
 
     <!-- The steps before what they show: read and tabbed in that order. -->
@@ -159,12 +171,12 @@ onBeforeUnmount(stop);
       </div>
       <div class="stage-words">
         <p class="stage-text">{{ scene.text }}</p>
-        <p class="mt-1 text-sm text-toned"><span class="font-semibold text-highlighted">{{ OUTCOMES[scene.outcome] }}.</span> {{ scene.next }}</p>
+        <p class="mt-1 text-sm text-toned"><span class="font-semibold text-highlighted">{{ wordOf(scene) }}.</span> {{ scene.next }}</p>
         <p v-if="scene.evidence" class="scene-line">
           <span data-testid="scene-origin">{{ ORIGINS[scene.origin] }}: {{ scene.evidence.run }}</span> <code>{{ scene.evidence.line }}</code> <NuxtLink :to="scene.evidence.source" no-prefetch class="font-semibold text-highlighted underline-offset-4 hover:underline">Transcript</NuxtLink>
         </p>
       </div>
-      <p class="sr-only" role="status">{{ used ? `${scene.stage}: ${OUTCOMES[scene.outcome]}. ${scene.text}` : "" }}</p>
+      <p class="sr-only" role="status">{{ used ? `${scene.stage}. ${saidOf(scene)} ${scene.text}` : "" }}</p>
     </div>
 
     <!-- Where each step comes from, and all of them in words: also without JavaScript. -->
@@ -172,7 +184,7 @@ onBeforeUnmount(stop);
       <summary class="min-h-11 cursor-pointer py-3 font-semibold text-highlighted">All six steps in words, from three recorded runs</summary>
       <ol class="grid gap-3 pb-2">
         <li v-for="s in SCENES" :key="s.id" class="border-t border-default pt-2">
-          <p class="text-toned"><b class="text-highlighted">{{ s.stage }}: {{ OUTCOMES[s.outcome] }}.</b> {{ s.text }} {{ s.next }}</p>
+          <p class="text-toned"><b class="text-highlighted">{{ s.stage }}.</b> {{ saidOf(s) }} {{ s.text }} {{ s.next }}</p>
         </li>
       </ol>
       <p class="pb-2 text-muted">Transcripts: <template v-for="r in runs" :key="r.run"><NuxtLink :to="r.source" no-prefetch class="underline underline-offset-4">{{ r.run }}</NuxtLink>{{ " " }}</template></p>

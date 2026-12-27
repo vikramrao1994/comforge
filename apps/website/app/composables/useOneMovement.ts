@@ -21,8 +21,9 @@ export function useOneMovement(ms: number, onFrame: (between: boolean) => void) 
       // A frame that came late does not skip the movement.
       progress.value = Math.min(1, progress.value + Math.min(50, Math.max(0, now - last)) / ms);
       last = now;
-      onFrame(progress.value < 1);
+      // The next frame first: whatever the drawing does, the movement ends.
       frame = progress.value < 1 ? requestAnimationFrame(tick) : 0;
+      onFrame(progress.value < 1);
     };
     frame = requestAnimationFrame(tick);
   }

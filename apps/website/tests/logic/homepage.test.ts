@@ -116,7 +116,9 @@ describe("homepage content (utils/homepage.ts)", () => {
       "Studio, optional preview",
     ]);
     // What enforces a rule, and who merges, are on the first screen.
-    expect(HERO.control).toBe("Checks must pass. You review and merge.");
+    expect(HERO.control).toBe(
+      "Comforge delivers only what your checks passed. You review and merge.",
+    );
   });
   it("qualifies no lock-in where it is said: independence and portable context, not zero cost", () => {
     expect(HERO.qualifier).toMatch(/one agent or provider/);

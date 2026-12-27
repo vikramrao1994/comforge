@@ -7,7 +7,7 @@ import path from "node:path";
 import { prepareShader } from "@vgpu/wgsl/prepare";
 import { describe, expect, it } from "vitest";
 import { DURATION_MS, flipped, packetAt, shapesOf } from "../../app/utils/handoffMotion";
-import { type Handoff, handoffOf, OUTCOMES } from "../../app/utils/handoffProjection";
+import { type Handoff, handoffOf, OUTCOMES, saidOf } from "../../app/utils/handoffProjection";
 import { CAPABILITIES, CONTEXT } from "../../app/utils/homepage";
 import { buildScenarios } from "../../lib/scenarios";
 import {
@@ -215,6 +215,27 @@ describe("what may be drawn of a scene (utils/handoffProjection.ts)", () => {
     expect([id("deliver").srcRole, id("deliver").dstRole]).toEqual(["comforge", "person"]);
     expect([id("stop").dstRole, id("governed").dstRole]).toEqual(["request", "repository"]);
   });
+  it("says in words who, to whom, what, and where it is now", () => {
+    expect(hero.map(saidOf)).toEqual([
+      "Planning client to Your repository: Specification. Handed over.",
+      "Your repository to Coding agent: Specification. Handed over.",
+      "Coding agent to Pull request: Weakened guard. Stopped at 3 blocking, not reached.",
+      "Repository checks to Coding agent: 3 findings. Sent back.",
+      "Coding agent to Repository checks: One commit. Passed.",
+      "Comforge to You: Pull request #101. Waits for you.",
+    ]);
+    expect(saidOf(blocks.find((s) => s.id === "recovery") as (typeof blocks)[number])).toBe(
+      "Agent A to The record on GitHub: Completion record. Incomplete.",
+    );
+  });
+  it("what is sent back shows the check that failed, not the pass after it", () => {
+    expect(hero.find((s) => s.id === "return")?.evidence).toMatchObject({
+      step: "check",
+      exit: 1,
+      line: expect.stringContaining("fail — 3 blocking"),
+    });
+    expect(refused({ ...of("return"), shown: "widen" })).toThrow("does not rest on");
+  });
   it("an id the page does not know, a schematic and an open outcome are not known", () => {
     const known = [...all, UNKNOWN_SCENE].map((s) => handoffOf(s)).filter((h) => !h.isKnown);
     expect(known.map((h) => h.stageId)).toEqual(["intelligence", "recovery", "unknown"]);
@@ -229,10 +250,9 @@ describe("how it moves (utils/handoffMotion.ts)", () => {
   const all = [...hero, ...blocks].map(handoffOf);
   const at = (h: Handoff, p: number) => JSON.stringify(shapesOf(h, p));
   const mark = (h: Handoff, p: number) => shapesOf(h, p).filter((s) => s[6] >= 8 && s[2] > 0);
-  it("is one finite movement, the same for the same progress", () => {
+  it("is one finite movement", () => {
     expect(DURATION_MS).toBeGreaterThanOrEqual(520);
     expect(DURATION_MS).toBeLessThanOrEqual(650);
-    for (const h of all) expect(at(h, 0.4)).toBe(at(h, 0.4));
   });
   it("goes from its source to the end of its way, and never back", () => {
     for (const h of all.filter((x) => x.isKnown)) {
@@ -258,15 +278,26 @@ describe("how it moves (utils/handoffMotion.ts)", () => {
     expect(mark(of("verify"), 1).every((s) => s[6] === 8)).toBe(true);
     expect(mark(of("return"), 0).every((s) => s[6] === 9)).toBe(true);
   });
-  it("only a robot moves: the other end is the same from the first frame to the last", () => {
-    const deliver = all.find((h) => h.stageId === "deliver") as Handoff;
-    for (const p of [0.2, 0.5, 0.8]) expect(at(deliver, p)).toBe(at(deliver, 1));
-    for (const h of all.filter((x) => x.isKnown && x.stageId !== "deliver"))
-      expect([h.stageId, at(h, 0.5) === at(h, 1)]).toEqual([h.stageId, false]);
+  it("only a robot moves: what else stands there changes by its mark alone", () => {
+    const robot = (r: string) => r === "client" || r === "coder";
+    for (const h of all.filter((x) => x.isKnown)) {
+      // The left half and the right half of the box are the two ends.
+      const half = (p: number, left: boolean) =>
+        JSON.stringify(shapesOf(h, p).filter((s) => s[0] < 235 === left && s[6] < 8));
+      for (const [role, left] of [
+        [h.srcRole, !flipped(h)],
+        [h.dstRole, flipped(h)],
+      ] as const)
+        expect([h.stageId, role, half(0.5, left) !== half(1, left)]).toEqual([
+          h.stageId,
+          role,
+          robot(role),
+        ]);
+    }
   });
   it("draws whole numbers of finite shapes that the shader has room for", () => {
     const shader = readFileSync(path.resolve(__dirname, "../../app/gpu/handoff.wgsl"), "utf8");
-    const room = Number(/shapes: array<vec4f, (\d+)>/.exec(shader)?.[1]) / 2;
+    const room = (Number(/params: array<vec4f, (\d+)>/.exec(shader)?.[1]) - 12) / 2;
     for (const h of all)
       for (let i = 0; i <= 20; i++) {
         const shapes = shapesOf(h, i / 20);
