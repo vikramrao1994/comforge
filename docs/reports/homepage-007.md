@@ -14,6 +14,8 @@ answered four of seven questions better from it than from the page before, and f
 who merges; it does now. An accuracy review found 22 things wrong in the first version, four of them high. All were corrected,
 and nineteen kinds of false scene now fail the build. **No person was tested.**
 
+The hero's scene and the six blocks were drawn anew in revision R4: [homepage-008](homepage-008.md).
+
 ## What the page is now
 
 | Order | Chapter | Shown by |

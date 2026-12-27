@@ -75,7 +75,7 @@ at the end, and adds a visual, not a wall of feature cards.
 
 | Order | Chapter (anchor) | Owner | Rule |
 |---|---|---|---|
-| 1 | Claim (`#handoff`): over the ambient scene and a large-module grid; the category, the headline in two lines, one sentence, two actions (`/start` "Get started", `#handoff` "See the handoff"), the three ways in (CLI, MCP server, Studio as an optional developer preview), what "no lock-in" means and does not, and each client with how far it was verified. Beside it the repository, what it keeps (each a link to its chapter) and a piece of work passing through it in six recorded steps | `index.vue`, `utils/homepage.ts` (`HERO`, `HEADLINES`, `CONTEXT`), `AmbientField`, `RepositoryContextScene`, `HandoffLine`, `lib/scenes.ts` | the headline is one of `HEADLINES`; every step is a [scene](#scenes); it is a whole step in the server's HTML, moves only for the reader's choice or Play, and plays once |
+| 1 | Claim (`#handoff`): over the ambient scene and a large-module grid; the category, the headline in two lines, one sentence, two actions (`/start` "Get started", `#handoff` "See the handoff"), the three ways in (CLI, MCP server, Studio as an optional developer preview), what "no lock-in" means and does not, and each client with how far it was verified. Beside it the repository, what it keeps (each a link to its chapter) and a piece of work passing through it in six recorded steps | `index.vue`, `utils/homepage.ts` (`HERO`, `HEADLINES`, `CONTEXT`), `AmbientField`, `RepositoryContextScene`, `HandoffStage`, `lib/scenes.ts` | the headline is one of `HEADLINES`; every step is a [scene](#scenes); it is a whole step in the server's HTML, moves only for the reader's choice or Play, and plays once |
 | 2 | What it does (`#capabilities`): six blocks, each a gesture, a sentence, its outcome and origin, and the way to the chapter or guide that shows it in full | `CapabilityScenes`, `utils/homepage.ts` (`CAPABILITIES`) | drawings at rest, never hydrated; not six demos; a schematic says that it is one |
 | 3 | Connected agents (`#connected-agents`, kicker "Connected agents · MCP"): what agents share through the repository (roles with the faces of who takes them, where each record lives, what each client keeps), the recorded handoff with who acted and under which principal, switching agents mid-task, files handed between agents (`#artifacts`) and this repository's own case; on request, how a session finds what was decided (`#knowledge`) and which client takes which path and how far it was verified | `SharedRepository`, `AgentRelay`, `ContextFlow`, `ClientPaths`, `lib/connected.ts`, `utils/connected.ts` (`SHARED`, `CONNECTED_CLIENTS`, `LANES`) | every path ends at the repository, never at another client; a role is not a runner, and a face on the map is neutral (a map, not activity); nothing claims a shared secret or a transferred authorization; each client's verification is `CLIENTS`', an untested one listed as untested; the run is the `connected-agents` demo, every join checked at build time |
 | 4 | The interactive workflow (`#workflow`, `#ledger`): six scenarios from recorded runs on one rail of faces, each stage with its recorded command and the line it printed | `WorkflowPlayground`, `lib/scenarios.ts`, `utils/playground.ts` | recorded steps are resolved from the demo transcripts at build time; the one documented scenario (failing CI) is labelled as released behaviour over synthetic data; a replay, never an execution; the shareable link is `/workflows` |
@@ -115,7 +115,7 @@ the owner on issue #227, when `main` stood 40 B under it).
 
 ### Scenes
 
-A scene is one recorded step drawn as a handoff: who passed what to whom, and how it ended (#227, R3).
+A scene is one recorded step drawn as a handoff: who passed what to whom, and how it ended (#227, R3 and R4).
 `lib/scenes.ts` names the step and what is drawn for it; `buildScenes` resolves it from the playground's
 scenarios at build time and **refuses a scene that its record does not carry**:
 
@@ -124,18 +124,41 @@ scenarios at build time and **refuses a scene that its record does not carry**:
   the failed step before it; a tick needs a line that says pass;
 - an outcome that the record leaves open is unknown, is drawn at its source and never moves;
 - every number on the drawing was printed by one of its steps, which are of one run and in order;
-- a face is a runner that one of its steps names, under the one name the page may give it (`RUNNERS`);
+- an agent is a runner that one of its steps names, under the one name the page may give it (`RUNNERS`);
 - what no step shows is a `schematic`: planned, no runner, no outcome, and labelled "not a run".
 
 No build can check a sentence: a new or changed one is compared with its transcript and with
 [known limitations](../troubleshooting/known-limitations.md) before it is shown.
 
-The scene's label, sentence, outcome and next step are the same for everyone; the drawing is decorative.
-`HandoffLine`, `utils/verbs.ts` and `assets/css/handoff.css` draw it, and Comforge Studio draws its own
-records with the same three files, imported by path as `AgentAvatar` is: a verb looks and moves the
-same in both, and neither can draw what the other cannot. What is proven is each side's own to decide
-(Studio: `launchProof` and `handoffOf`, [desktop frontend](desktop-frontend.md#actors)). A new verb needs
-its row in Studio's evidence contract and its test of difference in Studio's gallery.
+Meaning and movement are two files, and only the first may read a record:
+
+| File | Owns |
+|---|---|
+| `utils/handoffProjection.ts` | what may be said of a step: the run, what stands at each end, the thing, the outcome, the record, and whether anything is known. Only an agent that the record names is a robot. `saidOf` is the drawing in words, for assistive technology, the status and the list of all steps |
+| `utils/handoffMotion.ts` | where every shape is for a progress from 0 to 1: a pure function with no clock. At 1 it is the picture that the server sends. What is not known does not move; what was stopped ends before its boundary; only robots move |
+| `HandoffStage` | draws those shapes as SVG, and the thing, the names and the boundary as HTML |
+| `useOneMovement` | the site's only frame clock (`check:design`, `timers`): 640 ms, then nothing is scheduled |
+| `useStagePainter`, `gpu/` | the same shapes once more with volume, by WebGPU ([below](#webgpu)) |
+
+Comforge Studio keeps its own drawing (`HandoffLine`, `utils/verbs.ts`, `handoff.css`, `actors.css`), which
+it imports by path; the homepage does not use it since R4, and a change to one is no change to the other.
+
+### WebGPU
+
+The hero's figures are drawn a second time by a pinned [`vgpu`](https://vgpu.sh), over the SVG and from the
+same shapes (#227, R4). It is an addition that nothing depends on:
+
+- its code, adapter and device are asked for only when a reader sets a step in motion, never on load, with
+  reduced motion, off screen or in a hidden page; `check:output` fails if a page names the chunk, or if it is
+  over 51,200 B gzip;
+- the SVG stays until the first frame that finished **without an error**. `Frame.done` never rejects, so
+  errors are taken from the device; any error, a lost device, a refused or silent adapter, a theme change
+  or leaving the scene drops the canvas and everything it holds, and only the next step asks again;
+- one device, one pass, one uniform array that is reused for every frame, and at most 512 by 384 pixels; at
+  rest nothing is submitted.
+
+`tests/e2e/gpu.spec.ts` runs it in CI on a software device and breaks it in each of these ways. After a
+change to `gpu/handoff.wgsl`, run `bunx vgpu check app/gpu/handoff.wgsl --require-validation`.
 
 ### Recorded evidence
 
@@ -241,7 +264,8 @@ Icons are monochrome Lucide glyphs from the local bundle (no network request), i
   disclosure, one entrance per homepage section, the recorded session's playback (a line printed,
   a scene changed, only after the reader presses play), the connected-agents handoff (the
   packet travelling its path once and the rail filling to the chosen stage, `--motion-slow`;
-  stages advance only after the reader presses play, at a reading pace of 3.2 s), the client choice (in place, `--motion-base`), and the homepage's
+  stages advance only after the reader presses play, at a reading pace of 3.2 s), a step of the hero's
+  scene (640 ms, once, for the reader's choice or Play), the client choice (in place, `--motion-base`), and the homepage's
   [ambient scene](#ambient-scene). Nothing else moves, and nothing loops: neither the workflow
   nor the session has a continuous animation, even while it plays; `check:design` rejects
   `infinite`.
@@ -315,9 +339,10 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `ContextFlow` | documents found converging into the cited section, with its provenance; the retrieval convergence | `/` (`#knowledge`) |
 | `OperationGate` | operations an agent may try, each with its verdict (blocked, allowed, advisory), what decides it and where it holds | `/` (`#governance`) |
 | `DeliveryTrail` | one recorded initiative from specification to pull request, each stage as the object it left, on one rail, and the reconciled write | `/` (`#workflow`), `/workflows` (`#delivery`) |
-| `RepositoryContextScene`, `lib/scenes.ts`, `utils/sceneLine.ts` | the hero's scene and every recorded handoff on the page ([scenes](#scenes)): steps as tabs, one bounded playback, all six in words in a disclosure | `/` (`#handoff`) |
+| `RepositoryContextScene`, `lib/scenes.ts` | the hero's scene and every recorded handoff on the page ([scenes](#scenes)): steps as tabs, one bounded playback, all six in words in a disclosure | `/` (`#handoff`) |
 | `CapabilityScenes` | the six capability blocks, at rest; placed with `hydrate-never` | `/` (`#capabilities`) |
-| `HandoffLine`, `utils/verbs.ts`, `handoff.css`, `actors.css` | the drawing of a handoff, one source with Comforge Studio (#227) | `RepositoryContextScene`, `CapabilityScenes`; the window's `ActorHandoff` |
+| `HandoffStage`, `utils/handoffProjection.ts`, `utils/handoffMotion.ts`, `useOneMovement`, `useStagePainter`, `gpu/` | the drawing of a recorded handoff and its one movement ([scenes](#scenes), [WebGPU](#webgpu)) | `RepositoryContextScene`, `CapabilityScenes` |
+| `HandoffLine`, `utils/verbs.ts`, `handoff.css`, `actors.css` | Comforge Studio's drawing of a handoff, kept beside `AgentAvatar` and imported by path (#227); no page of the site uses it since R4 | the window's `ActorHandoff` |
 | `SharedRepository` | what agents share through the repository (#203): the roles with the faces of who takes them, where each record lives, and what each client keeps. The hero's scene and the relay draw the repository; placed with `hydrate-never` (links and geometry, nothing to hydrate) | `/` (`#connected-agents`) |
 | `utils/connected.ts` | the connected-agents chapter's words: the three paths (`LANES`), the clients with their verification (`CONNECTED_CLIENTS`, labels from `CLIENTS`) and what agents share (`SHARED`); a module apart so that the page's preloaded chunk carries only what the page renders | `ClientPaths`, `SharedRepository` |
 | `ClientPaths` | which client takes which of the three paths to the repository's records (local CLI and hook, read-only principal, writes if granted), and each client's verification | `/` (`#connected-agents`) |
