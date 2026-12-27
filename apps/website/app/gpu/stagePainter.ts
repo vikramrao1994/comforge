@@ -49,19 +49,34 @@ export async function createStagePainter(canvas: HTMLCanvasElement, onFailure: (
     const out = surface(gpu, canvas, { size, clearColor: [0, 0, 0, 0] });
     const figures = effect(gpu, shader);
     await figures.compile(out);
-    const inks = inksOf(canvas.parentElement ?? canvas);
+    // One array for every frame: a hundred new ones each time are garbage that a slow phone stops for.
+    const params: number[][] = [
+      [size[0] / BOX.w, BOX.y, 0, 0],
+      [BOX.w, BOX.h, 0, 0],
+      ...inksOf(canvas.parentElement ?? canvas),
+      ...Array.from({ length: 2 * MAX_SHAPES }, () => [0, 0, 0, 0]),
+    ];
+    const put = (at: number, a: number, b: number, c: number, d: number) => {
+      const v = params[at];
+      if (v) [v[0], v[1], v[2], v[3]] = [a, b, c, d];
+    };
+    let clean: Promise<boolean> | null = null;
     return {
       dispose: () => gpu.dispose(),
       paint(shapes) {
-        const params = [[size[0] / BOX.w, BOX.y, shapes.length, 0], [BOX.w, BOX.h, 0, 0], ...inks, ...Array.from({ length: 2 * MAX_SHAPES }, () => [0, 0, 0, 0])];
-        shapes.slice(0, MAX_SHAPES).forEach(([x, y, w, h, r, turn, ink], i) => {
+        const count = Math.min(shapes.length, MAX_SHAPES);
+        put(0, size[0] / BOX.w, BOX.y, count, 0);
+        for (let i = 0; i < count; i++) {
+          const [x, y, w, h, r, turn, ink] = shapes[i] as Shape;
           const t = (turn * Math.PI) / 180;
-          params[12 + 2 * i] = [x, y, w, h];
-          params[13 + 2 * i] = [Math.cos(t), Math.sin(t), r, ink];
-        });
+          put(12 + 2 * i, x, y, w, h);
+          put(13 + 2 * i, Math.cos(t), Math.sin(t), r, ink);
+        }
         figures.set({ params });
         frame(gpu, (f) => f.pass(out, figures));
-        return gpu.settled().then(() => !failed);
+        // The first frame is waited for; an error of a later one is told to `onFailure`.
+        clean ??= gpu.settled().then(() => !failed);
+        return clean;
       },
     };
   } catch (error) {
