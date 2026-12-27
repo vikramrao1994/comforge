@@ -105,7 +105,7 @@ const asks = computed(() => (intervention.value?.kind === "permission" ? "asks f
     </StateBanner>
     <StateBanner v-else-if="state === 'expired'" tone="warn" live headline="This question expired." :why="`It could be answered until ${shortTime(intervention?.expiresAt)}. An answer can no longer be sent to it.`" />
     <StateBanner v-else-if="state === 'sent'" tone="info" live headline="Answer sent. Waiting for the dispatcher to record it." why="It is not sent again." />
-    <StateBanner v-else-if="state === 'answered'" tone="ok" live headline="Answered." why="The agent continues with your answer." />
+    <StateBanner v-else-if="state === 'answered'" tone="ok" live headline="Answered." why="It is recorded, and goes with the next launch of the agent." />
 
     <StateBanner v-if="unknown && writable" tone="warn" live headline="Whether your answer arrived is not known." why="It was sent once and no reply came back. If the agent goes on, it arrived. The dispatcher takes one answer for this request.">
       <template #actions><UButton color="neutral" variant="outline" icon="i-lucide-rotate-ccw" :disabled="store.busy !== null" @click="unknown = false">Edit and send again</UButton></template>

@@ -228,6 +228,13 @@ describe("what comes next, and whose work it is", () => {
   });
 });
 
+test("no sentence of the window says that an agent goes on with an answer: only that it is recorded", () => {
+  const raw = import.meta.glob("../components/QuestionSurface.vue", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+  const text = Object.values(raw)[0] ?? "";
+  expect(text).toContain("It is recorded, and goes with the next launch");
+  expect(text).not.toMatch(/agent (continues|goes on|received|has) /i);
+});
+
 describe("the verbs", () => {
   test("one mapping: every verb has two poses, and every prop is a bundled glyph", () => {
     for (const v of Object.values(VERBS)) expect([v.from in PROPS, v.to in PROPS]).toEqual([true, true]);

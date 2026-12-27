@@ -154,6 +154,78 @@ const FLOWS: Record<string, (page: Page, url: string) => Promise<void>> = {
     await open(page, url, "scenario=workspace-new");
     await page.waitForTimeout(1_500);
   },
+  // Revision R2. A build without the scenario or the gallery's section shows what it has.
+  "13-counter-then-start": async (page, url) => {
+    await page.goto(`${url}/preview.html?scenario=unproven&view=running`);
+    const has = await page
+      .locator("#execution")
+      .isVisible({ timeout: 3_000 })
+      .catch(() => false);
+    await open(page, url, has ? "scenario=unproven&view=running" : "scenario=inbox&view=running");
+    await page.waitForTimeout(1_500);
+    await job(page, "running", { checkpoint: "process-recorded" });
+  },
+  "14-question-answer-relaunch": async (page, url) => {
+    await open(page, url, "scenario=question&view=running");
+    await page.waitForTimeout(1_200);
+    await job(page, "running", { state: "ready", intervention: { requestId: `req-${"5".repeat(32)}`, kind: "question", state: "answered", answered: true } });
+    await job(page, "running", { state: "running", attempts: 2, checkpoint: "launch-recorded" });
+    await job(page, "running", { checkpoint: "process-recorded" });
+  },
+  "15-failed-checks-follow-up": async (page, url) => {
+    await open(page, url, "scenario=inbox&view=running");
+    await job(page, "running", { state: "completed", pullRequest: 57, cleanup: { state: "awaiting-merge" } });
+    await job(page, "running", {
+      state: "running",
+      attempts: 1,
+      agent: "codex",
+      kind: "revision",
+      checkpoint: "process-recorded",
+      cleanup: null,
+      followUpOf: { root: "r", round: 1, trigger: "ci", evidence: ["test"] },
+    });
+  },
+  "16-workflows-and-overview": async (page, url) => {
+    await open(page, url, "scenario=large");
+    await page.waitForTimeout(1_200);
+    await open(page, url, "scenario=large&view=workflows");
+    const lane = page.getByRole("tab", { selected: true });
+    await lane.focus();
+    for (let i = 0; i < 3; i += 1) {
+      await page.keyboard.press("ArrowRight");
+      await page.waitForTimeout(900);
+    }
+  },
+  "17-every-gesture": async (page, url) => {
+    await open(page, url, "view=gallery");
+    const play = page.locator('[data-gestures="play"]');
+    if (!(await play.isVisible().catch(() => false))) return;
+    // The gallery's own sample notifications would lie over the lower rows.
+    await page.evaluate(() => {
+      for (const b of document.querySelectorAll<HTMLElement>(".toast > button[aria-label], .toast button[aria-label]")) b.click();
+    });
+    // All eleven do not fit one view: played with the upper ones in it, then with the lower.
+    for (const at of ["start", "return"]) {
+      await page.locator(`[data-gesture="${at}"]`).evaluate((el) => el.scrollIntoView({ block: el.dataset.gesture === "start" ? "start" : "center" }));
+      await page.waitForTimeout(1_300);
+      for (let i = 0; i < 2; i += 1) {
+        await play.evaluate((el) => (el as HTMLElement).click());
+        await page.waitForTimeout(1_800);
+      }
+    }
+  },
+  "18-one-job-round-the-loop": async (page, url) => {
+    await open(page, url, "view=gallery");
+    const next = page.locator('[data-loop="next"]');
+    if (!(await next.isVisible().catch(() => false))) return;
+    await page.locator("#g-loop").evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(1_200);
+    for (let i = 0; i < 9; i += 1) {
+      await next.focus();
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(1_500);
+    }
+  },
   "08-first-run-offline": async (page, url) => {
     await open(page, url, "scenario=workspace-first");
     await page.waitForTimeout(1_000);
@@ -165,7 +237,7 @@ const FLOWS: Record<string, (page: Page, url: string) => Promise<void>> = {
 
 for (const [build, url] of BUILDS)
   for (const [name, flow] of Object.entries(FLOWS))
-    for (const motion of name.startsWith("01") ? (["no-preference", "reduce"] as const) : (["no-preference"] as const))
+    for (const motion of /^(01|17)/.test(name) ? (["no-preference", "reduce"] as const) : (["no-preference"] as const))
       test(`${name} on ${build}${motion === "reduce" ? ", reduced motion" : ""}`, async ({ page }) => {
         await page.emulateMedia({ reducedMotion: motion });
         await flow(page, url);
