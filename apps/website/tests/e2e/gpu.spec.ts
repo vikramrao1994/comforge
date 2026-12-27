@@ -16,12 +16,25 @@ const step = (page: Page, name: string) => scene(page).getByRole("tab", { name }
 async function open(page: Page) {
   await page.addInitScript(() => {
     const w = window as unknown as {
-      T: { made: number; alive: number; submits: number; device?: GPUDevice; fault?: string };
+      T: {
+        asked: number;
+        made: number;
+        alive: number;
+        submits: number;
+        device?: GPUDevice;
+        fault?: string;
+        answer?: () => void;
+      };
     };
-    w.T = { made: 0, alive: 0, submits: 0 };
+    w.T = { asked: 0, made: 0, alive: 0, submits: 0 };
     const adapter = GPU.prototype.requestAdapter;
     GPU.prototype.requestAdapter = function (...a) {
+      w.T.asked++;
       if (w.T.fault === "silent") return new Promise(() => {});
+      if (w.T.fault === "late")
+        return new Promise((done) => {
+          w.T.answer = () => done(adapter.apply(this, a));
+        });
       return adapter.apply(this, a);
     };
     const device = GPUAdapter.prototype.requestDevice;
@@ -44,16 +57,16 @@ async function open(page: Page) {
       return out;
     };
   });
-  await page.goto("/");
+  await page.goto("/?renderer=webgpu");
   await expect(scene(page).getByRole("tab", { name: "Build" })).toBeEnabled();
   expect(await page.evaluate(async () => !!(await navigator.gpu?.requestAdapter()))).toBe(true);
 }
 const told = (page: Page) =>
   page.evaluate(() => {
-    const { made, alive, submits } = (
-      window as unknown as { T: { made: number; alive: number; submits: number } }
+    const { asked, made, alive, submits } = (
+      window as unknown as { T: { asked: number; made: number; alive: number; submits: number } }
     ).T;
-    return { made, alive, submits };
+    return { asked, made, alive, submits };
   });
 const fault = (page: Page, kind?: string) =>
   page.evaluate((k) => {
@@ -109,7 +122,6 @@ test("covers the page's picture from its first good frame, rests, and goes with 
 
 for (const [kind, name] of [
   ["refused", "a device that is refused"],
-  ["silent", "an adapter that never answers"],
   ["throws", "a frame that throws"],
   ["invalid", "a frame that the device finds invalid"],
 ] as const)
@@ -119,7 +131,7 @@ for (const [kind, name] of [
     await open(page);
     await fault(page, kind);
     await step(page, "Verify");
-    // The movement ends whatever the drawing does; a silent adapter is given up after a while.
+    // The movement ends whatever the drawing does.
     await expect(stage(page)).not.toHaveAttribute("data-moving");
     await expect(page.locator(".stage-canvas")).toHaveCount(0, { timeout: 20_000 });
     await plain(page);
@@ -152,7 +164,99 @@ test("a device lost in the middle of a movement, a theme change and reduced moti
     await change();
     await plain(page);
   }
+  // A size is read once: after a resize the page's own picture is there, at the new size.
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
+  await step(page, "Plan");
+  await lit(page);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await plain(page);
   await expect.poll(async () => (await told(page)).alive).toBe(0);
+});
+
+test("an adapter that never answers is given up, and not asked again while it is silent", async ({
+  page,
+}) => {
+  await open(page);
+  await fault(page, "silent");
+  await step(page, "Verify");
+  await expect(page.locator(".stage-canvas")).toHaveCount(0, { timeout: 20_000 });
+  await plain(page);
+  const { asked } = await told(page);
+  await fault(page);
+  // The unanswered request could still make a device: a second one beside it is not asked for.
+  await step(page, "Blocked");
+  await step(page, "Plan");
+  await plain(page);
+  expect(await told(page)).toMatchObject({ asked, made: 0 });
+});
+
+test("Stop while the device is on its way: whole at once, nothing drawn later, and the late device is let go", async ({
+  page,
+}) => {
+  await open(page);
+  await fault(page, "late");
+  await page.getByTestId("scene-play").click();
+  await expect(stage(page)).toHaveAttribute("data-moving", "true");
+  await page.getByTestId("scene-play").click();
+  await plain(page);
+  await page.evaluate(() => (window as unknown as { T: { answer: () => void } }).T.answer());
+  await expect.poll(async () => (await told(page)).made, { timeout: 30_000 }).toBe(1);
+  await expect.poll(async () => (await told(page)).alive).toBe(0);
+  await page.waitForTimeout(500);
+  await plain(page);
+  expect((await told(page)).submits).toBe(0);
+  await expect(scene(page)).toHaveAttribute("data-scene", "plan");
+  // The next press begins anew.
+  await fault(page);
+  await step(page, "Build");
+  await lit(page);
+});
+
+test("Stop in the middle of a movement leaves nothing to draw", async ({ page }) => {
+  await open(page);
+  await step(page, "Build");
+  await lit(page);
+  await page.getByTestId("scene-play").click();
+  await page.waitForTimeout(150);
+  await page.getByTestId("scene-play").click();
+  await plain(page);
+  const { submits } = await told(page);
+  await page.waitForTimeout(3_800);
+  expect((await told(page)).submits).toBe(submits);
+  await expect(scene(page)).toHaveAttribute("data-scene", "plan");
+});
+
+test("a failure while playing lasts for that playing: the steps after it are the page's own", async ({
+  page,
+}) => {
+  await open(page);
+  await fault(page, "refused");
+  await page.getByTestId("scene-play").click();
+  await plain(page);
+  const { asked } = await told(page);
+  await fault(page);
+  await expect(scene(page)).toHaveAttribute("data-scene", "build", { timeout: 8_000 });
+  await expect(stage(page)).toHaveAttribute("data-moving", "true");
+  await plain(page);
+  expect(await told(page)).toMatchObject({ asked, made: 0 });
+  // Another press is another try.
+  await step(page, "Verify");
+  await lit(page);
+});
+
+test("a step chosen while the device is on its way is the one that is drawn, by one device", async ({
+  page,
+}) => {
+  await open(page);
+  await fault(page, "late");
+  await step(page, "Blocked");
+  await step(page, "Verify");
+  await step(page, "Plan");
+  await fault(page);
+  await page.evaluate(() => (window as unknown as { T: { answer: () => void } }).T.answer());
+  await lit(page);
+  expect(await told(page)).toMatchObject({ made: 1, alive: 1 });
+  await expect(scene(page)).toHaveAttribute("data-scene", "plan");
 });
 
 test("leaving and coming back holds one device at most, and none on another page", async ({

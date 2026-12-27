@@ -1,117 +1,210 @@
 /**
- * How a recorded handoff is drawn and moves (issue #227, R4). `shapesOf(handoff, p)` is all of it: a
+ * How a recorded handoff is drawn and moves (issue #227, R4 and R5). `shapesOf(handoff, p)` is all of it: a
  * flat list of rounded boxes for a progress from 0 to 1, with no clock, no state and no renderer of its
- * own. At 1 it is the still picture that the server sends. The thing itself, its name and the boundary
- * are HTML; `packetAt` says where it is.
+ * own. At 1 it is the still picture that the server sends.
  *
- * The box is 470 units wide, its floor at 144. A robot looks at what passes, reaches for it and settles;
- * a repository, checks, a pull request, Comforge's tile and a person never move, because no record says
- * that they did anything but hold, answer or receive.
+ * The box is 470 units wide, its floor at 144. In it are the two ends, the way between them, the token that
+ * passes and the boundary that stops it, so what touches does so at every width. An agent is a rig: body,
+ * neck, head, eyes, two arms of two bones each, and hands. It looks, reaches, meets the token and settles.
+ * A repository, checks, a pull request, Comforge's tile and a person never move, because no record says that
+ * they did anything but hold, answer or receive.
  */
 import type { Handoff, Role } from "./handoffProjection";
 
 export const BOX = { y: 12, w: 470, h: 138 } as const;
 /** One finite movement. */
-export const DURATION_MS = 640;
+export const DURATION_MS = 720;
 /** Centre, half size, corner, turn in degrees, and the ink's number (`--ink-n`, HandoffStage.vue). */
 export type Shape = readonly [x: number, y: number, w: number, h: number, r: number, turn: number, ink: number];
+type Vec = readonly [number, number];
+/** 0: a still at a small cost, hands closed. 1: the hero, with fingers on the hand that acts. 2: every joint, for WebGPU. */
+export type Detail = 0 | 1 | 2;
 
-const INK = { shadow: 0, body: 1, shade: 2, light: 3, dark: 4, eye: 5, panel: 6, line: 7, ok: 8, stop: 9 } as const;
-const clamp = (v: number) => Math.max(0, Math.min(1, v));
+export const INK = { shadow: 0, body: 1, shade: 2, light: 3, dark: 4, eye: 5, panel: 6, line: 7, ok: 8, stop: 9, clientBody: 10, clientShade: 11, clientLight: 12, page: 13, mark: 14 } as const;
+export const INKS = 15;
+/** The most shapes that a step may have, at any detail: the room in the shader (gpu/handoff.wgsl). */
+export const MAX_SHAPES = 64;
+const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 const ease = (v: number) => v * v * (3 - 2 * v);
 /** 0 before `a`, 1 after `b`, smooth between. */
 const span = (p: number, a: number, b: number) => ease(clamp((p - a) / (b - a)));
 /** Up and down again between `a` and `b`; 0 at both, so it leaves no trace on the still picture. */
 const pulse = (p: number, a: number, b: number) => Math.sin(Math.PI * clamp((p - a) / (b - a)));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const DEG = Math.PI / 180;
+const polar = (a: number, l: number): Vec => [Math.cos(a * DEG) * l, Math.sin(a * DEG) * l];
+
+const LEFT = 62;
+const RIGHT = BOX.w - LEFT;
+/** The way: its height, how far from an end's middle the token rests, and half its size. */
+export const WAY = { y: 90, reach: 60, token: 12 } as const;
+/** The boundary of a stop, and the gap that the token keeps from it. */
+export const BARRIER = { x: 288, gap: 12 } as const;
 
 /** Whether the source stands on the right: only what was sent back comes from there. */
 export const flipped = (h: Handoff) => h.outcome === "returned";
 /**
- * How far the thing came on its way: 0 in the hands of its source, 1 at the end of its way. That end is the
- * receiver, or, of a stop, the near side of the boundary (`data-stop`, HandoffStage.vue): it never touches it.
+ * How far the token came on its way: 0 at its source, 1 at the end of its way. That end is the receiver, or, of
+ * a stop, the near side of the boundary: it never touches it.
  */
 export function packetAt(h: Handoff, p: number): number {
   if (!h.isKnown) return 0;
-  return h.outcome === "blocked" ? span(p, 0.1, 0.5) : span(p, 0.14, 0.72);
+  return h.outcome === "blocked" ? span(p, 0.18, 0.56) : span(p, 0.18, 0.66);
+}
+/** The token's middle. */
+export function tokenAt(h: Handoff, p: number): Vec {
+  const from = LEFT + WAY.reach;
+  const to = h.outcome === "blocked" ? BARRIER.x - BARRIER.gap - WAY.token : RIGHT - WAY.reach;
+  const t = packetAt(h, p);
+  return [flipped(h) ? mix(to, from, t) : mix(from, to, t), WAY.y];
 }
 
+/** A hand: where its wrist is, where the palm points (0 ahead, -90 up), how far the fingers spread and curl, and whether one points. */
+interface Hand {
+  at: Vec;
+  palm: number;
+  spread: number;
+  curl: number;
+  point: number;
+}
 interface Pose {
-  /** Lean of the whole body and tilt of the head, towards what it faces. */
+  /** Lean of the whole body, tilt and turn of the head, towards what it faces. */
   lean: number;
   tilt: number;
+  yaw: number;
   /** Down on its feet, 0 to 1. */
   dip: number;
-  gaze: readonly [number, number];
+  gaze: Vec;
   /** Eye height: 1 at rest. */
   lid: number;
-  /** Its two hands, from the ground under it, ahead being positive. */
-  near: readonly [number, number];
-  far: readonly [number, number];
+  near: Hand;
+  far: Hand;
 }
-const REST: Pose = { lean: 0, tilt: 0, dip: 0, gaze: [3, 0], lid: 1, near: [27, -27], far: [-26, -26] };
-const between = (a: readonly [number, number], b: readonly [number, number], t: number) => [mix(a[0], b[0], t), mix(a[1], b[1], t)] as const;
+const REST_NEAR: Hand = { at: [27, -25], palm: 60, spread: 0.2, curl: 0.5, point: 0 };
+const REST_FAR: Hand = { at: [-25, -24], palm: 110, spread: 0.2, curl: 0.5, point: 0 };
+const REST: Pose = { lean: 0, tilt: 0, yaw: 0.4, dip: 0, gaze: [3, 0], lid: 1, near: REST_NEAR, far: REST_FAR };
+const hand = (a: Hand, b: Hand, t: number): Hand => ({ at: [mix(a.at[0], b.at[0], t), mix(a.at[1], b.at[1], t)], palm: mix(a.palm, b.palm, t), spread: mix(a.spread, b.spread, t), curl: mix(a.curl, b.curl, t), point: mix(a.point, b.point, t) });
 
-/** What an agent does with it: gives, is stopped, or receives. */
+/** The hands' keys. A hand that meets the token stops at its edge (`WAY.reach - WAY.token`), never on it. */
+const HOLD: Hand = { at: [29, -53], palm: 0, spread: 0.45, curl: 0.15, point: 0 };
+const DRAWN: Hand = { at: [27, -47], palm: -10, spread: 0.1, curl: 0.7, point: 0 };
+const OFFER: Hand = { at: [44, -52], palm: -6, spread: 1, curl: 0, point: 0 };
+const RELEASED: Hand = { at: [38, -46], palm: 14, spread: 0.7, curl: 0.1, point: 0 };
+const OPEN: Hand = { at: [27, -58], palm: -20, spread: 1, curl: 0, point: 0 };
+const HALT: Hand = { at: [47, -44], palm: -90, spread: 1, curl: 0, point: 0 };
+const POINT: Hand = { at: [42, -53], palm: -4, spread: 0.2, curl: 0.9, point: 1 };
+const UNDER: Hand = { at: [15, -34], palm: 10, spread: 0.4, curl: 0.3, point: 0 };
+
+/** What an agent does with it: gives, is stopped, or receives. Anticipate, act, meet, settle. */
 function poseOf(h: Handoff, giver: boolean, p: number): Pose {
   if (!h.isKnown) return REST;
   if (h.outcome === "blocked") {
-    // It let go, the thing stopped: it draws back, a palm held out against it, its eyes on what lies there.
-    const back = span(p, 0.5, 0.86);
-    return { lean: mix(4 * span(p, 0, 0.3), -3, back), tilt: -5 * back, dip: 0.5 * pulse(p, 0.46, 0.8), gaze: [mix(4, 7, back), 2 * back], lid: 1 - 0.35 * back, near: between([42, -44], [45, -52], back), far: between([20, -34], REST.far, back) };
+    // It offers, the token stops: the hand turns upright, the fingers spread, the eyes narrow, the body gives way.
+    const offer = span(p, 0.2, 0.42);
+    const halt = span(p, 0.5, 0.78);
+    return { lean: mix(4 * offer, -5, halt), tilt: mix(2 * offer, -4, halt), yaw: 1, dip: 0.6 * pulse(p, 0.5, 0.86), gaze: [mix(4, 6, offer), 1.5 * halt], lid: 1 - 0.45 * halt, near: hand(hand(HOLD, OFFER, offer), HALT, halt), far: hand(UNDER, REST_FAR, offer) };
   }
   if (giver) {
-    const go = span(p, 0.1, 0.45);
-    const done = span(p, 0.62, 1);
-    return { lean: 5 * pulse(p, 0, 0.8), tilt: 3 * done, dip: 0.4 * pulse(p, 0, 0.3), gaze: [mix(3, 7, go), 0], lid: 1, near: between(between([34, -40], [46, -46], go), [36, -40], done), far: between([24, -36], REST.far, go) };
+    // It draws its elbow in, looks across, offers with an open hand, and lets go.
+    const draw = pulse(p, 0, 0.3);
+    const offer = span(p, 0.24, 0.5);
+    const done = span(p, 0.72, 1);
+    return { lean: -2 * draw + 5 * pulse(p, 0.16, 0.86), tilt: 4 * done, yaw: mix(0.4, 1, span(p, 0, 0.18)), dip: 0.4 * draw + 0.35 * pulse(p, 0.76, 1), gaze: [mix(2, 6, span(p, 0, 0.2)), 1.5 * done], lid: 1 + 0.15 * pulse(p, 0.05, 0.4), near: hand(hand(hand(HOLD, DRAWN, draw), OFFER, offer), RELEASED, done), far: hand(UNDER, REST_FAR, offer) };
   }
-  // It turns to what comes, opens its hands, catches it, and looks at what it holds.
-  const open = span(p, 0.12, 0.55);
-  const held = span(p, 0.68, 0.95);
-  return { lean: 4 * pulse(p, 0.2, 0.75), tilt: 5 * held + 5 * pulse(p, 0.72, 1), dip: pulse(p, 0.66, 0.92), gaze: [mix(mix(h.outcome === "returned" ? -6 : 2, 7, open), 6, held), 4 * held], lid: 1 + 0.25 * pulse(p, 0.3, 0.75), near: between(between(REST.near, [44, -52], open), [40, -38], held), far: between(between(REST.far, [26, -56], open), [28, -33], held) };
+  // It turns to what comes, opens its hand before it arrives, meets it, and looks at what it holds.
+  const sent = h.outcome === "returned";
+  const turn = span(p, 0, 0.2);
+  const open = span(p, sent ? 0.34 : 0.12, 0.54);
+  const held = span(p, 0.62, 0.8);
+  const near = hand(sent ? hand(REST_NEAR, POINT, span(p, 0.04, 0.24)) : REST_NEAR, OPEN, open);
+  return { lean: 4 * pulse(p, 0.16, 0.7) + 1.5 * held, tilt: 7 * held + 4 * pulse(p, 0.68, 1), yaw: mix(sent ? -0.8 : 0, 1, turn), dip: 0.9 * pulse(p, 0.6, 0.9), gaze: [mix(mix(sent ? -4 : 0, 6, turn), 5, held), 3 * held], lid: 1 + 0.2 * pulse(p, 0.2, 0.66), near: hand(near, HOLD, held), far: hand(REST_FAR, UNDER, held) };
 }
 
-/** A robot, standing at `x`, facing `d` (1 right, -1 left). Two silhouettes: a client's round head with an aerial, a coding agent's square one with ears. */
-function robot(x: number, d: 1 | -1, role: Role, o: Pose): Shape[] {
+/** Bones: the upper arm and the forearm. */
+export const BONES = { upper: 19, fore: 18 } as const;
+/**
+ * The elbow for a shoulder and a wrist: two bones of constant length, bent downwards. A wrist out of reach is
+ * brought to where the arm ends.
+ */
+export function armOf(shoulder: Vec, wrist: Vec): { elbow: Vec; wrist: Vec } {
+  const { upper, fore } = BONES;
+  const [dx, dy] = [wrist[0] - shoulder[0], wrist[1] - shoulder[1]];
+  const far = Math.hypot(dx, dy) || 1;
+  const d = clamp(far, Math.abs(upper - fore) + 2, upper + fore - 0.5);
+  const end: Vec = [shoulder[0] + (dx / far) * d, shoulder[1] + (dy / far) * d];
+  const inner = Math.acos(clamp((upper * upper + d * d - fore * fore) / (2 * upper * d), -1, 1));
+  // Down is towards the ground: ahead the elbow hangs under the line, behind it does so on the other side.
+  const a = Math.atan2(dy, dx) + (dx >= 0 ? inner : -inner);
+  return { elbow: [shoulder[0] + Math.cos(a) * upper, shoulder[1] + Math.sin(a) * upper], wrist: end };
+}
+
+/** A robot, standing at `x`, facing `d` (1 right, -1 left). Two silhouettes and two colours: a client's round head with an aerial, a coding agent's square one with ears. */
+function robot(x: number, d: 1 | -1, role: Role, o: Pose, detail: Detail): Shape[] {
   const client = role === "client";
-  const sy = 1 - 0.09 * o.dip;
-  const sx = 1 + 0.07 * o.dip;
+  const [body, shade, light] = client ? [INK.clientBody, INK.clientShade, INK.clientLight] : [INK.body, INK.shade, INK.light];
+  const sy = 1 - 0.08 * o.dip;
+  const sx = 1 + 0.06 * o.dip;
+  const [c, s] = [Math.cos(o.lean * DEG), Math.sin(o.lean * DEG)];
   /** Its own coordinates (from the ground under it, ahead positive) to the box's. */
   const at = (px: number, py: number, w: number, h: number, r: number, turn: number, ink: number): Shape => {
-    const t = (o.lean * Math.PI) / 180;
     const [lx, ly] = [px * sx, py * sy];
-    return [x + d * (lx * Math.cos(t) - ly * Math.sin(t)), 144 + lx * Math.sin(t) + ly * Math.cos(t), w * sx, h * sy, r, d * (turn + o.lean), ink];
+    return [x + d * (lx * c - ly * s), 144 + lx * s + ly * c, w * sx, h * sy, r, d * (turn + o.lean), ink];
   };
-  const limb = (from: readonly [number, number], to: readonly [number, number], thick: number, ink: number): Shape => {
+  const bone = (from: Vec, to: Vec, thick: number, ink: number): Shape => {
     const [vx, vy] = [to[0] - from[0], to[1] - from[1]];
-    return at((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, Math.hypot(vx, vy) / 2 + thick, thick, thick, (Math.atan2(vy, vx) * 180) / Math.PI, ink);
+    return at((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, Math.hypot(vx, vy) / 2 + thick, thick, thick, Math.atan2(vy, vx) / DEG, ink);
+  };
+  /** An arm that ends in a hand: a palm, three fingers and a thumb. Closed, at the smallest detail, it is one mitten. */
+  const arm = (shoulder: Vec, k: Hand, ink: number, skin: number, fingers: boolean): Shape[] => {
+    const { elbow, wrist } = armOf(shoulder, k.at);
+    const out = [bone(shoulder, elbow, 4, ink), bone(elbow, wrist, 3.6, ink)];
+    const [px, py] = polar(k.palm, 4);
+    const palm: Vec = [wrist[0] + px, wrist[1] + py];
+    if (!fingers) return [...out, at(palm[0], palm[1], 6, 6, 6, 0, skin)];
+    out.push(at(palm[0], palm[1], 4.6, 5.2, 3.4, k.palm, skin));
+    for (const i of [-1, 0, 1]) {
+      // One finger points while the others fold; a fold shortens what is seen of a finger.
+      const long = i === 0 ? Math.max(1 - 0.55 * k.curl, k.point) : 1 - 0.55 * k.curl;
+      const [bx, by] = polar(k.palm, 3.4);
+      const [sideX, sideY] = polar(k.palm + 90, 3.4 * i);
+      const root: Vec = [palm[0] + bx + sideX, palm[1] + by + sideY];
+      const a = k.palm + i * (6 + 20 * k.spread);
+      const [mx, my] = polar(a, 3.4 * long);
+      const mid: Vec = [root[0] + mx, root[1] + my];
+      const [tx, ty] = polar(a - i * 34 * k.curl, 2.8 * long);
+      const tip: Vec = [mid[0] + tx, mid[1] + ty];
+      if (detail === 2) out.push(bone(root, mid, 1.75, skin), bone(mid, tip, 1.6, skin));
+      else out.push(bone(root, tip, 1.7, skin));
+    }
+    const [hx, hy] = polar(k.palm + 100 - 30 * k.curl, 7);
+    out.push(bone(palm, [palm[0] + hx, palm[1] + hy], 1.7, skin));
+    return out;
   };
   // The head turns on its neck, 58 above the ground.
-  const head = (px: number, py: number, w: number, h: number, r: number, ink: number, turn = 0): Shape => {
-    const t = (o.tilt * Math.PI) / 180;
-    return at(px * Math.cos(t) - py * Math.sin(t), -58 + px * Math.sin(t) + py * Math.cos(t), w, h, r, turn + o.tilt, ink);
-  };
-  const [gx, gy] = o.gaze;
+  const [hc, hs] = [Math.cos(o.tilt * DEG), Math.sin(o.tilt * DEG)];
+  const head = (px: number, py: number, w: number, h: number, r: number, ink: number, turn = 0): Shape => at(px * hc - py * hs, -58 + px * hs + py * hc, w, h, r, turn + o.tilt, ink);
+  const [gx, gy] = [clamp(o.gaze[0], -6, 6), clamp(o.gaze[1], -4, 4)];
+  /** Where the face is on the head: turned towards what it faces. */
+  const face = 3 * o.yaw;
   return [
-    [x, 145, 34 * sx, 3.5, 3.5, 0, INK.shadow],
-    limb([-15, -45], o.far, 4, INK.shade),
-    at(o.far[0], o.far[1], 6, 6, 6, 0, INK.shade),
-    at(-10, -5, 8, 5, 4, 0, INK.shade),
-    at(11, -5, 8, 5, 4, 0, INK.shade),
-    at(0, -55, 8, 6, 3, 0, INK.shade),
-    at(0, -31, 21, 22, 11, 0, INK.body),
-    at(0, -15, 21, 6, 6, 0, INK.shade),
+    [x, 145, 32 * sx, 3.5, 3.5, 0, INK.shadow],
+    ...arm([-14, -45], o.far, shade, shade, detail === 2),
+    at(-10, -5, 8, 5, 4, 0, shade),
+    at(11, -5, 8, 5, 4, 0, shade),
+    at(0, -55, 8, 6, 3, 0, shade),
+    at(0, -31, 21, 22, 11, 0, body),
+    at(0, -15, 21, 6, 6, 0, shade),
     ...(client
-      ? [head(0, -54, 1.7, 8, 1.7, INK.shade), head(0, -62, 4.5, 4.5, 4.5, INK.light), head(0, -24, 33, 24, 22, INK.body)]
-      : [head(-33, -21, 5, 11, 4, INK.shade), head(33, -21, 5, 11, 4, INK.shade), head(0, -23, 32, 23, 13, INK.body)]),
-    head(1, -39, 21, 2.6, 2.6, INK.light),
-    head(3, -20, 25, 13.5, client ? 13 : 9, INK.dark),
-    head(-6 + gx, -20 + gy, 3.6, 6.2 * o.lid, 3.6, INK.eye),
-    head(12 + gx, -20 + gy, 3.6, 6.2 * o.lid, 3.6, INK.eye),
+      ? [head(0, -54, 1.7, 8, 1.7, shade), head(0, -62, 4.5, 4.5, 4.5, light), head(0, -24, 33, 24, 22, body)]
+      : [head(-33 - face / 2, -21, 5, 11, 4, shade), head(33 - face / 2, -21, 5, 11, 4, shade), head(0, -23, 32, 23, 13, body)]),
+    head(face / 2, -39, 21, 2.6, 2.6, light),
+    head(face, -20, 25, 13.5, client ? 13 : 9, INK.dark),
+    ...(detail === 2 ? [head(face - 4, -30, 14, 0.9, 0.9, shade)] : []),
+    head(face - 9 + gx, -20 + gy, 3.6, 6.2 * o.lid, 3.6, INK.eye),
+    head(face + 9 + gx, -20 + gy, 3.6, 6.2 * o.lid, 3.6, INK.eye),
     // On its chest: lines of a record, or two brackets, the same from both sides. The prompt is Comforge's own mark.
-    ...(client ? [at(2, -36, 8, 1.6, 1.6, 0, INK.light), at(-1, -30, 5, 1.6, 1.6, 0, INK.light)] : [-1, 1].flatMap((e) => [at(7 * e, -35.8, 4, 1.5, 1.5, 42 * e, INK.light), at(7 * e, -30.8, 4, 1.5, 1.5, -42 * e, INK.light)])),
-    limb([15, -45], o.near, 4, INK.body),
-    at(o.near[0], o.near[1], 6.5, 6.5, 6.5, 0, INK.light),
+    ...(detail === 0 ? [] : client ? [at(0, -36, 7, 1.6, 1.6, 0, light), at(-2, -30, 5, 1.6, 1.6, 0, light)] : [-1, 1].flatMap((e) => [at(7 * e, -35.8, 4, 1.5, 1.5, 42 * e, light), at(7 * e, -30.8, 4, 1.5, 1.5, -42 * e, light)])),
+    ...arm([14, -45], o.near, body, light, detail > 0),
   ];
 }
 
@@ -123,26 +216,46 @@ function thing(x: number, role: Role, mark: number, failed: boolean): Shape[] {
   if (role === "request") return [ground, [x, 100, 31, 42, 7, 0, INK.panel], [x - 11, 100, 2.4, 20, 2.4, 0, INK.line], [x - 11, 80, 6, 6, 6, 0, INK.line], [x - 11, 121, 6, 6, 6, 0, INK.line], [x + 11, 104, 2.4, 16, 2.4, 0, INK.line], [x + 5, 86, 7, 2.4, 2.4, 0, INK.line], [x + 11, 121, 6, 6, 6, 0, INK.line]];
   if (role === "checks") {
     const tick: Shape[] = failed
-      ? [[x, 96, 15 * mark, 3.4, 3.4, 45, INK.stop], [x, 96, 15 * mark, 3.4, 3.4, -45, INK.stop]]
-      : [[x - 7, 100, 8 * mark, 3.4, 3.4, 45, INK.ok], [x + 5, 95, 14 * mark, 3.4, 3.4, -48, INK.ok]];
+      ? [[x, 100, 14 * mark, 3.4, 3.4, 45, INK.stop], [x, 100, 14 * mark, 3.4, 3.4, -45, INK.stop]]
+      : [[x - 7, 104, 8 * mark, 3.4, 3.4, 45, INK.ok], [x + 5, 99, 14 * mark, 3.4, 3.4, -48, INK.ok]];
     // A gate: two posts, a beam, and a window that shows a mark or nothing.
-    return [ground, [x - 34, 104, 5, 40, 3, 0, INK.line], [x + 34, 104, 5, 40, 3, 0, INK.line], [x, 66, 39, 6, 4, 0, INK.line], [x, 97, 26, 22, 8, 0, INK.panel], ...(mark > 0 ? tick : [])];
+    return [ground, [x - 34, 104, 5, 40, 3, 0, INK.line], [x + 34, 104, 5, 40, 3, 0, INK.line], [x, 66, 39, 6, 4, 0, INK.line], [x, 101, 26, 22, 8, 0, INK.panel], ...(mark > 0 ? tick : [])];
   }
   // A folder with a history of its own: not a server.
   return [ground, [x - 19, 74, 20, 11, 6, 0, INK.line], [x, 106, 42, 36, 8, 0, INK.line], [x, 112, 42, 30, 8, 0, INK.panel], [x - 11, 112, 2.4, 14, 2.4, 0, INK.line], [x, 108, 12, 2.4, 2.4, -32, INK.line], [x - 11, 98, 5, 5, 5, 0, INK.line], [x - 11, 126, 5, 5, 5, 0, INK.line], [x + 11, 101, 5, 5, 5, 0, INK.line]];
 }
 
-const LEFT = 62;
-const RIGHT = BOX.w - LEFT;
-export function shapesOf(h: Handoff, p: number): Shape[] {
+/** The way with its direction, the boundary of a stop, and the token: a small sheet, the same for everything that passes. */
+function between(h: Handoff, p: number): Shape[] {
+  const { y, reach, token } = WAY;
+  const [a, b] = [LEFT + reach - token - 4, RIGHT - reach + token + 4];
+  const d = flipped(h) ? -1 : 1;
+  const tip = d > 0 ? b : a;
+  const stopped = h.outcome === "blocked" || (!h.isKnown && h.outcome === "unknown");
+  const [x] = tokenAt(h, p);
+  const stretch = (l: number, r: number): Shape => [(l + r) / 2, y, (r - l) / 2, 1, 1, 0, INK.line];
+  return [
+    // Beyond a boundary the way was not taken: it is broken there.
+    ...(stopped ? [stretch(a, BARRIER.x), ...[0.2, 0.5, 0.8].map((t) => stretch(mix(BARRIER.x, b, t) - 6, mix(BARRIER.x, b, t) + 6))] : [stretch(a, b)]),
+    [tip - 3 * d, y - 3, 5, 1, 1, 45 * d, INK.line],
+    [tip - 3 * d, y + 3, 5, 1, 1, -45 * d, INK.line],
+    ...(stopped ? [[BARRIER.x, 86, 1.6, 56, 1.6, 0, h.outcome === "blocked" ? INK.stop : INK.line] as Shape] : []),
+    [x, y, token, token, 5, 0, INK.mark],
+    [x, y, token - 1.8, token - 1.8, 3.6, 0, INK.page],
+    [x, y - 3.4, 5.4, 1.2, 1.2, 0, INK.mark],
+    [x - 1.4, y + 2.4, 4, 1.2, 1.2, 0, INK.mark],
+  ];
+}
+
+export function shapesOf(h: Handoff, p: number, detail: Detail = 1): Shape[] {
   const back = flipped(h);
   const end = (role: Role, giver: boolean): Shape[] => {
     const left = giver !== back;
     const x = left ? LEFT : RIGHT;
-    if (role === "client" || role === "coder") return robot(x, left ? 1 : -1, role, poseOf(h, giver, p));
-    // The mark is the record's: a pass when the thing has arrived, a failure that was there before it went back.
+    if (role === "client" || role === "coder") return robot(x, left ? 1 : -1, role, poseOf(h, giver, p), detail);
+    // The mark is the record's: a pass once the token has arrived, a failure that was there before it went back.
     const passed = h.outcome === "complete" && !giver;
-    return thing(x, role, passed ? span(p, 0.74, 0.96) : back && giver ? 1 : 0, back);
+    return thing(x, role, passed ? span(p, 0.78, 0.96) : back && giver ? 1 : 0, back);
   };
-  return [...end(h.srcRole, true), ...end(h.dstRole, false)];
+  return [...between(h, p), ...end(h.srcRole, true), ...end(h.dstRole, false)];
 }

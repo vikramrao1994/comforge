@@ -115,6 +115,46 @@ test.describe("layout", () => {
     await expect(page.locator("#connected-agents").getByTestId("shared-repository")).toHaveCount(1);
   });
 
+  test("on the smallest phones the claim, both actions and a whole step are in the first screen", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      const scene = page.getByTestId("context-scene");
+      await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+      for (const name of ["Get started", "See the handoff"])
+        await expect(page.getByRole("link", { name, exact: true }).first()).toBeInViewport({
+          ratio: 1,
+        });
+      await expect(scene.locator(".stage-box")).toBeInViewport({ ratio: 1 });
+      await expect(scene.locator(".stage-names b")).toBeInViewport({ ratio: 1 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      ).toBeLessThanOrEqual(0);
+      for (const tab of await scene.getByRole("tab").all()) {
+        const box = await tab.boundingBox();
+        expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+      }
+    }
+    // Text at twice its size: nothing is cut off at the side.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    expect(
+      await page.evaluate(() => {
+        const s = document.querySelector("[data-testid=stage]") as HTMLElement;
+        return [...s.querySelectorAll(".stage-names > *")].every(
+          (e) => (e as HTMLElement).scrollWidth <= (e as HTMLElement).clientWidth + 2,
+        );
+      }),
+    ).toBe(true);
+  });
+
   test("display sizes follow the scale: 36–48 px on a phone, chapter headings 48–72 px on a desktop", async ({
     page,
   }) => {
@@ -390,11 +430,10 @@ test.describe("the handoff scene", () => {
         new Promise<{ pictures: number; places: number[] }>((done) => {
           const drawn = new Set<string>();
           const places: number[] = [];
-          const until = performance.now() + 1_100;
+          const until = performance.now() + 1_200;
           const look = () => {
             drawn.add(root.querySelector(".stage svg")?.innerHTML ?? "");
-            const box = root.querySelector(".stage-box") as HTMLElement;
-            places.push(Number(box.style.getPropertyValue("--t")));
+            places.push(Number(root.querySelector("[data-testid=stage] .i14")?.getAttribute("x")));
             if (performance.now() < until) requestAnimationFrame(look);
             else done({ pictures: drawn.size, places });
           };
@@ -409,14 +448,23 @@ test.describe("the handoff scene", () => {
   const edges = (page: Page) =>
     stage(page).evaluate((s) => {
       const x = s.getBoundingClientRect();
-      const of = (q: string) => s.querySelector(q)?.getBoundingClientRect();
-      const [thing, stop] = [of(".stage-packet"), of(".stage-stop")];
+      const of = (e: Element | null | undefined) => e?.getBoundingClientRect();
+      // The token's outline, the bar of a boundary (tall and thin), its label, and what is under them.
+      const token = of(s.querySelector(".i14"));
+      const bar = of(
+        [...s.querySelectorAll("rect")].find((r) => r.getAttribute("height") === "112"),
+      );
+      const label = of(s.querySelector(".stage-stop"));
       return {
         width: x.width,
-        left: (thing?.left ?? 0) - x.left,
-        right: (thing?.right ?? 0) - x.left,
-        stop: stop ? stop.left - x.left : null,
-        stopEnd: stop ? stop.right - x.left : 0,
+        left: (token?.left ?? 0) - x.left,
+        right: (token?.right ?? 0) - x.left,
+        stop: bar ? bar.left - x.left : null,
+        stopEnd: label ? label.right - x.left : 0,
+        texts: [...s.querySelectorAll(".stage-names > *")].map((e) => {
+          const b = e.getBoundingClientRect();
+          return [b.left - x.left, b.right - x.left, (e as HTMLElement).scrollWidth <= b.width + 1];
+        }) as [number, number, boolean][],
       };
     });
 
@@ -433,7 +481,7 @@ test.describe("the handoff scene", () => {
     expect(await stage(page).innerHTML()).toBe(still);
     // With its receiver, on the right half.
     const at = await edges(page);
-    expect(at.right).toBeGreaterThan(at.width * 0.7);
+    expect(at.right).toBeGreaterThan(at.width * 0.68);
   });
 
   test("a stop ends before its boundary, and what comes back goes the other way", async ({
@@ -445,22 +493,24 @@ test.describe("the handoff scene", () => {
     expect(blocked.pictures).toBeGreaterThan(3);
     await rest(page);
     await expect(scene(page).locator(".stage-stop")).toHaveText("3 blocking");
-    await expect(scene(page).locator(".stage-names")).toHaveText(/Pull request\s*not reached/);
+    await expect(scene(page).locator(".stage-names")).toHaveText(
+      /Coding agent\s*Weakened guard\s*Pull request\s*not reached/,
+    );
     await expect(scene(page)).toContainText(
       "Comforge publishes nothing until its checks pass on this exact head.",
     );
     const back = await watch(page, "Revise");
     await expect(stage(page)).toHaveAttribute("data-way", "back");
     // From the right to the left, and only that way.
-    // The first frame seen may be a late one.
-    expect(back.places[0]).toBeGreaterThan(0.5);
-    expect(back.places.at(-1)).toBe(0);
+    expect(back.places[0]).toBeGreaterThan((back.places.at(-1) as number) + 60);
     expect([...back.places].sort((a, b) => b - a)).toEqual(back.places);
     await scene(page).getByRole("tab", { name: "Deliver" }).click();
     await expect(scene(page)).toContainText("You review and merge. Comforge never merges.");
     // No tick on a pull request that waits.
     await rest(page);
     await expect(stage(page).locator(".i8, .i9")).toHaveCount(0);
+    // The step that is there can be played again.
+    expect((await watch(page, "Deliver")).pictures).toBeGreaterThan(3);
   });
 
   test("what was stopped never touches its boundary, and the repository stays where it is, at every width", async ({
@@ -485,6 +535,17 @@ test.describe("the handoff scene", () => {
         await rest(page);
         const e = await edges(page);
         expect([width, name, e.left >= 0 && e.right <= e.width]).toEqual([width, name, true]);
+        // Names and label: beside each other, none cut.
+        for (const [k, t] of e.texts.entries()) {
+          expect([width, name, k, t[2], t[0] >= -1 && t[1] <= e.width + 1]).toEqual([
+            width,
+            name,
+            k,
+            true,
+            true,
+          ]);
+          if (k > 0) expect(t[0]).toBeGreaterThanOrEqual((e.texts[k - 1]?.[1] ?? 0) - 1);
+        }
         if (e.stop !== null) {
           expect(e.right, `${width} ${name}`).toBeLessThan(e.stop);
           expect(e.stopEnd, `${width} ${name}`).toBeLessThanOrEqual(e.width);
@@ -547,17 +608,14 @@ test.describe("the handoff scene", () => {
     }
     await rest(page);
     const picture = () =>
-      stage(page)
-        .locator(".stage-box")
-        .evaluate((b) => [
-          b.getAttribute("style"),
-          ...[...b.querySelectorAll("rect")].map((r) =>
-            [...r.attributes]
-              .map((a) => `${a.name}=${a.value}`)
-              .sort()
-              .join(" "),
-          ),
-        ]);
+      stage(page).evaluate((s) =>
+        [...s.querySelectorAll("rect")].map((r) =>
+          [...r.attributes]
+            .map((a) => `${a.name}=${a.value}`)
+            .sort()
+            .join(" "),
+        ),
+      );
     const after = await picture();
     // The same picture as when nothing was interrupted.
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -575,7 +633,13 @@ test.describe("the handoff scene", () => {
     await rest(page);
     await page.getByTestId("scene-play").click();
     await expect(stage(page)).toHaveAttribute("data-moving", "true", { timeout: 1_000 });
+    // Stop is a stop: whole at once, on the step where it was, and nothing goes on.
     await page.getByTestId("scene-play").click();
+    await expect(stage(page)).not.toHaveAttribute("data-moving", { timeout: 200 });
+    const stopped = await stage(page).locator("svg").innerHTML();
+    await page.waitForTimeout(3_600);
+    await expect(scene(page)).toHaveAttribute("data-scene", "plan");
+    expect(await stage(page).locator("svg").innerHTML()).toBe(stopped);
     // The hero's action is one press: it is not kept for the next visit.
     await page.getByRole("link", { name: "See the handoff" }).click();
     await expect(page.getByTestId("scene-play")).toHaveAttribute("aria-label", "Stop the handoff");
@@ -589,7 +653,7 @@ test.describe("the handoff scene", () => {
   });
 
   // WebGPU (R4) is an addition: the counts hold with a device and without one.
-  test("nothing of WebGPU is asked for or loaded before a step is set in motion, and never with reduced motion", async ({
+  test("WebGPU is off: it is neither asked for nor loaded, whatever moves, until the address asks for it", async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -624,8 +688,15 @@ test.describe("the handoff scene", () => {
     await scene(page).getByRole("tab", { name: "Blocked" }).click();
     await page.waitForTimeout(300);
     expect([await asked(), code.length]).toEqual([0, 0]);
-    // With motion it is asked for once; there is no adapter, and the picture is still the page's own.
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    await scene(page).getByRole("tab", { name: "Revise" }).click();
+    await page.waitForTimeout(900);
+    expect([await asked(), code.length]).toEqual([0, 0]);
+    // Asked for in the address: with a step that moves, once; there is no adapter, and the picture is the page's own.
+    await page.goto("/?renderer=webgpu");
+    await live(page);
+    await page.waitForTimeout(500);
+    expect([await asked(), code.length]).toEqual([0, 0]);
     await scene(page).getByRole("tab", { name: "Verify" }).click();
     await expect.poll(asked).toBe(1);
     expect(code.length).toBe(1);

@@ -6,7 +6,21 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { prepareShader } from "@vgpu/wgsl/prepare";
 import { describe, expect, it } from "vitest";
-import { DURATION_MS, flipped, packetAt, shapesOf } from "../../app/utils/handoffMotion";
+import {
+  armOf,
+  BARRIER,
+  BONES,
+  DURATION_MS,
+  flipped,
+  INK,
+  INKS,
+  MAX_SHAPES,
+  packetAt,
+  type Shape,
+  shapesOf,
+  tokenAt,
+  WAY,
+} from "../../app/utils/handoffMotion";
 import { type Handoff, handoffOf, OUTCOMES, saidOf } from "../../app/utils/handoffProjection";
 import { CAPABILITIES, CONTEXT } from "../../app/utils/homepage";
 import { buildScenarios } from "../../lib/scenarios";
@@ -249,10 +263,14 @@ describe("what may be drawn of a scene (utils/handoffProjection.ts)", () => {
 describe("how it moves (utils/handoffMotion.ts)", () => {
   const all = [...hero, ...blocks].map(handoffOf);
   const at = (h: Handoff, p: number) => JSON.stringify(shapesOf(h, p));
-  const mark = (h: Handoff, p: number) => shapesOf(h, p).filter((s) => s[6] >= 8 && s[2] > 0);
+  const mark = (h: Handoff, p: number) =>
+    shapesOf(h, p).filter(
+      // The boundary of a stop has the ink of a stop too, and is no mark.
+      (s) => (s[6] === INK.ok || s[6] === INK.stop) && s[2] > 0 && s[0] !== BARRIER.x,
+    );
   it("is one finite movement", () => {
     expect(DURATION_MS).toBeGreaterThanOrEqual(520);
-    expect(DURATION_MS).toBeLessThanOrEqual(650);
+    expect(DURATION_MS).toBeLessThanOrEqual(800);
   });
   it("goes from its source to the end of its way, and never back", () => {
     for (const h of all.filter((x) => x.isKnown)) {
@@ -283,7 +301,12 @@ describe("how it moves (utils/handoffMotion.ts)", () => {
     for (const h of all.filter((x) => x.isKnown)) {
       // The left half and the right half of the box are the two ends.
       const half = (p: number, left: boolean) =>
-        JSON.stringify(shapesOf(h, p).filter((s) => s[0] < 235 === left && s[6] < 8));
+        JSON.stringify(
+          shapesOf(h, p).filter(
+            (s) =>
+              s[0] < 235 === left && ![INK.ok, INK.stop, INK.page, INK.mark].includes(s[6] as 8),
+          ),
+        );
       for (const [role, left] of [
         [h.srcRole, !flipped(h)],
         [h.dstRole, flipped(h)],
@@ -295,19 +318,78 @@ describe("how it moves (utils/handoffMotion.ts)", () => {
         ]);
     }
   });
-  it("draws whole numbers of finite shapes that the shader has room for", () => {
+  it("draws finite shapes that the shader has room for, at every detail and moment", () => {
     const shader = readFileSync(path.resolve(__dirname, "../../app/gpu/handoff.wgsl"), "utf8");
-    const room = (Number(/params: array<vec4f, (\d+)>/.exec(shader)?.[1]) - 12) / 2;
+    const room = (Number(/params: array<vec4f, (\d+)>/.exec(shader)?.[1]) - 2 - INKS) / 2;
+    expect(room).toBe(MAX_SHAPES);
     for (const h of all)
-      for (let i = 0; i <= 20; i++) {
-        const shapes = shapesOf(h, i / 20);
-        expect(shapes.length).toBeLessThanOrEqual(room);
-        for (const s of shapes) {
-          expect(s.every(Number.isFinite)).toBe(true);
-          expect(Math.min(s[2], s[3])).toBeGreaterThanOrEqual(0);
-          expect(s[6]).toBeLessThan(10);
+      for (const detail of [0, 1, 2] as const)
+        for (let i = 0; i <= 40; i++) {
+          const shapes = shapesOf(h, i / 40, detail);
+          expect(shapes.length).toBeLessThanOrEqual(MAX_SHAPES);
+          for (const s of shapes) {
+            expect(s.every(Number.isFinite)).toBe(true);
+            expect(Math.min(s[2], s[3])).toBeGreaterThanOrEqual(0);
+            expect(s[6]).toBeLessThan(INKS);
+          }
         }
+  });
+  /** What a shape covers, its round corners and its turn taken into account. */
+  const extent = ([x, y, w, h, r, turn]: Shape) => {
+    const a = (turn * Math.PI) / 180;
+    const [c, s] = [Math.abs(Math.cos(a)), Math.abs(Math.sin(a))];
+    const k = Math.min(r, w, h);
+    const [ex, ey] = [c * (w - k) + s * (h - k) + k, s * (w - k) + c * (h - k) + k];
+    return { l: x - ex, r: x + ex, t: y - ey, b: y + ey };
+  };
+  const BODY = [1, 2, 3, 10, 11, 12];
+  it("no part of an agent lies on the token or crosses a boundary, from the first frame to the last", () => {
+    for (const h of all)
+      for (const detail of [0, 1, 2] as const)
+        for (let i = 0; i <= 200; i++) {
+          const p = i / 200;
+          const [x] = tokenAt(h, p);
+          for (const e of shapesOf(h, p, detail)
+            .filter((s) => BODY.includes(s[6]))
+            .map(extent)) {
+            const level = e.b > WAY.y - WAY.token && e.t < WAY.y + WAY.token;
+            const apart = Math.max(x - WAY.token - e.r, e.l - x - WAY.token);
+            if (level) expect(apart, `${h.stageId} ${p}`).toBeGreaterThanOrEqual(0);
+            if (h.outcome === "blocked") expect(e.r, h.stageId).toBeLessThan(BARRIER.x - 100);
+          }
+        }
+  });
+  it("a hand meets what it receives, and what was stopped keeps its distance from the boundary", () => {
+    for (const id of ["build", "return"]) {
+      const h = all.find((x) => x.stageId === id) as Handoff;
+      const [x] = tokenAt(h, 1);
+      const gaps = shapesOf(h, 1, 1)
+        .filter((s) => BODY.includes(s[6]))
+        .map(extent)
+        .filter((e) => e.b > WAY.y && e.t < WAY.y)
+        .map((e) => Math.max(x - WAY.token - e.r, e.l - x - WAY.token));
+      expect(Math.min(...gaps), id).toBeLessThan(4);
+    }
+    for (const h of all.filter((x) => x.outcome === "blocked"))
+      for (let i = 0; i <= 100; i++)
+        expect(BARRIER.x - (tokenAt(h, i / 100)[0] + WAY.token)).toBeGreaterThanOrEqual(
+          BARRIER.gap,
+        );
+  });
+  it("an arm has two bones of constant length, wherever its hand is asked to be", () => {
+    for (let x = -60; x <= 60; x += 7)
+      for (let y = -90; y <= 0; y += 7) {
+        const { elbow, wrist } = armOf([14, -45], [x, y]);
+        expect(Math.hypot(elbow[0] - 14, elbow[1] + 45)).toBeCloseTo(BONES.upper, 6);
+        const d = Math.hypot(wrist[0] - elbow[0], wrist[1] - elbow[1]);
+        expect(d).toBeCloseTo(BONES.fore, 6);
       }
+  });
+  it("a planning client and a coding agent differ in shape and in colour", () => {
+    const inks = (id: string) =>
+      new Set(shapesOf(all.find((h) => h.stageId === id) as Handoff, 1).map((s) => s[6]));
+    expect(inks("plan").has(INK.clientBody) && !inks("plan").has(INK.body)).toBe(true);
+    expect(inks("build").has(INK.body) && !inks("build").has(INK.clientBody)).toBe(true);
   });
   it("the shader is one that vgpu can prepare, with one binding", () => {
     const shader = readFileSync(path.resolve(__dirname, "../../app/gpu/handoff.wgsl"), "utf8");

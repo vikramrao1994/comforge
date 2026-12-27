@@ -3,7 +3,7 @@
  * motion. One device, one canvas, one pipeline; it holds no clock and draws only when told to.
  */
 import { effect, frame, type Gpu, init, surface } from "vgpu";
-import { BOX, type Shape } from "../utils/handoffMotion";
+import { BOX, INKS, MAX_SHAPES, type Shape } from "../utils/handoffMotion";
 import shader from "./handoff.wgsl";
 
 export interface StagePainter {
@@ -11,7 +11,8 @@ export interface StagePainter {
   paint(shapes: readonly Shape[]): Promise<boolean>;
   dispose(): void;
 }
-const MAX_SHAPES = 48;
+/** Where the shapes begin in the uniform array (handoff.wgsl). */
+const FIRST = 2 + INKS;
 /** The whole picture: about 512 by 384 physical pixels, whatever the screen. */
 const MAX_PIXELS = 512 * 384;
 
@@ -19,7 +20,7 @@ const MAX_PIXELS = 512 * 384;
 function inksOf(el: Element): number[][] {
   const probe = el.appendChild(document.createElement("i"));
   const c = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
-  const inks = Array.from({ length: 10 }, (_, i) => {
+  const inks = Array.from({ length: INKS }, (_, i) => {
     if (!c) return [0, 0, 0, 0];
     c.clearRect(0, 0, 1, 1);
     probe.style.color = `var(--ink-${i})`;
@@ -60,23 +61,21 @@ export async function createStagePainter(canvas: HTMLCanvasElement, onFailure: (
       const v = params[at];
       if (v) [v[0], v[1], v[2], v[3]] = [a, b, c, d];
     };
-    let clean: Promise<boolean> | null = null;
     return {
       dispose: () => gpu.dispose(),
       paint(shapes) {
-        const count = Math.min(shapes.length, MAX_SHAPES);
+        const count = shapes.length;
+        if (count > MAX_SHAPES) throw new Error("too many shapes");
         put(0, size[0] / BOX.w, BOX.y, count, 0);
         for (let i = 0; i < count; i++) {
           const [x, y, w, h, r, turn, ink] = shapes[i] as Shape;
           const t = (turn * Math.PI) / 180;
-          put(12 + 2 * i, x, y, w, h);
-          put(13 + 2 * i, Math.cos(t), Math.sin(t), r, ink);
+          put(FIRST + 2 * i, x, y, w, h);
+          put(FIRST + 1 + 2 * i, Math.cos(t), Math.sin(t), r, ink);
         }
         figures.set({ params });
         frame(gpu, (f) => f.pass(out, figures));
-        // The first frame is waited for; an error of a later one is told to `onFailure`.
-        clean ??= gpu.settled().then(() => !failed);
-        return clean;
+        return gpu.settled().then(() => !failed);
       },
     };
   } catch (error) {

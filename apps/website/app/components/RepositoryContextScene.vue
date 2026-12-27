@@ -5,12 +5,12 @@
  * reader or played once from the first to the last. A replay of records: nothing here runs a command,
  * reaches an agent or sends a request. What may be drawn of a step is utils/handoffProjection.ts, how
  * it moves is utils/handoffMotion.ts, on one clock that runs only while a step moves (useOneMovement). The
- * SVG is the picture; WebGPU may redraw the same shapes over it once a step was set in motion
- * (useStagePainter), and nothing depends on that.
+ * SVG is the picture; WebGPU can redraw the same shapes over it, off by default (useStagePainter), and
+ * nothing depends on that.
  *
  * The server's HTML is a complete, readable scene, and every step is in the disclosure under it, so
  * nothing needs JavaScript. A step moves only when the reader chose it or is playing: never on load,
- * off screen, in a hidden page, with reduced motion, or again when it is chosen twice. Playing stops at
+ * off screen, in a hidden page or with reduced motion. Choosing it again plays it again. Playing stops at
  * the last step, on any choice, when the scene leaves the screen and on unmount; it never catches up.
  */
 import data from "../../.generated/data/scenes.json";
@@ -38,54 +38,57 @@ const { visible } = useSceneVisibility(root);
 const scene = computed(() => SCENES[at.value] ?? UNKNOWN_SCENE);
 const handoff = computed(() => handoffOf(scene.value));
 const { canvas, wanted, lit, ask, paint, drop } = useStagePainter();
-const drawn = () => shapesOf(handoff.value, progress.value);
+const drawn = () => shapesOf(handoff.value, progress.value, 2);
 /** How far the step on screen has come: 1 is its still picture, and the server's. */
 const { progress, start, settle } = useOneMovement(DURATION_MS, (between) => paint(drawn(), between));
 let timer: ReturnType<typeof setTimeout> | null = null;
 
-function stop() {
+/** Play goes no further. */
+function quiet() {
   if (timer) clearTimeout(timer);
   timer = null;
   playing.value = false;
 }
+/** Stop: the step on screen is whole at once, and nothing is left to run, to draw or to arrive. */
+function stop() {
+  quiet();
+  // The canvas first: then settling draws nothing on it.
+  drop();
+  settle();
+}
 /** The step on screen, moved once, if it may move: else its still picture is there at once. */
-function move() {
-  if (reduced.value || !visible.value || !handoff.value.isKnown) {
-    settle();
-    return paint(drawn());
-  }
+function move(gesture: boolean) {
+  if (reduced.value || !visible.value || !handoff.value.isKnown) return stop();
   start();
   // Its first frame is its own, on every device: never the step before under new names.
+  void ask(gesture, drawn);
   paint(drawn());
-  void ask(drawn);
 }
-function show(i: number) {
-  if (i === at.value) return;
+function show(i: number, gesture: boolean) {
   used.value = true;
   at.value = i;
-  move();
+  move(gesture);
 }
+/** Also the step that is there: then it is played again. */
 function choose(i: number) {
-  stop();
-  show(i);
+  quiet();
+  show(i, true);
 }
 function schedule() {
   timer = setTimeout(() => {
     // Started off screen (the hero's action, on a phone), or left since: nothing goes on unseen.
     if (!visible.value || at.value >= SCENES.length - 1) return stop();
-    show(at.value + 1);
-    if (at.value >= SCENES.length - 1) return stop();
+    show(at.value + 1, false);
+    if (at.value >= SCENES.length - 1) return quiet();
     schedule();
   }, DWELL_MS);
 }
 /** From the first step to the last, once. With reduced motion the last step is simply there. */
 function play() {
   if (playing.value) return stop();
-  stop();
-  if (reduced.value) return show(SCENES.length - 1);
-  // Also from the first step: a press is answered at once, and a replay is a replay.
-  if (at.value === 0) move();
-  else show(0);
+  quiet();
+  if (reduced.value) return show(SCENES.length - 1, true);
+  show(0, true);
   playing.value = true;
   schedule();
 }
@@ -99,20 +102,9 @@ async function onKey(event: KeyboardEvent) {
   await nextTick();
   root.value?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
 }
-watch(visible, (v) => {
-  if (!v) {
-    stop();
-    // What was under way is where it ends; nothing is left to play on return.
-    settle();
-    drop();
-  }
-});
-watch(reduced, (r) => {
-  if (!r) return;
-  stop();
-  settle();
-  drop();
-});
+// What was under way is where it ends; nothing is left to play on return.
+watch(visible, (v) => !v && stop());
+watch(reduced, (r) => r && stop());
 /** The hero's second action: a press before this is live is played once it is, and each press only once. */
 const asked = useState("comforge-handoff-asked", () => 0);
 onMounted(() => {
@@ -127,18 +119,18 @@ onMounted(() => {
     { immediate: true },
   );
 });
-onBeforeUnmount(stop);
+onBeforeUnmount(quiet);
 </script>
 
 <template>
   <figure id="handoff" ref="root" class="context-scene plate scroll-mt-24" data-testid="context-scene" :data-scene="scene.id">
-    <figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <span class="text-lg font-semibold tracking-tight text-highlighted sm:text-xl">{{ CONTEXT.heading }}</span>
-      <span class="text-xs text-toned">Steps of three recorded runs, not live</span>
+    <figcaption class="flex flex-wrap items-baseline justify-between gap-x-3">
+      <span class="font-semibold tracking-tight text-highlighted max-[359px]:sr-only sm:text-xl">{{ CONTEXT.heading }}</span>
+      <span class="text-xs text-toned">Three recorded runs, not live</span>
     </figcaption>
 
     <!-- The steps before what they show: read and tabbed in that order. -->
-    <div class="mt-4 flex items-center gap-2">
+    <div class="mt-2 flex items-center gap-1 sm:mt-4 sm:gap-2">
       <div class="context-stages" role="tablist" aria-label="Steps of the handoff" @keydown="onKey">
         <button
           v-for="(s, i) in SCENES"
@@ -157,7 +149,7 @@ onBeforeUnmount(stop);
     </div>
 
     <div id="handoff-panel" role="tabpanel" :aria-labelledby="`handoff-${scene.id}`">
-      <HandoffStage :scene="scene" :progress="progress" class="mt-3" :data-moving="progress < 1 || undefined" :data-lit="lit || undefined" data-testid="stage">
+      <HandoffStage :scene="scene" :progress="progress" class="mt-2 sm:mt-3" :data-moving="progress < 1 || undefined" :data-lit="lit || undefined" data-testid="stage">
         <canvas v-if="wanted" ref="canvas" class="stage-canvas" />
       </HandoffStage>
       <!-- What stays, under every step: the same four things, the ones this step uses marked. -->
@@ -195,13 +187,14 @@ onBeforeUnmount(stop);
 <style>
 /* Not scoped: its class names are its own, and an attribute on every element costs the homepage document,
    which has a budget (#227, R3). */
-.context-scene { padding: 1rem; background: var(--ui-bg); min-width: 0; }
+.context-scene { padding: 0.75rem; background: var(--ui-bg); min-width: 0; }
 @media (min-width: 640px) { .context-scene { padding: 1.25rem 1.5rem 0.75rem; } }
 .stage-ground { margin-top: 0.75rem; padding: 0.75rem; border-radius: var(--radius-group); background: var(--surface-inset); }
 .stage-words { margin-top: 0.75rem; min-height: 11rem; }
 @media (min-width: 640px) { .stage-words { min-height: 6.25rem; } .context-scene .scene-line { flex-wrap: nowrap; } .context-scene .scene-line span { flex: none; } }
 .stage-text { color: var(--ui-text-highlighted); }
 .context-kept { display: flex; align-items: center; gap: 0.375rem; min-width: 0; min-height: 2.75rem; padding: 0.25rem 0.5rem; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--ui-bg); color: var(--ui-text-toned); font-size: 0.8125rem; transition: border-color var(--motion-base) var(--motion-ease-standard), color var(--motion-base) var(--motion-ease-standard); }
+@media (max-width: 359px) { .context-kept { font-size: 0.75rem; padding-inline: 0.375rem; } }
 .context-kept:hover { border-color: var(--ui-text-toned); }
 .context-kept:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 1px; }
 /* Used by this step: told by its weight and edge, and in words to assistive technology. */

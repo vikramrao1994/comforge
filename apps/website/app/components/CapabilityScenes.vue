@@ -17,7 +17,7 @@ const blocks = CAPABILITIES.map((c) => ({ ...c, scene: SCENES.find((s) => s.id =
   <ul class="capabilities" data-testid="capabilities">
     <li v-for="c in blocks" :key="c.id" class="capability" :data-capability="c.id">
       <h3 class="text-xl font-semibold tracking-tight text-highlighted">{{ c.title }}</h3>
-      <HandoffStage :scene="c.scene" class="mt-4" />
+      <HandoffStage :scene="c.scene" :detail="0" class="mt-4" />
       <p class="mt-3 text-toned">{{ c.scene.text }}</p>
       <p class="capability-foot">
         <span>{{ wordOf(c.scene) }} · {{ ORIGINS[c.scene.origin] }}</span>
