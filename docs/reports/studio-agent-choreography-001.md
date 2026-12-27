@@ -684,6 +684,27 @@ and one unit test failed; alone all three passed, the browser ones in 16 of 16 r
 | R2.5 | Script and stylesheet within 5 % | 408,693 and 317,977 bytes: +4.7 % and +3.2 % | PASS; the script has 1.2 kB of room left |
 | R2.5 | Native Linux measurements, a packaged recording, a near-cap artifact | CI builds, tests and smokes Linux | **UNAVAILABLE** here |
 
+## Release
+
+Studio 0.1.13 was published on 27 December 2026 from `2dea25c6`, the merge of #228, as
+[`desktop/v0.1.13`](https://github.com/vikramrao1994/comforge/releases/tag/desktop%2Fv0.1.13): a pre-release, signed ad
+hoc and not notarized, as before. The four installers were downloaded without a credential and match the release
+record and both checksum files; the tag names that commit. The record is `releases/desktop/0.1.13.json`; the
+update feed follows it.
+
+The first attempt did not start. `main`'s CI had failed in one browser test that this work had not changed: it
+read the saved configuration once, right after the import that is written before it, and a slow machine had not
+written it yet. The release reads that result first and refused. The owner ran CI again, then the release. The
+test now waits for the second write.
+
+One thing is open. In one run of CI on the pull request of this record, WebKit on Linux saw the thing passed at its
+receiver for a frame before it set off. Forty repeats on Linux did not show it again, so whether the window
+flickers or the engine misreports a frame is not known.
+
+The website's Studio page, its 24 captures and its tour are of 0.1.13. The tour's running job now carries the
+record that a process ran: without it, this version says "Start not confirmed", as it should. The captures' quality
+went from 0.64 to 0.61 to stay within their 2 MB budget.
+
 ## Limitations and reproduction
 
 - **R2: a record change is painted at 102.5 ms, over the 100 ms budget**, as in 0.1.12 (101) and R1.
@@ -736,7 +757,6 @@ and one unit test failed; alone all three passed, the browser ones in 16 of 16 r
 - **Not stressed again**: a large audit and a large artifact, which this change does not touch.
 - **The knowledge scene's words** (that it is about the search that ran, not what was typed since) are
   in the view and have no test of their own; the outcome it shows does.
-- **The website** still shows 0.1.12 until the records pull request.
 - **The site's search index budget was raised**, by the owner, from 250,000 to 260,000 B gzip. `main`
   stood 40 B under it, so no new page could be added. This report was first cut to six sections to
   take less of the index (1.8 kB of entry instead of 3.8), and still did not fit.
