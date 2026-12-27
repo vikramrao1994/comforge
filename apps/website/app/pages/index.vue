@@ -51,7 +51,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       <div class="hero-grid grid-band pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
       <!-- Anchored at the top, not centered: while the page streams in, centering moves the
            headline up as the rest arrives (CLS 0.046–0.060 on a slow load; R5 on #206). -->
-      <div :class="inner" class="grid items-start gap-10 py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-14 lg:py-16">
+      <div :class="inner" class="grid items-start gap-6 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:py-14">
         <div class="min-w-0">
           <p class="eyebrow">{{ HERO.kicker }}</p>
           <h1 id="hero-title" class="display-1 mt-5 text-highlighted">
@@ -63,13 +63,16 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
             <UButton to="/start" size="xl" class="min-h-11" icon="i-lucide-terminal">Get started</UButton>
             <UButton to="#handoff" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play" @click="asked += 1">See the handoff</UButton>
           </div>
-          <ul class="mt-6 flex flex-wrap gap-x-5 text-sm" aria-label="Ways to use it">
+        </div>
+        <!-- On a phone the scene comes right after the actions; beside it, on a desktop, the rest of the claim. -->
+        <LazyRepositoryContextScene hydrate-on-idle class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1" />
+        <div class="min-w-0">
+          <ul class="flex flex-wrap gap-x-5 text-sm" aria-label="Ways to use it">
             <li v-for="s in HERO.surfaces" :key="s.to"><NuxtLink :to="s.to" no-prefetch class="text-highlighted" :class="link">{{ s.label }}</NuxtLink></li>
           </ul>
           <!-- What "no lock-in" means here, and what it does not (#165, revision 2). -->
           <p class="mt-3 max-w-[60ch] text-sm text-muted" data-testid="hero-qualifier">{{ HERO.qualifier }}</p>
         </div>
-        <LazyRepositoryContextScene hydrate-on-idle class="min-w-0" />
       </div>
       <!-- Not prefetched, as the ways in above: a visible link fetches its page's code, and here that
            was 46 kB on a phone before anything was pressed (#227, R3).

@@ -4,10 +4,11 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { prepareShader } from "@vgpu/wgsl/prepare";
 import { describe, expect, it } from "vitest";
+import { DURATION_MS, flipped, packetAt, shapesOf } from "../../app/utils/handoffMotion";
+import { type Handoff, handoffOf, OUTCOMES } from "../../app/utils/handoffProjection";
 import { CAPABILITIES, CONTEXT } from "../../app/utils/homepage";
-import { lineOf, OUTCOMES } from "../../app/utils/sceneLine";
-import { PROPS, VERBS } from "../../app/utils/verbs";
 import { buildScenarios } from "../../lib/scenarios";
 import {
   buildScenes,
@@ -184,46 +185,106 @@ describe("a scene that says more than its record is not built", () => {
   });
 });
 
-describe("what a scene looks like", () => {
-  it("lies at its receiver only where it was passed on", () => {
-    const status = Object.fromEntries([...hero, ...blocks].map((s) => [s.id, lineOf(s).status]));
-    expect(status).toEqual({
-      plan: "done",
-      build: "done",
-      stop: "stopped",
-      return: "done",
-      verify: "done",
-      deliver: "done",
-      context: "done",
-      governed: "stopped",
-      intelligence: "planned",
-      delivery: "done",
-      recovery: "unproven",
-      interoperability: "done",
+describe("what may be drawn of a scene (utils/handoffProjection.ts)", () => {
+  const all = [...hero, ...blocks];
+  const id = (s: string) => handoffOf(all.find((x) => x.id === s) as (typeof all)[number]);
+  it("names the run, both ends, the thing, the outcome and the record", () => {
+    expect(id("verify")).toEqual({
+      runId: "first-workflow",
+      stageId: "verify",
+      srcRole: "coder",
+      dstRole: "checks",
+      artifactKind: "One commit",
+      outcome: "complete",
+      evidenceRef: "/docs/demos/first-workflow",
+      isKnown: true,
     });
-    expect(lineOf(hero[3] as (typeof hero)[number]).way).toBe("back");
+    // Six steps of three runs: never one run.
+    expect(new Set(hero.map((s) => handoffOf(s).runId)).size).toBe(3);
   });
-  it("a tick only on the check that passed; none on a pull request that waits, or on work in a check", () => {
-    const ticked = [...hero, ...blocks].filter((s) => VERBS[s.verb].mark === "pass");
-    expect(ticked.map((s) => [s.id, s.outcome])).toEqual([["verify", "complete"]]);
-  });
-  it("an id the page does not know shows nothing that happened", () => {
-    const l = lineOf(UNKNOWN_SCENE);
-    expect([l.status, l.verb, l.from.face, l.to.face]).toEqual(["unproven", "hold", null, null]);
-  });
-  it("a face is the record's runner; the person, the repository and the checks have none", () => {
-    for (const s of [...hero, ...blocks])
-      for (const [p, e] of [
-        [s.from, lineOf(s).from],
-        [s.to, lineOf(s).to],
+  it("only an agent that the record names is a robot; checks, a repository, Comforge and a person are not", () => {
+    for (const s of all)
+      for (const [party, role] of [
+        [s.from, handoffOf(s).srcRole],
+        [s.to, handoffOf(s).dstRole],
       ] as const)
-        expect([s.id, !!e.face]).toEqual([s.id, p.kind === "agent" && !!p.runner]);
+        expect([s.id, role === "client" || role === "coder"]).toEqual([
+          s.id,
+          party.kind === "agent" && !!party.runner,
+        ]);
+    expect([id("deliver").srcRole, id("deliver").dstRole]).toEqual(["comforge", "person"]);
+    expect([id("stop").dstRole, id("governed").dstRole]).toEqual(["request", "repository"]);
   });
-  it("every step uses something the repository keeps, every outcome has a word, every prop a verb", () => {
+  it("an id the page does not know, a schematic and an open outcome are not known", () => {
+    const known = [...all, UNKNOWN_SCENE].map((s) => handoffOf(s)).filter((h) => !h.isKnown);
+    expect(known.map((h) => h.stageId)).toEqual(["intelligence", "recovery", "unknown"]);
+  });
+  it("every step uses something the repository keeps, and every outcome has a word", () => {
     for (const s of hero) expect(CONTEXT.uses[s.id]?.length, s.id).toBeGreaterThan(0);
-    for (const s of [...hero, ...blocks]) expect(OUTCOMES[s.outcome]).toBeTruthy();
-    for (const v of Object.values(VERBS)) expect(v.from in PROPS && v.to in PROPS).toBe(true);
+    for (const s of all) expect(OUTCOMES[s.outcome]).toBeTruthy();
   });
+});
+
+describe("how it moves (utils/handoffMotion.ts)", () => {
+  const all = [...hero, ...blocks].map(handoffOf);
+  const at = (h: Handoff, p: number) => JSON.stringify(shapesOf(h, p));
+  const mark = (h: Handoff, p: number) => shapesOf(h, p).filter((s) => s[6] >= 8 && s[2] > 0);
+  it("is one finite movement, the same for the same progress", () => {
+    expect(DURATION_MS).toBeGreaterThanOrEqual(520);
+    expect(DURATION_MS).toBeLessThanOrEqual(650);
+    for (const h of all) expect(at(h, 0.4)).toBe(at(h, 0.4));
+  });
+  it("goes from its source to the end of its way, and never back", () => {
+    for (const h of all.filter((x) => x.isKnown)) {
+      const way = Array.from({ length: 101 }, (_, i) => packetAt(h, i / 100));
+      expect([h.stageId, way[0], way[100]]).toEqual([h.stageId, 0, 1]);
+      expect([...way].sort((a, b) => a - b)).toEqual(way);
+    }
+  });
+  it("what is not known does not move, act or arrive", () => {
+    for (const h of all.filter((x) => !x.isKnown))
+      for (const p of [0, 0.3, 0.7, 1]) expect([packetAt(h, p), at(h, p)]).toEqual([0, at(h, 0)]);
+  });
+  it("only what was sent back comes from the right", () => {
+    expect(all.filter(flipped).map((h) => h.stageId)).toEqual(["return"]);
+  });
+  it("a mark is the record's: a pass once it arrived, the failure that was sent back, and no other", () => {
+    expect(all.filter((h) => mark(h, 1).length).map((h) => h.stageId)).toEqual([
+      "return",
+      "verify",
+    ]);
+    const of = (id: string) => all.find((h) => h.stageId === id) as Handoff;
+    expect(mark(of("verify"), 0.7)).toEqual([]);
+    expect(mark(of("verify"), 1).every((s) => s[6] === 8)).toBe(true);
+    expect(mark(of("return"), 0).every((s) => s[6] === 9)).toBe(true);
+  });
+  it("only a robot moves: the other end is the same from the first frame to the last", () => {
+    const deliver = all.find((h) => h.stageId === "deliver") as Handoff;
+    for (const p of [0.2, 0.5, 0.8]) expect(at(deliver, p)).toBe(at(deliver, 1));
+    for (const h of all.filter((x) => x.isKnown && x.stageId !== "deliver"))
+      expect([h.stageId, at(h, 0.5) === at(h, 1)]).toEqual([h.stageId, false]);
+  });
+  it("draws whole numbers of finite shapes that the shader has room for", () => {
+    const shader = readFileSync(path.resolve(__dirname, "../../app/gpu/handoff.wgsl"), "utf8");
+    const room = Number(/shapes: array<vec4f, (\d+)>/.exec(shader)?.[1]) / 2;
+    for (const h of all)
+      for (let i = 0; i <= 20; i++) {
+        const shapes = shapesOf(h, i / 20);
+        expect(shapes.length).toBeLessThanOrEqual(room);
+        for (const s of shapes) {
+          expect(s.every(Number.isFinite)).toBe(true);
+          expect(Math.min(s[2], s[3])).toBeGreaterThanOrEqual(0);
+          expect(s[6]).toBeLessThan(10);
+        }
+      }
+  });
+  it("the shader is one that vgpu can prepare, with one binding", () => {
+    const shader = readFileSync(path.resolve(__dirname, "../../app/gpu/handoff.wgsl"), "utf8");
+    expect(prepareShader(shader).reflection.bindings.map((b) => b.name)).toEqual(["params"]);
+  });
+});
+
+describe("what a scene says", () => {
   it("says what is left to the person: a pull request is not a merge", () => {
     const deliver = hero.at(-1);
     expect(deliver?.next).toBe("You review and merge. Comforge never merges.");

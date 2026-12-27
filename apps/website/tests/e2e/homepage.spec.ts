@@ -91,7 +91,7 @@ test.describe("layout", () => {
     );
     // What enforces, and who merges.
     await expect(page.getByTestId("hero-control")).toHaveText(
-      "Comforge delivers only what your checks passed. You review and merge.",
+      "Checks must pass. You review and merge.",
     );
     await expect(page.getByTestId("hero-control")).toBeInViewport();
     // No lock-in is qualified where it is said.
@@ -373,25 +373,41 @@ test.describe("the handoff scene", () => {
   const scene = (page: Page) => page.getByTestId("context-scene");
   const live = async (page: Page) =>
     expect(scene(page).getByRole("tab", { name: "Build" })).toBeEnabled();
-  /** What moves in the scene now. */
-  const moving = (page: Page) =>
-    page.evaluate(
-      () =>
-        document
-          .getAnimations()
-          .filter((a) =>
-            (a.effect as KeyframeEffect | null)?.target?.closest?.(
-              "[data-testid=context-scene] .actor-flow",
-            ),
-          ).length,
+  const stage = (page: Page) => page.getByTestId("stage");
+  /** The step chosen, watched for its frames: the pictures drawn, and where the thing was in each. */
+  const watch = (page: Page, name: string) =>
+    scene(page).evaluate(
+      (root, tab) =>
+        new Promise<{ pictures: number; places: number[] }>((done) => {
+          const drawn = new Set<string>();
+          const places: number[] = [];
+          const until = performance.now() + 1_100;
+          const look = () => {
+            drawn.add(root.querySelector(".stage svg")?.innerHTML ?? "");
+            const box = root.querySelector(".stage-box") as HTMLElement;
+            places.push(Number(box.style.getPropertyValue("--t")));
+            if (performance.now() < until) requestAnimationFrame(look);
+            else done({ pictures: drawn.size, places });
+          };
+          for (const b of root.querySelectorAll<HTMLElement>("[role=tab]"))
+            if (b.textContent === tab) b.click();
+          requestAnimationFrame(look);
+        }),
+      name,
     );
-  /** Where the thing lies on its line, from 0 at the source to 1 at the receiver. */
-  const place = (page: Page) =>
-    scene(page).evaluate((s) => {
-      const [track, thing] = [".flow-track", ".flow-packet"].map((q) =>
-        (s.querySelector(q) as HTMLElement).getBoundingClientRect(),
-      ) as [DOMRect, DOMRect];
-      return (thing.left - track.left) / Math.max(1, track.width - thing.width);
+  const rest = (page: Page) => expect(stage(page)).not.toHaveAttribute("data-moving");
+  /** Left and right edge of the thing, and the left edge of its boundary, in px from the drawing's left. */
+  const edges = (page: Page) =>
+    stage(page).evaluate((s) => {
+      const x = s.getBoundingClientRect();
+      const of = (q: string) => s.querySelector(q)?.getBoundingClientRect();
+      const [thing, stop] = [of(".stage-packet"), of(".stage-stop")];
+      return {
+        width: x.width,
+        left: (thing?.left ?? 0) - x.left,
+        right: (thing?.right ?? 0) - x.left,
+        stop: stop ? stop.left - x.left : null,
+      };
     });
 
   test("is a whole step on load, moves nothing, and names its record", async ({ page }) => {
@@ -402,10 +418,12 @@ test.describe("the handoff scene", () => {
     await expect(scene(page).locator("code").first()).toContainText(
       "the digest that was published",
     );
-    expect(await moving(page)).toBe(0);
+    const still = await stage(page).innerHTML();
     await page.waitForTimeout(700);
-    expect(await moving(page)).toBe(0);
-    expect(await place(page)).toBeGreaterThan(0.8);
+    expect(await stage(page).innerHTML()).toBe(still);
+    // With its receiver, on the right half.
+    const at = await edges(page);
+    expect(at.right).toBeGreaterThan(at.width * 0.7);
   });
 
   test("a stop ends before its boundary, and what comes back goes the other way", async ({
@@ -413,21 +431,54 @@ test.describe("the handoff scene", () => {
   }) => {
     await page.goto("/");
     await live(page);
-    await scene(page).getByRole("tab", { name: "Blocked" }).click();
-    await expect(scene(page).locator(".flow-boundary")).toHaveText("3 blocking");
-    await expect(scene(page)).toContainText("Pull request · not reached");
+    const blocked = await watch(page, "Blocked");
+    expect(blocked.pictures).toBeGreaterThan(3);
+    await rest(page);
+    await expect(scene(page).locator(".stage-stop")).toHaveText("3 blocking");
+    await expect(scene(page).locator(".stage-names")).toHaveText(/Pull request\s*not reached/);
     await expect(scene(page)).toContainText(
       "Comforge publishes nothing until its checks pass on this exact head.",
     );
-    // Its place is waited for, not a time: a slow engine draws the first frame of a movement late.
-    await expect.poll(() => place(page), { timeout: 8_000 }).toBeLessThan(0.75);
-    await scene(page).getByRole("tab", { name: "Revise" }).click();
-    await expect(scene(page).locator(".actor-flow")).toHaveAttribute("data-way", "back");
-    // Its place is waited for, not a time: a slow engine draws the first frame of a movement late.
-    await expect.poll(() => place(page), { timeout: 8_000 }).toBeLessThan(0.4);
+    const back = await watch(page, "Revise");
+    await expect(stage(page)).toHaveAttribute("data-way", "back");
+    // From the right to the left, and only that way.
+    // The first frame seen may be a late one.
+    expect(back.places[0]).toBeGreaterThan(0.5);
+    expect(back.places.at(-1)).toBe(0);
+    expect([...back.places].sort((a, b) => b - a)).toEqual(back.places);
     await scene(page).getByRole("tab", { name: "Deliver" }).click();
     await expect(scene(page)).toContainText("You review and merge. Comforge never merges.");
-    await expect(scene(page).locator(".flow-mark")).toHaveCount(0);
+    // No tick on a pull request that waits.
+    await rest(page);
+    await expect(stage(page).locator(".i8, .i9")).toHaveCount(0);
+  });
+
+  test("what was stopped never touches its boundary, and the repository stays where it is, at every width", async ({
+    page,
+  }) => {
+    // Where things rest: the still pictures, which are what a movement ends in.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const width of [320, 390, 768, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      await live(page);
+      await scene(page).scrollIntoViewIfNeeded();
+      const kept = () =>
+        scene(page).evaluate(
+          (s) =>
+            (s.querySelector(".stage-ground")?.getBoundingClientRect().top ?? 0) -
+            s.getBoundingClientRect().top,
+        );
+      const ground = await kept();
+      for (const name of ["Plan", "Blocked", "Revise", "Verify", "Deliver", "Build"]) {
+        await scene(page).getByRole("tab", { name }).click();
+        await rest(page);
+        const e = await edges(page);
+        expect([width, name, e.left >= 0 && e.right <= e.width]).toEqual([width, name, true]);
+        if (e.stop !== null) expect(e.right, `${width} ${name}`).toBeLessThan(e.stop);
+        expect(Math.abs((await kept()) - ground), `${width} ${name}`).toBeLessThan(1);
+      }
+    }
   });
 
   test("its steps are tabs by keyboard, and a choice is said once", async ({ page }) => {
@@ -466,7 +517,92 @@ test.describe("the handoff scene", () => {
     await page.waitForTimeout(3_600);
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(scene(page)).toHaveAttribute("data-scene", "plan");
-    expect(await moving(page)).toBe(0);
+    await rest(page);
+  });
+
+  test("a choice in the middle of a movement ends it where it ends, and only the new one is drawn", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await live(page);
+    for (const name of ["Blocked", "Revise", "Verify", "Plan", "Deliver"]) {
+      await scene(page).getByRole("tab", { name }).click();
+      await page.waitForTimeout(90);
+    }
+    await rest(page);
+    const after = await stage(page).locator("svg").innerHTML();
+    // The same picture as when nothing was interrupted.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await scene(page).getByRole("tab", { name: "Plan" }).click();
+    await scene(page).getByRole("tab", { name: "Deliver" }).click();
+    expect(await stage(page).locator("svg").innerHTML()).toBe(after);
+  });
+
+  // WebGPU (R4) is an addition: the counts hold with a device and without one.
+  test("nothing of WebGPU is asked for or loaded before a step is set in motion, and never with reduced motion", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { asked: number };
+      w.asked = 0;
+      Object.defineProperty(Navigator.prototype, "gpu", {
+        configurable: true,
+        get: () => ({
+          requestAdapter: async () => {
+            w.asked++;
+            return null;
+          },
+          getPreferredCanvasFormat: () => "bgra8unorm",
+        }),
+      });
+    });
+    const asked = () => page.evaluate(() => (window as unknown as { asked: number }).asked);
+    const code: string[] = [];
+    page.on("response", async (r) => {
+      if (
+        /_nuxt\/.*\.js/.test(r.url()) &&
+        (await r.text().catch(() => "")).includes("requestAdapter")
+      )
+        code.push(r.url());
+    });
+    await page.goto("/");
+    await live(page);
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(500);
+    expect([await asked(), code.length]).toEqual([0, 0]);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await scene(page).getByRole("tab", { name: "Blocked" }).click();
+    await page.waitForTimeout(300);
+    expect([await asked(), code.length]).toEqual([0, 0]);
+    // With motion it is asked for once; there is no adapter, and the picture is still the page's own.
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await scene(page).getByRole("tab", { name: "Verify" }).click();
+    await expect.poll(asked).toBe(1);
+    await expect(page.locator(".stage-canvas")).toHaveCount(0);
+    await expect(stage(page)).not.toHaveAttribute("data-lit");
+    await expect(stage(page).locator("svg")).toBeVisible();
+    await expect(stage(page).locator(".i8")).toHaveCount(2);
+  });
+
+  test("where a device answers, it draws over the page's picture and is gone when the scene is", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await live(page);
+    const real = await page.evaluate(async () => {
+      const gpu = (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+      return !!(await gpu?.requestAdapter().catch(() => null));
+    });
+    test.skip(!real, "no WebGPU adapter in this browser");
+    await scene(page).getByRole("tab", { name: "Blocked" }).click();
+    await expect(stage(page)).toHaveAttribute("data-lit", "true");
+    await rest(page);
+    const px = await page
+      .locator(".stage-canvas")
+      .evaluate((c) => (c as HTMLCanvasElement).width * (c as HTMLCanvasElement).height);
+    expect(px).toBeLessThanOrEqual(512 * 384 * 1.01);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.locator(".stage-canvas")).toHaveCount(0);
   });
 
   test("with reduced motion a step is there in the first frame, and Play goes to the last", async ({
@@ -475,12 +611,11 @@ test.describe("the handoff scene", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     await live(page);
-    await scene(page).getByRole("tab", { name: "Blocked" }).click();
-    expect(await moving(page)).toBe(0);
+    expect((await watch(page, "Blocked")).pictures).toBe(1);
     await page.getByTestId("scene-play").click();
     await expect(scene(page)).toHaveAttribute("data-scene", "deliver");
     await expect(scene(page).getByRole("status")).toContainText("Deliver: Passed on.");
-    expect(await moving(page)).toBe(0);
+    await rest(page);
   });
 
   test("a press on the hero's action before the scene is live is played once it is", async ({
@@ -522,7 +657,7 @@ test.describe("the handoff scene", () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
     await page.goto("/");
-    await expect(scene(page).locator(".flow-text")).toHaveText(
+    await expect(scene(page).locator(".stage-text")).toHaveText(
       "Another client builds from that same specification, and only if nobody changed it.",
     );
     await page.getByTestId("scene-proof").locator("summary").click();
@@ -1047,7 +1182,7 @@ test.describe("without JavaScript", () => {
     );
     // The repository's four kinds of record, each a link that works without JavaScript.
     await expect(
-      page.getByTestId("context-scene").locator(".context-repository").getByRole("link"),
+      page.getByTestId("context-scene").locator(".stage-ground").getByRole("link"),
     ).toHaveCount(4);
     await expect(page.getByTestId("proof-method")).toContainText("No significance is claimed");
     await expect(page.locator(".reveal-armed")).toHaveCount(0);

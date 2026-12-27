@@ -1,0 +1,31 @@
+/**
+ * One finite movement from 0 to 1 (issue #227, R4), and the site's only frame clock
+ * (scripts/check-design.ts, `timers`): it runs from `start` to the last frame and schedules nothing at
+ * rest. `settle` ends it where it ends, whatever interrupts it.
+ */
+export function useOneMovement(ms: number, onFrame: (between: boolean) => void) {
+  const progress = ref(1);
+  let frame = 0;
+  function settle() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    if (progress.value === 1) return;
+    progress.value = 1;
+    onFrame(false);
+  }
+  function start() {
+    cancelAnimationFrame(frame);
+    progress.value = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      // A frame that came late does not skip the movement.
+      progress.value = Math.min(1, progress.value + Math.min(50, Math.max(0, now - last)) / ms);
+      last = now;
+      onFrame(progress.value < 1);
+      frame = progress.value < 1 ? requestAnimationFrame(tick) : 0;
+    };
+    frame = requestAnimationFrame(tick);
+  }
+  onBeforeUnmount(() => cancelAnimationFrame(frame));
+  return { progress, start, settle };
+}

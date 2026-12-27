@@ -6,6 +6,7 @@ import {
   checkDesign,
   checkIcons,
   checkSignal,
+  FRAME_OWNER,
   loadSources,
 } from "../../scripts/check-design";
 
@@ -50,6 +51,16 @@ describe("check-design", () => {
     expect(checkDesign([vue("setTimeout(f, 10)")], {})[0]).toMatch(/^timers/);
     expect(checkDesign([vue("setInterval(f, 10); clearTimeout(t)")], {})[0]).toMatch(/^timers/);
     expect(checkDesign([vue("const t = setTimeout(f, 10); clearTimeout(t)")], {})).toEqual([]);
+    expect(checkDesign([vue("requestAnimationFrame(f); cancelAnimationFrame(t)")], {})[0]).toMatch(
+      /^timers/,
+    );
+  });
+  it("lets the one frame owner use frames that it cancels, and no interval", () => {
+    const owner = (text: string) => vue(text, FRAME_OWNER);
+    const frames = "t = requestAnimationFrame(f); cancelAnimationFrame(t);";
+    expect(checkDesign([owner(frames)], {})).toEqual([]);
+    expect(checkDesign([owner("requestAnimationFrame(f)")], {})[0]).toMatch(/never cancels/);
+    expect(checkDesign([owner(`${frames} setInterval(f, 9)`)], {})[0]).toMatch(/interval/);
   });
   it("lets a named timer owner refresh data on an interval it clears, and nothing else (the desktop window)", () => {
     const store = (text: string) => vue(text, "ui/store.ts");

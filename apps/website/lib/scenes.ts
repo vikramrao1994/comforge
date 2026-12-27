@@ -15,7 +15,7 @@ import type { ResolvedScenario, ResolvedStep } from "./scenarios";
 /** Where a scene comes from: a command, a call of an MCP test client, or neither. `schematic`: how a mechanism works, never that something happened. */
 export type Origin = "recorded-cli" | "recorded-sdk" | "schematic";
 export type Outcome = "planned" | "unknown" | "transferred" | "blocked" | "returned" | "complete";
-export type PartyKind = "agent" | "person" | "repository" | "checks" | "comforge";
+export type PartyKind = "agent" | "person" | "repository" | "request" | "checks" | "comforge";
 
 export interface Party {
   who: string;
@@ -98,7 +98,7 @@ export const HERO_SCENES: SceneDef[] = [
     step: step("handoff", "start"),
     from: REPOSITORY,
     to: agent("coding-agent"),
-    object: { label: "The same specification", icon: SHEET },
+    object: { label: "Specification", icon: SHEET },
     outcome: "transferred",
     verb: "start",
     text: "Another client builds from that same specification, and only if nobody changed it.",
@@ -113,8 +113,8 @@ export const HERO_SCENES: SceneDef[] = [
     step: step("blocked", "refuse"),
     also: ["widen", "check"],
     from: agent("coding-agent"),
-    to: { who: "Pull request", kind: "repository" },
-    object: { label: "A weakened guard", icon: SHEET },
+    to: { who: "Pull request", kind: "request" },
+    object: { label: "Weakened guard", icon: SHEET },
     outcome: "blocked",
     verb: "stop",
     boundary: { label: "3 blocking" },
@@ -139,13 +139,15 @@ export const HERO_SCENES: SceneDef[] = [
     id: "verify",
     stage: "Verify",
     origin: "recorded-cli",
+    // The commit is the agent's, made in the step before; the checks are the repository's.
     step: step("delivery", "verify"),
-    from: CHECKS,
-    to: COMFORGE,
-    object: { label: "PASS, one commit", icon: "i-lucide-check-check" },
+    also: ["work"],
+    from: agent("coding-agent"),
+    to: CHECKS,
+    object: { label: "One commit", icon: "i-lucide-git-commit-horizontal" },
     outcome: "complete",
     verb: "result",
-    text: "The repository's own checks pass on one exact commit.",
+    text: "The agent's commit goes through the repository's own checks, and that exact commit passes.",
     next: "Comforge delivers only a commit that passed.",
   },
   {

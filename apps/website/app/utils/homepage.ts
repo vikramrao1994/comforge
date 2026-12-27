@@ -97,9 +97,9 @@ export const HERO = {
   kicker: "Open-source engineering harness for coding agents",
   headline: HEADLINES.context,
   /** The page's description (meta, social card) and the line under the headline. */
-  summary: "Connect coding agents, repository knowledge and governed delivery. Keep your tools, your rules and your work.",
+  summary: "Connect coding agents, knowledge and governed delivery. Keep your tools, your rules and your work.",
   /** Who decides, in one line: two readers of the page could not say who merges (#227, R3). */
-  control: "Comforge delivers only what your checks passed. You review and merge.",
+  control: "Checks must pass. You review and merge.",
   /** The three ways in, said early: Studio is one of them and never required. */
   clients: "Works with, and how far each was verified:",
   surfaces: [
@@ -116,7 +116,7 @@ export const HERO = {
  */
 export const CONTEXT = {
   heading: "One engineering context",
-  repository: "Your repository",
+  repository: "Stays in your repository",
   uses: {
     plan: ["specifications"],
     build: ["specifications"],

@@ -3,19 +3,22 @@
  * The hero's scene (issue #227, R3): one repository whose context stays, and the piece of work that
  * passes through it from one actor to the next. Six recorded steps (lib/scenes.ts), chosen by the
  * reader or played once from the first to the last. A replay of records: nothing here runs a command,
- * reaches an agent or sends a request.
+ * reaches an agent or sends a request. What may be drawn of a step is utils/handoffProjection.ts, how
+ * it moves is utils/handoffMotion.ts, on one clock that runs only while a step moves (useOneMovement). The
+ * SVG is the picture; WebGPU may redraw the same shapes over it once a step was set in motion
+ * (useStagePainter), and nothing depends on that.
  *
  * The server's HTML is a complete, readable scene, and every step is in the disclosure under it, so
  * nothing needs JavaScript. A step moves only when the reader chose it or is playing: never on load,
  * off screen, in a hidden page, with reduced motion, or again when it is chosen twice. Playing stops at
  * the last step, on any choice, when the scene leaves the screen and on unmount; it never catches up.
  */
-import "../assets/css/actors.css";
 import data from "../../.generated/data/scenes.json";
 import { ORIGINS, type Scene, UNKNOWN_SCENE } from "../../lib/scenes";
 import { SHARED } from "../utils/connected";
 import { CONTEXT } from "../utils/homepage";
-import { lineOf, OUTCOMES } from "../utils/sceneLine";
+import { DURATION_MS, shapesOf } from "../utils/handoffMotion";
+import { handoffOf, OUTCOMES } from "../utils/handoffProjection";
 
 const SCENES = (data as unknown as { hero: Scene[] }).hero;
 /** The runs the steps are of, each once. */
@@ -27,14 +30,17 @@ const START = 1; // Build: the repository gives, an agent receives.
 const root = ref<HTMLElement | null>(null);
 const at = ref(START);
 const playing = ref(false);
-const plays = ref(false);
 /** Whether the reader has chosen or played anything: only then is a step announced, also with reduced motion. */
 const used = ref(false);
 const mounted = ref(false);
 const reduced = useReducedMotion();
 const { visible } = useSceneVisibility(root);
 const scene = computed(() => SCENES[at.value] ?? UNKNOWN_SCENE);
-const line = computed(() => lineOf(scene.value));
+const handoff = computed(() => handoffOf(scene.value));
+const { canvas, wanted, lit, ask, paint, drop } = useStagePainter();
+const drawn = () => shapesOf(handoff.value, progress.value);
+/** How far the step on screen has come: 1 is its still picture, and the server's. */
+const { progress, start, settle } = useOneMovement(DURATION_MS, (between) => paint(drawn(), between));
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 function stop() {
@@ -42,11 +48,20 @@ function stop() {
   timer = null;
   playing.value = false;
 }
+/** The step on screen, moved once, if it may move: else its still picture is there at once. */
+function move() {
+  if (reduced.value || !visible.value || !handoff.value.isKnown) {
+    settle();
+    return paint(drawn());
+  }
+  start();
+  void ask(drawn);
+}
 function show(i: number) {
   if (i === at.value) return;
-  plays.value = !reduced.value && visible.value;
   used.value = true;
   at.value = i;
+  move();
 }
 function choose(i: number) {
   stop();
@@ -84,11 +99,15 @@ watch(visible, (v) => {
   if (!v) {
     stop();
     // What was under way is where it ends; nothing is left to play on return.
-    plays.value = false;
+    settle();
+    drop();
   }
 });
 watch(reduced, (r) => {
-  if (r) stop();
+  if (!r) return;
+  stop();
+  settle();
+  drop();
 });
 /** The hero's second action: counted, so that a press before this is live is played once it is. */
 const asked = useState("comforge-handoff-asked", () => 0);
@@ -103,18 +122,8 @@ onBeforeUnmount(stop);
   <figure id="handoff" ref="root" class="context-scene plate scroll-mt-24" data-testid="context-scene" :data-scene="scene.id">
     <figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <span class="text-lg font-semibold tracking-tight text-highlighted sm:text-xl">{{ CONTEXT.heading }}</span>
-      <span class="text-xs text-toned" data-testid="scene-origin">{{ ORIGINS[scene.origin] }}: {{ scene.evidence?.run }}</span>
+      <span class="text-xs text-toned">Recorded, not live</span>
     </figcaption>
-
-    <!-- What stays: the same four things in every step, the ones this step uses marked. -->
-    <div class="context-repository mt-4">
-      <p class="flex items-center gap-2 font-semibold text-highlighted"><UIcon name="i-lucide-folder-git-2" class="size-5" aria-hidden="true" />{{ CONTEXT.repository }}</p>
-      <ul class="mt-3 grid grid-cols-1 gap-2 min-[22rem]:grid-cols-2 sm:grid-cols-4">
-        <li v-for="k in SHARED.reused" :key="k.id">
-          <NuxtLink :to="k.to" class="context-kept" :data-used="CONTEXT.uses[scene.id]?.includes(k.id) || undefined"><UIcon :name="k.icon" class="size-4 shrink-0" aria-hidden="true" />{{ k.label }}<span v-if="CONTEXT.uses[scene.id]?.includes(k.id)" class="sr-only">, used in this step</span></NuxtLink>
-        </li>
-      </ul>
-    </div>
 
     <!-- The steps before what they show: read and tabbed in that order. -->
     <div class="mt-4 flex items-center gap-2">
@@ -135,12 +144,26 @@ onBeforeUnmount(stop);
       <UButton color="neutral" variant="ghost" class="min-h-11 min-w-11 shrink-0 justify-center" :icon="playing ? 'i-lucide-square' : 'i-lucide-play'" :aria-label="playing ? 'Stop the handoff' : 'Play the handoff, step by step'" :disabled="!mounted" data-testid="scene-play" @click="play" />
     </div>
 
-    <div id="handoff-panel" class="mt-6 min-h-[14.5rem] sm:min-h-[10rem]" role="tabpanel" :aria-labelledby="`handoff-${scene.id}`">
-      <HandoffLine :line="line" :plays="plays" :size="44" />
-      <p class="mt-2 text-sm text-toned"><span class="font-semibold text-highlighted">{{ OUTCOMES[scene.outcome] }}.</span> {{ scene.next }}</p>
-      <p v-if="scene.evidence" class="scene-line">
-        <code>{{ scene.evidence.line }}</code> <NuxtLink :to="scene.evidence.source" no-prefetch class="font-semibold text-highlighted underline-offset-4 hover:underline">Transcript</NuxtLink>
-      </p>
+    <div id="handoff-panel" role="tabpanel" :aria-labelledby="`handoff-${scene.id}`">
+      <HandoffStage :scene="scene" :progress="progress" class="mt-3" :data-moving="progress < 1 || undefined" :data-lit="lit || undefined" data-testid="stage">
+        <canvas v-if="wanted" ref="canvas" class="stage-canvas" />
+      </HandoffStage>
+      <!-- What stays, under every step: the same four things, the ones this step uses marked. -->
+      <div class="stage-ground">
+        <p class="flex items-center gap-2 text-sm font-semibold text-highlighted"><UIcon name="i-lucide-folder-git-2" class="size-4" aria-hidden="true" />{{ CONTEXT.repository }}</p>
+        <ul class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <li v-for="k in SHARED.reused" :key="k.id">
+            <NuxtLink :to="k.to" class="context-kept" :data-used="CONTEXT.uses[scene.id]?.includes(k.id) || undefined"><UIcon :name="k.icon" class="size-4 shrink-0" aria-hidden="true" />{{ k.label }}<span v-if="CONTEXT.uses[scene.id]?.includes(k.id)" class="sr-only">, used in this step</span></NuxtLink>
+          </li>
+        </ul>
+      </div>
+      <div class="stage-words">
+        <p class="stage-text">{{ scene.text }}</p>
+        <p class="mt-1 text-sm text-toned"><span class="font-semibold text-highlighted">{{ OUTCOMES[scene.outcome] }}.</span> {{ scene.next }}</p>
+        <p v-if="scene.evidence" class="scene-line">
+          <span data-testid="scene-origin">{{ ORIGINS[scene.origin] }}: {{ scene.evidence.run }}</span> <code>{{ scene.evidence.line }}</code> <NuxtLink :to="scene.evidence.source" no-prefetch class="font-semibold text-highlighted underline-offset-4 hover:underline">Transcript</NuxtLink>
+        </p>
+      </div>
       <p class="sr-only" role="status">{{ used ? `${scene.stage}: ${OUTCOMES[scene.outcome]}. ${scene.text}` : "" }}</p>
     </div>
 
@@ -160,19 +183,20 @@ onBeforeUnmount(stop);
 <style>
 /* Not scoped: its class names are its own, and an attribute on every element costs the homepage document,
    which has a budget (#227, R3). */
-/* A page is read, not worked in: more air between who, their prop and the sentence than in Studio. */
-.context-scene .flow-end { gap: 8px; }
-.context-scene .flow-words { margin-top: 0.5rem; font-size: 1rem; }
-.context-scene { padding: 1.25rem; background: var(--ui-bg); min-width: 0; }
-@media (min-width: 640px) { .context-scene { padding: 1.75rem; } }
-.context-repository { padding: 1rem; border-radius: var(--radius-group); background: var(--surface-inset); }
+.context-scene { padding: 1rem; background: var(--ui-bg); min-width: 0; }
+@media (min-width: 640px) { .context-scene { padding: 1.5rem; } }
+.stage-ground { margin-top: 0.75rem; padding: 0.75rem; border-radius: var(--radius-group); background: var(--surface-inset); }
+.stage-words { margin-top: 1rem; min-height: 11rem; }
+@media (min-width: 640px) { .stage-words { min-height: 8rem; } }
+.stage-text { color: var(--ui-text-highlighted); }
 .context-kept { display: flex; align-items: center; gap: 0.375rem; min-width: 0; min-height: 2.75rem; padding: 0.25rem 0.5rem; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--ui-bg); color: var(--ui-text-toned); font-size: 0.8125rem; transition: border-color var(--motion-base) var(--motion-ease-standard), color var(--motion-base) var(--motion-ease-standard); }
 .context-kept:hover { border-color: var(--ui-text-toned); }
 .context-kept:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 1px; }
 /* Used by this step: told by its weight and edge, and in words to assistive technology. */
 .context-kept[data-used] { border-color: var(--ui-text-highlighted); color: var(--ui-text-highlighted); font-weight: 600; }
-.scene-line { margin-top: 0.5rem; color: var(--ui-text-muted); font-size: 0.875rem; display: flex; align-items: baseline; gap: 0.75rem; min-width: 0; }
-.scene-line code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-line { margin-top: 0.5rem; color: var(--ui-text-muted); font-size: 0.875rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 0.75rem; min-width: 0; }
+.scene-line span { flex: 1 0 100%; }
+.scene-line code { flex: 0 1 auto; max-width: calc(100% - 6rem); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .context-stages { display: grid; flex: 1 1 auto; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-inset); }
 @media (min-width: 480px) { .context-stages { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .context-stages button { min-height: 2.75rem; border-radius: 8px; color: var(--ui-text-toned); font-size: 0.875rem; cursor: pointer; }
