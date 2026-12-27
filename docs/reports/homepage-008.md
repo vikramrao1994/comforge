@@ -10,7 +10,9 @@ strict gates and with the instruction to leave it off if it added nothing. Measu
 gate, over a repository that never moves. A cold load is level with `main` and no budget was raised.
 WebGPU passed every gate and stays on: 51 kB that load only after a reader sets a step in motion. The first
 version had a serious fault that its own tests did not see, a failed GPU frame that hid the working picture;
-an independent review found it and ten more, and all were corrected. Four blinded model readers compared the pages:
+an independent review found it and ten more. Nine
+are corrected; of the other two, one drawing is kept with its reason and one small fault at 320 px remains
+([review](../../evidence/homepage-008/review.md)). Four blinded model readers compared the pages:
 the two who saw the final design both chose it "by a wide margin". **No person was tested**, and no real
 phone.
 
