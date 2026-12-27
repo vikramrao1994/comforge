@@ -105,6 +105,8 @@ test("a fold has its height and its words, whole, in the frame it opens, and foc
 
 test("quick steps through the findings: each is there at once, one on screen, the last one right", async ({ page }) => {
   await open(page, "scenario=workspace&view=health");
+  // The steps are what is judged: the page's own entrance has ended first (#227).
+  await expect.poll(() => moving(page), { timeout: 5_000 }).toEqual([]);
   await enter(page, "One at a time");
   const total = Number((await page.locator(".focus-place").textContent())?.split(" ").at(-1));
   for (let i = 0; i < total + 2; i += 1) await page.keyboard.press("ArrowRight");
@@ -117,7 +119,12 @@ for (const by of ["system", "person"] as const)
   test(`reduced motion, by the ${by}: every change is there and nothing moves`, async ({ page }) => {
     if (by === "system") await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, "scenario=workspace&view=health");
-    if (by === "person") await page.evaluate(() => document.documentElement.setAttribute("data-motion", "reduce"));
+    // The person chooses it on a screen that is at rest: what the load itself plays has ended (a slow
+    // machine may still be in it 450 ms after the heading is there, #227).
+    if (by === "person") {
+      await expect.poll(() => moving(page), { timeout: 5_000 }).toEqual([]);
+      await page.evaluate(() => document.documentElement.setAttribute("data-motion", "reduce"));
+    }
     await enter(page, "One at a time");
     await page.keyboard.press("ArrowRight");
     await expect(page.locator(".focus-place")).toHaveText(/^2 of/);

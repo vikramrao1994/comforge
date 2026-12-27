@@ -56,6 +56,7 @@ import { buildMedia } from "../lib/media";
 import { buildProofs, type Ref } from "../lib/proofs";
 import { docRoute, type LinkContext, resolveDocLink, siteAnchor } from "../lib/routes";
 import { buildScenarios, ScenarioProblem } from "../lib/scenarios";
+import { buildScenes, CAPABILITY_SCENES, HERO_SCENES } from "../lib/scenes";
 import { buildSession, SessionProblem } from "../lib/session";
 import { siteUrl } from "../lib/site";
 import {
@@ -771,7 +772,7 @@ export const STATIC_PAGES = [
   {
     route: "/",
     title: "Comforge",
-    text: "Your agents write code. Comforge makes the work hold together. An open-source engineering harness for the coding agents you already use: a recorded Comforge Studio tour and terminal session, agents sharing one repository's decisions, policies, specifications, files and evidence, a workflow playground of recorded runs, architecture and security rules enforced by code, measured benchmark evidence and a setup prompt.",
+    text: "Your agents change. Your engineering context stays. An open-source engineering harness for the coding agents you already use: a recorded Comforge Studio tour and terminal session, agents sharing one repository's decisions, policies, specifications, files and evidence, a workflow playground of recorded runs, architecture and security rules enforced by code, measured benchmark evidence and a setup prompt.",
   },
   {
     route: "/workflows",
@@ -1080,7 +1081,14 @@ export function generate(): {
   // The workflow playground's scenarios (lib/scenarios.ts): each recorded step resolved from its
   // demo transcript, which must still say what the page shows.
   try {
-    files.set("data/scenarios.json", `${JSON.stringify(buildScenarios(read), null, 2)}\n`);
+    const scenarios = buildScenarios(read);
+    files.set("data/scenarios.json", `${JSON.stringify(scenarios, null, 2)}\n`);
+    // The homepage's scenes (#227, R3): each refused unless its recorded step carries it (lib/scenes.ts).
+    const scenes = {
+      hero: buildScenes(HERO_SCENES, scenarios),
+      capabilities: buildScenes(CAPABILITY_SCENES, scenarios),
+    };
+    files.set("data/scenes.json", `${JSON.stringify(scenes, null, 2)}\n`);
   } catch (e) {
     if (!(e instanceof ScenarioProblem)) throw e;
     problems.push(`workflow playground: ${e.message}`);

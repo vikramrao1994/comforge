@@ -1,0 +1,11 @@
+/* A handoff in a row: the same three places, as glyphs. */
+.flow-mini { display: inline-flex; flex: none; align-items: center; gap: 2px; width: 6.25rem; color: var(--ui-text-toned); }
+.flow-mini > i { flex: 1 1 0; border-top: 1.5px solid currentColor; }
+.flow-mini > b { width: 3px; height: 14px; background: var(--ui-error); }
+.flow-mini-thing { color: var(--ui-text-highlighted); }
+.flow-mini[data-at="to"] > i:nth-of-type(2), .flow-mini[data-at="from"] > i:first-of-type { flex-grow: 0; }
+.flow-mini:is([data-at="from"], [data-at="bar"]) > i:nth-of-type(2) { border-top-style: dashed; }
+.flow-mini:is([data-at="from"], [data-at="bar"]) > .flow-mini-to { opacity: 0.6; }
+.flow-mini[data-way="back"] { flex-direction: row-reverse; }
+/* The gallery's comparison: wide enough that each path has its length. */
+.actor-gallery[data-wide] { grid-template-columns: repeat(auto-fill, minmax(36rem, 1fr)); }

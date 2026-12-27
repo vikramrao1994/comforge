@@ -5,6 +5,8 @@
  * change is drafted as a specification, or edited below through the reviewed preview.
  */
 import { computed, nextTick, ref, watch } from "vue";
+import { ruleFlow } from "../../actorSources.ts";
+import ActorHandoff from "../../components/ActorHandoff.vue";
 import StatusTag from "../../components/StatusTag.vue";
 import SkeletonRows from "../../components/SkeletonRows.vue";
 import { copyText } from "../../copy.ts";
@@ -35,6 +37,12 @@ const chosen = ref<string | null>(null);
 const current = computed(() => shown.value.find((r) => r.id === chosen.value) ?? shown.value[0] ?? null);
 const file = computed(() => (current.value ? files.value[AREAS.find((a) => a.value === current.value?.area)?.kind ?? ""] : null));
 const runs = computed(() => (current.value ? enforcement(current.value.area, files.value.config) : null));
+// What the file declares, and what is known to run it (#227, R2): one line, in the rule's own panel.
+const boundary = computed(() => {
+  const [rule, f] = [current.value, file.value];
+  if (!rule || !runs.value || !f?.exists || f.unread || f.problem) return null;
+  return ruleFlow({ id: rule.id, name: rule.title, runs: runs.value.known, standing: "other" }, runs.value.text, rule.consequence.text.replace(/^./, (c) => c.toLowerCase()));
+});
 const areaIcon = (area: Area) => AREAS.find((a) => a.value === area)?.icon ?? "i-lucide-circle";
 async function onKey(event: KeyboardEvent) {
   const at = shown.value.findIndex((r) => r.id === current.value?.id);
@@ -105,9 +113,17 @@ watch(current, () => {
           </li>
         </ul>
         <section v-if="current && runs" :key="current.id" class="finding-inspector" aria-labelledby="rule-title">
-          <div class="finding-inspector-head"><StatusTag :label="current.consequence" still /><small>{{ current.type }}</small></div>
-          <h3 id="rule-title">{{ current.title }}</h3>
+          <div class="finding-inspector-head"><h3 id="rule-title">{{ current.title }}</h3><small>{{ current.type }}</small></div>
           <p>{{ current.does ?? "This version of Studio does not know this type of rule. The engine that reads it does." }}</p>
+          <!-- The key relationship, where the rule is read (#227, R2): the file that declares it, the rule,
+               and the validation that would run it, or the bar where no run was seen. -->
+          <ActorHandoff v-if="boundary" :handoff="boundary" />
+          <p v-else class="muted">{{ runs.text }}</p>
+          <p v-if="replacing" class="field-error" role="status">You have another unpublished draft. Press again to replace it.</p>
+          <div class="bar">
+            <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-file-text" @click="draft">{{ replacing ? "Replace it" : "Draft a change" }}</UButton>
+            <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-copy" @click="copyText(withoutHome(ruleEvidence(current, file), handle?.path), 'Rule', `${current.path}${current.pointer}`)">Copy evidence</UButton>
+          </div>
           <p v-if="current.why">{{ current.why }}</p>
           <dl class="facts">
             <template v-for="f in current.facts" :key="f.label">
@@ -117,20 +133,13 @@ watch(current, () => {
             <dt>Source</dt>
             <dd><code>{{ current.path }}</code> <small class="muted">{{ current.pointer }}</small></dd>
             <dt>Stands</dt>
-            <dd><StatusTag :label="standing(file).label" still /> <small class="muted">{{ standing(file).detail }}</small></dd>
-            <dt>Run by</dt>
-            <dd><StatusTag v-if="!runs.known" :label="{ text: 'Not verified', tone: 'neutral' }" still /> {{ runs.text }}</dd>
+            <dd>{{ standing(file).label.text }}. <small class="muted">{{ standing(file).detail }}</small></dd>
           </dl>
           <details v-if="current.exceptions.length">
             <summary>{{ current.exceptions.length }} exception{{ current.exceptions.length === 1 ? "" : "s" }}</summary>
             <ul><li v-for="e in current.exceptions" :key="e">{{ e }}</li></ul>
           </details>
           <p v-if="current.fix"><strong>When it stops you.</strong> {{ current.fix }}</p>
-          <p v-if="replacing" class="field-error" role="status">You have another unpublished draft. Press again to replace it.</p>
-          <div class="bar">
-            <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-file-text" @click="draft">{{ replacing ? "Replace it" : "Draft a change" }}</UButton>
-            <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-copy" @click="copyText(withoutHome(ruleEvidence(current, file), handle?.path), 'Rule', `${current.path}${current.pointer}`)">Copy evidence</UButton>
-          </div>
         </section>
       </div>
     </template>

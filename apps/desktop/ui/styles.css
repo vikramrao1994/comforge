@@ -13,8 +13,10 @@
 @import "@fontsource/fira-sans/latin-400.css";
 @import "@fontsource/fira-sans/latin-500.css";
 @import "@fontsource/fira-sans/latin-600.css";
+@import "../../website/app/assets/css/actors.css";
 @source "./";
 @source "../../website/app/components/SiteLogo.vue";
+@source "../../website/app/components/HandoffLine.vue";
 
 /* ── Desktop tokens: density and layout, not colour ─────────────────────────────────────────
    A working window, not a reading page: 14 px body on the website's 8 px rhythm, with 4 px steps
@@ -882,6 +884,10 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .graph-node { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 /* In view however tall the picture is, while any of it is. */
 .graph-inspector { position: sticky; bottom: 0; z-index: 2; max-height: 45vh; overflow: auto; background: var(--desk-sheet); }
+.graph-inspector-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--desk-space-3); grid-column: 1 / -1; }
+.graph-inspector-head > button { margin-left: auto; }
+.graph-inspector > .pref-note { grid-column: 1 / -1; margin: 0; }
+@media (min-width: 1100px) { .graph-inspector { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: var(--desk-space-6); } }
 .graph-node small { font-size: var(--desk-text-label); font-variant-numeric: tabular-nums; color: var(--ui-text-toned); }
 .graph-flag { position: absolute; top: 4px; right: 4px; color: var(--ui-warning); }
 /* Seven tabs in the smallest window: words alone, and a second line rather than one cut off. */
@@ -889,3 +895,93 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
   .tabs { flex-wrap: wrap; gap: 0; }
   .tabs [role="tab"] > :first-child:not(:only-child) { display: none; }
 }
+
+/* The role of a face, held at its side like a tool, where there is room for it. */
+.actor-role { position: absolute; right: -5px; bottom: -4px; display: grid; place-items: center; width: 42%; height: 42%; min-width: 16px; min-height: 16px; border: 1.5px solid var(--ui-text-toned); border-radius: 999px; background: var(--agent-sheet, var(--ui-bg)); color: var(--ui-text-toned); }
+.actor-role > * { width: 68%; height: 68%; }
+/* A recorded completion: the face settles, once. */
+.actor-avatar[data-expression="settled"] .eye { transform: scaleY(0.7); opacity: 0.85; }
+.actor-avatar[data-expression="settled"] .mouth { transform: scaleX(1.3); }
+/* A stop, a doubt, a first look and a hidden window: what is true is there at once. */
+.actor-avatar[data-still] .eye, .actor-avatar[data-still] .mouth, .actor-avatar[data-still] .actor-tile, .actor-avatar[data-still] .agent-badge { transition: none; }
+@media (forced-colors: active) { .actor-tile, .actor-role { border-color: CanvasText; } }
+
+.actor-scene { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--desk-space-3) var(--desk-space-4); }
+.actor-scene[data-size="64"] { padding: var(--desk-space-4); border-radius: var(--radius-group); background: var(--surface-inset); }
+.actor-words { display: grid; gap: var(--desk-space-1); min-width: 0; justify-items: start; }
+.actor-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--desk-space-2); margin: 0; font-size: var(--desk-text-meta); color: var(--ui-text-toned); }
+.actor-who b { font-weight: 600; color: var(--ui-text-highlighted); }
+.actor-who small { font-size: var(--desk-text-label); }
+.actor-activity { margin: 0; font-weight: 600; color: var(--ui-text-highlighted); }
+.actor-scene[data-size="64"] .actor-activity { font-size: var(--desk-text-section); }
+.actor-object { display: inline-flex; align-items: center; gap: var(--desk-space-2); max-width: 100%; padding: var(--desk-space-1) var(--desk-space-3); border: 1px solid var(--ui-border); border-radius: var(--radius-group); background: var(--agent-sheet, var(--ui-bg)); font-size: var(--desk-text-meta); color: var(--ui-text-toned); }
+.actor-object > span { display: grid; min-width: 0; line-height: 1.3; }
+.actor-object b { font-weight: 600; color: var(--ui-text-highlighted); overflow-wrap: anywhere; }
+.actor-object small { font-size: var(--desk-text-label); overflow-wrap: anywhere; }
+.actor-handoff { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-1) var(--desk-space-2); margin: 0; font-size: var(--desk-text-meta); color: var(--ui-text-toned); }
+.actor-handoff-glyphs { display: inline-flex; align-items: center; gap: 2px; }
+.actor-source { font-size: var(--desk-text-meta); border: 0; padding: 0; margin-block: 0; }
+.actor-source > summary { color: var(--ui-text-toned); cursor: pointer; }
+@container (max-width: 34rem) { .actor-scene[data-size="64"] { grid-template-columns: minmax(0, 1fr); } }
+.actor-summary { display: flex; flex-wrap: wrap; gap: var(--desk-space-1) var(--desk-space-2); list-style: none; margin: 0 0 var(--desk-space-2); padding: 0; }
+.actor-summary-who { font-size: var(--desk-text-label); color: var(--ui-text-toned); }
+.next-step > .actor-avatar { align-self: flex-start; }
+.next-step > .actor-avatar + div { flex: 1 1 20rem; min-width: 0; }
+.actor-held { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-2) var(--desk-space-3); }
+.actor-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: var(--desk-space-4); list-style: none; margin: var(--desk-space-3) 0; padding: 0; }
+.actor-gallery > li { display: grid; gap: var(--desk-space-1); align-content: start; }
+.actor-catalogue { width: 100%; font-size: var(--desk-text-meta); border-collapse: collapse; }
+.actor-catalogue th, .actor-catalogue td { padding: var(--desk-space-1) var(--desk-space-2); text-align: left; vertical-align: top; border-bottom: 1px solid var(--ui-border); }
+/* Tiles do not overlap as faces do: each is read on its own. */
+.repo-faces > .actor-avatar + .actor-avatar { margin-left: 2px; }
+.actor-reason { margin: 0; font-size: var(--desk-text-meta); color: var(--ui-text-toned); overflow-wrap: anywhere; }
+/* One row, where the screen's own content is the point: the avatar, who, what, the thing held and the source. */
+.actor-scene[data-compact] { align-items: center; gap: var(--desk-space-2) var(--desk-space-3); }
+.actor-scene[data-compact] .actor-words { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-1) var(--desk-space-3); }
+.actor-scene[data-compact] .actor-activity { font-size: var(--desk-text-meta); }
+.actor-scene[data-compact] .actor-source[open] { flex-basis: 100%; }
+/* The row of the thing held keeps its height while a record brings another, so nothing below it jumps. */
+.actor-scene:not([data-compact]) .actor-held { min-height: 2.75rem; }
+.rule-guardian { margin-left: auto; color: var(--ui-text-toned); }
+
+/* The path a handoff and the lane's mark come in by (issue #227): the drawing itself is the website's handoff.css. */
+.handoff-enter-active { transition: transform var(--motion-slow) var(--motion-ease-standard), opacity var(--motion-slow) var(--motion-ease-standard); }
+.repo-next { white-space: nowrap; }
+/* Where a job is, in a row: passed, here, to come. */
+.repo-place { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--desk-space-3); }
+.ticks { display: inline-flex; align-items: center; gap: 3px; }
+.ticks > i { width: 8px; height: 3px; border-radius: 2px; background: var(--ui-text-toned); }
+.ticks > i[data-tick="next"] { background: none; box-shadow: inset 0 0 0 1px var(--ui-text-toned); }
+.ticks > i[data-tick="at"] { width: 10px; height: 10px; border-radius: 999px; background: var(--ui-info); }
+.ticks[data-how="waiting"] i[data-tick="at"] { background: none; box-shadow: inset 0 0 0 3px var(--ui-warning); }
+.ticks[data-how="stale"] i[data-tick="at"] { background: none; border: 1.5px dashed var(--ui-text-toned); }
+/* The chosen domain: which way each neighbour stands to it. */
+.graph-dir { position: absolute; top: 3px; left: 5px; width: 14px; height: 14px; color: var(--ui-primary); opacity: 0; transform: translateY(-6px); transition: transform var(--motion-base) var(--motion-ease-standard), opacity var(--motion-base) var(--motion-ease-standard); }
+.graph-dir[data-on] { opacity: 1; transform: none; }
+.graph-dir[data-on="imports"] { top: auto; bottom: 3px; }
+/* The stage a job is at: a bar that comes in from the stage before, or from the one after when a failure sent it back. */
+.lane-packet { position: absolute; inset: 0 0 auto 0; height: 3px; border-radius: 3px; background: var(--ui-primary); pointer-events: none; }
+.lane-packet.handoff-enter-from { opacity: 0.4; transform: translateX(-100%); }
+.lane-packet.handoff-enter-from[data-way="back"] { transform: translateX(100%); }
+
+/* Quiet (motion.ts): while the window is hidden, from its return until the read after the first good
+   one, and after a failed read came back, nothing that a record drives moves: what is true is there
+   at once, and a movement that was under way ends where it is. Named one by one, so that what the
+   person's own hand moves (a press, a hover, a focus ring, a switch, a sheet) keeps its transition however long the
+   quiet lasts, and so that setting it restyles these and not the whole window. */
+:root[data-quiet] :is(.banner, .list-enter-active, .list-leave-active, .state-enter-active, .state-leave-active, .panel-enter-active, .arrive-enter-active, .handoff-enter-active, .handoff-leave-active, .lane-item, .lane-glyph, .lane-node, .lane-status, .lane-packet, .flow-packet, .flow-packet *, .flow-boundary, .pill, .actor-avatar, .actor-avatar *),
+:root[data-quiet] :is(.arrive-enter-active, .lane-item, .flow-packet, .actor-avatar, .actor-avatar *)::before,
+:root[data-quiet] :is(.arrive-enter-active, .lane-item, .flow-packet, .actor-avatar, .actor-avatar *)::after { transition: none !important; }
+:root[data-quiet] :is(.list-enter-from, .state-enter-from, .panel-enter-from, .arrive-enter-from, .handoff-enter-from) { opacity: 1 !important; transform: none !important; }
+/* Reduced motion: the thing passed and the stage's bar are where they are from the first frame. */
+@media (prefers-reduced-motion: reduce) { :root .lane-packet.handoff-enter-from { opacity: 1; transform: none; } }
+:root[data-motion="reduce"] .lane-packet.handoff-enter-from { opacity: 1; transform: none; }
+.actor-scene[data-lined] { grid-template-columns: minmax(0, 1fr); }
+/* The source disclosure sits at the end of the who line, and takes the line below when it is open. */
+div.actor-who { width: 100%; }
+.actor-who > .actor-source { margin-left: auto; }
+.actor-who > .actor-source[open] { flex-basis: 100%; margin-left: 0; }
+.approval-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--desk-space-2) var(--desk-space-3); }
+.approval-side { display: grid; justify-items: end; gap: var(--desk-space-2); min-width: 0; }
+
+.approval-side .actor-flow { min-width: 27rem; }

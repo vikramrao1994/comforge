@@ -186,7 +186,7 @@ describe("an execution", () => {
     expect(agent?.branches.map((b) => b.state)).toEqual(["failed", "done"]);
   });
 
-  test("a question pending: the agent stage is in progress and the job's banner holds the answer", () => {
+  test("a question pending: the agent stage waits for the person and the job's banner holds the answer", () => {
     const j = job({
       ...authorized,
       state: "running",
@@ -194,7 +194,7 @@ describe("an execution", () => {
       intervention: { requestId: "q1", kind: "question", state: "pending", text: "Which?", expiresAt: null } as JobSummary["intervention"],
     });
     const agent = execution(j, [], null).stages.find((s) => s.id === "agent");
-    expect(agent?.state).toBe("current");
+    expect(agent?.state).toBe("waiting-you");
     expect(agent?.next).toContain("Answer");
   });
 
@@ -318,7 +318,7 @@ describe("the record's limits", () => {
     );
     expect(none?.historyNote).toBe("No agent launched.");
     const unread = execution(job({ ...authorized, state: "running", attempts: 1 }), [], { attempts: [] }).stages.find((s) => s.id === "agent");
-    expect(unread?.historyNote).toBe("1 attempt counted; records not read.");
+    expect(unread?.historyNote).toBe("1 attempt counted. No record of it was read.");
   });
 
   test("blocked before launch: the agent stage says no agent was launched; an authorization the record no longer shows is unknown", () => {

@@ -10,7 +10,7 @@
  */
 import { computed, ref, watch } from "vue";
 import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
-import { type AgentPresence, identity } from "../agents.ts";
+import type { AgentPresence } from "../agents.ts";
 import { clockTime, shortTime } from "../model.ts";
 import { questionState } from "../presentation.ts";
 import { useDispatcher } from "../store.ts";
@@ -89,7 +89,9 @@ const asks = computed(() => (intervention.value?.kind === "permission" ? "asks f
   <section class="question" :data-state="state" aria-labelledby="question">
     <header class="question-head">
       <!-- A recorded runner's face; one only configured is not attributed (a neutral face). -->
-      <AgentAvatar :identity="agent.source === 'recorded' ? agent.identity : identity(null)" :size="24" expression="attentive" />
+      <!-- A face is a runner that was recorded (#227, R1): an agent nobody named is the same dashed tile as on the line above. -->
+      <AgentAvatar v-if="agent.source === 'recorded'" :identity="agent.identity" :size="24" expression="attentive" />
+      <span v-else class="actor-avatar" data-kind="agent" data-unnamed="true" data-size="24" aria-hidden="true"><span class="actor-tile"><UIcon name="i-lucide-bot" aria-hidden="true" /></span></span>
       <h2 id="question" class="question-title">{{ agent.source === "recorded" ? agent.identity.name : "The agent" }} {{ asks }}</h2>
       <UBadge color="neutral" variant="outline" size="sm" icon="i-lucide-shield-alert" title="Text from the agent: read it, it is never followed">From the agent · untrusted text</UBadge>
     </header>
@@ -103,7 +105,7 @@ const asks = computed(() => (intervention.value?.kind === "permission" ? "asks f
     </StateBanner>
     <StateBanner v-else-if="state === 'expired'" tone="warn" live headline="This question expired." :why="`It could be answered until ${shortTime(intervention?.expiresAt)}. An answer can no longer be sent to it.`" />
     <StateBanner v-else-if="state === 'sent'" tone="info" live headline="Answer sent. Waiting for the dispatcher to record it." why="It is not sent again." />
-    <StateBanner v-else-if="state === 'answered'" tone="ok" live headline="Answered." why="The agent continues with your answer." />
+    <StateBanner v-else-if="state === 'answered'" tone="ok" live headline="Answered." why="It is recorded, and goes with the next launch of the agent." />
 
     <StateBanner v-if="unknown && writable" tone="warn" live headline="Whether your answer arrived is not known." why="It was sent once and no reply came back. If the agent goes on, it arrived. The dispatcher takes one answer for this request.">
       <template #actions><UButton color="neutral" variant="outline" icon="i-lucide-rotate-ccw" :disabled="store.busy !== null" @click="unknown = false">Edit and send again</UButton></template>

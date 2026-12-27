@@ -182,6 +182,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [studio-blank-window-001](reports/studio-blank-window-001.md),
 [studio-perf-001](reports/studio-perf-001.md),
 [studio-experience-001](reports/studio-experience-001.md),
+[studio-agent-choreography-001](reports/studio-agent-choreography-001.md),
 [repo-health-001](reports/repo-health-001.md),
 [docs-rendering-001](reports/docs-rendering-001.md),
 [docs-skill-001](reports/docs-skill-001.md),
@@ -190,6 +191,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [self-adoption-002](reports/self-adoption-002.md),
 [mcp-followup-001](reports/mcp-followup-001.md),
 [homepage-005](reports/homepage-005.md),
+[homepage-007](reports/homepage-007.md),
 [homepage-006](reports/homepage-006.md)
 
 Status labels used throughout: **published** (in a released npm version), **implemented** (on

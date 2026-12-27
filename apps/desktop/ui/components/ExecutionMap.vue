@@ -66,7 +66,7 @@ const canOpenPullRequest = computed(() => Boolean(props.pullRequest) && ["delive
 
 <template>
   <div class="exec" :data-layout="execution.layout">
-    <StageLane :items="items" :selected="selected" label="Stages of this execution" :id-prefix="`${uid}-stage`" :panel-id="`${uid}-inspector`" @select="select" />
+    <StageLane :items="items" :selected="selected" label="Stages of this execution" :id-prefix="`${uid}-stage`" :panel-id="`${uid}-inspector`" :at="execution.at" @select="select" />
 
     <!-- What is happening and the one action, right under the stage it is about. -->
     <slot name="now" />

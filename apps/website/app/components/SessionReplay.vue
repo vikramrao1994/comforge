@@ -141,6 +141,8 @@ const lineClass: Record<Line["kind"], string> = {
   out: "",
   exit: "session-exit",
 };
+/** A scene as the transcript has it, without the search's highlight markers. */
+const plain = (s: { lines: { text: string }[] }) => s.lines.map((l) => parts(l.text).map((x) => x.t).join("")).join("\n");
 </script>
 
 <template>
@@ -196,8 +198,9 @@ const lineClass: Record<Line["kind"], string> = {
         <template v-else>
           <section v-for="(s, i) in scenes" :key="s.id" :aria-label="`Scene ${i + 1}: ${s.label}`" class="mb-6">
             <p class="session-note font-mono text-xs">0{{ i + 1 }} {{ s.label }} — {{ s.outcome }}</p>
-            <pre class="session-pre"><span v-for="(l, j) in s.lines" :key="j" :class="lineClass[l.kind]"><template v-for="(p, k) in parts(l.text)" :key="k"><mark v-if="p.hit" class="session-hit">{{ p.t }}</mark><template v-else>{{ p.t }}</template></template>
-</span></pre>
+            <!-- Before it is live, and without JavaScript, all four scenes in full, as plain text: an element
+                 for each line cost the document 400 B and said nothing more (#227, R3). -->
+            <pre class="session-pre">{{ plain(s) }}</pre>
           </section>
         </template>
       </div>

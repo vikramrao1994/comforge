@@ -133,6 +133,12 @@ export interface JobSummary {
   reason: string | null;
   agent: string | null;
   attempts: number;
+  /**
+   * Where the job durably was when it last wrote. `launch-recorded` is written, with the state
+   * `running`, the runner and the spent launch, before the process is spawned; `process-recorded`
+   * once it was (#227, R2: presentation.ts `launchProof`).
+   */
+  checkpoint?: string | null;
   authorized: boolean;
   authorization: {
     source: string;
@@ -141,7 +147,13 @@ export interface JobSummary {
     expiresAt: string;
   } | null;
   reviewedHead: string | null;
-  launches: { used: number; authorized: number; remaining: number } | null;
+  launches: {
+    used: number;
+    authorized: number;
+    remaining: number;
+    /** Attempts whose spawn is not known to have failed: one that is still launching counts too. */
+    started?: number;
+  } | null;
   intervention: Intervention | null;
   nextAction: { code: string; detail: string | null } | null;
   /** The last refused launch's one finding (`dispatch status`), not a list (issue #214). */

@@ -1,0 +1,77 @@
+metric,unit,build,n,p50,p95,difference_from_0.1.12_percent,bootstrap95_percent,budget,outcome,note,raw
+"record change to paint, display on",ms,0.1.12,100,101.0,169,,,p50 <= 100; p95 <= 250,,,raw/r2/paint.jsonl
+"record change to paint, display on",ms,R1,100,102.5,164,+1.5,-4.8 to +6.6,p50 <= 100; p95 <= 250,,,raw/r2/paint.jsonl
+"record change to paint, display on",ms,R2,100,102.5,178,+1.5,-3.4 to +7.2,p50 <= 100; p95 <= 250,p50 NOT MET by any build; p95 PASS,"100 changes a build; 77 of the ms pass before the window has the data (native gathering 22, engine read 55), the same in each build",raw/r2/paint.jsonl
+"press to paint, display on",ms,0.1.12,160,42.0,63,,,p50 <= 100,,,raw/r2/paint.jsonl
+"press to paint, display on",ms,R1,160,44.0,61,+4.8,-3.5 to +13.7,p50 <= 100,,,raw/r2/paint.jsonl
+"press to paint, display on",ms,R2,160,42.0,60,+0.0,-9.1 to +9.5,p50 <= 100,PASS,160 presses a build,raw/r2/paint.jsonl
+"frame interval while navigating, p95 of each launch",ms,0.1.12,4,25.5,29,,,<= 33.3,,,raw/r2/paint.jsonl
+"frame interval while navigating, p95 of each launch",ms,R1,4,22.5,25,-11.8,-23.6 to +8.7,<= 33.3,,,raw/r2/paint.jsonl
+"frame interval while navigating, p95 of each launch",ms,R2,4,27.0,29,+5.9,-15.4 to +28.6,<= 33.3,PASS,4 launches a build,raw/r2/paint.jsonl
+start to heading,ms,0.1.12,40,509.5,702,,,<= 5 % regression,,,raw/r2/launch.jsonl
+start to heading,ms,R1,20,543.0,723,+6.6,-9.7 to +20.7,<= 5 % regression,,,raw/r2/launch.jsonl
+start to heading,ms,R2,60,508.5,735,-0.2,-7.5 to +6.7,<= 5 % regression,NOT SHOWN: the interval reaches 5 %,order inside a pair swapped for half,raw/r2/launch.jsonl
+start to first data,ms,0.1.12,40,707.5,1444,,,<= 5 % regression,,,raw/r2/launch.jsonl
+start to first data,ms,R1,20,693.5,1364,-2.0,-23.9 to +19.9,<= 5 % regression,,,raw/r2/launch.jsonl
+start to first data,ms,R2,60,617.0,1383,-12.8,-24.4 to -1.2,<= 5 % regression,PASS as measured: the interval lies below zero,as above,raw/r2/launch.jsonl
+"page to heading, the part the window decides",ms,0.1.12,40,73.0,141,,,,,,raw/r2/launch.jsonl
+"page to heading, the part the window decides",ms,R1,20,62.0,179,-15.1,-28.5 to +93.1,,,,raw/r2/launch.jsonl
+"page to heading, the part the window decides",ms,R2,60,62.0,139,-15.1,-31.3 to +1.6,,no regression shown,as above,raw/r2/launch.jsonl
+cached navigation,ms,0.1.12,150,20.0,29,,,p95 <= 50,,,raw/r2/use.jsonl
+cached navigation,ms,R2,150,22.0,31,+10.0,+0.0 to +21.1,p95 <= 50,"PASS, and 2 ms slower at the median",150 a side,raw/r2/use.jsonl
+record change to document,ms,0.1.12,50,80.5,144,,,p50 <= 100; p95 <= 250,,,raw/r2/use.jsonl
+record change to document,ms,R2,50,78.0,142,-3.1,-9.6 to +8.8,p50 <= 100; p95 <= 250,PASS,50 a side,raw/r2/use.jsonl
+idle processor time,% of one core,0.1.12,5,1.27,1.32,,,<= 5 % regression; goal <= 1 %,,,raw/r2/use.jsonl
+idle processor time,% of one core,R2,5,1.29,1.6,+1.6,-15.0 to +28.1,<= 5 % regression; goal <= 1 %,INCONCLUSIVE; the goal is MISSED by both,5 idle minutes a side; two system processes each held a core,raw/r2/use.jsonl
+idle reads a minute,calls,0.1.12,5,8,8,,,<= 5 % regression,,,raw/r2/use.jsonl
+idle reads a minute,calls,R2,5,8,11,+0.0,-37.5 to +37.5,<= 5 % regression,PASS: the same calls by name; one interval of five holds a wakeup more or less,5 idle minutes a side,raw/r2/use.jsonl
+memory after 200 changes of screen,MiB footprint,0.1.12,1,380.6,380.6,,,no unbounded growth,,,raw/r2/walk.jsonl
+memory after 200 changes of screen,MiB footprint,R2,1,410.3,410.3,+7.8,,no unbounded growth,PASS: no trend over the walk,"1 launch a side; 446, 411, 383, 385, 388, 410 in R2 every 40 changes, 471, 417, 380, 374, 389, 381 in 0.1.12",raw/r2/walk.jsonl
+"lower edge of the one action, approval at 1280x800",px,0.1.12,1,747,,,,<= 791,PASS,,raw/r2/fold.jsonl
+"lower edge of the one action, approval at 1280x800",px,R1,1,767,,,,<= 791,PASS,,raw/r2/fold.jsonl
+"lower edge of the one action, approval at 1280x800",px,R2,1,757,,,,<= 791,PASS,,raw/r2/fold.jsonl
+"lower edge of the one action, audit at 1280x800",px,0.1.12,1,309,,,,<= 791,PASS,,raw/r2/fold.jsonl
+"lower edge of the one action, audit at 1280x800",px,R1,1,366,,,,<= 791,PASS,,raw/r2/fold.jsonl
+"lower edge of the one action, audit at 1280x800",px,R2,1,359,,,,<= 791,PASS,,raw/r2/fold.jsonl
+"lower edge of the one action, blocked at 1280x800",px,0.1.12,1,599,,,,<= 791,PASS,,raw/r2/fold.jsonl
+"lower edge of the one action, blocked at 1280x800",px,R1,1,680,,,,<= 791,PASS,,raw/r2/fold.jsonl
+"lower edge of the one action, blocked at 1280x800",px,R2,1,672,,,,<= 791,PASS,,raw/r2/fold.jsonl
+"lower edge of the one action, governance at 1280x800",px,0.1.12,1,775,,,,<= 791,PASS,,raw/r2/fold.jsonl
+"lower edge of the one action, governance at 1280x800",px,R1,1,791,,,,<= 791,PASS,,raw/r2/fold.jsonl
+"lower edge of the one action, governance at 1280x800",px,R2,1,657,,,,<= 791,PASS,,raw/r2/fold.jsonl
+"top of the Execution heading, running-heading at 1280x800",px,0.1.12,1,266,,,,,,,raw/r2/fold.jsonl
+"top of the Execution heading, running-heading at 1280x800",px,R1,1,348,,,,,,,raw/r2/fold.jsonl
+"top of the Execution heading, running-heading at 1280x800",px,R2,1,340,,,,,,,raw/r2/fold.jsonl
+"lower edge of the one action, approval at 760x560",px,0.1.12,1,863,,,,<= 551,NOT MET,,raw/r2/fold.jsonl
+"lower edge of the one action, approval at 760x560",px,R1,1,951,,,,<= 551,NOT MET,,raw/r2/fold.jsonl
+"lower edge of the one action, approval at 760x560",px,R2,1,941,,,,<= 551,NOT MET,,raw/r2/fold.jsonl
+"lower edge of the one action, audit at 760x560",px,0.1.12,1,365,,,,<= 551,PASS,,raw/r2/fold.jsonl
+"lower edge of the one action, audit at 760x560",px,R1,1,422,,,,<= 551,PASS,,raw/r2/fold.jsonl
+"lower edge of the one action, audit at 760x560",px,R2,1,415,,,,<= 551,PASS,,raw/r2/fold.jsonl
+"lower edge of the one action, blocked at 760x560",px,0.1.12,1,683,,,,<= 551,NOT MET,,raw/r2/fold.jsonl
+"lower edge of the one action, blocked at 760x560",px,R1,1,784,,,,<= 551,NOT MET,,raw/r2/fold.jsonl
+"lower edge of the one action, blocked at 760x560",px,R2,1,776,,,,<= 551,NOT MET,,raw/r2/fold.jsonl
+"lower edge of the one action, governance at 760x560",px,0.1.12,1,1091,,,,<= 551,NOT MET,,raw/r2/fold.jsonl
+"lower edge of the one action, governance at 760x560",px,R1,1,1091,,,,<= 551,NOT MET,,raw/r2/fold.jsonl
+"lower edge of the one action, governance at 760x560",px,R2,1,994,,,,<= 551,NOT MET,,raw/r2/fold.jsonl
+"top of the Execution heading, running-heading at 760x560",px,0.1.12,1,258,,,,,,,raw/r2/fold.jsonl
+"top of the Execution heading, running-heading at 760x560",px,R1,1,359,,,,,,,raw/r2/fold.jsonl
+"top of the Execution heading, running-heading at 760x560",px,R2,1,332,,,,,,,raw/r2/fold.jsonl
+"record change to the next frame, Chromium, fixture",ms,0.1.12,12,6.1,8.8,,,,,"builds side by side, a browser each",raw/r2/work.jsonl
+"record change to the next frame, Chromium, fixture",ms,R1,12,6.65,11.6,,,,,"builds side by side, a browser each",raw/r2/work.jsonl
+"record change to the next frame, Chromium, fixture",ms,R2,12,7.95,12.4,,,,,"builds side by side, a browser each",raw/r2/work.jsonl
+script work of a record change,ms,0.1.12,12,2.03,7.6,,,,,"builds side by side, a browser each",raw/r2/work.jsonl
+script work of a record change,ms,R1,12,2.86,8.82,,,,,"builds side by side, a browser each",raw/r2/work.jsonl
+script work of a record change,ms,R2,12,3.38,7.82,,,,,"builds side by side, a browser each",raw/r2/work.jsonl
+"style work of a record change, to rest",ms,0.1.12,12,9.6,15.01,,,,,"builds side by side, a browser each",raw/r2/work.jsonl
+"style work of a record change, to rest",ms,R1,12,11.08,15.68,,,,,"builds side by side, a browser each",raw/r2/work.jsonl
+"style work of a record change, to rest",ms,R2,12,12.14,20.55,,,,,"builds side by side, a browser each",raw/r2/work.jsonl
+"layout work of a record change, to rest",ms,0.1.12,12,2.41,3.94,,,,,"builds side by side, a browser each",raw/r2/work.jsonl
+"layout work of a record change, to rest",ms,R1,12,4.24,6.07,,,,,"builds side by side, a browser each",raw/r2/work.jsonl
+"layout work of a record change, to rest",ms,R2,12,3.47,6.2,,,,,"builds side by side, a browser each",raw/r2/work.jsonl
+first script,bytes,0.1.12,1,390402,,,,,,,
+first script,bytes,R1,1,405286,,+3.8,,,,,
+first stylesheet,bytes,0.1.12,1,308224,,,,,,,
+first stylesheet,bytes,R1,1,319413,,+3.6,,,,,
+first script,bytes,R2,1,408693,,+4.7,,<= 5 %,"PASS, 1.2 kB of room left",bun run ui:build,dist/assets/index-*.js
+first stylesheet,bytes,R2,1,317977,,+3.2,,<= 5 %,PASS; the handoff's styles load with the screens that draw one,bun run ui:build,dist/assets/index-*.css

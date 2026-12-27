@@ -80,6 +80,10 @@ own small actions are icon actions. Muted words on a tint take the toned step, s
 | `FactGroup` | facts as glyph, short label and value | the value is the record's or the configuration's, never inferred from the glyph; one description list |
 | `AgentAvatar` | an agent's face (#201, R8) | the website's component (`apps/website/app/components/AgentAvatar.vue`, with `utils/agentIdentity.ts`), one source for the site and the window since #203, imported by path like the logo; one original robot silhouette in inline SVG, its accent the runner's identity token; a badge with the status tone; eyes lit only for an observed activity; decorative (`aria-hidden`) when words beside it name the agent, `label` otherwise; nothing loops |
 | `AgentIdentity` | an agent with its name and observed state | `agents.ts` decides the state from the record (`presence`; the identity and its expressions are the website's `agentIdentity.ts`, re-exported); "configured" says nothing was recorded yet; never online, available or a model; a handoff only where a later attempt names another runner (`handoffs`) |
+| `ActorAvatar` | who acts, drawn (#227) | `actors.ts` decides the kind, the role and the state from the record; only a recorded coding agent has the face (`AgentAvatar`), in its runner's accent, with its role at the shoulder from 32 px; every other kind is a tile without a face: square for this computer's checks, a double edge for the dispatcher, round for the person, round and dashed for Studio's guidance, dashed for what is not recorded; the glyph is the role's; decorative unless `label` is given; 18, 24 and 32 px in rows, 44 and 64 px in a scene |
+| `ActorScene`, `ContextObject` | one actor in its context (#227) | who acts and as what, what is observed, the recorded thing it is about, the recorded handoff that led here; where it is read from under **Who this is, and where it comes from** (kind, role, client as recorded or configured, model as approved, attempt, commit, source, time, freshness); what is not a coding agent says "not AI"; `tag` shows the state's own words where no tag beside it does; one per focused context; no action of its own; a change of record is shown once and said once (`motion.ts` `beats`) |
+| `ActorHandoff` | a handoff, drawn (#227, R1) | `actorSources.ts` `handoffOf` decides it from the record: the source on the left, the receiver on the right, the thing passed on the line between them; at the receiver when it was passed on, before a named boundary when it was stopped, at the source when it is only the lifecycle's next one; a return is marked; a receiver that was not reached says so; an end is a face only where the record names the runner; both ends, the thing and the sentence are words, and `compact` keeps the sentence for assistive technology only; local steps of the person (a copied prompt, evidence put in a draft) use the same line with an agent's end "not reached", since Studio starts nothing |
+| `ActorSummary` | every job by where it stands, with who is in each group (#227) | the queue's own phases and counts, across repositories; a count opens exactly those jobs; shown where there is more than one repository, since one repository's row already says it |
 | `PreferenceRow` | one preference on one row (#201) | label, optional one-line description, the control aligned at the end, at least 44 px; a boolean is a `role="switch"` named by its label; it shows what the native side saved, busy while a save is in flight, never flipped first |
 | `ChoiceControl` | a small exclusive choice (#201) | a segmented radio group, one tab stop, arrows choose; two to four short options, a longer list is a select |
 | `EventTimeline` | recorded events, newest first, bounded | rows read after mount slide in once; none animate on mount |
@@ -97,6 +101,87 @@ own small actions are icon actions. Muted words on a tint take the toned step, s
 | `ActivityPanel` | the activity history behind the bell | a native `<dialog>` sheet; read state is ids only; reading changes nothing about a job |
 | `CommandPalette` | Cmd/Ctrl+K | a native `<dialog>` with the combobox pattern; every item navigates (`commands.ts`); focus returns to the opener |
 | `MarkdownView` | a specification's preview | a token tree (`markdown.ts`) rendered by text interpolation: no HTML, no image fetch, no followed link |
+
+### Actors
+
+`ui/actors.ts` says who acts, as what and in which recorded state, for every screen (#227). Three
+things are kept apart. The **kind** is what acts: a coding agent's process, this computer's fixed
+checks, the dispatcher, Studio's own guidance, the person, or not recorded. The **role** is the
+responsibility it is shown in: Builder, Inspector, Guardian, Librarian, Verifier, Coordinator, or
+none. A role is a way of drawing, never another worker: no role starts, owns or runs anything. The
+**state** is what was recorded, with its freshness beside it.
+
+- A coding agent is shown at work only where its **start** is proven (`presentation.ts` `launchProof`,
+  R2). The dispatcher writes the state `running`, the runner's name, the attempt with its `startedAt`
+  and the spent launch in one step before it spawns the process, so none of these proves it. The
+  checkpoint `process-recorded`, or an attempt that ran, does. Without it the job says "Start not
+  confirmed" in the head, the lane, the scene and the sentence, and the dispatcher is the actor.
+  Before a launch the configured runner is named as "configured · not started".
+- Who it is and whether it started are two facts. A name proves no start; a start without a name is
+  shown without one; two names for one attempt show neither. A record that ends before the attempt
+  the queue counts proves nothing about it. No record says that an agent took the work in, so
+  nothing says "accepted" or "received".
+- The words of a job's state are `jobStatus`'s own, so a row's tag and its actor never say two
+  things; what became of a pull request (waiting, merged, cleaned up) is the record's to say.
+- An agent is named only as recorded. A configured runner is "not started" before a launch and
+  "the runner was not recorded" after one.
+- A failed job blames the agent only where the attempt's own outcome says so, and validation only
+  where the reason does. A retry is not called a revision; a follow-up is not called the specification.
+- A quick audit is this computer's checks, whatever is installed.
+- A rule that was not seen to run is not said to run, and a file that is not known to be the base
+  branch's is not said to be it or to differ from it. GitHub's checks are GitHub's, read back by the
+  dispatcher. "Nothing found" is said only when every repository that was asked answered.
+- Completed is not validated, approved or merged; an unknown outcome is never said to be sent again.
+- A tile's edge takes the tone of the state's own words, never one of its own; a record that cannot
+  be read costs its own actor, never the screen.
+- A face is a runner that was recorded. A state or a count of attempts names no one: an agent that
+  nobody named is a dashed tile, at an end of a handoff too (R1).
+- From a read that failed, a job that was going on is "Out of date" in the page head, the list, the
+  lane and the scene together (`shownStatus`), with when it was last read; it has no handoff and
+  nothing lit.
+- A deep audit's investigation that is "running" is not a launch: the engine records it before it
+  checks again that an agent can start. An agent is drawn only once the investigation ended with a
+  result of its own (pass or findings). The client a report names is the one that was chosen, written
+  before any process exists, also when the agent could not be started: it names an evidenced agent,
+  and evidences none.
+- The window is quiet (`motion.ts` `hush`, `:root[data-quiet]`) while it is hidden, from its return
+  until the read after the first one that ended well, and likewise from the first good read after
+  a failed one. While it is quiet nothing that a record drives moves, the older parts included, and
+  a movement that was under way ends where it is: what such a read brings already happened. The
+  rule names those things one by one (lists, in-place states, panels, arrivals, the lane, the
+  handoff, pills, the banner, actors); a new record-driven transition is added to it, and what the
+  person's own hand moves (a press, a hover, a switch, a sheet) is never in it. The quiet ends
+  where the next read begins, so it needs no timer. From a read that failed, the last
+  handoff stays where it was, marked "As last read", so the page does not jump.
+- Each recorded step has one **verb** (`actorSources.ts` `VERBS`), and the verb decides the shape of the
+  thing, its path, its mark and the pose of both ends, in the drawing shared with the
+  website (`apps/website/app/components/HandoffLine.vue`, `handoff.css`, `utils/verbs.ts`). A view never
+  chooses a gesture. Verbs must differ at rest, without words and without colour
+  (`e2e/choreography.spec.ts` compares them). A tick is a recorded result: changes in validation and a
+  pull request that waits have none. A new step gets a row in
+  [the evidence contract](../../evidence/studio-agent-choreography-001/contract-r2.csv).
+- In a list, `FlowMini` draws the same three places as glyphs and never moves; `StageTicks` marks the
+  stage. A drawing beside a line adds no third tile.
+- A blocked job is drawn as stopped only where the record says where: a launch check by its reason,
+  a failed spawn, nothing launched, or validation's own refusal. For any other reason (a limit, a moved head, a cancellation,
+  a retry that was refused) no line is drawn.
+- A rule that a command names is "configured to run", drawn as planned: the configuration is not
+  a recorded run. What a file declares ("Set to stop") is said apart from what is known to enforce it.
+- `handoffOf` takes the job's record beside the summary. What only the record says (whether an answer was
+  used, whether work is validated next without a launch, whose changes they are after a return, whether
+  every check ran) is drawn only where it was read; a list draws less, and never guesses.
+- A block is the agent's only by its own reason (`agent-usage-limit`); a refused next launch is the
+  dispatcher's. Blocked at validation is no verdict: a verdict makes a job "failed".
+- "Done" is each stage's own word (Verified, Delivered, Merged); an agent stage that never ran is "Not
+  launched", not "Blocked".
+- An actor says what is observed ("Validating the changes"). It never says a thought, a reason, a
+  tool call, a percentage or a time left that no record holds.
+- A scene offers no action. Starting, approving, retrying and copying stay where they were, behind
+  the same confirmations.
+
+A screen without an actor has none because none would say anything its words do not: Settings, the
+command palette, the top bar, the activity panel, a failed screen, an update, the specification
+composer and the artifact viewer. They use the same states, glyphs and motion classes.
 
 The component gallery shows each of them in every variant, both themes, over synthetic data:
 `bunx vite --config vite.preview.config.ts`, then `preview.html?view=gallery`. It is part of the
@@ -230,6 +315,9 @@ A hand-written record repeats the mistake it should catch.
 | `arrive-enter-*` | `--motion-slow`, entrance | a newly recorded activity row, or the findings of an audit that ended while it was watched (#223), with a line at the edge that fades once, its words there from the first frame; never on the first read or the read after a reconnect (`.feed-quiet`), never repeated by a refresh |
 | `.switch`, `.switch-thumb` | `--motion-fast`, standard | a preference switch changes, after the native side saved it |
 | `.agent-avatar .eye`, `.mouth`, `.agent-badge` | `--motion-base` and `--motion-fast`, standard | an agent's recorded state changes its face and its badge; once, never a pulse |
+| `.actor-avatar` face and `.actor-tile` | `--motion-base`, standard | the record of the same job, audit or rule changed its state: the face or the tile's edge changes once; at once (`data-still`) on the first look, for the same record read again, into a state that rests (planned, queued, idle, cancelled, out of date, unknown), out of a stale read, for another job in the same place, and while the window is hidden (`actors.ts` `motionFor`, `motion.ts` `beats`) |
+| `arrive-enter-*` in an `ActorScene` | `--motion-slow`, entrance | the thing an actor holds, when a record brought another one (the context, the specification, the checks, the pull request, a question, a report); never for a stop (blocked, failed), which only changes the face; the words are there from the first frame |
+| `handoff-enter-*` | `--motion-slow`, entrance | the thing passed travels its line from the source to where it is (the whole line when it arrived, half when it was stopped), and the bar of the stage a job is at comes in from the stage before (from the one after when a failure sent it back); transform and opacity only, once, when a record moved it while the person watched (`motion.ts` `moved`); never for a planned handoff, a first look, the same record read again, a hidden window, or the first read after the window came back; with reduced motion it is where it is from the first frame |
 | `.chip` (shared) | `--motion-press`, standard | a button presses |
 | `.tabs [role="tab"]::after`, `.graph-node::after` | `--motion-fast`, standard | the mark of the chosen tab or domain: drawn in each, shown by its opacity |
 | `.task`, `.graph-line`, `.fold > summary::before` | `--motion-fast` | a task answers the pointer, the chosen domain's imports light up, a folded part's arrow turns; its content is there at once |
@@ -258,6 +346,9 @@ bun run test:e2e                         # WebKit and Chromium: CSP, axe in both
 
 `ui/test/design.test.ts` runs the website's `check:design` rules over the window's sources, with
 the window's timer owners and signal owner as options, and adds its own: no keyframes, every named
-transition defined, the reduce-motion collapse covering every token. On demand only:
+transition defined, the reduce-motion collapse covering every token. `ui/test/actors.test.ts`,
+`ui/test/actorComponents.test.ts` and `ui/test/choreographyR1.test.ts` hold the actor tables, the
+handoffs and what moves when; `e2e/choreography.spec.ts` checks the same in both engines, and measures
+the thing passed travelling its line. On demand only:
 `e2e/capture.spec.ts` (every screen, both themes, two window sizes), `e2e/measure.spec.ts` and
 `ui/test/render.measure.test.ts` (costs; [desktop UX 002](../reports/desktop-ux-002.md#measurements)).

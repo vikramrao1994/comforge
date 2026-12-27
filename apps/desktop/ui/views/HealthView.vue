@@ -12,6 +12,9 @@ import EmptyState from "../components/EmptyState.vue";
 import ErrorNotice from "../components/ErrorNotice.vue";
 import FocusFrame from "../components/FocusFrame.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
+import { auditActor } from "../actorSources.ts";
+import { identity } from "../agents.ts";
+import ActorAvatar from "../components/ActorAvatar.vue";
 import StatusTag from "../components/StatusTag.vue";
 import {
   askedScopes,
@@ -94,6 +97,12 @@ const live = computed(() => audits.running && run.value?.planId === audits.start
 const starting = computed(() => audits.planning || (audits.running && !live.value));
 const report = computed(() => audits.report);
 const findings = computed(() => report.value?.findings ?? null);
+// Who audited (#227): fixed checks on this computer, and an agent only where its investigation was recorded.
+// The agent is named only where the report names the client it used.
+const auditor = computed(() => auditActor(run.value ? { ...run.value, client: report.value?.usage?.client ?? null, findings: report.value ? report.value.findings.length : null } : null));
+const auditorWords = computed(() =>
+  run.value?.mode !== "deep" ? "fixed checks on this computer, not AI" : auditor.value.kind === "agent" ? `fixed checks and an agent${auditor.value.actualClient ? ` (${identity(auditor.value.actualClient).name})` : ""}` : "fixed checks; no agent investigation is recorded",
+);
 const covered = computed(
   () => SCOPES.filter((s) => (run.value?.checks ?? []).some((c) => c.scope === s.value && (c.state === "pass" || c.state === "findings"))).length,
 );
@@ -310,8 +319,9 @@ onBeforeUnmount(() => {
 
     <template v-else-if="run">
       <div id="audit-result" class="audit-line" tabindex="-1">
+        <ActorAvatar :actor="auditor" :size="24" still />
         <StatusTag :label="RUN_LABEL[run.state]" />
-        <span>{{ shortTime(run.startedAt) }} · {{ run.mode === "deep" ? "Deep audit" : "Quick audit" }} · {{ covered }} of {{ SCOPES.length }} categories checked</span>
+        <span>{{ shortTime(run.startedAt) }} · {{ run.mode === "deep" ? "Deep audit" : "Quick audit" }} · {{ auditorWords }} · {{ covered }} of {{ SCOPES.length }} categories checked</span>
       </div>
       <AppNotice v-if="!run.current" tone="warn">
         This is about an older commit: {{ run.ref }} {{ run.refCommit ? `is now at ${run.refCommit.slice(0, 12)}` : "is gone" }}.

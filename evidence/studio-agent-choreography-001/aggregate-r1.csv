@@ -1,0 +1,35 @@
+id,metric,unit,n_before,p50_before,p95_before,n_revised,p50_revised,p95_revised,difference_of_medians_percent,bootstrap95_percent,budget,outcome,note,raw
+P1,"press to paint, packaged, display on",ms,80,45.0,56,80,56.0,67,24.4,7.5 to 39.0,p50 <= 100,PASS,"2 launches a side, 40 presses each; host load average 3 to 20 during the packaged runs: two system processes each held a core",raw/r1/display.jsonl
+P2,"cached navigation, packaged",ms,180,20.0,30,180,23.0,34,15.0,4.8 to 21.1,p95 <= 50,PASS,"6 launches a side, 30 each; slower at the median, inside the budget",raw/r1/use.jsonl
+P3,"record change to document, packaged",ms,90,74.5,114,90,76.0,107,2.0,-1.4 to 5.6,p50 <= 100; p95 <= 250,PASS,"6 launches a side, 15 each; none missed",raw/r1/use.jsonl
+P3b,"record change to paint, packaged, display on",ms,30,99.5,122,30,106.0,197,6.5,-1.0 to 18.3,p50 <= 100; p95 <= 250,MARGINAL,"2 launches a side, 15 each: at the edge of the p50 in both builds",raw/r1/display.jsonl
+P4,"frame interval while navigating, packaged (p95 of each launch)",ms,2,26.0,27,2,26.0,28,0.0,,p95 <= 33.3,PASS,2 launches a side,raw/r1/display.jsonl
+P4b,"frame interval at rest and while scrolling, packaged (p95 of each launch)",ms,4,19.0,19,4,18.5,19,-2.6,,p95 <= 33.3,PASS,none over 33 ms in either,raw/r1/display.jsonl
+P5,"start to heading, packaged",ms,60,473.0,640,60,522.5,706,10.5,-1.0 to 24.3,<= 5 % regression,INCONCLUSIVE,"60 launches a side, alternated; the interval includes zero and 5 %; host load average 3 to 20 during the packaged runs: two system processes each held a core",raw/r1/launch.jsonl
+P5b,"start to first data, packaged",ms,60,602.5,1372,60,648.5,829,7.6,-3.3 to 21.0,<= 5 % regression,INCONCLUSIVE,as P5,raw/r1/launch.jsonl
+P6,"idle reads per minute, packaged",calls,6,8.0,11,6,8.0,8,0.0,,<= 5 % regression,PASS,6 idle minutes a side; the same calls by name,raw/r1/use.jsonl
+P7,"idle processor time, packaged",% of one core,6,1.19,1.32,6,1.08,1.17,-9.7,-22.7 to 17.2,<= 5 % regression; goal <= 1 %,INCONCLUSIVE for the difference; the 1 % goal is MISSED by both,"6 idle minutes a side with the probe attached, on a busy host",raw/r1/use.jsonl
+P8,"memory after 200 changes of screen, packaged",MiB footprint,2,373.15,376.7,2,377.05,377.2,1.0,,no unbounded retention,PASS,2 launches a side; no upward trend in either,raw/r1/display.jsonl
+M1,"record change to readable words, fixture in Chromium",ms,12,2683.0,2689,12,2684.0,2691,0.0,,not later than before,PASS,12 runs a build; the candidate f358176a: median 2684.0,raw/r1/tasks.jsonl
+M2,"readable to at rest, fixture in Chromium",ms,12,245.5,254,12,551.5,558,124.6,,<= 700,PASS; longer than 0.1.12 by design,12 runs a build; the candidate f358176a: median 540.0,raw/r1/tasks.jsonl
+M3,"longest single movement, fixture in Chromium",ms,12,240.0,240,12,520.0,520,116.7,,<= 520,PASS,12 runs a build; the candidate f358176a: median 520.0,raw/r1/tasks.jsonl
+M4,"frames over 33 ms during the change, fixture in Chromium",frames,12,0.0,0,12,0.0,0,,,p95 frame <= 33.3,PASS,12 runs a build; the candidate f358176a: median 0.0,raw/r1/tasks.jsonl
+T1-actor-and-phase,presses until every fact is drawn as text,presses,5,not stated,,5,1,,,,no more than before,see note,"facts drawn: 3 of 4 in 0.1.12, 4 of 4 in the candidate (1 presses), 4 of 4 in the revision; 5 identical runs a build",raw/r1/tasks.jsonl
+T2-blocked-reason-and-next,presses until every fact is drawn as text,presses,5,0,,5,0,,,,no more than before,see note,"facts drawn: 3 of 3 in 0.1.12, 3 of 3 in the candidate (0 presses), 3 of 3 in the revision; 5 identical runs a build",raw/r1/tasks.jsonl
+T3-ready-validated-merged,presses until every fact is drawn as text,presses,5,not stated,,5,2,,,,no more than before,see note,"facts drawn: 3 of 4 in 0.1.12, 4 of 4 in the candidate (2 presses), 4 of 4 in the revision; 5 identical runs a build",raw/r1/tasks.jsonl
+T4-who-waits-for-approval,presses until every fact is drawn as text,presses,5,0,,5,0,,,,no more than before,see note,"facts drawn: 2 of 2 in 0.1.12, 2 of 2 in the candidate (0 presses), 2 of 2 in the revision; 5 identical runs a build",raw/r1/tasks.jsonl
+T5-deterministic-or-agent-audit,presses until every fact is drawn as text,presses,5,1,,5,0,,,,no more than before,see note,"facts drawn: 1 of 1 in 0.1.12, 1 of 1 in the candidate (0 presses), 1 of 1 in the revision; 5 identical runs a build",raw/r1/tasks.jsonl
+T6-rule-enforcement,presses until every fact is drawn as text,presses,5,not stated,,5,0,,,,no more than before,see note,"facts drawn: 2 of 3 in 0.1.12, 3 of 3 in the candidate (0 presses), 3 of 3 in the revision; 5 identical runs a build",raw/r1/tasks.jsonl
+T7-manual-transfer,presses until every fact is drawn as text,presses,5,not stated,,5,1,,,,no more than before,see note,"facts drawn: 3 of 4 in 0.1.12, 3 of 4 in the candidate (not stated presses), 4 of 4 in the revision; 5 identical runs a build",raw/r1/tasks.jsonl
+T8-first-local-audit,presses until every fact is drawn as text,presses,5,1,,5,1,,,,no more than before,see note,"facts drawn: 2 of 2 in 0.1.12, 2 of 2 in the candidate (1 presses), 2 of 2 in the revision; 5 identical runs a build",raw/r1/tasks.jsonl
+F:scenario=inbox&view=approval,lower edge of the screen's one action at 1280x800,px,1,747,,1,767,,,,<= 791 (the sheet's end),PASS,"one reading a build, Chromium",raw/r1/fold.jsonl
+F:scenario=workspace&view=rules,lower edge of the screen's one action at 1280x800,px,1,775,,1,791,,,,<= 791 (the sheet's end),PASS,"one reading a build, Chromium",raw/r1/fold.jsonl
+F:scenario=inbox&view=blocked,lower edge of the screen's one action at 1280x800,px,1,599,,1,680,,,,<= 791 (the sheet's end),PASS,"one reading a build, Chromium",raw/r1/fold.jsonl
+F:scenario=health-running&view=health,lower edge of the screen's one action at 1280x800,px,1,309,,1,366,,,,<= 791 (the sheet's end),PASS,"one reading a build, Chromium",raw/r1/fold.jsonl
+S2,"500 findings: first finding drawn, browser",ms,5,162,188,5,146,160,-9.9,,not slower,PASS,5 runs a build; 500 rows in both; one-at-a-time step 11 ms in both,raw/r1/stress.jsonl
+R:firstRenderMs,"first render, happy-dom",ms,10,115.25,208.4,10,104.6,191.3,-9.2,,not slower by more than noise,PASS,10 runs a build,raw/r1/render.jsonl
+R:jobsListMs,"50 jobs listed, happy-dom",ms,10,55.95,121.9,10,51.95,78.1,-7.1,,not slower by more than noise,PASS,10 runs a build,raw/r1/render.jsonl
+R:jobViewMs,"an execution opened, happy-dom",ms,10,19.75,31.4,10,26.1,35.3,32.2,,not slower by more than noise,PASS; 6 ms more: the scene and its line,10 runs a build,raw/r1/render.jsonl
+R:refreshOneChangedMs,"a refresh that changes one job, happy-dom",ms,10,12.3,46.5,10,9.9,13.9,-19.5,,not slower by more than noise,PASS,10 runs a build,raw/r1/render.jsonl
+S1,first script,bytes,1,390402,,1,405286,,3.8,,<= 5 % regression,PASS,bun run ui:build on both revisions,dist/assets/index-*.js
+S1b,first stylesheet,bytes,1,308224,,1,319413,,3.6,,<= 5 % regression,PASS,"as S1; together 698626 and 724699, +3.7 %",dist/assets/index-*.css

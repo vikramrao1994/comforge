@@ -1,0 +1,116 @@
+/* The drawing of a handoff (components/HandoffLine.vue), for the website and Comforge Studio (#227). */
+/* ── Handoffs (issue #227, R1 and R2): who passed what to whom, and what each does with it ──────────
+   Three things are told by shape, never by colour alone. Where the thing lies: at the receiver when
+   it was passed on, before a named boundary when it was stopped, at the source when it is planned
+   or its arrival is not recorded. What it is: a sheet, a speech balloon, a card, a stack. What an
+   end does: the prop at its side. Each verb has one path into its place (`handoff-enter-*`), on
+   the shared tokens, in opacity and transform; the words are whole from the first frame. */
+.actor-flow { display: grid; grid-template-columns: auto minmax(8rem, 1fr) auto; align-items: start; gap: var(--desk-space-1, 0.25rem) var(--desk-space-3, 0.75rem); max-width: 44rem; width: 100%; }
+.flow-end { grid-row: 1; display: grid; justify-items: center; gap: 3px; min-width: 0; font-size: var(--desk-text-label, 0.8125rem); color: var(--ui-text-toned); text-align: center; }
+.flow-end[data-end="from"] { grid-column: 1; }
+.flow-end[data-end="to"] { grid-column: 3; }
+.flow-end small { font-size: var(--desk-text-meta, 0.8125rem); max-width: 11rem; overflow-wrap: anywhere; line-height: 1.2; }
+.flow-end[data-at] small { font-weight: 600; color: var(--ui-text-highlighted); }
+/* A receiver that was not reached: a dashed edge and its words, at full contrast. */
+.flow-end[data-unreached] .actor-tile { border-style: dashed; }
+/* The prop of a pose: at rest there is none. It moves to its place, and is whole when it is there. */
+.flow-prop { position: absolute; right: -7px; bottom: -5px; display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid var(--ui-text-toned); border-radius: 999px; background: var(--agent-sheet, var(--ui-bg)); color: var(--ui-text-highlighted); transition: transform var(--motion-base) var(--motion-ease-standard), opacity var(--motion-base) var(--motion-ease-standard); }
+.flow-prop > * { width: 12px; height: 12px; }
+.flow-end[data-pose="rest"] .flow-prop { opacity: 0; transform: scale(0.2); }
+.flow-end[data-pose="work"] .flow-prop { border-radius: 6px; transform: rotate(-16deg); }
+.flow-end[data-pose="ask"] .flow-prop { transform: translate(2px, -30px); }
+.actor-flow:is([data-size="24"], [data-size="32"]) .flow-end[data-pose="ask"] .flow-prop { transform: translate(2px, -18px); }
+.flow-end:is([data-pose="check"], [data-pose="gather"]) .flow-prop { border-radius: 4px; }
+.flow-end[data-pose="stopped"] .flow-prop { border-color: var(--ui-error); }
+.flow-end[data-pose="decide"] .flow-prop { border-color: var(--ui-warning); }
+.actor-flow[data-size="24"] .flow-prop { width: 16px; height: 16px; }
+.actor-flow[data-size="24"] .flow-prop > * { width: 10px; height: 10px; }
+.flow-track { grid-row: 1; grid-column: 2; container-type: inline-size; position: relative; display: flex; align-items: center; gap: var(--desk-space-1, 0.25rem); min-height: 2rem; align-self: start; margin-top: 6px; }
+.actor-flow:is([data-size="24"], [data-size="32"]) .flow-track { margin-top: 0; }
+.flow-track::before { content: ""; position: absolute; inset: 50% 0.75rem auto 0; border-top: 1.5px solid var(--ui-text-toned); }
+/* Which way it goes: an arrowhead at the receiver's end. */
+.flow-arrow { position: absolute; right: -2px; top: 50%; translate: 0 -50%; color: var(--ui-text-toned); }
+/* What was stopped did not go on: the line is solid up to the boundary and dashed after it. */
+.actor-flow[data-status="stopped"] .flow-track::before { right: 50%; }
+.actor-flow[data-status="stopped"] .flow-track::after { content: ""; position: absolute; inset: 50% 0.75rem auto 50%; border-top: 1.5px dashed var(--ui-text-toned); }
+.actor-flow:is([data-status="planned"], [data-status="unproven"]) .flow-track::before { border-top-style: dashed; }
+.actor-flow[data-status="done"] .flow-track { justify-content: flex-end; padding-right: 1.1rem; }
+.actor-flow[data-status="stopped"] .flow-track { justify-content: center; }
+.flow-packet { position: relative; display: inline-flex; min-width: 0; max-width: 100%; }
+.flow-chip, .flow-boundary { position: relative; display: inline-flex; align-items: center; gap: var(--desk-space-1, 0.25rem); min-width: 0; max-width: 100%; padding: 3px var(--desk-space-2, 0.5rem); border: 1.5px solid var(--ui-text-toned); background: var(--agent-sheet, var(--ui-bg)); color: var(--ui-text-highlighted); font-size: var(--desk-text-label, 0.8125rem); font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.flow-chip { border-radius: 4px; }
+.flow-chip > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.actor-flow[data-status="planned"] .flow-chip { border-style: dashed; font-weight: 500; color: var(--ui-text-toned); }
+/* Where it stopped: a bar across the line, with its name. */
+.flow-boundary { flex: none; border-color: var(--ui-error); border-left-width: 5px; border-radius: 3px; }
+/* Not a stop: what is known ends here. */
+.flow-boundary[data-unknown] { border: 1.5px dashed var(--ui-text-toned); border-radius: 999px; }
+/* On a short line the bar takes the arrow's place. */
+@container (max-width: 16rem) { .actor-flow[data-status="stopped"] .flow-arrow { display: none; } }
+.flow-words .actor-who { width: auto; flex: 1 1 auto; }
+.flow-words { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--desk-space-3, 0.75rem); font-size: var(--desk-text-meta, 0.875rem); color: var(--ui-text-toned); }
+.flow-text { margin: 0; color: var(--ui-text-highlighted); }
+.flow-mark { position: absolute; top: -9px; right: -9px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; background: var(--ui-text-highlighted); color: var(--ui-bg); }
+.flow-mark > * { width: 12px; height: 12px; }
+
+/* Every path takes the slow token on the standard curve: the trip is seen, not only its end. */
+.handoff-enter-active :is(.flow-chip, .flow-mark, .flow-sheet), .flow-packet.handoff-enter-active::before, .flow-packet.handoff-enter-active::after { transition: transform var(--motion-slow) var(--motion-ease-standard), opacity var(--motion-slow) var(--motion-ease-standard); }
+/* start, answer: the whole line, from its source to its receiver. */
+.flow-packet.handoff-enter-from { transform: translateX(calc(-100cqw + 100% + 1.1rem)); }
+/* check: into the checker's gate, which closes around it. No mark: a result is another record. */
+.actor-flow[data-verb="check"][data-status="done"] .flow-packet { margin-right: 10px; }
+.actor-flow[data-verb="check"][data-status="done"] .flow-packet::before, .actor-flow[data-verb="check"][data-status="done"] .flow-packet::after { content: ""; position: absolute; top: -5px; bottom: -5px; width: 7px; border: 2px solid var(--ui-text-highlighted); }
+.actor-flow[data-verb="check"] .flow-packet::before { left: -9px; border-right: 0; }
+.actor-flow[data-verb="check"] .flow-packet::after { right: -9px; border-left: 0; }
+.actor-flow[data-verb="check"] .flow-packet.handoff-enter-from::before { opacity: 0; transform: translateX(-18px); }
+.actor-flow[data-verb="check"] .flow-packet.handoff-enter-from::after { opacity: 0; transform: translateX(18px); }
+/* result: half the line, and the mark is pressed onto it. */
+.actor-flow[data-verb="result"] .flow-packet.handoff-enter-from { transform: translateX(calc(-50cqw + 50%)); }
+.handoff-enter-from .flow-mark { opacity: 0; transform: scale(2.4); }
+/* ask: a balloon that grows out of the one who asks and rises to the one who decides. */
+.actor-flow[data-verb="ask"] .flow-chip { border-color: var(--ui-warning); border-width: 2px; border-radius: 12px 12px 12px 0; }
+.actor-flow[data-verb="ask"] .flow-packet { transform-origin: 0 100%; }
+.actor-flow[data-verb="ask"] .flow-packet.handoff-enter-from { opacity: 0.4; transform: translate(calc(-100cqw + 100% + 1.1rem), 16px) scale(0.35); }
+/* deliver: the result opens as a card at the reviewer's side. */
+.actor-flow[data-verb="deliver"] .flow-chip { border-left-width: 6px; border-radius: 2px; transform-origin: 0 50%; }
+.actor-flow[data-verb="deliver"] .flow-packet.handoff-enter-from { transform: translateX(calc(-50cqw + 50%)); }
+.actor-flow[data-verb="deliver"] .handoff-enter-from .flow-chip { transform: scaleX(0.2); }
+/* stop: up to the boundary, against which it comes to rest at an angle; the bar comes down. */
+.actor-flow[data-verb="stop"][data-status="stopped"] .flow-packet { transform: rotate(-5deg); }
+.actor-flow[data-status="stopped"] .flow-packet.handoff-enter-from { transform: translateX(calc(-50cqw + 50%)); }
+.flow-boundary.state-enter-from { opacity: 0; transform: translateY(-14px); }
+/* return: the other way. The receiver is on the left, and it comes back to it from the right. */
+.actor-flow[data-way="back"] .flow-end[data-end="from"] { grid-column: 3; }
+.actor-flow[data-way="back"] .flow-end[data-end="to"] { grid-column: 1; }
+.actor-flow[data-way="back"] .flow-track { justify-content: flex-start; padding: 0 0 0 1.1rem; }
+.actor-flow[data-way="back"] .flow-track::before { inset: 50% 0 auto 0.75rem; }
+.actor-flow[data-way="back"] .flow-arrow { right: auto; left: -2px; rotate: 180deg; }
+.actor-flow[data-way="back"] .flow-chip { border-radius: 999px 4px 4px 999px; border-left-width: 4px; }
+.actor-flow[data-way="back"] .flow-packet.handoff-enter-from { transform: translateX(calc(100cqw - 100% - 1.1rem)); }
+/* find: sheets that fan out from behind the first, where they are. */
+.flow-sheet { position: absolute; inset: 0; border: 1.5px solid var(--ui-text-toned); border-radius: 4px; background: var(--surface-inset); }
+.flow-sheet:first-child { transform: rotate(-6deg); }
+.flow-sheet:nth-child(2) { transform: rotate(5deg); }
+.actor-flow[data-verb="find"] .flow-packet { margin-right: 6px; }
+.actor-flow[data-verb="find"][data-status="done"] .flow-packet.handoff-enter-from { opacity: 0.4; transform: translateY(10px); }
+.handoff-enter-from .flow-sheet { transform: none; }
+/* take: it is set down in front of you, from above. */
+.actor-flow[data-verb="take"] .flow-chip { border-bottom-width: 5px; }
+.actor-flow[data-verb="take"] .flow-packet.handoff-enter-from { opacity: 0.4; transform: translateY(-2rem); }
+/* A first look, a repeat, a plan and an old read are simply there. */
+.actor-flow[data-still] :is(.flow-prop, .agent-avatar, .eye, .mouth, .actor-tile) { transition: none; }
+@container (max-width: 34rem) { .actor-flow { grid-template-columns: auto minmax(5rem, 1fr) auto; } }
+
+.flow-end[data-focus] small { font-weight: 600; color: var(--ui-text-highlighted); }
+/* From a read that failed: the handoff as it was last read, marked as that. */
+.actor-flow[data-last-read] .flow-track::before, .actor-flow[data-last-read] .flow-track::after { border-top-style: dotted; }
+.actor-flow[data-last-read] .flow-chip { border-style: dotted; font-weight: 500; }
+/* The thing and the boundary lie on the line, not under it. */
+.flow-packet, .flow-boundary { z-index: 1; }
+/* On a phone the line has a row of its own under the two ends: the thing keeps its whole name. */
+@media (max-width: 40rem) {
+  .actor-flow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .flow-end[data-end="from"], .actor-flow[data-way="back"] .flow-end[data-end="to"] { grid-column: 1; justify-self: start; }
+  .flow-end[data-end="to"], .actor-flow[data-way="back"] .flow-end[data-end="from"] { grid-column: 2; justify-self: end; }
+  .flow-track { grid-row: 2; grid-column: 1 / -1; margin-top: 0; }
+}

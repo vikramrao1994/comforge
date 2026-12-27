@@ -6,6 +6,8 @@
  * that did not read everything is said first.
  */
 import { computed, nextTick, onMounted, ref } from "vue";
+import { domainFlow } from "../../actorSources.ts";
+import ActorHandoff from "../../components/ActorHandoff.vue";
 import AppNotice from "../../components/AppNotice.vue";
 import EmptyState from "../../components/EmptyState.vue";
 import IconAction from "../../components/IconAction.vue";
@@ -30,6 +32,13 @@ const query = ref("");
 const chosen = ref<string | null>(null);
 const matches = computed(() => new Set(graph.value.nodes.filter((n) => `${n.id} ${n.root} ${n.description}`.toLowerCase().includes(query.value.trim().toLowerCase())).map((n) => n.id)));
 const current = computed(() => graph.value.nodes.find((n) => n.id === chosen.value) ?? null);
+/** What the chosen domain imports, against the policy's own list (#227, R2): counted, not run. */
+const flow = computed(() => {
+  const n = current.value;
+  return n ? domainFlow({ id: n.id, imports: n.imports, findings: n.findings.filter((f) => !f.rule.startsWith("coverage/")).map((f) => f.message), complete: complete.value?.label.tone === "ok" }) : null;
+});
+/** Which way a domain stands to the chosen one: imported by it, or importing it. */
+const direction = (id: string) => (!current.value || id === current.value.id ? null : current.value.imports.some((e) => e.to === id) ? "imported" : current.value.importedBy.some((e) => e.from === id) ? "imports" : null);
 const touches = (e: Edge) => current.value !== null && (e.from === current.value.id || e.to === current.value.id);
 const near = computed(() => new Set(graph.value.edges.filter(touches).flatMap((e) => [e.from, e.to])));
 const lines = computed(() =>
@@ -96,6 +105,7 @@ async function onKey(event: KeyboardEvent) {
           :data-far="(current && current.id !== n.id && !near.has(n.id)) || !matches.has(n.id) || undefined"
           @click="chosen = current?.id === n.id ? null : n.id"
         >
+          <span class="graph-dir" :data-on="direction(n.id) || undefined" aria-hidden="true"><UIcon :name="direction(n.id) === 'imports' ? 'i-lucide-chevrons-up' : 'i-lucide-chevrons-down'" /></span>
           <span class="graph-name">{{ n.id }}</span>
           <small aria-hidden="true">{{ n.imports.length }} ↓ {{ n.importedBy.length }} ↑</small>
           <span class="sr-only">: imports {{ n.imports.length }}, imported by {{ n.importedBy.length }}<template v-if="n.findings.length">, {{ n.findings.length }} reported</template></span>
@@ -103,20 +113,19 @@ async function onKey(event: KeyboardEvent) {
         </button>
       </div>
       <section v-if="current" class="finding-inspector graph-inspector" aria-labelledby="domain-title">
-        <h3 id="domain-title">{{ current.id }}</h3>
-        <p>{{ current.description }}</p>
+        <div class="graph-inspector-head"><h3 id="domain-title">{{ current.id }}</h3><small class="muted">{{ current.description }}</small><UButton size="sm" color="neutral" variant="outline" icon="i-lucide-scale" @click="emit('open', 'governance', 'architecture')">Its rules</UButton></div>
+        <ActorHandoff v-if="flow" :handoff="flow" />
         <dl class="facts">
-          <dt>Folder</dt>
-          <dd><code>{{ current.root }}</code></dd>
           <dt>Imports</dt>
           <dd>{{ current.imports.map((e) => `${e.to} (${e.files})${e.listed ? "" : ", not listed"}`).join(" · ") || "no other domain" }}</dd>
           <dt>Imported by</dt>
           <dd>{{ current.importedBy.map((e) => `${e.from} (${e.files})`).join(" · ") || "no other domain" }}</dd>
           <dt>May import</dt>
           <dd>{{ current.mayImport.join(", ") || "nothing" }}</dd>
+          <dt>Folder</dt>
+          <dd><code>{{ current.root }}</code></dd>
         </dl>
         <p v-if="current.imports.some((e) => !e.listed)" class="pref-note">Not listed: the policy's <code>mayImport</code> does not name it. The rule may leave out type-only imports, or hold an exception; the findings below are what it reported.</p>
-        <div class="bar"><UButton size="sm" color="neutral" variant="outline" icon="i-lucide-scale" @click="emit('open', 'governance', 'architecture')">Its rules</UButton></div>
       </section>
       <section v-if="findings.length" class="group-block" aria-labelledby="architecture-findings">
         <h3 id="architecture-findings">What the rules reported</h3>

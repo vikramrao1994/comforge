@@ -6,6 +6,66 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.13
+
+Who is acting, and as what, on every screen (issue #227). A developer preview, like 0.1.12.
+
+- **Who acts now.** A job, an audit, a rule, a search and a check each say what is acting: a coding
+  agent that was recorded, the fixed checks on this computer, the dispatcher, Studio's own guidance,
+  or you. Six responsibilities are named the same way everywhere: Builder, Inspector, Guardian,
+  Librarian, Verifier and Coordinator. They are ways of showing a responsibility, not new workers.
+- **A face only for an agent.** Only a coding agent that was recorded at work has the robot's face.
+  Everything else is a tile of its own shape and says "not AI". Before a launch the configured agent
+  is named as configured and not started. A face is a runner that was recorded: a job whose record
+  names none shows a dashed tile, however many attempts were counted. A quick audit is never shown
+  as an agent; a deep audit shows one only once its investigation ended with a result or its report
+  names the client, and says until then that the agent's launch is not confirmed.
+- **What it is about, and how it got there.** The specification, the context, the checks, the
+  question, the pull request or the report an actor's state is about is shown beside it, with the
+  recorded handoff that led there: the dispatcher to the agent, the agent to validation, validation
+  to delivery, delivery to you.
+- **A handoff you can see.** Who passed what to whom is drawn as a line with the thing on it: at the
+  receiver when it was passed on, before a named boundary when something stopped it (a launch check,
+  a failed validation), still at the source when it is only what comes next.
+- **A start is shown when it is recorded.** The dispatcher counts an attempt and names its agent just
+  before it starts the process. Until the process itself is recorded, the job says **Start not
+  confirmed**, the specification stays with the dispatcher, and nobody is shown at work.
+- **Each step has a gesture of its own.** A question is a balloon that rises to you; changes go into
+  a gate that closes; a verified result gets its tick; a pull request opens as a card, without a tick, since it
+  is not merged; what is stopped rests against a bar; a failed check comes back the other way. When
+  a job's record changes while you watch, the step plays once. At rest, without colour and with reduced
+  motion, the drawing says the same.
+- **What comes next is what will happen.** Work that is kept is validated next without a launch, an
+  answer is drawn as yours only until a launch has used it, and your returned changes are yours until
+  an agent works on them again. Where the queue does not say, nothing is drawn.
+- **Copying a prompt is your step.** It is drawn as prepared, then as on your clipboard. Whether an
+  agent took it, Studio does not know, and says so.
+- **Stages in their own words.** Verified, Delivered, Merged and Not launched, where the lane said
+  Recorded and Blocked; the stage that comes next is marked. The overview shows where each repository's
+  job is, and Workflows draws each job's step in its row.
+- **A rule in one view.** The file that declares it, what would run it, and **Draft a change** are in
+  the rule's own panel. **Set to stop** is what the file declares; **Enforcement not verified** is what
+  is known. In Architecture, a chosen domain shows its imports against the policy's list.
+- **Nothing is said to be going on from a read that failed.** The dispatcher is not shown in green, and
+  the job's tag, its sentence, its stage
+  and its actor say "Out of date" together, with when it was last read.
+- **Where it comes from**, opened in place: the kind, the client as recorded or configured, the
+  model as approved, the attempt, the commit, the source and its time, and whether the read is out
+  of date.
+- **Said as it is.** Completed is not shown as validated, approved or merged. A rule that is only
+  configured is not said to run. An outcome that is unknown is never said to be sent again. No
+  thought, reason, tool call, percentage or time left is shown that no record holds.
+- **Motion once, for a change of record.** The thing an actor holds comes in once when a record
+  brought it, in at most 520 ms; a stop only changes the face. A reload, the same record read again,
+  an out-of-date read, another job in the same place, a hidden window and the first read after the
+  window came back move nothing. With reduced
+  motion everything is there at once, with the same words.
+- **The overview across repositories** counts all jobs by where they stand, with who is at work in
+  each group; a count opens exactly those jobs.
+- The presentation contract (`contract/presentation-v1.json`) gains `actors`: kinds, roles, states
+  and the motion catalogue. Nothing in it was renamed or removed.
+- No command, permission, timer or network request was added. A scene offers no action of its own.
+
 ## 0.1.12
 
 A repository first, the dispatcher when you want it (issue #223). A developer preview, like 0.1.11.

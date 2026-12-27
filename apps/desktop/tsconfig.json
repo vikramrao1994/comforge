@@ -16,6 +16,11 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true,
+    "paths": {
+      "vue": [
+        "./node_modules/vue"
+      ]
+    },
     "types": [
       "bun"
     ]

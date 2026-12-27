@@ -4,14 +4,18 @@
  * Anything else it offers is quiet. A button that cannot be pressed says why; what is out of date
  * says so. `quiet` draws its action as a secondary one, where the person is already at another task.
  */
+import type { ActorPresentation } from "../actors.ts";
 import { type Block, ROLE_WORDS, STATES } from "../blocks.ts";
+import ActorAvatar from "./ActorAvatar.vue";
 
-defineProps<{ block: Block; quiet?: boolean; count?: string }>();
+// `actor`: who the step is about, drawn beside it; the words already say what and why.
+defineProps<{ block: Block; quiet?: boolean; count?: string; actor?: ActorPresentation | null }>();
 const emit = defineEmits<{ act: [commandId: string] }>();
 </script>
 
 <template>
   <section class="next-step" :data-tone="STATES[block.state].tone" :data-role="block.role" :data-state="block.state" :aria-labelledby="`step-${block.id}`">
+    <ActorAvatar v-if="actor" :actor="actor" :size="44" still />
     <div>
       <p class="next-kicker"><UIcon :name="STATES[block.state].icon" class="size-4" aria-hidden="true" />{{ ROLE_WORDS[block.role] }}<template v-if="count"> · {{ count }}</template></p>
       <h2 :id="`step-${block.id}`" tabindex="-1">{{ block.label }}</h2>

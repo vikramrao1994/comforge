@@ -1,0 +1,11 @@
+{"kind":"fold","build":"before","screen":"scenario=inbox&view=approval","action":"/Approve/","bottom":747,"viewport":800}
+{"kind":"fold","build":"before","screen":"scenario=workspace&view=rules","action":"/Draft a change/","bottom":775,"viewport":800}
+{"kind":"fold","build":"before","screen":"scenario=inbox&view=blocked","action":"/^Retry/","bottom":599,"viewport":800}
+{"kind":"fold","build":"before","screen":"scenario=health-running&view=health","action":"/Cancel audit/","bottom":309,"viewport":800}
+{"kind":"fold","build":"after","screen":"scenario=inbox&view=approval","action":"/Approve/","bottom":767,"viewport":800}
+{"kind":"fold","build":"after","screen":"scenario=workspace&view=rules","action":"/Draft a change/","bottom":791,"viewport":800}
+{"kind":"fold","build":"after","screen":"scenario=inbox&view=blocked","action":"/^Retry/","bottom":680,"viewport":800}
+{"kind":"fold","build":"after","screen":"scenario=health-running&view=health","action":"/Cancel audit/","bottom":366,"viewport":800}
+{"kind":"heading","build":"before","inbox&view=running":266,"inbox&view=blocked":266,"question&view=running":266}
+{"kind":"heading","build":"candidate","inbox&view=running":342,"inbox&view=blocked":342,"question&view=running":342}
+{"kind":"heading","build":"revised","inbox&view=running":348,"inbox&view=blocked":348,"question&view=running":348}

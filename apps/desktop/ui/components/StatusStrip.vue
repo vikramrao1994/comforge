@@ -15,6 +15,8 @@ import StatusTag from "./StatusTag.vue";
 
 const store = useDispatcher();
 const s = computed(() => strip(store.runtime, store.status, runtimeLabel(store.runtime)));
+// The dispatcher's state comes from the same read: from one that failed it is as last read, not "ok".
+const shown = computed(() => (store.stale ? { text: `${s.value.runtime.text} · as last read`, tone: "neutral" as const } : s.value.runtime));
 const lateHeartbeat = computed(() => store.configured && s.value.heartbeatStale && ["listening", "external", "paused", "draining"].includes(String(store.runtime?.state)));
 </script>
 
@@ -22,7 +24,7 @@ const lateHeartbeat = computed(() => store.configured && s.value.heartbeatStale 
   <div class="strip" aria-label="Dispatcher status">
     <span role="status" aria-live="polite" class="row">
       <span class="strip-label">Dispatcher</span>
-      <StatusTag :label="s.runtime" />
+      <StatusTag :label="shown" />
       <span v-if="store.configured" class="sr-only">{{ s.needsYou }} need{{ s.needsYou === 1 ? "s" : "" }} you</span>
     </span>
     <UBadge v-if="lateHeartbeat" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="store.runtime?.heartbeat?.at ? `Last heartbeat ${shortTime(store.runtime.heartbeat.at)}` : undefined">Heartbeat late · {{ s.heartbeat.replace("heartbeat ", "") }}</UBadge>

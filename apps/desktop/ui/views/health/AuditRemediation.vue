@@ -5,6 +5,8 @@
  * authorization are the same as for any other. Nothing is published from this panel.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { flowEnd, localFlow } from "../../actorSources.ts";
+import ActorHandoff from "../../components/ActorHandoff.vue";
 import AppNotice from "../../components/AppNotice.vue";
 import CopyForAgent from "../../components/CopyForAgent.vue";
 import MarkdownView from "../../components/MarkdownView.vue";
@@ -15,6 +17,11 @@ import { useDispatcher } from "../../store.ts";
 
 const emit = defineEmits<{ close: [] }>();
 const audits = useAudits();
+// A local step, already done by the person's press: the selected evidence is in a draft that is theirs.
+const drafted = computed(() => {
+  const n = audits.drafting?.from.length ?? audits.selected.length;
+  return localFlow(`draft:${audits.run?.runId ?? ""}:${n}`, flowEnd("inspector", "local-engine", "Audit report"), flowEnd("neutral", "human", "You"), { kind: "evidence", label: `${n} finding${n === 1 ? "" : "s"}` }, `The evidence of ${n} finding${n === 1 ? "" : "s"} is in a draft that is yours to edit. Nothing is published and no agent is started`, { verb: "find", proof: "Your own selection, in this window" });
+});
 const store = useDispatcher();
 /** Kept in the store as it is typed: leaving the screen loses none of it. */
 const field = <K extends "ticket" | "title" | "body">(name: K) =>
@@ -82,6 +89,8 @@ const prompt = (client: PromptClient) =>
     </div>
     <p v-if="loading" class="muted">Drafting from {{ audits.selected.length }} finding{{ audits.selected.length === 1 ? "" : "s" }}…</p>
     <template v-else-if="body">
+      <!-- Evidence to a draft, by your own press (#227, R1): nothing is published, and no agent is started. -->
+      <ActorHandoff :handoff="drafted" compact />
       <AppNotice v-if="audits.run && !audits.run.current" tone="warn">The findings are about an older commit. Audit again first, or check that they still hold.</AppNotice>
       <AppNotice v-if="differs && audits.drafting?.edited" tone="warn">You edited this draft, and the selection has changed since: it covers {{ audits.drafting.from.length }} finding{{ audits.drafting.from.length === 1 ? "" : "s" }}, not the {{ audits.selected.length }} selected now. <UButton size="xs" color="neutral" variant="outline" @click="read">Draft again, without my changes</UButton></AppNotice>
       <div class="grid">

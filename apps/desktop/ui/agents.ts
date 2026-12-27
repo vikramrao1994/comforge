@@ -10,6 +10,7 @@
 import { type AgentIdentity, identity } from "../../website/app/utils/agentIdentity.ts";
 import type { AttemptRecord } from "./execution.ts";
 import type { Label } from "./model.ts";
+import { latestAttempt, launchProof, START_UNCONFIRMED } from "./presentation.ts";
 import type { JobSummary } from "./types.ts";
 
 export {
@@ -24,6 +25,7 @@ export type AgentState =
   | "queued"
   | "preparing"
   | "running"
+  | "unconfirmed"
   | "question"
   | "blocked-before-launch"
   | "blocked"
@@ -41,6 +43,7 @@ const STATES: Record<AgentState, Label> = {
   queued: { text: "Queued", tone: "neutral" },
   preparing: { text: "Preparing", tone: "info" },
   running: { text: "Running", tone: "info" },
+  unconfirmed: START_UNCONFIRMED,
   question: { text: "Needs an answer", tone: "warn" },
   "blocked-before-launch": { text: "Blocked before launch", tone: "error" },
   blocked: { text: "Blocked", tone: "error" },
@@ -78,7 +81,7 @@ export function presence(
   attempts: readonly AttemptRecord[] = [],
   context: { configured?: string | null; stale?: boolean } = {},
 ): AgentPresence {
-  const last = attempts.at(-1);
+  const last = latestAttempt(attempts);
   const recordedId = last?.agent ?? job.agent ?? null;
   const id = recordedId ?? context.configured ?? null;
   const source: AgentPresence["source"] = recordedId ? "recorded" : id ? "configured" : "none";
@@ -98,7 +101,7 @@ export function presence(
         state = "preparing";
         break;
       case "running":
-        state = "running";
+        state = launchProof(job, attempts) === "started" ? "running" : "unconfirmed";
         break;
       case "verifying":
         state = "verifying";
@@ -132,7 +135,7 @@ export function presence(
     }
   if (
     context.stale &&
-    ["running", "verifying", "preparing", "delivering", "queued"].includes(state)
+    ["running", "unconfirmed", "verifying", "preparing", "delivering", "queued"].includes(state)
   )
     state = "stale";
   return {

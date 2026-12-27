@@ -57,10 +57,10 @@ describe("the window's design", () => {
     }
   });
 
-  test("every transition the window names is defined, by the website (state) or the window (view, list, panel, arrive, step)", () => {
+  test("every transition the window names is defined, by the website (state) or the window (view, list, panel, arrive, step, handoff)", () => {
     const css = `${MAIN_CSS}\n${text("ui/styles.css")}`;
     const names = new Set(sources.flatMap((s) => [...s.text.matchAll(/<Transition(?:Group)?\b[^>]*\bname="([a-z-]+)"/g)].map((m) => m[1] as string)));
-    expect([...names].sort()).toEqual(["arrive", "list", "panel", "state", "step", "view"]);
+    expect([...names].sort()).toEqual(["arrive", "handoff", "list", "panel", "state", "step", "view"]);
     for (const name of names) expect([name, css.includes(`.${name}-enter-active`)]).toEqual([name, true]);
   });
 
@@ -90,6 +90,15 @@ describe("the window's design", () => {
           expect([s.path, allowed.includes(part.trim().split(/\s/)[0] as string), part.trim()]).toEqual([s.path, true, part.trim()]);
       expect([s.path, /will-change|transition-all/.test(s.text)]).toEqual([s.path, false]);
     }
+  });
+
+  test("the quiet time silences what a record drives, by name, and never the whole window", () => {
+    const css = sources.find((s) => s.path === "ui/styles.css")?.text ?? "";
+    const rules = css.split("\n").filter((line) => line.includes(":root[data-quiet]"));
+    expect(rules.length).toBeGreaterThan(0);
+    // A universal rule turned off a press's and a hover's own feedback until the next record changed.
+    for (const rule of rules) expect(/\[data-quiet\]\s+\*|\[class\*=/.test(rule)).toBe(false);
+    for (const name of ["list", "state", "panel", "arrive", "handoff"]) expect(rules.join("\n")).toContain(`.${name}-enter-active`);
   });
 
   test("no transition of the window makes a new state wait for the old one, or a row travel (#223, R2)", () => {

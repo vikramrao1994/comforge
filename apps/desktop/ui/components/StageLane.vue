@@ -7,8 +7,8 @@
  * four columns and then to one in a narrow sheet. Selection (a ring) is kept apart from state
  * (the box's tone, and its words).
  */
-import { nextTick } from "vue";
-import { leaveAtOnce, settling } from "../motion.ts";
+import { nextTick, ref, watch } from "vue";
+import { leaveAtOnce, moved, settling } from "../motion.ts";
 import { type AgentIdentity, expressionOf } from "../agents.ts";
 import AgentAvatar from "../../../website/app/components/AgentAvatar.vue";
 
@@ -43,7 +43,20 @@ const STATE_GLYPHS: Record<string, string> = {
 /** A stop, an unknown and what a load brings are simply there (StatusTag). */
 const PLAIN = new Set(["waiting-you", "failed", "blocked", "uncertain", "stale", "unknown", "stopped"]);
 const loading = settling();
-const props = defineProps<{ items: LaneItem[]; selected: string; label: string; idPrefix: string; panelId: string }>();
+// `at`: the stage the job is at, where the lane is one job's. When a record moves the job on while
+// the person watches, a bar comes into its stage from the one before (from the one after, when a
+// failure sent it back). The words and the ring say the same without it.
+const props = defineProps<{ items: LaneItem[]; selected: string; label: string; idPrefix: string; panelId: string; at?: string | null }>();
+const travelled = moved(() => props.at ?? null);
+const way = ref<"forward" | "back">("forward");
+watch(
+  () => props.at,
+  (now, was) => {
+    const ids = props.items.map((i) => i.id);
+    way.value = was && now && ids.indexOf(now) < ids.indexOf(was) ? "back" : "forward";
+  },
+  { flush: "sync" },
+);
 const emit = defineEmits<{ select: [id: string] }>();
 
 async function onKey(event: KeyboardEvent) {
@@ -61,7 +74,8 @@ async function onKey(event: KeyboardEvent) {
 
 <template>
   <ol class="lane" role="tablist" :aria-label="label" :data-count="items.length" @keydown="onKey">
-    <li v-for="item in items" :key="item.id" role="presentation" class="lane-item" :data-state="item.state">
+    <li v-for="item in items" :key="item.id" role="presentation" class="lane-item" :data-state="item.state" :data-at="item.id === at || undefined">
+      <Transition v-if="item.id === at" name="handoff" appear :css="travelled"><span class="lane-packet" :data-way="way" aria-hidden="true" /></Transition>
       <button
         :id="`${idPrefix}-${item.id}`"
         type="button"

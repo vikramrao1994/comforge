@@ -44,8 +44,8 @@ const campaign = {
 const copy = [
   HERO.kicker,
   ...HERO.headline,
-  HERO.promise,
   HERO.summary,
+  HERO.control,
   HERO.qualifier,
   ...Object.values(CHAPTERS).flatMap((c) => [
     "kicker" in c ? c.kicker : "",
@@ -97,19 +97,27 @@ describe("homepage content (utils/homepage.ts)", () => {
     // The negative result is linked beside the positive one, never left out.
     expect(CHAPTERS.proof.negative.to).toBe("/docs/benchmarks/e2e-001-diagnosis");
   });
-  it("leads with one of the two compared headlines and says what kind of thing Comforge is", () => {
+  it("leads with what stays while the agents change, and says what kind of thing Comforge is", () => {
+    expect(HERO.headline).toEqual(HEADLINES.context);
+    expect(HEADLINES.context).toEqual(["Your agents change.", "Your engineering context stays."]);
+    // The headline before it and the positioning line stay on record.
     expect(HEADLINES.brand).toEqual([
       "Your agents write code.",
       "Comforge makes the work hold together.",
     ]);
     expect(HEADLINES.independence).toEqual(["Your tools. Your agents.", "No lock-in."]);
-    // The blind comparison kept the brand headline; the positioning line stands under it.
-    expect(HERO.headline).toEqual(HEADLINES.brand);
-    expect(HERO.promise).toBe("Your tools. Your agents. No lock-in.");
     expect(TITLE).toBe(HERO.headline.join(" "));
     expect(HERO.kicker).toMatch(/engineering harness/i);
-    expect(HERO.summary).toBe(
-      "Connect your existing engineering tools, carry context across agents and ship with confidence.",
+    expect(HERO.summary).toMatch(/Keep your tools, your rules and your work/);
+    // The three ways in, early: Studio is one of them, optional and a preview.
+    expect(HERO.surfaces.map((s) => s.label)).toEqual([
+      "CLI",
+      "MCP server",
+      "Studio, optional preview",
+    ]);
+    // What enforces a rule, and who merges, are on the first screen.
+    expect(HERO.control).toBe(
+      "Comforge delivers only what your checks passed. You review and merge.",
     );
   });
   it("qualifies no lock-in where it is said: independence and portable context, not zero cost", () => {
@@ -169,6 +177,12 @@ describe("connected agents (#165)", () => {
     const names = CLIENTS.map((c) => c.name as string);
     for (const id of SHARED.roles[1].runners)
       expect(names.map((n) => n.toLowerCase().replace(" ", "-"))).toContain(id);
+    expect(SHARED.reused.map((r) => r.id)).toEqual([
+      "decisions",
+      "policies",
+      "specifications",
+      "evidence",
+    ]);
     for (const r of SHARED.reused)
       expect(r.to).toMatch(/^#(knowledge|governance|artifacts|workflow)$/);
     expect(SHARED.own.detail).toMatch(

@@ -8,6 +8,9 @@
  * cannot be confirmed until it is read again.
  */
 import { computed, onMounted, ref, watch } from "vue";
+import { jobActor } from "../actors.ts";
+import { handoffOf } from "../actorSources.ts";
+import ActorHandoff from "../components/ActorHandoff.vue";
 import AppNotice from "../components/AppNotice.vue";
 import StateBanner from "../components/StateBanner.vue";
 import LaunchProfile from "../components/LaunchProfile.vue";
@@ -24,6 +27,9 @@ const store = useDispatcher();
 const bridge = useBridge();
 const jobId = computed(() => store.route.jobId ?? "");
 const job = computed(() => store.job(jobId.value));
+const actor = computed(() => (job.value ? jobActor(job.value, [], { stale: store.stale }) : null));
+// The request is with you (#227, R1): the dispatcher on one side, you on the other, the request between.
+const flow = computed(() => (job.value && actor.value ? handoffOf(actor.value, job.value) : null));
 /** The record this screen shows (read when it opened, or when the person reviews again). */
 const record = ref<Record<string, any> | null>(null);
 /** The newest record read (on every change of the job), to compare with what is shown. */
@@ -204,10 +210,11 @@ async function approve() {
   <UButton variant="ghost" color="neutral" size="sm" icon="i-lucide-arrow-left" class="back" @click="store.go({ name: store.back })">{{ store.back === "inbox" ? "Overview" : "Executions" }}</UButton>
   <div class="page-head">
     <div>
-      <h1 tabindex="-1">Review authorization</h1>
+      <div class="approval-title"><h1 tabindex="-1">Review authorization</h1><StatusTag v-if="job" :label="jobLabel(job)" /></div>
       <p v-if="job" class="lead">{{ job.repository }} · Issue #{{ job.issue }} · {{ job.ticket }}</p>
     </div>
-    <StatusTag v-if="job" :label="jobLabel(job)" />
+    <!-- The request is with you (#227, R1): drawn beside the title, so the decision below keeps its place. -->
+    <div class="approval-side"><ActorHandoff v-if="flow" :key="jobId" :handoff="flow" :size="44" compact /></div>
   </div>
 
   <StateBanner v-if="state === 'stale'" tone="warn" live headline="This job changed while you were reviewing it." why="What is shown is no longer what would be authorized, so it cannot be approved. Read it again and review what it is now.">

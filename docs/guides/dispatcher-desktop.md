@@ -99,8 +99,8 @@ only what was read: a count that is missing has not been read, and there is no s
 | Task | What you get |
 |---|---|
 | **Health** | the newest audit's findings, or a first audit |
-| **Governance** | each rule in words: what it does, what breaking it means, its file and place, whether that file is the one on the base branch, and which validation command runs it. **Not verified** means that none was seen to: a script, a hook or CI may still do it |
-| **Architecture** | the imports between the domains your policy names, counted from the folder as it is now. Choose a domain to see its imports; **The same as a table** has them all. An analyzer that did not read everything is said first |
+| **Governance** | each rule in words: what it does, what breaking it means, its file and place, whether that file is the one on the base branch, and which validation command would run it. **Set to stop** is what the file declares. **Enforcement not verified** means that no command was seen to run it: a script, a hook or CI may still do it |
+| **Architecture** | the imports between the domains your policy names, counted from the folder as it is now. Choose a domain to see its imports against the policy's own list; **The same as a table** has them all. An analyzer that did not read everything is said first |
 | **Knowledge** | [search](#search-knowledge) of the committed documents |
 | **Validation** | the commands that must pass before delivery. Studio does not run them: use your terminal |
 | **Capabilities** | the skills, hooks and tools that are set up |
@@ -373,12 +373,28 @@ attachment and nothing else; it is not a repository setting.
 you choose it, what the record says about it: the exact reason where the job stopped, what may be
 done next, and its source (a recorded event, the queue's summary or the job record) with its time.
 Choosing a stage only reads; the job's one action stays on its banner, and anything that changes
-an authorization still asks in a system dialog. The job's current agent is shown under its title,
-with the state the record shows; the Agent stage lists every recorded attempt with its agent, and
-a handoff only where a later attempt was run by a different agent. A job stopped before launch
-says no agent was launched. An agent's face is its runner's identity (Claude Code, Codex,
-OpenCode, or another runner under its own name), never a sign that it is installed, online or
-using a given model. A delivered pull request whose checks are pending or cannot be judged is not shown as
+an authorization still asks in a system dialog. The Agent stage lists every recorded attempt with
+its agent, and a handoff only where a later attempt was run by a different agent.
+
+From Studio 0.1.13, under the job's title you see **who acts on it now**: the coding agent with its
+attempt, the dispatcher, the repository's validation, or you. Under it, what was handed over is
+drawn as a line: the source on the left, the receiver on the right, and the thing passed between
+them. It is at the receiver when it was passed on, before a named boundary when something stopped
+it, and still at the source when it is only what comes next. **Start not confirmed** means that the
+dispatcher recorded a launch and no agent process yet: the specification stays with the dispatcher
+until the process is recorded. A pull request that waits for you carries no tick, since it is
+neither approved nor merged. **About this actor** opens where each of these was read from: the client as recorded or as
+configured, the model as approved, the attempt, the source and its time.
+
+Only a coding agent that was recorded at work has the robot's face, in its runner's colour (Claude
+Code, Codex, OpenCode, or another runner under its own name). The checks on this computer, the
+dispatcher and Studio's own guidance are tiles without a face and say "not AI"; you are a round
+tile. Before a launch no agent is shown, and the configured one is named as "configured · not
+started". A face is never a sign that an agent is installed, online or using a given model. The
+same is true on every screen: a quick audit, a rule, a search and a check are never drawn as an
+agent. When a job's record changes while you watch, the step plays once, a question rising to you and a failed check coming back the other way, in at
+most half a second; a reload, an out-of-date read and a window you come back to move nothing. When
+the queue cannot be read, a job that was running says "Out of date" and when it was last read. A delivered pull request whose checks are pending or cannot be judged is not shown as
 done, and a stage in progress while no dispatcher listens says it is not advancing.
 
 What is happening and the one action you can take stand right under the stages; where each fact was

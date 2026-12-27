@@ -7,11 +7,13 @@
  */
 import { leaveAtOnce } from "../motion.ts";
 import { computed, ref, useId, watch } from "vue";
-import { presence } from "../agents.ts";
-import AgentIdentity from "../components/AgentIdentity.vue";
+import { jobActor, ROLES, shownStatus } from "../actors.ts";
+import { handoffOf, STAGE_ACTORS, stageActorText } from "../actorSources.ts";
+import ActorAvatar from "../components/ActorAvatar.vue";
 import ChoiceControl from "../components/ChoiceControl.vue";
 import EmptyState from "../components/EmptyState.vue";
 import FactGroup from "../components/FactGroup.vue";
+import FlowMini from "../components/FlowMini.vue";
 import StageLane, { type LaneItem } from "../components/StageLane.vue";
 import StatusTag from "../components/StatusTag.vue";
 import { type StageId, workflowView } from "../execution.ts";
@@ -36,13 +38,18 @@ const configured = computed(() => entry.value?.agent ?? (store.config?.config?.a
 // What is at a stage, in a word or two.
 const NOUN: Partial<Record<StageId, string>> = { authorization: "waiting", agent: "active", verification: "validating", delivery: "delivering", review: "ready", checks: "checking" };
 const count = (s: { id: StageId; jobs: unknown[]; stopped: number }) =>
-  s.jobs.length === 0 ? "0" : s.stopped ? `${s.jobs.length} · ${s.stopped} stopped` : `${s.jobs.length} ${NOUN[s.id] ?? "here"}`;
+  s.jobs.length === 0 ? "0" : s.stopped ? `${s.jobs.length > s.stopped ? `${s.stopped}/${s.jobs.length}` : s.stopped} stopped` : `${s.jobs.length} ${NOUN[s.id] ?? "here"}`;
 
 const stage = ref<StageId>("agent");
 const current = computed(() => stages.value.find((s) => s.id === stage.value) ?? stages.value[0]);
 const items = computed<LaneItem[]>(() =>
-  stages.value.map((s) => ({ id: s.id, short: s.short, icon: s.icon, state: s.stopped ? "failed" : s.jobs.length ? "busy" : "idle", status: count(s) })),
+  stages.value.map((s) => ({ id: s.id, short: s.short, icon: s.icon, state: !s.jobs.length ? "idle" : s.stopped ? "failed" : store.stale ? "stale" : ["authorization", "review"].includes(s.id) ? "waiting-you" : "busy", status: count(s) })),
 );
+/** The first eight at the stage, each with who acts on it: worked out when the stage or the queue changes. */
+const shown = computed(() => (current.value?.jobs ?? []).slice(0, 8).map((job) => {
+  const actor = jobActor(job, [], { configured: configured.value, stale: store.stale });
+  return { job, actor, flow: handoffOf(actor, job) };
+}));
 const open = (jobId: string) => store.go({ name: "job", jobId });
 </script>
 
@@ -72,10 +79,16 @@ const open = (jobId: string) => store.go({ name: "job", jobId });
           <span class="muted">{{ current.jobs.length }} execution{{ current.jobs.length === 1 ? "" : "s" }}</span>
         </div>
         <ul v-if="current.jobs.length" class="flow-jobs" :aria-label="`Executions at ${current.name}`">
-          <li v-for="j in current.jobs.slice(0, 8)" :key="j.jobId" class="flow-job-row">
-            <AgentIdentity :presence="presence(j, [], { configured, stale: store.stale })" :size="24" />
+          <li v-for="{ job: j, actor: a, flow } in shown" :key="j.jobId" class="flow-job-row">
+            <!-- Who acts on it now (#227): a face only for a recorded agent; before a launch, the dispatcher, the checks or you. -->
+            <span class="agent-identity">
+              <!-- The handoff it stands at, small; where the record has none, who has it. -->
+              <FlowMini v-if="flow" :handoff="flow" />
+              <ActorAvatar v-else :actor="a" :size="24" still />
+              <span class="agent-words"><span class="agent-name">{{ a.who }}</span><span class="agent-state">{{ a.activityLabel }}</span></span>
+            </span>
             <span class="ref">#{{ j.issue ?? "?" }} {{ j.ticket ?? "" }}</span>
-            <StatusTag :label="jobStatus(j).label" />
+            <StatusTag :label="shownStatus(j, jobStatus(j), { stale: store.stale }).label" />
             <span class="flow-job-actions">
               <UButton v-if="jobStatus(j).action?.kind === 'review-approval'" size="xs" icon="i-lucide-shield-check" :aria-label="`Review approval: #${j.issue ?? '?'} ${j.ticket ?? ''}`" @click="store.go({ name: 'approval', jobId: j.jobId })">Review</UButton>
               <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-paperclip" :aria-label="`Files of #${j.issue ?? '?'} ${j.ticket ?? ''}`" title="Files: the specification's and the pull request's" @click="store.go({ name: 'job', jobId: j.jobId, query: 'files' })" />
@@ -84,7 +97,7 @@ const open = (jobId: string) => store.go({ name: "job", jobId });
           </li>
           <li v-if="current.jobs.length > 8" class="muted">and {{ current.jobs.length - 8 }} more under Executions</li>
         </ul>
-        <FactGroup :facts="[...current.chips, { icon: 'i-lucide-user', label: 'Decided by', value: current.decidedBy }]" />
+        <FactGroup :facts="[{ icon: STAGE_ACTORS[current.id].kind === 'human' ? 'i-lucide-user' : ROLES[STAGE_ACTORS[current.id].role].icon, label: 'Acts here', value: stageActorText(current.id) }, ...current.chips, { icon: 'i-lucide-user', label: 'Decided by', value: current.decidedBy }]" />
         <details>
           <summary>Stage details</summary>
           <p>{{ current.does }}</p>

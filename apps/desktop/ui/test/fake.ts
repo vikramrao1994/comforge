@@ -29,6 +29,8 @@ export function job(over: Partial<JobSummary> = {}): JobSummary {
     grants: [],
     cleanup: null,
     updatedAt: "2026-12-18T10:00:00.000Z",
+    // A job of a fixture that has an attempt is one whose process was recorded; one that is not says so itself.
+    ...(["running", "blocked", "failed"].includes(over.state ?? "") && over.attempts ? { checkpoint: "process-recorded" } : {}),
     ...over,
   };
 }

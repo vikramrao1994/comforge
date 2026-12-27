@@ -6,6 +6,8 @@
  * authority, and what the terminal agent claims is verified like any other work.
  */
 import { computed, ref, watch } from "vue";
+import { flowEnd, localFlow } from "../../actorSources.ts";
+import ActorHandoff from "../../components/ActorHandoff.vue";
 import AppNotice from "../../components/AppNotice.vue";
 import ChoiceControl from "../../components/ChoiceControl.vue";
 import StatusTag from "../../components/StatusTag.vue";
@@ -47,6 +49,16 @@ const CLIENTS: { value: Client; label: string }[] = [
   { value: "generic", label: "Other" },
 ];
 const taken = computed(() => props.job.manual?.state === "active");
+// Two steps, kept apart: the prompt is prepared here, and it is on the person's clipboard once they
+// copied it. Whether an agent then took it, Studio does not know, and says so.
+const copied = ref<string | null>(null);
+const pack = computed(() => {
+  const [studio, you, prompt] = [flowEnd("neutral", "guide", "Studio"), flowEnd("neutral", "human", "You"), { kind: "context" as const, label: "Continuation prompt" }];
+  const id = `pack:${props.job.jobId}:${client.value}`;
+  return copied.value === `${client.value}:${read.value?.prompt}`
+    ? localFlow(`${id}:copied`, studio, you, prompt, "Copied: it is on your clipboard. Whether your terminal agent took it is not known here", { verb: "take", proof: "Your own press, in this window" })
+    : localFlow(id, studio, you, prompt, read.value?.ready ? "Prepared, not copied. Studio starts no agent: yours is started by you, in your terminal" : "To look at only: no work starts from it before you take the job over", { status: "planned", verb: "hold", proof: "The prompt the engine prepared" });
+});
 const open = ref(false);
 const client = ref<Client>("claude-code");
 const read = ref<Handoff | null>(null);
@@ -84,6 +96,7 @@ const dirty = computed(() => {
 async function copy(text: string, what: string) {
   try {
     await navigator.clipboard.writeText(text);
+    if (text === read.value?.prompt) copied.value = `${client.value}:${text}`;
     feedback.notify({ tone: "ok", title: `${what} copied` });
   } catch {
     feedback.notify({ tone: "error", title: "It could not be copied", detail: "Select the text and copy it yourself." });
@@ -150,6 +163,9 @@ async function save() {
           <dd>{{ read.handoff.validation.status.replace("-", " ") }}</dd>
         </dl>
         <template v-if="read.handoff">
+          <!-- Prepared, then copied (#227, R2): the prompt is set down with you by your own press, and no
+               further. An agent that took it is never drawn: Studio launches nothing and sees none. -->
+          <ActorHandoff :handoff="pack" />
           <p id="handoff-client" class="label">Your terminal agent</p>
           <ChoiceControl v-model="client" :items="CLIENTS" labelledby="handoff-client" />
           <details>

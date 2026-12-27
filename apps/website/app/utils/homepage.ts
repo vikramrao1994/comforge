@@ -3,9 +3,9 @@
  * data/benchmarks.json). `pages/index.vue` only places them; the visuals read recorded evidence
  * themselves (docs/contributing/website-frontend.md#homepage).
  *
- * The page tells one story in six chapters (#203): the claim and the work itself, the agents it
- * connects through one repository, real runs to step through, the optional Studio, the rules and
- * what was measured, and the way in. Each chapter is a heading, one sentence and one visual; the
+ * The page tells one story (#203, #227 R3): one repository whose context stays while the agents change,
+ * what that makes possible, the agents it connects, real runs to step through, the rules, the optional
+ * Studio, what was measured, and the way in. Each chapter is a heading, one sentence and one visual; the
  * depth is behind a disclosure or in the docs it links.
  */
 
@@ -72,15 +72,17 @@ export function campaignMethod(c: Campaign): { term: string; detail: string }[] 
 }
 
 /**
- * The hero's two candidate headlines (#165, revision 2). `brand` is the brand headline
- * (docs/contributing/visual-identity.md#identity), shared with the README and the social card
- * since #162. `independence` is the owner's positioning: vendor independence, interoperability
- * and continuity first. Both were compared blind for comprehension: two of three assessors
- * understood the brand headline sooner (it says what the product is), and all three found the
- * other stronger on independence. So the brand headline leads and the positioning line stands
- * directly under it (docs/reports/homepage-006.md#revision-2-positioning).
+ * The headlines the page has had. `context` leads since #227 R3, on the owner's request: the reader's
+ * agents change, and what their engineering knows does not. It is the brand headline
+ * (docs/contributing/visual-identity.md#identity), shared with the README and the social card.
+ * `brand` held that place from #162 until then. `independence` is the owner's positioning: vendor
+ * independence, interoperability and continuity first. Those two were compared blind for
+ * comprehension: two of three assessors understood `brand` sooner (it says what the product is),
+ * and all three found the other stronger on independence
+ * (docs/reports/homepage-006.md#revision-2-positioning).
  */
 export const HEADLINES = {
+  context: ["Your agents change.", "Your engineering context stays."],
   brand: ["Your agents write code.", "Comforge makes the work hold together."],
   independence: ["Your tools. Your agents.", "No lock-in."],
 } as const;
@@ -93,29 +95,58 @@ export const HEADLINES = {
  */
 export const HERO = {
   kicker: "Open-source engineering harness for coding agents",
-  headline: HEADLINES.brand,
-  /** The owner's positioning, as the line directly under the headline. */
-  promise: HEADLINES.independence.join(" "),
-  /** The page's description (meta, social card); the line under the promise on the page. */
-  summary: "Connect your existing engineering tools, carry context across agents and ship with confidence.",
-  qualifier: "No lock-in to one agent or provider: your context lives in your repository. Not zero migration cost, not universal compatibility.",
-  /**
-   * The hero's picture is a capture of Comforge Studio (#190, #203): one optional interface, a
-   * developer preview, and the caption says both, so nobody reads it as a requirement or as a
-   * finished product.
-   */
-  desktop: {
-    label: "Studio preview",
-    to: "/desktop",
-    caption: "Comforge Studio, optional and local, a developer preview. The CLI and MCP do the same work.",
-  },
+  headline: HEADLINES.context,
+  /** The page's description (meta, social card) and the line under the headline. */
+  summary: "Connect coding agents, repository knowledge and governed delivery. Keep your tools, your rules and your work.",
+  /** Who decides, in one line: two readers of the page could not say who merges (#227, R3). */
+  control: "Comforge delivers only what your checks passed. You review and merge.",
+  /** The three ways in, said early: Studio is one of them and never required. */
+  clients: "Works with, and how far each was verified:",
+  surfaces: [
+    { label: "CLI", to: "/docs/getting-started/quickstart-cli" },
+    { label: "MCP server", to: "/docs/getting-started/quickstart-mcp" },
+    { label: "Studio, optional preview", to: "/desktop" },
+  ],
+  qualifier: "No lock-in to one agent or provider: your context lives in your repository and its GitHub issues. Not zero migration cost, not universal compatibility.",
 };
+
+/**
+ * The hero's scene (components/RepositoryContextScene.vue): what the repository keeps, the same in every
+ * step, and which of it each recorded step uses.
+ */
+export const CONTEXT = {
+  heading: "One engineering context",
+  repository: "Your repository",
+  uses: {
+    plan: ["specifications"],
+    build: ["specifications"],
+    stop: ["policies", "evidence"],
+    return: ["policies"],
+    verify: ["evidence"],
+    deliver: ["specifications", "evidence"],
+  } as Record<string, string[]>,
+} as const;
+
+/** The six capability blocks (components/CapabilityScenes.vue): each drawn by the scene of its id. */
+export const CAPABILITIES = [
+  { id: "context", title: "Shared context", link: { label: "Connected agents", to: "#connected-agents" } },
+  { id: "governed", title: "Governed changes", link: { label: "What is blocked", to: "#governance" } },
+  { id: "intelligence", title: "Repository intelligence", link: { label: "Architecture rules", to: "#validation" } },
+  { id: "delivery", title: "Verified delivery", link: { label: "Step through a delivery", to: "#workflow" } },
+  { id: "recovery", title: "Recoverable work", link: { label: "Interrupted delivery", to: "/workflows?scenario=recovery#playground" } },
+  { id: "interoperability", title: "Interoperability", link: { label: "Every integration", to: "/integrations" } },
+] as const;
 
 /** The page title: the headline as one line. */
 export const TITLE = HERO.headline.join(" ");
 
 /** Each chapter's kicker, heading and lead, in page order. */
 export const CHAPTERS = {
+  capabilities: {
+    kicker: "What it does",
+    heading: "One repository. Many ways to work.",
+    lead: "What agents may read, change and deliver, and what stops them.",
+  },
   session: {
     kicker: "Watch it work",
     heading: "The work itself, not a promise.",
@@ -142,7 +173,7 @@ export const CHAPTERS = {
     heading: "Step through real runs.",
     lead: "Six scenarios from recorded runs, a blocked change and an interrupted write among them. Comforge never merges: a person does.",
     link: { label: "Every scenario, shareable", to: "/workflows#playground" },
-    ledger: "Interrupted writes settle from the ledger, never twice.",
+    ledger: "An interrupted write is reconciled from its record. Comforge never resends it on its own.",
   },
   studio: {
     kicker: "Comforge Studio · developer preview",
@@ -186,11 +217,9 @@ export const CHAPTERS = {
 
 /** Progressive disclosure: the ways further in, at the end of the page. */
 export const DEEPER = [
-  { label: "Workflows", to: "/workflows" },
   { label: "Quickstart", to: "/docs/getting-started/quickstart-cli" },
   { label: "MCP server", to: "/docs/getting-started/quickstart-mcp" },
   { label: "Recipes", to: "/docs/recipes" },
-  { label: "Architecture", to: "/architecture" },
   { label: "Case study", to: "/workflows#case-study" },
   { label: "Known limitations", to: "/docs/troubleshooting/known-limitations" },
 ];
