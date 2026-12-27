@@ -1,22 +1,91 @@
-# Homepage 008: agents that act out the step, and WebGPU on request (issue #227, revision R4)
+# Homepage 008: agents that act out the step (issue #227, revisions R4 and R5)
 
 Revision R3 gave the homepage one story in six recorded steps, drawn as a thin line with small icons
-([homepage-007](homepage-007.md)). Revision R4 asked for expressive agents whose pose shows what happens, for
-the scene directly beside or under the headline, and for a WebGPU drawing that nothing depends on, behind
-strict gates and with the instruction to leave it off if it added nothing. Measured against `main` at
-`2dea25c6`, the merged R3.
+([homepage-007](homepage-007.md)). Revision R4 asked for expressive agents and for a WebGPU drawing that nothing
+depends on. Revision R5 asked for agents that physically do what the step says, with arms, hands and eyes, for a
+Stop that stops, for a small phone that shows a whole step at once, and for WebGPU to stay off until people have
+judged it. R4 is measured against `main` at `2dea25c6`, R5 against R4 at `8fe1e095`.
 
-**Result.** Small robots now catch a specification, hold a palm out at a barrier and present a commit to a
-gate, over a repository that never moves. A cold load is level with `main` and no budget was raised.
-WebGPU passed every gate and stays on: 51 kB that load only after a reader sets a step in motion. The first
-version had a serious fault that its own tests did not see, a failed GPU frame that hid the working picture;
-an independent review found it and ten more. Nine
-are corrected; of the other two, one drawing is kept with its reason and one small fault at 320 px remains
-([review](../../evidence/homepage-008/review.md)). Four blinded model readers compared the pages:
-the two who saw the final design both chose it "by a wide margin". **No person was tested**, and no real
-phone.
+**Result.** An agent now draws its elbow in and offers, opens its hand before the thing arrives, points at the check
+that failed, and holds a level palm against a stop with its eyes narrowed to a line. At 320 by 568 the claim, both
+actions and a whole step are in the first screen. A cold load is level with R4 and no budget was raised. WebGPU
+works, passed its technical gates and is **off by default**, because its two other gates were not met: **no person
+was asked and no real phone was measured.** Two independent reviews found serious faults that the tests of the time
+did not see, a failed GPU frame that hid the working picture in R4 and an elbow that changed sides within a frame in
+R5. Both are fixed and tested.
 
-## What changed
+## Revision R5
+
+| | R4 | R5 |
+|---|---|---|
+| An agent | leans, looks and reaches with a mitten | a rig: a head that turns, eyes that widen as they narrow, two bones to an arm, a palm, three fingers and a thumb; a planning client is blue, a coding agent teal |
+| What passes | a label that travels | a small token that travels; its name stands still between the two names |
+| Contact | near the hand | the fingers meet the token's edge; no part of an agent is on it at any of 201 moments of any step |
+| Blocked | a raised hand, which a reader and the reviewer took for a wave | a palm at chest height, the head down, the eyes a line, the way broken beyond the boundary |
+| Stop | ended the playing, not the movement or the drawing | the step is whole at once; nothing runs, is drawn or arrives later |
+| A WebGPU failure | the next step tried again, also while playing | lasts for that playing; one request at a time, also over visits |
+| 320 by 568 | the drawing began at 841 px | the names end at 564 px |
+| Text at 200 % | not looked at | from 390 px on nothing is cut or covered; at 320 px to 150 % |
+| The step on screen | could not be played again | plays again when it is chosen again |
+
+On screens under 360 px the kicker and the scene's heading are read by assistive technology only, and two sentences
+of the claim are left out: *Keep your tools, your rules and your work* and *Comforge delivers only what your checks
+passed*. They did not fit beside a whole step.
+
+### Measured
+
+Nine alternating cold loads of each build and profile, in Chromium on an Apple M2 Pro. Mobile is 390 px, 1.6 Mbit/s,
+150 ms and a processor four times slower; desktop is 1440 px, 10 Mbit/s and 40 ms.
+
+| Cold load, median | R4 mobile | R5 mobile | R4 desktop | R5 desktop |
+|---|---|---|---|---|
+| LCP | 1068 ms | 1080 ms | 260 ms | 260 ms |
+| Layout shift | 0 | 0 | 0.0001 | 0.0001 |
+| Script | 323.3 kB | 324.7 kB | 383.7 kB | 385.1 kB |
+| Styles | 37.4 kB | 37.5 kB | 39.0 kB | 39.1 kB |
+| Document | 34.6 kB | 34.9 kB | 34.6 kB | 34.9 kB |
+| Everything | 544.7 kB | 547.8 kB | 615.9 kB | 619.0 kB |
+
+The first build of R5 shifted by 0.012 on a desktop, over the 0.01 that is allowed: a line broke at another word when
+the web font arrived. It has a line of its own now, and R4's shift of 0.07 at 360 px is gone too.
+
+| Gate | Limit | SVG, the default | WebGPU, on request | |
+|---|---|---|---|---|
+| WebGPU code and adapter unless asked for | none | none | | met |
+| Its code, gzip | 51,200 B | | 51,101 B | met, by 99 B |
+| Press to the changed page, p95, desktop and mobile | 100 ms | 25, 26 ms | 24, 30 ms | met |
+| First GPU frame, cold network, p95 | 750 ms | | 116, 567 ms | met |
+| First GPU frame, warm, p50 | 250 ms | | 19, 41 ms | met |
+| Interval between frames that were submitted, p95 | 20, 40 ms | | 17.7, 18.0 ms | met |
+| Of these over 25 ms | 5 % | | 0.2, 0.7 % | met |
+| GPU pass, p95 | 2, 4 ms | | 0.53, 0.35 ms | met |
+| Main-thread tasks over 50 ms, 80 steps each | none by the renderer | 0, 0 | 0, 0 | met |
+| Frames or submissions at rest, off screen | none | none | none | met |
+| 200 changes, 60 visits to another page | no growth | flat | flat, no device left | met |
+| 24 forced failures of six kinds | the SVG stays | | 24 of 24 | met |
+| Four of five people name the action before reading it, and prefer WebGPU | 4 of 5 | not asked | not asked | **not met: WebGPU is off** |
+| A real phone's GPU | measured | | not measured | **not met: WebGPU is off** |
+
+Pacing at 72, 75, 90, 100, 120, 144, 165 and 240 Hz was computed with a screen's timestamps, not seen on one.
+
+### Reviewed
+
+An independent session reviewed the first build of R5 (`be35ac7a`) against the revision's text and found eleven
+faults and four smaller ones. All but one are fixed, each with a test where it can have one: the elbow that jumped 32
+units between two moments, controls that ran into each other at 200 %, up to four devices after leaving and
+returning, 45 frames a second on a 90 Hz screen, no Stop while the last step moved, and a test that looked at one step
+only. The one that is left is the release record of Studio 0.1.13, which this pull request still holds: the
+repository's own rule refuses to remove a released record, and it is the same file as in the records pull request.
+[Finding by finding](../../evidence/homepage-008/review.md).
+
+The robots' poses were not shown to readers again. That *Blocked* is no longer a greeting is so far the
+judgement of the session that drew it.
+
+## Revision R4
+
+This was the state at `8fe1e095`. Where R5 changed it, R5 is what holds.
+
+### What R4 changed
 
 | | R3 | R4 |
 |---|---|---|
@@ -31,7 +100,7 @@ phone.
 The six blocks changed so that the page has one cast. That also paid for it: the older drawing's styles left
 the document. Comforge Studio's own drawing was not touched.
 
-## The drawing cannot say more than the record
+### The drawing cannot say more than the record
 
 What may be said of a step and how it moves are two files. The first reads the scene that the build has checked
 against its transcript; the second is a pure function from a progress to a list of shapes and can add nothing.
@@ -43,7 +112,7 @@ Two of the revision's examples were not followed, because the record does not ca
 the recorded command was Comforge's, so its tile stands there. And the pull request is said to wait, not to
 have been received.
 
-## Measured
+### R4 measured
 
 Nine alternating cold loads of each build and profile over gzip, in Chromium on an Apple M2 Pro. Mobile is
 390 px, 1.6 Mbit/s, 150 ms and a processor four times slower; desktop is 1440 px, 10 Mbit/s and 40 ms.
@@ -82,7 +151,7 @@ collection there were 3,211, and 60 visits stayed there.
 The library is 49.5 kB of the 51: a hand-written pass would be a small fraction of it. `vgpu` is what the
 revision asked for, and it is a build dependency only.
 
-## Reviewed
+### R4 reviewed
 
 | Found in the first version | Now |
 |---|---|
@@ -116,15 +185,17 @@ Blocked was lowered, the clients came back above the fold, and the marks got the
 
 ## Limitations
 
-- **No person was tested.** The revision asked for five unfamiliar reviewers; this is **not validated**. The
-  readers were sessions of a model that had this repository's instructions in view, and said so.
-- **No real phone and no field data.** Mobile is a slowed desktop, and its GPU is a desktop's. The GPU times say
-  nothing about a phone's.
-- **Safari was seen, not measured.** WebKit 27.2 drew both versions on this machine. Firefox was not available and
-  not tested. A browser without WebGPU keeps the SVG.
-- **At 320 px the drawing starts below the first screen** of a small phone, and a long label covers a hand.
+- **No person was asked.** Both revisions asked for five unfamiliar reviewers. The four readers of R4 were sessions of a
+  model that had this repository's instructions in view; they answered everything right for R3 and for R4, which
+  shows no loss and no gain in comprehension. Human validation is pending, and WebGPU is off until it is done.
+- **No real phone, no other computer, no field data.** Mobile is a slowed desktop with a desktop's GPU.
+- **WebKit 27.2 drew R4 with and without WebGPU here**, and was not measured. Firefox was not available. A browser
+  without WebGPU has the same page: the SVG is the default everywhere.
+- **The WebGPU code has 99 B of room.** 49.5 kB of it is the library, so an update of `vgpu` may not fit.
+- **At 320 px with text at 200 %** some words still do not fit their place; at 150 % all do.
 - **The six steps are of three runs**, and the page says so above them; a reader may still see one story.
 - **The recorded runs use a synthetic GitHub and a test client**, not hosted models.
 
-Raw samples: [`evidence/homepage-008/`](../../evidence/homepage-008/README.md). Captures at five widths in both themes, every
-step with and without WebGPU, recordings and a trace are attached to the pull request.
+Raw samples: [`evidence/homepage-008/`](../../evidence/homepage-008/README.md). Every step at five moments, as R4, as R5 and as R5
+with WebGPU, in both themes at 1440, 390 and 320 px, the first screens, recordings and a trace are attached to the
+pull request.

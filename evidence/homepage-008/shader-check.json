@@ -27,8 +27,8 @@
               "name": "f32"
             }
           },
-          "count": 108,
-          "countExpression": "108"
+          "count": 145,
+          "countExpression": "145"
         },
         "kind": "buffer",
         "addressSpace": "uniform",
@@ -46,11 +46,11 @@
                 "name": "f32"
               }
             },
-            "count": 108,
-            "countExpression": "108"
+            "count": 145,
+            "countExpression": "145"
           },
           "align": 16,
-          "size": 1728,
+          "size": 2320,
           "stride": 16,
           "element": {
             "name": "params[]",
@@ -74,7 +74,7 @@
           "buffer": {
             "type": "uniform",
             "hasDynamicOffset": false,
-            "minBindingSize": 1728
+            "minBindingSize": 2320
           }
         }
       }
@@ -112,11 +112,11 @@
               "name": "f32"
             }
           },
-          "count": 108,
-          "countExpression": "108"
+          "count": 145,
+          "countExpression": "145"
         },
         "align": 16,
-        "size": 1728,
+        "size": 2320,
         "stride": 16,
         "element": {
           "name": "params[]",

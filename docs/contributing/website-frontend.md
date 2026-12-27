@@ -115,7 +115,7 @@ the owner on issue #227, when `main` stood 40 B under it).
 
 ### Scenes
 
-A scene is one recorded step drawn as a handoff: who passed what to whom, and how it ended (#227, R3 and R4).
+A scene is one recorded step drawn as a handoff: who passed what to whom, and how it ended (#227, R3 to R5).
 `lib/scenes.ts` names the step and what is drawn for it; `buildScenes` resolves it from the playground's
 scenarios at build time and **refuses a scene that its record does not carry**:
 
@@ -135,27 +135,36 @@ Meaning and movement are two files, and only the first may read a record:
 | File | Owns |
 |---|---|
 | `utils/handoffProjection.ts` | what may be said of a step: the run, what stands at each end, the thing, the outcome, the record, and whether anything is known. Only an agent that the record names is a robot. `saidOf` is the drawing in words, for assistive technology, the status and the list of all steps |
-| `utils/handoffMotion.ts` | where every shape is for a progress from 0 to 1: a pure function with no clock. At 1 it is the picture that the server sends. What is not known does not move; what was stopped ends before its boundary; only robots move |
-| `HandoffStage` | draws those shapes as SVG, and the thing, the names and the boundary as HTML |
-| `useOneMovement` | the site's only frame clock (`check:design`, `timers`): 640 ms, then nothing is scheduled |
-| `useStagePainter`, `gpu/` | the same shapes once more with volume, by WebGPU ([below](#webgpu)) |
+| `utils/handoffMotion.ts` | where every shape is for a progress from 0 to 1: a pure function with no clock. At 1 it is the picture that the server sends. The figures, the way, the token and the boundary share one box, so that a hand meets the token at every width. An agent is a rig: a head that turns, eyes that narrow, two bones to an arm, a hand with fingers; `detail` says how much of it is drawn. What is not known does not move; what was stopped ends before its boundary; only agents move |
+| `HandoffStage` | draws those shapes as SVG; under them, in a row of their own, the two names and between them the name of the thing |
+| `useOneMovement` | the site's only frame clock (`check:design`, `timers`): 720 ms, then nothing is scheduled |
+| `useStagePainter`, `utils/framePace.ts`, `gpu/` | the same shapes once more with volume and every joint, by WebGPU, **off by default** ([below](#webgpu)) |
+
+A pose is changed in `poseOf` and looked at for every step at 0, .2, .5, .8 and 1. `tests/logic/scenes.test.ts` then
+holds what the eye misses: no part of an agent on the token or near a boundary, bones of constant length, and no
+shape that jumps between two moments. A step moves for the reader's choice, also of the step that is there, or while
+Play goes on; Stop makes it whole at once and leaves nothing to run.
 
 Comforge Studio keeps its own drawing (`HandoffLine`, `utils/verbs.ts`, `handoff.css`, `actors.css`), which
 it imports by path; the homepage does not use it since R4, and a change to one is no change to the other.
 
 ### WebGPU
 
-The hero's figures are drawn a second time by a pinned [`vgpu`](https://vgpu.sh), over the SVG and from the
-same shapes (#227, R4). It is an addition that nothing depends on:
+A pinned [`vgpu`](https://vgpu.sh) can draw the hero's figures over the SVG, from the same shapes (#227, R4 and R5).
+It is **off**: `?renderer=webgpu` in the address asks for it. It stays off until people who do not know the
+page have been shown to gain from it, and real phones have been measured
+([homepage-008](../reports/homepage-008.md#limitations)). Nothing depends on it:
 
-- its code, adapter and device are asked for only when a reader sets a step in motion, never on load, with
-  reduced motion, off screen or in a hidden page; `check:output` fails if a page names the chunk, or if it is
-  over 51,200 B gzip;
-- the SVG stays until the first frame that finished **without an error**. `Frame.done` never rejects, so
-  errors are taken from the device; any error, a lost device, a refused or silent adapter, a theme change
-  or leaving the scene drops the canvas and everything it holds, and only the next step asks again;
-- one device, one pass, one uniform array that is reused for every frame, and at most 512 by 384 pixels; at
-  rest nothing is submitted.
+- its code, adapter and device are asked for only when a step moves, never on load, with reduced motion, off
+  screen or in a hidden page; `check:output` fails if a page names the chunk, or if it is over 51,200 B gzip;
+- the SVG stays until the first frame of the step on screen that finished **without an error**. `Frame.done` never
+  rejects, so errors are taken from the device;
+- a failure lasts for the session it happened in, one press or one playing: the steps after it are the SVG's, and
+  only another press asks again. A request that is still unanswered is never doubled, also after leaving the page
+  and coming back; what answers late is disposed of;
+- Stop, a resize, a theme change, a hidden page and leaving the scene drop the canvas and everything it holds;
+- frames are drawn by the time between a screen's frames (`framePace`), and not while the device still draws the one
+  before. One device, one pass, one uniform array that is reused, at most 512 by 384 pixels, nothing at rest.
 
 `tests/e2e/gpu.spec.ts` runs it in CI on a software device and breaks it in each of these ways. After a
 change to `gpu/handoff.wgsl`, run `bunx vgpu check app/gpu/handoff.wgsl --require-validation`.
@@ -265,7 +274,7 @@ Icons are monochrome Lucide glyphs from the local bundle (no network request), i
   a scene changed, only after the reader presses play), the connected-agents handoff (the
   packet travelling its path once and the rail filling to the chosen stage, `--motion-slow`;
   stages advance only after the reader presses play, at a reading pace of 3.2 s), a step of the hero's
-  scene (640 ms, once, for the reader's choice or Play), the client choice (in place, `--motion-base`), and the homepage's
+  scene (720 ms, once, for the reader's choice or Play), the client choice (in place, `--motion-base`), and the homepage's
   [ambient scene](#ambient-scene). Nothing else moves, and nothing loops: neither the workflow
   nor the session has a continuous animation, even while it plays; `check:design` rejects
   `infinite`.
