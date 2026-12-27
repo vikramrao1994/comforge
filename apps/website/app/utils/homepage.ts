@@ -117,6 +117,7 @@ export const HERO = {
 export const CONTEXT = {
   heading: "One engineering context",
   repository: "Stays in your repository",
+  marked: "marked: used in this step",
   uses: {
     plan: ["specifications"],
     build: ["specifications"],

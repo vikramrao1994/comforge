@@ -51,7 +51,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       <div class="hero-grid grid-band pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
       <!-- Anchored at the top, not centered: while the page streams in, centering moves the
            headline up as the rest arrives (CLS 0.046–0.060 on a slow load; R5 on #206). -->
-      <div :class="inner" class="grid items-start gap-6 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:py-14">
+      <div :class="inner" class="grid items-start gap-6 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:py-10">
         <div class="min-w-0">
           <p class="eyebrow">{{ HERO.kicker }}</p>
           <h1 id="hero-title" class="display-1 mt-5 text-highlighted">

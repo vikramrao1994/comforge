@@ -139,7 +139,7 @@ export const HERO_SCENES: SceneDef[] = [
     outcome: "returned",
     verb: "return",
     text: "What the failed check found goes back to the agent, which restores the guard.",
-    next: "Then the same check passes.",
+    next: "The next run of that check passes, in the same transcript.",
   },
   {
     id: "verify",

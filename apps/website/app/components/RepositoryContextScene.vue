@@ -162,7 +162,7 @@ onBeforeUnmount(stop);
       </HandoffStage>
       <!-- What stays, under every step: the same four things, the ones this step uses marked. -->
       <div class="stage-ground">
-        <p class="flex items-center gap-2 text-sm font-semibold text-highlighted"><UIcon name="i-lucide-folder-git-2" class="size-4" aria-hidden="true" />{{ CONTEXT.repository }}</p>
+        <p class="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-highlighted"><UIcon name="i-lucide-folder-git-2" class="size-4" aria-hidden="true" />{{ CONTEXT.repository }} <span class="text-xs font-normal text-toned">{{ CONTEXT.marked }}</span></p>
         <ul class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <li v-for="k in SHARED.reused" :key="k.id">
             <NuxtLink :to="k.to" class="context-kept" :data-used="CONTEXT.uses[scene.id]?.includes(k.id) || undefined"><UIcon :name="k.icon" class="size-4 shrink-0" aria-hidden="true" />{{ k.label }}<span v-if="CONTEXT.uses[scene.id]?.includes(k.id)" class="sr-only">, used in this step</span></NuxtLink>
@@ -196,10 +196,10 @@ onBeforeUnmount(stop);
 /* Not scoped: its class names are its own, and an attribute on every element costs the homepage document,
    which has a budget (#227, R3). */
 .context-scene { padding: 1rem; background: var(--ui-bg); min-width: 0; }
-@media (min-width: 640px) { .context-scene { padding: 1.5rem; } }
+@media (min-width: 640px) { .context-scene { padding: 1.25rem 1.5rem 0.75rem; } }
 .stage-ground { margin-top: 0.75rem; padding: 0.75rem; border-radius: var(--radius-group); background: var(--surface-inset); }
-.stage-words { margin-top: 1rem; min-height: 11rem; }
-@media (min-width: 640px) { .stage-words { min-height: 8rem; } }
+.stage-words { margin-top: 0.75rem; min-height: 11rem; }
+@media (min-width: 640px) { .stage-words { min-height: 6.25rem; } .context-scene .scene-line { flex-wrap: nowrap; } .context-scene .scene-line span { flex: none; } }
 .stage-text { color: var(--ui-text-highlighted); }
 .context-kept { display: flex; align-items: center; gap: 0.375rem; min-width: 0; min-height: 2.75rem; padding: 0.25rem 0.5rem; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--ui-bg); color: var(--ui-text-toned); font-size: 0.8125rem; transition: border-color var(--motion-base) var(--motion-ease-standard), color var(--motion-base) var(--motion-ease-standard); }
 .context-kept:hover { border-color: var(--ui-text-toned); }

@@ -56,9 +56,9 @@ const between = (a: readonly [number, number], b: readonly [number, number], t: 
 function poseOf(h: Handoff, giver: boolean, p: number): Pose {
   if (!h.isKnown) return REST;
   if (h.outcome === "blocked") {
-    // It let go, the thing stopped: it draws back, an open palm up, its eyes on what lies there.
+    // It let go, the thing stopped: it draws back, a palm held out against it, its eyes on what lies there.
     const back = span(p, 0.5, 0.86);
-    return { lean: mix(4 * span(p, 0, 0.3), -3, back), tilt: -5 * back, dip: 0.5 * pulse(p, 0.46, 0.8), gaze: [mix(4, 7, back), 2 * back], lid: 1 - 0.35 * back, near: between([42, -44], [31, -66], back), far: between([20, -34], REST.far, back) };
+    return { lean: mix(4 * span(p, 0, 0.3), -3, back), tilt: -5 * back, dip: 0.5 * pulse(p, 0.46, 0.8), gaze: [mix(4, 7, back), 2 * back], lid: 1 - 0.35 * back, near: between([42, -44], [45, -52], back), far: between([20, -34], REST.far, back) };
   }
   if (giver) {
     const go = span(p, 0.1, 0.45);
