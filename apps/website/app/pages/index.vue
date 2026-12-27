@@ -59,7 +59,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
           </h1>
           <!-- The smallest phones show the scene in the first screen instead of the second half of each. -->
           <p class="mt-3 max-w-[46ch] text-toned sm:mt-6 sm:text-xl">{{ HERO.summary }} <span class="max-[359px]:hidden">{{ HERO.keep }}</span></p>
-          <p class="mt-1 max-w-[46ch] font-semibold text-highlighted sm:mt-3 sm:text-lg" data-testid="hero-control"><span class="max-[359px]:hidden">{{ HERO.control[0] }}</span> {{ HERO.control[1] }}</p>
+          <p class="mt-1 max-w-[46ch] font-semibold text-highlighted sm:mt-3 sm:text-lg" data-testid="hero-control"><span class="block max-[359px]:hidden">{{ HERO.control[0] }}</span> {{ HERO.control[1] }}</p>
           <div class="hero-actions mt-3 flex flex-wrap gap-2 sm:mt-8 sm:gap-3">
             <UButton to="/start" size="xl" class="min-h-11" icon="i-lucide-terminal">Get started</UButton>
             <UButton to="#handoff" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play" @click="asked += 1">See the handoff</UButton>
