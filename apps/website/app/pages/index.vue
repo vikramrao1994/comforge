@@ -33,8 +33,8 @@ const governance = ref<HTMLElement | null>(null);
 const proof = ref<HTMLElement | null>(null);
 const start = ref<HTMLElement | null>(null);
 useReveal([capabilities, connected, workflow, governance, studio, proof, start]);
-/** The second action goes to the scene, and plays it once the page can. */
-const playHandoff = () => window.dispatchEvent(new CustomEvent("comforge:play-handoff"));
+/** The second action goes to the scene, and plays it: counted, so that a press before the scene is live is kept. */
+const asked = useState("comforge-handoff-asked", () => 0);
 
 // The page's scale: one inner grid (up to 96rem), one chapter rhythm, readable columns of ~60ch.
 const inner = "mx-auto w-full max-w-[96rem] px-5 sm:px-8 lg:px-12";
@@ -58,9 +58,10 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
             {{ HERO.headline[0] }}<br><span class="text-toned">{{ HERO.headline[1] }}</span>
           </h1>
           <p class="mt-6 max-w-[46ch] text-lg text-toned sm:text-xl">{{ HERO.summary }}</p>
+          <p class="mt-3 max-w-[46ch] text-lg font-semibold text-highlighted" data-testid="hero-control">{{ HERO.control }}</p>
           <div class="mt-8 flex flex-wrap gap-3">
             <UButton to="/start" size="xl" class="min-h-11" icon="i-lucide-terminal">Get started</UButton>
-            <UButton to="#handoff" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play" @click="playHandoff">See the handoff</UButton>
+            <UButton to="#handoff" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play" @click="asked += 1">See the handoff</UButton>
           </div>
           <ul class="mt-6 flex flex-wrap gap-x-5 text-sm" aria-label="Ways to use it">
             <li v-for="s in HERO.surfaces" :key="s.to"><NuxtLink :to="s.to" no-prefetch class="text-highlighted" :class="link">{{ s.label }}</NuxtLink></li>
@@ -75,6 +76,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
            The clients it sets up, each with how far that was verified: a configuration is not support. -->
       <div :class="inner" class="border-t border-default py-5">
         <ul class="flex flex-wrap gap-x-8 gap-y-1 text-sm" aria-label="Clients, and how far each was verified" data-testid="hero-clients">
+          <li class="inline-flex min-h-11 items-center text-toned">{{ HERO.clients }}</li>
           <li v-for="c in CLIENTS" :key="c.name" class="text-muted"><NuxtLink :to="c.to" no-prefetch class="text-highlighted" :class="link">{{ c.name }}</NuxtLink> {{ c.verified }}</li>
         </ul>
       </div>

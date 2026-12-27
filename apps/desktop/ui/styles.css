@@ -944,7 +944,7 @@ button.health-tile[aria-pressed="true"] { background: var(--surface-row-current)
 .actor-scene:not([data-compact]) .actor-held { min-height: 2.75rem; }
 .rule-guardian { margin-left: auto; color: var(--ui-text-toned); }
 
-/* The path a handoff and the lane's mark come in by (issue #227): the drawing itself is components/handoff.css. */
+/* The path a handoff and the lane's mark come in by (issue #227): the drawing itself is the website's handoff.css. */
 .handoff-enter-active { transition: transform var(--motion-slow) var(--motion-ease-standard), opacity var(--motion-slow) var(--motion-ease-standard); }
 .repo-next { white-space: nowrap; }
 /* Where a job is, in a row: passed, here, to come. */

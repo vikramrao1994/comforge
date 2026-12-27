@@ -24,7 +24,7 @@ test.describe("progressive enhancement", () => {
     await expect(page.getByTestId("validation-verdicts")).toContainText("exit 4");
     await expect(page.getByTestId("ambient-field")).not.toHaveAttribute("data-armed");
     await expect(page.getByTestId("context-flow")).not.toHaveAttribute("data-armed");
-    await expect(page.getByTestId("shared-repository")).toContainText("your repository");
+    await expect(page.getByTestId("shared-repository")).toContainText("In your repository");
     await expect(page.getByTestId("workflow-playground")).toContainText("Step 1 of 6: Specify");
     await expect(page.locator(".reveal-armed")).toHaveCount(0);
     // The install command, verbatim from the quickstart, in the adoption chapter.

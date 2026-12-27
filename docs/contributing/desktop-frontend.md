@@ -154,7 +154,8 @@ none. A role is a way of drawing, never another worker: no role starts, owns or 
   where the next read begins, so it needs no timer. From a read that failed, the last
   handoff stays where it was, marked "As last read", so the page does not jump.
 - Each recorded step has one **verb** (`actorSources.ts` `VERBS`), and the verb decides the shape of the
-  thing, its path, its mark and the pose of both ends, in `components/handoff.css`. A view never
+  thing, its path, its mark and the pose of both ends, in the drawing shared with the
+  website (`apps/website/app/components/HandoffLine.vue`, `handoff.css`, `utils/verbs.ts`). A view never
   chooses a gesture. Verbs must differ at rest, without words and without colour
   (`e2e/choreography.spec.ts` compares them). A tick is a recorded result: changes in validation and a
   pull request that waits have none. A new step gets a row in

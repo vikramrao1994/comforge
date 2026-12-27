@@ -91,7 +91,7 @@ export const SHARED = {
     { id: "specifications", label: "Specifications", detail: "bound to a digest or a SHA-256", to: "#artifacts", icon: "i-lucide-file-check-2" },
     { id: "evidence", label: "Evidence", detail: "bound to the exact commit", to: "#workflow", icon: CAPABILITY_ICONS.evidence },
   ],
-  kept: "Decisions, policies, specifications and evidence: read by every session, and yours to keep.",
+  kept: "decisions and policies as files; specifications, reviews and results on its issues and pull requests.",
   own: {
     label: "Kept per client:",
     detail: "its credential, grants and tools. Nothing shares a secret or passes an authorization between agents.",

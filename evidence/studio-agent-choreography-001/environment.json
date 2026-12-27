@@ -21,7 +21,7 @@
     "after": "ddff145fd5efb6bb32071920db73d08f64161cf0: this change, Studio 0.1.13; later commits change documents and evidence only. The files in raw/first-build are of 4ac3bbeb",
     "candidate": "f358176a19f70227188aaef2ce04cd6dcbfced15: the first delivery, reviewed in revision R1 (its window is that of ddff145f)",
     "revised": "e0c66604: revision R1 as measured; 1cd39547 after it narrows the quiet rule and changes one template line, and was not measured packaged again",
-    "r2": "406c1af7: revision R2 as measured packaged; a62cbf83 after it changes one sentence, a test and the recording script"
+    "r2": "406c1af7: revision R2 as measured packaged; a62cbf83 after it changes one sentence, a test and the recording script; R3 then moves the drawing into the component shared with the website"
   },
   "builds": {
     "packaged": "bunx tauri build --bundles app --features proof, identifier dev.comforge.studio.perf, on both revisions; the probe is in no release",

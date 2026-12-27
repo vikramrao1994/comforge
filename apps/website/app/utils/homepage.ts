@@ -99,13 +99,16 @@ export const HERO = {
   headline: HEADLINES.context,
   /** The page's description (meta, social card) and the line under the headline. */
   summary: "Connect coding agents, repository knowledge and governed delivery. Keep your tools, your rules and your work.",
+  /** Who decides, in one line: two readers of the page could not say who merges (#227, R3). */
+  control: "Comforge delivers only what your checks passed. You review and merge.",
   /** The three ways in, said early: Studio is one of them and never required. */
+  clients: "Works with, and how far each was verified:",
   surfaces: [
     { label: "CLI", to: "/docs/getting-started/quickstart-cli" },
     { label: "MCP server", to: "/docs/getting-started/quickstart-mcp" },
-    { label: "Studio, an optional developer preview", to: "/desktop" },
+    { label: "Studio, optional preview", to: "/desktop" },
   ],
-  qualifier: "No lock-in to one agent or provider: your context lives in your repository. Not zero migration cost, not universal compatibility.",
+  qualifier: "No lock-in to one agent or provider: your context lives in your repository and its GitHub issues. Not zero migration cost, not universal compatibility.",
 };
 
 /**
@@ -118,7 +121,7 @@ export const CONTEXT = {
   uses: {
     plan: ["specifications"],
     build: ["specifications"],
-    stop: ["policies"],
+    stop: ["policies", "evidence"],
     return: ["policies"],
     verify: ["evidence"],
     deliver: ["specifications", "evidence"],
@@ -143,7 +146,7 @@ export const CHAPTERS = {
   capabilities: {
     kicker: "What it does",
     heading: "One repository. Many ways to work.",
-    lead: "Five recorded steps and one schematic, each labelled.",
+    lead: "What agents may read, change and deliver, and what stops them.",
   },
   session: {
     kicker: "Watch it work",
@@ -171,7 +174,7 @@ export const CHAPTERS = {
     heading: "Step through real runs.",
     lead: "Six scenarios from recorded runs, a blocked change and an interrupted write among them. Comforge never merges: a person does.",
     link: { label: "Every scenario, shareable", to: "/workflows#playground" },
-    ledger: "Interrupted writes settle from the ledger, never twice.",
+    ledger: "An interrupted write is reconciled from its record. Comforge never resends it on its own.",
   },
   studio: {
     kicker: "Comforge Studio · developer preview",

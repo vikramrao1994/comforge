@@ -45,6 +45,7 @@ const copy = [
   HERO.kicker,
   ...HERO.headline,
   HERO.summary,
+  HERO.control,
   HERO.qualifier,
   ...Object.values(CHAPTERS).flatMap((c) => [
     "kicker" in c ? c.kicker : "",
@@ -112,8 +113,12 @@ describe("homepage content (utils/homepage.ts)", () => {
     expect(HERO.surfaces.map((s) => s.label)).toEqual([
       "CLI",
       "MCP server",
-      "Studio, an optional developer preview",
+      "Studio, optional preview",
     ]);
+    // What enforces a rule, and who merges, are on the first screen.
+    expect(HERO.control).toBe(
+      "Comforge delivers only what your checks passed. You review and merge.",
+    );
   });
   it("qualifies no lock-in where it is said: independence and portable context, not zero cost", () => {
     expect(HERO.qualifier).toMatch(/one agent or provider/);

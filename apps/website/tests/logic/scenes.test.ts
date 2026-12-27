@@ -46,7 +46,7 @@ describe("the scenes and their records", () => {
     const stop = hero.find((s) => s.id === "stop");
     expect([stop?.evidence?.exit, stop?.evidence?.line]).toEqual([
       1,
-      expect.stringContaining("3 blocking"),
+      expect.stringContaining("is not PASS"),
     ]);
     expect(blocks.find((s) => s.id === "recovery")?.evidence).toMatchObject({
       exit: 4,
@@ -54,10 +54,23 @@ describe("the scenes and their records", () => {
     });
   });
   it("builds from the same digest that was planned", () => {
-    const digest = /"digest":"([0-9a-f]{64})"/.exec(
-      hero.find((s) => s.id === "build")?.evidence?.line ?? "",
-    )?.[1];
-    expect(digest).toBeTruthy();
+    // Quoted from the record, not the raw line of data: and a quote that is not in it is refused.
+    expect(hero.find((s) => s.id === "build")?.evidence?.line).toMatch(
+      /^the digest that was published: [0-9a-f]{12}…$/,
+    );
+    expect(refused({ ...of("build"), quote: { pattern: "nope(.)", as: "$1" } })).toThrow(
+      /quote that is not in its record/,
+    );
+  });
+  it("says which runs the six steps are of, and which were commands and which calls over MCP", () => {
+    expect(hero.map((s) => [s.id, s.origin, s.evidence?.run])).toEqual([
+      ["plan", "recorded-sdk", "connected-agents"],
+      ["build", "recorded-cli", "connected-agents"],
+      ["stop", "recorded-cli", "security-blocked-regression"],
+      ["return", "recorded-cli", "security-blocked-regression"],
+      ["verify", "recorded-cli", "first-workflow"],
+      ["deliver", "recorded-cli", "first-workflow"],
+    ]);
   });
   it("one schematic, labelled, with no runner and no outcome", () => {
     const drawn = blocks.filter((s) => s.origin === "schematic");
@@ -69,28 +82,66 @@ describe("the scenes and their records", () => {
 });
 
 describe("a scene that says more than its record is not built", () => {
+  const at = (scenario: string, id: string) => ({ scenario, id });
+  const plain = { who: "Repository checks", kind: "checks" as const };
   const cases: [string, SceneDef, RegExp][] = [
     [
       "a stop whose command succeeded",
-      { ...of("stop"), step: { scenario: "blocked", id: "pass" } },
-      /did not fail/,
+      { ...of("stop"), step: at("blocked", "pass") },
+      /does not call a refusal/,
+    ],
+    [
+      "a lost answer called a stop",
+      {
+        ...of("stop"),
+        step: at("recovery", "drop"),
+        also: [],
+        from: plain,
+        boundary: { label: "Policy" },
+      },
+      /does not call a refusal/,
     ],
     [
       "something passed on by a command that failed",
-      { ...of("deliver"), step: { scenario: "recovery", id: "drop" } },
-      /command that failed/,
+      { ...of("deliver"), step: at("recovery", "drop") },
+      /failed or said nothing/,
+    ],
+    [
+      "a tick for a step that printed no pass",
+      { ...of("verify"), step: at("delivery", "start") },
+      /does not call a pass/,
     ],
     ["a stop with no boundary", { ...of("stop"), boundary: undefined }, /no boundary/],
     ["a tick without a result", { ...of("deliver"), verb: "result" }, /tick without a result/],
     [
-      "an unknown outcome that moves",
-      { ...of("deliver"), step: { scenario: "recovery", id: "drop" }, outcome: "unknown" },
-      /outcome that moves/,
+      "an unknown outcome of a step that ended well",
+      { ...of("deliver"), outcome: "unknown", verb: "hold" },
+      /does not leave open/,
+    ],
+    [
+      "a number that no step printed",
+      { ...of("deliver"), object: { label: "Pull request #999", icon: "x" } },
+      /number 999 is not/,
+    ],
+    [
+      "a command called a run over MCP",
+      { ...of("deliver"), origin: "recorded-sdk" },
+      /its step was a command/,
+    ],
+    [
+      "a call over MCP called a command",
+      { ...of("plan"), origin: "recorded-cli" },
+      /its step was a call over MCP/,
+    ],
+    [
+      "a product's name on a test client",
+      { ...of("plan"), from: { who: "ChatGPT", kind: "agent", runner: "planner" } },
+      /"ChatGPT" is not a name/,
     ],
     [
       "a runner the record does not name",
-      { ...of("build"), to: { who: "Codex", kind: "agent", runner: "codex" } },
-      /"codex" is not the step's/,
+      { ...of("build"), to: { who: "Agent B", kind: "agent", runner: "agent-b" } },
+      /"agent-b" is not the step's/,
     ],
     [
       "a return with no failed step before it",
@@ -98,24 +149,34 @@ describe("a scene that says more than its record is not built", () => {
       /no failed step/,
     ],
     [
+      "a step of another run",
+      { ...of("return"), also: ["refused"] },
+      /not earlier in the same run/,
+    ],
+    [
+      "a later step of the same run",
+      { ...of("return"), also: ["check", "pass"] },
+      /not earlier in the same run/,
+    ],
+    [
       "a step that is not in the scenarios",
-      { ...of("plan"), step: { scenario: "handoff", id: "nope" } },
+      { ...of("plan"), step: at("handoff", "nope") },
       /not in the scenarios/,
     ],
     [
-      "a documented step called a recording",
-      {
-        ...of("stop"),
-        step: { scenario: "follow-up", id: "failing" },
-        also: undefined,
-        from: { who: "GitHub", kind: "checks" },
-      },
-      /origin is not its step's/,
+      "a documented step",
+      { ...of("stop"), step: at("follow-up", "failing"), also: [], from: plain },
+      /documented, not recorded/,
     ],
     [
       "a schematic with an outcome",
       { ...of("deliver"), origin: "schematic", step: undefined },
       /shows no outcome/,
+    ],
+    [
+      "a schematic with a tick",
+      { ...of("verify"), origin: "schematic", step: undefined, outcome: "planned" },
+      /nothing that happened/,
     ],
   ];
   it.each(cases)("%s", (_name, def, why) => {
@@ -166,7 +227,10 @@ describe("what a scene looks like", () => {
   it("says what is left to the person: a pull request is not a merge", () => {
     const deliver = hero.at(-1);
     expect(deliver?.next).toBe("You review and merge. Comforge never merges.");
+    // Nor what the documents deny: no exactly-once, no merge, no approval, no claim for every client.
     for (const s of [...hero, ...blocks])
-      expect(s.text).not.toMatch(/accepted|guarantee|always|automatic/i);
+      expect(`${s.text} ${s.next ?? ""}`).not.toMatch(
+        /accepted|guarantee|always|automatic|twice|exactly once|whichever|any client/i,
+      );
   });
 });

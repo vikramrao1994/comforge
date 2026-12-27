@@ -63,9 +63,9 @@ place to go. `bun run check:design` (in `apps/website`) enforces the mechanical 
 
 ## Homepage
 
-The homepage tells one story, top to bottom, in six chapters (#162, #165, #190, #203): the claim
-and the work itself, the agents it connects through one repository, real runs to step through,
-the optional Studio, the rules and what was measured, and the way in. Each chapter is a kicker, a
+The homepage tells one story, top to bottom (#162, #165, #190, #203, #227): one repository whose context
+stays while the agents change, what that makes possible, the agents it connects, real runs to step
+through, the rules, the optional Studio, what was measured, and the way in. Each chapter is a kicker, a
 heading, one sentence and **one visual**; evidence detail sits behind a native disclosure that
 works without JavaScript, and the depth stays in the docs it links. #203 cut what the page shows by
 default by about half and its length by a quarter, against the same build and viewport
@@ -75,17 +75,19 @@ at the end, and adds a visual, not a wall of feature cards.
 
 | Order | Chapter (anchor) | Owner | Rule |
 |---|---|---|---|
-| 1 | Claim, then the work (`#session`): full-bleed over the ambient scene and a large-module grid; kicker (the category), the headline in two lines, the positioning line, three icon-led actions (`/start` "Get started", `#session` "Watch it work", `/desktop` "Studio preview"), what "no lock-in" means and does not, and a capture of Comforge Studio's workflow lane as the product's picture. Then the Studio tour (a video) and, on request, the recorded terminal session | `index.vue`, `utils/homepage.ts` (`HERO`, `HEADLINES`), `AmbientField`, `ProductCapture`, `MediaPlayer`, `SessionReplay` | the headline is one of the two in `HEADLINES`, chosen by a blind comparison ([homepage-006](../reports/homepage-006.md#revision-2-positioning)); the capture and the video are a recorded release's ([desktop captures](website.md#desktop-captures), [videos](website.md#videos)), and their captions say they are optional, a developer preview and over synthetic data; nothing plays until the reader asks |
-| 2 | Connected agents (`#connected-agents`, kicker "Connected agents · MCP"): what agents share through the repository (roles with the faces of who takes them; decisions, policies, specifications and files, evidence; what each client keeps), the recorded handoff with who acted and under which principal, switching agents mid-task, files handed between agents (`#artifacts`) and this repository's own case; on request, how a session finds what was decided (`#knowledge`) and which client takes which path and how far it was verified | `SharedRepository`, `AgentRelay`, `ContextFlow`, `ClientPaths`, `lib/connected.ts`, `utils/connected.ts` (`SHARED`, `CONNECTED_CLIENTS`, `LANES`) | every path ends at the repository, never at another client; a role is not a runner, and a face on the map is neutral (a map, not activity); nothing claims a shared secret or a transferred authorization; each client's verification is `CLIENTS`', an untested one listed as untested; the run is the `connected-agents` demo, every join checked at build time |
-| 3 | The interactive workflow (`#workflow`, `#ledger`): six scenarios from recorded runs on one rail of faces, each stage with its recorded command and the line it printed | `WorkflowPlayground`, `lib/scenarios.ts`, `utils/playground.ts` | recorded steps are resolved from the demo transcripts at build time; the one documented scenario (failing CI) is labelled as released behaviour over synthetic data; a replay, never an execution; the shareable link is `/workflows` |
-| 4 | Comforge Studio (`#studio`, `#policy-review`): optional, local, a developer preview; a policy change under review (a capture) with the way to test-first evidence | `ProductCapture` | the picture is a recorded release's; no claim of a release that is not on the Desktop page |
-| 5 | Governance and evidence (`#governance`, `#validation`, `#proof`, `#measured`): what an agent may do, each verdict with what decides it and where it holds; architecture rules (the three recorded verdicts and, on request, every language); the four measured figures under their conditions, the method on request, the negative campaign linked | `OperationGate`, `ValidationVerdicts`, `ValidationDemo` (in a `UCollapsible`), `index.vue`, `utils/homepage.ts` (`measuredFigures`, `campaignMethod`) | hard blocks, the one allowed decision and advisory guidance are told apart by label and icon; every value from the generator (`data/claims.json`, `data/benchmarks.json`); no universal saving is claimed |
-| 6 | Get started (`#start`): the agent, where it connects, the setup prompt (copy, or every option on `/start`), what stays yours with adopting work already under way, the three install paths, the docs | `AgentSetup`, `CodeCopy` | the prompt is `renderPrompt` with its defaults; the choice travels to `/start` in its URL |
+| 1 | Claim (`#handoff`): over the ambient scene and a large-module grid; the category, the headline in two lines, one sentence, two actions (`/start` "Get started", `#handoff` "See the handoff"), the three ways in (CLI, MCP server, Studio as an optional developer preview), what "no lock-in" means and does not, and each client with how far it was verified. Beside it the repository, what it keeps (each a link to its chapter) and a piece of work passing through it in six recorded steps | `index.vue`, `utils/homepage.ts` (`HERO`, `HEADLINES`, `CONTEXT`), `AmbientField`, `RepositoryContextScene`, `HandoffLine`, `lib/scenes.ts` | the headline is one of `HEADLINES`; every step is a [scene](#scenes); it is a whole step in the server's HTML, moves only for the reader's choice or Play, and plays once |
+| 2 | What it does (`#capabilities`): six blocks, each a gesture, a sentence, its outcome and origin, and the way to the chapter or guide that shows it in full | `CapabilityScenes`, `utils/homepage.ts` (`CAPABILITIES`) | drawings at rest, never hydrated; not six demos; a schematic says that it is one |
+| 3 | Connected agents (`#connected-agents`, kicker "Connected agents · MCP"): what agents share through the repository (roles with the faces of who takes them, where each record lives, what each client keeps), the recorded handoff with who acted and under which principal, switching agents mid-task, files handed between agents (`#artifacts`) and this repository's own case; on request, how a session finds what was decided (`#knowledge`) and which client takes which path and how far it was verified | `SharedRepository`, `AgentRelay`, `ContextFlow`, `ClientPaths`, `lib/connected.ts`, `utils/connected.ts` (`SHARED`, `CONNECTED_CLIENTS`, `LANES`) | every path ends at the repository, never at another client; a role is not a runner, and a face on the map is neutral (a map, not activity); nothing claims a shared secret or a transferred authorization; each client's verification is `CLIENTS`', an untested one listed as untested; the run is the `connected-agents` demo, every join checked at build time |
+| 4 | The interactive workflow (`#workflow`, `#ledger`): six scenarios from recorded runs on one rail of faces, each stage with its recorded command and the line it printed | `WorkflowPlayground`, `lib/scenarios.ts`, `utils/playground.ts` | recorded steps are resolved from the demo transcripts at build time; the one documented scenario (failing CI) is labelled as released behaviour over synthetic data; a replay, never an execution; the shareable link is `/workflows` |
+| 5 | Governance (`#governance`, `#validation`): what an agent may do, each verdict with what decides it and where it holds; architecture rules (the three recorded verdicts and, on request, every language) | `OperationGate`, `ValidationVerdicts`, `ValidationDemo` (in a `UCollapsible`) | hard blocks, the one allowed decision and advisory guidance are told apart by label and icon |
+| 6 | Comforge Studio (`#studio`, `#policy-review`, `#session`): optional, local, a developer preview; a policy change under review (a capture) with the way to test-first evidence; then the work itself, the released window in a tour (a video) and, on request, the recorded terminal session | `ProductCapture`, `MediaPlayer`, `SessionReplay` | the picture and the tour are a recorded release's, the proof after the story; no claim of a release that is not on the Desktop page |
+| 7 | What was measured (`#proof`, `#measured`): the four figures under their conditions, the method on request, the negative campaign linked | `index.vue`, `utils/homepage.ts` (`measuredFigures`, `campaignMethod`) | every value from the generator (`data/claims.json`, `data/benchmarks.json`); no universal saving is claimed |
+| 8 | Get started (`#start`): the agent, where it connects, the setup prompt (copy, or every option on `/start`), what stays yours with adopting work already under way, the three install paths, the docs | `AgentSetup`, `CodeCopy` | the prompt is `renderPrompt` with its defaults; the choice travels to `/start` in its URL |
 
 `index.vue` places the chapters and owns their scale: one inner grid up to 96 rem (1,536 px),
 text columns of about 60 characters, one chapter rhythm, full-width bands (canvas, muted, and the
-dark code surface for the session and the proof), and a fluid type scale: the hero 80–112 px on
-a desktop and 36–48 px on a phone, chapter headings 48–64 px (36 px on a phone), the figures
+dark code surface for the session and the proof), and a fluid type scale: the hero, beside its scene,
+56–80 px on a desktop and 36–48 px on a phone, chapter headings 48–64 px (36 px on a phone), the figures
 sized to their cell. Its words and derivations live in `utils/homepage.ts`, where they are unit-tested,
 including a ceiling on the page's own copy.
 
@@ -96,9 +98,9 @@ measured +165 ms of mobile LCP when they were preloaded). Their server HTML is c
 their controls are disabled until hydrated, as everywhere else. The shared-repository map is
 server-rendered and never hydrated: it is links and geometry, so its code stays out of the
 page's preloaded chunk. The video's player is the browser's own, with `preload="none"`: no video
-byte is fetched until the reader plays it. The hero's capture is one static image per theme with its dimensions set,
-so it reserves its space before it loads; the light one is fetched at once, the dark one when it
-is shown. `content-visibility` was tried for the chapters below the claim and
+byte is fetched until the reader plays it. The hero has no picture to wait for (#227): its scene is
+server-rendered and hydrates when the page is idle. A link that is visible on load and leads into the docs is
+`no-prefetch`: a visible link fetches its page's code, 46 kB on a phone before anything was pressed. `content-visibility` was tried for the chapters below the claim and
 rejected: skipped chapters drop out of the page's text and of full-page captures, and the
 scrollbar jumps as estimated heights are replaced ([homepage-006](../reports/homepage-006.md#measurements)).
 
@@ -110,6 +112,30 @@ own chunk (`ValidationDemo`, only when opened), and full transcripts are links, 
 other ceilings, all gzip: largest JavaScript chunk 250,000 B, all client JavaScript 900,000 B,
 search index 260,000 B ([docs-skill-001](../reports/docs-skill-001.md#budgets); raised from 250,000 by
 the owner on issue #227, when `main` stood 40 B under it).
+
+### Scenes
+
+A scene is one recorded step drawn as a handoff: who passed what to whom, and how it ended (#227, R3).
+`lib/scenes.ts` names the step and what is drawn for it; `buildScenes` resolves it from the playground's
+scenarios at build time and **refuses a scene that its record does not carry**:
+
+- a call of the MCP test client and a command are told apart, and labelled as what they were;
+- a stop needs a line that the record calls a refusal or a failure, and names its boundary; a return needs
+  the failed step before it; a tick needs a line that says pass;
+- an outcome that the record leaves open is unknown, is drawn at its source and never moves;
+- every number on the drawing was printed by one of its steps, which are of one run and in order;
+- a face is a runner that one of its steps names, under the one name the page may give it (`RUNNERS`);
+- what no step shows is a `schematic`: planned, no runner, no outcome, and labelled "not a run".
+
+No build can check a sentence: a new or changed one is compared with its transcript and with
+[known limitations](../troubleshooting/known-limitations.md) before it is shown.
+
+The scene's label, sentence, outcome and next step are the same for everyone; the drawing is decorative.
+`HandoffLine`, `utils/verbs.ts` and `assets/css/handoff.css` draw it, and Comforge Studio draws its own
+records with the same three files, imported by path as `AgentAvatar` is: a verb looks and moves the
+same in both, and neither can draw what the other cannot. What is proven is each side's own to decide
+(Studio: `launchProof` and `handoffOf`, [desktop frontend](desktop-frontend.md#actors)). A new verb needs
+its row in Studio's evidence contract and its test of difference in Studio's gallery.
 
 ### Recorded evidence
 
@@ -289,7 +315,10 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `ContextFlow` | documents found converging into the cited section, with its provenance; the retrieval convergence | `/` (`#knowledge`) |
 | `OperationGate` | operations an agent may try, each with its verdict (blocked, allowed, advisory), what decides it and where it holds | `/` (`#governance`) |
 | `DeliveryTrail` | one recorded initiative from specification to pull request, each stage as the object it left, on one rail, and the reconciled write | `/` (`#workflow`), `/workflows` (`#delivery`) |
-| `SharedRepository` | what agents share through the repository (#203): the roles with the faces of who takes them, the records every session reuses, each a link to its chapter, and what each client keeps; placed with `hydrate-never` (links and geometry, nothing to hydrate) | `/` (`#connected-agents`) |
+| `RepositoryContextScene`, `lib/scenes.ts`, `utils/sceneLine.ts` | the hero's scene and every recorded handoff on the page ([scenes](#scenes)): steps as tabs, one bounded playback, all six in words in a disclosure | `/` (`#handoff`) |
+| `CapabilityScenes` | the six capability blocks, at rest; placed with `hydrate-never` | `/` (`#capabilities`) |
+| `HandoffLine`, `utils/verbs.ts`, `handoff.css`, `actors.css` | the drawing of a handoff, one source with Comforge Studio (#227) | `RepositoryContextScene`, `CapabilityScenes`; the window's `ActorHandoff` |
+| `SharedRepository` | what agents share through the repository (#203): the roles with the faces of who takes them, where each record lives, and what each client keeps. The hero's scene and the relay draw the repository; placed with `hydrate-never` (links and geometry, nothing to hydrate) | `/` (`#connected-agents`) |
 | `utils/connected.ts` | the connected-agents chapter's words: the three paths (`LANES`), the clients with their verification (`CONNECTED_CLIENTS`, labels from `CLIENTS`) and what agents share (`SHARED`); a module apart so that the page's preloaded chunk carries only what the page renders | `ClientPaths`, `SharedRepository` |
 | `ClientPaths` | which client takes which of the three paths to the repository's records (local CLI and hook, read-only principal, writes if granted), and each client's verification | `/` (`#connected-agents`) |
 | `AgentRelay` | the recorded cross-agent handoff as a stage: stations, paths and the travelling packet, the repository's records filling in, who acted and the permission decision, user-started playback, "Recorded evidence" (every stage's transcript, the refusal, the fixture's limits); switching agents mid-task, the files handed between agents (`#artifacts`) and the repository case | `/` (`#connected-agents`) |
@@ -309,7 +338,7 @@ published only when that release's policy schema accepts its analyzer; otherwise
 | `useSite`, `useDocsNav` | generated repository facts, docs tree (groups and sub-groups in manifest order) | pages and components |
 | `useReducedMotion` | the motion preference: one media-query listener for the page | motion consumers |
 | `useReveal` | the one-shot reveal of a page's sections: one observer for all of them | `/` |
-| `useSceneVisibility` | whether a moving scene can be seen: one observer for the scene and the page's visibility | `AmbientField`, `WorkflowPlayground`, `SessionReplay`, `ContextFlow`, `AgentRelay` |
+| `useSceneVisibility` | whether a moving scene can be seen: one observer for the scene and the page's visibility | `AmbientField`, `WorkflowPlayground`, `SessionReplay`, `ContextFlow`, `AgentRelay`, `RepositoryContextScene` |
 
 Before adding a component, search this table; extend an owner rather than adding a sibling. A
 change to this table belongs in the same pull request as the component change.

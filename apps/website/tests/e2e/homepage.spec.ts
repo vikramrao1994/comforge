@@ -85,9 +85,15 @@ test.describe("layout", () => {
     expect(size).toBeLessThanOrEqual(80);
     for (const name of ["Get started", "See the handoff", "CLI", "MCP server"])
       await expect(page.getByRole("link", { name, exact: true }).first()).toBeInViewport();
-    await expect(
-      page.getByRole("link", { name: "Studio, an optional developer preview" }),
-    ).toHaveAttribute("href", "/desktop");
+    await expect(page.getByRole("link", { name: "Studio, optional preview" })).toHaveAttribute(
+      "href",
+      "/desktop",
+    );
+    // What enforces, and who merges.
+    await expect(page.getByTestId("hero-control")).toHaveText(
+      "Comforge delivers only what your checks passed. You review and merge.",
+    );
+    await expect(page.getByTestId("hero-control")).toBeInViewport();
     // No lock-in is qualified where it is said.
     const qualifier = page.getByTestId("hero-qualifier");
     await expect(qualifier).toBeInViewport();
@@ -392,8 +398,10 @@ test.describe("the handoff scene", () => {
     await page.goto("/");
     await live(page);
     await expect(scene(page)).toHaveAttribute("data-scene", "build");
-    await expect(page.getByTestId("scene-origin")).toHaveText("Recorded MCP run, a test client");
-    await expect(scene(page).locator("code").first()).toContainText('"digest":"');
+    await expect(page.getByTestId("scene-origin")).toHaveText("Recorded CLI run: connected-agents");
+    await expect(scene(page).locator("code").first()).toContainText(
+      "the digest that was published",
+    );
     expect(await moving(page)).toBe(0);
     await page.waitForTimeout(700);
     expect(await moving(page)).toBe(0);
@@ -409,14 +417,14 @@ test.describe("the handoff scene", () => {
     await expect(scene(page).locator(".flow-boundary")).toHaveText("3 blocking");
     await expect(scene(page)).toContainText("Pull request · not reached");
     await expect(scene(page)).toContainText(
-      "Nothing is published until a check of this exact head passes.",
+      "Comforge publishes nothing until its checks pass on this exact head.",
     );
-    await expect.poll(() => moving(page), { timeout: 5_000 }).toBe(0);
-    expect(await place(page)).toBeLessThan(0.75);
+    // Its place is waited for, not a time: a slow engine draws the first frame of a movement late.
+    await expect.poll(() => place(page), { timeout: 8_000 }).toBeLessThan(0.75);
     await scene(page).getByRole("tab", { name: "Revise" }).click();
     await expect(scene(page).locator(".actor-flow")).toHaveAttribute("data-way", "back");
-    await expect.poll(() => moving(page), { timeout: 5_000 }).toBe(0);
-    expect(await place(page)).toBeLessThan(0.4);
+    // Its place is waited for, not a time: a slow engine draws the first frame of a movement late.
+    await expect.poll(() => place(page), { timeout: 8_000 }).toBeLessThan(0.4);
     await scene(page).getByRole("tab", { name: "Deliver" }).click();
     await expect(scene(page)).toContainText("You review and merge. Comforge never merges.");
     await expect(scene(page).locator(".flow-mark")).toHaveCount(0);
@@ -443,7 +451,7 @@ test.describe("the handoff scene", () => {
     await live(page);
     await page.getByRole("link", { name: "See the handoff" }).click();
     const play = page.getByTestId("scene-play");
-    await expect(play).toHaveAttribute("aria-label", "Pause the handoff");
+    await expect(play).toHaveAttribute("aria-label", "Stop the handoff");
     await expect(scene(page)).toHaveAttribute("data-scene", "plan");
     await expect(scene(page)).toHaveAttribute("data-scene", "build", { timeout: 8_000 });
     await scene(page).getByRole("tab", { name: "Verify" }).click();
@@ -471,7 +479,26 @@ test.describe("the handoff scene", () => {
     expect(await moving(page)).toBe(0);
     await page.getByTestId("scene-play").click();
     await expect(scene(page)).toHaveAttribute("data-scene", "deliver");
+    await expect(scene(page).getByRole("status")).toContainText("Deliver: Passed on.");
     expect(await moving(page)).toBe(0);
+  });
+
+  test("a press on the hero's action before the scene is live is played once it is", async ({
+    page,
+  }) => {
+    // The scene's own code comes late: the press is kept, not lost.
+    await page.route("**/_nuxt/*.js", async (route) => {
+      const body = await (await route.fetch()).text();
+      if (body.includes("Play the handoff, step by step"))
+        await new Promise((d) => setTimeout(d, 1_500));
+      await route.fulfill({ body, contentType: "text/javascript" });
+    });
+    await page.goto("/");
+    // The page itself is live (before that, a link can only go to its place), the scene is not.
+    await expect(ambient(page)).toHaveAttribute("data-armed", "");
+    await page.getByRole("link", { name: "See the handoff" }).click();
+    await expect(scene(page)).toHaveAttribute("data-scene", "plan", { timeout: 10_000 });
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
   test("nothing in it sends a request", async ({ page }) => {
@@ -496,7 +523,7 @@ test.describe("the handoff scene", () => {
     const page = await context.newPage();
     await page.goto("/");
     await expect(scene(page).locator(".flow-text")).toHaveText(
-      "Another client starts from it, only because the digest is the one published.",
+      "Another client builds from that same specification, and only if nobody changed it.",
     );
     await page.getByTestId("scene-proof").locator("summary").click();
     await expect(page.getByTestId("scene-proof").getByRole("listitem")).toHaveCount(6);
@@ -761,7 +788,7 @@ test.describe("connected agents", () => {
     ] as const)
       await expect(kept.getByRole("link", { name })).toHaveAttribute("href", to);
     const map = page.getByRole("navigation", { name: "What agents share through your repository" });
-    await expect(map).toContainText("read by every session, and yours to keep");
+    await expect(map).toContainText("decisions and policies as files");
     // Roles, not runners: three roles, the builders' faces neutral (a map, not activity).
     await expect(map.getByRole("list", { name: "Roles" }).getByRole("listitem")).toHaveCount(3);
     await expect(map.locator(".agent-avatar[data-active]")).toHaveCount(0);

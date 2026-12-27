@@ -30,10 +30,12 @@ const ends = computed(() => {
     // An end takes its pose only once the thing got there; from an old read nobody is at work.
     const pose: Pose = l.lastRead || !reached ? "rest" : (e.pose ?? VERBS[l.verb][side]);
     const missed = reached ? null : (l.missed ?? (l.status === "unproven" ? "not confirmed" : "not reached"));
-    return { side, e, pose, missed, expression: FACES[pose] ?? ("idle" as const), prop: PROPS[pose] };
+    return { side, e, pose, missed, name: missed ? `${e.who} · ${missed}` : e.who, expression: FACES[pose] ?? ("idle" as const), prop: PROPS[pose] };
   });
 });
 const mark = computed(() => (props.line.status === "done" && !props.line.unmarked ? VERBS[props.line.verb].mark : undefined));
+/** The sentence, with the record's own reason where a stop has one. */
+const said = computed(() => (props.line.boundary?.detail ? `${props.line.text} (${props.line.boundary.detail})` : props.line.text));
 /** The old one goes as the new one comes: two are never on screen. */
 const leaveAtOnce = (_el: Element, done: () => void) => done();
 </script>
@@ -47,7 +49,7 @@ const leaveAtOnce = (_el: Element, done: () => void) => done();
         <span v-else class="actor-tile"><UIcon :name="x.e.icon" /></span>
         <span class="flow-prop"><UIcon v-if="x.prop" :name="x.prop" /></span>
       </span>
-      <small>{{ x.e.who }}<template v-if="x.missed"> · {{ x.missed }}</template></small>
+      <small>{{ x.name }}</small>
     </span>
     <span class="flow-track" aria-hidden="true">
       <!-- The thing: where it is now. Its shape is the verb's, its glyph what it is. -->
@@ -65,7 +67,7 @@ const leaveAtOnce = (_el: Element, done: () => void) => done();
       <UIcon name="i-lucide-chevron-right" class="size-4 flow-arrow" />
     </span>
     <div class="flow-words" :class="{ 'sr-only': compact }">
-      <p class="flow-text">{{ line.text }}<template v-if="line.boundary?.detail"> ({{ line.boundary.detail }})</template></p>
+      <p class="flow-text">{{ said }}</p>
       <slot />
     </div>
   </div>

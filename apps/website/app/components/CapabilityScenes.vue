@@ -30,6 +30,9 @@ const blocks = CAPABILITIES.map((c) => ({ ...c, scene: SCENES.find((s) => s.id =
 <style>
 /* Not scoped: its class names are its own, and an attribute on every element costs the homepage document,
    which has a budget (#227, R3). */
+/* A page is read, not worked in: more air between who, their prop and the sentence than in Studio. */
+.capabilities .flow-end { gap: 8px; }
+.capabilities .flow-words { margin-top: 0.5rem; font-size: 1rem; }
 .capabilities { display: grid; gap: 0 3rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .capabilities { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Grouped by type, space and a hairline: no card inside a band. */

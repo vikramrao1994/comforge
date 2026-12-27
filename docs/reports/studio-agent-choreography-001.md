@@ -13,6 +13,9 @@ a specification that no record says it got, and gives each recorded step a gestu
 describe the first delivery at `ddff145f`. Where a later revision changed what an earlier section says,
 the later one holds, and the statements it overturns are marked.
 
+**Revision R3** brought the same drawing to the homepage: [homepage-007](homepage-007.md). Studio and the
+website now draw a handoff with one component.
+
 **Result.** Thirty-five screens, tabs and overlays were audited; twenty-four now say who acts, from the
 record. Two questions that took a press are answered on the first screen, two facts that 0.1.12 never
 stated are stated, and no question takes more presses. Three blind reviews found 31 things, four of
@@ -537,7 +540,7 @@ was done, at `a62cbf83`.
 |---|---|
 | 0.1.12 | `3a4e0461` |
 | R1 | reviewed at `493c17ea`; the packaged build that is compared is `e0c66604`, the browser's is `1cd39547` |
-| R2 | `a62cbf83`: Studio 0.1.13. The packaged build that was measured is `406c1af7`. The commit after it changes one sentence of the question card, a test and the recording script |
+| R2 | `a62cbf83`: Studio 0.1.13. The packaged build that was measured is `406c1af7`. Commits after it change one sentence of the question card, tests and scripts, and in R3 move the drawing to the component that the website uses too, with the same markup; the script is then 408,734 and the stylesheet 318,067 bytes. The packaged measurements were not repeated |
 
 **What a launch proves.** The dispatcher writes the state `running`, the runner's name, the attempt with its
 `startedAt`, the spent launch and the checkpoint `launch-recorded` in one step, and only then spawns the
@@ -571,7 +574,7 @@ record says is drawn on the job's page, where it is read. A list draws less. The
 field, is [`contract-r2.csv`](../../evidence/studio-agent-choreography-001/contract-r2.csv).
 
 **Eleven verbs.** One table maps a recorded step to a verb, and the verb decides the shape of the thing, its
-path, its mark and what both ends hold (`VERBS`, `components/handoff.css`). No view chooses a gesture.
+path, its mark and what both ends hold (`VERBS`, `handoff.css`). No view chooses a gesture.
 
 | Verb | Recorded | The thing | Its path, once, 520 ms | At rest |
 |---|---|---|---|---|
