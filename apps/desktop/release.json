@@ -4,7 +4,7 @@
   "summary": "Every screen shows who is acting and as what: a coding agent that was recorded, the checks on this computer, the dispatcher, or you. Nothing is shown as an agent that is not one.",
   "changes": [
     "A job says who acts on it now: the agent with its attempt, the dispatcher, the repository's validation, or you. It shows the thing that state is about, such as the specification or the pull request, and what was handed over to get there.",
-    "What was handed over is drawn as a line with the thing on it: at the receiver when it was passed on, before a named boundary when it was stopped, at the source when it is only planned. A question, a check, a result, a delivery, a stop and a return each have a shape and a movement of their own, played once when a job's record changes while you watch.",
+    "What was handed over is drawn as a line with the thing on it: at the receiver, before a named boundary, or still at the source. A question, a check, a result, a delivery, a stop and a return each have a shape and a movement of their own, played once when a job's record changes.",
     "Only a coding agent that was recorded at work has the robot's face. A quick audit, a rule, a search and a check are drawn as the fixed checks on this computer they are, and say \"not AI\".",
     "Before a launch no agent is shown: the configured one is named as configured and not started. An agent is shown at work only once its process is recorded; until then the job says \"Start not confirmed\".",
     "A change of a job's record is shown once, for at most half a second. A reload, the same record read again, an out-of-date read, a hidden window and the first read after the window came back move nothing. With reduced motion everything is there at once.",
