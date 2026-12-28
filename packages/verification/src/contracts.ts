@@ -6,7 +6,9 @@
  * walk that reached every state of the declared finite space and met the property's subject in it;
  * every limit, missing fact or doubt is something else.
  */
+
 import { z } from "zod";
+import { CONTAINMENTS, type Containment } from "./containment.ts";
 
 /** This package's version; the release version step rewrites it. */
 export const VERIFICATION_VERSION = "0.1.0";
@@ -173,6 +175,8 @@ export const ReportSchema = z
         sha256: Sha256.nullable(),
         compiler: z.string().max(64),
         checker: z.string().max(128),
+        /** What the system denied the engine while it ran; null when it did not run. */
+        containment: z.enum(CONTAINMENTS).nullable(),
       })
       .strict(),
     bounds: BoundsSchema,
@@ -210,6 +214,7 @@ export interface EngineStatus {
   readonly path: string | null;
   readonly sha256: string | null;
   readonly version: string | null;
+  readonly containment: Containment;
 }
 
 export interface VerificationEngine {

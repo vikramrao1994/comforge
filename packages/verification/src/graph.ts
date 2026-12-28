@@ -37,6 +37,7 @@ export interface GraphFacts {
   readonly edges: readonly {
     readonly from: string;
     readonly to?: string | undefined;
+    readonly specifier?: string | undefined;
     readonly kind: string;
     readonly relation: string;
     readonly resolution: string;
@@ -114,8 +115,9 @@ export function projectGraph(
     );
 
   const files = graph.files.filter((f) => !metadata.has(f.language));
-  if (files.some((f) => f.language === "go"))
-    unsupported.push("Go files: an import names a folder");
+  // A Go import names a package; the graph has it as an edge to each file of the package, with the
+  // import path as its specifier, so the rules about files say the same of it.
+  const go = new Set(files.filter((f) => f.language === "go").map((f) => f.path));
   const index = new Map(files.map((f, i) => [f.path, i]));
   if (index.size !== files.length) unsupported.push("a file that is listed twice");
   const rust = files.some((f) => f.language === "rust");
@@ -180,6 +182,11 @@ export function projectGraph(
     if (kind < 0 || relation < 0) unsupported.push(`an edge of kind ${e.kind}, ${e.relation}`);
     edges.push(from, to, kind, relation);
   }
+  // An exception of a Go import may name the import path instead of a file: it is each file behind it.
+  const behind = new Map<string, Set<string>>();
+  for (const e of graph.edges)
+    if (e.to !== undefined && e.specifier !== undefined && go.has(e.from))
+      behind.set(e.specifier, (behind.get(e.specifier) ?? new Set()).add(e.to));
   if (strays.size > 0) gaps.push(`${strays.size} files import something and are not listed`);
   if (unsupported.length > 0) return { ok: false, unsupported: [...new Set(unsupported)] };
 
@@ -199,11 +206,12 @@ export function projectGraph(
       edges,
       domain_rule: domains !== undefined,
       ignore_kinds: numbers(domains?.ignoreKinds, KINDS, ["type"]),
-      exceptions: ((domains?.exceptions ?? []) as { fromDomain: string; toFile: string }[]).map(
-        (x) => ({
-          from_domain: x.fromDomain,
-          to_file: x.toFile,
-        }),
+      exceptions: ((domains?.exceptions ?? []) as { fromDomain: string; toFile: string }[]).flatMap(
+        (x) =>
+          [x.toFile, ...(behind.get(x.toFile) ?? [])].map((to_file) => ({
+            from_domain: x.fromDomain,
+            to_file,
+          })),
       ),
       cycle_rule: cycles !== undefined,
       cycle_kinds: numbers(cycles?.kinds, KINDS, ["runtime"]),

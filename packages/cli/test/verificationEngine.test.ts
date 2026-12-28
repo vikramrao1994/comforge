@@ -69,6 +69,7 @@ function fake(answer: (input: real.VerificationInput) => Over = () => ({}), stat
         path: null,
         sha256: null,
         version: null,
+        containment: "none",
       }) as real.EngineStatus,
     verify: async (input, limits) => {
       asked.push(input);
@@ -238,9 +239,12 @@ describe("comforge verification", () => {
     const command = path.join(import.meta.dir, "../src/commands/verification.ts");
     const script = `
       const { verification } = await import(${JSON.stringify(command)});
+      const { createEngine } = await import(${JSON.stringify(path.join(import.meta.dir, "../../verification/src/index.ts"))});
       const { spawnSync } = await import("node:child_process");
       const rt = { cwd: ${JSON.stringify(dir)}, env: process.env, run: (c, a, o) => { const r = spawnSync(c, a, { cwd: o?.cwd, encoding: "utf8" }); return { status: r.status, stdout: r.stdout, stderr: r.stderr }; } };
-      const r = await verification(rt, { action: "check", scope: "policy", settingsFile: ${JSON.stringify(settingsFile)} });
+      const r = await verification(rt, { action: "check", scope: "policy", settingsFile: ${JSON.stringify(settingsFile)},
+        // The stand-in is a shell script, which a contained engine could not be.
+        engine: (o) => createEngine({ ...o, containment: "none" }) });
       console.log(r.exit, r.result.results[0].report.reason);`;
     const child = spawn(process.execPath, ["-e", script], { stdio: ["ignore", "pipe", "inherit"] });
     let out = "";

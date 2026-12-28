@@ -332,6 +332,18 @@ export function renderVerification(result: Record<string, unknown>): string {
     `comforge verification ${String(result.action)}: ${String(result.outcome ?? result.state)} (advisory, experimental)`,
   ];
   if (result.detail) lines.push(`  ${String(result.detail)}`);
+  const reports = (
+    (result.results ?? []) as { report?: Verification.VerificationReport }[]
+  ).flatMap((r) => (r.report ? [r.report] : []));
+  const how =
+    (result.engine as Verification.EngineStatus | undefined)?.containment ??
+    reports.find((r) => r.engine?.containment)?.engine.containment;
+  if (how)
+    lines.push(
+      how === "none"
+        ? "  NOT CONTAINED: this system offers no way that works here to take the network and the files away from the engine; only its compiler promises that it uses neither"
+        : `  contained by ${how}: no network, no files, no other program`,
+    );
   for (const r of (result.results ?? []) as {
     scope: string;
     says: string;

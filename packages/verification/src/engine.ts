@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { canonicalJson } from "@comforge/core";
 import { z } from "zod";
+import { type Containment, containment } from "./containment.ts";
 import {
   ENGINE,
   type EngineStatus,
@@ -91,6 +92,8 @@ export interface EngineOptions {
   /** The repository that is judged: it may hold neither the settings nor the engine. */
   readonly checkout: string | null;
   readonly platform?: string;
+  /** `none` runs it without the system's containment, and every report says so. Left out: what works here. */
+  readonly containment?: "none";
   /** For tests: runs instead of a process. */
   readonly run?: (input: string, limits: Limits, signal?: AbortSignal) => Promise<Run>;
 }
@@ -118,6 +121,7 @@ const request = (input: VerificationInput, limits: Limits): string =>
 export function createEngine(options: EngineOptions): VerificationEngine {
   const platform = options.platform ?? `${process.platform}-${process.arch}`;
   const file = options.settingsFile ?? settingsPath();
+  const how = (): Containment => options.containment ?? (options.run ? "none" : containment());
   const configured = (): Settings | EngineStatus => {
     const status = (state: EngineStatus["state"], detail: string): EngineStatus => ({
       state,
@@ -126,6 +130,7 @@ export function createEngine(options: EngineOptions): VerificationEngine {
       path: null,
       sha256: null,
       version: null,
+      containment: how(),
     });
     if (!(PLATFORMS as readonly string[]).includes(platform))
       return status("unsupported", `there is no engine for ${platform}`);
@@ -142,13 +147,13 @@ export function createEngine(options: EngineOptions): VerificationEngine {
   ) =>
     options.run
       ? options.run(request(input, limits), limits, signal)
-      : runEngine(settings, request(input, limits), limits, signal);
+      : runEngine(settings, request(input, limits), limits, signal, how());
 
   return {
     async inspect() {
       const settings = configured();
       if ("state" in settings) return settings;
-      const at = { platform, path: settings.path, sha256: settings.sha256 };
+      const at = { platform, path: settings.path, sha256: settings.sha256, containment: how() };
       if (!options.run)
         try {
           const actual = sha256(readFileSync(settings.path));
@@ -207,6 +212,7 @@ export function createEngine(options: EngineOptions): VerificationEngine {
           sha256: known?.sha256 ?? null,
           compiler: ENGINE.compiler,
           checker: ENGINE.checker,
+          containment: known ? how() : null,
         },
       } as const;
       const without = (outcome: Outcome, reason: Reason, detail: string): VerificationReport => ({

@@ -22,7 +22,79 @@ function stream(seed: string): (n: number) => number {
   };
 }
 
+/**
+ * The same case with some folders in Go and Rust. A Go import names a package: it becomes an edge to
+ * each file of that folder, with the import path as its specifier, as the Go analyzer writes it, and
+ * an exception may name that path instead of a file.
+ */
+function mixed(c: GeneratedCase): GeneratedCase {
+  const pick = stream(`comforge-verification/languages/${c.id}`);
+  const folder = (p: string) => p.slice(0, p.lastIndexOf("/"));
+  const languages = new Map<string, string>();
+  for (const f of c.graph.files)
+    if (!languages.has(folder(f.path)))
+      languages.set(folder(f.path), ["typescript", "go", "rust"][pick(3)] as string);
+  const of = (p: string) => languages.get(folder(p)) as string;
+  const ends: Record<string, string> = { typescript: ".ts", go: ".go", rust: ".rs" };
+  const name = (p: string) => p.replace(/\.ts$/, ends[of(p)] as string);
+  const importPath = (p: string) => `example.com/m/${folder(p)}`;
+  const files = c.graph.files.map((f) => ({
+    ...f,
+    path: name(f.path),
+    analyzer: of(f.path),
+    language: of(f.path),
+  }));
+  const edges = c.graph.edges.flatMap((e) => {
+    const from = { ...e, from: name(e.from), analyzer: of(e.from) };
+    if (e.to === undefined) return [from];
+    const to = e.to;
+    // Languages do not import each other by path; only a folder of the same one is reached.
+    if (of(e.from) !== of(to)) return [];
+    if (of(to) !== "go") return [{ ...from, to: name(to) }];
+    // Files of one package see each other without an import.
+    if (folder(e.from) === folder(to)) return [];
+    const all = new Set(c.graph.files.map((f) => f.path).filter((p) => folder(p) === folder(to)));
+    return [...all].map((p) => ({ ...from, to: name(p), specifier: importPath(to) }));
+  });
+  const used = ["typescript", "go", "rust"].filter((l) => files.some((f) => f.language === l));
+  const status = c.graph.analyzers[0]?.status as string;
+  return {
+    id: c.id,
+    graph: {
+      ...c.graph,
+      analyzers: used.map((id) => ({
+        id,
+        language: id,
+        status,
+        ...(id === "rust" && { facts: ["qualified-paths"] }),
+      })),
+      files,
+      edges,
+    },
+    policy: {
+      ...c.policy,
+      analyzers: Object.fromEntries(used.map((l) => [l, {}])),
+      coverage: { ...c.policy.coverage, require: used },
+      rules: c.policy.rules.map((r) => ({
+        ...r,
+        ...(r.exceptions && {
+          exceptions: (r.exceptions as { toFile: string }[]).map((x) => ({
+            ...x,
+            toFile: of(x.toFile) === "go" && pick(2) === 0 ? importPath(x.toFile) : name(x.toFile),
+          })),
+        }),
+      })),
+    },
+  };
+}
+
+/** Every second case is of several languages. */
 export function generateCase(seed: number, index: number): GeneratedCase {
+  const c = generateOne(seed, index);
+  return index % 2 === 1 ? mixed(c) : c;
+}
+
+function generateOne(seed: number, index: number): GeneratedCase {
   const id = `${seed}/${index}`;
   const pick = stream(`comforge-verification/case/${id}`);
   const of = <T>(all: readonly T[]): T => all[pick(all.length)] as T;

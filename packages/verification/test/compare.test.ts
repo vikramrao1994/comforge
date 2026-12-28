@@ -229,9 +229,6 @@ describe("what the oracle is given", () => {
         }),
       )[0],
     ).toContain("2 rules");
-    expect(
-      refused({ ...g, files: [...g.files, { path: "m.go", language: "go" }] }, policy())[0],
-    ).toContain("Go");
     expect(refused({ ...g, files: [...g.files, ...g.files] }, policy())[0]).toContain("twice");
     const d = { id: "a", root: "src/a", mayImport: [] };
     expect(refused(g, policy({ domains: [d, { ...d, id: "b" }] }))[0]).toContain("same root");
@@ -244,6 +241,44 @@ describe("what the oracle is given", () => {
     expect(
       refused(failed, policy({ coverage: { ...policy().coverage, parseFailures: "error" } }))[0],
     ).toContain("errors");
+  });
+
+  test("a Go import reaches every file of its package, and an exception may name the package", () => {
+    const file = (path: string) => ({ path, language: "go", parsed: true });
+    const specifier = "example.com/m/src/b";
+    const edge = (to: string) => ({
+      from: "src/a/x.go",
+      to,
+      specifier,
+      kind: "runtime",
+      relation: "import",
+      resolution: "resolved",
+    });
+    const p = projectGraph(
+      {
+        analyzers: [{ id: "go", status: "complete" }],
+        files: [file("src/a/x.go"), file("src/b/y.go"), file("src/b/z.go")],
+        edges: [edge("src/b/y.go"), edge("src/b/z.go")],
+        diagnostics: [],
+      },
+      policy({
+        analyzers: { go: {} },
+        coverage: { ...policy().coverage, require: ["go"] },
+        rules: [
+          {
+            id: "domains",
+            type: "domain-dependencies",
+            exceptions: [{ fromDomain: "a", toFile: specifier }],
+          },
+        ],
+      }),
+    );
+    if (!p.ok) throw new Error(p.unsupported.join());
+    expect(p.input.exceptions.map((x) => x.to_file)).toEqual([
+      specifier,
+      "src/b/y.go",
+      "src/b/z.go",
+    ]);
   });
 
   test("missing facts become gaps", () => {

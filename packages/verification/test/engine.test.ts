@@ -17,6 +17,9 @@ import {
 } from "../src/index.ts";
 import { digest, graph, input, limits, place, reply, scripted, settingsFor } from "./fixtures.ts";
 
+// A place of its own for private copies: other runs on this computer make them too.
+process.env.TMPDIR = place();
+
 const answering = (body: unknown, over: Partial<EngineOptions> = {}) =>
   createEngine({
     settingsFile: settingsFor("/opt/engine", "0".repeat(64)),
@@ -193,7 +196,7 @@ describe("which engine runs", () => {
     expect((await gone.inspect()).state).toBe("missing");
     const s = scripted("echo '{}'");
     writeFileSync(s.file, "#!/bin/sh\necho changed\n");
-    const changed = createEngine({ settingsFile: s.settings, checkout: null });
+    const changed = createEngine({ settingsFile: s.settings, checkout: null, containment: "none" });
     expect((await changed.inspect()).state).toBe("incompatible");
     expect(await changed.verify(input(), limits())).toMatchObject({
       outcome: "error",
@@ -263,11 +266,11 @@ describe("which engine runs", () => {
 
 describe("the process", () => {
   const run = (body: string, l = {}, signal?: AbortSignal) =>
-    createEngine({ settingsFile: scripted(body).settings, checkout: null }).verify(
-      input(),
-      limits(l),
-      signal,
-    );
+    createEngine({
+      settingsFile: scripted(body).settings,
+      checkout: null,
+      containment: "none",
+    }).verify(input(), limits(l), signal);
   const say = (body: object) =>
     `id=$(/usr/bin/sed -E 's/^.*"id":"([0-9a-f]{64})".*$/\\1/'); printf '%s' '{"id":"'"$id"'",${JSON.stringify(body).slice(1)}'`;
 
@@ -318,7 +321,11 @@ describe("the process", () => {
       detail: "it ended with status 3",
     });
     expect(await run("kill -9 $$")).toMatchObject({ outcome: "error", reason: "engine-crashed" });
-    const big = createEngine({ settingsFile: scripted("true").settings, checkout: null });
+    const big = createEngine({
+      settingsFile: scripted("true").settings,
+      checkout: null,
+      containment: "none",
+    });
     const g = graph({ files: Array.from({ length: 200 }, (_, i) => `src/a/${i}.ts`), edges: [] });
     expect(
       await big.verify(input("graph-policy/v1", { graph: g }), limits({ maxInputBytes: 1024 })),
@@ -330,7 +337,7 @@ describe("the process", () => {
 
   test("the private copy is checked before each run: one that was changed is replaced", async () => {
     const s = scripted(`${say(reply())}; pwd > "$0.where"`);
-    const e = createEngine({ settingsFile: s.settings, checkout: null });
+    const e = createEngine({ settingsFile: s.settings, checkout: null, containment: "none" });
     expect((await e.verify(input(), limits())).outcome).toBe("proved");
     const copies = () =>
       readdirSync(tmpdir())

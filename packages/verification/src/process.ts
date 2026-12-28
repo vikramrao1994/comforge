@@ -2,15 +2,16 @@
  * Runs the engine once: no shell, no arguments, an empty environment, a private folder as its place,
  * and bounds on time, input, output and memory. What it prints is untrusted text.
  *
- * What this cannot do is stated rather than implied: the host does not take the network or the file
- * system away from the process. The engine has neither, because its compiler refuses a program that
- * reaches for a capability that its manifest does not list; that is upstream's promise, not a sandbox.
+ * The network, the files and other programs are taken away by the system where it has a way
+ * (`containment.ts`). Elsewhere only the compiler's promise stands: it refuses a program that reaches for a
+ * capability that its manifest does not list. The report says which it was.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { type Containment, contained } from "./containment.ts";
 import type { Limits, Reason } from "./contracts.ts";
 
 export interface Run {
@@ -36,8 +37,11 @@ const LOOK_MS = 250;
 function residentMiB(pid: number): number | null {
   if (process.platform === "linux")
     try {
+      // With bubblewrap the engine is a child of the process that was started: all of them count.
       const kib = /^VmRSS:\s+(\d+) kB$/m.exec(readFileSync(`/proc/${pid}/status`, "utf8"))?.[1];
-      return kib ? Number(kib) / 1024 : null;
+      const children = readFileSync(`/proc/${pid}/task/${pid}/children`, "utf8").split(" ");
+      const theirs = children.filter(Boolean).map((c) => residentMiB(Number(c)) ?? 0);
+      return Number(kib ?? 0) / 1024 + theirs.reduce((a, b) => a + b, 0) || null;
     } catch {
       return null;
     }
@@ -55,6 +59,7 @@ export async function runEngine(
   input: string,
   limits: Limits,
   signal?: AbortSignal,
+  how: Containment = "none",
 ): Promise<Run> {
   const none = (stopped: Run["stopped"], detail: string): Run => ({ stopped, detail, stdout: "" });
   if (Buffer.byteLength(input) > limits.maxInputBytes)
@@ -76,7 +81,7 @@ export async function runEngine(
   } catch {
     return none("engine-crashed", "no private folder to run it from could be made");
   }
-  return supervise(file, path.dirname(file), input, limits, signal);
+  return supervise(contained(how, file), path.dirname(file), input, limits, signal);
 }
 
 const stages = new Map<string, string>();
@@ -109,14 +114,14 @@ export function removeStages(): void {
 }
 
 function supervise(
-  file: string,
+  [program, args]: readonly [string, readonly string[]],
   cwd: string,
   input: string,
   limits: Limits,
   signal: AbortSignal | undefined,
 ): Promise<Run> {
   return new Promise((resolve) => {
-    const child = spawn(file, [], {
+    const child = spawn(program, [...args], {
       cwd,
       env: {},
       detached: true,
