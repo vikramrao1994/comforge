@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { type ActionContext, createGrantProtocol, keyIdFor } from "@comforge/core";
 import type { StoredRecord } from "@comforge/dispatch";
@@ -293,4 +293,10 @@ describe("what the dispatcher models found", () => {
     expect([started, most, world.launchedAgents.length]).toEqual([1, 1, 1]);
     expect((await first.store.get(id))?.state).toBe("completed");
   });
+});
+
+test("the samples that the readers are tested with are the ones that the report shows", () => {
+  const at = (folder: string, name: string) => readFileSync(path.join(import.meta.dir, "../..", folder, name), "utf8");
+  for (const name of ["sample-report.json", "sample-report-before.json"])
+    expect(at("packages/verification/test", name)).toBe(at("evidence/verification-001", name));
 });

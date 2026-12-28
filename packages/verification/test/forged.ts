@@ -2,10 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-export const sample = readFileSync(
-  path.join(import.meta.dirname, "../../../evidence/verification-001/sample-report.json"),
-  "utf8",
-);
+export const sample = readFileSync(path.join(import.meta.dirname, "sample-report.json"), "utf8");
 const table = JSON.parse(readFileSync(path.join(import.meta.dirname, "forged.json"), "utf8")) as {
   forged: { name: string; change: [string, unknown][] }[];
 };

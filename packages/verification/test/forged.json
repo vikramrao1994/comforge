@@ -1,5 +1,5 @@
 {
-  "about": "Changes of evidence/verification-001/sample-report.json that no reader of reports may show. `*` is every element, {\"$delete\": true} takes something away and {\"$copy\": path} is what stands there.",
+  "about": "Changes of the sample-report.json beside this file that no reader of reports may show. `*` is every element, {\"$delete\": true} takes something away and {\"$copy\": path} is what stands there.",
   "forged": [
     {
       "name": "a report of another commit",

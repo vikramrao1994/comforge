@@ -262,7 +262,7 @@ describe("artifact exchange over MCP", () => {
 
   test("a verification report is read as a claim for one commit; a forged one is not read at all", async () => {
     const report = readFileSync(
-      path.join(import.meta.dir, "../../../evidence/verification-001/sample-report.json"),
+      path.join(import.meta.dir, "../../verification/test/sample-report.json"),
       "utf8",
     );
     const forged = report.replace('"complete": true', '"complete": false');

@@ -4,8 +4,7 @@ import path from "node:path";
 import { ENGINE, looksLikeEvidence, readEvidence } from "../src/index.ts";
 import { forged, sample } from "./forged.ts";
 
-const file = (name: string) =>
-  readFileSync(path.join(import.meta.dir, "../../../evidence/verification-001", name), "utf8");
+const file = (name: string) => readFileSync(path.join(import.meta.dir, name), "utf8");
 const now = sample;
 // Written before reports named the containment, by an earlier engine; the rest is as it was.
 const before = (() => {

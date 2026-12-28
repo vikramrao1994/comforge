@@ -113,7 +113,7 @@ test("by keyboard to where the rule breaks, quickly, and nothing is asked of the
 
 test("the forgeries that the CLI's own reader refuses are refused here as well, and the real one is not", async ({ page }) => {
   const at = (file: string) => readFileSync(path.join(import.meta.dirname, "../../..", file), "utf8");
-  const sample = at("evidence/verification-001/sample-report.json");
+  const sample = at("packages/verification/test/sample-report.json");
   // biome-ignore lint/suspicious/noExplicitAny: a path walks through any JSON
   const put = (on: any, [key, ...rest]: string[], value: unknown): void => {
     if (key === "*") for (const i of Object.keys(on)) put(on[i], rest, value);

@@ -39,6 +39,10 @@ The specification named 0.0.23; 0.0.25 was the latest and is pinned.
 | `dispatcher-launch/v1` | 1 job, 2 workers, 3 attempts, a launch in five steps | proved | 66,262 |
 | `dispatcher-completion/v1` | 1 job, 2 workers, 3 attempts | proved | 18,774 |
 
+**The first models were wrong in just these places.** They took a launch for one step and forbade a second delivery that the code
+makes, and so they proved a dispatcher that had both gaps below. A review noticed it; the corrected models then gave the exact
+orders of events, which happened in the real dispatcher too.
+
 With any of the 20 guards left out there is a counterexample. **Two jobs with two or three attempts do not fit:** after 8 million
 states there were more, and the engine said `inconclusive`. So nothing is said of a retry of one job while another runs, beyond
 what the two smaller scopes cover.
@@ -47,8 +51,8 @@ what the two smaller scopes cover.
 
 | Gap | Found by | Now |
 |---|---|---|
-| **A second agent.** A worker that stalled between recording a launch and starting its agent, past its lease, started it beside the one that a retry started | the launch model, then in the real dispatcher | the process that is recorded is a gate that can only wait. It becomes the agent after two writes under the lease, and ends by itself when its dispatcher is gone |
-| **Completed over other work.** `dispatch recover` and `reconcile` completed a job on an earlier publication and did not look at the checkout, where a newer commit could stay that nobody had checked | the completion model, then in the real dispatcher | both, and automatic recovery, compare the checkout with the published head |
+| **A second agent.** A worker that stalled between recording a launch and starting its agent, past its lease, started it beside the one that a retry started | the launch model, once a review had split the launch in it; then in the real dispatcher | the process that is recorded is a gate that can only wait. It becomes the agent after two writes under the lease, and ends by itself when its dispatcher is gone |
+| **Completed over other work.** `dispatch recover` and `reconcile` completed a job on an earlier publication and did not look at the checkout, where a newer commit could stay that nobody had checked | the completion model, once a review had let it deliver twice; then in the real dispatcher | both, and automatic recovery, compare the checkout with the published head |
 | **Imports of files that no analyzer lists.** An import of JSON, or of a `.js` file beside `.ts` ones, into a forbidden domain passed `comforge architecture` | the oracle beside the existing engine | such a file counts for the domain of its folder |
 | **An added domain that lifts a ban** was called `tightened`, so nobody was asked | reading the comparison of policies, then three reviews | every pair of folders is asked for each kind of import, before and after |
 
@@ -133,7 +137,7 @@ did not have. Both series are in the evidence.
 
 ## Limitations
 
-- **A proof is about a model.** The models were written by reading the code, and one of the first was wrong. The conformance tests
+- **A proof is about a model.** The models were written by reading the code, and the first ones were wrong where it mattered. The conformance tests
   cover the guards of the policy model and the two former counterexamples, not every step of the dispatcher.
 - **What is left at a launch.** A worker that stalls between the last look at its lease and the release starts an agent that is
   recorded, alone and with a result that is refused. The next heartbeat ends it, a third of the lease later.
@@ -148,6 +152,9 @@ did not have. Both series are in the evidence.
 - **A killed command** (`SIGKILL`) leaves its engine until the walk ends.
 - **A forged report that is consistent cannot be told.** Both readers say that a file claims it.
 - **Not over MCP, and no required mode.** An owner can put the command among `validation.commands`.
+- **Blood was not needed for this.** The models are small, at most 202,704 states. An established checker, or a plain search in
+  TypeScript, could probably have found the same two orders without a young compiler to pin and a program to contain. What helped
+  was a complete walk, and a second engine written apart from the first.
 - **No person has tried it.** The reviewers were sessions of a model, and so was the author.
 - **Prepared, not published.** This change versions `@comforge/validation` 0.8.0, `@comforge/dispatch` 0.10.0,
   `@comforge/verification` 0.1.0, `@comforge/cli` 0.30.0 and `@comforge/mcp` 0.24.0. `@comforge/verification` does not exist
