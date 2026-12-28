@@ -4,7 +4,8 @@
  * one next step, and six things to do), Architecture (who imports whom), Readiness (can a
  * job's checks run here), Environment (the values its jobs get), Capabilities (what the agent may
  * do, and what is in force), Governance (its committed policies, and this computer's test-first
- * default) and Automation (this computer's route, after delivery, after merge). Environment,
+ * default), Automation (this computer's route, after delivery, after merge) and Verification (a model
+ * checker's report that the person opens; issue #232). Environment,
  * Capabilities, Governance and Automation edit one draft of the local dispatch configuration,
  * reviewed and saved once; saving authorizes no job. A known description is shown at once from the
  * store and read again in the background.
@@ -28,6 +29,7 @@ import RepositoryEnvironment from "./repository/RepositoryEnvironment.vue";
 import RepositoryGovernance from "./repository/RepositoryGovernance.vue";
 import RepositoryReadiness from "./repository/RepositoryReadiness.vue";
 import RepositoryRules from "./repository/RepositoryRules.vue";
+import RepositoryVerification from "./repository/RepositoryVerification.vue";
 import WorkspaceHome from "./repository/WorkspaceHome.vue";
 
 const store = useDispatcher();
@@ -41,6 +43,7 @@ const TABS = [
   { value: "capabilities", label: "Capabilities", icon: "i-lucide-shield-check" },
   { value: "governance", label: "Governance", icon: "i-lucide-scale" },
   { value: "automation", label: "Automation", icon: "i-lucide-workflow" },
+  { value: "verification", label: "Verification", icon: "i-lucide-flask-conical" },
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 /** Routes of 0.1.5 keep working: Permissions is now Capabilities (its values: Environment). */
@@ -318,6 +321,9 @@ function discard() {
   <div v-else-if="tab === 'governance'" id="panel-governance" role="tabpanel" aria-labelledby="tab-governance">
     <RepositoryRules :place="place" :handle="handle" :focus="focus" />
     <RepositoryGovernance :handle="handle" :onboarding="onboarding" :focus="focus" @refresh="refreshSetup" />
+  </div>
+  <div v-else-if="tab === 'verification'" id="panel-verification" role="tabpanel" aria-labelledby="tab-verification">
+    <RepositoryVerification :place="place" :handle="handle" />
   </div>
   <div v-else id="panel-automation" role="tabpanel" aria-labelledby="tab-automation">
     <RepositoryAutomation v-model:repository-key="key" :handle="handle" />
