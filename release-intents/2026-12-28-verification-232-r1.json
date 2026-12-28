@@ -1,0 +1,21 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/verification",
+  "bump": "minor",
+  "summary": "The oracle judges Go, and refuses what files cannot say. The engine is contained by the macOS sandbox or bubblewrap where they work, and a report names it. readEvidence reads somebody's report as a claim. Engine 0.5.0 models a launch in the five steps that it has.",
+  "breaking": null,
+  "covers": [
+    "07b0fc3fc5696bde37ee6f82342717ac3b656b40",
+    "88abf0c475a1b54a59e4e457ed0aafbcc28ae11e",
+    "adda332b8f247c57f41682aaefc954462a3fdc87",
+    "cb35637b64432697299027649d2624fc61730d53",
+    "f10915dea015cfa116fbb7052cc47d1c590f3c68",
+    "b14a932dcd2ac8d27af105b4fe128ce1aae7c038",
+    "e2dadc10d78308e432b723e69abdcee3782aee09",
+    "6fa6a699a1bed0656d43792b2fa53a896b08900e",
+    "1197b3aac8fa2fadaef2a17addb5e29ddb9e4d50",
+    "1d115575f1e0284aeeda3ef2147bf94994deccd4",
+    "25121530a1bf9b89ca7bcf86ae8c22b943eadf47",
+    "186ad7f9f999a35b13e3957deb35cbb8386f4ca8"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/validation",
+  "bump": "minor",
+  "summary": "An added domain or exception is relaxed whenever an import that failed before passes after, for each kind of import and also where only a watching rule failed it. Domains with one id or root, and changed owners of literals, are unknown.",
+  "breaking": null,
+  "covers": [
+    "f10915dea015cfa116fbb7052cc47d1c590f3c68",
+    "b14a932dcd2ac8d27af105b4fe128ce1aae7c038",
+    "1197b3aac8fa2fadaef2a17addb5e29ddb9e4d50"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "comforge verification compares what was read with the commit's own contents, claims only the rules that were asked, says what the policy let pass and what contained the engine, and ends the engine with the command.",
+  "breaking": null,
+  "covers": [
+    "88abf0c475a1b54a59e4e457ed0aafbcc28ae11e",
+    "cb35637b64432697299027649d2624fc61730d53",
+    "e2dadc10d78308e432b723e69abdcee3782aee09",
+    "1197b3aac8fa2fadaef2a17addb5e29ddb9e4d50",
+    "1d115575f1e0284aeeda3ef2147bf94994deccd4",
+    "25121530a1bf9b89ca7bcf86ae8c22b943eadf47"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "comforge_artifact_content reads a comforge verification report among the artifacts as a claim of a file: its answers, its commit and, with expectHead, whether that is the one asked about. Only where verification.engine is enabled; nothing is run.",
+  "breaking": null,
+  "covers": [
+    "cb35637b64432697299027649d2624fc61730d53",
+    "e2dadc10d78308e432b723e69abdcee3782aee09"
+  ]
+}
