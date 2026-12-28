@@ -1,5 +1,7 @@
 # Homepage 008: agents that act out the step (issue #227, revisions R4 and R5)
 
+The movement was changed again in revision R6: [homepage-009](homepage-009.md).
+
 Revision R3 gave the homepage one story in six recorded steps, drawn as a thin line with small icons
 ([homepage-007](homepage-007.md)). Revision R4 asked for expressive agents and for a WebGPU drawing that nothing
 depends on. Revision R5 asked for agents that physically do what the step says, with arms, hands and eyes, for a
