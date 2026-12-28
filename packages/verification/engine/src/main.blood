@@ -40,7 +40,7 @@ const MAX_INPUT: u64 = 67108864
 
 fn blank(model: str, outcome: str, reason: str) -> Reply {
     Reply {
-        protocol: PROTOCOL, engine: "0.3.0", id: "", model: model.clone(), outcome: outcome.clone(), reason: reason.clone(), property: "", guards: [],
+        protocol: PROTOCOL, engine: "0.4.0", id: "", model: model.clone(), outcome: outcome.clone(), reason: reason.clone(), property: "", guards: [],
         states: 0, transitions: 0, depth: 0, relevant: 0, witness: [], graph: .None,
     }
 }
@@ -114,16 +114,16 @@ fn run_policy(q: Request) -> Reply {
 
 fn run_dispatcher(q: Request) -> Reply {
     let r = blank(q.model, "error", "")
-    if q.model == "dispatcher-completion/v1" { r.guards.push("compare-heads") } else if q.model == "dispatcher-launch/v1" { r.guards.push("start-under-lease") } else { for g in DISPATCH_GUARDS { r.guards.push(g.clone()) } }
+    if q.model == "dispatcher-completion/v1" { r.guards.push("compare-heads") } else if q.model == "dispatcher-launch/v1" { for g in LAUNCH_GUARDS { r.guards.push(g.clone()) } } else { for g in DISPATCH_GUARDS { r.guards.push(g.clone()) } }
     let b = q.bounds
     let fits = b.jobs >= 1u32 && b.jobs <= 2u32 && b.workers >= 1u32 && b.workers <= 2u32 && b.attempts >= 1u32 && b.attempts <= 5u32 && b.concurrent >= 1u32
     if q.weaken.to_u64() > DISPATCH_GUARDS.len() || !fits { return blank(q.model, "unsupported", "bounds") }
-    // These two have one guard of their own, and 1 leaves it out.
+    // These two have guards of their own; the number leaves one out.
     let completion = q.model == "dispatcher-completion/v1"
     let split_launch = q.model == "dispatcher-launch/v1"
     let gap = completion || split_launch
-    if gap && q.weaken > 1u32 { return blank(q.model, "unsupported", "bounds") }
-    let m = Dispatcher { split_launch, completion, guarded: q.weaken == 0u32, weaken: if gap { 0u32 } else { q.weaken }, jobs: b.jobs, workers: b.workers, attempts: b.attempts, concurrent: b.concurrent }
+    if q.weaken.to_u64() > r.guards.len() { return blank(q.model, "unsupported", "bounds") }
+    let m = Dispatcher { split_launch, completion, guarded: q.weaken == 0u32, open: if split_launch { q.weaken } else { 0u32 }, weaken: if gap { 0u32 } else { q.weaken }, jobs: b.jobs, workers: b.workers, attempts: b.attempts, concurrent: b.concurrent }
     let sp = verify.spec<Dispatcher, DispatchState, Step>(m)
     let found = sp.try_explore(.{ name: "dispatcher", max_states: .Some(b.max_states) })
     for i in 0..found.space.states_len() {

@@ -13,9 +13,12 @@ namespace comforge
 // while an earlier one is unresolved, only checked work delivered. It takes recording a launch and
 // starting its agent for one step; the next model does not.
 //
-// dispatcher-launch/v1: the same with those two apart, as they are in the code. A worker may stall
-// between them; it starts its agent only under a lease that still holds. Without that guard the agent
-// starts late, beside another (found by this model, issue #232).
+// dispatcher-launch/v1: the same with a launch in the steps that it has in the code. The worker records
+// it; the system creates a process, a gate that can only wait; the process is recorded under the lease;
+// the gate is released, under the lease and unless the job was cancelled, and becomes the agent. The worker
+// may stall or crash between any two. A gate whose worker is gone ends by itself. Without the record a
+// second agent runs beside the first; without the lease at the release, one starts for a job that was
+// lost or cancelled (issue #232).
 //
 // dispatcher-completion/v1: whether a job can be completed although what its last attempt left was not
 // what was delivered. `recover` and `reconcile` complete on a publication, and compare it with the
@@ -49,6 +52,10 @@ pub struct Job {
     agents: u32,
     /// The agent that the last launch recorded was seen: its process has a name.
     seen: bool,
+    /// The process that was recorded is still a gate, and alive.
+    gate: bool,
+    /// An agent started for a worker whose claim was gone, or for a cancelled job.
+    late_start: bool,
     sent: Sent,
     /// The lifecycle recorded a publication, of this or an earlier attempt. It stays recorded.
     published: bool,
@@ -62,14 +69,18 @@ pub struct Job {
     late_write: bool,
 }
 
+/// A launch of dispatcher-launch/v1: recorded, its gate exists, its gate is recorded as the process.
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub enum Stage { No, Recorded, Gated, Registered }
+
 @derive(Copy, Eq, Ord, Hash, std.Json)
 pub struct Worker {
     job: u32,
     /// Whether its claim is still the last one and unexpired. The store compares numbered tokens; which
     /// number it is decides nothing, so it is not kept: that would only multiply equal states.
     current: bool,
-    /// It recorded a launch and has not started the agent yet (dispatcher-launch/v1).
-    starting: bool,
+    /// How far its launch is, as long as its agent does not run (dispatcher-launch/v1).
+    launch: Stage,
 }
 
 @derive(Copy, Eq, Ord, Hash, std.Json)
@@ -80,7 +91,10 @@ pub enum Step {
     Claim { worker: u32, job: u32 },
     Prepare { worker: u32 },
     Launch { worker: u32 },
-    Start { worker: u32 },
+    CreateGate { worker: u32 },
+    Register { worker: u32 },
+    Release { worker: u32 },
+    EndGate { job: u32 },
     Verify { worker: u32 },
     Judge { worker: u32, pass: bool },
     Deliver { worker: u32, taken: bool, answered: bool },
@@ -99,8 +113,9 @@ pub enum Step {
 }
 
 @derive(Copy)
-pub struct Dispatcher { split_launch: bool, completion: bool, guarded: bool, weaken: u32, jobs: u32, workers: u32, attempts: u32, concurrent: u32 }
+pub struct Dispatcher { split_launch: bool, completion: bool, guarded: bool, open: u32, weaken: u32, jobs: u32, workers: u32, attempts: u32, concurrent: u32 }
 
+pub const LAUNCH_GUARDS: [str; 2] = ["record-before-release", "release-under-lease"]
 pub const DISPATCH_GUARDS: [str; 8] = ["claim-ready-only", "fencing", "launch-grant", "completion-evidence", "delivery-resolved", "retry-held-only", "recover-agent-ended", "concurrency"]
 
 /// No job: a worker that holds nothing.
@@ -159,9 +174,9 @@ fn work(m: Dispatcher, s: DispatchState, w: u32, a: Step) -> Option<DispatchStat
     if m.keeps(1u32) && !holds { return .None }
     let n = j
     if !holds { n.late_write = true }
-    let free = Worker { job: IDLE, current: false, starting: false }
+    let free = Worker { job: IDLE, current: false, launch: .No }
     let done = true
-    let starting = false
+    let launch = Stage.No
     match a {
         Step.Prepare { .. } => {
             if j.phase != Phase.Claimed { return .None }
@@ -177,12 +192,12 @@ fn work(m: Dispatcher, s: DispatchState, w: u32, a: Step) -> Option<DispatchStat
                 n.attempts += 1u32
                 if n.launches_left > 0u32 { n.launches_left -= 1u32 }
                 n.seen = !m.split_launch
-                if m.split_launch { starting = true } else { n.agents += 1u32 }
+                if m.split_launch { launch = .Recorded } else { n.agents += 1u32 }
                 done = false
             }
         },
         Step.Verify { .. } => {
-            if j.phase != Phase.Running || j.agents > 0u32 || !j.seen { return .None }
+            if j.phase != Phase.Running || j.agents > 0u32 || j.gate || !j.seen || me.launch != Stage.No { return .None }
             n.phase = .Verifying
             done = false
         },
@@ -219,12 +234,25 @@ fn work(m: Dispatcher, s: DispatchState, w: u32, a: Step) -> Option<DispatchStat
         Step.HonourCancel { .. } => {
             if !j.cancel || j.phase == Phase.Delivering { return .None }
             n.agents = 0u32
+            n.gate = false
             n = settle(n, .Cancelled)
         },
         _ => return .None,
     }
     let out = with_job(s, me.job, n)
-    .Some(if done { with_worker(out, w, free) } else { with_worker(out, w, Worker { job: me.job, current: me.current, starting }) })
+    .Some(if done { with_worker(out, w, free) } else { with_worker(out, w, Worker { job: me.job, current: me.current, launch }) })
+}
+
+/// The worker forgets its claim. A gate of it that is not released reads end-of-file and ends.
+fn let_go(s: DispatchState, w: u32) -> DispatchState {
+    let me = worker_of(s, w)
+    let out = s
+    if me.launch == Stage.Registered {
+        let n = job_of(s, me.job)
+        n.gate = false
+        out = with_job(out, me.job, n)
+    }
+    with_worker(out, w, Worker { job: IDLE, current: false, launch: .No })
 }
 
 fn advance(m: Dispatcher, s: DispatchState, a: Step) -> Option<DispatchState> {
@@ -236,30 +264,51 @@ fn advance(m: Dispatcher, s: DispatchState, a: Step) -> Option<DispatchState> {
             if !open || (m.keeps(7u32) && occupied(s) >= m.concurrent) { return .None }
             let n = j
             n.phase = .Claimed
-            return .Some(with_worker(with_job(expire_claims(s, job), job, n), worker, Worker { job, current: true, starting: false }))
+            return .Some(with_worker(with_job(expire_claims(s, job), job, n), worker, Worker { job, current: true, launch: .No }))
         },
         Step.Notice { worker } => {
             // It finds its lease gone and lets go.
             let me = worker_of(s, worker)
             if me.job == IDLE { return .None }
             if me.current && active(job_of(s, me.job).phase) { return .None }
-            // A stalled worker notices nothing before it has started its agent.
-            if me.starting && !m.guarded { return .None }
-            return .Some(with_worker(s, worker, Worker { job: IDLE, current: false, starting: false }))
+            return .Some(let_go(s, worker))
         },
         Step.Crash { worker } => {
             if worker_of(s, worker).job == IDLE { return .None }
-            return .Some(with_worker(s, worker, Worker { job: IDLE, current: false, starting: false }))
+            return .Some(let_go(s, worker))
         },
-        Step.Start { worker } => {
+        Step.CreateGate { worker } => {
+            // The system makes the process whenever it does; nothing is asked of the lease.
             let me = worker_of(s, worker)
-            if !me.starting { return .None }
-            let holds = me.current && active(job_of(s, me.job).phase)
-            if m.guarded && !holds { return .None }
+            if me.launch != Stage.Recorded { return .None }
+            return .Some(with_worker(s, worker, Worker { job: me.job, current: me.current, launch: .Gated }))
+        },
+        Step.Register { worker } => {
+            let me = worker_of(s, worker)
+            if me.launch != Stage.Gated || !me.current || !active(job_of(s, me.job).phase) { return .None }
             let n = job_of(s, me.job)
+            n.seen = true
+            n.gate = true
+            return .Some(with_worker(with_job(s, me.job, n), worker, Worker { job: me.job, current: me.current, launch: .Registered }))
+        },
+        Step.Release { worker } => {
+            let me = worker_of(s, worker)
+            let n = job_of(s, me.job)
+            let recorded = me.launch == Stage.Registered && n.gate
+            if !recorded && !(m.open == 1u32 && me.launch == Stage.Gated) { return .None }
+            let holds = me.current && active(n.phase) && !n.cancel
+            if m.open != 2u32 && m.open != 1u32 && !holds { return .None }
+            n.late_start = !holds
+            n.gate = false
             n.agents += 1u32
-            if holds { n.seen = true }
-            return .Some(with_worker(with_job(s, me.job, n), worker, Worker { job: me.job, current: me.current, starting: false }))
+            return .Some(with_worker(with_job(s, me.job, n), worker, Worker { job: me.job, current: me.current, launch: .No }))
+        },
+        Step.EndGate { job } => {
+            // The owner ends the recorded process of an uncertain job.
+            let n = job_of(s, job)
+            if !n.gate || n.phase != Phase.Uncertain { return .None }
+            n.gate = false
+            return .Some(with_job(s, job, n))
         },
         Step.AgentEnds { job } => {
             let n = job_of(s, job)
@@ -309,7 +358,7 @@ fn advance(m: Dispatcher, s: DispatchState, a: Step) -> Option<DispatchState> {
         },
         Step.Recover { job, confirm } => {
             let j = job_of(s, job)
-            if j.phase != Phase.Uncertain || (j.agents > 0u32 && m.keeps(6u32)) { return .None }
+            if j.phase != Phase.Uncertain || (j.agents > 0u32 && m.keeps(6u32)) || j.gate { return .None }
             // A publication completes it, unless the checkout holds other work than was published.
             if j.published && !(m.completion && m.guarded && behind(j)) {
                 return if confirm { .None } else { .Some(with_job(s, job, settle(j, .Completed))) }
@@ -343,7 +392,10 @@ impl verify.Named<Step> for Dispatcher {
             Step.Claim { worker, job } => "worker ${worker + 1u32} claims job ${job + 1u32}",
             Step.Prepare { worker } => "worker ${worker + 1u32} prepares",
             Step.Launch { worker } => "worker ${worker + 1u32} ${if _m.split_launch { "records a launch" } else { "launches the agent" }}",
-            Step.Start { worker } => "worker ${worker + 1u32} starts the agent",
+            Step.CreateGate { worker } => "a waiting process is created for worker ${worker + 1u32}",
+            Step.Register { worker } => "worker ${worker + 1u32} records the process",
+            Step.Release { worker } => "worker ${worker + 1u32} releases it: the agent runs",
+            Step.EndGate { job } => "the owner ends the waiting process of job ${job + 1u32}",
             Step.Verify { worker } => "worker ${worker + 1u32} verifies",
             Step.Judge { worker, pass } => "worker ${worker + 1u32}: verification ${if pass { "passes" } else { "fails" }}",
             Step.Deliver { worker, taken, answered } => "worker ${worker + 1u32} delivers: ${if taken { "taken" } else { "not taken" }}, ${if answered { "answered" } else { "no answer" }}",
@@ -367,9 +419,9 @@ impl verify.Model<DispatchState, Step> for Dispatcher {
     fn init(m: Self, mut out: Vec<DispatchState>) {
         let fresh = Job {
             phase: .Ready, attempts: 0u32, launches_left: m.attempts, grant: true, regranted: false, cancel: false,
-            checked: 0u32, agents: 0u32, seen: true, sent: .No, published: false, remote: 0u32, delivered_unchecked: false, resent: false, launched_without_grant: false, late_write: false,
+            checked: 0u32, agents: 0u32, seen: true, gate: false, late_start: false, sent: .No, published: false, remote: 0u32, delivered_unchecked: false, resent: false, launched_without_grant: false, late_write: false,
         }
-        let idle = Worker { job: IDLE, current: false, starting: false }
+        let idle = Worker { job: IDLE, current: false, launch: .No }
         let none = fresh
         none.phase = .Cancelled
         out.push(DispatchState { a: fresh, b: if m.jobs > 1u32 { fresh } else { none }, v: idle, w: idle })
@@ -381,7 +433,11 @@ impl verify.Model<DispatchState, Step> for Dispatcher {
             for j in 0..m.jobs.to_u64() { all.push(Step.Claim { worker, job: j.to_u32() }) }
             all.push(Step.Prepare { worker })
             all.push(Step.Launch { worker })
-            if m.split_launch { all.push(Step.Start { worker }) }
+            if m.split_launch {
+                all.push(Step.CreateGate { worker })
+                all.push(Step.Register { worker })
+                all.push(Step.Release { worker })
+            }
             all.push(Step.Verify { worker })
             all.push(Step.HonourCancel { worker })
             all.push(Step.Notice { worker })
@@ -394,6 +450,7 @@ impl verify.Model<DispatchState, Step> for Dispatcher {
         for i in 0..m.jobs.to_u64() {
             let job = i.to_u32()
             all.push(Step.AgentEnds { job })
+            if m.split_launch { all.push(Step.EndGate { job }) }
             all.push(Step.LeaseExpires { job })
             all.push(Step.Cancel { job })
             all.push(Step.Revoke { job })
@@ -415,6 +472,8 @@ impl verify.Model<DispatchState, Step> for Dispatcher {
         }
         for j in [s.a, s.b] {
             if j.agents > 1u32 { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("two-agents"))) }
+            // Without the record the harm itself is looked for: a second agent, not only a late one.
+            if j.late_start && m.open != 1u32 { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("started-too-late"))) }
             if j.launched_without_grant { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("launch-without-grant"))) }
             if j.delivered_unchecked || (j.phase == Phase.Completed && !j.published) { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("completed-without-evidence"))) }
             if j.resent { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("sent-while-unresolved"))) }

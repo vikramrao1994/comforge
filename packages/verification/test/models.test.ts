@@ -112,16 +112,23 @@ describe.skipIf(!engine)("dispatcher-lifecycle/v1", () => {
 
 /** The two gaps that the models found, now closed; conformance.test.ts asks the real dispatcher. */
 describe.skipIf(!engine)("what the dispatcher lacked", () => {
-  test("without a lease at the start, a stalled worker starts its agent beside another one", async () => {
+  test("an agent that is not recorded before it runs gets another one beside it", async () => {
     const r = await ask("dispatcher-launch/v1", BOUNDS, 1);
     expect(r).toMatchObject({
       outcome: "counterexample",
-      weakened: "start-under-lease",
+      weakened: "record-before-release",
       property: expect.stringContaining("two-agents"),
     });
-    expect(steps(r).filter((s) => s.includes("starts the agent"))).toHaveLength(2);
+    expect(steps(r).filter((s) => s.includes("the agent runs"))).toHaveLength(2);
+    const late = await ask("dispatcher-launch/v1", BOUNDS, 2);
+    expect(late).toMatchObject({
+      outcome: "counterexample",
+      weakened: "release-under-lease",
+      property: expect.stringContaining("started-too-late"),
+    });
     expect(await ask("dispatcher-launch/v1")).toMatchObject({
       outcome: "proved",
+      states: 66_262,
       weakened: null,
     });
   });
