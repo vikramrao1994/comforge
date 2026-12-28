@@ -61,8 +61,8 @@ export const BUDGETS = {
   searchIndexGzip: 260_000,
   /** The homepage document (was 14 400, the first-round-trip budget; see above). */
   homeDocumentGzip: 35_000,
-  /** What the homepage loads for WebGPU, shader included, once a reader sets a step in motion (#227, R4): 50 KiB. */
-  gpuIslandGzip: 51_200,
+  /** What the homepage loads for WebGPU, shader included, once a reader sets a step in motion: 75 KiB, by the owner's decision (#227, R6; it was 50). */
+  gpuIslandGzip: 76_800,
 };
 
 /** Every budget a build exceeds: at the limit passes, one byte over fails. */

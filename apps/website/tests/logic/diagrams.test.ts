@@ -410,7 +410,7 @@ describe("the output budgets (scripts/check-output.ts budgetProblems)", () => {
       totalJsGzip: 900_000,
       searchIndexGzip: 260_000,
       homeDocumentGzip: 35_000,
-      gpuIslandGzip: 51_200,
+      gpuIslandGzip: 76_800,
     });
   });
   it("pass a build exactly at every ceiling", () => {

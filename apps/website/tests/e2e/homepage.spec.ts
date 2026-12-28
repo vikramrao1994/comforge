@@ -152,9 +152,9 @@ test.describe("layout", () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    // Twice the size from 390 px on; at 320 px, which a wider screen reaches only by zooming, half as much again.
     for (const [width, size] of [
       [320, 150],
+      [320, 200],
       [390, 200],
       [768, 200],
     ] as const) {
@@ -188,7 +188,24 @@ test.describe("layout", () => {
             return out.map((o) => `${e.textContent?.trim()}: ${o}`);
           });
         });
+        // The names in the drawing's order, whichever way they are laid out.
+        const names = await scene
+          .locator(".stage-names > *")
+          .evaluateAll((all) =>
+            all.map((e) => e.getBoundingClientRect()).map((r) => [r.top, r.left]),
+          );
+        for (let i = 1; i < names.length; i++) {
+          const [top0, left0] = names[i - 1] as [number, number];
+          const [top1, left1] = names[i] as [number, number];
+          if (size === 200 && width === 320) expect(top1).toBeGreaterThan(top0);
+          else if (top1 === top0) expect(left1).toBeGreaterThan(left0);
+        }
         expect([width, name, faults]).toEqual([width, name, []]);
+        // Where a line holds a word or two, the recorded line is whole rather than cut.
+        if (size === 200 && width === 320)
+          expect(
+            await scene.locator(".scene-line code").evaluate((c) => c.scrollWidth - c.clientWidth),
+          ).toBeLessThanOrEqual(0);
       }
     }
   });
@@ -462,7 +479,7 @@ test.describe("the handoff scene", () => {
         new Promise<{ pictures: number; places: number[] }>((done) => {
           const drawn = new Set<string>();
           const places: number[] = [];
-          const until = performance.now() + 1_200;
+          const until = performance.now() + 1_900;
           const look = () => {
             drawn.add(root.querySelector(".stage svg")?.innerHTML ?? "");
             places.push(Number(root.querySelector("[data-testid=stage] .i14")?.getAttribute("x")));

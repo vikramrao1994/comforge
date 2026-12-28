@@ -42,7 +42,11 @@ export default defineConfig({
         },
       },
     },
-    { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /responsive|routes|motion/ },
+    {
+      name: "mobile",
+      use: { ...devices["Pixel 7"] },
+      testMatch: /(responsive|routes|motion)\.spec/,
+    },
   ],
   webServer: live
     ? undefined

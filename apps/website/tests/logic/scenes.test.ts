@@ -11,14 +11,16 @@ import {
   armOf,
   BARRIER,
   BONES,
-  DURATION_MS,
+  durationOf,
   flipped,
   INK,
   INKS,
   MAX_SHAPES,
+  MEET,
   packetAt,
   type Shape,
   shapesOf,
+  springEnvelope,
   tokenAt,
   WAY,
 } from "../../app/utils/handoffMotion";
@@ -269,9 +271,11 @@ describe("how it moves (utils/handoffMotion.ts)", () => {
       // The boundary of a stop has the ink of a stop too, and is no mark.
       (s) => (s[6] === INK.ok || s[6] === INK.stop) && s[2] > 0 && s[0] !== BARRIER.x,
     );
-  it("is one finite movement", () => {
-    expect(DURATION_MS).toBeGreaterThanOrEqual(520);
-    expect(DURATION_MS).toBeLessThanOrEqual(800);
+  it("is one finite movement, of a second to 1.4 seconds", () => {
+    for (const h of all) {
+      expect(durationOf(h), h.stageId).toBeGreaterThanOrEqual(1000);
+      expect(durationOf(h), h.stageId).toBeLessThanOrEqual(1400);
+    }
   });
   it("goes from its source to the end of its way, and never back", () => {
     for (const h of all.filter((x) => x.isKnown)) {
@@ -321,8 +325,10 @@ describe("how it moves (utils/handoffMotion.ts)", () => {
   });
   it("draws finite shapes that the shader has room for, at every detail and moment", () => {
     const shader = readFileSync(path.resolve(__dirname, "../../app/gpu/handoff.wgsl"), "utf8");
-    const room = (Number(/params: array<vec4f, (\d+)>/.exec(shader)?.[1]) - 2 - INKS) / 2;
-    expect(room).toBe(MAX_SHAPES);
+    // Two numbers of the picture, the inks, two for each shape and one for every eight.
+    const room = Number(/params: array<vec4f, (\d+)>/.exec(shader)?.[1]);
+    expect(room).toBe(2 + INKS + 2 * MAX_SHAPES + MAX_SHAPES / 8);
+    expect(shader).toContain(`params[${2 + INKS + 2 * MAX_SHAPES}u + i / 8u]`);
     for (const h of all)
       for (const detail of [0, 1, 2] as const)
         for (let i = 0; i <= 40; i++) {
@@ -410,6 +416,89 @@ describe("how it moves (utils/handoffMotion.ts)", () => {
         expect([h.stageId, added]).toEqual([h.stageId, h.stageId === "verify" ? [2] : []]);
       }
   });
+  it("a blow starts and ends at rest, and swings back once or twice, less each time", () => {
+    for (const cycles of [1.2, 1.4])
+      for (const decay of [2.8, 3.2, 4]) {
+        const at = (p: number) => springEnvelope(p, 0.55, 1, cycles, decay);
+        for (const p of [0, 0.55, 1]) {
+          expect(at(p)).toBe(0);
+          // The slope too: neither the blow nor its end is a jerk.
+          expect(Math.abs(at(p + 1e-4) - at(p - 1e-4)) / 2e-4).toBeLessThan(0.05);
+        }
+        const values = Array.from({ length: 901 }, (_, i) => at(0.55 + (0.45 * i) / 900));
+        const turns = values.filter(
+          (v, i) =>
+            i > 0 &&
+            i < 900 &&
+            (v - (values[i - 1] as number)) * ((values[i + 1] as number) - v) < 0,
+        );
+        expect(turns[0]).toBeGreaterThan(0.9);
+        expect(turns[0]).toBeLessThanOrEqual(1.05);
+        expect(turns.length).toBeLessThanOrEqual(3);
+        for (let i = 1; i < turns.length; i++)
+          expect(Math.abs(turns[i] as number)).toBeLessThan(0.6 * Math.abs(turns[i - 1] as number));
+      }
+  });
+  it("an agent swings on feet that stay, inside its picture, and only its body is pressed", () => {
+    const feet = (h: Handoff, p: number) => {
+      const agents = [h.srcRole, h.dstRole].some((r) => r === "client" || r === "coder");
+      return agents
+        ? shapesOf(h, p, 2).filter((s) => s[1] === 139 && s[2] === 8 && s[3] === 5)
+        : [];
+    };
+    /** Half the height of the largest part of the body, which a press makes less. */
+    const chest = (h: Handoff, p: number) =>
+      Math.max(
+        ...shapesOf(h, p, 2)
+          .filter((s) => [1, 10].includes(s[6]) && s[2] < 26)
+          .map((s) => s[3]),
+      );
+    for (const h of all.filter((x) => x.isKnown)) {
+      const still = JSON.stringify(feet(h, 1));
+      const presses: number[] = [];
+      for (let i = 0; i <= 200; i++) {
+        const p = i / 200;
+        expect(JSON.stringify(feet(h, p))).toBe(still);
+        for (const s of shapesOf(h, p, 2).filter((x) => x[6] !== INK.shadow)) {
+          const e = extent(s);
+          if (e.l < 0 || e.r > 470 || e.t < 12 || e.b > 150)
+            throw new Error(`${h.stageId} at ${p}`);
+        }
+        if (feet(h, 1).length) presses.push(1 - chest(h, p) / 22);
+      }
+      if (!presses.length) continue;
+      expect(presses.at(-1)).toBeCloseTo(0, 9);
+      expect(Math.max(...presses), h.stageId).toBeGreaterThan(0.05);
+      expect(Math.max(...presses), h.stageId).toBeLessThanOrEqual(0.14);
+    }
+    const of = (id: string) => all.find((h) => h.stageId === id) as Handoff;
+    // The catch is the largest blow, it comes after the contact, and it springs up again past its rest.
+    const after = Array.from(
+      { length: 91 },
+      (_, i) => 1 - chest(of("build"), MEET + (i * 0.45) / 90) / 22,
+    );
+    expect(Math.max(...after)).toBeGreaterThan(0.12);
+    expect(Math.min(...after)).toBeLessThan(-0.02);
+  });
+  it("a hand keeps the token's edge while its agent springs back", () => {
+    for (const [id, detail] of [
+      ["build", 1],
+      ["build", 2],
+      ["return", 1],
+      ["return", 2],
+    ] as const) {
+      const h = all.find((x) => x.stageId === id) as Handoff;
+      for (let p = MEET; p <= 1; p += 0.01) {
+        const [x] = tokenAt(h, p);
+        const gaps = shapesOf(h, p, detail)
+          .filter((s) => BODY.includes(s[6]))
+          .map(extent)
+          .filter((e) => e.b > WAY.y - WAY.token && e.t < WAY.y + WAY.token)
+          .map((e) => Math.max(x - WAY.token - e.r, e.l - x - WAY.token));
+        expect(Math.min(...gaps), `${id} at ${p}`).toBeLessThan(2.5);
+      }
+    }
+  });
   it("a stop narrows the eyes to a line, and holds the hand at the height of the chest", () => {
     const h = all.find((x) => x.stageId === "stop") as Handoff;
     const eyes = shapesOf(h, 1).filter((s) => s[6] === INK.eye);
@@ -433,6 +522,53 @@ describe("how it moves (utils/handoffMotion.ts)", () => {
         Math.max(...gaps) - Math.min(...gaps) < 0.01,
       ]).toEqual([hz, true, true]);
       expect(drawn.length / 2, `${hz} Hz`).toBeLessThanOrEqual(101);
+    }
+  });
+  /** Frames drawn a second, of a movement whose frames come after these gaps on a device that needs `draw` ms for one. */
+  const rate = (gaps: number[], draw = 0) => {
+    const due = framePace();
+    let [now, done, drawn] = [1_000, 0, 0];
+    for (const g of gaps) {
+      now += g;
+      if (!due(now, now < done)) continue;
+      drawn++;
+      done = now + draw;
+    }
+    return (1_000 * drawn) / (now - 1_000);
+  };
+  const like = (n: number, ...gaps: number[]) =>
+    Array.from({ length: n }, (_, i) => gaps[i % gaps.length] as number);
+  it("a slow device is drawn about thirty times a second, and every frame of one that brings no more", () => {
+    // Clean, or a hitch now and then: as before.
+    expect(rate(like(80, 16.7))).toBeGreaterThan(58);
+    expect(rate([...like(40, 16.7), 200, ...like(40, 16.7)])).toBeGreaterThan(50);
+    for (const [name, gaps, draw] of [
+      ["every third is missed", like(160, 16.7, 16.7, 33.3), 0],
+      ["every second is missed", like(160, 16.7, 33.3), 0],
+      ["one good frame, then 30 a second", [16.7, ...like(160, 33.3)], 0],
+      ["120 Hz that falls to 40", [...like(10, 8.3), ...like(160, 25)], 0],
+      ["144 Hz that falls to 36", [...like(10, 6.9), ...like(160, 27.8)], 0],
+      ["a device that draws for 25 ms", like(160, 16.7), 25],
+    ] as const) {
+      expect(rate([...gaps], draw), name).toBeGreaterThan(24);
+      expect(rate([...gaps], draw), name).toBeLessThan(45);
+    }
+  });
+  it("a skin that melts together ends: the shader draws it with its last shape, and never without", () => {
+    const shader = readFileSync(path.resolve(__dirname, "../../app/gpu/handoff.wgsl"), "utf8");
+    // A joined shape is told by its width below 0 (gpu/stagePainter.ts), so it must have one.
+    expect(shader).toContain("a.z < 0.0");
+    for (const h of all) {
+      const joined = (d: 0 | 1 | 2, p: number) => shapesOf(h, p, d).map((s) => s[7] ?? 0);
+      for (const p of [0, 0.5, 1]) {
+        expect([joined(0, p).some(Boolean), joined(1, p).some(Boolean)]).toEqual([false, false]);
+        expect(joined(2, p).at(-1)).toBe(0);
+        expect(shapesOf(h, p, 2).filter((s) => s[7] && s[2] <= 0)).toEqual([]);
+        // Two arms to an agent, each one skin: two bones, a palm, three fingers of two joints and a thumb.
+        const skins = joined(2, p).join("").match(/1+0/g) ?? [];
+        const agents = [h.srcRole, h.dstRole].filter((r) => r === "client" || r === "coder");
+        expect(skins.map((k) => k.length)).toEqual(Array(2 * agents.length).fill(10));
+      }
     }
   });
   it("a planning client and a coding agent differ in shape and in colour", () => {

@@ -9,7 +9,7 @@ let unanswered = false;
 
 /**
  * The life of the hero's WebGPU drawing (issue #227, R4 and R5). On by the owner's decision, before people or
- * real phones were tested (docs/reports/homepage-008.md); `?renderer=svg` leaves the page's own drawing.
+ * real phones were tested (docs/reports/homepage-009.md); `?renderer=svg` leaves the page's own drawing.
  *
  * A session is one gesture of the reader: a step chosen, or Play and the steps that follow. In a session the
  * device is asked for once. Whatever fails, the SVG under it is the picture for the rest of that session, and
@@ -47,7 +47,7 @@ export function useStagePainter() {
   }
   /** `now`: the time of a frame on the way, which is left out if it is not due or the device still draws the one before. */
   function paint(shapes: () => readonly Shape[], now?: number) {
-    if (!painter || (now !== undefined && (!due(now) || busy))) return;
+    if (!painter || (now !== undefined && !due(now, busy))) return;
     busy = true;
     const [mine, at] = [life, step];
     try {
