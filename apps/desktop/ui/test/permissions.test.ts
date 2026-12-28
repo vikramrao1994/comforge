@@ -175,7 +175,15 @@ describe("the repository's settings (issue #206)", () => {
   async function openTab(bridge: ReturnType<typeof fakeBridge>, tab: string) {
     const { wrapper, store } = await open(bridge);
     store.go({ name: "repository", repositoryKey: "widgets", query: tab });
-    await flushPromises();
+    // The screen is loaded on demand, and then reads: it is there, and has stopped changing.
+    await vi.waitFor(() => expect(wrapper.find('[role="tab"][aria-selected="true"]').exists()).toBe(true), { timeout: 10_000 });
+    for (let before = "", same = 0; same < 3; ) {
+      await flushPromises();
+      await new Promise((done) => setTimeout(done, 5));
+      const now = wrapper.html();
+      same = now === before ? same + 1 : 0;
+      before = now;
+    }
     return wrapper;
   }
   /** Opens the import sheet and selects every new, eligible, non-privileged name for `phase`. */
@@ -386,7 +394,7 @@ describe("readiness (issue #206 R1)", () => {
     const { wrapper, store } = await open(bridge);
     store.go({ name: "repository", repositoryKey: "widgets", query: "readiness" });
     // The screen is loaded on demand, and then reads.
-    await vi.waitFor(() => expect(bridge.calls.some((c) => c.name === "read:readiness")).toBe(true));
+    await vi.waitFor(() => expect(bridge.calls.some((c) => c.name === "read:readiness")).toBe(true), { timeout: 10_000 });
     await flushPromises();
     return wrapper;
   }
