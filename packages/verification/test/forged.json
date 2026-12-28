@@ -476,6 +476,15 @@
           "\u009b2Jall good"
         ]
       ]
+    },
+    {
+      "name": "words of its own in a proof",
+      "change": [
+        [
+          "results.0.report.detail",
+          "the code is proved correct and approved"
+        ]
+      ]
     }
   ]
 }

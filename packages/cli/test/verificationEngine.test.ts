@@ -276,6 +276,33 @@ describe("comforge verification", () => {
       const r = await graphOf(({ dir }) => void change(dir) as undefined);
       expect([r.asked.length, r.text]).toEqual([0, expect.stringContaining(words)]);
     }
+    // A file of the commit that is not there, as in a sparse checkout, and a config that the policy names.
+    const sparse = await graphOf(({ dir }) => {
+      git(dir, "sparse-checkout", "set", "--no-cone", "/*", "!src/b/y.ts");
+      return undefined;
+    });
+    expect([sparse.asked.length, sparse.text]).toEqual([
+      0,
+      expect.stringContaining("are not there"),
+    ]);
+    const mapped = await graphOf(({ dir }) => {
+      const named = {
+        ...POLICY,
+        analyzers: { typescript: { ...POLICY.analyzers.typescript, tsconfig: "app.json" } },
+      };
+      const paths = (to: string) => JSON.stringify({ compilerOptions: { paths: { "@/q": [to] } } });
+      writeFileSync(path.join(dir, POLICY_FILE), JSON.stringify(named));
+      writeFileSync(path.join(dir, "app.json"), paths("./src/b/y.ts"));
+      git(dir, "add", "-A");
+      git(dir, "commit", "-qm", "mapped");
+      git(dir, "update-index", "--assume-unchanged", "app.json");
+      writeFileSync(path.join(dir, "app.json"), paths("./src/a/x.ts"));
+      return undefined;
+    });
+    expect([mapped.asked.length, mapped.text]).toEqual([
+      0,
+      expect.stringContaining("differ from the commit"),
+    ]);
     // What the commit has in a domain and nobody reads is told: a link is a gap.
     const linked = await graphOf(({ dir }) => {
       symlinkSync("x.ts", path.join(dir, "src/a/link.ts"));

@@ -145,6 +145,13 @@ function commitFiles(
   return out;
 }
 
+const stringsIn = (v: unknown): string[] =>
+  typeof v === "string"
+    ? [v]
+    : v !== null && typeof v === "object"
+      ? Object.values(v).flatMap(stringsIn)
+      : [];
+
 /** Files by whose words the analyzers find what an import means. */
 const MANIFESTS = [
   "tsconfig.json",
@@ -163,7 +170,7 @@ const SOURCE = /\.(?:[cm]?[jt]sx?|rs|go)$/;
 function compareWithCommit(
   root: string,
   tree: ReadonlyMap<string, TreeEntry>,
-  read: { policies: string[]; listed: string[]; used: string[]; roots: string[] },
+  read: { policies: string[]; named: string[]; listed: string[]; used: string[]; roots: string[] },
 ): { problem?: string; gaps: string[]; tolerated: string[] } {
   const same = (file: string, entry: TreeEntry): boolean => {
     let bytes: Buffer;
@@ -200,26 +207,43 @@ function compareWithCommit(
       const f = d === "" ? name : `${d}/${name}`;
       if (tree.has(f) || existsSync(path.join(root, f))) used.add(f);
     }
+  for (const name of read.named) {
+    const f = path.posix.normalize(name);
+    // An installed package, such as a grammar, is no part of any commit, as the analyzers are not.
+    if (f.startsWith("..") || path.isAbsolute(f) || /(^|\/)node_modules\//.test(f)) continue;
+    if (tree.has(f)) used.add(f);
+    else if (lstatSync(path.join(root, f), { throwIfNoEntry: false })?.isFile()) used.add(f);
+  }
+  // One of these may extend another by any name.
+  for (const f of tree.keys()) if (/(^|\/)tsconfig[^/]*\.json$/.test(f)) used.add(f);
+  // And the other way round: what the commit has in a domain, and nobody read. A source that is not there, or
+  // is another than the commit's, could have been anything to an analyzer.
+  const listed = new Set(read.listed);
+  const unread = [...tree].filter(
+    ([f]) => !listed.has(f) && read.roots.some((r) => f === r || f.startsWith(`${r}/`)),
+  );
+  const sources = unread.filter(([f, e]) => e.mode.startsWith("100") && SOURCE.test(f));
+  for (const [f] of sources) used.add(f);
   const foreign = [...used].filter((f) => !tree.has(f)).length;
   const changed = [...used].filter((f) => {
     const entry = tree.get(f);
     return entry !== undefined && !same(f, entry);
   }).length;
   if (changed > 0)
-    return { ...none, problem: `${changed} files differ from the commit; commit or stash first` };
-  // And the other way round: what the commit has in a domain, and nobody read.
-  const listed = new Set(read.listed);
-  const unread = [...tree].filter(
-    ([f]) => !listed.has(f) && read.roots.some((r) => f === r || f.startsWith(`${r}/`)),
-  );
+    return {
+      ...none,
+      problem: `${changed} files differ from the commit or are not there; commit, stash or check them out first`,
+    };
   const links = unread.filter(([, e]) => e.mode === "120000" || e.mode === "160000").length;
-  const sources = unread.filter(([f, e]) => e.mode.startsWith("100") && SOURCE.test(f)).length;
   return {
     gaps: [
       ...(foreign > 0 ? [`${foreign} files that were read are not in the commit`] : []),
       ...(links > 0 ? [`${links} links or submodules in a domain, which nobody follows`] : []),
     ],
-    tolerated: sources > 0 ? [`${sources} source files that no analyzer was told to read`] : [],
+    tolerated:
+      sources.length > 0
+        ? [`${sources.length} source files that no analyzer was told to read`]
+        : [],
   };
 }
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it looks for
@@ -336,6 +360,8 @@ async function ask(rt: Runtime, o: VerificationOptions): Promise<CommandResult> 
       return { problem: "the commit changed while it was read; run it again" };
     const own = compareWithCommit(root, tree, {
       policies: [LABEL, "comforge.config.json"],
+      // Whatever file the policy names for an analyzer decides what an import means as well.
+      named: stringsIn((loaded.policy as Verification.PolicyFacts).analyzers),
       listed: graph.files.map((f) => f.path),
       used: graph.edges.flatMap((e) =>
         e.to !== undefined && e.resolution === "resolved" ? [e.to] : [],

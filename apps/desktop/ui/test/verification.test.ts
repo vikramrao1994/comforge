@@ -301,7 +301,7 @@ describe("the view", () => {
 
   test("text of the file is text: markup in it is not rendered", async () => {
     const { wrapper, give } = await open();
-    await give(fileOf([result(reportOf({ detail: "<img src=x onerror=alert(1)>" }))]));
+    await give(fileOf([result(reportOf({ outcome: "inconclusive", complete: false, reason: "timeout", detail: "<img src=x onerror=alert(1)>" }))]));
     await wrapper.findAll(".evidence-row button")[1]?.trigger("click");
     expect(wrapper.find("img").exists()).toBe(false);
     expect(wrapper.text()).toContain("<img src=x");

@@ -12,7 +12,7 @@ import {
   SCOPES,
   type VerificationReport,
 } from "./contracts.ts";
-import { inputDigest } from "./engine.ts";
+import { inputDigest, PROVED } from "./engine.ts";
 import { GRAPH_SAYS, graphSays, QUESTIONS } from "./scopes.ts";
 
 export const EVIDENCE_LIMITS = { bytes: 8 * 1024 * 1024, steps: 40, findings: 20 } as const;
@@ -114,7 +114,9 @@ export function readEvidence(text: string, expectHead?: string): Evidence {
     const nothing =
       r.relevant === 0 || r.states === 0 || r.relevant > Math.max(r.states, r.transitions);
     const beyond = r.model !== "graph-policy/v1" && r.states > r.limits.maxStates;
-    const said = r.reason !== null || r.property !== null || r.witness.length > 0;
+    const words = r.model === "graph-policy/v1" ? PROVED.graph : PROVED.model;
+    const said =
+      r.detail !== words || r.reason !== null || r.property !== null || r.witness.length > 0;
     const ran =
       r.engine.version === ENGINE.version &&
       r.engine.compiler === ENGINE.compiler &&

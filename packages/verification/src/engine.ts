@@ -54,6 +54,12 @@ export const inputDigest = (input: VerificationInput, limits: Limits): string =>
 export const cacheKey = (input: VerificationInput, limits: Limits, engineSha256: string): string =>
   sha256(canonicalJson({ question: inputDigest(input, limits), engine: engineSha256 }));
 
+/** All that a proof says of itself, so that a reader can tell other words from it. */
+export const PROVED = {
+  graph: "no rule in scope is broken by the facts that were given",
+  model: "the property holds in every state of the model within these bounds",
+} as const;
+
 const Count = z.number().int().min(0);
 /** A program's own names; anything else in a reply is refused before it is shown. */
 const Text = z
@@ -390,10 +396,7 @@ function judge(
     reason = reply.relevant === 0 ? "empty-subject" : "state-limit";
     detail = "the engine's own numbers do not support a proof";
   }
-  if (outcome === "proved")
-    detail = graph
-      ? "no rule in scope is broken by the facts that were given"
-      : "the property holds in every state of the model within these bounds";
+  if (outcome === "proved") detail = graph ? PROVED.graph : PROVED.model;
   const report: VerificationReport = {
     ...base,
     engine: { ...base.engine, version: reply.engine },

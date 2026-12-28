@@ -171,6 +171,11 @@ export const ASKED: readonly {
     says: ["what a completed job's last attempt left is what was delivered"],
   },
 ];
+/** All that a proof says of itself. */
+const PROVED = [
+  "no rule in scope is broken by the facts that were given",
+  "the property holds in every state of the model within these bounds",
+];
 /** The engine whose reports this Studio reads: an answer of another one is not known to mean the same. */
 const ENGINE = {
   version: "0.5.0",
@@ -260,7 +265,8 @@ function answer(raw: unknown, index: number, head: string): Answer {
   const transitions = count(p.transitions, "transitions");
   if (
     outcome === "proved" &&
-    (!complete ||
+    (!PROVED.includes(text(p.detail, "detail")) ||
+      !complete ||
       found > 0 ||
       p.reason !== null ||
       p.property !== null ||
