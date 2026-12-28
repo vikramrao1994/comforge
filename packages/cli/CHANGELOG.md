@@ -2,6 +2,7 @@
 
 ## 0.30.0
 
+- comforge verification compares what was read with the commit's own contents, claims only the rules that were asked, says what the policy let pass and what contained the engine, and ends the engine with the command.
 - dispatch reconcile --confirm: the owner's word that a checkout that cannot be compared with the published head holds nothing newer (dispatch 0.10.0).
 - comforge verification doctor, check and compare (optional, experimental @comforge/verification): off by default, advisory, exit 4 for whatever is not a proof. A new optional setting, verification.engine.
 - Takes validation 0.8.0, dispatch 0.10.0 and verification 0.1.0 as its optional peers.
