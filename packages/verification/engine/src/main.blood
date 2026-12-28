@@ -8,7 +8,7 @@ struct Bounds { max_states: u64, candidates: u32, jobs: u32, workers: u32, attem
 
 /// `weaken`: 0, or the number of the guard a model leaves out (`guards` in the reply names them).
 @derive(std.Json)
-struct Request { protocol: u32, model: str, weaken: u32, bounds: Bounds, graph: Option<GraphIn> }
+struct Request { protocol: u32, id: str, model: str, weaken: u32, bounds: Bounds, graph: Option<GraphIn> }
 
 /// The state after an action; the first has none.
 @derive(std.Json)
@@ -19,6 +19,8 @@ struct Reply {
     protocol: u32,
     /// This program's version (src/contracts.ts, ENGINE).
     engine: str,
+    /// The request's own name, given back: an answer to another question is not taken for this one.
+    id: str,
     model: str,
     outcome: str,
     reason: str,
@@ -38,7 +40,7 @@ const MAX_INPUT: u64 = 67108864
 
 fn blank(model: str, outcome: str, reason: str) -> Reply {
     Reply {
-        protocol: PROTOCOL, engine: "0.1.0", model: model.clone(), outcome: outcome.clone(), reason: reason.clone(), property: "", guards: [],
+        protocol: PROTOCOL, engine: "0.2.0", id: "", model: model.clone(), outcome: outcome.clone(), reason: reason.clone(), property: "", guards: [],
         states: 0, transitions: 0, depth: 0, relevant: 0, witness: [], graph: .None,
     }
 }
@@ -112,18 +114,20 @@ fn run_policy(q: Request) -> Reply {
 
 fn run_dispatcher(q: Request) -> Reply {
     let r = blank(q.model, "error", "")
-    if q.model == "dispatcher-completion/v1" { r.guards.push("compare-heads") } else { for g in DISPATCH_GUARDS { r.guards.push(g.clone()) } }
+    if q.model == "dispatcher-completion/v1" { r.guards.push("compare-heads") } else if q.model == "dispatcher-launch/v1" { r.guards.push("start-under-lease") } else { for g in DISPATCH_GUARDS { r.guards.push(g.clone()) } }
     let b = q.bounds
     let fits = b.jobs >= 1u32 && b.jobs <= 2u32 && b.workers >= 1u32 && b.workers <= 2u32 && b.attempts >= 1u32 && b.attempts <= 5u32 && b.concurrent >= 1u32
     if q.weaken.to_u64() > DISPATCH_GUARDS.len() || !fits { return blank(q.model, "unsupported", "bounds") }
-    // The completion model has one guard, and it is one that the dispatcher does not have: 1 adds it.
+    // These two have one guard, and it is one that the dispatcher does not have: 1 adds it.
     let completion = q.model == "dispatcher-completion/v1"
-    if completion && q.weaken > 1u32 { return blank(q.model, "unsupported", "bounds") }
-    let m = Dispatcher { completion, compare_heads: completion && q.weaken == 1u32, weaken: if completion { 0u32 } else { q.weaken }, jobs: b.jobs, workers: b.workers, attempts: b.attempts, concurrent: b.concurrent }
+    let split_launch = q.model == "dispatcher-launch/v1"
+    let gap = completion || split_launch
+    if gap && q.weaken > 1u32 { return blank(q.model, "unsupported", "bounds") }
+    let m = Dispatcher { split_launch, completion, extra: gap && q.weaken == 1u32, weaken: if gap { 0u32 } else { q.weaken }, jobs: b.jobs, workers: b.workers, attempts: b.attempts, concurrent: b.concurrent }
     let sp = verify.spec<Dispatcher, DispatchState, Step>(m)
     let found = sp.try_explore(.{ name: "dispatcher", max_states: .Some(b.max_states) })
     for i in 0..found.space.states_len() {
-        if found.space.get_cloned(i) is .Some(s) { if s.a.phase == Phase.Completed && s.a.delivered == 1u32 { r.relevant += 1 } }
+        if found.space.get_cloned(i) is .Some(s) { if s.a.phase == Phase.Completed && s.a.remote > 0u32 { r.relevant += 1 } }
     }
     told(mut r, found.verdict)
     r.states = found.space.states_len()
@@ -146,12 +150,16 @@ fn run_graph(q: Request) -> Reply {
     if q.weaken != 0u32 { return blank(q.model, "unsupported", "this model has no guard to leave out") }
     let .Some(g) = q.graph else { return blank(q.model, "error", "no graph") }
     let out = judge_graph(g)
+    if out.broken { return blank(q.model, "error", "the graph has an edge without an end") }
     let r = blank(q.model, "proved", "")
     if out.imports.len() + out.circles.len() > 0 {
         r.outcome = "counterexample"
     } else if out.gaps.len() > 0 {
         r.outcome = "inconclusive"
         r.reason = "the facts are incomplete"
+    } else if out.judged_edges == 0 {
+        r.outcome = "inconclusive"
+        r.reason = "no import is one that the rules are about"
     }
     r.states = out.files
     r.transitions = out.edges
@@ -164,7 +172,7 @@ fn answer(q: Request) -> Reply {
     if q.protocol != PROTOCOL { return blank(q.model, "error", "protocol") }
     if q.model == "graph-policy/v1" { return run_graph(q) }
     if q.model == "policy-relaxation/v1" { return run_policy(q) }
-    if q.model == "dispatcher-lifecycle/v1" || q.model == "dispatcher-completion/v1" { return run_dispatcher(q) }
+    if q.model == "dispatcher-lifecycle/v1" || q.model == "dispatcher-launch/v1" || q.model == "dispatcher-completion/v1" { return run_dispatcher(q) }
     blank(q.model, "unsupported", "unknown model")
 }
 
@@ -172,7 +180,12 @@ pub fn main() fails { std.sys.IoError } {
     provide { std.sys.Host } {
         let bytes = std.sys.Stdio.read_all_bytes(MAX_INPUT)?
         let text = try { bytes.to_str()? } catch { std.Malformed {} => "" }
-        let reply = try { answer(std.json.decode<Request>(text)?) } catch { std.json.Bad { .. } => blank("", "error", "malformed request") }
+        let reply = try {
+            let q = std.json.decode<Request>(text)?
+            let r = answer(q)
+            r.id = q.id.clone()
+            r
+        } catch { std.json.Bad { .. } => blank("", "error", "malformed request") }
         std.sys.Stdio.write_out(std.json.encode(reply))?
     }
 }

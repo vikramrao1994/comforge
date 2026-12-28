@@ -14,16 +14,17 @@ checked against spaces whose size is known. Blood is an early pre-alpha: another
 JSON, and nothing else changes. It is not embedded, and no binary is distributed.
 
 **The owner names the program.** Its path and SHA-256 stand in the owner's own file, outside every repository. No policy,
-candidate, MCP client, flag or environment variable can name one. The configuration can only switch it on and set limits.
+candidate, MCP client, flag or environment variable can name one: the home folder is the one that the system has for the user. The configuration can only switch it on and set limits.
 The command line names what is checked, so a changed configuration cannot take a check out of an owner's gate.
 
-**Only a complete walk is a proof.** A limit, a missing fact, an uncovered rule, an engine that is missing, changed, broken or
-answers for something else are other outcomes with a reason, and none exits 0. A proof is said of the model, with its
-bounds.
+**Only a complete walk is a proof.** A limit, a missing fact, a policy that cannot be judged exactly, an engine that is missing,
+changed, broken or answers another question are other outcomes with a reason, and none exits 0. So is a walk that never met
+what the property is about. A proof is said of the model, with its bounds, and names the rules that were not asked.
 
 **Not decided here.** There is no `required` mode in the configuration: an owner who wants a gate puts the command among
 `validation.commands`. It is not offered over MCP. The engine is not sandboxed by the host; that it reaches no file or
-network is its compiler's promise.
+network is its compiler's promise. A signal to the command ends the engine; a command that is killed outright cannot, and
+the engine then ends by itself when its walk does.
 
 ## Consequences
 

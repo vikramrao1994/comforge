@@ -24,8 +24,16 @@ const RULES = ["domain-dependencies", "cycles"];
 
 /** The parts of `comforge-dependency-graph/v1` that are read here. */
 export interface GraphFacts {
-  readonly analyzers: readonly { readonly id: string; readonly status: string }[];
-  readonly files: readonly { readonly path: string; readonly language: string }[];
+  readonly analyzers: readonly {
+    readonly id: string;
+    readonly status: string;
+    readonly facts?: readonly string[] | undefined;
+  }[];
+  readonly files: readonly {
+    readonly path: string;
+    readonly language: string;
+    readonly parsed?: boolean | undefined;
+  }[];
   readonly edges: readonly {
     readonly from: string;
     readonly to?: string | undefined;
@@ -80,8 +88,10 @@ export function projectGraph(
 ): Projection {
   const unsupported: string[] = [];
   const metadata = options.metadataLanguages ?? METADATA;
+  // A warning fails nothing, so a rule that only warns is not asked: it is named with the rest.
+  const asked = policy.rules.filter((r) => RULES.includes(r.type) && r.severity !== "warning");
   const one = (type: string): PolicyRule | undefined => {
-    const rules = policy.rules.filter((r) => r.type === type);
+    const rules = asked.filter((r) => r.type === type);
     if (rules.length > 1) unsupported.push(`${rules.length} rules of type ${type}`);
     return rules[0];
   };
@@ -94,12 +104,23 @@ export function projectGraph(
     unsupported.push("two domains with the same id");
   if (policy.domains.some((d) => d.root === "" || d.root === "."))
     unsupported.push("a domain whose root is the whole repository");
+  if (
+    policy.domains.some(
+      (d) => d.root.endsWith("/") || d.root.includes("//") || d.root.startsWith("./"),
+    )
+  )
+    unsupported.push(
+      "a domain whose root is not written plainly (a slash at its end, or ./ before it)",
+    );
 
   const files = graph.files.filter((f) => !metadata.has(f.language));
   if (files.some((f) => f.language === "go"))
     unsupported.push("Go files: an import names a folder");
   const index = new Map(files.map((f, i) => [f.path, i]));
   if (index.size !== files.length) unsupported.push("a file that is listed twice");
+  const rust = files.some((f) => f.language === "rust");
+  if (rust && !graph.analyzers.some((a) => a.facts?.includes("qualified-paths")))
+    unsupported.push("Rust files without the facts about paths written outside `use`");
 
   const { coverage } = policy;
   const gaps = [...(options.gaps ?? [])];
@@ -114,23 +135,52 @@ export function projectGraph(
   const failures = graph.diagnostics.filter(
     (d) => d.kind === "parse-error" || d.kind === "read-error",
   );
-  gap(coverage.parseFailures, "parse failures", failures.length);
+  const unparsed = files.filter((f) => f.parsed === false).length;
+  gap(coverage.parseFailures, "parse failures", Math.max(failures.length, unparsed));
+  // An analyzer may tell of what it could not resolve without an edge for it.
+  const told = { unresolved: "unresolved", unsupported: "unsupported-syntax" };
   for (const r of ["unresolved", "unsupported"] as const)
-    gap(coverage[r], `${r} imports`, graph.edges.filter((e) => e.resolution === r).length);
+    gap(
+      coverage[r],
+      `${r} imports`,
+      Math.max(
+        graph.edges.filter((e) => e.resolution === r).length,
+        graph.diagnostics.filter((d) => d.kind === told[r]).length,
+      ),
+    );
+  for (const a of graph.analyzers)
+    if (a.status === "partial" && failures.length + unparsed === 0)
+      gaps.push(`analyzer ${a.id} calls itself partial and does not say of what`);
   const limits = graph.diagnostics.filter((d) => d.kind === "limit").length;
   if (limits > 0) gaps.push(`${limits} analyzer limits were reached`);
 
+  /**
+   * A file that is imported and not listed (JSON, CSS, a language that no analyzer reads) is a file of
+   * its domain like any other: it is added. One that imports and is not listed is a hole in the facts.
+   */
+  const paths = files.map((f) => f.path);
+  const skip = new Set(graph.files.filter((f) => metadata.has(f.language)).map((f) => f.path));
+  const strays = new Set<string>();
   const edges: number[] = [];
   for (const e of graph.edges) {
-    if (e.resolution !== "resolved" || e.to === undefined) continue;
+    if (e.resolution !== "resolved" || e.to === undefined || skip.has(e.from) || skip.has(e.to))
+      continue;
     const from = index.get(e.from);
-    const to = index.get(e.to);
-    if (from === undefined || to === undefined) continue;
+    if (from === undefined) {
+      strays.add(e.from);
+      continue;
+    }
+    let to = index.get(e.to);
+    if (to === undefined) {
+      to = paths.push(e.to) - 1;
+      index.set(e.to, to);
+    }
     const kind = KINDS.indexOf(e.kind);
     const relation = RELATIONS.indexOf(e.relation);
     if (kind < 0 || relation < 0) unsupported.push(`an edge of kind ${e.kind}, ${e.relation}`);
     edges.push(from, to, kind, relation);
   }
+  if (strays.size > 0) gaps.push(`${strays.size} files import something and are not listed`);
   if (unsupported.length > 0) return { ok: false, unsupported: [...new Set(unsupported)] };
 
   const configured = Object.keys(policy.analyzers).filter((k) => policy.analyzers[k] !== undefined);
@@ -138,14 +188,14 @@ export function projectGraph(
     (names ?? otherwise).map((n) => all.indexOf(n));
   return {
     ok: true,
-    notCovered: policy.rules.filter((r) => !RULES.includes(r.type)).map((r) => r.id),
+    notCovered: policy.rules.filter((r) => !asked.includes(r)).map((r) => r.id),
     input: {
       domains: policy.domains.map((d) => ({
         id: d.id,
         root: d.root,
         may_import: [...d.mayImport],
       })),
-      files: files.map((f) => f.path),
+      files: paths,
       edges,
       domain_rule: domains !== undefined,
       ignore_kinds: numbers(domains?.ignoreKinds, KINDS, ["type"]),

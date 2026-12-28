@@ -9,12 +9,12 @@ It asks a small, separately built program (the engine) three kinds of question:
 |---|---|---|
 | `graph` | Does the dependency graph break a domain rule, or does a file import itself in a circle? An oracle written independently of `@comforge/validation` | the facts the analyzers gave |
 | `policy` | Can a change that weakens a policy pass without the owner's authority for exactly that candidate? | 3 candidates, one grant, all modes |
-| `dispatcher` | Can two agents run for one job, can a delivery happen twice, can unchecked work be delivered or hidden? | 1 job, 2 workers, 3 attempts; 2 jobs, 2 workers, 1 attempt |
+| `dispatcher` | Can two agents run for one job, can a write be repeated blindly, can unchecked work be delivered or hidden? Two of its questions have a counterexample today ([which](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/verification-models.md#what-two-models-find)) | 1 job, 2 workers, 3 attempts; 2 jobs, 2 workers, 1 attempt |
 
 ## What an answer means
 
 - **`proved`**: every state of that model, within the bounds in the report, was seen and none breaks the rule. It is said
-  of the *model*, not of the TypeScript that the model describes.
+  of the *model*, not of the TypeScript that the model describes. Rules that it does not cover are named beside it.
 - **`counterexample`**: there is a way, and the report has it step by step. Exit 1.
 - **`inconclusive`**, **`unsupported`**, **`error`**: not a proof, and the reason why: a limit, missing facts, a rule that is
   not covered, an engine that is missing, changed or broken. Exit 4, never 0.
@@ -75,7 +75,7 @@ const report = await engine.verify(
 
 - The engine is started without a shell or arguments, with an empty environment, from a copy of exactly the bytes whose
   SHA-256 you configured, in a private folder that is deleted after. Time, input, output and memory are bounded, and its
-  whole process group is ended at a limit.
+  whole process group is ended at a limit or when you stop the command.
 - **There is no sandbox.** The engine has no file or network access because its compiler refuses a program that asks for
   more than its manifest lists. That is Blood's promise; this package does not enforce it.
 - Blood is an early pre-alpha without a compatibility promise. Its cryptography is not used. Its releases have checksums, but

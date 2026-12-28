@@ -29,7 +29,7 @@ export const QUESTIONS: Readonly<Record<Scope, readonly Question[]>> = {
     {
       model: "dispatcher-lifecycle/v1",
       bounds: BOUNDS,
-      says: "one job, two workers, three attempts: one agent at a time, launches with a grant, one delivery of checked work, no write without the lease",
+      says: "one job, two workers, three attempts: one agent at a time, launches with a grant, only checked work delivered, no write repeated while one is unresolved, none without the lease",
     },
     {
       model: "dispatcher-lifecycle/v1",
@@ -37,9 +37,14 @@ export const QUESTIONS: Readonly<Record<Scope, readonly Question[]>> = {
       says: "the same for two jobs and two workers with one attempt each and one job at a time",
     },
     {
+      model: "dispatcher-launch/v1",
+      bounds: BOUNDS,
+      says: "one agent at a time also when a worker stalls between recording a launch and starting its agent",
+    },
+    {
       model: "dispatcher-completion/v1",
       bounds: BOUNDS,
-      says: "a completed job has no newer work that nobody checked",
+      says: "what a completed job's last attempt left is what was delivered",
     },
   ],
 };

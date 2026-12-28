@@ -7,13 +7,23 @@ namespace comforge
 // remembers its claim and may be late: every write of it is fenced by the lease. A crash
 // makes a worker forget, and its agent may live on. `weaken` names one guard to leave out.
 //
-// Two questions are asked of it, one model id each. dispatcher-lifecycle/v1: one agent, one owner, one
-// delivery, launches with a grant, deliveries of checked work. dispatcher-completion/v1: whether a job can
-// be completed while its last attempt left work that nobody checked. It can (issue #232): `recover`
-// completes on any published stage and does not compare heads. `compare_heads` is the guard that it lacks.
+// Three questions are asked of it, one model id each.
 //
-// Not modelled: time (a lease may expire at any moment while it is held), discovery, manual takeover,
-// automatic recovery, verification secrets, more than one grant after the first.
+// dispatcher-lifecycle/v1: one agent and one owner at a time, launches with a grant, no write repeated
+// while an earlier one is unresolved, only checked work delivered. It takes recording a launch and
+// starting its agent for one step; the next model does not.
+//
+// dispatcher-launch/v1: the same with those two apart, as they are in the code. A worker that stalls
+// between them starts its agent late, beside another. `extra` starts it only under a lease that holds.
+//
+// dispatcher-completion/v1: whether a job can be completed although what its last attempt left was not
+// what was delivered. It can (issue #232): `recover` and `reconcile` complete on a publication and do not
+// look at the checkout. `extra` is the comparison that they lack.
+//
+// Not modelled: time (a lease may expire at any moment while it is held, and is then seen to be), discovery,
+// manual takeover, automatic recovery, checks that the owner deferred, verification secrets, a retry that
+// resumes without a launch, deliveries without a pull request, a delivery's several writes (one here), and
+// more than one grant after the first.
 
 @derive(Copy, Eq, Ord, Hash, std.Json)
 pub enum Phase { Ready, Claimed, Preparing, Running, Verifying, Delivering, Completed, Blocked, Failed, Cancelled, Uncertain }
@@ -26,19 +36,26 @@ pub enum Sent { No, Unknown, Yes }
 @derive(Copy, Eq, Ord, Hash, std.Json)
 pub struct Job {
     phase: Phase,
+    /// How many launches were recorded: also the name of the work in the checkout.
     attempts: u32,
+    /// The attempt whose work last passed verification.
+    checked: u32,
     launches_left: u32,
     grant: bool,
     regranted: bool,
     cancel: bool,
     /// Agents of this job that are alive, whoever remembers them.
     agents: u32,
-    /// Whether the work of the last launch passed verification.
-    verified: bool,
+    /// The agent that the last launch recorded was seen: its process has a name.
+    seen: bool,
     sent: Sent,
-    /// How often the remote side really took the delivery.
-    delivered: u32,
+    /// The lifecycle recorded a publication, of this or an earlier attempt. It stays recorded.
+    published: bool,
+    /// The attempt whose work the remote side has; 0 for none.
+    remote: u32,
     delivered_unchecked: bool,
+    /// A write was sent while the outcome of an earlier one was unknown.
+    resent: bool,
     launched_without_grant: bool,
     /// A worker changed the job after its lease was gone.
     late_write: bool,
@@ -50,6 +67,8 @@ pub struct Worker {
     /// Whether its claim is still the last one and unexpired. The store compares numbered tokens; which
     /// number it is decides nothing, so it is not kept: that would only multiply equal states.
     current: bool,
+    /// It recorded a launch and has not started the agent yet (dispatcher-launch/v1).
+    starting: bool,
 }
 
 @derive(Copy, Eq, Ord, Hash, std.Json)
@@ -60,6 +79,7 @@ pub enum Step {
     Claim { worker: u32, job: u32 },
     Prepare { worker: u32 },
     Launch { worker: u32 },
+    Start { worker: u32 },
     Verify { worker: u32 },
     Judge { worker: u32, pass: bool },
     Deliver { worker: u32, taken: bool, answered: bool },
@@ -74,10 +94,11 @@ pub enum Step {
     Retry { job: u32 },
     ReconcileWrites { job: u32 },
     Recover { job: u32, confirm: bool },
+    ReconcileDelivered { job: u32 },
 }
 
 @derive(Copy)
-pub struct Dispatcher { completion: bool, compare_heads: bool, weaken: u32, jobs: u32, workers: u32, attempts: u32, concurrent: u32 }
+pub struct Dispatcher { split_launch: bool, completion: bool, extra: bool, weaken: u32, jobs: u32, workers: u32, attempts: u32, concurrent: u32 }
 
 pub const DISPATCH_GUARDS: [str; 8] = ["claim-ready-only", "fencing", "launch-grant", "completion-evidence", "delivery-resolved", "retry-held-only", "recover-agent-ended", "concurrency"]
 
@@ -85,6 +106,9 @@ pub const DISPATCH_GUARDS: [str; 8] = ["claim-ready-only", "fencing", "launch-gr
 const IDLE: u32 = 9u32
 
 fn Dispatcher.keeps(m: Dispatcher, guard: u32) -> bool { m.weaken != guard + 1u32 }
+
+/// What the last attempt left in the checkout is not what is known to be delivered.
+fn behind(j: Job) -> bool { j.remote != j.attempts || j.sent != Sent.Yes }
 
 /// Nobody's claim on this job holds any more: the lease expired, or somebody else took it.
 fn expire_claims(s: DispatchState, j: u32) -> DispatchState {
@@ -134,8 +158,9 @@ fn work(m: Dispatcher, s: DispatchState, w: u32, a: Step) -> Option<DispatchStat
     if m.keeps(1u32) && !holds { return .None }
     let n = j
     if !holds { n.late_write = true }
-    let free = Worker { job: IDLE, current: false }
+    let free = Worker { job: IDLE, current: false, starting: false }
     let done = true
+    let starting = false
     match a {
         Step.Prepare { .. } => {
             if j.phase != Phase.Claimed { return .None }
@@ -150,36 +175,39 @@ fn work(m: Dispatcher, s: DispatchState, w: u32, a: Step) -> Option<DispatchStat
                 n.phase = .Running
                 n.attempts += 1u32
                 if n.launches_left > 0u32 { n.launches_left -= 1u32 }
-                n.agents += 1u32
-                n.verified = false
+                n.seen = !m.split_launch
+                if m.split_launch { starting = true } else { n.agents += 1u32 }
                 done = false
             }
         },
         Step.Verify { .. } => {
-            if j.phase != Phase.Running || j.agents > 0u32 { return .None }
+            if j.phase != Phase.Running || j.agents > 0u32 || !j.seen { return .None }
             n.phase = .Verifying
             done = false
         },
         Step.Judge { pass, .. } => {
             if j.phase != Phase.Verifying { return .None }
             if pass || !m.keeps(3u32) {
-                n.verified = pass
+                if pass { n.checked = j.attempts }
                 if j.grant { n.phase = .Delivering; done = false } else { n = settle(n, .Blocked) }
             } else { n = settle(n, .Failed) }
         },
         Step.Deliver { taken, answered, .. } => {
             if j.phase != Phase.Delivering { return .None }
-            if j.sent == Sent.Yes || (j.sent == Sent.Unknown && m.keeps(4u32)) {
-                // Nothing is sent: it is there already, or an earlier write is unresolved.
+            let there = j.sent == Sent.Yes && j.remote == j.attempts
+            if there || (j.sent == Sent.Unknown && m.keeps(4u32)) {
+                // Nothing is sent: this work is there already, or an earlier write is unresolved.
                 if !taken || !answered { return .None }
-                n = settle(n, if j.sent == Sent.Yes { Phase.Completed } else { Phase.Blocked })
+                n = settle(n, if there { Phase.Completed } else { Phase.Blocked })
             } else {
+                // The first publication, or an update of the pull request with newer work.
+                if j.sent == Sent.Unknown { n.resent = true }
                 if taken {
-                    n.delivered += 1u32
-                    n.delivered_unchecked = j.delivered_unchecked || !j.verified
+                    n.remote = j.attempts
+                    n.delivered_unchecked = j.delivered_unchecked || j.checked != j.attempts
                 }
                 if answered {
-                    if taken { n.sent = .Yes }
+                    if taken { n.sent = .Yes; n.published = true }
                     n = settle(n, if taken { Phase.Completed } else { Phase.Blocked })
                 } else {
                     n.sent = .Unknown
@@ -195,7 +223,7 @@ fn work(m: Dispatcher, s: DispatchState, w: u32, a: Step) -> Option<DispatchStat
         _ => return .None,
     }
     let out = with_job(s, me.job, n)
-    .Some(if done { with_worker(out, w, free) } else { out })
+    .Some(if done { with_worker(out, w, free) } else { with_worker(out, w, Worker { job: me.job, current: me.current, starting }) })
 }
 
 fn advance(m: Dispatcher, s: DispatchState, a: Step) -> Option<DispatchState> {
@@ -207,18 +235,30 @@ fn advance(m: Dispatcher, s: DispatchState, a: Step) -> Option<DispatchState> {
             if !open || (m.keeps(7u32) && occupied(s) >= m.concurrent) { return .None }
             let n = j
             n.phase = .Claimed
-            return .Some(with_worker(with_job(expire_claims(s, job), job, n), worker, Worker { job, current: true }))
+            return .Some(with_worker(with_job(expire_claims(s, job), job, n), worker, Worker { job, current: true, starting: false }))
         },
         Step.Notice { worker } => {
             // It finds its lease gone and lets go.
             let me = worker_of(s, worker)
             if me.job == IDLE { return .None }
             if me.current && active(job_of(s, me.job).phase) { return .None }
-            return .Some(with_worker(s, worker, Worker { job: IDLE, current: false }))
+            // A stalled worker notices nothing before it has started its agent.
+            if me.starting && !m.extra { return .None }
+            return .Some(with_worker(s, worker, Worker { job: IDLE, current: false, starting: false }))
         },
         Step.Crash { worker } => {
             if worker_of(s, worker).job == IDLE { return .None }
-            return .Some(with_worker(s, worker, Worker { job: IDLE, current: false }))
+            return .Some(with_worker(s, worker, Worker { job: IDLE, current: false, starting: false }))
+        },
+        Step.Start { worker } => {
+            let me = worker_of(s, worker)
+            if !me.starting { return .None }
+            let holds = me.current && active(job_of(s, me.job).phase)
+            if m.extra && !holds { return .None }
+            let n = job_of(s, me.job)
+            n.agents += 1u32
+            if holds { n.seen = true }
+            return .Some(with_worker(with_job(s, me.job, n), worker, Worker { job: me.job, current: me.current, starting: false }))
         },
         Step.AgentEnds { job } => {
             let n = job_of(s, job)
@@ -262,19 +302,30 @@ fn advance(m: Dispatcher, s: DispatchState, a: Step) -> Option<DispatchState> {
         Step.ReconcileWrites { job } => {
             let n = job_of(s, job)
             if n.sent != Sent.Unknown || active(n.phase) { return .None }
-            n.sent = if n.delivered > 0u32 { Sent.Yes } else { Sent.No }
+            n.sent = if n.remote > 0u32 { Sent.Yes } else { Sent.No }
+            if n.sent == Sent.Yes { n.published = true }
             return .Some(with_job(s, job, n))
         },
         Step.Recover { job, confirm } => {
             let j = job_of(s, job)
             if j.phase != Phase.Uncertain || (j.agents > 0u32 && m.keeps(6u32)) { return .None }
-            if j.sent == Sent.Yes {
-                if confirm { return .None }
-                let newer = m.compare_heads && !j.verified
-                return .Some(with_job(s, job, settle(j, if newer { Phase.Blocked } else { Phase.Completed })))
+            // Any publication completes it, whatever the checkout holds now.
+            if j.published && !(m.completion && m.extra && behind(j)) {
+                return if confirm { .None } else { .Some(with_job(s, job, settle(j, .Completed))) }
             }
-            if (j.sent == Sent.Unknown) != confirm { return .None }
+            // What cannot be seen to have ended needs the owner's word.
+            if (j.sent == Sent.Unknown || !j.seen) != confirm { return .None }
             return .Some(with_job(s, job, settle(j, .Blocked)))
+        },
+        Step.ReconcileDelivered { job } => {
+            // `dispatch reconcile`: the verified head is the published one. The checkout is not looked at.
+            let j = job_of(s, job)
+            let held = j.phase == Phase.Blocked || j.phase == Phase.Failed || j.phase == Phase.Uncertain
+            if !held || !j.published || j.checked != j.remote || (m.completion && m.extra && behind(j)) { return .None }
+            let n = j
+            n.phase = .Completed
+            n.cancel = false
+            return .Some(with_job(s, job, n))
         },
         Step.Prepare { worker } => work(m, s, worker, a),
         Step.Launch { worker } => work(m, s, worker, a),
@@ -290,7 +341,8 @@ impl verify.Named<Step> for Dispatcher {
         match a {
             Step.Claim { worker, job } => "worker ${worker + 1u32} claims job ${job + 1u32}",
             Step.Prepare { worker } => "worker ${worker + 1u32} prepares",
-            Step.Launch { worker } => "worker ${worker + 1u32} launches the agent",
+            Step.Launch { worker } => "worker ${worker + 1u32} ${if _m.split_launch { "records a launch" } else { "launches the agent" }}",
+            Step.Start { worker } => "worker ${worker + 1u32} starts the agent",
             Step.Verify { worker } => "worker ${worker + 1u32} verifies",
             Step.Judge { worker, pass } => "worker ${worker + 1u32}: verification ${if pass { "passes" } else { "fails" }}",
             Step.Deliver { worker, taken, answered } => "worker ${worker + 1u32} delivers: ${if taken { "taken" } else { "not taken" }}, ${if answered { "answered" } else { "no answer" }}",
@@ -305,6 +357,7 @@ impl verify.Named<Step> for Dispatcher {
             Step.Retry { job } => "the owner retries job ${job + 1u32}",
             Step.ReconcileWrites { job } => "the writes of job ${job + 1u32} are reconciled",
             Step.Recover { job, confirm } => "the owner recovers job ${job + 1u32}${if confirm { ", confirming that it ended" } else { "" }}",
+            Step.ReconcileDelivered { job } => "the owner reconciles job ${job + 1u32} with its pull request",
         }
     }
 }
@@ -313,9 +366,9 @@ impl verify.Model<DispatchState, Step> for Dispatcher {
     fn init(m: Self, mut out: Vec<DispatchState>) {
         let fresh = Job {
             phase: .Ready, attempts: 0u32, launches_left: m.attempts, grant: true, regranted: false, cancel: false,
-            agents: 0u32, verified: false, sent: .No, delivered: 0u32, delivered_unchecked: false, launched_without_grant: false, late_write: false,
+            checked: 0u32, agents: 0u32, seen: true, sent: .No, published: false, remote: 0u32, delivered_unchecked: false, resent: false, launched_without_grant: false, late_write: false,
         }
-        let idle = Worker { job: IDLE, current: false }
+        let idle = Worker { job: IDLE, current: false, starting: false }
         let none = fresh
         none.phase = .Cancelled
         out.push(DispatchState { a: fresh, b: if m.jobs > 1u32 { fresh } else { none }, v: idle, w: idle })
@@ -327,6 +380,7 @@ impl verify.Model<DispatchState, Step> for Dispatcher {
             for j in 0..m.jobs.to_u64() { all.push(Step.Claim { worker, job: j.to_u32() }) }
             all.push(Step.Prepare { worker })
             all.push(Step.Launch { worker })
+            if m.split_launch { all.push(Step.Start { worker }) }
             all.push(Step.Verify { worker })
             all.push(Step.HonourCancel { worker })
             all.push(Step.Notice { worker })
@@ -345,6 +399,7 @@ impl verify.Model<DispatchState, Step> for Dispatcher {
             all.push(Step.Regrant { job })
             all.push(Step.Retry { job })
             all.push(Step.ReconcileWrites { job })
+            all.push(Step.ReconcileDelivered { job })
             for confirm in BOTH { all.push(Step.Recover { job, confirm }) }
         }
         for a in all { if advance(m, s, a) is .Some(_) { out.push(a) } }
@@ -353,15 +408,15 @@ impl verify.Model<DispatchState, Step> for Dispatcher {
     fn check(m: Self, s: DispatchState, mut broken: Vec<verify.FailureId>) {
         if m.completion {
             for j in [s.a, s.b] {
-                if j.phase == Phase.Completed && !j.verified { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("completed-over-unchecked-work"))) }
+                if j.phase == Phase.Completed && behind(j) { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("completed-over-other-work"))) }
             }
             return
         }
         for j in [s.a, s.b] {
             if j.agents > 1u32 { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("two-agents"))) }
             if j.launched_without_grant { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("launch-without-grant"))) }
-            if j.delivered_unchecked || (j.phase == Phase.Completed && j.sent != Sent.Yes) { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("completed-without-evidence"))) }
-            if j.delivered > 1u32 { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("delivered-twice"))) }
+            if j.delivered_unchecked || (j.phase == Phase.Completed && !j.published) { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("completed-without-evidence"))) }
+            if j.resent { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("sent-while-unresolved"))) }
             if j.late_write { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("write-without-lease"))) }
             if j.attempts > m.attempts { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("too-many-attempts"))) }
         }

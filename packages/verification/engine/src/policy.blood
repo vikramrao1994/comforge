@@ -5,7 +5,8 @@ namespace comforge
 //
 // The world: a base, a candidate that may be replaced by another, a change made of independent parts,
 // an authorization mode, a reason, and one grant with what it binds. Signatures are not modelled: a
-// grant here is one whose signature was already checked. `weaken` names one guard to leave out, so that
+// grant here is one whose signature was already checked. Nor is the comparison: the parts of a change are
+// given as they are, and a comparison that took a weakening for something else would not be found here. `weaken` names one guard to leave out, so that
 // a test can show that the property needs it.
 
 @derive(Copy, Eq, Ord, Hash, std.Json)
@@ -29,6 +30,7 @@ pub struct PolicyState {
     change: Change,
     /// Another blocking finding, which no authorization for a policy change covers.
     other_finding: bool,
+    /// Said on the command line of one run, about the candidate that it judges.
     reason: bool,
     grant: Grant,
     verdict: Verdict,
@@ -144,6 +146,7 @@ impl verify.Model<PolicyState, PolicyAction> for PolicyModel {
             PolicyAction.GiveReason => { n.reason = true },
             PolicyAction.ReplaceCandidate { relaxes, drops_coverage } => {
                 n.candidate = s.candidate + 1u32
+                n.reason = false
                 n.change = Change { relaxes, tightens: s.change.tightens, drops_coverage, unknown: false }
             },
             PolicyAction.MoveBase => { n.base = 1u32 },

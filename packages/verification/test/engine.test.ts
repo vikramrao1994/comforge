@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import {
   cacheKey,
@@ -13,6 +13,7 @@ import {
   type Run,
   readSettings,
   removeStages,
+  settingsPath,
 } from "../src/index.ts";
 import { digest, graph, input, limits, place, reply, scripted, settingsFor } from "./fixtures.ts";
 
@@ -21,17 +22,34 @@ const answering = (body: unknown, over: Partial<EngineOptions> = {}) =>
     settingsFile: settingsFor("/opt/engine", "0".repeat(64)),
     checkout: null,
     platform: "darwin-arm64",
-    run: async (): Promise<Run> => ({
+    run: async (asked): Promise<Run> => ({
       stopped: null,
       detail: "",
-      stdout: typeof body === "string" ? body : JSON.stringify(body),
+      // Like the engine, it gives back the question's name, unless a test says another.
+      stdout:
+        typeof body === "string"
+          ? body
+          : JSON.stringify(
+              body !== null && typeof body === "object" && !Array.isArray(body)
+                ? { id: JSON.parse(asked).id, ...body }
+                : body,
+            ),
     }),
     ...over,
   });
 const graphReply = (over: Record<string, unknown> = {}, facts: Record<string, unknown> = {}) =>
   reply({
     model: "graph-policy/v1",
-    graph: { imports: [], circles: [], gaps: [], files: 2, edges: 1, judged_edges: 1, ...facts },
+    graph: {
+      imports: [],
+      circles: [],
+      gaps: [],
+      files: 2,
+      edges: 1,
+      judged_edges: 1,
+      broken: false,
+      ...facts,
+    },
     ...over,
   });
 
@@ -83,6 +101,44 @@ describe("what counts as a proof", () => {
         outcome: "error",
         reason,
       });
+  });
+
+  test("an answer that contradicts itself or belongs to another question is an error", async () => {
+    const g = input("graph-policy/v1", { graph: graph() });
+    const cases: [unknown, ReturnType<typeof input>][] = [
+      [reply({ states: 0, relevant: 0 }), input()],
+      [reply({ states: 5, relevant: 6 }), input()],
+      [reply({ property: "job custom:x" }), input()],
+      [reply({ reason: "the state limit was reached" }), input()],
+      [reply({ id: "0".repeat(64) }), input()],
+      [graphReply({}, { broken: true }), g],
+    ];
+    for (const [body, asked] of cases)
+      expect((await answering(body).verify(asked, limits())).outcome).toBe("error");
+  });
+
+  test("a graph in which no import is one that the rules are about proves nothing", async () => {
+    const r = await answering(graphReply({ relevant: 0 }, { judged_edges: 0 })).verify(
+      input("graph-policy/v1", { graph: graph() }),
+      limits(),
+    );
+    expect(r).toMatchObject({ outcome: "inconclusive", reason: "empty-subject", complete: false });
+  });
+
+  test("a proof of a changed model is no success", async () => {
+    const r = await answering(reply({ guards: ["candidate"] })).verify(
+      input("policy-relaxation/v1", { weaken: 1 }),
+      limits(),
+    );
+    expect([r.outcome, r.weakened, exitStatus([r])]).toEqual(["proved", "candidate", 4]);
+  });
+
+  test("a long reason still makes a report of the right form", async () => {
+    const r = await answering(reply({ outcome: "unsupported", reason: "x".repeat(4000) })).verify(
+      input(),
+      limits(),
+    );
+    expect(ReportSchema.safeParse(r).success).toBe(true);
   });
 
   test("a malformed, extended or control-character answer is an error, and is not shown", async () => {
@@ -151,6 +207,23 @@ describe("which engine runs", () => {
     expect((await answering(reply()).inspect()).state).toBe("ready");
   });
 
+  test("neither HOME nor a folder whose name begins with two dots chooses the engine", () => {
+    const home = process.env.HOME;
+    process.env.HOME = place();
+    try {
+      expect(settingsPath()).toBe(
+        path.join(userInfo().homedir, ".config/comforge/verification.json"),
+      );
+    } finally {
+      process.env.HOME = home;
+    }
+    const dir = place();
+    const inside = path.join(dir, "..own");
+    mkdirSync(inside);
+    const file = settingsFor(path.join(inside, "engine"), "0".repeat(64), inside);
+    expect(readSettings(file, dir).state).toBe("refused");
+  });
+
   test("the owner's file: not a link, not another's to write, strict, and outside the repository", () => {
     const dir = place();
     const file = settingsFor("/opt/engine", "0".repeat(64), dir);
@@ -195,7 +268,8 @@ describe("the process", () => {
       limits(l),
       signal,
     );
-  const say = (body: unknown) => `cat > /dev/null; printf '%s' '${JSON.stringify(body)}'`;
+  const say = (body: object) =>
+    `id=$(/usr/bin/sed -E 's/^.*"id":"([0-9a-f]{64})".*$/\\1/'); printf '%s' '{"id":"'"$id"'",${JSON.stringify(body).slice(1)}'`;
 
   test("answers over stdin and stdout, with an empty environment and a folder that is gone after", async () => {
     process.env.VERIFICATION_TEST_SECRET = "not-for-the-engine";

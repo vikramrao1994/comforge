@@ -1,0 +1,44 @@
+# The optional verification engine (issue #232, docs/decisions/0018-optional-verification-engine.md).
+#
+# Not part of CI and never a required check: it runs when somebody starts it, and once a week to see
+# whether the pinned sources still build and the models still hold. It builds the engine with the
+# compiler whose SHA-256 packages/verification/engine/build.sh has, and publishes nothing.
+name: verification-engine
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verification-engine
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Verification engine · build, models, comparison (optional)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false # nothing here pushes or fetches with the token
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.1
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      # build.sh refuses an archive with another SHA-256 before anything of it runs.
+      - name: Build the engine
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/blood.tar.gz" \
+            https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-x86_64.tar.gz
+          sh packages/verification/engine/build.sh "$RUNNER_TEMP/blood.tar.gz" "$RUNNER_TEMP/comforge-engine"
+      - name: Models, mutations and the comparison
+        run: |
+          export COMFORGE_VERIFICATION_TEST_ENGINE="$RUNNER_TEMP/comforge-engine"
+          bun test --isolate --timeout 60000 packages/verification/test tests/verification
+          bun benchmarks/verification/compare.ts --engine "$COMFORGE_VERIFICATION_TEST_ENGINE" --seed 232 --cases 1000

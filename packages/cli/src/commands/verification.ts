@@ -103,7 +103,22 @@ const number = (
 const LABEL = "comforge.architecture.json";
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
+const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+
+/** The engine has a process group of its own, so what ends this process must end it too. */
 export async function verification(rt: Runtime, o: VerificationOptions): Promise<CommandResult> {
+  if (o.signal) return ask(rt, o);
+  const stop = new AbortController();
+  const abort = () => stop.abort();
+  for (const s of SIGNALS) process.once(s, abort);
+  try {
+    return await ask(rt, { ...o, signal: stop.signal });
+  } finally {
+    for (const s of SIGNALS) process.off(s, abort);
+  }
+}
+
+async function ask(rt: Runtime, o: VerificationOptions): Promise<CommandResult> {
   const v = await loadVerification(o.loader);
   const git = (args: readonly string[]) => {
     const r = rt.run("git", [...args], { cwd: rt.cwd, env: rt.env });
@@ -186,7 +201,7 @@ export async function verification(rt: Runtime, o: VerificationOptions): Promise
     const projection = v.projectGraph(graph, loaded.policy as Verification.PolicyFacts);
     return { val, repo, loaded, graph, projection };
   };
-  const ask = (
+  const question = (
     q: Verification.Question,
     graph?: { input: Verification.GraphInput; policyDigest: string },
   ) =>
@@ -215,7 +230,7 @@ export async function verification(rt: Runtime, o: VerificationOptions): Promise
     };
     for (const s of scopes) {
       if (s !== "graph") {
-        for (const q of v.QUESTIONS[s]) add(s, q.says, await ask(q));
+        for (const q of v.QUESTIONS[s]) add(s, q.says, await question(q));
         continue;
       }
       const g = await graphOf();
@@ -225,7 +240,7 @@ export async function verification(rt: Runtime, o: VerificationOptions): Promise
         outcomes.push({ outcome: "unsupported" });
         continue;
       }
-      const report = await ask(graphQuestion, {
+      const report = await question(graphQuestion, {
         input: g.projection.input,
         policyDigest: g.loaded.identity.digest,
       });
@@ -258,7 +273,7 @@ export async function verification(rt: Runtime, o: VerificationOptions): Promise
       mode: "validate",
       graph: val.parseGraph(c.graph),
     });
-    const oracle = await ask(graphQuestion, { input: p.input, policyDigest: sha256(text) });
+    const oracle = await question(graphQuestion, { input: p.input, policyDigest: sha256(text) });
     return v.compareReports(engineReport as unknown as Verification.EngineReport, oracle);
   };
   let repositoryResult: Verification.Comparison;
@@ -268,7 +283,7 @@ export async function verification(rt: Runtime, o: VerificationOptions): Promise
       loaded: g.loaded,
       mode: "validate",
     });
-    const oracle = await ask(graphQuestion, {
+    const oracle = await question(graphQuestion, {
       input: g.projection.input,
       policyDigest: g.loaded.identity.digest,
     });

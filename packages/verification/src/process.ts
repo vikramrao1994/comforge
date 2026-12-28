@@ -36,8 +36,8 @@ const LOOK_MS = 250;
 function residentMiB(pid: number): number | null {
   if (process.platform === "linux")
     try {
-      const pages = Number(readFileSync(`/proc/${pid}/statm`, "utf8").split(" ")[1]);
-      return (pages * 4096) / 1_048_576;
+      const kib = /^VmRSS:\s+(\d+) kB$/m.exec(readFileSync(`/proc/${pid}/status`, "utf8"))?.[1];
+      return kib ? Number(kib) / 1024 : null;
     } catch {
       return null;
     }

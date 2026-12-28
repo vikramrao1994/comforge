@@ -3,7 +3,7 @@
  * policy, a candidate, an MCP client nor an environment variable can name an executable.
  */
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { homedir } from "node:os";
+import { userInfo } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
@@ -17,7 +17,8 @@ export const SettingsSchema = z
   .strict();
 export type Settings = z.infer<typeof SettingsSchema>;
 
-export const settingsPath = (home: string = homedir()): string =>
+/** The home that the system has for this user: `HOME` is a variable, and a variable chooses no program. */
+export const settingsPath = (home: string = userInfo().homedir): string =>
   path.join(home, ".config", "comforge", "verification.json");
 
 export type SettingsRead =
@@ -27,7 +28,7 @@ export type SettingsRead =
 
 const within = (child: string, parent: string) => {
   const rel = path.relative(parent, child);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 };
 
 /** Reads the owner's file. `checkout`: the repository being judged, which may hold neither it nor the engine. */

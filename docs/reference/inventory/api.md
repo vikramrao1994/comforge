@@ -1109,7 +1109,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `projectGraph` | function | — |
 | `readSettings` | function | Reads the owner's file. |
 | `removeStages` | function | Removes every private copy; a later run makes a new one. |
-| `settingsPath` | function | — |
+| `settingsPath` | function | The home that the system has for this user: `HOME` is a variable, and a variable chooses no program. |
 | `shrinkCase` | function | The smallest graph found that still disagrees: edges are taken away in halves, then quarters, down to one at a time, then the files that no edge needs. |
 
 <a id="comforgecli-0182"></a>

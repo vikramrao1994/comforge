@@ -46,6 +46,7 @@ const Reply = z
   .object({
     protocol: z.literal(PROTOCOL),
     engine: z.string().max(64),
+    id: z.string().max(64),
     model: Text,
     outcome: z.enum(["proved", "counterexample", "inconclusive", "unsupported", "error"]),
     reason: Text,
@@ -76,6 +77,7 @@ const Reply = z
         files: Count,
         edges: Count,
         judged_edges: Count,
+        broken: z.boolean(),
       })
       .strict()
       .nullable(),
@@ -105,6 +107,8 @@ const PROBE: VerificationInput = {
 const request = (input: VerificationInput, limits: Limits): string =>
   JSON.stringify({
     protocol: PROTOCOL,
+    // Given back in the answer, so that an answer to another question is not taken for this one's.
+    id: inputDigest(input, limits),
     model: input.model,
     weaken: input.weaken,
     bounds: { max_states: limits.maxStates, ...input.bounds },
@@ -209,7 +213,7 @@ export function createEngine(options: EngineOptions): VerificationEngine {
         ...base,
         outcome,
         reason,
-        detail,
+        detail: detail.slice(0, 2000),
         weakened: input.weaken === 0 ? null : `guard ${input.weaken}`,
         complete: false,
         states: 0,
@@ -248,8 +252,8 @@ export function createEngine(options: EngineOptions): VerificationEngine {
         );
       if (reply.engine !== ENGINE.version)
         return without("error", "engine-incompatible", `the engine is version ${reply.engine}`);
-      if (reply.model !== input.model)
-        return without("error", "identity-mismatch", "the engine answered for another model");
+      if (reply.model !== input.model || reply.id !== base.inputDigest)
+        return without("error", "identity-mismatch", "the engine answered another question");
       return judge(input, limits, reply, without, base);
     },
   };
@@ -306,23 +310,31 @@ function judge(
     reply.outcome === "counterexample"
       ? found > 0 && (graph || reply.property !== "")
       : reply.outcome === "proved"
-        ? found === 0 && (g?.gaps.length ?? 0) === 0
+        ? found === 0 &&
+          (g?.gaps.length ?? 0) === 0 &&
+          !g?.broken &&
+          reply.property === "" &&
+          reply.reason === "" &&
+          (graph || (reply.states > 0 && reply.relevant <= reply.states))
         : true;
   if (!consistent)
     return without("error", "malformed-reply", "the answer's verdict and its evidence disagree");
 
   let outcome: Outcome = reply.outcome;
   let reason: Reason | null = null;
-  let detail = reply.reason;
+  let detail = reply.reason.slice(0, 2000);
   if (outcome === "inconclusive")
-    reason = graph
+    reason = g?.gaps.length
       ? "incomplete-facts"
-      : reply.states >= limits.maxStates
+      : !graph && reply.states >= limits.maxStates
         ? "state-limit"
         : "empty-subject";
   if (outcome === "unsupported") reason = "unsupported-semantics";
   if (outcome === "error") reason = "malformed-reply";
-  if (outcome === "proved" && !graph && (reply.states > limits.maxStates || reply.relevant === 0)) {
+  if (
+    outcome === "proved" &&
+    (reply.relevant === 0 || (!graph && reply.states > limits.maxStates))
+  ) {
     outcome = "inconclusive";
     reason = reply.relevant === 0 ? "empty-subject" : "state-limit";
     detail = "the engine's own numbers do not support a proof";

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import * as real from "@comforge/verification";
@@ -214,6 +215,61 @@ describe("comforge verification", () => {
       }),
     ).toBe("usage");
     expect(await refused({ loader: { resolve: (s) => s, load: async () => ({}) } })).toBe("io");
+  });
+
+  test("a signal that ends the command ends the engine, and leaves no copy of it", async () => {
+    const { dir } = repository();
+    const own = mkdtempSync(path.join(tmpdir(), "cli-verification-engine-"));
+    const engine = path.join(own, "engine");
+    // The first question is the probe, answered well; the next is never answered.
+    const answer = `{"protocol":1,"engine":"${real.ENGINE.version}","id":"","model":"","outcome":"proved","reason":"","property":"","guards":[],"states":1,"transitions":1,"depth":1,"relevant":1,"witness":[],"graph":null}`;
+    writeFileSync(
+      engine,
+      `#!/bin/sh\nif [ -e ${own}/asked ]; then echo $$ > ${own}/pid; pwd > ${own}/cwd; exec /bin/sleep 60; fi\n: > ${own}/asked\nprintf '%s' '${answer}'\n`,
+      { mode: 0o755 },
+    );
+    const settingsFile = path.join(own, "verification.json");
+    const sha256 = createHash("sha256").update(readFileSync(engine)).digest("hex");
+    writeFileSync(
+      settingsFile,
+      JSON.stringify({ schema: real.SETTINGS_SCHEMA, path: engine, sha256 }),
+      { mode: 0o600 },
+    );
+    const command = path.join(import.meta.dir, "../src/commands/verification.ts");
+    const script = `
+      const { verification } = await import(${JSON.stringify(command)});
+      const { spawnSync } = await import("node:child_process");
+      const rt = { cwd: ${JSON.stringify(dir)}, env: process.env, run: (c, a, o) => { const r = spawnSync(c, a, { cwd: o?.cwd, encoding: "utf8" }); return { status: r.status, stdout: r.stdout, stderr: r.stderr }; } };
+      const r = await verification(rt, { action: "check", scope: "policy", settingsFile: ${JSON.stringify(settingsFile)} });
+      console.log(r.exit, r.result.results[0].report.reason);`;
+    const child = spawn(process.execPath, ["-e", script], { stdio: ["ignore", "pipe", "inherit"] });
+    let out = "";
+    child.stdout.on("data", (d) => {
+      out += d;
+    });
+    const until = async (ready: () => boolean) => {
+      for (let i = 0; i < 200 && !ready(); i++) await Bun.sleep(50);
+      expect(ready()).toBe(true);
+    };
+    await until(
+      () => existsSync(path.join(own, "cwd")) && readFileSync(path.join(own, "cwd"), "utf8") !== "",
+    );
+    const pid = Number(readFileSync(path.join(own, "pid"), "utf8"));
+    const copy = readFileSync(path.join(own, "cwd"), "utf8").trim();
+    const ended = new Promise((resolve) => child.on("close", resolve));
+    child.kill("SIGTERM");
+    await ended;
+    expect(out.trim()).toBe("4 cancelled");
+    const alive = () => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    await until(() => !alive());
+    expect(existsSync(copy)).toBe(false);
   });
 
   test("the configuration can neither name a program, nor require a proof, nor choose the models", () => {

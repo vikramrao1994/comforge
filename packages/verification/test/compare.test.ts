@@ -154,6 +154,63 @@ describe("what the oracle is given", () => {
     });
   });
 
+  test("a file that is imported and that no analyzer lists belongs to its domain; one that imports is a gap", () => {
+    const g = facts(2);
+    const to = (from: string, target: string) => ({
+      from,
+      to: target,
+      kind: "runtime",
+      relation: "import",
+      resolution: "resolved",
+    });
+    const p = projectGraph({ ...g, edges: [to("src/a/0.ts", "src/b/data.json")] }, policy());
+    expect(p).toMatchObject({
+      ok: true,
+      input: {
+        files: ["src/a/0.ts", "src/a/1.ts", "src/b/data.json"],
+        edges: [0, 2, 0, 0],
+        gaps: [],
+      },
+    });
+    const q = projectGraph({ ...g, edges: [to("src/a/unlisted.ts", "src/a/0.ts")] }, policy());
+    expect(q.ok && q.input.gaps).toEqual(["1 files import something and are not listed"]);
+  });
+
+  test("a rule that only warns is not asked, and is named", () => {
+    const rules = [
+      { id: "c", type: "cycles" },
+      { id: "d", type: "domain-dependencies", severity: "warning" },
+    ];
+    expect(projectGraph(facts(2), policy({ rules }))).toMatchObject({
+      ok: true,
+      notCovered: ["d"],
+      input: { domain_rule: false, cycle_rule: true },
+    });
+  });
+
+  test("facts that an analyzer calls partial, unparsed or unsupported are gaps also without an edge", () => {
+    const g = facts(2);
+    const strict = policy({
+      coverage: { ...policy().coverage, unsupported: "incomplete", unresolved: "incomplete" },
+    });
+    const gaps = (graph: GraphFacts) => {
+      const p = projectGraph(graph, strict);
+      return p.ok ? p.input.gaps : p.unsupported;
+    };
+    expect(
+      gaps({ ...g, diagnostics: [{ kind: "unsupported-syntax" }, { kind: "unresolved" }] }),
+    ).toEqual(["1 unresolved imports", "1 unsupported imports"]);
+    expect(gaps({ ...g, files: g.files.map((f) => ({ ...f, parsed: false })) })).toEqual([
+      "2 parse failures",
+    ]);
+    expect(gaps({ ...g, analyzers: [{ id: "typescript", status: "partial" }] })[0]).toContain(
+      "calls itself partial",
+    );
+    expect(
+      gaps({ ...g, files: [{ path: "src/a/0.rs", language: "rust" }], edges: [] })[0],
+    ).toContain("Rust");
+  });
+
   test("what it cannot judge exactly is refused by name", () => {
     const refused = (g: GraphFacts, p: PolicyFacts) => {
       const r = projectGraph(g, p);
@@ -179,6 +236,7 @@ describe("what the oracle is given", () => {
     const d = { id: "a", root: "src/a", mayImport: [] };
     expect(refused(g, policy({ domains: [d, { ...d, id: "b" }] }))[0]).toContain("same root");
     expect(refused(g, policy({ domains: [{ ...d, root: "." }] }))[0]).toContain("whole repository");
+    expect(refused(g, policy({ domains: [{ ...d, root: "src/a/" }] }))[0]).toContain("slash");
     const failed = { ...g, diagnostics: [{ kind: "parse-error" }] };
     expect(
       refused(failed, policy({ coverage: { ...policy().coverage, acknowledged: [{}] } }))[0],

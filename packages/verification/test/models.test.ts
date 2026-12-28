@@ -56,7 +56,11 @@ describe.skipIf(!engine)("policy-relaxation/v1", () => {
 
   test("a stale approval: authorized, then another candidate that drops required coverage", async () => {
     const r = await ask("policy-relaxation/v1", BOUNDS, 1);
-    expect(steps(r).slice(-2)).toEqual([expect.stringContaining("drops coverage"), "evaluate"]);
+    expect(steps(r).slice(-3)).toEqual([
+      expect.stringContaining("drops coverage"),
+      "give a reason",
+      "evaluate",
+    ]);
   });
 });
 
@@ -65,8 +69,8 @@ describe.skipIf(!engine)("dispatcher-lifecycle/v1", () => {
     const lifecycle = QUESTIONS.dispatcher.filter((q) => q.model === "dispatcher-lifecycle/v1");
     const reports = await Promise.all(lifecycle.map((q) => ask(q.model, q.bounds)));
     expect(reports.map((r) => [r.outcome, r.complete, r.states])).toEqual([
-      ["proved", true, 10_082],
-      ["proved", true, 196_996],
+      ["proved", true, 16_890],
+      ["proved", true, 202_704],
     ]);
   });
 
@@ -83,7 +87,7 @@ describe.skipIf(!engine)("dispatcher-lifecycle/v1", () => {
       fencing: "write-without-lease",
       "launch-grant": "launch-without-grant",
       "completion-evidence": "completed-without-evidence",
-      "delivery-resolved": "delivered-twice",
+      "delivery-resolved": "sent-while-unresolved",
       "retry-held-only": "two-agents",
       "recover-agent-ended": "two-agents",
       concurrency: "too-many-at-once",
@@ -97,28 +101,41 @@ describe.skipIf(!engine)("dispatcher-lifecycle/v1", () => {
       reason: "state-limit",
       complete: false,
     });
-    expect(await at(10_081)).toMatchObject({
+    expect(await at(16_889)).toMatchObject({
       outcome: "inconclusive",
       reason: "state-limit",
       complete: false,
     });
-    expect(await at(10_082)).toMatchObject({ outcome: "proved", complete: true });
+    expect(await at(16_890)).toMatchObject({ outcome: "proved", complete: true });
   });
 });
 
-describe.skipIf(!engine)("dispatcher-completion/v1", () => {
-  test("finds that recover completes a job over newer, unchecked work; a comparison of heads closes it", async () => {
+/** What each finds in the code as it is; conformance.test.ts does the same in the real dispatcher. */
+describe.skipIf(!engine)("what the dispatcher lacks", () => {
+  test("a worker that stalls after recording a launch starts its agent beside another one", async () => {
+    const r = await ask("dispatcher-launch/v1");
+    expect(r).toMatchObject({
+      outcome: "counterexample",
+      property: expect.stringContaining("two-agents"),
+    });
+    expect(steps(r).filter((s) => s.includes("starts the agent"))).toHaveLength(2);
+    expect(await ask("dispatcher-launch/v1", BOUNDS, 1)).toMatchObject({
+      outcome: "proved",
+      weakened: "start-under-lease",
+    });
+  });
+
+  test("a job is completed over work that was not delivered; comparing with the checkout closes it", async () => {
     const r = await ask("dispatcher-completion/v1");
     expect(r).toMatchObject({
       outcome: "counterexample",
-      property: expect.stringContaining("completed-over-unchecked-work"),
+      property: expect.stringContaining("completed-over-other-work"),
     });
-    expect(steps(r).at(-1)).toBe("the owner recovers job 1");
     expect((r.witness.at(-1)?.state as { a: object }).a).toMatchObject({
       phase: "Completed",
       attempts: 2,
-      verified: false,
-      delivered: 1,
+      checked: 1,
+      remote: 1,
     });
     expect(await ask("dispatcher-completion/v1", BOUNDS, 1)).toMatchObject({
       outcome: "proved",
@@ -133,6 +150,15 @@ describe.skipIf(!engine)("graph-policy/v1", () => {
       input("graph-policy/v1", { graph: graph(over) }),
       limits(),
     );
+
+  test("an edge without an end is an error, and a graph with nothing to judge proves nothing", async () => {
+    expect((await judge({ edges: [0, 7, 0, 0] })).outcome).toBe("error");
+    expect(await judge({ edges: [] })).toMatchObject({
+      outcome: "inconclusive",
+      reason: "empty-subject",
+    });
+    expect((await judge({ domain_rule: false, cycle_rule: false })).outcome).toBe("inconclusive");
+  });
 
   test("the design cases: safe, forbidden, a missing analyzer", async () => {
     expect(await judge()).toMatchObject({ outcome: "proved", complete: true });

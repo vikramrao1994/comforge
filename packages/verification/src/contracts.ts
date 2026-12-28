@@ -21,7 +21,7 @@ export const PROTOCOL = 1;
  */
 export const ENGINE = {
   id: "blood",
-  version: "0.1.0",
+  version: "0.2.0",
   compiler: "0.0.25",
   source: "https://github.com/anomalyco/blood",
   commit: "427981f4d5a53da52eaa1f70b75170bd23c2de46",
@@ -35,6 +35,7 @@ export const MODEL_IDS = [
   "graph-policy/v1",
   "policy-relaxation/v1",
   "dispatcher-lifecycle/v1",
+  "dispatcher-launch/v1",
   "dispatcher-completion/v1",
 ] as const;
 export type ModelId = (typeof MODEL_IDS)[number];
@@ -48,7 +49,7 @@ const Commit = z.string().regex(/^[0-9a-f]{40}$/);
 export const LimitsSchema = z
   .object({
     timeoutMs: z.number().int().min(100).max(600_000).default(10_000),
-    /** The two-job dispatcher model has 196,996 states: a lower limit makes it inconclusive. */
+    /** The two-job dispatcher model has 202,704 states: a lower limit makes it inconclusive. */
     maxStates: z.number().int().min(1).max(5_000_000).default(500_000),
     maxInputBytes: z
       .number()
@@ -176,7 +177,7 @@ export const ReportSchema = z
       .strict(),
     bounds: BoundsSchema,
     limits: LimitsSchema,
-    /** The guard that was left out for a test; null for the model as it is. */
+    /** The guard that was changed for a test; null for the model of the code as it is. */
     weakened: z.string().nullable(),
     /** Whether every state in the bounds was seen. */
     complete: z.boolean(),
@@ -220,8 +221,14 @@ export interface VerificationEngine {
   ): Promise<VerificationReport>;
 }
 
-/** Exit statuses, aligned with comforge's own: 0 all proved, 1 a counterexample, 4 anything less. */
-export function exitStatus(reports: readonly Pick<VerificationReport, "outcome">[]): 0 | 1 | 4 {
+/**
+ * Exit statuses, aligned with comforge's own: 0 all proved, 1 a counterexample, 4 anything less. A
+ * report about a changed model says nothing about Comforge, so it is never a success.
+ */
+export function exitStatus(
+  reports: readonly (Pick<VerificationReport, "outcome"> &
+    Partial<Pick<VerificationReport, "weakened">>)[],
+): 0 | 1 | 4 {
   if (reports.some((r) => r.outcome === "counterexample")) return 1;
-  return reports.length > 0 && reports.every((r) => r.outcome === "proved") ? 0 : 4;
+  return reports.length > 0 && reports.every((r) => r.outcome === "proved" && !r.weakened) ? 0 : 4;
 }

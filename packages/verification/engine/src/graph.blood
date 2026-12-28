@@ -50,6 +50,8 @@ pub struct GraphOut {
     files: u64,
     edges: u64,
     judged_edges: u64,
+    /// The graph contradicts itself: an edge without an end.
+    broken: bool,
 }
 
 const NONE: u64 = std.u64.MAX
@@ -194,16 +196,18 @@ pub fn judge_graph(g: GraphIn) -> GraphOut {
     let pairs: Vec<(u64, u64)> = []
     let edges = g.edges.len() / 4
     let judged: u64 = 0
+    let broken = g.edges.len() % 4 != 0
     for e in 0..edges {
         let from = g.edges[4 * e].to_u64()
         let to = g.edges[4 * e + 1].to_u64()
         let kind = g.edges[4 * e + 2]
         let relation = g.edges[4 * e + 3]
-        if from >= n || to >= n { continue }
+        if from >= n || to >= n { broken = true; continue }
+        let asked = false
         let a = owner[from]
         let b = owner[to]
         if g.domain_rule && a != NONE && b != NONE && !g.ignore_kinds.contains(kind) {
-            judged += 1
+            asked = true
             if !allowed[a * d + b] && !excepted.contains("${g.domains[a].id} ${g.files[to]}") {
                 imports.push(ImportOut {
                     from: g.files[from].clone(),
@@ -216,7 +220,9 @@ pub fn judge_graph(g: GraphIn) -> GraphOut {
         let in_scope = !g.cycle_owned_only || (a != NONE && b != NONE)
         if g.cycle_rule && in_scope && g.cycle_kinds.contains(kind) && g.cycle_relations.contains(relation) {
             pairs.push((from, to))
+            asked = true
         }
+        if asked { judged += 1 }
     }
 
     let circles: Vec<CircleOut> = []
@@ -248,5 +254,5 @@ pub fn judge_graph(g: GraphIn) -> GraphOut {
             gaps.push("analyzer ${id} is required and ${status}")
         }
     }
-    GraphOut { imports, circles, gaps, files: n, edges, judged_edges: judged }
+    GraphOut { imports, circles, gaps, files: n, edges, judged_edges: judged, broken }
 }

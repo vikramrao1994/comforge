@@ -29,7 +29,7 @@ build that reuses the compiler's cache gives others, and so does another platfor
 |---|---|
 | `src/graph.blood` | `graph-policy/v1`: domain owners by walking up a path, circles as strongly connected components (Tarjan, without recursion) |
 | `src/policy.blood` | `policy-relaxation/v1` |
-| `src/dispatcher.blood` | `dispatcher-lifecycle/v1` and `dispatcher-completion/v1` |
+| `src/dispatcher.blood` | `dispatcher-lifecycle/v1`, `dispatcher-launch/v1` and `dispatcher-completion/v1` |
 | `src/main.blood` | the protocol |
 
 What each guard stands for in Comforge: [verification models](../../../docs/reference/verification-models.md).
