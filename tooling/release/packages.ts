@@ -214,7 +214,7 @@ export const PACKAGES: Readonly<Record<PackageName, PackageProfile>> = {
     tests: ["packages/verification/test"],
     consumedDownstream: false,
     versionConstant: {
-      file: "packages/verification/src/contracts.ts",
+      file: "src/contracts.ts",
       name: "VERIFICATION_VERSION",
     },
   },
