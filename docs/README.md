@@ -191,6 +191,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [self-adoption-002](reports/self-adoption-002.md),
 [mcp-followup-001](reports/mcp-followup-001.md),
 [homepage-005](reports/homepage-005.md),
+[homepage-008](reports/homepage-008.md),
 [homepage-007](reports/homepage-007.md),
 [homepage-006](reports/homepage-006.md)
 

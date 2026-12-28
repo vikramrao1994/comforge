@@ -4,11 +4,10 @@
  * chapter or guide that shows it in full. Drawings at rest, server-rendered and never hydrated: they
  * are read, not played. Five are recorded steps; the one that is a schematic says so.
  */
-import "../assets/css/actors.css";
 import data from "../../.generated/data/scenes.json";
 import { ORIGINS, type Scene } from "../../lib/scenes";
 import { CAPABILITIES } from "../utils/homepage";
-import { lineOf, OUTCOMES } from "../utils/sceneLine";
+import { wordOf } from "../utils/handoffProjection";
 
 const SCENES = (data as unknown as { capabilities: Scene[] }).capabilities;
 const blocks = CAPABILITIES.map((c) => ({ ...c, scene: SCENES.find((s) => s.id === c.id) })).filter((c): c is typeof c & { scene: Scene } => !!c.scene);
@@ -18,9 +17,10 @@ const blocks = CAPABILITIES.map((c) => ({ ...c, scene: SCENES.find((s) => s.id =
   <ul class="capabilities" data-testid="capabilities">
     <li v-for="c in blocks" :key="c.id" class="capability" :data-capability="c.id">
       <h3 class="text-xl font-semibold tracking-tight text-highlighted">{{ c.title }}</h3>
-      <HandoffLine :line="lineOf(c.scene)" :size="44" class="mt-4" />
+      <HandoffStage :scene="c.scene" :detail="0" class="mt-4" />
+      <p class="mt-3 text-toned">{{ c.scene.text }}</p>
       <p class="capability-foot">
-        <span>{{ OUTCOMES[c.scene.outcome] }} · {{ ORIGINS[c.scene.origin] }}</span>
+        <span>{{ wordOf(c.scene) }} · {{ ORIGINS[c.scene.origin] }}</span>
         <NuxtLink :to="c.link.to" no-prefetch class="capability-link">{{ c.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
       </p>
     </li>
@@ -30,9 +30,6 @@ const blocks = CAPABILITIES.map((c) => ({ ...c, scene: SCENES.find((s) => s.id =
 <style>
 /* Not scoped: its class names are its own, and an attribute on every element costs the homepage document,
    which has a budget (#227, R3). */
-/* A page is read, not worked in: more air between who, their prop and the sentence than in Studio. */
-.capabilities .flow-end { gap: 8px; }
-.capabilities .flow-words { margin-top: 0.5rem; font-size: 1rem; }
 .capabilities { display: grid; gap: 0 3rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .capabilities { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Grouped by type, space and a hairline: no card inside a band. */

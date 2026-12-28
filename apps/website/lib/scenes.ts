@@ -15,7 +15,7 @@ import type { ResolvedScenario, ResolvedStep } from "./scenarios";
 /** Where a scene comes from: a command, a call of an MCP test client, or neither. `schematic`: how a mechanism works, never that something happened. */
 export type Origin = "recorded-cli" | "recorded-sdk" | "schematic";
 export type Outcome = "planned" | "unknown" | "transferred" | "blocked" | "returned" | "complete";
-export type PartyKind = "agent" | "person" | "repository" | "checks" | "comforge";
+export type PartyKind = "agent" | "person" | "repository" | "request" | "checks" | "comforge";
 
 export interface Party {
   who: string;
@@ -33,11 +33,15 @@ export interface SceneDef {
   step?: { scenario: string; id: string };
   /** Earlier steps of the same run the scene also rests on: the check that found it, who made the change. */
   also?: string[];
+  /** The one of those whose record is shown, where it is the one that is drawn. */
+  shown?: string;
   from: Party;
   to: Party;
   object: { label: string; icon: string };
   outcome: Outcome;
   verb: Verb;
+  /** The outcome in this step's own words, where the general one says too much. */
+  word?: string;
   boundary?: { label: string; unknown?: boolean };
   text: string;
   /** What may be done next, and by whom. */
@@ -55,7 +59,7 @@ export interface SceneEvidence {
   line: string;
   exit: number | null;
 }
-export interface Scene extends Omit<SceneDef, "step" | "also" | "quote"> {
+export interface Scene extends Omit<SceneDef, "step" | "also" | "shown" | "quote"> {
   evidence: SceneEvidence | null;
 }
 
@@ -88,8 +92,8 @@ export const HERO_SCENES: SceneDef[] = [
     object: { label: "Specification", icon: SHEET },
     outcome: "transferred",
     verb: "take",
-    text: "One client publishes the specification as an issue of your repository, over MCP.",
-    next: "Publishing authorizes nothing.",
+    text: "A planning client publishes the specification as an issue of your repository, over MCP.",
+    next: "Publishing it is not permission to build.",
   },
   {
     id: "build",
@@ -98,10 +102,10 @@ export const HERO_SCENES: SceneDef[] = [
     step: step("handoff", "start"),
     from: REPOSITORY,
     to: agent("coding-agent"),
-    object: { label: "The same specification", icon: SHEET },
+    object: { label: "Specification", icon: SHEET },
     outcome: "transferred",
     verb: "start",
-    text: "Another client builds from that same specification, and only if nobody changed it.",
+    text: "A coding agent builds from that same specification, and only if nobody changed it since.",
     quote: { pattern: '"digest":"([0-9a-f]{12})', as: "the digest that was published: $1…" },
     next: "It works in a checkout of its own.",
   },
@@ -113,39 +117,43 @@ export const HERO_SCENES: SceneDef[] = [
     step: step("blocked", "refuse"),
     also: ["widen", "check"],
     from: agent("coding-agent"),
-    to: { who: "Pull request", kind: "repository" },
-    object: { label: "A weakened guard", icon: SHEET },
+    to: { who: "Pull request", kind: "request" },
+    object: { label: "Weakened guard", icon: SHEET },
     outcome: "blocked",
     verb: "stop",
     boundary: { label: "3 blocking" },
-    text: "The policy on the base branch finds what the change weakened, and publishing is refused.",
+    text: "The policy on the base branch finds what the agent's change weakened, and publishing is refused.",
     next: "Comforge publishes nothing until its checks pass on this exact head.",
   },
   {
     id: "return",
     stage: "Revise",
     origin: "recorded-cli",
+    // Drawn and quoted: the check that failed. The step after it shows that the agent acted on it.
     step: step("blocked", "fix"),
     also: ["check"],
+    shown: "check",
     from: { ...CHECKS, pose: "stopped" },
     to: agent("coding-agent"),
     object: { label: "3 findings", icon: SHEET },
     outcome: "returned",
     verb: "return",
-    text: "The agent puts the guard back, and the same check passes on the new head.",
-    next: "Only the work it was asked for is left.",
+    text: "What the failed check found goes back to the agent, which restores the guard.",
+    next: "The next run of that check passes, in the same transcript.",
   },
   {
     id: "verify",
     stage: "Verify",
     origin: "recorded-cli",
+    // The commit is the agent's, made in the step before; the checks are the repository's.
     step: step("delivery", "verify"),
-    from: CHECKS,
-    to: COMFORGE,
-    object: { label: "PASS, one commit", icon: "i-lucide-check-check" },
+    also: ["work"],
+    from: agent("coding-agent"),
+    to: CHECKS,
+    object: { label: "One commit", icon: "i-lucide-git-commit-horizontal" },
     outcome: "complete",
     verb: "result",
-    text: "The repository's own checks pass on one exact commit.",
+    text: "The agent's commit goes through the repository's own checks, and that exact commit passes.",
     next: "Comforge delivers only a commit that passed.",
   },
   {
@@ -158,7 +166,8 @@ export const HERO_SCENES: SceneDef[] = [
     object: { label: "Pull request #101", icon: "i-lucide-git-pull-request" },
     outcome: "transferred",
     verb: "deliver",
-    text: "That commit becomes a pull request, and waits for you.",
+    word: "Waits for you",
+    text: "Comforge opens a pull request for that commit.",
     next: "You review and merge. Comforge never merges.",
   },
 ];
@@ -250,6 +259,7 @@ function problemsOf(d: SceneDef, s: ResolvedStep | null, also: (ResolvedStep | n
   const e = s?.evidence;
   if (!s || !e) return ["its step is not in the scenarios"];
   if (e.kind !== "recorded") return ["its step was documented, not recorded"];
+  if (d.shown && !d.also?.includes(d.shown)) out.push("it shows a step that it does not rest on");
   if (also.some((x) => !x)) out.push("it also rests on a step that is not earlier in the same run");
   const before = also.filter((x): x is ResolvedStep => !!x);
   // A call of the test client is an MCP run; anything else is a command.
@@ -306,7 +316,7 @@ export function buildScenes(
     return m && q ? q.as.replace("$1", m[1] ?? "") : line.slice(0, 160);
   };
   return defs.map((def) => {
-    const { step: at, also = [], quote, ...d } = def;
+    const { step: at, also = [], shown: cited, quote, ...d } = def;
     const steps = scenarios.find((s) => s.id === at?.scenario)?.steps ?? [];
     const i = steps.findIndex((x) => x.id === at?.id);
     const s = i < 0 ? null : (steps[i] as ResolvedStep);
@@ -317,14 +327,14 @@ export function buildScenes(
       also.map((id) => steps.slice(0, Math.max(i, 0)).find((x) => x.id === id) ?? null),
     );
     if (problems.length) throw new Error(`scene "${d.id}": ${problems.join("; ")}`);
-    const e = s?.evidence;
+    const e = (cited ? steps.find((x) => x.id === cited) : s)?.evidence;
     return {
       ...d,
       evidence:
         at && e?.kind === "recorded"
           ? {
               scenario: at.scenario,
-              step: at.id,
+              step: cited ?? at.id,
               source: e.transcript,
               run: e.transcript.split("/").at(-1) ?? "",
               command: e.command,

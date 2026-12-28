@@ -61,6 +61,8 @@ export const BUDGETS = {
   searchIndexGzip: 260_000,
   /** The homepage document (was 14 400, the first-round-trip budget; see above). */
   homeDocumentGzip: 35_000,
+  /** What the homepage loads for WebGPU, shader included, once a reader sets a step in motion (#227, R4): 50 KiB. */
+  gpuIslandGzip: 51_200,
 };
 
 /** Every budget a build exceeds: at the limit passes, one byte over fails. */
@@ -69,6 +71,7 @@ export function budgetProblems(m: {
   totalJsGzip: number;
   searchIndexGzip: number;
   homeDocumentGzip: number;
+  gpuIslandGzip: number;
 }): string[] {
   const problems: string[] = [];
   if (m.largestChunkGzip > BUDGETS.largestChunkGzip)
@@ -81,6 +84,8 @@ export function budgetProblems(m: {
     );
   if (m.searchIndexGzip > BUDGETS.searchIndexGzip)
     problems.push(`search index ${m.searchIndexGzip} B gzip exceeds ${BUDGETS.searchIndexGzip}`);
+  if (m.gpuIslandGzip > BUDGETS.gpuIslandGzip)
+    problems.push(`WebGPU island ${m.gpuIslandGzip} B gzip exceeds ${BUDGETS.gpuIslandGzip}`);
   return problems;
 }
 
@@ -224,6 +229,15 @@ if (import.meta.main) {
   const totalJs = sizes.reduce((s, x) => s + x.gzip, 0);
   const largest = sizes[0]?.gzip ?? 0;
   const searchIndex = gzipSync(readFileSync(path.join(ROOT, "search-index.json"))).length;
+  // The one chunk that asks for an adapter; no page may name it, or it would load before it is asked for.
+  const island = js.filter((f) => readFileSync(f, "utf8").includes("requestAdapter"));
+  if (island.length !== 1)
+    problems.push(`WebGPU island: ${island.length} chunks ask for an adapter, not one`);
+  const gpuIsland = island.reduce((s, f) => s + gzipSync(readFileSync(f)).length, 0);
+  const home = readFileSync(path.join(ROOT, "index.html"), "utf8");
+  for (const f of island)
+    if (home.includes(path.basename(f)))
+      problems.push(`WebGPU island: the homepage names ${path.basename(f)} before it is asked for`);
   const homeDocument = gzipSync(readFileSync(path.join(ROOT, "index.html"))).length;
   problems.push(
     ...budgetProblems({
@@ -231,6 +245,7 @@ if (import.meta.main) {
       totalJsGzip: totalJs,
       searchIndexGzip: searchIndex,
       homeDocumentGzip: homeDocument,
+      gpuIslandGzip: gpuIsland,
     }),
   );
 
@@ -245,6 +260,7 @@ if (import.meta.main) {
     javascript: { files: js.length, totalGzip: totalJs, largest: sizes.slice(0, 5) },
     searchIndexGzip: searchIndex,
     homeDocumentGzip: homeDocument,
+    gpuIslandGzip: gpuIsland,
     budgets: BUDGETS,
     secretPatterns: SECRET_PATTERNS.map((p) => p.id),
     problems,

@@ -6,7 +6,8 @@
  * - reduced-motion-pair: a file that declares an `animation:` also has a prefers-reduced-motion
  *   rule for it (the adjacent disable);
  * - timers: setInterval and requestAnimationFrame are not used; setTimeout only where the file
- *   also clears it (clearTimeout), so no timer outlives its owner;
+ *   also clears it (clearTimeout), so no timer outlives its owner. One file has a frame clock,
+ *   FRAME_OWNER, for the one finite movement of the homepage's scene, and cancels it;
  * - orphan-rule: every class defined in main.css is used somewhere in app/;
  * - palette: colours come from the semantic tokens in main.css (primary, neutral surfaces,
  *   success/error/warning/info) or the neutral slate scale; no raw hex colour in a component and no
@@ -111,6 +112,9 @@ export function checkDesign(
         );
       if (/\bsetInterval\s*\(/.test(f.text) && !/\bclearInterval\s*\(/.test(f.text))
         problems.push(`timers: ${f.path} sets an interval it never clears`);
+    } else if (f.path === FRAME_OWNER) {
+      if (!/\bcancelAnimationFrame\s*\(/.test(f.text) || /\bsetInterval\s*\(/.test(f.text))
+        problems.push(`timers: ${f.path} schedules frames that it never cancels, or an interval`);
     } else if (/\bsetInterval\s*\(|\brequestAnimationFrame\s*\(/.test(f.text))
       problems.push(
         `timers: ${f.path} uses setInterval or requestAnimationFrame; schedule with a cleared setTimeout`,
@@ -258,6 +262,8 @@ export function checkIcons(sources: SourceFile[]): string[] {
   return problems;
 }
 
+/** The one file that may use requestAnimationFrame (#227, R4). */
+export const FRAME_OWNER = "app/composables/useOneMovement.ts";
 export const AMBIENT_OWNER = "app/components/AmbientField.vue";
 export const AMBIENT_PAGE = "app/pages/index.vue";
 

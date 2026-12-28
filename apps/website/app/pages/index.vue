@@ -9,9 +9,9 @@ import { type Campaign, CHAPTERS, CLIENTS, campaignMethod, DEEPER, HERO, measure
 const { site, repository } = useSite();
 useSeoMeta({
   title: TITLE,
-  description: HERO.summary,
+  description: `${HERO.summary} ${HERO.keep}`,
   ogTitle: `Comforge — ${TITLE}`,
-  ogDescription: HERO.summary,
+  ogDescription: `${HERO.summary} ${HERO.keep}`,
   ogType: "website",
 });
 useHead({ titleTemplate: "Comforge — %s" });
@@ -51,25 +51,29 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       <div class="hero-grid grid-band pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
       <!-- Anchored at the top, not centered: while the page streams in, centering moves the
            headline up as the rest arrives (CLS 0.046–0.060 on a slow load; R5 on #206). -->
-      <div :class="inner" class="grid items-start gap-10 py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-14 lg:py-16">
+      <div :class="inner" class="grid items-start gap-3 py-2 sm:gap-6 sm:py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:py-10">
         <div class="min-w-0">
-          <p class="eyebrow">{{ HERO.kicker }}</p>
-          <h1 id="hero-title" class="display-1 mt-5 text-highlighted">
+          <p class="eyebrow max-[359px]:sr-only">{{ HERO.kicker }}</p>
+          <h1 id="hero-title" class="display-1 mt-2 text-highlighted sm:mt-5">
             {{ HERO.headline[0] }}<br><span class="text-toned">{{ HERO.headline[1] }}</span>
           </h1>
-          <p class="mt-6 max-w-[46ch] text-lg text-toned sm:text-xl">{{ HERO.summary }}</p>
-          <p class="mt-3 max-w-[46ch] text-lg font-semibold text-highlighted" data-testid="hero-control">{{ HERO.control }}</p>
-          <div class="mt-8 flex flex-wrap gap-3">
+          <!-- The smallest phones show the scene in the first screen instead of the second half of each. -->
+          <p class="mt-3 max-w-[46ch] text-toned sm:mt-6 sm:text-xl">{{ HERO.summary }} <span class="max-[359px]:hidden">{{ HERO.keep }}</span></p>
+          <p class="mt-1 max-w-[46ch] font-semibold text-highlighted sm:mt-3 sm:text-lg" data-testid="hero-control"><span class="block max-[359px]:hidden">{{ HERO.control[0] }}</span> {{ HERO.control[1] }}</p>
+          <div class="hero-actions mt-3 flex flex-wrap gap-2 sm:mt-8 sm:gap-3">
             <UButton to="/start" size="xl" class="min-h-11" icon="i-lucide-terminal">Get started</UButton>
             <UButton to="#handoff" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play" @click="asked += 1">See the handoff</UButton>
           </div>
-          <ul class="mt-6 flex flex-wrap gap-x-5 text-sm" aria-label="Ways to use it">
+        </div>
+        <!-- On a phone the scene comes right after the actions; beside it, on a desktop, the rest of the claim. -->
+        <LazyRepositoryContextScene hydrate-on-idle class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1" />
+        <div class="min-w-0">
+          <ul class="flex flex-wrap gap-x-5 text-sm" aria-label="Ways to use it">
             <li v-for="s in HERO.surfaces" :key="s.to"><NuxtLink :to="s.to" no-prefetch class="text-highlighted" :class="link">{{ s.label }}</NuxtLink></li>
           </ul>
           <!-- What "no lock-in" means here, and what it does not (#165, revision 2). -->
           <p class="mt-3 max-w-[60ch] text-sm text-muted" data-testid="hero-qualifier">{{ HERO.qualifier }}</p>
         </div>
-        <LazyRepositoryContextScene hydrate-on-idle class="min-w-0" />
       </div>
       <!-- Not prefetched, as the ways in above: a visible link fetches its page's code, and here that
            was 46 kB on a phone before anything was pressed (#227, R3).
@@ -290,11 +294,18 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
    on a desktop, 38–48 px on a phone) and for chapter headings (48–64 px, 36 px on a phone); figures sized to
    their cell. */
 .display-1 {
+  overflow-wrap: anywhere;
   font-size: clamp(2.375rem, 1.55rem + 2.6vw, 4.75rem);
   line-height: 1;
   font-weight: 650;
   letter-spacing: -0.045em;
   text-wrap: balance;
+}
+/* The smallest phones: the headline in three lines and both actions in one row. */
+@media (max-width: 359px) {
+  .display-1 { font-size: 1.75rem; margin-top: 0; }
+  .hero-actions :deep(.iconify) { display: none; }
+  .hero-actions > * { padding-inline: 0.875rem; }
 }
 .display-2 {
   font-size: clamp(2.25rem, 1.4rem + 2.6vw, 4rem);

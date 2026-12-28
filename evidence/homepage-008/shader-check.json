@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "entry": "app/gpu/handoff.wgsl",
+  "deps": [
+    "app/gpu/handoff.wgsl"
+  ],
+  "diagnostics": [],
+  "validation": {
+    "mode": "require",
+    "attempted": true,
+    "ok": true
+  },
+  "reflection": {
+    "bindings": [
+      {
+        "group": 0,
+        "binding": 0,
+        "name": "params",
+        "mangledName": "params",
+        "type": {
+          "kind": "array",
+          "element": {
+            "kind": "vector",
+            "width": 4,
+            "element": {
+              "kind": "scalar",
+              "name": "f32"
+            }
+          },
+          "count": 145,
+          "countExpression": "145"
+        },
+        "kind": "buffer",
+        "addressSpace": "uniform",
+        "layout": {
+          "name": "params",
+          "mangledName": "params",
+          "layoutMode": "wgsl-host-shareable-v1",
+          "type": {
+            "kind": "array",
+            "element": {
+              "kind": "vector",
+              "width": 4,
+              "element": {
+                "kind": "scalar",
+                "name": "f32"
+              }
+            },
+            "count": 145,
+            "countExpression": "145"
+          },
+          "align": 16,
+          "size": 2320,
+          "stride": 16,
+          "element": {
+            "name": "params[]",
+            "mangledName": "params[]",
+            "layoutMode": "wgsl-host-shareable-v1",
+            "type": {
+              "kind": "vector",
+              "width": 4,
+              "element": {
+                "kind": "scalar",
+                "name": "f32"
+              }
+            },
+            "align": 16,
+            "size": 16
+          },
+          "runtimeSized": false
+        },
+        "bindingLayout": {
+          "kind": "buffer",
+          "buffer": {
+            "type": "uniform",
+            "hasDynamicOffset": false,
+            "minBindingSize": 2320
+          }
+        }
+      }
+    ],
+    "entryPoints": [
+      {
+        "name": "fs_main",
+        "mangledName": "fs_main",
+        "stage": "fragment",
+        "bindings": [
+          {
+            "group": 0,
+            "binding": 0
+          }
+        ],
+        "samplingPairs": []
+      }
+    ],
+    "overrides": [],
+    "featuresRequired": [],
+    "aliases": [],
+    "structs": [],
+    "hostShareableLayouts": [
+      {
+        "name": "params",
+        "mangledName": "params",
+        "layoutMode": "wgsl-host-shareable-v1",
+        "type": {
+          "kind": "array",
+          "element": {
+            "kind": "vector",
+            "width": 4,
+            "element": {
+              "kind": "scalar",
+              "name": "f32"
+            }
+          },
+          "count": 145,
+          "countExpression": "145"
+        },
+        "align": 16,
+        "size": 2320,
+        "stride": 16,
+        "element": {
+          "name": "params[]",
+          "mangledName": "params[]",
+          "layoutMode": "wgsl-host-shareable-v1",
+          "type": {
+            "kind": "vector",
+            "width": 4,
+            "element": {
+              "kind": "scalar",
+              "name": "f32"
+            }
+          },
+          "align": 16,
+          "size": 16
+        },
+        "runtimeSized": false
+      }
+    ]
+  }
+}

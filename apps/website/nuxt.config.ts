@@ -1,5 +1,6 @@
 // The Comforge developer website: static-first (every route prerendered), public content only,
 // no server endpoints, no credentials. Content comes from .generated/ (bun scripts/sync.ts).
+import { wgslVitePlugin } from "@vgpu/wgsl/loader-vite";
 import { siteUrl as resolveSiteUrl } from "./lib/site";
 
 const siteUrl = resolveSiteUrl();
@@ -43,7 +44,7 @@ export default defineNuxtConfig({
       scan: {
         globInclude: [
           "**/*.{vue,jsx,tsx,md,mdc,mdx,yml,yaml}",
-          "**/utils/{capabilities,verbs,sceneLine,homepage}.ts",
+          "**/utils/{capabilities,homepage}.ts",
           "**/lib/scenes.ts",
           "lib/scenes.ts",
         ],
@@ -77,6 +78,7 @@ export default defineNuxtConfig({
     prerender: { crawlLinks: true, failOnError: true, routes: ["/", "/sitemap.xml", "/showcase"] },
   },
   routeRules: { "/**": { prerender: true } },
+  vite: { plugins: [wgslVitePlugin({ minify: true })] },
   typescript: { strict: true },
   experimental: { payloadExtraction: true },
 });
