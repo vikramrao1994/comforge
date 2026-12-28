@@ -8,10 +8,18 @@ const file = (name: string) =>
   readFileSync(path.join(import.meta.dir, "../../../evidence/verification-001", name), "utf8");
 const now = sample;
 // Written before reports named the containment, by an earlier engine; the rest is as it was.
-const before = file("sample-report-before.json")
-  .replaceAll(/"checker": "(.*?)"/g, '"checker": "$1", "containment": "none"')
-  .replaceAll('"version": "0.2.0"', `"version": "${ENGINE.version}"`)
-  .replaceAll("no import breaks a domain rule and", "no import breaks the domain rule and");
+const before = (() => {
+  const old = JSON.parse(
+    file("sample-report-before.json").replaceAll(
+      "no import breaks a domain rule and",
+      "no import breaks the domain rule and",
+    ),
+  );
+  old.results[0].tolerated = [];
+  for (const r of old.results)
+    Object.assign(r.report.engine, { version: ENGINE.version, containment: "none" });
+  return JSON.stringify(old);
+})();
 
 describe("a report that somebody has", () => {
   test("says what it claims, of which commit, and whether that is the one asked about", () => {

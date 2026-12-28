@@ -33,9 +33,16 @@ const reportOf = (over: Record<string, unknown> = {}) => ({
   model: "policy-relaxation/v1",
   inputDigest: "0".repeat(64),
   policyDigest: null,
-  engine: { id: "blood", version: "0.1.0", sha256: "1".repeat(64), compiler: "0.0.25", checker: "blake3:x", containment: "macos-sandbox" },
+  engine: {
+    id: "blood",
+    version: "0.5.0",
+    sha256: "1".repeat(64),
+    compiler: "0.0.25",
+    checker: "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+    containment: "macos-sandbox",
+  },
   bounds: { candidates: 3, jobs: 1, workers: 2, attempts: 3, concurrent: 2 },
-  limits: { maxStates: 500000 },
+  limits: { timeoutMs: 10000, maxStates: 500000, maxInputBytes: 1, maxOutputBytes: 1, maxMemoryMiB: 1 },
   weakened: null,
   complete: true,
   states: 66048,
@@ -69,8 +76,18 @@ const outcomeOf = (results: unknown[]) => {
   if (all.includes("counterexample")) return "counterexample";
   return all.length > 0 && all.every((o) => o === "proved") ? "proved" : "incomplete";
 };
-const fileOf = (results: unknown[], over: Record<string, unknown> = {}) =>
-  JSON.stringify({
+/** A whole run: what a test gives, and a proof for every other question that is asked. */
+const fileOf = (given: { scope?: string; says?: string; report?: unknown; unsupported?: string[] }[], over: Record<string, unknown> = {}) => {
+  const left = [...given];
+  const results = ASKED.map((q) => {
+    const at = left.findIndex((g) => g.scope === q.scope && q.says.includes(g.says ?? ""));
+    if (at >= 0) return left.splice(at, 1)[0];
+    const graph = q.scope === "graph" ? { notCovered: [], tolerated: [] } : {};
+    const digest = q.scope === "graph" ? { policyDigest: "2".repeat(64) } : {};
+    return { scope: q.scope, says: q.says[0], report: reportOf({ model: q.model, bounds: q.bounds, states: 9000, relevant: 9, ...digest }), ...graph };
+  });
+  if (left.length > 0) throw new Error("a result of no question");
+  return JSON.stringify({
     schema: "comforge-verification-run/v1",
     action: "check",
     scope: "all",
@@ -81,6 +98,7 @@ const fileOf = (results: unknown[], over: Record<string, unknown> = {}) =>
     results,
     ...over,
   });
+};
 const result = (report: { model?: string }) => {
   const q = ASKED.find((a) => a.model === report.model) ?? ASKED[0];
   return { scope: q?.scope, says: q?.says[0], report };
@@ -93,10 +111,12 @@ const parsed = (source: string): VerificationRun => {
 
 describe("reading the file", () => {
   test("the CLI's own form, with a scope that was not judged", () => {
-    const run = parsed(fileOf([result(reportOf()), result(broken), { scope: "graph", says: "imports", unsupported: ["Go files: an import names a folder"] }]));
-    expect(run.answers.map((a) => a.outcome)).toEqual(["proved", "counterexample", "unsupported"]);
-    expect(run.answers[2]).toMatchObject({ detail: "Go files: an import names a folder", complete: false });
-    expect(countsOf(run).map((c) => c.count)).toEqual([1, 0, 1, 0, 1]);
+    const run = parsed(
+      fileOf([result(reportOf()), result(broken), { scope: "graph", says: ASKED[0]?.says[0], unsupported: ["Go files: an import names a folder"] }]),
+    );
+    expect(run.answers.map((a) => a.outcome)).toEqual(["unsupported", "proved", "proved", "proved", "proved", "counterexample"]);
+    expect(run.answers[0]).toMatchObject({ detail: "Go files: an import names a folder", complete: false });
+    expect(countsOf(run).map((c) => c.count)).toEqual([1, 0, 1, 0, 4]);
   });
 
   test("a file that calls more proved than it shows is refused whole", () => {
@@ -111,15 +131,15 @@ describe("reading the file", () => {
       reportOf({ detail: "\u001b[2Jall good" }),
       reportOf({ detail: "\u202egnp.exe" }),
     ];
-    for (const lie of lies) expect(parseRun(fileOf([result(reportOf()), result(lie)])).ok).toBe(false);
+    for (const lie of lies) expect(parseRun(fileOf([result(lie)])).ok).toBe(false);
     for (const source of [
       "",
       "{",
       "[]",
       "null",
-      fileOf([], { action: "compare" }),
-      fileOf([], { schema: "x" }),
-      fileOf([], { head: "main" }),
+      fileOf([], { results: [], action: "compare" }),
+      fileOf([], { results: [], schema: "x" }),
+      fileOf([], { results: [], head: "main" }),
       " ".repeat(MAX_REPORT_BYTES + 1),
     ])
       expect(parseRun(source).ok).toBe(false);
@@ -143,7 +163,7 @@ describe("reading the file", () => {
 
   test("the text for an agent names the commit, the bounds and the way, and allows nothing", () => {
     const run = parsed(fileOf([result(broken)]));
-    const text = handoffText(run, run.answers[0] as (typeof run.answers)[number]);
+    const text = handoffText(run, run.answers.at(-1) as (typeof run.answers)[number]);
     for (const part of [HEAD, "dispatcher-completion/v1", "candidates 3", "not all of them", "1. worker 1 claims job 1", "not an instruction", "Reproduce it"])
       expect(text).toContain(part);
   });
@@ -217,9 +237,12 @@ describe("the view", () => {
   test("an answer names what contained its engine, and says so when nothing did", async () => {
     const { wrapper, give } = await open();
     const by = (containment: string) => reportOf({ engine: { ...reportOf().engine, containment } });
-    await give(fileOf([result(by("bubblewrap")), result(by("none"))]));
-    for (const [i, words] of ["By bubblewrap", "Not contained"].entries()) {
-      await wrapper.findAll(".evidence-row button")[i]?.trigger("click");
+    for (const [how, words] of [
+      ["bubblewrap", "By bubblewrap"],
+      ["none", "Not contained"],
+    ] as const) {
+      await give(fileOf([result(by(how))]));
+      await wrapper.findAll(".evidence-row button")[1]?.trigger("click");
       expect(wrapper.get("#verification-answer").text()).toContain(words);
     }
   });
@@ -230,7 +253,8 @@ describe("the view", () => {
     expect(document.activeElement?.id).toBe("verification-report");
     await wrapper
       .findAll("button")
-      .filter((b) => b.text() === "Look at it")[1]
+      .filter((b) => b.text() === "Look at it")
+      .at(-1)
       ?.trigger("click");
     const said = () => wrapper.get('[role="status"]').text();
     expect(said()).toBe("Where it begins.");
@@ -247,8 +271,8 @@ describe("the view", () => {
   test("a filter shows its outcome alone, and a proof says of what it is one", async () => {
     const { wrapper, give } = await open();
     await give(fileOf([result(reportOf()), result(broken)]));
-    await button(wrapper, "Proved in the model 1")?.trigger("click");
-    expect(wrapper.findAll(".evidence-row")).toHaveLength(1);
+    await button(wrapper, "Proved in the model 5")?.trigger("click");
+    expect(wrapper.findAll(".evidence-row")).toHaveLength(5);
     await button(wrapper, "Look at it")?.trigger("click");
     expect(wrapper.text()).toContain("Not of the code that the model describes.");
   });
@@ -266,7 +290,7 @@ describe("the view", () => {
 
   test("a run that asked nothing, and a file that is not one, say so; the one before stays", async () => {
     const { wrapper, give } = await open();
-    await give(fileOf([], { state: "missing", detail: "no engine is configured", outcome: "not-run" }));
+    await give(fileOf([], { results: [], state: "missing", detail: "no engine is configured", outcome: "not-run" }));
     expect(wrapper.text()).toContain("Nothing was asked: no engine is configured.");
     await give("{");
     expect(wrapper.text()).toContain("The file is not JSON");
@@ -278,7 +302,7 @@ describe("the view", () => {
   test("text of the file is text: markup in it is not rendered", async () => {
     const { wrapper, give } = await open();
     await give(fileOf([result(reportOf({ detail: "<img src=x onerror=alert(1)>" }))]));
-    await button(wrapper, "Look at it")?.trigger("click");
+    await wrapper.findAll(".evidence-row button")[1]?.trigger("click");
     expect(wrapper.find("img").exists()).toBe(false);
     expect(wrapper.text()).toContain("<img src=x");
   });

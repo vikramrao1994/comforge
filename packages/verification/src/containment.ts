@@ -16,7 +16,8 @@ const BWRAP = "/usr/bin/bwrap";
 /**
  * Everything is denied; the program itself and the system's libraries can be read, it can be started once. The
  * calls named at the end are not covered by a sandbox's other rules: two of them give the arguments and the
- * environment of this user's other processes, the rest make shared objects that outlive the program.
+ * environment of this user's other processes, one the names of files, and the rest make shared objects that
+ * outlive the program.
  */
 const PROFILE = `(version 1)
 (deny default)
@@ -24,7 +25,7 @@ const PROFILE = `(version 1)
 (allow file-read* (literal (param "ENGINE")) (literal "/") (subpath "/usr/lib") (subpath "/System/Library") (subpath "/System/Volumes/Preboot/Cryptexes/OS"))
 (allow file-read-metadata (subpath "/usr") (subpath "/System"))
 (deny process-info*)
-(deny syscall-unix (syscall-number SYS_sysctl) (syscall-number SYS_proc_info) (syscall-number SYS_shmget) (syscall-number SYS_semget) (syscall-number SYS_msgget))`;
+(deny syscall-unix (syscall-number SYS_sysctl) (syscall-number SYS_proc_info) (syscall-number SYS_shmget) (syscall-number SYS_semget) (syscall-number SYS_msgget) (syscall-number SYS_shmsys) (syscall-number SYS_semsys) (syscall-number SYS_msgsys) (syscall-number SYS_fsgetpath))`;
 
 /** The program and arguments that start `file` with this containment. Nothing goes through a shell. */
 export function contained(how: Containment, file: string): readonly [string, readonly string[]] {

@@ -33,7 +33,7 @@
     },
     "engine": {
      "id": "blood",
-     "version": "0.2.0",
+     "version": "0.5.0",
      "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
      "compiler": "0.0.25",
      "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
@@ -54,7 +54,8 @@
     "circles": [],
     "gaps": []
    },
-   "notCovered": []
+   "notCovered": [],
+   "tolerated": []
   },
   {
    "scope": "policy",
@@ -82,7 +83,7 @@
     },
     "engine": {
      "id": "blood",
-     "version": "0.2.0",
+     "version": "0.5.0",
      "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
      "compiler": "0.0.25",
      "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
@@ -130,7 +131,7 @@
     },
     "engine": {
      "id": "blood",
-     "version": "0.2.0",
+     "version": "0.5.0",
      "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
      "compiler": "0.0.25",
      "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
@@ -178,7 +179,7 @@
     },
     "engine": {
      "id": "blood",
-     "version": "0.2.0",
+     "version": "0.5.0",
      "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
      "compiler": "0.0.25",
      "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
@@ -226,7 +227,7 @@
     },
     "engine": {
      "id": "blood",
-     "version": "0.2.0",
+     "version": "0.5.0",
      "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
      "compiler": "0.0.25",
      "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
@@ -887,7 +888,7 @@
     },
     "engine": {
      "id": "blood",
-     "version": "0.2.0",
+     "version": "0.5.0",
      "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
      "compiler": "0.0.25",
      "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",

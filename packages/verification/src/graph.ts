@@ -98,6 +98,7 @@ export function projectGraph(
   options: {
     readonly metadataLanguages?: ReadonlySet<string>;
     readonly gaps?: readonly string[];
+    readonly tolerated?: readonly string[];
   } = {},
 ): Projection {
   const unsupported: string[] = [];
@@ -144,7 +145,7 @@ export function projectGraph(
   const gaps = [...(options.gaps ?? [])];
   const configured = Object.keys(policy.analyzers).filter((k) => policy.analyzers[k] !== undefined);
   const required = coverage.require ?? configured;
-  const tolerated: string[] = [];
+  const tolerated = [...(options.tolerated ?? [])];
   const gap = (action: string, what: string, count: number) => {
     if (count === 0) return;
     if (action === "ignore" || action === "warn") {

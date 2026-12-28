@@ -29,39 +29,49 @@ export interface Run {
   > | null;
   readonly detail: string;
   readonly stdout: string;
+  /** False when it ended before a process was made. */
+  readonly started?: false;
 }
 
 /** How often its memory is looked at; most runs end before the first look. */
 const LOOK_MS = 250;
 
-/** The resident memory of all processes in the engine's group: it, and whatever it may have started. */
-function groupMiB(group: number): number | null {
-  let kib = 0;
-  if (process.platform === "linux") {
-    for (const d of readdirSync("/proc")) {
-      if (!/^\d+$/.test(d)) continue;
+/** Every process as [pid, parent, group, resident KiB]. */
+function processes(): [number, number, number, number][] {
+  if (process.platform === "linux")
+    return readdirSync("/proc").flatMap((d) => {
+      if (!/^\d+$/.test(d)) return [];
       try {
         // The name of a program may hold anything, so the fields are read after its last bracket.
         const stat = readFileSync(`/proc/${d}/stat`, "utf8");
-        if (Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[2]) !== group) continue;
+        const [, parent, group] = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
         const rss = /^VmRSS:\s+(\d+) kB$/m.exec(readFileSync(`/proc/${d}/status`, "utf8"))?.[1];
-        kib += Number(rss ?? 0);
+        return [[Number(d), Number(parent), Number(group), Number(rss ?? 0)]];
       } catch {
-        // It ended meanwhile.
+        return [];
       }
-    }
-    return kib > 0 ? kib / 1024 : null;
-  }
-  const r = spawnSync("/bin/ps", ["-axo", "pgid=,rss="], {
+    });
+  const r = spawnSync("/bin/ps", ["-axo", "pid=,ppid=,pgid=,rss="], {
     encoding: "utf8",
     timeout: 2000,
     maxBuffer: 16 * 1024 * 1024,
     env: {},
   });
-  for (const line of (r.stdout ?? "").split("\n")) {
-    const [pgid, rss] = line.trim().split(/\s+/).map(Number);
-    if (pgid === group) kib += rss ?? 0;
+  return (r.stdout ?? "")
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => l.trim().split(/\s+/).map(Number) as [number, number, number, number]);
+}
+
+/** The resident memory of the engine, its group and all that descends from them. */
+function treeMiB(root: number): number | null {
+  const all = processes();
+  const mine = new Set(all.flatMap(([pid, , group]) => (group === root ? [pid] : [])).concat(root));
+  for (let before = 0; before !== mine.size; ) {
+    before = mine.size;
+    for (const [pid, parent] of all) if (mine.has(parent)) mine.add(pid);
   }
+  const kib = all.reduce((sum, [pid, , , rss]) => (mine.has(pid) ? sum + rss : sum), 0);
   return kib > 0 ? kib / 1024 : null;
 }
 
@@ -72,7 +82,12 @@ export async function runEngine(
   signal?: AbortSignal,
   how: Containment = "none",
 ): Promise<Run> {
-  const none = (stopped: Run["stopped"], detail: string): Run => ({ stopped, detail, stdout: "" });
+  const none = (stopped: Run["stopped"], detail: string): Run => ({
+    stopped,
+    detail,
+    stdout: "",
+    started: false,
+  });
   if (Buffer.byteLength(input) > limits.maxInputBytes)
     return none("input-limit", `the input is over ${limits.maxInputBytes} bytes`);
   if (signal?.aborted) return none("cancelled", "cancelled before it started");
@@ -197,7 +212,7 @@ function supervise(
       limits.timeoutMs,
     );
     const looking = setInterval(() => {
-      const mib = child.pid ? groupMiB(child.pid) : null;
+      const mib = child.pid ? treeMiB(child.pid) : null;
       if (mib !== null && mib > limits.maxMemoryMiB)
         stop("memory-limit", `it used ${Math.round(mib)} MiB of ${limits.maxMemoryMiB}`);
     }, LOOK_MS);

@@ -4,14 +4,22 @@
  * claims it, for which commit, and whether that is the one that was asked about.
  */
 import { z } from "zod";
-import { ENGINE, exitStatus, ReportSchema, SCOPES, type VerificationReport } from "./contracts.ts";
+import {
+  ENGINE,
+  exitStatus,
+  INPUT_SCHEMA,
+  ReportSchema,
+  SCOPES,
+  type VerificationReport,
+} from "./contracts.ts";
+import { inputDigest } from "./engine.ts";
 import { GRAPH_SAYS, graphSays, QUESTIONS } from "./scopes.ts";
 
 export const EVIDENCE_LIMITS = { bytes: 8 * 1024 * 1024, steps: 40, findings: 20 } as const;
 
 /** What a file may not hold: characters that a terminal obeys, or that show text in another order. */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it refuses
-const UNPLAIN = /[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/;
+const UNPLAIN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
 const plain = (v: unknown): boolean =>
   typeof v === "string"
     ? !UNPLAIN.test(v)
@@ -22,6 +30,8 @@ const plain = (v: unknown): boolean =>
 const File = z.object({
   schema: z.literal("comforge-verification-run/v1"),
   action: z.literal("check"),
+  scope: z.enum([...SCOPES, "all"]),
+  state: z.literal("completed"),
   head: z.string().regex(/^[0-9a-f]{40}$/),
   outcome: z.string(),
   results: z
@@ -105,22 +115,42 @@ export function readEvidence(text: string, expectHead?: string): Evidence {
       r.relevant === 0 || r.states === 0 || r.relevant > Math.max(r.states, r.transitions);
     const beyond = r.model !== "graph-policy/v1" && r.states > r.limits.maxStates;
     const said = r.reason !== null || r.property !== null || r.witness.length > 0;
-    const ran = r.engine.version === ENGINE.version && r.engine.sha256 && r.engine.containment;
+    const ran =
+      r.engine.version === ENGINE.version &&
+      r.engine.compiler === ENGINE.compiler &&
+      r.engine.checker === ENGINE.checker &&
+      r.engine.sha256 &&
+      r.engine.containment;
     return !r.complete || found > 0 || r.gaps.length > 0 || nothing || beyond || said || !ran;
   };
-  // Each answer is to a question that is really asked, in its own words and bounds.
+  // Exactly the questions of its scope, in their own words and bounds, once each and in their order.
   const graphs = Object.keys(GRAPH_SAYS);
   const says = [graphs, ...graphs.map((g) => [g])].map(graphSays);
-  const unknown = file.results.some(({ scope, says: words, report: r }) =>
-    scope === "graph"
-      ? !says.includes(words) || (r && r.model !== "graph-policy/v1")
-      : !QUESTIONS[scope].some(
-          (q) =>
-            q.says === words &&
-            r?.model === q.model &&
-            Object.entries(q.bounds).every(([k, v]) => r.bounds[k as keyof typeof r.bounds] === v),
-        ),
+  const asked = (file.scope === "all" ? SCOPES : [file.scope]).flatMap((scope) =>
+    QUESTIONS[scope].map((q) => ({ scope, ...q })),
   );
+  const answers = (r: (typeof file.results)[number], q: (typeof asked)[number] | undefined) => {
+    if (
+      !q ||
+      r.scope !== q.scope ||
+      !(q.scope === "graph" ? says.includes(r.says) : r.says === q.says)
+    )
+      return false;
+    if ((r.report === undefined) === !r.unsupported?.length) return false;
+    if (!r.report) return q.scope === "graph";
+    if (r.report.model !== q.model) return false;
+    if (
+      Object.entries(q.bounds).some(([k, v]) => r.report?.bounds[k as keyof typeof q.bounds] !== v)
+    )
+      return false;
+    // A graph is not in the file, so its digest is taken as it is; what was let pass must be told.
+    if (q.scope === "graph") return Boolean(r.notCovered && r.tolerated && r.report.policyDigest);
+    const { repository, head, model, bounds, limits } = r.report;
+    const input = { schema: INPUT_SCHEMA, repository, head, model, bounds, weaken: 0 } as const;
+    return r.report.inputDigest === inputDigest(input, limits);
+  };
+  const unknown =
+    file.results.length !== asked.length || file.results.some((r, i) => !answers(r, asked[i]));
   if (unknown) return { state: "unreadable", why: "it answers a question that is not asked" };
   const exit = exitStatus(file.results.map((r) => r.report ?? { outcome: "unsupported" as const }));
   if (file.outcome !== (exit === 0 ? "proved" : exit === 1 ? "counterexample" : "incomplete"))

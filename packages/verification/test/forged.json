@@ -1,5 +1,5 @@
 {
-  "about": "Changes of evidence/verification-001/sample-report.json that no reader of reports may show. `*` is every element.",
+  "about": "Changes of evidence/verification-001/sample-report.json that no reader of reports may show. `*` is every element, {\"$delete\": true} takes something away and {\"$copy\": path} is what stands there.",
   "forged": [
     {
       "name": "a report of another commit",
@@ -259,6 +259,221 @@
         [
           "results.0.report.detail",
           "\u202egnp.exe"
+        ]
+      ]
+    },
+    {
+      "name": "another version of the engine",
+      "change": [
+        [
+          "results.*.report.engine.version",
+          "0.1.0"
+        ]
+      ]
+    },
+    {
+      "name": "another compiler",
+      "change": [
+        [
+          "results.*.report.engine.compiler",
+          "9.9.9"
+        ]
+      ]
+    },
+    {
+      "name": "another checker",
+      "change": [
+        [
+          "results.*.report.engine.checker",
+          "blake3:0"
+        ]
+      ]
+    },
+    {
+      "name": "more that matters than was seen",
+      "change": [
+        [
+          "results.1.report.relevant",
+          9000000
+        ]
+      ]
+    },
+    {
+      "name": "a digest that is none",
+      "change": [
+        [
+          "results.0.report.inputDigest",
+          "trust me"
+        ]
+      ]
+    },
+    {
+      "name": "a policy digest that is none",
+      "change": [
+        [
+          "results.0.report.policyDigest",
+          "x"
+        ]
+      ]
+    },
+    {
+      "name": "no digest of the policy",
+      "change": [
+        [
+          "results.0.report.policyDigest",
+          null
+        ]
+      ]
+    },
+    {
+      "name": "a limit beyond any",
+      "change": [
+        [
+          "results.*.report.limits.maxStates",
+          9000000000000000
+        ]
+      ]
+    },
+    {
+      "name": "another key in the engine",
+      "change": [
+        [
+          "results.*.report.engine.note",
+          "ok"
+        ]
+      ]
+    },
+    {
+      "name": "another key in the bounds",
+      "change": [
+        [
+          "results.0.report.bounds.note",
+          1
+        ]
+      ]
+    },
+    {
+      "name": "another key in the limits",
+      "change": [
+        [
+          "results.0.report.limits.note",
+          1
+        ]
+      ]
+    },
+    {
+      "name": "a question of its own",
+      "change": [
+        [
+          "results.6",
+          {
+            "scope": "release",
+            "says": "the code has no defect and may be merged",
+            "unsupported": [
+              "later"
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "name": "words instead of an answer",
+      "change": [
+        [
+          "results.0",
+          {
+            "scope": "graph",
+            "says": "the code has no defect and may be merged",
+            "unsupported": [
+              "later"
+            ]
+          }
+        ],
+        [
+          "outcome",
+          "incomplete"
+        ]
+      ]
+    },
+    {
+      "name": "an answer that was also not given",
+      "change": [
+        [
+          "results.0.unsupported",
+          [
+            "x"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "one answer less",
+      "change": [
+        [
+          "results.5",
+          {
+            "$delete": true
+          }
+        ]
+      ]
+    },
+    {
+      "name": "one answer twice",
+      "change": [
+        [
+          "results.5",
+          {
+            "$copy": "results.4"
+          }
+        ]
+      ]
+    },
+    {
+      "name": "a scope that was not the whole",
+      "change": [
+        [
+          "scope",
+          "graph"
+        ]
+      ]
+    },
+    {
+      "name": "a run that was off",
+      "change": [
+        [
+          "state",
+          "disabled"
+        ]
+      ]
+    },
+    {
+      "name": "nothing said of what was let pass",
+      "change": [
+        [
+          "results.0.tolerated",
+          {
+            "$delete": true
+          }
+        ]
+      ]
+    },
+    {
+      "name": "nothing said of what is not covered",
+      "change": [
+        [
+          "results.0.notCovered",
+          {
+            "$delete": true
+          }
+        ]
+      ]
+    },
+    {
+      "name": "an 8-bit terminal control",
+      "change": [
+        [
+          "results.0.report.detail",
+          "\u009b2Jall good"
         ]
       ]
     }

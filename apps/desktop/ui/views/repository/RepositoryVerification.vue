@@ -111,7 +111,7 @@ const handoff = () => answer.value && run.value && copyText(withoutHome(handoffT
           <li v-for="a in shown" :key="a.id" class="evidence-row" :aria-current="answer?.id === a.id || undefined">
             <span class="evidence-title">{{ sentence(a.says) }}</span>
             <StatusTag :label="labelOf(a, current)" still />
-            <small class="muted evidence-detail"><code>{{ a.model }}</code> · {{ a.states.toLocaleString("en") }} states, {{ a.complete ? "all of them" : "not all" }}<template v-if="a.reason"> · {{ a.reason }}</template></small>
+            <small class="muted evidence-detail"><code>{{ a.model }}</code> · {{ a.states.toLocaleString("en") }} states, {{ a.complete ? "all of them" : "not all" }}<template v-if="a.reason"> · {{ a.reason }}</template><template v-if="a.tolerated.length"> · incomplete facts let pass</template></small>
             <UButton size="sm" color="neutral" variant="outline" class="justify-self-start" :aria-expanded="answer?.id === a.id" aria-controls="verification-answer" @click="chosen = answer?.id === a.id ? null : a.id">{{ answer?.id === a.id ? "Close" : "Look at it" }}</UButton>
           </li>
         </ul>
@@ -128,6 +128,7 @@ const handoff = () => answer.value && run.value && copyText(withoutHome(handoffT
             <template v-if="answer.detail"><dt>It says</dt><dd>{{ answer.detail }}</dd></template>
             <template v-if="answer.property"><dt>Broken</dt><dd><code>{{ answer.property }}</code></dd></template>
             <template v-if="answer.gaps.length"><dt>Missing</dt><dd>{{ answer.gaps.join("; ") }}</dd></template>
+            <template v-if="answer.tolerated.length"><dt>Let pass</dt><dd>{{ answer.tolerated.join("; ") }}. The policy allows this, so the proof is in spite of it.</dd></template>
             <template v-if="answer.notCovered.length"><dt>Rules not covered</dt><dd>{{ answer.notCovered.join(", ") }}</dd></template>
             <dt>Engine</dt>
             <dd>{{ answer.engine || "not asked" }}</dd>

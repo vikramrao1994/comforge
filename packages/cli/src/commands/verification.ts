@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type * as Verification from "@comforge/verification";
 import { readWorkingConfig } from "../config.ts";
@@ -126,6 +126,105 @@ export async function verificationEvidence(
   return v.readEvidence(text, options.expectHead);
 }
 
+interface TreeEntry {
+  readonly mode: string;
+  readonly id: string;
+}
+/** The files of the commit by path, as its tree has them. */
+function commitFiles(
+  git: (args: string[]) => { status: number | null; stdout: string },
+): Map<string, TreeEntry> | null {
+  const r = git(["ls-tree", "-r", "-z", "--full-tree", "HEAD"]);
+  if (r.status !== 0) return null;
+  const out = new Map<string, TreeEntry>();
+  for (const line of r.stdout.split("\0").filter(Boolean)) {
+    const m = /^(\d+) \S+ ([0-9a-f]+)\t([\s\S]+)$/.exec(line);
+    if (!m) return null;
+    out.set(m[3] as string, { mode: m[1] as string, id: m[2] as string });
+  }
+  return out;
+}
+
+/** Files by whose words the analyzers find what an import means. */
+const MANIFESTS = [
+  "tsconfig.json",
+  "jsconfig.json",
+  "package.json",
+  "Cargo.toml",
+  "go.mod",
+  "go.work",
+];
+const SOURCE = /\.(?:[cm]?[jt]sx?|rs|go)$/;
+
+/**
+ * Whether what was read is what the commit has: by the contents of each file that was used, not by what Git
+ * says of the tree. A file whose line ends Git converts is refused as well, because it is another content.
+ */
+function compareWithCommit(
+  root: string,
+  tree: ReadonlyMap<string, TreeEntry>,
+  read: { policies: string[]; listed: string[]; used: string[]; roots: string[] },
+): { problem?: string; gaps: string[]; tolerated: string[] } {
+  const same = (file: string, entry: TreeEntry): boolean => {
+    let bytes: Buffer;
+    try {
+      if (!lstatSync(path.join(root, file)).isFile()) return false;
+      bytes = readFileSync(path.join(root, file));
+    } catch {
+      return false;
+    }
+    const hash = createHash(entry.id.length === 64 ? "sha256" : "sha1");
+    return hash.update(`blob ${bytes.byteLength}\0`).update(bytes).digest("hex") === entry.id;
+  };
+  const none = { gaps: [], tolerated: [] };
+  const odd = [...tree.keys()].filter((f) => UNPRINTABLE.test(f)).length;
+  if (odd > 0)
+    return {
+      ...none,
+      problem: `${odd} files have a control character in their name, which no analyzer reads`,
+    };
+  for (const f of read.policies) {
+    const entry = tree.get(f);
+    if (!entry && f === LABEL) return { ...none, problem: `${f} is not in the commit` };
+    if (entry ? !same(f, entry) : existsSync(path.join(root, f)))
+      return { ...none, problem: `${f} differs from the commit; commit or stash first` };
+  }
+  const used = new Set([...read.listed, ...read.used]);
+  // The manifests above every file that was read, in the commit or beside it.
+  const folders = new Set<string>([""]);
+  for (const f of used)
+    for (let d = path.posix.dirname(f); d !== "." && !folders.has(d); d = path.posix.dirname(d))
+      folders.add(d);
+  for (const d of folders)
+    for (const name of MANIFESTS) {
+      const f = d === "" ? name : `${d}/${name}`;
+      if (tree.has(f) || existsSync(path.join(root, f))) used.add(f);
+    }
+  const foreign = [...used].filter((f) => !tree.has(f)).length;
+  const changed = [...used].filter((f) => {
+    const entry = tree.get(f);
+    return entry !== undefined && !same(f, entry);
+  }).length;
+  if (changed > 0)
+    return { ...none, problem: `${changed} files differ from the commit; commit or stash first` };
+  // And the other way round: what the commit has in a domain, and nobody read.
+  const listed = new Set(read.listed);
+  const unread = [...tree].filter(
+    ([f]) => !listed.has(f) && read.roots.some((r) => f === r || f.startsWith(`${r}/`)),
+  );
+  const links = unread.filter(([, e]) => e.mode === "120000" || e.mode === "160000").length;
+  const sources = unread.filter(([f, e]) => e.mode.startsWith("100") && SOURCE.test(f)).length;
+  return {
+    gaps: [
+      ...(foreign > 0 ? [`${foreign} files that were read are not in the commit`] : []),
+      ...(links > 0 ? [`${links} links or submodules in a domain, which nobody follows`] : []),
+    ],
+    tolerated: sources > 0 ? [`${sources} source files that no analyzer was told to read`] : [],
+  };
+}
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it looks for
+const UNPRINTABLE = /[\u0000-\u001f\u007f]/;
+
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
 /** The engine has a process group of its own, so what ends this process must end it too. */
@@ -207,22 +306,6 @@ async function ask(rt: Runtime, o: VerificationOptions): Promise<CommandResult> 
   const graphOf = async () => {
     if (git(["status", "--porcelain", "--untracked-files=no"]) !== "")
       return { problem: "the working tree differs from the commit; commit or stash first" };
-    // `git status` believes what the index was told; these files may differ without a word.
-    const listed = rt.run("git", ["ls-files", "-v", "-z"], { cwd: root, env: childEnv(rt.env) });
-    const entries = listed.status === 0 ? listed.stdout.split("\0").filter(Boolean) : null;
-    if (!entries) return { problem: "the files of the commit could not be listed" };
-    const hidden = entries.filter((e) => !/^H /.test(e)).length;
-    if (hidden > 0)
-      return {
-        problem: `${hidden} files are marked assume-unchanged or skip-worktree, so they may differ from the commit`,
-      };
-    const tracked = new Set(entries.map((e) => e.slice(2)));
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it looks for
-    const odd = [...tracked].filter((f) => /[\u0000-\u001f\u007f]/.test(f)).length;
-    if (odd > 0)
-      return {
-        problem: `${odd} files have a control character in their name, which no analyzer reads`,
-      };
     const val = await loadValidation();
     let text: string;
     try {
@@ -243,18 +326,25 @@ async function ask(rt: Runtime, o: VerificationOptions): Promise<CommandResult> 
       },
     });
     const graph = (await val.exportArchitectureGraph(repo, loaded)) as Verification.GraphFacts;
-    // What was read must be what the commit has: a file that Git does not track, or one behind another
-    // file's back, is no part of it.
-    const used = new Set(graph.files.map((f) => f.path));
-    for (const e of graph.edges)
-      if (e.to !== undefined && e.resolution === "resolved") used.add(e.to);
-    const foreign = [...used].filter((f) => !tracked.has(f)).length;
+    // What was read must be what the commit has. Git's own opinion of the tree can be bent by its settings, an
+    // index flag, a replaced object or a moment's change, so contents are compared, after they were read.
+    const tree = commitFiles((args) =>
+      rt.run("git", args, { cwd: root, env: { ...childEnv(rt.env), GIT_NO_REPLACE_OBJECTS: "1" } }),
+    );
+    if (!tree) return { problem: "the files of the commit could not be listed" };
     if (git(["rev-parse", "--verify", "HEAD^{commit}"]) !== head)
       return { problem: "the commit changed while it was read; run it again" };
-    const hostGaps = foreign > 0 ? [`${foreign} files of the graph are not in the commit`] : [];
-    const projection = v.projectGraph(graph, loaded.policy as Verification.PolicyFacts, {
-      gaps: hostGaps,
+    const own = compareWithCommit(root, tree, {
+      policies: [LABEL, "comforge.config.json"],
+      listed: graph.files.map((f) => f.path),
+      used: graph.edges.flatMap((e) =>
+        e.to !== undefined && e.resolution === "resolved" ? [e.to] : [],
+      ),
+      roots: (loaded.policy as Verification.PolicyFacts).domains.map((d) => d.root),
     });
+    if (own.problem) return { problem: own.problem };
+    const projection = v.projectGraph(graph, loaded.policy as Verification.PolicyFacts, own);
+    const hostGaps = own.gaps;
     return { hostGaps, val, repo, loaded, graph, projection };
   };
   const question = (

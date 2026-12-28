@@ -42,6 +42,8 @@ export interface Answer {
   found: string[];
   gaps: string[];
   notCovered: string[];
+  /** Incomplete facts that the policy let pass: a proof is in spite of them. */
+  tolerated: string[];
 }
 export interface VerificationRun {
   head: string;
@@ -103,7 +105,7 @@ const object = (v: unknown, what: string): Record<string, unknown> =>
     : no(`${what} is not an object`);
 // Control characters would let a report draw over what stands beside it in a terminal it is copied to.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it refuses
-const UNPLAIN = /[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/;
+const UNPLAIN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
 const text = (v: unknown, what: string, max = 2000): string =>
   typeof v === "string" && v.length <= max && !UNPLAIN.test(v)
     ? v
@@ -169,6 +171,12 @@ export const ASKED: readonly {
     says: ["what a completed job's last attempt left is what was delivered"],
   },
 ];
+/** The engine whose reports this Studio reads: an answer of another one is not known to mean the same. */
+const ENGINE = {
+  version: "0.5.0",
+  compiler: "0.0.25",
+  checker: "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+};
 const KEYS =
   "schema outcome reason detail repository head model inputDigest policyDigest engine bounds limits weakened complete states transitions depth relevant property witness imports circles gaps".split(
     " ",
@@ -191,7 +199,13 @@ function answer(raw: unknown, index: number, head: string): Answer {
     found: [],
     gaps: [],
     notCovered: [],
+    tolerated: [],
   };
+  const known = ASKED.filter((q) => q.scope === base.scope && q.says.includes(base.says));
+  if (known.length === 0) no("a report answers a question that this Studio does not know");
+  if ((r.report === undefined) === (texts(r.unsupported, "unsupported").length === 0))
+    no("a result is neither an answer nor a reason for none");
+  if (r.report === undefined && base.scope !== "graph") no("a result has no answer");
   if (r.report === undefined)
     return {
       ...base,
@@ -222,17 +236,28 @@ function answer(raw: unknown, index: number, head: string): Answer {
       .slice(0, 10)
       .map(([k, v]) => [text(k, "bound", 40), count(v, "bound")]),
   );
-  const question = ASKED.some(
-    (q) =>
-      q.scope === base.scope &&
-      q.model === p.model &&
-      q.says.includes(base.says) &&
-      Object.entries(q.bounds).every(([k, v]) => bounds[k] === v),
+  const same = (o: unknown, keys: string) =>
+    Object.keys(object(o, "a report")).sort().join(" ") === keys;
+  if (
+    !same(p.engine, "checker compiler containment id sha256 version") ||
+    !same(p.bounds, "attempts candidates concurrent jobs workers") ||
+    !same(p.limits, "maxInputBytes maxMemoryMiB maxOutputBytes maxStates timeoutMs")
+  )
+    no("a report holds something that is not known");
+  const digest = (v: unknown) => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
+  if (!digest(p.inputDigest) || (p.policyDigest !== null && !digest(p.policyDigest)))
+    no("a report has a digest that is none");
+  if (base.scope === "graph" && (p.policyDigest === null || !r.notCovered || !r.tolerated))
+    no("a report does not say what it leaves out");
+  const question = known.some(
+    (q) => q.model === p.model && Object.entries(q.bounds).every(([k, v]) => bounds[k] === v),
   );
   if (!question) no("a report answers a question that this Studio does not know");
   // The CLI never writes these; a file that says so was not written by it.
   const found = witness.length + imports.length + circles.length;
   const limit = count(object(p.limits, "limits").maxStates, "maxStates");
+  if (limit > 5_000_000) no("a report has a limit that cannot be set");
+  const transitions = count(p.transitions, "transitions");
   if (
     outcome === "proved" &&
     (!complete ||
@@ -243,7 +268,10 @@ function answer(raw: unknown, index: number, head: string): Answer {
       states === 0 ||
       relevant === 0 ||
       (p.model !== "graph-policy/v1" && states > limit) ||
-      !engine.version ||
+      relevant > Math.max(states, transitions) ||
+      engine.version !== ENGINE.version ||
+      engine.compiler !== ENGINE.compiler ||
+      engine.checker !== ENGINE.checker ||
       !engine.sha256 ||
       !engine.containment)
   )
@@ -257,7 +285,7 @@ function answer(raw: unknown, index: number, head: string): Answer {
     detail: text(p.detail, "detail"),
     complete,
     states,
-    transitions: count(p.transitions, "transitions"),
+    transitions,
     relevant,
     bounds,
     engine: `${text(engine.id, "engine", 40)} ${engine.version === null ? "unknown" : text(engine.version, "version", 64)}`,
@@ -273,6 +301,7 @@ function answer(raw: unknown, index: number, head: string): Answer {
     ],
     gaps: texts(p.gaps, "gaps"),
     notCovered: texts(r.notCovered, "notCovered"),
+    tolerated: texts(r.tolerated, "tolerated"),
   };
 }
 
@@ -307,6 +336,18 @@ export function parseRun(
     };
     const results = list(r.results ?? [], "results", 50);
     const answers = results.map((raw, i) => answer(raw, i, head));
+    if (!doctor && results.length > 0) {
+      // Exactly the questions of its scope, once each and in their order.
+      const scope = text(r.scope, "scope", 40);
+      const asked = ASKED.filter((q) => scope === "all" || q.scope === scope);
+      const fits =
+        asked.length === answers.length &&
+        answers.every(
+          (a, i) => a.scope === asked[i]?.scope && a.says && asked[i]?.says.includes(a.says),
+        );
+      if (!fits || r.state !== "completed")
+        no("The file does not have the answers that its scope asks for");
+    }
     // One file is one run: of one repository, by one engine, and its outcome is the one of its answers.
     const reports = results.flatMap((x) =>
       object(x, "a result").report === undefined
@@ -407,6 +448,8 @@ export function handoffText(run: VerificationRun, a: Answer): string {
     ...a.witness.slice(1).map((s, i) => `${i + 1}. ${s.action}`),
     ...a.found.slice(0, 50),
     ...a.gaps.map((g) => `Missing: ${g}`),
+    ...a.tolerated.map((g) => `Incomplete, and let pass by the policy: ${g}`),
+    ...(a.notCovered.length ? [`Rules it does not cover: ${a.notCovered.join(", ")}`] : []),
   ].join("\n");
 }
 

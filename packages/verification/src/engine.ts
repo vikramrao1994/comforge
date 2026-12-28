@@ -230,6 +230,14 @@ export function createEngine(options: EngineOptions): VerificationEngine {
       const limits = LimitsSchema.parse(rawLimits);
       const settings = configured();
       const known = "state" in settings ? null : settings;
+      const engine = {
+        id: ENGINE.id,
+        version: null as string | null,
+        sha256: known?.sha256 ?? null,
+        compiler: ENGINE.compiler,
+        checker: ENGINE.checker,
+        containment: null as Containment | null,
+      };
       const base = {
         schema: REPORT_SCHEMA,
         repository: input.repository,
@@ -239,14 +247,7 @@ export function createEngine(options: EngineOptions): VerificationEngine {
         policyDigest: input.policyDigest ?? null,
         bounds: input.bounds,
         limits,
-        engine: {
-          id: ENGINE.id,
-          version: null as string | null,
-          sha256: known?.sha256 ?? null,
-          compiler: ENGINE.compiler,
-          checker: ENGINE.checker,
-          containment: known ? how() : null,
-        },
+        engine,
       } as const;
       const without = (outcome: Outcome, reason: Reason, detail: string): VerificationReport => ({
         ...base,
@@ -274,6 +275,7 @@ export function createEngine(options: EngineOptions): VerificationEngine {
         );
       }
       const run = await ask(known, input, limits, signal);
+      if (run.started !== false) engine.containment = how();
       if (run.stopped) {
         const bounded = ["timeout", "memory-limit", "output-limit", "input-limit", "cancelled"];
         return without(

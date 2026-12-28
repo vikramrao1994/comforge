@@ -117,8 +117,12 @@ test("the forgeries that the CLI's own reader refuses are refused here as well, 
   // biome-ignore lint/suspicious/noExplicitAny: a path walks through any JSON
   const put = (on: any, [key, ...rest]: string[], value: unknown): void => {
     if (key === "*") for (const i of Object.keys(on)) put(on[i], rest, value);
-    else if (rest.length === 0) on[key as string] = value;
-    else put(on[key as string], rest, value);
+    else if (rest.length === 0) {
+      const gone = (value as { $delete?: true } | null)?.$delete === true;
+      if (gone && Array.isArray(on)) on.splice(Number(key), 1);
+      else if (gone) delete on[key as string];
+      else on[key as string] = value;
+    } else put(on[key as string], rest, value);
   };
   const { forged } = JSON.parse(at("packages/verification/test/forged.json")) as { forged: { name: string; change: [string, unknown][] }[] };
   expect(forged.length).toBeGreaterThan(20);
@@ -126,7 +130,10 @@ test("the forgeries that the CLI's own reader refuses are refused here as well, 
   const shown: string[] = [];
   for (const { name, change } of forged) {
     const file = JSON.parse(sample);
-    for (const [where, value] of change) put(file, where.split("."), value);
+    for (const [where, value] of change) {
+      const from = (value as { $copy?: string } | null)?.$copy;
+      put(file, where.split("."), from ? from.split(".").reduce((x, k) => x[k], file) : value);
+    }
     await give(page, JSON.stringify(file));
     await expect(page.getByText("Nothing of it is shown").or(page.locator("#verification-report"))).toBeVisible();
     if (await page.locator("#verification-report").count()) {

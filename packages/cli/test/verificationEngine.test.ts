@@ -1,7 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import * as real from "@comforge/verification";
@@ -203,7 +210,7 @@ describe("comforge verification", () => {
       writeFileSync(path.join(dir, "src/a/new.ts"), "export const n = 1;\n");
       return undefined;
     });
-    expect(extra.asked[0]?.graph?.gaps).toEqual(["1 files of the graph are not in the commit"]);
+    expect(extra.asked[0]?.graph?.gaps).toEqual(["1 files that were read are not in the commit"]);
     // Nor are the two engines compared over it: only one of them asks what the commit has.
     const untracked = repository();
     writeFileSync(path.join(untracked.dir, "src/a/new.ts"), "export const n = 1;\n");
@@ -225,7 +232,60 @@ describe("comforge verification", () => {
     });
     expect([hidden.asked.length, hidden.text]).toEqual([
       0,
-      expect.stringContaining("assume-unchanged"),
+      expect.stringContaining("differ from the commit"),
+    ]);
+    // A policy that the commit does not have, one that a replaced commit hides, a change that a hook denies.
+    const POLICY_FILE = "comforge.architecture.json";
+    const loose = JSON.stringify({
+      ...POLICY,
+      domains: POLICY.domains.map((d) => ({ ...d, mayImport: ["a", "b"] })),
+    });
+    const refused: [string, (dir: string) => void][] = [
+      [
+        "is not in the commit",
+        (dir) => {
+          git(dir, "rm", "-q", "--cached", POLICY_FILE);
+          git(dir, "commit", "-qm", "without");
+          writeFileSync(path.join(dir, POLICY_FILE), loose);
+        },
+      ],
+      [
+        "differs from the commit",
+        (dir) => {
+          const own = git(dir, "rev-parse", "HEAD");
+          writeFileSync(path.join(dir, POLICY_FILE), loose);
+          git(dir, "commit", "-qam", "loose");
+          const other = git(dir, "rev-parse", "HEAD");
+          git(dir, "reset", "-q", "--soft", own);
+          git(dir, "replace", own, other);
+        },
+      ],
+      [
+        "differ from the commit",
+        (dir) => {
+          const hook = path.join(dir, ".git", "says-nothing-changed");
+          writeFileSync(hook, "#!/bin/sh\nprintf 'token\\0'\n", { mode: 0o755 });
+          git(dir, "config", "core.fsmonitor", hook);
+          git(dir, "config", "core.trustctime", "false");
+          git(dir, "update-index", "--skip-worktree", "src/a/x.ts");
+          writeFileSync(path.join(dir, "src/a/x.ts"), "export const a = 9;\n");
+        },
+      ],
+    ];
+    for (const [words, change] of refused) {
+      const r = await graphOf(({ dir }) => void change(dir) as undefined);
+      expect([r.asked.length, r.text]).toEqual([0, expect.stringContaining(words)]);
+    }
+    // What the commit has in a domain and nobody reads is told: a link is a gap.
+    const linked = await graphOf(({ dir }) => {
+      symlinkSync("x.ts", path.join(dir, "src/a/link.ts"));
+      writeFileSync(path.join(dir, "src/a/more.mts"), "export const m = 1;\n");
+      git(dir, "add", "-A");
+      git(dir, "commit", "-qm", "more");
+      return undefined;
+    });
+    expect(linked.asked[0]?.graph?.gaps).toEqual([
+      "1 links or submodules in a domain, which nobody follows",
     ]);
     // A name that no analyzer reads.
     const odd = await graphOf(({ dir }) => {
