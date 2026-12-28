@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "none",
+  "summary": "Covers taking back the unpublished 0.23.2, whose number the new input made too small.",
+  "breaking": null,
+  "covers": [
+    "cb127e6bf38d62d9d8589577a789883af43962d6"
+  ]
+}
