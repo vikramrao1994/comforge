@@ -369,7 +369,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgevalidation-040"></a>
 
-## `@comforge/validation` 0.7.1
+## `@comforge/validation` 0.8.0
 
 ### `@comforge/validation`
 
@@ -625,7 +625,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `sha256Hex` | function | — |
 | `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |
 
-## `@comforge/dispatch` 0.9.0
+## `@comforge/dispatch` 0.10.0
 
 ### `@comforge/dispatch`
 
@@ -1072,7 +1072,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `readReceiverConfig` | function | Reads a receiver configuration file: the JSON, checked, with defaults filled. |
 | `repositoryKey` | function | A repository's file: keyed by its name, so no sender can claim another tenant's file by id. |
 
-## `@comforge/verification` 0.0.0
+## `@comforge/verification` 0.1.0
 
 ### `@comforge/verification`
 
@@ -1114,7 +1114,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.29.0
+## `@comforge/cli` 0.30.0
 
 ### `@comforge/cli`
 
@@ -1282,7 +1282,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.23.1
+## `@comforge/mcp` 0.23.2
 
 ### `@comforge/mcp`
 
