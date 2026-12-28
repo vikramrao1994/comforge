@@ -2,6 +2,7 @@
 
 ## 0.8.0
 
+- An added domain or exception is relaxed whenever an import that failed before passes after, for each kind of import and also where only a watching rule failed it. Domains with one id or root, and changed owners of literals, are unknown.
 - Stricter: an import of a file that no analyzer lists (JSON, a .js beside .ts) counts for the domain of its folder. An added domain that lets files import what they might not before is relaxed (domain-lifts-ban), not only tightened; two domains with one id or root make a change unknown.
 
 ## 0.7.1
