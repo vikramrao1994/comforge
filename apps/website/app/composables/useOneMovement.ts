@@ -19,8 +19,8 @@ export function useOneMovement(onFrame: (between: boolean, now: number) => void)
     progress.value = 0;
     let last = performance.now();
     const tick = (now: number) => {
-      // A frame that came late does not skip the movement.
-      progress.value = Math.min(1, progress.value + Math.min(50, Math.max(0, now - last)) / ms);
+      // A frame that came late does not skip the movement, and down to ten a second it takes no longer than it should.
+      progress.value = Math.min(1, progress.value + Math.min(100, Math.max(0, now - last)) / ms);
       last = now;
       // The next frame first: whatever the drawing does, the movement ends.
       frame = progress.value < 1 ? requestAnimationFrame(tick) : 0;

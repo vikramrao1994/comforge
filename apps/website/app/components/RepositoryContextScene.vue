@@ -213,11 +213,10 @@ onBeforeUnmount(quiet);
    drawing, and whole rather than cut. A container's rem is the reader's; a screen's would not be. */
 #handoff-panel { container-type: inline-size; }
 @container (max-width: 8.5rem) {
-  .context-scene .stage-names { flex-direction: column; align-items: center; gap: 0.25rem; }
-  .context-scene .stage-names > * { width: auto; max-width: 100%; }
-  .context-scene .stage-names b { align-self: center; }
+  .context-scene .stage-names { flex-direction: column; }
+  .context-scene .stage-names > * { align-self: center; width: auto; max-width: 100%; }
   .stage-ground, .context-kept { padding-inline: 4px; }
-  .context-scene .scene-line code { flex: 1 0 100%; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .context-scene .scene-line code { max-width: 100%; white-space: normal; }
 }
 .context-stages button { min-height: 2.75rem; border-radius: 8px; color: var(--ui-text-toned); font-size: 0.875rem; cursor: pointer; }
 .context-stages button:hover { color: var(--ui-text-highlighted); }
