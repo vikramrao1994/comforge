@@ -150,7 +150,7 @@ did not have. Both series are in the evidence.
 - **Not over MCP, and no required mode.** An owner can put the command among `validation.commands`.
 - **No person has tried it.** The reviewers were sessions of a model, and so was the author.
 - **Prepared, not published.** This change versions `@comforge/validation` 0.8.0, `@comforge/dispatch` 0.10.0,
-  `@comforge/verification` 0.1.0, `@comforge/cli` 0.30.0 and `@comforge/mcp` 0.23.2. `@comforge/verification` does not exist
+  `@comforge/verification` 0.1.0, `@comforge/cli` 0.30.0 and `@comforge/mcp` 0.24.0. `@comforge/verification` does not exist
   on npm yet: the owner publishes its first version by hand.
 
 Raw samples: [`evidence/verification-001/`](../../evidence/verification-001/README.md). Why it is built this way:
