@@ -73,6 +73,36 @@ describe("a command that was overtaken writes nothing", () => {
     expect((await ask()).state).toBe("completed");
   });
 
+  test("recover: a checkout that cannot be compared completes nothing without the owner's word", async () => {
+    const world = newWorld();
+    world.gitDir = mkdtempSync(path.join(tmpdir(), "dispatch-git-"));
+    writeFileSync(path.join(world.gitDir, "config"), "[core]\n");
+    const { r, id, job } = await held({ world });
+    r.world.lifecycle.deliverScript = ["lost-response"];
+    await r.dispatcher.runOnce({ execute: true });
+    Object.assign([...world.initiatives.values()][0] as object, {
+      stage: "published",
+      pullRequest: 77,
+    });
+    writeFileSync(path.join(world.gitDir, "config"), '[core]\n[branch "other"]\n');
+    const ask = (confirm: boolean) =>
+      r.dispatcher.recover(id, { execute: true, terminate: false, confirm });
+    await expect(ask(false)).rejects.toThrow(/cannot be compared/);
+    expect((await job()).state).toBe("uncertain");
+    expect((await ask(true)).state).toBe("completed");
+  });
+
+  test("a recorded end is one: its number may be anybody's, and blocks no retry", async () => {
+    const { r, id, job } = await held();
+    r.world.agent.behaviour = "exit-1";
+    await r.dispatcher.runOnce({ execute: true });
+    r.world.alive.add((await job()).attempts[0]?.process?.pid as number);
+    r.world.agent.behaviour = "commit";
+    await r.dispatcher.retry(id, { execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    expect([(await job()).state, (await job()).attempts.length]).toEqual(["completed", 2]);
+  });
+
   test("a launch asks again whether the recorded process runs, whatever was decided before", async () => {
     const { r, id, job } = await held();
     await cutOff(r);
@@ -100,7 +130,12 @@ describe("what describes the work, and how newer work gets on", () => {
       r.dispatcher.reconcileDelivered(id, { pullRequest: 77, expectHead, execute: true });
     await expect(ask(verified)).rejects.toThrow(/then reconcile with that head/);
     await expect(ask(NEWER)).rejects.toThrow(/nor the one the lifecycle published/);
+    // The lifecycle's word is not enough where nobody can see what the checkout holds.
+    const { checkout: there } = await job();
+    await r.store.update(id, (j) => ({ ...j, checkout: "/nowhere" }));
     Object.assign(record, { publishedHead: NEWER });
+    await expect(ask(NEWER)).rejects.toThrow(/newer work cannot be ruled out/);
+    await r.store.update(id, (j) => ({ ...j, checkout: there }));
     r.world.remote = {
       head: NEWER,
       relation: "at-head",
@@ -195,20 +230,27 @@ describe.skipIf(!posix)("processes", () => {
       `#!/bin/sh\n(trap '' TERM; echo $$ > /dev/null; exec > /dev/null 2>&1 < /dev/null; while :; do sleep 0.1; done) &\necho $! > ${child}\n`,
     );
     let recorded = { pid: 0, startToken: null as string | null };
+    let meanwhile: boolean[] = [];
     const r = await runSupervised({
       ...base,
       executable: stays,
       args: [],
       onSpawn: (p) => {
         recorded = p;
+        // The client has ended by then; what it left is told to end and does not listen yet.
+        setTimeout(() => {
+          const left = Number(readFileSync(child, "utf8"));
+          meanwhile = [
+            spawnSync("ps", ["-p", String(p.pid)]).status === 0,
+            processAlive({ pid: left, startToken: null }),
+            processAlive(p),
+          ];
+        }, 600);
       },
     });
     expect(r.code).toBe(0);
+    expect(meanwhile).toEqual([false, true, true]);
     const left = Number(readFileSync(child, "utf8"));
-    expect([processAlive({ pid: left, startToken: null }), processAlive(recorded)]).toEqual([
-      true,
-      true,
-    ]);
     for (let i = 0; i < 60 && processAlive(recorded); i++) await Bun.sleep(50);
     expect([processAlive({ pid: left, startToken: null }), processAlive(recorded)]).toEqual([
       false,
@@ -224,15 +266,15 @@ describe.skipIf(!posix)("processes", () => {
     );
     const agent = spawn(deaf, [], { detached: true, stdio: "ignore" });
     for (let i = 0; i < 100 && !existsSync(mark); i++) await Bun.sleep(10);
-    const module = JSON.stringify(path.join(import.meta.dir, "../src/supervisor.ts"));
+    const module = JSON.stringify(path.join(import.meta.dir, "../src/index.ts"));
     const command = spawnSync(
       process.execPath,
-      ["-e", `(await import(${module})).terminateGroup(${agent.pid}, 500, true)`],
-      { timeout: 10_000 },
+      ["-e", `(await import(${module})).systemProcesses.terminate(${agent.pid})`],
+      { timeout: 20_000 },
     );
     expect(command.status).toBe(0);
     for (let i = 0; i < 50 && processAlive({ pid: agent.pid as number, startToken: null }); i++)
       await Bun.sleep(20);
     expect(processAlive({ pid: agent.pid as number, startToken: null })).toBe(false);
-  });
+  }, 30_000);
 });

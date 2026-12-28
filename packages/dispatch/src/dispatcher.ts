@@ -2044,7 +2044,7 @@ export function createDispatcher(options: DispatcherOptions) {
     if (r?.nextRetryAt && Date.parse(r.nextRetryAt) > clock()) return false;
     const id = job.operationId;
     const last = job.attempts.at(-1);
-    if (last?.process && options.processes.alive(last.process)) return false;
+    if (stillRuns(last)) return false;
     // Decided on this snapshot: a job that changed meanwhile is looked at again, not written.
     const same = (j: JobRecord) => j.state === "uncertain" && j.seq === job.seq;
     const hold = async (reason: Reason, remote: RecoveryState["remote"] = null) => {
@@ -4422,6 +4422,13 @@ export function createDispatcher(options: DispatcherOptions) {
     return attempt?.outcome ?? null;
   }
 
+  /**
+   * Whether an attempt's process may still run. One whose end was recorded does not: this dispatcher saw it
+   * end, with all that it had started in its group, and its number may be anybody's since.
+   */
+  const stillRuns = (a: Attempt | undefined): boolean =>
+    !!a?.process && a.phase !== "exited" && options.processes.alive(a.process);
+
   /** Whether someone worked in the job's checkout: an agent's launch, or a person's takeover. */
   const hasWork = (j: JobRecord): boolean =>
     j.attempts.length > 0 || j.manual?.state === "returned";
@@ -5239,8 +5246,7 @@ export function createDispatcher(options: DispatcherOptions) {
           veto = vetoOf(j, agent, true);
           // Whatever was decided about the attempt before, it is asked once more whether it runs.
           const previous = j.attempts.at(-1);
-          if (!veto && previous?.process && options.processes.alive(previous.process))
-            veto = "process-unknown";
+          if (!veto && stillRuns(previous)) veto = "process-unknown";
           if (veto) return null;
           if (!j.authorization) return null;
           const next = transition(
@@ -6061,7 +6067,7 @@ export function createDispatcher(options: DispatcherOptions) {
         state: job.state,
       });
     const last = job.attempts.at(-1);
-    const alive = last?.process ? options.processes.alive(last.process) : false;
+    const alive = stillRuns(last);
     const found = entryOf(job.candidate.repository);
     const ports = portsFor(found.key, found.entry);
     let stage: { stage: string; pullRequest: number | null; head: string | null } | null = null;
@@ -6115,8 +6121,7 @@ export function createDispatcher(options: DispatcherOptions) {
       if (!opts.terminate)
         fail("conflict", "the agent process still runs: end it first (--terminate)", evidence);
       // Only the recorded process, still the same one (pid and start time), is ended.
-      if (last?.process && options.processes.alive(last.process))
-        options.processes.terminate(last.process.pid);
+      if (stillRuns(last)) options.processes.terminate(last?.process?.pid as number);
       return {
         jobId,
         executed: true,
@@ -6182,8 +6187,13 @@ export function createDispatcher(options: DispatcherOptions) {
         state: job.state,
       });
     const last = job.attempts.at(-1);
-    if (last?.process && options.processes.alive(last.process))
-      fail("conflict", "the agent process still runs: end it first (dispatch recover --terminate)");
+    if (stillRuns(last))
+      fail(
+        "conflict",
+        "the agent process, or something that it started, still runs: end it first (dispatch recover --terminate for an uncertain job, else end process " +
+          String(last?.process?.pid) +
+          " yourself)",
+      );
     const verified = job.verifiedHead ?? null;
     if (!job.initiative || verified === null)
       fail(
@@ -6234,6 +6244,14 @@ export function createDispatcher(options: DispatcherOptions) {
       checkoutHead: beside.head,
       ...(beside.uncommitted && { uncommitted: true }),
     });
+    // Another head than the one this job verified is taken only when the checkout is there and at it: without
+    // it nobody can see that no other work of the job is left behind.
+    if (delivered !== verified && beside.state !== "published")
+      fail(
+        "conflict",
+        "that head is not the one this job verified, and its checkout is not at it: newer work cannot be ruled out",
+        evidence,
+      );
     if (beside.state === "newer" || (beside.state === "unknown" && !opts.confirm))
       fail(
         "conflict",
@@ -6332,8 +6350,7 @@ export function createDispatcher(options: DispatcherOptions) {
     if (j.cancelRequested)
       add("cancel-requested", "a cancel is pending: cancel or recover the job");
     const last = j.attempts.at(-1);
-    if (last?.process && options.processes.alive(last.process))
-      add("process-running", "the agent's process still runs");
+    if (stillRuns(last)) add("process-running", "the agent's process still runs");
     else if (last && last.phase !== "exited")
       add("process-unknown", "it is not recorded that the last agent process ended");
     if (!j.initiative || !j.checkout)

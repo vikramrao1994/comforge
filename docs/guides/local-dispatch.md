@@ -402,7 +402,7 @@ nothing else of yours. These are the options a whole job was delivered with (uid
 root, no Docker socket, no credential store in the home):
 
 ```sh
-docker run --rm --user 1000:1000 --read-only \
+docker run --rm --init --user 1000:1000 --read-only \
   --tmpfs /run/agent-home:rw,exec,uid=1000,gid=1000 --tmpfs /tmp:rw,exec \
   --cap-drop ALL --security-opt no-new-privileges \
   -e HOME=/run/agent-home -e WIDGETS_GITHUB_TOKEN \

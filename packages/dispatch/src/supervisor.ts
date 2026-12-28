@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { accessSync, constants } from "node:fs";
+import { accessSync, constants, readdirSync, readFileSync } from "node:fs";
 
 /**
  * Runs one agent process under the dispatcher's control:
@@ -125,12 +125,42 @@ function askStart(pid: number, zone: { TZ?: string }): string | null | undefined
   return r.status === 0 && out.length > 0 ? out : null;
 }
 
+/** The fields of `/proc/PID/stat` after the program's name, which may hold anything: state, parent, group, … */
+function statOf(pid: number | string): string[] | null | undefined {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    return stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+  } catch (error) {
+    return ["ENOENT", "ESRCH"].includes((error as NodeJS.ErrnoException).code ?? "")
+      ? null
+      : undefined;
+  }
+}
+/**
+ * On Linux the kernel's own count of when it started, within this boot: `ps` works its time out from the
+ * clock, which may be corrected, and small images do not have `ps`.
+ */
+function ticksOf(pid: number): string | null | undefined {
+  const stat = statOf(pid);
+  if (!stat) return stat;
+  try {
+    const boot = readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim();
+    return `linux:${boot}:${stat[19]}`;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The process's start time as the OS reports it: with the pid, its identity across pid reuse. In UTC: the
  * time of day changes when the computer changes its zone, the process does not.
  */
 export function processStartToken(pid: number): string | null {
   if (process.platform === "win32") return null;
+  if (process.platform === "linux") {
+    const ticks = ticksOf(pid);
+    if (ticks) return ticks;
+  }
   return askStart(pid, { TZ: "UTC" }) ?? null;
 }
 
@@ -144,16 +174,51 @@ const answers = (pid: number): boolean => {
 };
 
 /**
+ * Whether something still works in a process group. One that has ended and was not collected (a zombie) does
+ * not: a dispatcher that is a container's first process never collects what its agents leave.
+ */
+function groupWorks(group: number): boolean {
+  if (process.platform === "win32" || !answers(-group)) return false;
+  if (process.platform === "linux")
+    try {
+      return readdirSync("/proc").some((d) => {
+        const stat = /^\d+$/.test(d) ? statOf(d) : null;
+        return stat != null && Number(stat[2]) === group && !["Z", "X"].includes(stat[0] ?? "");
+      });
+    } catch {
+      return true;
+    }
+  const r = spawnSync("ps", ["-A", "-o", "pgid=,stat="], {
+    encoding: "utf8",
+    timeout: 5000,
+    maxBuffer: 16 * 1024 * 1024,
+    env: { PATH: "/bin:/usr/bin", LC_ALL: "C" },
+  });
+  if (r.error || r.status !== 0) return true;
+  return r.stdout.split("\n").some((l) => {
+    const [id, state] = l.trim().split(/\s+/);
+    return Number(id) === group && !state?.startsWith("Z");
+  });
+}
+
+/**
  * Whether a process with this pid and start token still runs (false after pid reuse), or something that
  * it started in its group. What cannot be found out counts as running: nothing is started beside it.
  */
 export function processAlive(identity: { pid: number; startToken: string | null }): boolean {
-  if (!answers(identity.pid)) return process.platform !== "win32" && answers(-identity.pid);
-  if (identity.startToken === null) return true;
-  const now = askStart(identity.pid, { TZ: "UTC" });
-  if (now === undefined || now === identity.startToken) return true;
+  const { pid, startToken } = identity;
+  if (!answers(pid)) return groupWorks(pid);
+  if (process.platform === "linux" && ["Z", "X"].includes(statOf(pid)?.[0] ?? ""))
+    return groupWorks(pid);
+  if (startToken === null) return true;
+  if (startToken.startsWith("linux:")) {
+    const ticks = ticksOf(pid);
+    return ticks === undefined || ticks === startToken;
+  }
+  const now = askStart(pid, { TZ: "UTC" });
+  if (now === undefined || now === startToken) return true;
   // Recorded before dispatch 0.10.0, in the zone of the computer.
-  return askStart(identity.pid, {}) === identity.startToken;
+  return askStart(pid, {}) === startToken;
 }
 
 /**
@@ -174,7 +239,7 @@ export function terminateGroup(pid: number, graceMs = 10_000, hold = false): () 
   if (hold) {
     const until = Date.now() + graceMs;
     const looking = setInterval(() => {
-      const gone = !answers(process.platform === "win32" ? pid : -pid);
+      const gone = process.platform === "win32" ? !answers(pid) : !groupWorks(pid);
       if (!gone && Date.now() >= until) kill("SIGKILL");
       if (gone || Date.now() >= until) clearInterval(looking);
     }, 100);
@@ -224,10 +289,7 @@ export function runSupervised(spec: ProcessSpec): Promise<ProcessResult> {
       const said = stderr.text();
       const refused = gated && code !== 0 && said.startsWith(`gate-${release}: `);
       const err = redact(said.replaceAll(`gate-${release}: `, ""), secrets);
-      // Whatever it started in its group ends with it: nothing works on in the checkout unseen.
-      if (child?.pid !== undefined && process.platform !== "win32" && answers(-child.pid))
-        terminateGroup(child.pid, 1000, true);
-      resolve({
+      const result = {
         code,
         signal,
         timedOut,
@@ -237,7 +299,17 @@ export function runSupervised(spec: ProcessSpec): Promise<ProcessResult> {
         stderr: err,
         truncated: stdout.truncated || stderr.truncated,
         outputDigest: createHash("sha256").update(out).update("\0").update(err).digest("hex"),
-      });
+      };
+      // Whatever it started in its group ends with it, before anybody looks at the checkout.
+      const group = child?.pid;
+      if (group === undefined || !groupWorks(group)) return resolve(result);
+      terminateGroup(group, 1000, true);
+      const from = Date.now();
+      const looking = setInterval(() => {
+        if (groupWorks(group) && Date.now() - from < 3000) return;
+        clearInterval(looking);
+        resolve(result);
+      }, 50);
     };
     const stop = () => {
       if (child?.pid !== undefined && !cancelKill)
