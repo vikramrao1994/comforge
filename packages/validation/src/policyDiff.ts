@@ -344,7 +344,7 @@ function liftedByAdded(b: ArchitecturePolicy, a: ArchitecturePolicy): Map<string
         out.set(by.id, `lets ${x.root} import ${y.root}, which it might not before`);
     }
   const excepted = new Set(
-    b.rules.flatMap((r) =>
+    [...b.rules, ...a.rules].flatMap((r) =>
       r.type === "domain-dependencies" ? r.exceptions.map((e) => e.fromDomain) : [],
     ),
   );

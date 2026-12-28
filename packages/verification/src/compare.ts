@@ -64,10 +64,16 @@ export function compareReports(engine: EngineReport, oracle: VerificationReport)
   // every way round must lie in one group, and every group must have at least one.
   const groupOf = new Map(oracle.circles.flatMap((c, i) => c.files.map((f) => [f, i] as const)));
   const met = new Set<number>();
-  // The TypeScript engine names a circle of Go packages once, whichever of their files it runs through.
+  // The TypeScript engine names a circle of Go packages once, whichever of their files it runs through: a
+  // group of files is met when the circles named within its packages cover all of them. Which files of a
+  // package are in it is not compared then.
   const unit = (f: string) => (f.endsWith(".go") ? f.slice(0, f.lastIndexOf("/") + 1) : f);
-  const units = (files: readonly string[]) => [...new Set(files.map(unit))].sort().join("|");
-  const named = new Set(circles.map(units));
+  const named = circles.map((c) => new Set(c.map(unit)));
+  const covered = (files: readonly string[]) => {
+    const own = new Set(files.map(unit));
+    const within = named.filter((n) => [...n].every((u) => own.has(u)));
+    return files.every((f) => f.endsWith(".go") && within.some((n) => n.has(unit(f))));
+  };
   for (const c of circles) {
     const groups = new Set(c.map((f) => groupOf.get(f)));
     const [only] = groups;
@@ -75,7 +81,7 @@ export function compareReports(engine: EngineReport, oracle: VerificationReport)
     else out.push({ about: "circle", only: "typescript", what: c.join(" -> ") });
   }
   oracle.circles.forEach((c, i) => {
-    if (!met.has(i) && !(c.files.every((f) => f.endsWith(".go")) && named.has(units(c.files))))
+    if (!met.has(i) && !covered(c.files))
       out.push({ about: "circle", only: "oracle", what: c.path.join(" -> ") });
   });
 

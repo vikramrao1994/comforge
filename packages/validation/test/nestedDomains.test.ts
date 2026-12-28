@@ -198,6 +198,15 @@ describe("a domain added inside another", () => {
     const plain: D = { id: "z", root: "src/z" };
     expect(cls([b], [b, plain], [domains({ exceptions })]).classification).toBe("tightened");
     expect(cls([b], [b, plain], [watch(), domains({ exceptions })]).classification).toBe("mixed");
+    // The rule that excepts it may be new as well.
+    const text = (d: D[], rules: object[]) => JSON.stringify(policy(d, rules));
+    const both = diffPolicy(
+      "architecture",
+      "p",
+      text([b], [watch()]),
+      text([b, plain], [watch(), domains({ exceptions })]),
+    );
+    expect(both.classification).toBe("mixed");
   });
 
   test("the owned roots of a literal rule: what a change of them does depends on the literals", () => {

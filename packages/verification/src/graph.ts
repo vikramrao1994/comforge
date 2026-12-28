@@ -142,6 +142,8 @@ export function projectGraph(
 
   const { coverage } = policy;
   const gaps = [...(options.gaps ?? [])];
+  const configured = Object.keys(policy.analyzers).filter((k) => policy.analyzers[k] !== undefined);
+  const required = coverage.require ?? configured;
   const tolerated: string[] = [];
   const gap = (action: string, what: string, count: number) => {
     if (count === 0) return;
@@ -171,13 +173,16 @@ export function projectGraph(
       graph.edges.filter((e) => e.resolution === r).length +
         graph.diagnostics.filter((d) => told[r].includes(d.kind)).length,
     );
-  for (const a of graph.analyzers)
-    if (
-      a.status === "partial" &&
-      !failures.some((d) => (d.analyzer ?? a.id) === a.id) &&
-      !unparsed.some((f) => (f.analyzer ?? a.id) === a.id)
-    )
+  // Partial for a reason that is told is counted above, under what the reason is about.
+  for (const a of graph.analyzers) {
+    const told =
+      graph.diagnostics.some((d) => (d.analyzer ?? a.id) === a.id) ||
+      unparsed.some((f) => (f.analyzer ?? a.id) === a.id);
+    if (a.status === "partial" && !told)
       gaps.push(`analyzer ${a.id} calls itself partial and does not say of what`);
+    if (!["complete", "partial"].includes(a.status) && !required.includes(a.id))
+      tolerated.push(`analyzer ${a.id} is ${a.status}`);
+  }
   const limits = graph.diagnostics.filter((d) => d.kind === "limit").length;
   if (limits > 0) gaps.push(`${limits} analyzer limits were reached`);
 
@@ -209,25 +214,32 @@ export function projectGraph(
     edges.push(from, to, kind, relation);
   }
   // An exception of a Go import may name the import path instead of a file: it is each file behind it. It
-  // excuses imports by that path only, so where the same files are imported by another one as well, files
-  // cannot say it, and nothing is said.
+  // excuses imports by that path only, so where its domain imports one of these files in another way as well,
+  // by another path or from another language, files cannot say it, and nothing is said.
   const behind = new Map<string, Set<string>>();
-  const pathsOf = new Map<string, Set<string>>();
   for (const e of graph.edges)
-    if (e.to !== undefined && e.specifier !== undefined && go.has(e.from)) {
+    if (e.to !== undefined && e.specifier !== undefined && go.has(e.from))
       behind.set(e.specifier, (behind.get(e.specifier) ?? new Set()).add(e.to));
-      pathsOf.set(e.to, (pathsOf.get(e.to) ?? new Set()).add(e.specifier));
-    }
   const excepted = (domains?.exceptions ?? []) as { fromDomain: string; toFile: string }[];
-  for (const x of excepted)
-    if ([...(behind.get(x.toFile) ?? [])].some((f) => (pathsOf.get(f)?.size ?? 0) > 1))
+  const ownerOf = (file: string) =>
+    policy.domains
+      .filter((d) => file === d.root || file.startsWith(`${d.root}/`))
+      .sort((a, b) => b.root.length - a.root.length)[0]?.id;
+  for (const x of excepted) {
+    const files = behind.get(x.toFile);
+    const otherwise = (e: GraphFacts["edges"][number]) =>
+      e.to !== undefined &&
+      files?.has(e.to) &&
+      !(go.has(e.from) && e.specifier === x.toFile) &&
+      ownerOf(e.from) === x.fromDomain;
+    if (files && graph.edges.some(otherwise))
       unsupported.push(
         `an exception for ${x.toFile}, whose files are imported by another path as well`,
       );
+  }
   if (strays.size > 0) gaps.push(`${strays.size} files import something and are not listed`);
   if (unsupported.length > 0) return { ok: false, unsupported: [...new Set(unsupported)] };
 
-  const configured = Object.keys(policy.analyzers).filter((k) => policy.analyzers[k] !== undefined);
   const numbers = (names: readonly string[] | undefined, all: string[], otherwise: string[]) =>
     (names ?? otherwise).map((n) => all.indexOf(n));
   return {
@@ -255,7 +267,7 @@ export function projectGraph(
       cycle_kinds: numbers(cycles?.kinds, KINDS, ["runtime"]),
       cycle_relations: numbers(cycles?.relations, RELATIONS, ["import", "reexport", "require"]),
       cycle_owned_only: (cycles?.scope ?? "domains") === "domains",
-      required: [...(coverage.require ?? configured)],
+      required: [...required],
       configured,
       analyzers: graph.analyzers.map((a) => ({ id: a.id, status: a.status })),
       gaps,

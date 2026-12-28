@@ -204,6 +204,19 @@ describe("comforge verification", () => {
       return undefined;
     });
     expect(extra.asked[0]?.graph?.gaps).toEqual(["1 files of the graph are not in the commit"]);
+    // Nor are the two engines compared over it: only one of them asks what the commit has.
+    const untracked = repository();
+    writeFileSync(path.join(untracked.dir, "src/a/new.ts"), "export const n = 1;\n");
+    const compared = await run(untracked.rt, {
+      ...fake(),
+      action: "compare",
+      scope: undefined,
+      cases: "0",
+    });
+    expect(compared.result.repository).toMatchObject({
+      result: "not-comparable",
+      why: expect.stringContaining("not in the commit"),
+    });
     // A change that Git was told not to look at.
     const hidden = await graphOf(({ dir }) => {
       git(dir, "update-index", "--assume-unchanged", "src/a/x.ts");

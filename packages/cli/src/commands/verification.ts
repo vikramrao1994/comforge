@@ -251,10 +251,11 @@ async function ask(rt: Runtime, o: VerificationOptions): Promise<CommandResult> 
     const foreign = [...used].filter((f) => !tracked.has(f)).length;
     if (git(["rev-parse", "--verify", "HEAD^{commit}"]) !== head)
       return { problem: "the commit changed while it was read; run it again" };
+    const hostGaps = foreign > 0 ? [`${foreign} files of the graph are not in the commit`] : [];
     const projection = v.projectGraph(graph, loaded.policy as Verification.PolicyFacts, {
-      gaps: foreign > 0 ? [`${foreign} files of the graph are not in the commit`] : [],
+      gaps: hostGaps,
     });
-    return { val, repo, loaded, graph, projection };
+    return { hostGaps, val, repo, loaded, graph, projection };
   };
   const question = (
     q: Verification.Question,
@@ -333,7 +334,10 @@ async function ask(rt: Runtime, o: VerificationOptions): Promise<CommandResult> 
     return v.compareReports(engineReport as unknown as Verification.EngineReport, oracle);
   };
   let repositoryResult: Verification.Comparison;
-  if (g.projection.ok) {
+  // Only the oracle is told what the commit has, so there is nothing to compare over other files.
+  if (g.hostGaps.length > 0)
+    repositoryResult = { result: "not-comparable", why: g.hostGaps.join("; ") };
+  else if (g.projection.ok) {
     const engineReport = await val.runArchitecture({
       repo: g.repo,
       loaded: g.loaded,

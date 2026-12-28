@@ -55,6 +55,22 @@ describe("comparing two answers", () => {
       circles: [circle("linux"), circle("windows")],
     });
     expect(compareReports(engine([once], "fail"), both).result).toBe("agree");
+    // Two rounds named once each, which on every system are one group of three packages.
+    const named = (a: string, b: string) => ({
+      type: "cycles",
+      message: `file-level dependency cycle: ${a}/x_linux.go -> ${b}/x_linux.go -> ${a}/x_linux.go`,
+    });
+    const three = (end: string) => {
+      const files = ["p", "q", "r"].map((d) => `${d}/x_${end}.go`);
+      return { files, path: [...files, files[0] as string] };
+    };
+    const groups = oracle({
+      outcome: "counterexample",
+      circles: [three("linux"), three("windows")],
+    });
+    expect(compareReports(engine([named("p", "q"), named("q", "r")], "fail"), groups).result).toBe(
+      "agree",
+    );
     const other = { files: ["r/a.go", "s/b.go"], path: ["r/a.go", "s/b.go", "r/a.go"] };
     expect(
       compareReports(engine([once], "fail"), oracle({ circles: [circle("linux"), other] })).result,
@@ -360,6 +376,9 @@ describe("what the oracle is given", () => {
     expect(gapsOf({ analyzers: partial, diagnostics: failed }, lenient)).toEqual([
       "analyzer typescript calls itself partial and does not say of what",
     ]);
+    // One that says why, in whatever words, is counted under what it says.
+    const why = [{ kind: "unresolved", analyzer: "typescript" }];
+    expect(gapsOf({ analyzers: partial.slice(0, 1), diagnostics: why })).toEqual([]);
     // Facts of the wrong analyzer do not stand for Rust's, and a manifest that failed to parse counts.
     const files = [listed("src/a/1.rs", "rust")];
     const analyzers = [
@@ -384,12 +403,16 @@ describe("what the oracle is given", () => {
       relation: "import",
       resolution: "resolved",
     });
-    const asked = (other: string) =>
+    const asked = (other: string, more: { from?: string; language?: string } = {}) =>
       projectGraph(
         {
           analyzers: [{ id: "go", status: "complete" }],
-          files: [file("a/m.go"), file("a/n.go"), file("c/c.go")],
-          edges: [edge("a/m.go", "ex.com/new"), edge("a/n.go", other)],
+          files: [
+            file("a/m.go"),
+            { ...file(more.from ?? "a/n.go"), language: more.language ?? "go" },
+            file("c/c.go"),
+          ],
+          edges: [edge("a/m.go", "ex.com/new"), edge(more.from ?? "a/n.go", other)],
           diagnostics: [],
         },
         policy({
@@ -405,6 +428,9 @@ describe("what the oracle is given", () => {
         }),
       );
     expect(asked("ex.com/new").ok).toBe(true);
+    // Another language's import of the same file is another path too; another domain's is not asked about.
+    expect(asked("../c/c.go", { from: "a/view.ts", language: "typescript" }).ok).toBe(false);
+    expect(asked("ex.com/old", { from: "c/d.go" }).ok).toBe(true);
     const refused = asked("ex.com/old");
     expect(refused.ok ? [] : refused.unsupported).toEqual([
       "an exception for ex.com/new, whose files are imported by another path as well",
