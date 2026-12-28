@@ -2219,7 +2219,7 @@ export function createDispatcher(options: DispatcherOptions) {
       if (beside.state === "newer" || beside.state === "unknown")
         return hold("delivery-unverified", seen);
       await write(id, (j) =>
-        j.state === "uncertain"
+        same(j)
           ? planned({
               // The pull request first, so the completed event carries it as a delivery's does.
               ...transition(
@@ -4433,7 +4433,14 @@ export function createDispatcher(options: DispatcherOptions) {
   function lastFinished(j: JobRecord): boolean {
     const said = describedBy(j);
     if (said?.completion === undefined) return false;
-    return said === j.attempts.at(-1)?.outcome || said === j.manual?.outcome;
+    const last = j.attempts.at(-1);
+    if (said === last?.outcome) return true;
+    // What a person returned describes the work only until another agent starts on it.
+    const returned = j.manual?.returnedAt;
+    return (
+      said === j.manual?.outcome &&
+      (!last || (!!returned && Date.parse(last.startedAt) <= Date.parse(returned)))
+    );
   }
 
   function nextStep(job: JobRecord): RecoveryAction {
@@ -5230,6 +5237,10 @@ export function createDispatcher(options: DispatcherOptions) {
         let veto: Reason | null = null;
         await guarded((j) => {
           veto = vetoOf(j, agent, true);
+          // Whatever was decided about the attempt before, it is asked once more whether it runs.
+          const previous = j.attempts.at(-1);
+          if (!veto && previous?.process && options.processes.alive(previous.process))
+            veto = "process-unknown";
           if (veto) return null;
           if (!j.authorization) return null;
           const next = transition(
@@ -5322,13 +5333,16 @@ export function createDispatcher(options: DispatcherOptions) {
             // a write after the one that recorded the process. From here on the client is running for
             // everyone: whoever takes the job over finds it by pid and start time, and waits for its end.
             let stopped = false;
+            let holdsUntil = 0;
             await guarded((j) => {
               stopped = j.cancelRequested;
               if (stopped || !j.lease) return null;
-              const expiresAt = isoAt(clock() + config.limits.leaseSeconds * 1000);
-              return { ...j, lease: { ...j.lease, expiresAt } };
+              holdsUntil = clock() + config.limits.leaseSeconds * 1000;
+              return { ...j, lease: { ...j.lease, expiresAt: isoAt(holdsUntil) } };
             });
             if (stopped) throw new Error("cancelled before the client was released");
+            // The write itself may have taken long: a lease that ran out meanwhile releases nothing.
+            if (clock() >= holdsUntil) throw new Error("the lease ran out before the release");
           },
         });
         // Issue #178: the launch's secret values are masked in what is kept, whatever port ran it.
@@ -6112,8 +6126,11 @@ export function createDispatcher(options: DispatcherOptions) {
         next: "recover again once it has ended",
       };
     }
+    let moved = false;
     const j = await write(jobId, (cur) => {
-      if (cur.state !== "uncertain") return null;
+      // Decided on this snapshot: another command may have retried the job, and an agent may run again.
+      moved = cur.state !== job.state || cur.seq !== job.seq;
+      if (moved) return null;
       if (resolution === "completed")
         return planned(
           transition(
@@ -6137,6 +6154,10 @@ export function createDispatcher(options: DispatcherOptions) {
         }),
       );
     });
+    if (moved)
+      fail("conflict", "the job changed while it was looked at: nothing was written; ask again", {
+        state: j.state,
+      });
     await store.release(jobId, { stale: true }).catch(() => {});
     return { jobId, executed: true, evidence, resolution, state: j.state };
   }
@@ -6170,14 +6191,22 @@ export function createDispatcher(options: DispatcherOptions) {
         "this job has no verified head: nothing it verified can be called delivered. Cancel it instead",
         { verifiedHead: verified },
       );
-    if (opts.expectHead !== verified)
-      fail("conflict", "--expect-head does not name the head this job verified", {
-        expected: opts.expectHead,
-        verifiedHead: verified,
-      });
     const found = entryOf(job.candidate.repository);
     const { lifecycle } = portsFor(found.key, found.entry);
     const stage = await lifecycle.status(job.initiative as string).catch(() => null);
+    // The head this job verified, or a newer one that a person verified and delivered from its checkout: the
+    // lifecycle publishes no other, and its record is what is asked.
+    const delivered = opts.expectHead;
+    if (delivered !== verified && delivered !== (stage?.publishedHead ?? null))
+      fail(
+        "conflict",
+        "--expect-head does not name the head this job verified, nor the one the lifecycle published",
+        {
+          expected: opts.expectHead,
+          verifiedHead: verified,
+          lifecyclePublishedHead: stage?.publishedHead ?? null,
+        },
+      );
     if (!stage)
       fail("conflict", "the lifecycle's record of this initiative cannot be read", {
         initiative: job.initiative,
@@ -6197,13 +6226,9 @@ export function createDispatcher(options: DispatcherOptions) {
       );
     if (stage?.pullRequest !== opts.pullRequest)
       fail("conflict", "the lifecycle published this initiative as another pull request", evidence);
-    if (stage?.publishedHead && stage.publishedHead !== verified)
-      fail(
-        "conflict",
-        "the lifecycle published another head than the one this job verified",
-        evidence,
-      );
-    const beside = await besidePublished(job, lifecycle, verified);
+    if (stage?.publishedHead && stage.publishedHead !== delivered)
+      fail("conflict", "the lifecycle published another head than --expect-head names", evidence);
+    const beside = await besidePublished(job, lifecycle, delivered);
     Object.assign(evidence, {
       checkout: beside.state,
       checkoutHead: beside.head,
@@ -6213,7 +6238,7 @@ export function createDispatcher(options: DispatcherOptions) {
       fail(
         "conflict",
         beside.state === "newer"
-          ? "the checkout holds newer work than the head that was published (another commit, or files that are not committed): verify and deliver it from there, or put the checkout back to the published head, then reconcile; or cancel the job"
+          ? "the checkout holds newer work than the head that was published (another commit, or files that are not committed): verify and deliver it with comforge from there, then reconcile with that head; or put the checkout back to the published head; or cancel the job"
           : "the checkout cannot be compared with the published head (its Git configuration or hooks changed since the agent ran, or it cannot be read): look for newer work there, then --confirm that there is none",
         evidence,
       );
@@ -6241,7 +6266,7 @@ export function createDispatcher(options: DispatcherOptions) {
         );
       if (
         remote?.pullRequest &&
-        (remote.pullRequest.number !== opts.pullRequest || remote.pullRequest.headSha !== verified)
+        (remote.pullRequest.number !== opts.pullRequest || remote.pullRequest.headSha !== delivered)
       )
         fail(
           "conflict",
@@ -6250,13 +6275,17 @@ export function createDispatcher(options: DispatcherOptions) {
         );
     }
     if (!opts.execute) return { jobId, executed: false, evidence, resolution: "completed" };
+    let moved = false;
     const j = await write(jobId, (cur) => {
-      if (!["blocked", "failed", "uncertain"].includes(cur.state)) return null;
+      moved = cur.state !== job.state || cur.seq !== job.seq;
+      if (moved) return null;
       return planned({
         ...transition(
           {
             ...cur,
             pullRequest: opts.pullRequest,
+            head: delivered,
+            verifiedHead: delivered,
             ...(cur.manual?.state === "active"
               ? { manual: { ...cur.manual, state: "returned" as const, returnedAt: now() } }
               : {}),
@@ -6264,7 +6293,7 @@ export function createDispatcher(options: DispatcherOptions) {
           "completed",
           now(),
           "reconciled-by-owner",
-          { pullRequest: opts.pullRequest, head: verified as string },
+          { pullRequest: opts.pullRequest, head: delivered },
         ),
         delivery: {
           mode: cur.delivery?.mode ?? cur.authorization?.authorization.delivery ?? "draft",
@@ -6273,6 +6302,10 @@ export function createDispatcher(options: DispatcherOptions) {
         checkpoint: "delivered",
       });
     });
+    if (moved)
+      fail("conflict", "the job changed while it was looked at: nothing was written; ask again", {
+        state: j.state,
+      });
     await store.release(jobId, { stale: true }).catch(() => {});
     return { jobId, executed: true, evidence, resolution: "completed", state: j.state };
   }

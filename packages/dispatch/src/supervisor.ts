@@ -113,34 +113,55 @@ class Bounded {
   }
 }
 
-/** The process's start time as the OS reports it: with the pid, its identity across pid reuse. */
-export function processStartToken(pid: number): string | null {
-  if (process.platform === "win32") return null;
+/** What `ps` says of a start time: null when there is no such process, undefined when it cannot be asked. */
+function askStart(pid: number, zone: { TZ?: string }): string | null | undefined {
   const r = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
     encoding: "utf8",
     timeout: 5000,
-    env: { PATH: "/bin:/usr/bin", LC_ALL: "C" },
+    env: { PATH: "/bin:/usr/bin", LC_ALL: "C", ...zone },
   });
   const out = (r.stdout ?? "").trim();
+  if (r.error || r.status === null) return undefined;
   return r.status === 0 && out.length > 0 ? out : null;
 }
 
-/** Whether a process with this pid and start token still runs (false after pid reuse). */
-export function processAlive(identity: { pid: number; startToken: string | null }): boolean {
+/**
+ * The process's start time as the OS reports it: with the pid, its identity across pid reuse. In UTC: the
+ * time of day changes when the computer changes its zone, the process does not.
+ */
+export function processStartToken(pid: number): string | null {
+  if (process.platform === "win32") return null;
+  return askStart(pid, { TZ: "UTC" }) ?? null;
+}
+
+const answers = (pid: number): boolean => {
   try {
-    process.kill(identity.pid, 0);
+    process.kill(pid, 0);
+    return true;
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === "EPERM";
   }
+};
+
+/**
+ * Whether a process with this pid and start token still runs (false after pid reuse), or something that
+ * it started in its group. What cannot be found out counts as running: nothing is started beside it.
+ */
+export function processAlive(identity: { pid: number; startToken: string | null }): boolean {
+  if (!answers(identity.pid)) return process.platform !== "win32" && answers(-identity.pid);
   if (identity.startToken === null) return true;
-  return processStartToken(identity.pid) === identity.startToken;
+  const now = askStart(identity.pid, { TZ: "UTC" });
+  if (now === undefined || now === identity.startToken) return true;
+  // Recorded before dispatch 0.10.0, in the zone of the computer.
+  return askStart(identity.pid, {}) === identity.startToken;
 }
 
 /**
  * Ends a process group: TERM, then KILL after the grace. Never throws. Returns a function that
- * cancels the pending KILL (called once the group has exited, so a reused pid is never hit).
+ * cancels the pending KILL (called once the group has exited, so a reused pid is never hit). `hold` keeps
+ * this process until then: a command that ends right after would never send the KILL.
  */
-export function terminateGroup(pid: number, graceMs = 10_000): () => void {
+export function terminateGroup(pid: number, graceMs = 10_000, hold = false): () => void {
   const kill = (signal: NodeJS.Signals) => {
     try {
       if (process.platform === "win32") process.kill(pid, signal);
@@ -150,6 +171,15 @@ export function terminateGroup(pid: number, graceMs = 10_000): () => void {
     }
   };
   kill("SIGTERM");
+  if (hold) {
+    const until = Date.now() + graceMs;
+    const looking = setInterval(() => {
+      const gone = !answers(process.platform === "win32" ? pid : -pid);
+      if (!gone && Date.now() >= until) kill("SIGKILL");
+      if (gone || Date.now() >= until) clearInterval(looking);
+    }, 100);
+    return () => clearInterval(looking);
+  }
   const timer = setTimeout(() => kill("SIGKILL"), graceMs);
   timer.unref?.();
   return () => clearTimeout(timer);
@@ -159,7 +189,9 @@ export function terminateGroup(pid: number, graceMs = 10_000): () => void {
  * The gate: reads one line, and becomes the client only if it is the release made for this launch.
  * End-of-file (the dispatcher is gone, or refused) or anything else ends it with nothing started. `read`
  * takes one byte at a time from a pipe, so what follows the line is left for the client as its input.
- * The client and its arguments are positional: nothing of them is parsed by the shell.
+ * The client and its arguments are positional: nothing of them is parsed by the shell. The gate's own
+ * name holds the release, and a shell puts its name before what it says itself: so a client that the system
+ * refuses to start is told from one that ends with the same status.
  */
 const GATE = 'IFS= read -r go && [ "$go" = "$1" ] || exit 97; shift; exec "$@"';
 
@@ -173,12 +205,14 @@ export function runSupervised(spec: ProcessSpec): Promise<ProcessResult> {
     ...(spec.redact ?? []),
   ];
   return new Promise((resolve) => {
-    let child: ChildProcess;
+    let child: ChildProcess | undefined;
     let settled = false;
     let timedOut = false;
     let cancelled = false;
     let cancelKill: (() => void) | null = null;
     let drainTimer: ReturnType<typeof setTimeout> | null = null;
+    const gated = spec.onSpawn !== undefined && process.platform !== "win32";
+    const release = randomBytes(16).toString("hex");
     const finish = (code: number | null, signal: string | null, spawnError: string | null) => {
       if (settled) return;
       settled = true;
@@ -187,26 +221,42 @@ export function runSupervised(spec: ProcessSpec): Promise<ProcessResult> {
       cancelKill?.();
       spec.signal?.removeEventListener("abort", onAbort);
       const out = redact(stdout.text(), secrets);
-      const err = redact(stderr.text(), secrets);
+      const said = stderr.text();
+      const refused = gated && code !== 0 && said.startsWith(`gate-${release}: `);
+      const err = redact(said.replaceAll(`gate-${release}: `, ""), secrets);
+      // Whatever it started in its group ends with it: nothing works on in the checkout unseen.
+      if (child?.pid !== undefined && process.platform !== "win32" && answers(-child.pid))
+        terminateGroup(child.pid, 1000, true);
       resolve({
         code,
         signal,
         timedOut,
         cancelled,
-        spawnError,
+        spawnError: refused ? err.trim().slice(-300) || "it could not be started" : spawnError,
         stdout: out,
         stderr: err,
         truncated: stdout.truncated || stderr.truncated,
         outputDigest: createHash("sha256").update(out).update("\0").update(err).digest("hex"),
       });
     };
+    const stop = () => {
+      if (child?.pid !== undefined && !cancelKill)
+        cancelKill = terminateGroup(child.pid, spec.graceMs ?? 10_000);
+    };
+    const onAbort = () => {
+      cancelled = true;
+      stop();
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stop();
+    }, spec.timeoutMs);
+    timer.unref?.();
     // Behind the gate a missing client would only be seen after the release: it is looked for here.
-    const gated = spec.onSpawn !== undefined && process.platform !== "win32";
-    const release = randomBytes(16).toString("hex");
     try {
       if (gated) accessSync(spec.executable, constants.X_OK);
       const [file, args] = gated
-        ? ["/bin/sh", ["-c", GATE, "comforge-gate", release, spec.executable, ...spec.args]]
+        ? ["/bin/sh", ["-c", GATE, `gate-${release}`, release, spec.executable, ...spec.args]]
         : [spec.executable, [...spec.args]];
       child = spawn(file, args, {
         cwd: spec.cwd,
@@ -220,19 +270,6 @@ export function runSupervised(spec: ProcessSpec): Promise<ProcessResult> {
       finish(null, null, error instanceof Error ? error.message : String(error));
       return;
     }
-    const stop = () => {
-      if (child.pid !== undefined && !cancelKill)
-        cancelKill = terminateGroup(child.pid, spec.graceMs ?? 10_000);
-    };
-    const onAbort = () => {
-      cancelled = true;
-      stop();
-    };
-    const timer = setTimeout(() => {
-      timedOut = true;
-      stop();
-    }, spec.timeoutMs);
-    timer.unref?.();
     if (spec.signal?.aborted) onAbort();
     else spec.signal?.addEventListener("abort", onAbort, { once: true });
     child.stdout?.on("data", (c: Buffer) => stdout.push(c));
@@ -267,6 +304,8 @@ export function runSupervised(spec: ProcessSpec): Promise<ProcessResult> {
       Promise.resolve()
         .then(() => onSpawn(identity))
         .then(give, () => {
+          // It ended by itself meanwhile: its number may be somebody else's by now.
+          if (settled) return;
           cancelled = true;
           give();
           cancelKill?.();
