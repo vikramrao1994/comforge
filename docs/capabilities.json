@@ -80,6 +80,21 @@
       "limits": "docs/guides/audit-repository.md"
     },
     {
+      "id": "model-checking",
+      "label": "Check models of the rules (experimental)",
+      "packages": [
+        "@comforge/verification"
+      ],
+      "cli": [
+        "verification"
+      ],
+      "mcp": [],
+      "guide": "docs/reference/verification-models.md",
+      "demos": [],
+      "recipes": [],
+      "limits": "docs/reference/verification-models.md#limits"
+    },
+    {
       "id": "artifacts",
       "label": "Exchange verified files between agents",
       "packages": [

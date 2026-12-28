@@ -239,6 +239,24 @@ missing or invalid policy. Warnings never fail. `--json` prints the report
 message and remediation, plus coverage per analyzer. It has no timing or host detail, so two runs
 over the same tree and policy are byte-identical.
 
+## Model checking (experimental)
+
+`comforge verification` asks an optional program whether models of Comforge's rules, and this repository's dependency graph, can
+break a rule. It is off until `verification.engine.enabled` is true, needs `@comforge/verification` and an engine that you built
+and pinned ([setup](../../packages/verification/README.md#set-it-up)), and it is advisory: no other command reads its result.
+
+| Command | What it does | Writes |
+|---|---|---|
+| `verification doctor` | whether an engine is configured, unchanged, of the right version and answering; exit 4 if not | nothing |
+| `verification check --scope graph` | this commit's dependency graph, by an oracle independent of `architecture`. The tree must be clean | nothing |
+| `verification check --scope policy`, `--scope dispatcher`, `--scope all` | the bounded models, or everything | nothing |
+| `verification compare` | both engines on this repository's graph and on small random ones; a disagreement comes with the smallest graph that has it | nothing |
+| `verification compare --seed 7 --cases 500` | another series of random graphs, and how many (default 232 and 100, at most 5,000) | nothing |
+
+Exit statuses: `0` only if everything asked was proved, or both engines agreed; `1` a counterexample or a disagreement; `4`
+anything else, a disabled or missing engine included. What each answer means, and what the models leave out:
+[verification models](verification-models.md).
+
 ## Repository health audits
 
 cli 0.29.0+ ([guide](../guides/audit-repository.md)). An audit reads one pinned commit and writes only its own state under

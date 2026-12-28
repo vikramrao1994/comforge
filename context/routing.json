@@ -111,6 +111,36 @@
         "bun test --isolate packages/artifacts/test packages/cli/test/artifacts.test.ts packages/mcp/test/artifacts.test.ts"
       ]
     },
+    "verification-engine": {
+      "label": "@comforge/verification: the optional, experimental model checker",
+      "triggers": [
+        "verification engine",
+        "model checker",
+        "model checking",
+        "counterexample",
+        "bounded model",
+        "blood engine",
+        "independent oracle",
+        "comforge verification"
+      ],
+      "files": [
+        "packages/verification/src",
+        "packages/verification/engine",
+        "packages/cli/src/commands/verification.ts",
+        "tests/verification/conformance.test.ts"
+      ],
+      "skills": [
+        "contributor-package-development",
+        "contributor-security-changes"
+      ],
+      "docs": [
+        "docs/reference/verification-models.md",
+        "docs/decisions/0018-optional-verification-engine.md"
+      ],
+      "validation": [
+        "bun test --isolate packages/verification/test packages/cli/test/verificationEngine.test.ts tests/verification"
+      ]
+    },
     "repository-health": {
       "label": "Repository health audits (`comforge audit`)",
       "triggers": ["audit", "repository health", "health audit", "audit finding", "deep audit", "audit report", "snapshot reader"],

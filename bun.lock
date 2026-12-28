@@ -16,6 +16,7 @@
         "@comforge/ledger": "workspace:*",
         "@comforge/mcp": "workspace:*",
         "@comforge/validation": "workspace:*",
+        "@comforge/verification": "workspace:*",
         "@commitlint/cli": "21.0.2",
         "@commitlint/config-conventional": "21.0.2",
         "@commitlint/types": "21.0.1",
@@ -64,12 +65,14 @@
         "@comforge/dispatch": "0.9.0",
         "@comforge/knowledge": "0.1.2",
         "@comforge/validation": "0.7.1",
+        "@comforge/verification": "0.0.0",
       },
       "optionalPeers": [
         "@comforge/artifacts",
         "@comforge/dispatch",
         "@comforge/knowledge",
         "@comforge/validation",
+        "@comforge/verification",
       ],
     },
     "packages/core": {
@@ -152,6 +155,14 @@
         "web-tree-sitter",
       ],
     },
+    "packages/verification": {
+      "name": "@comforge/verification",
+      "version": "0.0.0",
+      "dependencies": {
+        "@comforge/core": "0.6.0",
+        "zod": "^4.6.6",
+      },
+    },
   },
   "packages": {
     "@axe-core/playwright": ["@axe-core/playwright@4.14.1", "", { "dependencies": { "axe-core": "~4.14.1" }, "peerDependencies": { "playwright-core": ">= 1.0.0" } }, "sha512-cSN1ijrWLnlOof22sPN4RtWGSoPpt7GzOVyOKomyhnPsy1fPNoRdBiJAUziuCRs8KoK50kKufiMUFt7itAuwOg=="],
@@ -211,6 +222,8 @@
     "@comforge/mcp": ["@comforge/mcp@workspace:packages/mcp"],
 
     "@comforge/validation": ["@comforge/validation@workspace:packages/validation"],
+
+    "@comforge/verification": ["@comforge/verification@workspace:packages/verification"],
 
     "@commitlint/cli": ["@commitlint/cli@21.0.2", "", { "dependencies": { "@commitlint/format": "^21.0.1", "@commitlint/lint": "^21.0.2", "@commitlint/load": "^21.0.2", "@commitlint/read": "^21.0.2", "@commitlint/types": "^21.0.1", "tinyexec": "^1.0.0", "yargs": "^18.0.0" }, "bin": { "commitlint": "cli.js" } }, "sha512-YMmfLbqBg+ZRvvmPhc+cilSQFrh/AgzVgCT1U/OifmUZEwPbvCtA8rN//YNaF9d5eoZphxVMGYtmwA2QgQORgg=="],
 
@@ -855,6 +868,8 @@
     "@comforge/mcp/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@comforge/validation/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+
+    "@comforge/verification/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@commitlint/config-validator/@commitlint/types": ["@commitlint/types@21.3.0", "", { "dependencies": { "conventional-commits-parser": "^7.0.0", "picocolors": "^1.1.1" } }, "sha512-3tg5Ea8vNvA1a1oBoyTcRXNJwVWZec9LBxud8XYmljNeYtya2ZToaGUyFlAfctiHIHDmf1Ijq5F8zXmnEY9r2w=="],
 

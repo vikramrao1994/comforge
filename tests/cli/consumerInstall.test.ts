@@ -127,6 +127,7 @@ describe("@comforge/cli installed from its distribution tarball", () => {
       "@comforge/dispatch": { optional: true },
       "@comforge/knowledge": { optional: true },
       "@comforge/validation": { optional: true },
+      "@comforge/verification": { optional: true },
     });
     expect(Object.keys(manifest.dependencies)).not.toContain("@comforge/validation");
     expect(Object.keys(manifest.dependencies)).not.toContain("@comforge/knowledge");
@@ -148,6 +149,9 @@ describe("@comforge/cli installed from its distribution tarball", () => {
     const dispatcher = spawnSync(runtime, [bin, "dispatch", "status", "--json"], { cwd: repo, env, encoding: "utf8" });
     expect(dispatcher.status).toBe(2);
     expect(JSON.parse(dispatcher.stderr.slice(dispatcher.stderr.indexOf("{"))).detail.reason).toBe("dispatch-not-installed");
+    const models = spawnSync(runtime, [bin, "verification", "doctor", "--json"], { cwd: repo, env, encoding: "utf8" });
+    expect(models.status).toBe(2);
+    expect(JSON.parse(models.stderr.slice(models.stderr.indexOf("{"))).detail.reason).toBe("verification-not-installed");
     // Every other command still starts: nothing knowledge-related is loaded for it.
     const other = spawnSync(runtime, [bin, "capabilities", "--json"], { cwd: repo, env, encoding: "utf8" });
     expect(other.status).toBe(0);

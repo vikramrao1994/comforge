@@ -26,6 +26,7 @@ export const PACKAGE_IDS = [
   "validation",
   "artifacts",
   "dispatch",
+  "verification",
   "cli",
   "mcp",
 ] as const;
@@ -194,6 +195,28 @@ export const PACKAGES: Readonly<Record<PackageName, PackageProfile>> = {
     // Not installed by a downstream consumer; adoption is a consumer's own decision.
     consumedDownstream: false,
     versionConstant: { file: "src/index.ts", name: "DISPATCH_VERSION" },
+  },
+  // Optional and experimental: the CLI loads it for `comforge verification`; the engine is not in it.
+  "@comforge/verification": {
+    id: "verification",
+    name: "@comforge/verification",
+    dir: "packages/verification",
+    example: "examples/verification-consumer",
+    tagPrefix: "verification/v",
+    releaseBranch: "releases/verification",
+    assets: {
+      ".github/workflows/npm-publish-verification.yml": `${ASSETS_DIR}/npm-publish-verification.yml`,
+      ...NPM_HELPER,
+    },
+    npmWorkflow: ".github/workflows/npm-publish-verification.yml",
+    pinDir: "releases/baseline/verification",
+    dependsOn: ["@comforge/core"],
+    tests: ["packages/verification/test"],
+    consumedDownstream: false,
+    versionConstant: {
+      file: "packages/verification/src/contracts.ts",
+      name: "VERIFICATION_VERSION",
+    },
   },
   "@comforge/cli": {
     id: "cli",

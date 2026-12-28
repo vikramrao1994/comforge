@@ -1,0 +1,45 @@
+/** What each scope asks: the models, and the bounds in which each is walked to its end. */
+import type { Bounds, ModelId, Scope } from "./contracts.ts";
+
+export interface Question {
+  readonly model: ModelId;
+  readonly bounds: Bounds;
+  /** What a proof within these bounds says, and what it leaves open. */
+  readonly says: string;
+}
+
+const BOUNDS: Bounds = { candidates: 3, jobs: 1, workers: 2, attempts: 3, concurrent: 2 };
+
+export const QUESTIONS: Readonly<Record<Scope, readonly Question[]>> = {
+  graph: [
+    {
+      model: "graph-policy/v1",
+      bounds: BOUNDS,
+      says: "no import breaks a domain rule and no file is in a circle, by the facts the analyzers gave",
+    },
+  ],
+  policy: [
+    {
+      model: "policy-relaxation/v1",
+      bounds: BOUNDS,
+      says: "a weakening policy change is accepted only with authority for exactly that candidate; signatures are assumed checked",
+    },
+  ],
+  dispatcher: [
+    {
+      model: "dispatcher-lifecycle/v1",
+      bounds: BOUNDS,
+      says: "one job, two workers, three attempts: one agent at a time, launches with a grant, one delivery of checked work, no write without the lease",
+    },
+    {
+      model: "dispatcher-lifecycle/v1",
+      bounds: { ...BOUNDS, jobs: 2, attempts: 1, concurrent: 1 },
+      says: "the same for two jobs and two workers with one attempt each and one job at a time",
+    },
+    {
+      model: "dispatcher-completion/v1",
+      bounds: BOUNDS,
+      says: "a completed job has no newer work that nobody checked",
+    },
+  ],
+};

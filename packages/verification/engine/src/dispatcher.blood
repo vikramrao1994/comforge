@@ -1,0 +1,372 @@
+namespace comforge
+
+// dispatcher-lifecycle/v1: jobs of the local dispatcher, the workers that take them, the agent each
+// launch starts, and the one delivery that must not happen twice.
+//
+// From packages/dispatch (model.ts, store.ts, dispatcher.ts) and the lifecycle's delivery. A worker
+// remembers its claim and may be late: every write of it is fenced by the lease. A crash
+// makes a worker forget, and its agent may live on. `weaken` names one guard to leave out.
+//
+// Two questions are asked of it, one model id each. dispatcher-lifecycle/v1: one agent, one owner, one
+// delivery, launches with a grant, deliveries of checked work. dispatcher-completion/v1: whether a job can
+// be completed while its last attempt left work that nobody checked. It can (issue #232): `recover`
+// completes on any published stage and does not compare heads. `compare_heads` is the guard that it lacks.
+//
+// Not modelled: time (a lease may expire at any moment while it is held), discovery, manual takeover,
+// automatic recovery, verification secrets, more than one grant after the first.
+
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub enum Phase { Ready, Claimed, Preparing, Running, Verifying, Delivering, Completed, Blocked, Failed, Cancelled, Uncertain }
+
+/// What the lifecycle's ledger knows of the write that publishes: nothing, that its answer was lost, or
+/// that it happened.
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub enum Sent { No, Unknown, Yes }
+
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub struct Job {
+    phase: Phase,
+    attempts: u32,
+    launches_left: u32,
+    grant: bool,
+    regranted: bool,
+    cancel: bool,
+    /// Agents of this job that are alive, whoever remembers them.
+    agents: u32,
+    /// Whether the work of the last launch passed verification.
+    verified: bool,
+    sent: Sent,
+    /// How often the remote side really took the delivery.
+    delivered: u32,
+    delivered_unchecked: bool,
+    launched_without_grant: bool,
+    /// A worker changed the job after its lease was gone.
+    late_write: bool,
+}
+
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub struct Worker {
+    job: u32,
+    /// Whether its claim is still the last one and unexpired. The store compares numbered tokens; which
+    /// number it is decides nothing, so it is not kept: that would only multiply equal states.
+    current: bool,
+}
+
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub struct DispatchState { a: Job, b: Job, v: Worker, w: Worker }
+
+@derive(Copy, Eq, Ord, Hash)
+pub enum Step {
+    Claim { worker: u32, job: u32 },
+    Prepare { worker: u32 },
+    Launch { worker: u32 },
+    Verify { worker: u32 },
+    Judge { worker: u32, pass: bool },
+    Deliver { worker: u32, taken: bool, answered: bool },
+    HonourCancel { worker: u32 },
+    Notice { worker: u32 },
+    Crash { worker: u32 },
+    AgentEnds { job: u32 },
+    LeaseExpires { job: u32 },
+    Cancel { job: u32 },
+    Revoke { job: u32 },
+    Regrant { job: u32 },
+    Retry { job: u32 },
+    ReconcileWrites { job: u32 },
+    Recover { job: u32, confirm: bool },
+}
+
+@derive(Copy)
+pub struct Dispatcher { completion: bool, compare_heads: bool, weaken: u32, jobs: u32, workers: u32, attempts: u32, concurrent: u32 }
+
+pub const DISPATCH_GUARDS: [str; 8] = ["claim-ready-only", "fencing", "launch-grant", "completion-evidence", "delivery-resolved", "retry-held-only", "recover-agent-ended", "concurrency"]
+
+/// No job: a worker that holds nothing.
+const IDLE: u32 = 9u32
+
+fn Dispatcher.keeps(m: Dispatcher, guard: u32) -> bool { m.weaken != guard + 1u32 }
+
+/// Nobody's claim on this job holds any more: the lease expired, or somebody else took it.
+fn expire_claims(s: DispatchState, j: u32) -> DispatchState {
+    let out = s
+    if out.v.job == j { out.v.current = false }
+    if out.w.job == j { out.w.current = false }
+    out
+}
+
+fn active(p: Phase) -> bool {
+    p == Phase.Claimed || p == Phase.Preparing || p == Phase.Running || p == Phase.Verifying || p == Phase.Delivering
+}
+fn job_of(s: DispatchState, j: u32) -> Job { if j == 0u32 { s.a } else { s.b } }
+fn with_job(s: DispatchState, j: u32, n: Job) -> DispatchState {
+    let out = s
+    if j == 0u32 { out.a = n } else { out.b = n }
+    out
+}
+fn worker_of(s: DispatchState, w: u32) -> Worker { if w == 0u32 { s.v } else { s.w } }
+fn with_worker(s: DispatchState, w: u32, n: Worker) -> DispatchState {
+    let out = s
+    if w == 0u32 { out.v = n } else { out.w = n }
+    out
+}
+/// Active or uncertain: an uncertain job's agent may still run, so it keeps its place.
+fn occupied(s: DispatchState) -> u32 {
+    let n = 0u32
+    for j in [s.a, s.b] { if active(j.phase) || j.phase == Phase.Uncertain { n += 1u32 } }
+    n
+}
+
+/// A held job after its worker let go: a cancel that the owner asked for is honoured.
+fn settle(j: Job, to: Phase) -> Job {
+    let n = j
+    n.phase = if j.cancel && to != Phase.Uncertain && to != Phase.Completed { Phase.Cancelled } else { to }
+    if n.phase == Phase.Cancelled || n.phase == Phase.Completed { n.cancel = false }
+    n
+}
+
+/// One step of a worker that believes it holds a job, or nothing when it is not that step's turn.
+fn work(m: Dispatcher, s: DispatchState, w: u32, a: Step) -> Option<DispatchState> {
+    let me = worker_of(s, w)
+    if me.job == IDLE { return .None }
+    let j = job_of(s, me.job)
+    // The write is refused when the lease is not this claim's any more.
+    let holds = me.current && active(j.phase)
+    if m.keeps(1u32) && !holds { return .None }
+    let n = j
+    if !holds { n.late_write = true }
+    let free = Worker { job: IDLE, current: false }
+    let done = true
+    match a {
+        Step.Prepare { .. } => {
+            if j.phase != Phase.Claimed { return .None }
+            if j.grant { n.phase = .Preparing; done = false } else { n = settle(n, .Blocked) }
+        },
+        Step.Launch { .. } => {
+            if j.phase != Phase.Preparing { return .None }
+            if m.keeps(2u32) && (!j.grant || j.launches_left == 0u32) {
+                n = settle(n, .Blocked)
+            } else {
+                n.launched_without_grant = !j.grant || j.launches_left == 0u32
+                n.phase = .Running
+                n.attempts += 1u32
+                if n.launches_left > 0u32 { n.launches_left -= 1u32 }
+                n.agents += 1u32
+                n.verified = false
+                done = false
+            }
+        },
+        Step.Verify { .. } => {
+            if j.phase != Phase.Running || j.agents > 0u32 { return .None }
+            n.phase = .Verifying
+            done = false
+        },
+        Step.Judge { pass, .. } => {
+            if j.phase != Phase.Verifying { return .None }
+            if pass || !m.keeps(3u32) {
+                n.verified = pass
+                if j.grant { n.phase = .Delivering; done = false } else { n = settle(n, .Blocked) }
+            } else { n = settle(n, .Failed) }
+        },
+        Step.Deliver { taken, answered, .. } => {
+            if j.phase != Phase.Delivering { return .None }
+            if j.sent == Sent.Yes || (j.sent == Sent.Unknown && m.keeps(4u32)) {
+                // Nothing is sent: it is there already, or an earlier write is unresolved.
+                if !taken || !answered { return .None }
+                n = settle(n, if j.sent == Sent.Yes { Phase.Completed } else { Phase.Blocked })
+            } else {
+                if taken {
+                    n.delivered += 1u32
+                    n.delivered_unchecked = j.delivered_unchecked || !j.verified
+                }
+                if answered {
+                    if taken { n.sent = .Yes }
+                    n = settle(n, if taken { Phase.Completed } else { Phase.Blocked })
+                } else {
+                    n.sent = .Unknown
+                    n.phase = .Uncertain
+                }
+            }
+        },
+        Step.HonourCancel { .. } => {
+            if !j.cancel || j.phase == Phase.Delivering { return .None }
+            n.agents = 0u32
+            n = settle(n, .Cancelled)
+        },
+        _ => return .None,
+    }
+    let out = with_job(s, me.job, n)
+    .Some(if done { with_worker(out, w, free) } else { out })
+}
+
+fn advance(m: Dispatcher, s: DispatchState, a: Step) -> Option<DispatchState> {
+    match a {
+        Step.Claim { worker, job } => {
+            let j = job_of(s, job)
+            if worker_of(s, worker).job != IDLE || j.cancel { return .None }
+            let open = j.phase == Phase.Ready || (!m.keeps(0u32) && active(j.phase))
+            if !open || (m.keeps(7u32) && occupied(s) >= m.concurrent) { return .None }
+            let n = j
+            n.phase = .Claimed
+            return .Some(with_worker(with_job(expire_claims(s, job), job, n), worker, Worker { job, current: true }))
+        },
+        Step.Notice { worker } => {
+            // It finds its lease gone and lets go.
+            let me = worker_of(s, worker)
+            if me.job == IDLE { return .None }
+            if me.current && active(job_of(s, me.job).phase) { return .None }
+            return .Some(with_worker(s, worker, Worker { job: IDLE, current: false }))
+        },
+        Step.Crash { worker } => {
+            if worker_of(s, worker).job == IDLE { return .None }
+            return .Some(with_worker(s, worker, Worker { job: IDLE, current: false }))
+        },
+        Step.AgentEnds { job } => {
+            let n = job_of(s, job)
+            if n.agents == 0u32 { return .None }
+            n.agents -= 1u32
+            return .Some(with_job(s, job, n))
+        },
+        Step.LeaseExpires { job } => {
+            let j = job_of(s, job)
+            if !active(j.phase) { return .None }
+            return .Some(with_job(expire_claims(s, job), job, settle(j, if j.phase == Phase.Claimed { Phase.Ready } else { Phase.Uncertain })))
+        },
+        Step.Cancel { job } => {
+            let n = job_of(s, job)
+            if n.cancel || n.phase == Phase.Completed || n.phase == Phase.Cancelled { return .None }
+            if active(n.phase) || n.phase == Phase.Uncertain { n.cancel = true } else { n.phase = .Cancelled }
+            return .Some(with_job(s, job, n))
+        },
+        Step.Revoke { job } => {
+            let n = job_of(s, job)
+            if !n.grant { return .None }
+            n.grant = false
+            return .Some(with_job(s, job, n))
+        },
+        Step.Regrant { job } => {
+            let n = job_of(s, job)
+            let open = n.phase == Phase.Ready || n.phase == Phase.Blocked || n.phase == Phase.Failed
+            if n.regranted || n.grant || !open { return .None }
+            n.grant = true
+            n.regranted = true
+            n.launches_left = m.attempts
+            return .Some(with_job(s, job, n))
+        },
+        Step.Retry { job } => {
+            let n = job_of(s, job)
+            let held = n.phase == Phase.Blocked || n.phase == Phase.Failed || (!m.keeps(5u32) && n.phase == Phase.Uncertain)
+            if !held || n.cancel || !n.grant || n.attempts >= m.attempts { return .None }
+            n.phase = .Ready
+            return .Some(with_job(s, job, n))
+        },
+        Step.ReconcileWrites { job } => {
+            let n = job_of(s, job)
+            if n.sent != Sent.Unknown || active(n.phase) { return .None }
+            n.sent = if n.delivered > 0u32 { Sent.Yes } else { Sent.No }
+            return .Some(with_job(s, job, n))
+        },
+        Step.Recover { job, confirm } => {
+            let j = job_of(s, job)
+            if j.phase != Phase.Uncertain || (j.agents > 0u32 && m.keeps(6u32)) { return .None }
+            if j.sent == Sent.Yes {
+                if confirm { return .None }
+                let newer = m.compare_heads && !j.verified
+                return .Some(with_job(s, job, settle(j, if newer { Phase.Blocked } else { Phase.Completed })))
+            }
+            if (j.sent == Sent.Unknown) != confirm { return .None }
+            return .Some(with_job(s, job, settle(j, .Blocked)))
+        },
+        Step.Prepare { worker } => work(m, s, worker, a),
+        Step.Launch { worker } => work(m, s, worker, a),
+        Step.Verify { worker } => work(m, s, worker, a),
+        Step.Judge { worker, .. } => work(m, s, worker, a),
+        Step.Deliver { worker, .. } => work(m, s, worker, a),
+        Step.HonourCancel { worker } => work(m, s, worker, a),
+    }
+}
+
+impl verify.Named<Step> for Dispatcher {
+    fn action_name(_m: Self, a: Step) -> str {
+        match a {
+            Step.Claim { worker, job } => "worker ${worker + 1u32} claims job ${job + 1u32}",
+            Step.Prepare { worker } => "worker ${worker + 1u32} prepares",
+            Step.Launch { worker } => "worker ${worker + 1u32} launches the agent",
+            Step.Verify { worker } => "worker ${worker + 1u32} verifies",
+            Step.Judge { worker, pass } => "worker ${worker + 1u32}: verification ${if pass { "passes" } else { "fails" }}",
+            Step.Deliver { worker, taken, answered } => "worker ${worker + 1u32} delivers: ${if taken { "taken" } else { "not taken" }}, ${if answered { "answered" } else { "no answer" }}",
+            Step.HonourCancel { worker } => "worker ${worker + 1u32} stops for the cancel",
+            Step.Notice { worker } => "worker ${worker + 1u32} finds its lease gone",
+            Step.Crash { worker } => "worker ${worker + 1u32} crashes",
+            Step.AgentEnds { job } => "an agent of job ${job + 1u32} ends",
+            Step.LeaseExpires { job } => "the lease of job ${job + 1u32} expires",
+            Step.Cancel { job } => "the owner cancels job ${job + 1u32}",
+            Step.Revoke { job } => "the owner revokes the grant of job ${job + 1u32}",
+            Step.Regrant { job } => "the owner grants job ${job + 1u32} again",
+            Step.Retry { job } => "the owner retries job ${job + 1u32}",
+            Step.ReconcileWrites { job } => "the writes of job ${job + 1u32} are reconciled",
+            Step.Recover { job, confirm } => "the owner recovers job ${job + 1u32}${if confirm { ", confirming that it ended" } else { "" }}",
+        }
+    }
+}
+
+impl verify.Model<DispatchState, Step> for Dispatcher {
+    fn init(m: Self, mut out: Vec<DispatchState>) {
+        let fresh = Job {
+            phase: .Ready, attempts: 0u32, launches_left: m.attempts, grant: true, regranted: false, cancel: false,
+            agents: 0u32, verified: false, sent: .No, delivered: 0u32, delivered_unchecked: false, launched_without_grant: false, late_write: false,
+        }
+        let idle = Worker { job: IDLE, current: false }
+        let none = fresh
+        none.phase = .Cancelled
+        out.push(DispatchState { a: fresh, b: if m.jobs > 1u32 { fresh } else { none }, v: idle, w: idle })
+    }
+    fn actions(m: Self, s: DispatchState, mut out: Vec<Step>) {
+        let all: Vec<Step> = []
+        for i in 0..m.workers.to_u64() {
+            let worker = i.to_u32()
+            for j in 0..m.jobs.to_u64() { all.push(Step.Claim { worker, job: j.to_u32() }) }
+            all.push(Step.Prepare { worker })
+            all.push(Step.Launch { worker })
+            all.push(Step.Verify { worker })
+            all.push(Step.HonourCancel { worker })
+            all.push(Step.Notice { worker })
+            all.push(Step.Crash { worker })
+            for yes in BOTH {
+                all.push(Step.Judge { worker, pass: yes })
+                for answered in BOTH { all.push(Step.Deliver { worker, taken: yes, answered }) }
+            }
+        }
+        for i in 0..m.jobs.to_u64() {
+            let job = i.to_u32()
+            all.push(Step.AgentEnds { job })
+            all.push(Step.LeaseExpires { job })
+            all.push(Step.Cancel { job })
+            all.push(Step.Revoke { job })
+            all.push(Step.Regrant { job })
+            all.push(Step.Retry { job })
+            all.push(Step.ReconcileWrites { job })
+            for confirm in BOTH { all.push(Step.Recover { job, confirm }) }
+        }
+        for a in all { if advance(m, s, a) is .Some(_) { out.push(a) } }
+    }
+    fn step(m: Self, s: DispatchState, a: Step) -> Option<DispatchState> { advance(m, s, a) }
+    fn check(m: Self, s: DispatchState, mut broken: Vec<verify.FailureId>) {
+        if m.completion {
+            for j in [s.a, s.b] {
+                if j.phase == Phase.Completed && !j.verified { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("completed-over-unchecked-work"))) }
+            }
+            return
+        }
+        for j in [s.a, s.b] {
+            if j.agents > 1u32 { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("two-agents"))) }
+            if j.launched_without_grant { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("launch-without-grant"))) }
+            if j.delivered_unchecked || (j.phase == Phase.Completed && j.sent != Sent.Yes) { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("completed-without-evidence"))) }
+            if j.delivered > 1u32 { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("delivered-twice"))) }
+            if j.late_write { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("write-without-lease"))) }
+            if j.attempts > m.attempts { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("too-many-attempts"))) }
+        }
+        let same = s.v.job != IDLE && s.v.job == s.w.job && s.v.current && s.w.current
+        if same { broken.push(verify.FailureId.invariant("job", verify.FailureKind.Custom("two-owners"))) }
+        if occupied(s) > m.concurrent { broken.push(verify.FailureId.invariant("dispatcher", verify.FailureKind.Custom("too-many-at-once"))) }
+    }
+}

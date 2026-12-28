@@ -57,7 +57,7 @@ How it works and why: [architecture](concepts/architecture.md) ·
 
 Exact and complete: [CLI](reference/cli.md) · [MCP](reference/mcp.md) ·
 [TypeScript API](reference/api.md) · [configuration](reference/configuration.md) ·
-[errors and exit codes](reference/errors.md) · [compatibility](reference/compatibility.md) ·
+[errors and exit codes](reference/errors.md) · [verification models](reference/verification-models.md) · [compatibility](reference/compatibility.md) ·
 [core walkthrough](reference/core.md) · [which interface to use](reference/tool-selection.md) ·
 [capability registry](capabilities.json) (every command and tool, mapped to its guide, demo and
 limits) · [index](reference/README.md)

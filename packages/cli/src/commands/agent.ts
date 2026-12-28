@@ -203,6 +203,15 @@ export const COMMANDS = [
     dryRunByDefault: false,
   },
   {
+    name: "verification",
+    usage:
+      "verification <doctor|check|compare> [--scope graph|policy|dispatcher|all] [--seed N] [--cases N]",
+    summary:
+      "Experimental and off by default (optional @comforge/verification and an engine the owner builds and pins): an independent oracle for domain rules and cycles, and bounded models of policy changes and the dispatcher. check needs --scope; compare asks both engines the same graphs. proved is said of a model within stated bounds. Advisory: it approves nothing, and whatever is not a proof exits 4, a counterexample 1.",
+    writes: "none",
+    dryRunByDefault: false,
+  },
+  {
     name: "security",
     usage:
       "security <check|validate|explain|doctor|baseline> [--base REF [--head REF]] [--policy PATH] [--sarif FILE,…] [--require-trusted-policy] [--reason TEXT]",

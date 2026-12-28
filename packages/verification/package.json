@@ -1,0 +1,30 @@
+{
+  "name": "@comforge/verification",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Optional, experimental model checking for Comforge: an independent oracle for dependency rules and bounded models of policy changes and the dispatcher, run by a separately built, digest-pinned engine. It never approves, blocks or replaces validation.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vikramrao1994/comforge.git",
+    "directory": "packages/verification"
+  },
+  "homepage": "https://github.com/vikramrao1994/comforge/tree/main/packages/verification#readme",
+  "bugs": {
+    "url": "https://github.com/vikramrao1994/comforge/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@comforge/core": "0.6.0",
+    "zod": "^4.6.6"
+  },
+  "engines": {
+    "node": ">=22.18",
+    "bun": ">=1.4"
+  }
+}

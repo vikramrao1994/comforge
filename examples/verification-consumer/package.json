@@ -1,0 +1,19 @@
+{
+  "name": "acme-verification-consumer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Independent example consumer of @comforge/verification: a graph projected and compared, a missing engine told apart from a proof, and a stale report recognized, with synthetic data and no engine.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "start:bun": "bun src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@comforge/verification": "0.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "*",
+    "typescript": "*"
+  }
+}

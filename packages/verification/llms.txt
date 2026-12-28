@@ -1,0 +1,17 @@
+# @comforge/verification
+
+> Optional, experimental model checking for Comforge: an independent oracle for dependency rules and bounded models of policy changes and the dispatcher, run by a separately built engine that the owner pins by digest. This file is guidance for coding agents; it is not a permission or authorization mechanism.
+
+Rules for an agent using or integrating this library:
+
+- A report is evidence about a model within stated bounds. Never present `proved` as a proof of the code, as an approval or as a passed validation, and always name the bounds.
+- `inconclusive`, `unsupported` and `error` are not successes. Never raise a limit, narrow a scope or drop a rule to turn one into `proved` without saying so.
+- Never install, build, download or replace the engine, and never edit `~/.config/comforge/verification.json`: which program runs is the owner's decision.
+- A disagreement between the two engines does not say which is wrong. Report the reproducer; do not change a policy or the source because of it.
+- A counterexample is a sequence in the model. Reproduce it against the real code before you call it a defect.
+- `weaken` leaves a guard out of a model to test that it is needed. A report with `weakened` set says nothing about Comforge.
+
+## Docs
+
+- [README](README.md): scopes, outcomes, setup, trust and limits
+- [License](LICENSE): Apache License, Version 2.0

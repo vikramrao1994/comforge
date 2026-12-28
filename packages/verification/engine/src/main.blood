@@ -1,0 +1,178 @@
+namespace comforge
+
+// One request on stdin, one reply on stdout. The host checks both ends (src/protocol.ts); this end
+// refuses what it does not know and never says `proved` of a space that it did not walk to its end.
+
+@derive(std.Json)
+struct Bounds { max_states: u64, candidates: u32, jobs: u32, workers: u32, attempts: u32, concurrent: u32 }
+
+/// `weaken`: 0, or the number of the guard a model leaves out (`guards` in the reply names them).
+@derive(std.Json)
+struct Request { protocol: u32, model: str, weaken: u32, bounds: Bounds, graph: Option<GraphIn> }
+
+/// The state after an action; the first has none.
+@derive(std.Json)
+struct StepOut { action: str, policy: Option<PolicyState>, dispatcher: Option<DispatchState> }
+
+@derive(std.Json)
+struct Reply {
+    protocol: u32,
+    /// This program's version (src/contracts.ts, ENGINE).
+    engine: str,
+    model: str,
+    outcome: str,
+    reason: str,
+    property: str,
+    guards: Vec<str>,
+    states: u64,
+    transitions: u64,
+    depth: u64,
+    /// How many states reach what the property is about: 0 would make a proof empty.
+    relevant: u64,
+    witness: Vec<StepOut>,
+    graph: Option<GraphOut>,
+}
+
+const PROTOCOL: u32 = 1u32
+const MAX_INPUT: u64 = 67108864
+
+fn blank(model: str, outcome: str, reason: str) -> Reply {
+    Reply {
+        protocol: PROTOCOL, engine: "0.1.0", model: model.clone(), outcome: outcome.clone(), reason: reason.clone(), property: "", guards: [],
+        states: 0, transitions: 0, depth: 0, relevant: 0, witness: [], graph: .None,
+    }
+}
+
+/// The verdict of a walk, in the words of the protocol. The steps are filled in by the caller.
+fn told<A>(mut r: Reply, verdict: verify.Proof<A>) {
+    match verdict {
+        verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, depth, .. } } => {
+            r.outcome = if r.relevant > 0 { "proved" } else { "inconclusive" }
+            if r.relevant == 0 { r.reason = "no state reaches what the property is about" }
+            r.states = states
+            r.transitions = edges
+            r.depth = depth.to_u64()
+        },
+        verify.Proof.Bounded { states, edges, depth, .. } => {
+            r.outcome = "inconclusive"
+            r.reason = "the state limit was reached before every state was seen"
+            r.states = states
+            r.transitions = edges
+            r.depth = depth.to_u64()
+        },
+        verify.Proof.Violated { id, .. } => {
+            r.outcome = "counterexample"
+            r.property = id.text()
+        },
+        _ => {
+            r.outcome = "inconclusive"
+            r.reason = "the checker gave no verdict"
+        },
+    }
+}
+
+fn run_policy(q: Request) -> Reply {
+    let r = blank(q.model, "error", "")
+    for g in POLICY_GUARDS { r.guards.push(g.clone()) }
+    if q.weaken.to_u64() > POLICY_GUARDS.len() || q.bounds.candidates == 0u32 || q.bounds.candidates > 4u32 { return blank(q.model, "unsupported", "bounds") }
+    let m = PolicyModel { weaken: q.weaken, candidates: q.bounds.candidates }
+    let sp = verify.spec<PolicyModel, PolicyState, PolicyAction>(m)
+    let found = sp.try_explore(.{ name: "policy", max_states: .Some(q.bounds.max_states) })
+    for i in 0..found.space.states_len() {
+        if found.space.get_cloned(i) is .Some(s) { if s.verdict == Verdict.Accepted && (s.change.relaxes || s.change.unknown || s.change.drops_coverage) { r.relevant += 1 } }
+    }
+    told(mut r, found.verdict)
+    r.states = found.space.states_len()
+    r.transitions = found.space.generated_edges()
+    if found.verdict is verify.Proof.Violated { witness: verify.Witness.Trace { steps, .. }, .. } {
+        // The walk does not say where it began: the steps are taken from each start, and the first
+        // that ends in the violation is the witness.
+        let roots: Vec<PolicyState> = []
+        verify.Model.init(m, mut roots)
+        for root in roots {
+            let s = root
+            let legal = true
+            let told: Vec<StepOut> = [StepOut { action: "", policy: .Some(s), dispatcher: .None }]
+            for a in steps {
+                if verify.Model.step(m, s, a) is .Some(n) { s = n } else { legal = false }
+                told.push(StepOut { action: verify.Named.action_name(m, a), policy: .Some(s), dispatcher: .None })
+            }
+            let broken: Vec<verify.FailureId> = []
+            verify.Model.check(m, s, mut broken)
+            if legal && broken.len() > 0 {
+                r.witness = told
+                break
+            }
+        }
+        r.depth = steps.len()
+        if r.witness.len() == 0 { return blank(q.model, "error", "the witness does not replay") }
+    }
+    r
+}
+
+fn run_dispatcher(q: Request) -> Reply {
+    let r = blank(q.model, "error", "")
+    if q.model == "dispatcher-completion/v1" { r.guards.push("compare-heads") } else { for g in DISPATCH_GUARDS { r.guards.push(g.clone()) } }
+    let b = q.bounds
+    let fits = b.jobs >= 1u32 && b.jobs <= 2u32 && b.workers >= 1u32 && b.workers <= 2u32 && b.attempts >= 1u32 && b.attempts <= 5u32 && b.concurrent >= 1u32
+    if q.weaken.to_u64() > DISPATCH_GUARDS.len() || !fits { return blank(q.model, "unsupported", "bounds") }
+    // The completion model has one guard, and it is one that the dispatcher does not have: 1 adds it.
+    let completion = q.model == "dispatcher-completion/v1"
+    if completion && q.weaken > 1u32 { return blank(q.model, "unsupported", "bounds") }
+    let m = Dispatcher { completion, compare_heads: completion && q.weaken == 1u32, weaken: if completion { 0u32 } else { q.weaken }, jobs: b.jobs, workers: b.workers, attempts: b.attempts, concurrent: b.concurrent }
+    let sp = verify.spec<Dispatcher, DispatchState, Step>(m)
+    let found = sp.try_explore(.{ name: "dispatcher", max_states: .Some(b.max_states) })
+    for i in 0..found.space.states_len() {
+        if found.space.get_cloned(i) is .Some(s) { if s.a.phase == Phase.Completed && s.a.delivered == 1u32 { r.relevant += 1 } }
+    }
+    told(mut r, found.verdict)
+    r.states = found.space.states_len()
+    r.transitions = found.space.generated_edges()
+    if found.verdict is verify.Proof.Violated { witness: verify.Witness.Trace { steps, .. }, .. } {
+        let roots: Vec<DispatchState> = []
+        verify.Model.init(m, mut roots)
+        let s = roots[0]
+        r.witness.push(StepOut { action: "", policy: .None, dispatcher: .Some(s) })
+        for a in steps {
+            if verify.Model.step(m, s, a) is .Some(n) { s = n }
+            r.witness.push(StepOut { action: verify.Named.action_name(m, a), policy: .None, dispatcher: .Some(s) })
+        }
+        r.depth = steps.len()
+    }
+    r
+}
+
+fn run_graph(q: Request) -> Reply {
+    if q.weaken != 0u32 { return blank(q.model, "unsupported", "this model has no guard to leave out") }
+    let .Some(g) = q.graph else { return blank(q.model, "error", "no graph") }
+    let out = judge_graph(g)
+    let r = blank(q.model, "proved", "")
+    if out.imports.len() + out.circles.len() > 0 {
+        r.outcome = "counterexample"
+    } else if out.gaps.len() > 0 {
+        r.outcome = "inconclusive"
+        r.reason = "the facts are incomplete"
+    }
+    r.states = out.files
+    r.transitions = out.edges
+    r.relevant = out.judged_edges
+    r.graph = .Some(out)
+    r
+}
+
+fn answer(q: Request) -> Reply {
+    if q.protocol != PROTOCOL { return blank(q.model, "error", "protocol") }
+    if q.model == "graph-policy/v1" { return run_graph(q) }
+    if q.model == "policy-relaxation/v1" { return run_policy(q) }
+    if q.model == "dispatcher-lifecycle/v1" || q.model == "dispatcher-completion/v1" { return run_dispatcher(q) }
+    blank(q.model, "unsupported", "unknown model")
+}
+
+pub fn main() fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let bytes = std.sys.Stdio.read_all_bytes(MAX_INPUT)?
+        let text = try { bytes.to_str()? } catch { std.Malformed {} => "" }
+        let reply = try { answer(std.json.decode<Request>(text)?) } catch { std.json.Bad { .. } => blank("", "error", "malformed request") }
+        std.sys.Stdio.write_out(std.json.encode(reply))?
+    }
+}

@@ -1072,6 +1072,46 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `readReceiverConfig` | function | Reads a receiver configuration file: the JSON, checked, with defaults filled. |
 | `repositoryKey` | function | A repository's file: keyed by its name, so no sender can claim another tenant's file by id. |
 
+## `@comforge/verification` 0.0.0
+
+### `@comforge/verification`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `BoundsSchema` | schema | — |
+| `ENGINE` | constant | The engine this version was written against. |
+| `ENGINE_STATES` | constant | — |
+| `GraphInputSchema` | schema | The graph facts that the oracle judges. |
+| `INPUT_SCHEMA` | constant | — |
+| `InputSchema` | schema | — |
+| `LimitsSchema` | schema | — |
+| `MODEL_IDS` | constant | — |
+| `OUTCOMES` | constant | — |
+| `PLATFORMS` | constant | Where upstream publishes a compiler that this repository's recipe was checked with. |
+| `PROTOCOL` | constant | The version of the JSON exchanged with the engine (engine/src/main.blood). |
+| `QUESTIONS` | constant | — |
+| `REASONS` | constant | Why a result is not a proof, for a program; `detail` says it in words. |
+| `REPORT_SCHEMA` | constant | — |
+| `ReportSchema` | schema | — |
+| `SCOPES` | constant | — |
+| `SETTINGS_SCHEMA` | constant | — |
+| `SettingsSchema` | schema | — |
+| `VERIFICATION_VERSION` | constant | This package's version; the release version step rewrites it. |
+| `WitnessStepSchema` | schema | — |
+| `cacheKey` | function | What a stored result may be reused for: only the same question asked of the same engine. |
+| `compareReports` | function | — |
+| `createEngine` | function | — |
+| `exitStatus` | function | Exit statuses, aligned with comforge's own: 0 all proved, 1 a counterexample, 4 anything less. |
+| `generateCase` | function | — |
+| `inputDigest` | function | Identifies a question: the same digest is the same facts, model, bounds and limits. |
+| `isCurrent` | function | Whether a stored report is about exactly this head, question and engine: else it is stale. |
+| `listedRepository` | function | A repository that is only a list of names, for judging a generated graph with an engine that asks one. |
+| `projectGraph` | function | — |
+| `readSettings` | function | Reads the owner's file. |
+| `removeStages` | function | Removes every private copy; a later run makes a new one. |
+| `settingsPath` | function | — |
+| `shrinkCase` | function | The smallest graph found that still disagrees: edges are taken away in halves, then quarters, down to one at a time, then the files that no edge needs. |
+
 <a id="comforgecli-0182"></a>
 
 ## `@comforge/cli` 0.29.0

@@ -1,0 +1,252 @@
+namespace comforge
+
+// graph-policy/v1: which imports a domain may have, and which files import themselves in a circle.
+//
+// Written from the documented rules (docs/concepts/repository-policy.md), not from the TypeScript
+// engine, and by other means: an owner is found by walking up a path's folders, and circles are the
+// strongly connected components of an iterative Tarjan walk. The host has already refused what is not
+// covered here.
+
+@derive(std.Json)
+pub struct DomainIn { id: str, root: str, may_import: Vec<str> }
+
+@derive(std.Json)
+pub struct ExceptionIn { from_domain: str, to_file: str }
+
+@derive(std.Json)
+pub struct AnalyzerIn { id: str, status: str }
+
+/// `edges`: from, to (indices of `files`), kind and relation, four numbers for each.
+@derive(std.Json)
+pub struct GraphIn {
+    domains: Vec<DomainIn>,
+    files: Vec<str>,
+    edges: Vec<u32>,
+    domain_rule: bool,
+    ignore_kinds: Vec<u32>,
+    exceptions: Vec<ExceptionIn>,
+    cycle_rule: bool,
+    cycle_kinds: Vec<u32>,
+    cycle_relations: Vec<u32>,
+    cycle_owned_only: bool,
+    required: Vec<str>,
+    configured: Vec<str>,
+    analyzers: Vec<AnalyzerIn>,
+    gaps: Vec<str>,
+}
+
+@derive(std.Json)
+pub struct ImportOut { from: str, to: str, from_domain: str, to_domain: str }
+
+/// `files`: everything that is in the circle; `path`: one shortest way round, its first file last again.
+@derive(std.Json)
+pub struct CircleOut { files: Vec<str>, path: Vec<str> }
+
+@derive(std.Json)
+pub struct GraphOut {
+    imports: Vec<ImportOut>,
+    circles: Vec<CircleOut>,
+    gaps: Vec<str>,
+    files: u64,
+    edges: u64,
+    judged_edges: u64,
+}
+
+const NONE: u64 = std.u64.MAX
+
+/// The domain with the longest root that is the path or a folder above it.
+fn owner_of(path: str, roots: Map<str, u64>) -> u64 {
+    let end = path.len()
+    loop {
+        if roots.lookup(path[0..end]) is .Some(d) { return d }
+        let cut = end
+        while cut > 0 && path.byte(cut - 1) != '/' { cut -= 1 }
+        if cut == 0 { return NONE }
+        end = cut - 1
+    }
+}
+
+/// Where each file's outgoing edges begin in `to`.
+struct Links { at: Vec<u64>, to: Vec<u64> }
+
+fn links_of(n: u64, pairs: Vec<(u64, u64)>) -> Links {
+    let at = Vec.filled<u64>(n + 1, 0)
+    for p in pairs { at[p.0 + 1] += 1 }
+    for i in 0..n { at[i + 1] += at[i] }
+    let next = at.clone()
+    let to = Vec.filled<u64>(pairs.len(), 0)
+    for p in pairs {
+        to[next[p.0]] = p.1
+        next[p.0] += 1
+    }
+    Links { at, to }
+}
+
+/// Tarjan's components without recursion: a deep graph does not exhaust a stack.
+fn components(n: u64, g: Links) -> Vec<Vec<u64>> {
+    let index = Vec.filled<u64>(n, NONE)
+    let low = Vec.filled<u64>(n, 0)
+    let open = Vec.filled<bool>(n, false)
+    let edge = Vec.filled<u64>(n, 0)
+    let held: Vec<u64> = []
+    let walk: Vec<u64> = []
+    let out: Vec<Vec<u64>> = []
+    let count: u64 = 0
+    for start in 0..n {
+        if index[start] != NONE { continue }
+        walk.push(start)
+        while walk.len() > 0 {
+            let v = walk[walk.len() - 1]
+            if index[v] == NONE {
+                index[v] = count
+                low[v] = count
+                count += 1
+                held.push(v)
+                open[v] = true
+                edge[v] = g.at[v]
+            }
+            if edge[v] < g.at[v + 1] {
+                let w = g.to[edge[v]]
+                edge[v] += 1
+                if index[w] == NONE {
+                    walk.push(w)
+                } else if open[w] && index[w] < low[v] {
+                    low[v] = index[w]
+                }
+                continue
+            }
+            let _ = walk.pop() ?? v
+            if walk.len() > 0 {
+                let up = walk[walk.len() - 1]
+                if low[v] < low[up] { low[up] = low[v] }
+            }
+            if low[v] == index[v] {
+                let part: Vec<u64> = []
+                loop {
+                    let w = held.pop() ?? v
+                    open[w] = false
+                    part.push(w)
+                    if w == v { break }
+                }
+                part.sort_u64()
+                out.push(part)
+            }
+        }
+    }
+    out
+}
+
+/// One shortest way from a file back to itself, inside its component.
+fn round(start: u64, inside: Vec<bool>, g: Links, mut from: Vec<u64>) -> Vec<u64> {
+    let queue: Vec<u64> = [start]
+    let seen: Vec<u64> = []
+    let path: Vec<u64> = []
+    let head: u64 = 0
+    while head < queue.len() && path.len() == 0 {
+        let v = queue[head]
+        head += 1
+        for e in g.at[v]..g.at[v + 1] {
+            let w = g.to[e]
+            if w == start {
+                let at = v
+                path.push(start)
+                while at != start {
+                    path.push(at)
+                    at = from[at]
+                }
+                path.push(start)
+                break
+            }
+            if !inside[w] || from[w] != NONE { continue }
+            from[w] = v
+            seen.push(w)
+            queue.push(w)
+        }
+    }
+    for w in seen { from[w] = NONE }
+    path.reverse()
+    path
+}
+
+pub fn judge_graph(g: GraphIn) -> GraphOut {
+    let n = g.files.len()
+    let roots: Map<str, u64> = Map.new()
+    let ids: Map<str, u64> = Map.new()
+    for i in 0..g.domains.len() {
+        roots.insert(g.domains[i].root.clone(), i)
+        ids.insert(g.domains[i].id.clone(), i)
+    }
+    let owner: Vec<u64> = Vec.with_capacity(n)
+    for f in g.files { owner.push(owner_of(f, roots)) }
+
+    let d = g.domains.len()
+    let allowed = Vec.filled<bool>(d * d, false)
+    for i in 0..d {
+        allowed[i * d + i] = true
+        for name in g.domains[i].may_import {
+            if ids.lookup(name) is .Some(j) { allowed[i * d + j] = true }
+        }
+    }
+    let excepted: Set<str> = Set.new()
+    for x in g.exceptions { let _ = excepted.insert("${x.from_domain} ${x.to_file}") }
+
+    let imports: Vec<ImportOut> = []
+    let pairs: Vec<(u64, u64)> = []
+    let edges = g.edges.len() / 4
+    let judged: u64 = 0
+    for e in 0..edges {
+        let from = g.edges[4 * e].to_u64()
+        let to = g.edges[4 * e + 1].to_u64()
+        let kind = g.edges[4 * e + 2]
+        let relation = g.edges[4 * e + 3]
+        if from >= n || to >= n { continue }
+        let a = owner[from]
+        let b = owner[to]
+        if g.domain_rule && a != NONE && b != NONE && !g.ignore_kinds.contains(kind) {
+            judged += 1
+            if !allowed[a * d + b] && !excepted.contains("${g.domains[a].id} ${g.files[to]}") {
+                imports.push(ImportOut {
+                    from: g.files[from].clone(),
+                    to: g.files[to].clone(),
+                    from_domain: g.domains[a].id.clone(),
+                    to_domain: g.domains[b].id.clone(),
+                })
+            }
+        }
+        let in_scope = !g.cycle_owned_only || (a != NONE && b != NONE)
+        if g.cycle_rule && in_scope && g.cycle_kinds.contains(kind) && g.cycle_relations.contains(relation) {
+            pairs.push((from, to))
+        }
+    }
+
+    let circles: Vec<CircleOut> = []
+    if pairs.len() > 0 {
+        let links = links_of(n, pairs)
+        let inside = Vec.filled<bool>(n, false)
+        let back = Vec.filled<u64>(n, NONE)
+        for part in components(n, links) {
+            for v in part { inside[v] = true }
+            // A file alone is a circle only if it imports itself; `round` finds nothing otherwise.
+            let path = round(part[0], inside, links, mut back)
+            for v in part { inside[v] = false }
+            if path.len() == 0 { continue }
+            circles.push(CircleOut {
+                files: part.map { v => g.files[v].clone() },
+                path: path.map { v => g.files[v].clone() },
+            })
+        }
+    }
+
+    // What a pass would need and the facts do not have.
+    let gaps = g.gaps.clone()
+    for id in g.required {
+        let status = "absent"
+        for a in g.analyzers { if a.id == id { status = a.status.clone() } }
+        if !g.configured.contains(id) {
+            gaps.push("analyzer ${id} is required and not configured")
+        } else if status == "absent" || status == "unavailable" {
+            gaps.push("analyzer ${id} is required and ${status}")
+        }
+    }
+    GraphOut { imports, circles, gaps, files: n, edges, judged_edges: judged }
+}

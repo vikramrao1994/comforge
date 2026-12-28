@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/verification",
+  "bump": "minor",
+  "summary": "First release, experimental: an engine adapter that starts only a program the owner pinned by digest, an independent oracle for domain rules and cycles with a differential comparison and shrinker, and bounded models of policy changes and the dispatcher. Only a complete walk is ever proved. The engine is not included.",
+  "breaking": null,
+  "covers": []
+}

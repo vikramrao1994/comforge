@@ -20,7 +20,7 @@
 | `context` | — | `manifest` |
 | `state` | — | `legacy`, `writeLedgerDirectory` |
 | `lifecycle` | — | `phaseRequiresCleanParent`, `remotePreflight` |
-| `verification` | — | `optional`, `security`, `snapshot`, `summary`, `unavailableExitStatuses` |
+| `verification` | — | `engine`, `optional`, `security`, `snapshot`, `summary`, `unavailableExitStatuses` |
 | `publication` | — | `bodyCommand`, `checks`, `draftFirst`, `linkMarkerNamespace`, `marker`, `reportPullRequestReason` |
 | `cleanup` | — | `after`, `deleteLocalBranch`, `deleteRemoteBranch`, `fastForwardPrimary` |
 | `workflow` | — | `tdd`, `tddRecommendation` |

@@ -48,6 +48,7 @@ import {
   renderValidation,
   validation,
 } from "./commands/validation.ts";
+import { renderVerification, VERIFICATION_ACTIONS, verification } from "./commands/verification.ts";
 import { configJsonSchema } from "./config.ts";
 import { openContext } from "./context.ts";
 import { CliError, EXIT, errorJson, exitOf, fail } from "./errors.ts";
@@ -105,6 +106,8 @@ const VALUE_FLAGS = new Set([
   "--mixed-scope",
   "--policy",
   "--graph",
+  "--seed",
+  "--cases",
   "--template",
   "--outcome",
   "--status",
@@ -335,6 +338,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   consumer: ["--rollback", "--execute", "--write"],
   hygiene: ["--policy", "--graph"],
   architecture: ["--policy", "--graph"],
+  verification: ["--scope", "--seed", "--cases"],
   security: ["--policy", "--base", "--head", "--sarif", "--require-trusted-policy", "--reason"],
   knowledge: [
     "--rebuild",
@@ -707,6 +711,21 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         action,
         policy: str(p, "--policy"),
         graph: str(p, "--graph"),
+      });
+    }
+    case "verification": {
+      const action = p.positional[0] ?? "";
+      if (!(VERIFICATION_ACTIONS as readonly string[]).includes(action) || p.positional.length > 1)
+        fail("usage", `verification <${VERIFICATION_ACTIONS.join("|")}>`);
+      if (action !== "compare" && (p.flags.has("--seed") || p.flags.has("--cases")))
+        fail("usage", "--seed and --cases apply to verification compare");
+      if (action === "doctor" && p.flags.has("--scope"))
+        fail("usage", "verification doctor takes no --scope");
+      return verification(rt, {
+        action: action as (typeof VERIFICATION_ACTIONS)[number],
+        ...(str(p, "--scope") !== undefined && { scope: str(p, "--scope") }),
+        ...(str(p, "--seed") !== undefined && { seed: str(p, "--seed") }),
+        ...(str(p, "--cases") !== undefined && { cases: str(p, "--cases") }),
       });
     }
     case "security": {
@@ -1236,6 +1255,7 @@ function readText(file: string): string {
 /** Human rendering: the result's scalar fields, one per line; nested values as compact JSON. */
 export function renderHuman(command: string, result: Record<string, unknown>): string {
   if (command === "hygiene" || command === "architecture") return renderValidation(command, result);
+  if (command === "verification") return renderVerification(result);
   if (command === "security") return renderSecurity(result);
   if (command === "dispatch") return renderDispatch(result);
   if (command === "audit") return renderAudit(result);
