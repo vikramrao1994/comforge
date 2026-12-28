@@ -8,7 +8,15 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { type Containment, contained } from "./containment.ts";
@@ -127,23 +135,36 @@ function endGroup(group: number): void {
     // Nothing of it is left.
   }
 }
-/** Copies of processes that were killed outright and could not tidy up: this user's own only. */
-function sweep(): void {
-  for (const name of readdirSync(tmpdir())) {
-    const pid = Number(new RegExp(`^${PREFIX}(\\d+)-`).exec(name)?.[1]);
+/**
+ * The folder of this user's copies. One of its own, because a temporary folder may hold any number of
+ * things, and looking for old copies among them takes longer than an answer. Null when what stands there is
+ * not a private folder of this user: then a copy goes elsewhere, and nothing is tidied.
+ */
+function shelf(): string | null {
+  const uid = process.getuid?.();
+  const folder = path.join(tmpdir(), `${PREFIX}copies-${uid ?? "own"}`);
+  try {
+    mkdirSync(folder, { mode: 0o700 });
+  } catch {
+    // It is there already, or cannot be made: looked at below.
+  }
+  try {
+    const s = lstatSync(folder);
+    return s.isDirectory() && s.uid === uid && (s.mode & 0o077) === 0 ? folder : null;
+  } catch {
+    return null;
+  }
+}
+/** Removes the copies of processes that were killed outright and could not do it. */
+function sweep(folder: string): void {
+  for (const name of readdirSync(folder)) {
+    const pid = Number(/^(\d+)-/.exec(name)?.[1]);
     if (!pid || pid === process.pid) continue;
-    const folder = path.join(tmpdir(), name);
     try {
       process.kill(pid, 0);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ESRCH") continue;
-      try {
-        const s = lstatSync(folder);
-        if (s.isDirectory() && s.uid === process.getuid?.())
-          rmSync(folder, { recursive: true, force: true });
-      } catch {
-        // Another process was faster.
-      }
+      if ((error as NodeJS.ErrnoException).code === "ESRCH")
+        rmSync(path.join(folder, name), { recursive: true, force: true });
     }
   }
 }
@@ -166,9 +187,13 @@ function staged(digest: string, bytes: Buffer): string {
     rmSync(path.dirname(before), { recursive: true, force: true });
   } else if (stages.size === 0) {
     process.once("exit", endAll);
-    sweep();
   }
-  const file = path.join(mkdtempSync(path.join(tmpdir(), `${PREFIX}${process.pid}-`)), "engine");
+  const own = shelf();
+  if (own && stages.size === 0) sweep(own);
+  const file = path.join(
+    mkdtempSync(own ? path.join(own, `${process.pid}-`) : path.join(tmpdir(), PREFIX)),
+    "engine",
+  );
   writeFileSync(file, bytes, { mode: 0o500 });
   stages.set(digest, file);
   return file;

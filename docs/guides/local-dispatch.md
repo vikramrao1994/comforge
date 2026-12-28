@@ -259,6 +259,7 @@ pull request. What the agent said about itself is kept as evidence, never as the
 | job `blocked`, `agent-settings-changed` or `checkout-tampered` | the checkout's agent settings differ from the base, or the agent changed Git configuration or hooks. Every changed or untracked file under `.claude`, `.codex`, `.opencode`, `opencode.json*` and `.mcp.json` counts; an ignored file under `.claude` counts only if Claude Code reads it (settings, `CLAUDE.md`, agents, commands, skills, hooks, output styles, rules, plugins) | inspect the checkout; nothing was verified or delivered. If the repository's own hooks or tools wrote the file, make them write elsewhere or ignore it in `.gitignore`: they can tell a dispatched run by `COMFORGE_DISPATCH_JOB` in their environment |
 | `dispatch run --write` (or `retry`, `answer`, `cancel`) is refused | those write with `--execute` | use `--execute`. `dispatch authorize` takes either flag: it records the grant when run |
 | job `superseded`, `specification-changed` or `head-moved` | the work changed after you authorized it | authorize the new job |
+| you update to dispatch 0.10.0, or go back from it | the two write a running agent's start time in different forms, and an older one takes an agent that a newer one started for ended | first stop every dispatcher that uses the ledger, and let no agent run |
 | job `uncertain` | a dispatcher stopped mid-run, or a delivery's outcome is unknown | with recovery on, read `dispatch inspect` first: it says whether the dispatcher is still reconciling or stopped, and why. Then `dispatch recover JOB` (plan), then `--execute`; for a delivery, `comforge recover ACME-101` first; if its process was never recorded, confirm none runs (look for `COMFORGE_DISPATCH_JOB` in its environment) and pass `--confirm` |
 | job `blocked`, `recovered`, with `newerWork` | the first delivery was published, and the checkout has other work that nobody checked (`head` beside `publishedHead`, or `uncommitted`) | look at the checkout. `dispatch retry JOB --execute` goes on with the job, with another agent if the last one was cut off; or put the checkout back to the published head and use `dispatch reconcile`; or `dispatch cancel JOB` |
 | job `uncertain`, `remote-diverged` | the branch or pull request on GitHub is not at the head this job verified | someone else moved it, or it is not this job's. Look at the branch; nothing was pushed over it |
@@ -1758,7 +1759,8 @@ branch at that head. With dispatch 0.10.0 the checkout, if it is still there, mu
 than that head either: no other commit and no uncommitted change. If you verified and delivered newer work from there with
 `comforge deliver`, name that head. If its Git configuration changed
 since the agent ran (another `comforge start` in the repository is enough), it is not read: look there
-yourself, then add `--confirm`. Anything else refuses, with the evidence it read; then `dispatch cancel JOB`
+yourself, then add `--confirm`. For newer work that you delivered, `--confirm` is not enough: `dispatch
+cancel` closes that job. Anything else refuses, with the evidence it read; then `dispatch cancel JOB`
 is the safe way to close the job. Nothing is retried, launched or merged.
 
 ## Choose the model for one launch

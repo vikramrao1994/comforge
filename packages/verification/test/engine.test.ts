@@ -27,6 +27,7 @@ import { digest, graph, input, limits, place, reply, scripted, settingsFor } fro
 
 // A place of its own for private copies: other runs on this computer make them too.
 process.env.TMPDIR = place();
+const shelf = () => path.join(tmpdir(), `comforge-engine-copies-${process.getuid?.()}`);
 
 const answering = (body: unknown, over: Partial<EngineOptions> = {}) =>
   createEngine({
@@ -383,9 +384,8 @@ describe("the process", () => {
     const e = createEngine({ settingsFile: s.settings, checkout: null, containment: "none" });
     expect((await e.verify(input(), limits())).outcome).toBe("proved");
     const copies = () =>
-      readdirSync(tmpdir())
-        .filter((f) => f.startsWith("comforge-engine-"))
-        .map((f) => path.join(tmpdir(), f, "engine"))
+      readdirSync(shelf())
+        .map((f) => path.join(shelf(), f, "engine"))
         .filter((f) => existsSync(`${f}.where`));
     const [copy] = copies();
     if (!copy) throw new Error("no copy");
@@ -431,13 +431,31 @@ describe("the process", () => {
   test("a copy of a process that was killed outright is removed by the next one, another's is not", async () => {
     const died = spawnSync("/bin/sh", ["-c", "echo $$"], { encoding: "utf8" }).stdout.trim();
     const [old, others] = [died, String(process.ppid)].map((pid) => {
-      const folder = path.join(tmpdir(), `comforge-engine-${pid}-test`);
+      const folder = path.join(shelf(), `${pid}-test`);
       mkdirSync(folder, { recursive: true });
       return folder;
     }) as [string, string];
     removeStages();
     await run(say(reply()));
     expect([existsSync(old), existsSync(others)]).toEqual([false, true]);
+  }, 20_000);
+
+  test("a folder of copies that somebody else could write to is not used, and nothing in it is touched", async () => {
+    removeStages();
+    const kept = process.env.TMPDIR;
+    process.env.TMPDIR = place();
+    try {
+      mkdirSync(shelf());
+      chmodSync(shelf(), 0o777);
+      mkdirSync(path.join(shelf(), "999999-old"));
+      expect((await run(say(reply()))).outcome).toBe("proved");
+      expect(readdirSync(shelf())).toEqual(["999999-old"]);
+      const others = readdirSync(tmpdir()).filter((f) => /^comforge-engine-(?!copies)/.test(f));
+      expect(others).toHaveLength(1);
+      removeStages();
+    } finally {
+      process.env.TMPDIR = kept;
+    }
   }, 20_000);
 
   test("a look at the settings starts nothing, and says so", async () => {
@@ -453,7 +471,7 @@ describe("the process", () => {
   }, 20_000);
 
   test("leaves no folder behind", async () => {
-    const folders = () => readdirSync(tmpdir()).filter((f) => f.startsWith("comforge-engine-"));
+    const folders = () => readdirSync(shelf());
     removeStages();
     const before = folders();
     await run(say(reply()));
