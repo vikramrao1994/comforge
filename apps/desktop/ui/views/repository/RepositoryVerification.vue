@@ -17,7 +17,7 @@ import type { Place } from "../../workspaceStore.ts";
 
 const props = defineProps<{ place: Place; handle: RepositoryHandle | null }>();
 const COMMANDS = [
-  { text: "comforge verification doctor", says: "whether an engine is set up and answers" },
+  { text: "comforge verification doctor --json > verification.json", says: "whether an engine is set up and answers" },
   { text: "comforge verification check --scope all --json > verification.json", says: "ask it, and write the report to open here" },
 ];
 const opened = useOpenedReports();
@@ -88,12 +88,20 @@ const handoff = () => answer.value && run.value && copyText(withoutHome(handoffT
 
     <div v-else role="group" aria-label="The opened report">
       <p id="verification-report" class="audit-line" tabindex="-1">
-        <StatusTag :label="current ? { text: 'Of this commit', tone: 'info' } : { text: 'Of another commit', tone: 'warn' }" still />
-        <span><code>{{ report?.name }}</code> · commit <code>{{ run.head.slice(0, 7) }}</code>. Opened from a file: Studio did not run it.</span>
+        <StatusTag v-if="!run.setup" :label="current ? { text: 'Of this commit', tone: 'info' } : { text: 'Of another commit', tone: 'warn' }" still />
+        <span><code>{{ report?.name }}</code><template v-if="!run.setup"> · commit <code>{{ run.head.slice(0, 7) }}</code></template>. Opened from a file: Studio did not run it.</span>
         <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-x" @click="close">Close</UButton>
       </p>
-      <AppNotice v-if="!current" tone="warn">The repository is at {{ handle?.head ? handle.head.slice(0, 7) : "an unknown commit" }}. This says nothing about it: run the check again.</AppNotice>
-      <AppNotice v-if="run.answers.length === 0" tone="warn">Nothing was asked: {{ run.detail || run.state }}.</AppNotice>
+      <AppNotice v-if="!current && !run.setup" tone="warn">The repository is at {{ handle?.head ? handle.head.slice(0, 7) : "an unknown commit" }}. This says nothing about it: run the check again.</AppNotice>
+      <dl v-if="run.setup" class="facts" data-testid="verification-setup">
+        <dt>Engine</dt>
+        <dd><StatusTag :label="run.setup.label" still /></dd>
+        <template v-if="run.detail"><dt>It says</dt><dd>{{ run.detail }}</dd></template>
+        <template v-if="run.setup.contained"><dt>Contained</dt><dd>{{ run.setup.contained }}</dd></template>
+        <dt>Next</dt>
+        <dd>{{ run.setup.next }}</dd>
+      </dl>
+      <AppNotice v-else-if="run.answers.length === 0" tone="warn">Nothing was asked: {{ run.detail || run.state }}.</AppNotice>
       <template v-else>
         <div class="toolbar" role="group" aria-label="Show">
           <UButton size="sm" color="neutral" :variant="only === null ? 'soft' : 'ghost'" :aria-pressed="only === null" @click="only = null">All {{ run.answers.length }}</UButton>
@@ -123,6 +131,7 @@ const handoff = () => answer.value && run.value && copyText(withoutHome(handoffT
             <template v-if="answer.notCovered.length"><dt>Rules not covered</dt><dd>{{ answer.notCovered.join(", ") }}</dd></template>
             <dt>Engine</dt>
             <dd>{{ answer.engine || "not asked" }}</dd>
+            <template v-if="answer.contained"><dt>Contained</dt><dd>{{ answer.contained }}</dd></template>
           </dl>
           <p v-if="answer.outcome === 'proved'" class="pref-note">Proved of the model, within these bounds. Not of the code that the model describes.</p>
           <ul v-if="answer.found.length" class="evidence-list">

@@ -34,6 +34,8 @@ export interface Answer {
   relevant: number;
   bounds: Record<string, number>;
   engine: string;
+  /** What the system denied the engine while it ran, in words; empty when the report does not say. */
+  contained: string;
   property: string | null;
   witness: WitnessStep[];
   /** Imports and circles of the dependency graph, in words. */
@@ -47,7 +49,46 @@ export interface VerificationRun {
   state: string;
   detail: string;
   answers: Answer[];
+  /** What `doctor` found, when the file is its result: it asks nothing and proves nothing. */
+  setup: { label: Label; next: string; contained: string } | null;
 }
+
+const CONTAINED: Record<string, string> = {
+  "macos-sandbox": "By the macOS sandbox: no network, no files, no other program",
+  bubblewrap: "By bubblewrap: no network, no files, no other program",
+  none: "Not contained: this system offered no way. Only the engine's compiler promises that it uses no network and no files",
+};
+const containedBy = (v: unknown): string =>
+  v === undefined || v === null
+    ? ""
+    : (CONTAINED[text(v, "containment", 40)] ?? no("The file names an unknown containment"));
+
+const SETUP: Record<string, { label: Label; next: string }> = {
+  ready: {
+    label: { text: "Ready", tone: "info" },
+    next: "Run the check and open its report. Being ready says nothing about the repository.",
+  },
+  disabled: {
+    label: { text: "Off", tone: "neutral" },
+    next: "It is off until verification.engine.enabled is true in comforge.config.json.",
+  },
+  missing: {
+    label: { text: "No engine", tone: "neutral" },
+    next: "Build the engine and name it, with its SHA-256, in ~/.config/comforge/verification.json.",
+  },
+  unsupported: {
+    label: { text: "Not on this system", tone: "neutral" },
+    next: "There is no engine for this platform.",
+  },
+  incompatible: {
+    label: { text: "Another version", tone: "warn" },
+    next: "Build the engine again from the version of the package that is installed.",
+  },
+  error: {
+    label: { text: "Does not answer", tone: "error" },
+    next: "Read what it says, then build or name the engine again.",
+  },
+};
 
 export const MAX_REPORT_BYTES = 4 * 1024 * 1024;
 const MAX_STEPS = 500;
@@ -84,6 +125,7 @@ function answer(raw: unknown, index: number): Answer {
     relevant: 0,
     bounds: {},
     engine: "",
+    contained: "",
     property: null,
     witness: [],
     found: [],
@@ -132,6 +174,7 @@ function answer(raw: unknown, index: number): Answer {
         .map(([k, v]) => [text(k, "bound", 40), count(v, "bound")]),
     ),
     engine: `${text(engine.id, "engine", 40)} ${engine.version === null ? "unknown" : text(engine.version, "version", 64)}`,
+    contained: containedBy(engine.containment),
     property: p.property === null ? null : text(p.property, "property", 300),
     witness,
     found: [
@@ -161,18 +204,29 @@ export function parseRun(
       };
     }
     const r = object(raw, "The file");
-    if (r.schema !== "comforge-verification-run/v1" || r.action !== "check")
-      no("The file is not the result of comforge verification check --json");
-    const head = text(r.head, "head", 40);
-    if (!/^[0-9a-f]{40}$/.test(head)) no("The report names no commit");
+    if (
+      r.schema !== "comforge-verification-run/v1" ||
+      (r.action !== "check" && r.action !== "doctor")
+    )
+      no("The file is not the result of comforge verification check or doctor with --json");
+    // `doctor` is about this computer: it names no commit and has no outcome.
+    const doctor = r.action === "doctor";
+    const head = doctor ? "" : text(r.head, "head", 40);
+    if (!doctor && !/^[0-9a-f]{40}$/.test(head)) no("The report names no commit");
+    const setup = () => {
+      const known = SETUP[text(r.state, "state", 40)] ?? no("The file names an unknown state");
+      const engine = object(r.engine ?? {}, "engine");
+      return { ...known, contained: known === SETUP.ready ? containedBy(engine.containment) : "" };
+    };
     return {
       ok: true,
       run: {
+        setup: doctor ? setup() : null,
         head,
-        outcome: text(r.outcome, "outcome", 40),
+        outcome: doctor ? "" : text(r.outcome, "outcome", 40),
         state: text(r.state, "state", 40),
         detail: text(r.detail ?? "", "detail"),
-        answers: list(r.results, "results", 50).map(answer),
+        answers: list(r.results ?? [], "results", 50).map(answer),
       },
     };
   } catch (error) {

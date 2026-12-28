@@ -173,8 +173,47 @@ describe("the view", () => {
     const { wrapper } = await open();
     expect(wrapper.text()).toContain("Studio does not run the engine");
     expect(wrapper.text()).not.toMatch(/proved/i);
-    await wrapper.get('[aria-label="Copy: comforge verification doctor"]').trigger("click");
-    expect(writeText).toHaveBeenCalledWith("comforge verification doctor");
+    const doctor = "comforge verification doctor --json > verification.json";
+    await wrapper.get(`[aria-label="Copy: ${doctor}"]`).trigger("click");
+    expect(writeText).toHaveBeenCalledWith(doctor);
+  });
+
+  test("the result of doctor says how the engine is set up and what to do, and is no answer", async () => {
+    const { wrapper, give } = await open();
+    const doctor = (state: string, engine = {}, detail = "") =>
+      JSON.stringify({
+        schema: "comforge-verification-run/v1",
+        action: "doctor",
+        state,
+        detail,
+        enabled: true,
+        engine: { platform: "darwin-arm64", state, ...engine },
+      });
+    const said = async (source: string) => {
+      await give(source);
+      return wrapper.get('[data-testid="verification-setup"]').text();
+    };
+    expect(await said(doctor("disabled"))).toContain("verification.engine.enabled is true");
+    expect(await said(doctor("missing"))).toContain("No engine");
+    expect(await said(doctor("incompatible", {}, "it is version 0.1.0"))).toContain("it is version 0.1.0");
+    expect(await said(doctor("error"))).toContain("Does not answer");
+    expect(await said(doctor("ready", { containment: "none" }))).toContain("Not contained");
+    const ready = await said(doctor("ready", { containment: "macos-sandbox" }));
+    expect(ready).toContain("By the macOS sandbox");
+    expect(wrapper.text()).not.toMatch(/commit [0-9a-f]|of (this|another) commit/i);
+    expect(ready).toContain("says nothing about the repository");
+    expect(wrapper.findAll('.pill[data-tone="ok"]')).toHaveLength(0);
+    for (const bad of [doctor("perfect"), doctor("ready", { containment: "trust me" })]) expect(parseRun(bad).ok).toBe(false);
+  });
+
+  test("an answer names what contained its engine, and says so when nothing did", async () => {
+    const { wrapper, give } = await open();
+    const by = (containment: string) => reportOf({ engine: { ...reportOf().engine, containment } });
+    await give(fileOf([result(by("bubblewrap")), result(by("none"))]));
+    for (const [i, words] of ["By bubblewrap", "Not contained"].entries()) {
+      await wrapper.findAll(".evidence-row button")[i]?.trigger("click");
+      expect(wrapper.get("#verification-answer").text()).toContain(words);
+    }
   });
 
   test("a counterexample is walked step by step, to where the rule breaks, and back", async () => {
