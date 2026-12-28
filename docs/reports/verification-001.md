@@ -2,14 +2,14 @@
 
 Issue #232 asked for an independent look at Comforge's rules: a second engine for the dependency rules, and models of policy
 changes and of the dispatcher that are walked to their end, in Blood, an experimental language with a model checker in its library.
-It had to stay optional, off by default and without authority, and never to call something proved that is not.
+It had to stay optional, off by default and without authority, and never to call something proved that is not. A first version
+(R0, `4c3ebc7f`) was reviewed by the owner, whose revision R1 asked for a launch without a gap, Go, containment, evidence over
+MCP, blind reviews of the final code and all measurements again. This report is about the result of both.
 
 **Result.** `@comforge/verification` and `comforge verification` do that, and nothing changes for whoever does not enable it. The
-two dependency engines agree on every graph that both judge. The policy model holds, and each of its nine guards is needed.
-**The dispatcher models found two gaps in the dispatcher, and both happened in the real one.** The work also showed two
-gaps in the checks themselves. At the owner's request all four are closed in this same change.
-Two independent reviews found that the first version was stricter than the code in one place and lost facts in another. Both are
-corrected. Every target of the benchmark plan is met but one.
+two dependency engines agree on every graph that both judge, in TypeScript, Rust and Go. The models found two gaps in the real
+dispatcher and the work showed two in the checks themselves; all four are closed. **The reviews were worth more than the models:**
+they found several ways to a wrong "proved", and faults in the first fixes. Every target that could be measured is met.
 
 ## Is Blood fit for this?
 
@@ -23,127 +23,135 @@ Read in its source at 0.0.25 (`427981f4`) and tried, before anything was built o
 | Counterexample | the shortest one, but not where it began: the engine replays it from each start and keeps one that ends in the fault |
 | Time and memory | no limits of its own: the host has them |
 | Origin | checksums for its archives, no signed provenance |
-| Platforms | macOS on Apple silicon, Linux on x86-64 and arm64; Windows is experimental and not used |
-| Same bytes from the same sources | yes from a clean start, on macOS (three builds) and Linux arm64 (two); not with the compiler's cache |
+| Same bytes from the same sources | yes from a clean start, on macOS and on Linux arm64; not with the compiler's cache |
 | Age | first published on 12 December 2026, pre-alpha, no promise of compatibility |
 
 The specification named 0.0.23; 0.0.25 was the latest and is pinned.
 
-## What it found
+## What the models say
 
 | Model | Within | Answer | States |
 |---|---|---|---|
-| `graph-policy/v1` | Comforge's own graph: 594 files, 1,958 imports, TypeScript and Rust | proved; both engines agree | |
+| `graph-policy/v1` | Comforge's own graph: 599 files, 1,979 imports | proved; both engines agree | |
 | `policy-relaxation/v1` | 3 candidates, all modes | proved | 66,048 |
 | `dispatcher-lifecycle/v1` | 1 job, 2 workers, 3 attempts | proved | 16,890 |
 | `dispatcher-lifecycle/v1` | 2 jobs, 2 workers, 1 attempt | proved | 202,704 |
-| `dispatcher-launch/v1`, before the fix | 1 job, 2 workers, 3 attempts | **counterexample** in 11 steps | 1,517 seen |
-| the same, fixed | the same | proved | 33,770 |
-| `dispatcher-completion/v1`, before the fix | the same | **counterexample** in 15 steps | 2,832 seen |
-| the same, fixed | the same | proved | 18,774 |
+| `dispatcher-launch/v1` | 1 job, 2 workers, 3 attempts, a launch in five steps | proved | 66,262 |
+| `dispatcher-completion/v1` | 1 job, 2 workers, 3 attempts | proved | 18,774 |
 
-With any of the 19 guards of the models left out there is a counterexample.
+With any of the 20 guards left out there is a counterexample. **Two jobs with two or three attempts do not fit:** after 8 million
+states there were more, and the engine said `inconclusive`. So nothing is said of a retry of one job while another runs, beyond
+what the two smaller scopes cover.
 
-## Four gaps, closed here
-
-Each has a test that failed before its fix.
+## Four gaps, closed
 
 | Gap | Found by | Now |
 |---|---|---|
-| **A second agent.** A launch is recorded and its agent started in two steps. A worker that stalled between them, past its lease, started its agent beside the one that a retry started | the launch model, then in the real dispatcher | the lease is renewed right before the start. A process that cannot be recorded is killed at once, and one that reads its task from standard input does not get it before |
-| **Completed over other work.** `dispatch recover` and `dispatch reconcile` completed a job on an earlier publication and did not look at the checkout, where a newer commit could stay that nobody had checked. What was delivered had been verified | the completion model, then in the real dispatcher | both, and automatic recovery, compare the checkout with the published head. `recover` holds the job as `blocked` and names both heads; `reconcile` refuses |
-| **Imports of files that no analyzer lists.** `comforge architecture` did not judge an import of JSON or, with `extensions: [".ts"]`, of a `.js` file: such an import into a forbidden domain passed | the oracle beside the existing engine | such a file counts for the domain of its folder |
-| **An added domain that lifts a ban.** Inside another domain it can take files out of one that may not import something, and let them. The comparison of policies called that `tightened`, so nobody was asked | reading the comparison for the policy model, which assumes it is right | `mixed`, which needs the owner's approval, checked against what random policies really allow |
+| **A second agent.** A worker that stalled between recording a launch and starting its agent, past its lease, started it beside the one that a retry started | the launch model, then in the real dispatcher | the process that is recorded is a gate that can only wait. It becomes the agent after two writes under the lease, and ends by itself when its dispatcher is gone |
+| **Completed over other work.** `dispatch recover` and `reconcile` completed a job on an earlier publication and did not look at the checkout, where a newer commit could stay that nobody had checked | the completion model, then in the real dispatcher | both, and automatic recovery, compare the checkout with the published head |
+| **Imports of files that no analyzer lists.** An import of JSON, or of a `.js` file beside `.ts` ones, into a forbidden domain passed `comforge architecture` | the oracle beside the existing engine | such a file counts for the domain of its folder |
+| **An added domain that lifts a ban** was called `tightened`, so nobody was asked | reading the comparison of policies, then three reviews | every pair of folders is asked for each kind of import, before and after |
 
-A third session of a model, which had not written them, then reviewed the four fixes and showed ten more things by running them.
-Seven are fixed, each with a test that fails without its fix:
+The third makes the check stricter: a repository can have findings after the update that it did not have before.
 
-| Found | Now |
-|---|---|
-| automatic recovery still completed a job over uncommitted work | it compares as well, and leaves the job to the owner |
-| a retry could deliver what a cut-off agent left, described by an earlier attempt | it asks an agent again |
-| an added domain also lifts a ban when a `mayImport` or an exception already names it, or over files that an `unmodeled-dependency` rule watches | every pair of folders is asked, before and after |
-| two domains with one id or root could hide a relaxation as `equivalent` | `unknown` |
-| `reconcile` had no way on when the checkout's Git configuration had changed, which another `comforge start` does | `--confirm`, after the owner looked |
-| a run cancelled while it was being recorded still got its task | it gets end-of-file |
-| a stray file was reported as newer work without saying so | `uncommitted` is named |
-
-Three stay as they are: OpenCode's task among its arguments and Claude Code's wait of 3 seconds are in the
-[known limitations](../troubleshooting/known-limitations.md), and an import of another domain's build output counts, although the
-analyzers skip that folder.
-
-The third gap makes the check stricter: a repository can have findings after the update that it did not have before.
+**The launch, tried.** Two dispatchers over one job, with real processes, interrupted at five places in five ways with five kinds
+of client: 125 orders for each of Claude Code, Codex and OpenCode, on macOS, on Linux arm64 and as the first process of a
+container without an init. Never two clients, never one of an attempt that was over, nothing left running. Without the gate each
+of the three series fails.
 
 ## Two engines, one graph
 
-15 generated graphs with known faults, and random ones with every kind of edge, exceptions, nested domains and missing
-analyzers: 2,000 of seed 7 and 1,000 of seed 232 on macOS, 1,000 on Linux, repeated after the fixes. **No disagreement, and every planted fault was
-found.** A disagreement would come with the smallest graph that has it; that was tried with an oracle made blind on purpose.
-
-## Measured
-
-Apple M2 Pro, macOS 26.5.1, Bun 1.4.1; 20 samples after 3. The graphs and the default commands were measured before the four fixes, the models after them. Median of the five profiles, lowest to highest, and the worst p95.
-
-| Graph | TypeScript engine, new process | Oracle, new process, all of it | Target p95 | Both in a running process |
-|---|---|---|---|---|
-| 1,000 files | 44–51 ms, p95 86 | 204–212 ms, p95 231 | 500 ms | 2 and 5–7 ms |
-| 10,000 files | 85–89 ms, p95 105 | 246–250 ms, p95 279 | 2 s | 26–28 and 23–24 ms |
-| 100,000 files | 628–659 ms, p95 849 | 599–627 ms, p95 674 | 10 s | 518–621 and 258–300 ms |
-
-About 150 ms of each new process are macOS inspecting a program that it has not seen, once for each run of the command.
-
-| Target | Limit | Measured | |
-|---|---|---|---|
-| Disabled: `architecture validate`, median and p95 | +5 %, +10 % | 1,696 → 1,684 ms, 1,856 → 1,837 ms | met |
-| Disabled: `hygiene validate` | the same | 1,521 → 1,511 ms, 1,747 → 1,547 ms | met |
-| Disabled: `--version` | +10 ms, +25 ms | 54.4 → 55.8 ms, 57.8 → 57.5 ms | met |
-| Disabled: memory | +5 % or 5 MiB | 613 → 618, 368 → 379, 53 → 55 MiB | met |
-| Bounded models, p95 | 10 s | at most 188 ms | met |
-| Memory at 100,000 files, host and engine | 512 MiB | 669 and 44 MiB | **missed** |
-| Studio: opening an answer, p95 | 100 ms | 17 ms in WebKit, 12 ms in Chromium | met |
-| Curated faults found, false alarms | all, none | all, none | met |
-
-The memory target could not be met beside this host: the existing engine alone takes 570 MiB for the same graph. The engine
-itself needs 44.
+Random graphs, every second one of several languages: 1,000 each of seeds 232 and 233 on macOS, 1,000 on Linux arm64 and 2,000 on
+Linux x86-64 (emulated). 15 graphs with known faults, and the polyglot reference repository through its real analyzers, clean and
+with every border closed. **No disagreement, and every planted fault was found.**
 
 ## Reviewed
 
-Two sessions of a model, which did not write the change, reviewed `34eeb263`. One judged the oracle from the public rules alone,
-without the TypeScript engine: 71 cases by hand and 1,200 random graphs against its own code. The other looked for false proofs.
+Three sessions of a model, which had not written the change, reviewed it in roles of their own (launches and recovery; the oracle
+and the comparison of policies; trust and evidence), in clones, without reading this report. Each looked three times: at
+`eedcc138`, `e2dadc10` and `1d115575`. The second wrote its answers for 106 graphs and a checker of its own before it opened the
+code.
 
-| Found | Now |
+| Found, most of it by running it | Now |
 |---|---|
-| the lifecycle model forbade a second delivery that the code makes, so its proof hid a way | newer work can be delivered; the property is that no write is repeated while one is unresolved |
-| a launch was one step in the model and is two in the code | a model of its own, with a counterexample |
-| `reconcile` completes over other work as well as `recover` | in the model and in the conformance tests |
-| imports of files that no analyzer lists were dropped in silence, and the answer was `proved` | they count; an importer that is not listed is a gap |
-| partial facts, unsupported syntax, odd roots and rules that only warn were not named | gaps, refusals or "not covered" |
-| a graph with nothing to judge was `proved` | `inconclusive` |
-| an answer to another question of the same model was believed, and one that contradicted itself | it must name the question, and is checked |
-| ending the command left the engine running | a signal ends it, tested with a real process |
-| `HOME` could choose the settings, and `..name` counted as outside | the system's home; compared by folder |
-| an operator's reason outlived its candidate in the model | it is given again for each run |
+| Under Bun, `HOME` chose the settings and so the program | the account's own entry is read |
+| The macOS sandbox let the engine read the environment of other processes | these system calls are denied; a hostile program tries them in a test |
+| `proved` although an importer was not listed, one import path was excused by another's exception, or files were not those of the commit | gaps or refusals; contents are compared with the commit's own tree |
+| Studio and MCP showed forged reports as proofs, and not the same ones | both refuse one shared table of 48 |
+| A second signal, or a kill, left the engine or its copy | ended and tidied |
+| An owner's command that had looked at a job wrote over what happened meanwhile, up to a second agent | it writes only what it looked at |
+| A living agent could count as dead when `ps` failed or the time zone changed | what cannot be asked counts as running; Linux uses the kernel's own count |
+| **The fixes themselves:** a client that could not start spent a launch, and in a container without an init a job was blocked for good | both closed, each with a test |
 
-Not changed: leaving out `fencing`, `launch-grant` or `concurrency` breaks a property that repeats the guard, so it shows that
-the guard is there and not what harm follows. The page on the [models](../reference/verification-models.md) says so.
+In the last round nobody had a serious finding left but one, which two of them found on their own: a config that the policy names, or
+a source that is missing on disk, was no part of the comparison. **That fix, and a change of where copies of the engine are kept
+(`186ad7f9`), were tested and not reviewed again.** The reviewers' last numbers: 4,500 random graphs without a wrong proof and
+36,000 random pairs of policies without a lifted ban called stricter.
+
+## Contained
+
+| System | How | A hostile program gets |
+|---|---|---|
+| macOS | the system's sandbox | no file but the system's libraries, no network, no other program, no sight of other processes |
+| Linux with `bwrap` and namespaces | bubblewrap, with only the loader and the C library | the same |
+| Linux without, such as most containers | nothing | what your user can. Every report then says `none` |
+
+There is no mode that calls itself enforced. The setting in a repository can switch on the engine that the owner named, and nothing
+else.
+
+## Measured
+
+Apple M2 Pro, macOS 26.5.1, Bun 1.4.1. `main` (`a84ac71c`), R0 and the final code (`186ad7f9`) in turn over the same files, 20
+samples after 3. Median of the five profiles, lowest to highest, and the worst p95.
+
+| Graph | Oracle, new process: R0 | Now | Target p95 | Existing engine, `main` and now |
+|---|---|---|---|---|
+| 1,000 files | 214–219 ms, p95 266 | 219–226 ms, p95 254 | 500 ms | p95 70 and 73 ms |
+| 10,000 files | 261–286 ms, p95 357 | 252–280 ms, p95 374 | 2 s | p95 145 and 130 ms |
+| 100,000 files | 583–611 ms, p95 772 | 470–491 ms, p95 538 | 10 s | p95 945 and 809 ms |
+| 100,000 files, in a running process | 229–249 ms | 148–166 ms | | 465–498 and 457–486 ms |
+
+| Target | Limit | Measured | |
+|---|---|---|---|
+| Memory at 100,000 files, all processes at one moment | 512 MiB | at most 402 (R0: 625); the engine alone 44 | met |
+| Disabled: `architecture validate`, median and p95 | +5 %, +10 % | 1,709 → 1,682 ms, 1,901 → 1,782 ms | met |
+| Disabled: `hygiene validate` | the same | 1,557 → 1,518 ms, 1,622 → 1,726 ms | met |
+| Disabled: `--version` | +10 ms, +25 ms | 55.0 → 55.8 ms, 57.2 → 57.8 ms | met |
+| Disabled: memory | +5 % or 5 MiB | 539 → 546, 345 → 345, 52 → 52 MiB | met |
+| Bounded models, p95 | 10 s | at most 195 ms | met |
+| Launch of a client, and its end after a cancel, p95 | +100 ms | 32 → 19 ms, 3 → 2 ms; the median launch takes 4 ms more | met |
+| Processes left behind | none | none | met |
+| Studio, packaged: opening an answer, worst of 40 | 100 ms | 11 ms; a step of the way at most 21 ms | met |
+
+The whole command, with the real analyzers: Comforge itself 2.1 s in the median, p95 3.0 (`architecture validate` alone 1.7 and 1.9); the polyglot
+reference 0.55 s, p95 0.61 (0.29 and 0.31).
+
+About 150 ms of each new process are macOS inspecting the copy of the engine. A first series at `25121530` showed 395 ms instead
+of 210 at 1,000 files, because the search for old copies listed a temporary folder with 256,877 entries; they have a folder of
+their own now. It also had some cancels of up to a second in the minute after the engine had been built, which 300 later ones
+did not have. Both series are in the evidence.
 
 ## Limitations
 
-- **A proof is about a model.** The models were written by reading the code, and one of the first ones was wrong. The conformance
-  tests cover the guards of the policy model and both former counterexamples, not every step of the dispatcher.
-- **A small window stays at the start of an agent.** Between the renewed lease and the recorded process one exists for a moment.
-  OpenCode has its task among its arguments, so it could begin before it is killed.
-- **The corrections to the four fixes** were tested, and not reviewed again.
-- **No sandbox.** That the engine reaches no file or network is its compiler's promise.
+- **A proof is about a model.** The models were written by reading the code, and one of the first was wrong. The conformance tests
+  cover the guards of the policy model and the two former counterexamples, not every step of the dispatcher.
+- **What is left at a launch.** A worker that stalls between the last look at its lease and the release starts an agent that is
+  recorded, alone and with a result that is refused. The next heartbeat ends it, a third of the lease later.
+- **An older dispatcher on the same ledger** takes an agent that this version started for ended. Stop every dispatcher, and let no
+  agent run, before you update.
+- **Linux x86-64 was only emulated**, without containment, with an engine that was built for it on arm64: the compiler does not
+  start in the emulator. The optional workflow does it on a real one, but GitHub starts a workflow by hand only once it is on
+  `main`.
+- **Studio does not run the engine.** Its CLI is the published one, which does not have the command yet. It shows the CLI's
+  files: tried in the packaged application with real ones, ready, off, missing, proved, inconclusive, cancelled, of another
+  commit, a counterexample and a broken file. How long its first view takes was not measured against the version before.
+- **A killed command** (`SIGKILL`) leaves its engine until the walk ends.
+- **A forged report that is consistent cannot be told.** Both readers say that a file claims it.
 - **Not over MCP, and no required mode.** An owner can put the command among `validation.commands`.
-- **Studio only shows a report.** Its CLI is the published one, which does not have the command yet. It was tested in WebKit and
-  Chromium, not in the packaged window.
-- **Go is refused**, and so is a repository with Go files; no polyglot consumer was measured. Not run on Linux x86-64: the optional
-  workflow does that when it is started.
+- **No person has tried it.** The reviewers were sessions of a model, and so was the author.
 - **Prepared, not published.** This change versions `@comforge/validation` 0.8.0, `@comforge/dispatch` 0.10.0,
   `@comforge/verification` 0.1.0, `@comforge/cli` 0.30.0 and `@comforge/mcp` 0.23.2. `@comforge/verification` does not exist
   on npm yet: the owner publishes its first version by hand.
-- The reviewers were sessions of a model, not people.
 
 Raw samples: [`evidence/verification-001/`](../../evidence/verification-001/README.md). Why it is built this way:
 [decision 0018](../decisions/0018-optional-verification-engine.md).

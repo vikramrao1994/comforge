@@ -56,8 +56,9 @@ export interface VerificationRun {
 }
 
 const CONTAINED: Record<string, string> = {
-  "macos-sandbox": "By the macOS sandbox: no network, no files, no other program",
-  bubblewrap: "By bubblewrap: no network, no files, no other program",
+  "macos-sandbox":
+    "By the macOS sandbox: no network, no files but the system's libraries, no other program",
+  bubblewrap: "By bubblewrap: no network, no files but the system's libraries, no other program",
   none: "Not contained: this system offered no way. Only the engine's compiler promises that it uses no network and no files",
 };
 const containedBy = (v: unknown): string =>

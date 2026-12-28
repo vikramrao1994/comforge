@@ -1,16 +1,20 @@
 # Evidence: verification-001 (issue #232)
 
-Behind [`docs/reports/verification-001.md`](../../docs/reports/verification-001.md). One machine, 28 December 2026.
+Behind [`docs/reports/verification-001.md`](../../docs/reports/verification-001.md). One machine, 28 December 2026. `base` is `main` at
+`a84ac71c` (an unchanged copy, `5288cee9` in the files), `r0` is `4c3ebc7f`, `r1` is `186ad7f9`. The versions took turns over the
+same files; three samples before the 20 are left out.
 
-- [`graphs-typescript.csv`](graphs-typescript.csv): the existing engine on the 15 generated graphs, at `a84ac71c` with the
-  generator beside it and nothing else changed. [`graphs-oracle.csv`](graphs-oracle.csv): the oracle on the same files (same digests), at
-  `c57ee822`. Cold is a process of its own, from start to end; `engineRssMiB` is the engine's own peak.
-- [`default-commands.csv`](default-commands.csv): the CLI of `a84ac71c` and of `c57ee822`, in turn, over one unchanged copy of
-  `a84ac71c`, with verification disabled.
-- [`models.csv`](models.csv): each question of the bounded models 20 times, and once with each guard left out, after the fixes.
+- [`graphs.csv`](graphs.csv): both engines on the 15 generated graphs. Cold is a process of its own, from start to end.
+- [`memory.csv`](memory.csv): the same, looked at every few milliseconds: the highest sum over all processes at one moment.
+- [`commands.csv`](commands.csv): the CLI of each version over one copy of `main`, with verification disabled.
+- [`launches.csv`](launches.csv): a client that ends at once, and one that is cancelled, 100 times.
+- [`models.csv`](models.csv): each question of the bounded models 20 times, and once with each guard left out.
+- [`pipeline.csv`](pipeline.csv): the whole command with the real analyzers, on Comforge and on the polyglot reference.
+- [`packaged-studio.json`](packaged-studio.json): opening an answer and walking its steps in the packaged application.
+- [`first-series/`](first-series/): graphs and launches at `25121530`, before the engine's copies had a folder of their own.
 - [`sample-report.json`](sample-report.json): what `comforge verification check --scope all --json` wrote about a synthetic
-  repository of two files, with the four gaps closed. [`sample-report-before.json`](sample-report-before.json): the same before,
-  with both counterexamples step by step.
+  repository of two files. [`sample-report-before.json`](sample-report-before.json): the first version, with both counterexamples
+  step by step.
 - [`environment.json`](environment.json): the machine, the pinned compiler and the digests of the engines that were built.
 
-Made with `benchmarks/verification/`: `measure.ts`, `models.ts` and `compare.ts`. Three samples before the 20 are left out.
+Made with `benchmarks/verification/`: `paired.ts` (with `one.ts` and `tree.ts`), `models.ts` and `compare.ts`.

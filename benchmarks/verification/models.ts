@@ -20,7 +20,7 @@ import { engineAt } from "./compare.ts";
 const GUARDS: Partial<Record<ModelId, number>> = {
   "policy-relaxation/v1": 9,
   "dispatcher-lifecycle/v1": 8,
-  "dispatcher-launch/v1": 1,
+  "dispatcher-launch/v1": 2,
   "dispatcher-completion/v1": 1,
 };
 
