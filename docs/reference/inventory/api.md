@@ -1215,7 +1215,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `status` | function | — |
 | `toServiceError` | function | A thrown command error as a value; anything that is not a CliError is `internal`. |
 | `trustedChanges` | function | Trusted sections in which `candidate` differs from `trusted`. |
-| `verificationEvidence` | function | What a report of `check --json` claims, for a host that shows evidence (comforge-mcp): null for any other text. |
+| `verificationEvidence` | function | Null for any other text. |
 | `verify` | function | — |
 | `withCompletionLink` | function | The body with its completion-link block replaced (or appended); every other byte is kept. |
 

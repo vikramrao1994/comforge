@@ -48,7 +48,7 @@ const defaultLoader: VerificationLoader = {
   },
 };
 
-async function loadVerification(
+export async function loadVerification(
   loader: VerificationLoader = defaultLoader,
 ): Promise<typeof Verification> {
   try {
@@ -104,27 +104,6 @@ const number = (
 
 const LABEL = "comforge.architecture.json";
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
-
-/**
- * What a report of `check --json` claims, for a host that shows evidence (comforge-mcp): null for any other
- * text. Without the optional package it is said that it cannot be read, never what it might mean.
- */
-export async function verificationEvidence(
-  text: string,
-  options: { enabled: boolean; expectHead?: string; loader?: VerificationLoader },
-): Promise<Verification.Evidence | { state: "unavailable"; why: string } | null> {
-  if (!text.includes('"comforge-verification-report/v1"')) return null;
-  // Off is off: nothing of the package is loaded, also not to read what somebody attached.
-  if (!options.enabled)
-    return { state: "unavailable", why: "verification.engine is not enabled for this repository" };
-  let v: typeof Verification;
-  try {
-    v = await loadVerification(options.loader);
-  } catch (error) {
-    return { state: "unavailable", why: (error as Error).message };
-  }
-  return v.readEvidence(text, options.expectHead);
-}
 
 interface TreeEntry {
   readonly mode: string;
