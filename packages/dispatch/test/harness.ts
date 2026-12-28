@@ -613,7 +613,13 @@ export function processes(world: World): ProcessPort {
       }
       const pid = nextPid++;
       world.alive.add(pid);
-      await spec.onSpawn?.({ pid, startToken: `start-${pid}` });
+      try {
+        await spec.onSpawn?.({ pid, startToken: `start-${pid}` });
+      } catch {
+        // As the supervisor does: a process that is not released was never the client, and is ended.
+        world.alive.delete(pid);
+        return result({ code: null, signal: "SIGTERM", cancelled: true });
+      }
       const b =
         world.agent.scripts?.[agentId]?.shift() ??
         world.agent.script?.shift() ??

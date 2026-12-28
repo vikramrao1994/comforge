@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { accessSync, constants } from "node:fs";
 
 /**
  * Runs one agent process under the dispatcher's control:
@@ -8,9 +9,11 @@ import { createHash } from "node:crypto";
  * - its own process group (POSIX), so a timeout, a cancellation or the dispatcher's shutdown ends
  *   the agent and everything it started (`SIGTERM` to the group, then `SIGKILL` after a grace);
  * - a minimal environment built by the caller (no inherited credential);
- * - the prompt given only once the process is recorded (`onSpawn`), and stdin closed after it, so
- *   a client waiting for a person gets end-of-file, not a hang. A client that takes its prompt as
- *   an argument has it from the start: for it, only the kill of an unrecorded process protects;
+ * - with `onSpawn`, the client itself starts only once its process is recorded: until then the
+ *   process is a gate (`GATE`) that knows nothing but to wait for its release, and that ends by
+ *   itself when the dispatcher dies, stalls out of its lease or refuses. Pid and start time stay the
+ *   same when the gate becomes the client, so what was recorded is what runs;
+ * - stdin closed after the prompt, so a client waiting for a person gets end-of-file, not a hang;
  * - bounded, redacted output: the first and last bytes are kept, secrets are masked before
  *   anything is stored, and only a digest and a short tail leave this module.
  */
@@ -152,6 +155,14 @@ export function terminateGroup(pid: number, graceMs = 10_000): () => void {
   return () => clearTimeout(timer);
 }
 
+/**
+ * The gate: reads one line, and becomes the client only if it is the release made for this launch.
+ * End-of-file (the dispatcher is gone, or refused) or anything else ends it with nothing started. `read`
+ * takes one byte at a time from a pipe, so what follows the line is left for the client as its input.
+ * The client and its arguments are positional: nothing of them is parsed by the shell.
+ */
+const GATE = 'IFS= read -r go && [ "$go" = "$1" ] || exit 97; shift; exec "$@"';
+
 export function runSupervised(spec: ProcessSpec): Promise<ProcessResult> {
   const stdout = new Bounded(spec.maxOutputBytes);
   const stderr = new Bounded(Math.max(4096, Math.floor(spec.maxOutputBytes / 4)));
@@ -189,8 +200,15 @@ export function runSupervised(spec: ProcessSpec): Promise<ProcessResult> {
         outputDigest: createHash("sha256").update(out).update("\0").update(err).digest("hex"),
       });
     };
+    // Behind the gate a missing client would only be seen after the release: it is looked for here.
+    const gated = spec.onSpawn !== undefined && process.platform !== "win32";
+    const release = randomBytes(16).toString("hex");
     try {
-      child = spawn(spec.executable, [...spec.args], {
+      if (gated) accessSync(spec.executable, constants.X_OK);
+      const [file, args] = gated
+        ? ["/bin/sh", ["-c", GATE, "comforge-gate", release, spec.executable, ...spec.args]]
+        : [spec.executable, [...spec.args]];
+      child = spawn(file, args, {
         cwd: spec.cwd,
         env: { ...spec.env },
         shell: false,
@@ -234,19 +252,23 @@ export function runSupervised(spec: ProcessSpec): Promise<ProcessResult> {
       drainTimer.unref?.();
     });
     child.stdin?.on("error", () => {});
-    // A run that was ended meanwhile gets end-of-file, never its task.
-    const give = () => child.stdin?.end(cancelled || timedOut || settled ? "" : (spec.stdin ?? ""));
+    // A run that was ended meanwhile gets end-of-file: its gate never opens.
+    const give = () =>
+      child.stdin?.end(
+        cancelled || timedOut || settled ? "" : `${gated ? `${release}\n` : ""}${spec.stdin ?? ""}`,
+      );
     const { onSpawn } = spec;
     if (child.pid === undefined || !onSpawn) give();
     else {
       const pid = child.pid;
       const identity = { pid, startToken: processStartToken(pid) };
-      // The input is the agent's task: it gets it only once its identity is recorded. One that cannot
-      // be recorded (the lease is gone) has nothing to finish, so it is ended without a grace.
+      // The release follows the record, which is written under the lease. One that cannot be recorded
+      // (the lease is gone) was never the client: its gate gets end-of-file, and is ended.
       Promise.resolve()
         .then(() => onSpawn(identity))
         .then(give, () => {
           cancelled = true;
+          give();
           cancelKill?.();
           cancelKill = terminateGroup(pid, 0);
         });

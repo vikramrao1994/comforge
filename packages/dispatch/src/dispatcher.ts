@@ -5318,6 +5318,17 @@ export function createDispatcher(options: DispatcherOptions) {
                 a.n === n ? { ...a, phase: "running" as const, process: identity } : a,
               ),
             }));
+            // The handoff: who released the client still held the job, and nobody had cancelled it, at
+            // a write after the one that recorded the process. From here on the client is running for
+            // everyone: whoever takes the job over finds it by pid and start time, and waits for its end.
+            let stopped = false;
+            await guarded((j) => {
+              stopped = j.cancelRequested;
+              if (stopped || !j.lease) return null;
+              const expiresAt = isoAt(clock() + config.limits.leaseSeconds * 1000);
+              return { ...j, lease: { ...j.lease, expiresAt } };
+            });
+            if (stopped) throw new Error("cancelled before the client was released");
           },
         });
         // Issue #178: the launch's secret values are masked in what is kept, whatever port ran it.
