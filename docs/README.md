@@ -156,6 +156,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [lifecycle-base-001](reports/lifecycle-base-001.md),
 [self-governance-001](reports/self-governance-001.md),
 [knowledge-cd-001](reports/knowledge-cd-001.md),
+[verification-001](reports/verification-001.md),
 [validation-go-001](reports/validation-go-001.md),
 [validation-polyglot-hardening-001](reports/validation-polyglot-hardening-001.md),
 [homepage-002](reports/homepage-002.md),

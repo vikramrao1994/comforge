@@ -4,7 +4,7 @@
     "text": "npm packages in the @comforge scope",
     "source": "packages",
     "derive": "packages.count",
-    "value": "9"
+    "value": "10"
   },
   {
     "id": "guided-tokens",

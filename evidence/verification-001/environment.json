@@ -1,0 +1,29 @@
+{
+  "engine": "0.2.0",
+  "compiler": "Blood 0.0.25",
+  "compilerCommit": "427981f4d5a53da52eaa1f70b75170bd23c2de46",
+  "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+  "builds": [
+    {
+      "platform": "macOS 26.5.1, arm64, Apple clang 21.0.0",
+      "archiveSha256": "d480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566",
+      "engineSha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e"
+    },
+    {
+      "platform": "Debian 13 container, arm64, clang 19.1.7",
+      "archiveSha256": "68a0dd09f4386ee8a39c4120857e015fc94afa1830ca98341bb7a0fb294b2249",
+      "engineSha256": "c80300e3babae4311213a8e727b72b8a12f0230ff5a983da5c8be23d29650200",
+      "identicalBuilds": 2
+    }
+  ],
+  "notBuilt": [
+    "Linux x86-64 (the optional workflow builds it)"
+  ],
+  "host": {
+    "cpu": "Apple M2 Pro",
+    "memoryGiB": 16,
+    "os": "macOS 26.5.1",
+    "bun": "1.4.1",
+    "node": "26.3.0"
+  }
+}
