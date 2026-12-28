@@ -1,9 +1,5 @@
 # Changelog
 
-## 0.23.2
-
-- Pins @comforge/cli 0.30.0 and takes dispatch 0.10.0 as its optional peer.
-
 ## 0.23.1
 
 - Pins @comforge/cli 0.29.0 and takes @comforge/dispatch 0.9.0 as its optional peer.
