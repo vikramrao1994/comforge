@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- Stricter: an import of a file that no analyzer lists (JSON, a .js beside .ts) counts for the domain of its folder. An added domain that lets files import what they might not before is relaxed (domain-lifts-ban), not only tightened; two domains with one id or root make a change unknown.
+
 ## 0.7.1
 
 - The agent-permissions fix hint recommends the space-wildcard form (Bash(bun run test *)): the `:*` form never matches a colon-named script such as test:affected.
