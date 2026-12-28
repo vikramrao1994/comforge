@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Takes validation 0.8.0, dispatch 0.10.0 and verification 0.1.0 as its optional peers.",
+  "breaking": null,
+  "covers": ["bfd1935e8008770a9a1523cb278cca46885d6d6f"]
+}
