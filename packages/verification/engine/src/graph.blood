@@ -207,7 +207,8 @@ pub fn judge_graph(g: GraphIn) -> GraphOut {
         let a = owner[from]
         let b = owner[to]
         if g.domain_rule && a != NONE && b != NONE && !g.ignore_kinds.contains(kind) {
-            asked = true
+            // An import within one domain is not one that the rule is about.
+            if a != b { asked = true }
             if !allowed[a * d + b] && !excepted.contains("${g.domains[a].id} ${g.files[to]}") {
                 imports.push(ImportOut {
                     from: g.files[from].clone(),

@@ -12,6 +12,7 @@ export interface EngineReport {
   readonly outcome: string;
   readonly findings: readonly {
     readonly type: string;
+    readonly severity?: string | undefined;
     readonly path?: string | undefined;
     readonly message: string;
   }[];
@@ -43,6 +44,8 @@ export function compareReports(engine: EngineReport, oracle: VerificationReport)
   const theirs = new Set<string>();
   const circles: string[][] = [];
   for (const f of engine.findings) {
+    // The oracle is not asked about a rule that only warns.
+    if (f.severity === "warning") continue;
     if (f.type === "domain-dependencies") {
       const m = IMPORT.exec(f.message);
       if (m) theirs.add(`${f.path} -> ${m[2]}`);
@@ -61,6 +64,10 @@ export function compareReports(engine: EngineReport, oracle: VerificationReport)
   // every way round must lie in one group, and every group must have at least one.
   const groupOf = new Map(oracle.circles.flatMap((c, i) => c.files.map((f) => [f, i] as const)));
   const met = new Set<number>();
+  // The TypeScript engine names a circle of Go packages once, whichever of their files it runs through.
+  const unit = (f: string) => (f.endsWith(".go") ? f.slice(0, f.lastIndexOf("/") + 1) : f);
+  const units = (files: readonly string[]) => [...new Set(files.map(unit))].sort().join("|");
+  const named = new Set(circles.map(units));
   for (const c of circles) {
     const groups = new Set(c.map((f) => groupOf.get(f)));
     const [only] = groups;
@@ -68,7 +75,8 @@ export function compareReports(engine: EngineReport, oracle: VerificationReport)
     else out.push({ about: "circle", only: "typescript", what: c.join(" -> ") });
   }
   oracle.circles.forEach((c, i) => {
-    if (!met.has(i)) out.push({ about: "circle", only: "oracle", what: c.path.join(" -> ") });
+    if (!met.has(i) && !(c.files.every((f) => f.endsWith(".go")) && named.has(units(c.files))))
+      out.push({ about: "circle", only: "oracle", what: c.path.join(" -> ") });
   });
 
   const complete = oracle.gaps.length === 0;

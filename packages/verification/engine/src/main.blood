@@ -40,7 +40,7 @@ const MAX_INPUT: u64 = 67108864
 
 fn blank(model: str, outcome: str, reason: str) -> Reply {
     Reply {
-        protocol: PROTOCOL, engine: "0.4.0", id: "", model: model.clone(), outcome: outcome.clone(), reason: reason.clone(), property: "", guards: [],
+        protocol: PROTOCOL, engine: "0.5.0", id: "", model: model.clone(), outcome: outcome.clone(), reason: reason.clone(), property: "", guards: [],
         states: 0, transitions: 0, depth: 0, relevant: 0, witness: [], graph: .None,
     }
 }

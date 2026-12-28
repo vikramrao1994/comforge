@@ -137,6 +137,7 @@ describe("a domain added inside another", () => {
   test("over files without a domain it matters only where a rule watches them", () => {
     const z: D = { id: "z", root: "src/z", mayImport: ["b"] };
     const watching = (glob: string) => [
+      ...RULES,
       { id: "unowned", type: "unmodeled-dependency", severity: "error", watch: [glob] },
     ];
     expect(cls([a, b], [a, b, z], watching("src/**")).classification).toBe("mixed");
@@ -163,6 +164,66 @@ describe("a domain added inside another", () => {
     const door: D = { id: "door", root: "src/b/public" };
     const hole: D = { id: "hole", root: "src/a/x", mayImport: ["door"] };
     expect(cls([a, b], [a, b, door, hole]).classification).toBe("mixed");
+  });
+
+  test("over a watched folder: an import that the watching rule failed and no other rule fails", () => {
+    const watch = (more = {}) => ({
+      id: "unowned",
+      type: "unmodeled-dependency",
+      severity: "error",
+      watch: ["src/**"],
+      ...more,
+    });
+    const domains = (more = {}) => ({
+      id: "domains",
+      type: "domain-dependencies",
+      severity: "error",
+      ...more,
+    });
+    const over = (...rules: object[]) => cls([b], [a, b], rules).classification;
+    expect(over(watch())).toBe("mixed");
+    expect(over(watch(), domains({ severity: "warning" }))).toBe("mixed");
+    expect(over(watch({ ignoreKinds: [] }), domains())).toBe("mixed");
+    // Nothing that failed before passes now.
+    expect(over(watch(), domains())).toBe("tightened");
+    const z: D = { id: "z", root: "src/z", mayImport: ["b"] };
+    expect(cls([b], [b, z], [watch({ severity: "warning" }), domains()]).classification).toBe(
+      "tightened",
+    );
+    const cycles = [{ id: "cycles", type: "cycles", severity: "error" }];
+    expect(
+      cls([a, b], [a, b, { id: "in", root: "src/a/x", mayImport: ["b"] }], cycles).classification,
+    ).toBe("tightened");
+    const exceptions = [{ fromDomain: "z", toFile: "src/b/y.ts", reason: "reviewed earlier" }];
+    expect(
+      cls([b], [b, { id: "z", root: "src/z" }], [domains({ exceptions })]).classification,
+    ).toBe("tightened");
+  });
+
+  test("the owned roots of a literal rule: what a change of them does depends on the literals", () => {
+    const rule = (owners: string[]) => [
+      {
+        id: "literals",
+        type: "literal-ownership",
+        severity: "error",
+        from: ["src/**"],
+        owners: owners.map((x) => ({
+          owner: `src/${x}/layout.ts`,
+          label: x,
+          roots: [x],
+          reason: "one definition of a layout",
+        })),
+      },
+    ];
+    const change = (x: string[], y: string[]) => {
+      try {
+        const text = (r: string[]) => JSON.stringify(policy([a, b], rule(r)));
+        return diffPolicy("architecture", "p", text(x), text(y)).classification;
+      } catch (error) {
+        return (error as Error).message;
+      }
+    };
+    expect([change(["x", "y"], ["x"]), change(["x"], ["x", "y"])]).toEqual(["unknown", "unknown"]);
   });
 
   test("whatever is added: a change that lets a failing import pass is never called stricter or equal", async () => {

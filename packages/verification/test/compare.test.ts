@@ -36,6 +36,31 @@ const round = { type: "cycles", path: "p", message: "file-level dependency cycle
 const imported = { from: "src/a/x.ts", to: "src/b/y.ts", fromDomain: "a", toDomain: "b" };
 
 describe("comparing two answers", () => {
+  test("a rule that only warns is not asked, and one circle of packages may run through many files", () => {
+    const warned = { ...forbidden, severity: "warning" };
+    expect(compareReports(engine([warned]), oracle()).result).toBe("agree");
+    expect(compareReports(engine([{ ...forbidden, severity: "error" }]), oracle()).result).toBe(
+      "disagree",
+    );
+    const circle = (end: string) => {
+      const files = [`p/x_${end}.go`, `q/y_${end}.go`];
+      return { files, path: [...files, files[0] as string] };
+    };
+    const once = {
+      type: "cycles",
+      message: "file-level dependency cycle: p/x_linux.go -> q/y_linux.go -> p/x_linux.go",
+    };
+    const both = oracle({
+      outcome: "counterexample",
+      circles: [circle("linux"), circle("windows")],
+    });
+    expect(compareReports(engine([once], "fail"), both).result).toBe("agree");
+    const other = { files: ["r/a.go", "s/b.go"], path: ["r/a.go", "s/b.go", "r/a.go"] };
+    expect(
+      compareReports(engine([once], "fail"), oracle({ circles: [circle("linux"), other] })).result,
+    ).toBe("disagree");
+  });
+
   test("agree on imports, circles and coverage", () => {
     expect(compareReports(engine(), oracle())).toEqual({ result: "agree", imports: 0, circles: 0 });
     const both = oracle({
@@ -199,7 +224,7 @@ describe("what the oracle is given", () => {
     };
     expect(
       gaps({ ...g, diagnostics: [{ kind: "unsupported-syntax" }, { kind: "unresolved" }] }),
-    ).toEqual(["1 unresolved imports", "1 unsupported imports"]);
+    ).toEqual(["2 unsupported imports"]);
     expect(gaps({ ...g, files: g.files.map((f) => ({ ...f, parsed: false })) })).toEqual([
       "2 parse failures",
     ]);
@@ -278,6 +303,111 @@ describe("what the oracle is given", () => {
       specifier,
       "src/b/y.go",
       "src/b/z.go",
+    ]);
+  });
+
+  test("what a blind review found: each of these was called proved, or a disagreement, and was not", () => {
+    const listed = (path: string, language = "typescript", more = {}) => ({
+      path,
+      language,
+      analyzer: language,
+      parsed: true,
+      ...more,
+    });
+    const edge = (from: string, to: string | undefined, more = {}) => ({
+      from,
+      ...(to !== undefined && { to }),
+      kind: "runtime",
+      relation: "import",
+      resolution: "resolved",
+      ...more,
+    });
+    const gapsOf = (graph: Partial<GraphFacts>, over = {}) => {
+      const p = projectGraph(
+        {
+          analyzers: [{ id: "typescript", status: "complete" }],
+          files: [listed("src/a/1.ts"), listed("src/b/1.ts")],
+          edges: [],
+          diagnostics: [],
+          ...graph,
+        },
+        policy(over),
+      );
+      return p.ok ? p.input.gaps : p.unsupported;
+    };
+    // An importer that is not listed is a gap in whatever order the edges come, and whatever it imports.
+    const into = edge("src/a/1.ts", "src/b/gen/x.ts");
+    const outOf = edge("src/b/gen/x.ts", "src/b/1.ts");
+    for (const edges of [
+      [into, outOf],
+      [outOf, into],
+      [edge("src/b/gen/x.ts", undefined, { resolution: "external" })],
+    ])
+      expect(gapsOf({ edges })).toEqual(["1 files import something and are not listed"]);
+    // A diagnostic about something unresolved counts where the existing engine counts it.
+    const { coverage } = policy();
+    const diagnostics = [{ kind: "unresolved", analyzer: "typescript" }];
+    const counted = (unresolved: string, unsupported: string) =>
+      gapsOf({ diagnostics }, { coverage: { ...coverage, unresolved, unsupported } }).length;
+    expect([counted("warn", "incomplete"), counted("incomplete", "warn")]).toEqual([1, 0]);
+    // One analyzer's parse failure does not explain why another one is partial.
+    const partial = [
+      { id: "typescript", status: "partial" },
+      { id: "go", status: "partial" },
+    ];
+    const failed = [{ kind: "parse-error", analyzer: "go" }];
+    const lenient = { coverage: { ...coverage, parseFailures: "warn" } };
+    expect(gapsOf({ analyzers: partial, diagnostics: failed }, lenient)).toEqual([
+      "analyzer typescript calls itself partial and does not say of what",
+    ]);
+    // Facts of the wrong analyzer do not stand for Rust's, and a manifest that failed to parse counts.
+    const files = [listed("src/a/1.rs", "rust")];
+    const analyzers = [
+      { id: "rust", status: "complete" },
+      { id: "typescript", status: "complete", facts: ["qualified-paths"] },
+    ];
+    expect(gapsOf({ files, analyzers })[0]).toContain("Rust files without");
+    const manifest = listed("go.mod", "go-mod", { parsed: false });
+    const strict = { coverage: { ...coverage, parseFailures: "incomplete" } };
+    expect(gapsOf({ files: [listed("src/a/1.ts"), manifest] }, strict)).toEqual([
+      "1 parse failures",
+    ]);
+  });
+
+  test("an exception for one import path does not excuse the same package by another path", () => {
+    const file = (path: string) => ({ path, language: "go", analyzer: "go", parsed: true });
+    const edge = (from: string, specifier: string) => ({
+      from,
+      to: "c/c.go",
+      specifier,
+      kind: "runtime",
+      relation: "import",
+      resolution: "resolved",
+    });
+    const asked = (other: string) =>
+      projectGraph(
+        {
+          analyzers: [{ id: "go", status: "complete" }],
+          files: [file("a/m.go"), file("a/n.go"), file("c/c.go")],
+          edges: [edge("a/m.go", "ex.com/new"), edge("a/n.go", other)],
+          diagnostics: [],
+        },
+        policy({
+          analyzers: { go: {} },
+          domains: ["a", "c"].map((id) => ({ id, root: id, mayImport: [] })),
+          rules: [
+            {
+              id: "domains",
+              type: "domain-dependencies",
+              exceptions: [{ fromDomain: "a", toFile: "ex.com/new" }],
+            },
+          ],
+        }),
+      );
+    expect(asked("ex.com/new").ok).toBe(true);
+    const refused = asked("ex.com/old");
+    expect(refused.ok ? [] : refused.unsupported).toEqual([
+      "an exception for ex.com/new, whose files are imported by another path as well",
     ]);
   });
 

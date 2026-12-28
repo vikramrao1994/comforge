@@ -20,6 +20,7 @@
 import { createHash } from "node:crypto";
 import { domainOf } from "./domains.ts";
 import { staticPrefix } from "./engine.ts";
+import { EDGE_KINDS } from "./graph.ts";
 import { isWithin } from "./paths.ts";
 import {
   type ArchitecturePolicy,
@@ -198,6 +199,12 @@ function compareRule(
     return;
   }
   for (const key of [...new Set([...Object.keys(before), ...Object.keys(after)])].sort()) {
+    // An owner's roots are kept from everyone else and its own file is let off: more or fewer owners is
+    // looser for some literals and stricter for others.
+    if (key === "owners" && before.type === "literal-ownership") {
+      c.opaque(`${pointer}/${key}`, before[key], after[key], key);
+      continue;
+    }
     const p = `${pointer}/${esc(key)}`;
     const b = before[key];
     const a = after[key];
@@ -289,25 +296,51 @@ function liftedByAdded(b: ArchitecturePolicy, a: ArchitecturePolicy): Map<string
   const had = new Set(b.domains.map((d) => d.id));
   const added = a.domains.filter((d) => !had.has(d.id));
   if (added.length === 0) return out;
-  const watched = b.rules
-    .flatMap((r) => (r.type === "unmodeled-dependency" ? r.watch : []))
-    .map(staticPrefix);
+  // Which kinds of import fail, not only which imports: a rule that ignores a kind, that only warns or that
+  // is not there bans nothing of it.
+  const kindsOf = (rules: ArchitecturePolicy["rules"], type: string): ReadonlySet<string> =>
+    new Set(
+      rules.flatMap((r) =>
+        r.type === type && r.severity === "error" && "ignoreKinds" in r
+          ? EDGE_KINDS.filter((k) => !(r.ignoreKinds as readonly string[]).includes(k))
+          : [],
+      ),
+    );
+  const judged = {
+    before: kindsOf(b.rules, "domain-dependencies"),
+    after: kindsOf(a.rules, "domain-dependencies"),
+  };
+  const watching = (root: string) =>
+    kindsOf(
+      b.rules.filter(
+        (r) =>
+          r.type === "unmodeled-dependency" &&
+          r.watch.map(staticPrefix).some((w) => w === "" || isWithin(root, w) || isWithin(w, root)),
+      ),
+      "unmodeled-dependency",
+    );
   const roots = [...new Set([...b.domains, ...a.domains].map((d) => d.root))].map((root) => ({
     root,
     before: domainOf(root, b.domains),
     after: domainOf(root, a.domains),
-    watched: watched.some((w) => w === "" || isWithin(root, w) || isWithin(w, root)),
+    watched: watching(root),
   }));
   type Root = (typeof roots)[number];
-  const banned = (x: Root, y: Root, when: "before" | "after"): boolean => {
+  const none: ReadonlySet<string> = new Set();
+  const banned = (x: Root, y: Root, when: "before" | "after"): ReadonlySet<string> => {
     const [from, to] = [x[when], y[when]];
-    if (!to || from?.id === to.id) return false;
-    return from ? !from.mayImport.includes(to.id) : x.watched;
+    if (!to || from?.id === to.id) return none;
+    if (!from) return x.watched;
+    return from.mayImport.includes(to.id) ? none : judged[when];
+  };
+  const lifts = (x: Root, y: Root) => {
+    const after = banned(x, y, "after");
+    return [...banned(x, y, "before")].some((k) => !after.has(k));
   };
   for (const x of roots)
     for (const y of roots) {
       const by = [x.after, y.after].find((d) => d && !had.has(d.id));
-      if (by && !out.has(by.id) && banned(x, y, "before") && !banned(x, y, "after"))
+      if (by && !out.has(by.id) && lifts(x, y))
         out.set(by.id, `lets ${x.root} import ${y.root}, which it might not before`);
     }
   const excepted = new Set(
@@ -315,8 +348,9 @@ function liftedByAdded(b: ArchitecturePolicy, a: ArchitecturePolicy): Map<string
       r.type === "domain-dependencies" ? r.exceptions.map((e) => e.fromDomain) : [],
     ),
   );
+  // Files that no domain had were not banned from anything, so there is nothing to except them from.
   for (const d of added)
-    if (!out.has(d.id) && excepted.has(d.id))
+    if (!out.has(d.id) && excepted.has(d.id) && domainOf(d.root, b.domains))
       out.set(d.id, `makes an exception count that names ${d.id}`);
   return out;
 }

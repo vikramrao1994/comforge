@@ -31,6 +31,7 @@ export interface GraphFacts {
   }[];
   readonly files: readonly {
     readonly path: string;
+    readonly analyzer?: string | undefined;
     readonly language: string;
     readonly parsed?: boolean | undefined;
   }[];
@@ -42,7 +43,10 @@ export interface GraphFacts {
     readonly relation: string;
     readonly resolution: string;
   }[];
-  readonly diagnostics: readonly { readonly kind: string }[];
+  readonly diagnostics: readonly {
+    readonly kind: string;
+    readonly analyzer?: string | undefined;
+  }[];
 }
 interface PolicyRule {
   readonly id: string;
@@ -120,8 +124,11 @@ export function projectGraph(
   const go = new Set(files.filter((f) => f.language === "go").map((f) => f.path));
   const index = new Map(files.map((f, i) => [f.path, i]));
   if (index.size !== files.length) unsupported.push("a file that is listed twice");
-  const rust = files.some((f) => f.language === "rust");
-  if (rust && !graph.analyzers.some((a) => a.facts?.includes("qualified-paths")))
+  // Facts count for the files of the analyzer that has them, not for another one's.
+  const complete = new Set(
+    graph.analyzers.filter((a) => a.facts?.includes("qualified-paths")).map((a) => a.id),
+  );
+  if (files.some((f) => f.language === "rust" && !complete.has(f.analyzer ?? "rust")))
     unsupported.push("Rust files without the facts about paths written outside `use`");
 
   const { coverage } = policy;
@@ -137,21 +144,25 @@ export function projectGraph(
   const failures = graph.diagnostics.filter(
     (d) => d.kind === "parse-error" || d.kind === "read-error",
   );
-  const unparsed = files.filter((f) => f.parsed === false).length;
-  gap(coverage.parseFailures, "parse failures", Math.max(failures.length, unparsed));
-  // An analyzer may tell of what it could not resolve without an edge for it.
-  const told = { unresolved: "unresolved", unsupported: "unsupported-syntax" };
+  // A manifest that could not be read is one too: imports are resolved by it.
+  const unparsed = graph.files.filter((f) => f.parsed === false);
+  gap(coverage.parseFailures, "parse failures", Math.max(failures.length, unparsed.length));
+  // An analyzer may tell of what it could not resolve without an edge for it. `architecture` counts both
+  // kinds of such words as unsupported syntax, and so does this.
+  const told = { unresolved: [] as string[], unsupported: ["unsupported-syntax", "unresolved"] };
   for (const r of ["unresolved", "unsupported"] as const)
     gap(
       coverage[r],
       `${r} imports`,
-      Math.max(
-        graph.edges.filter((e) => e.resolution === r).length,
-        graph.diagnostics.filter((d) => d.kind === told[r]).length,
-      ),
+      graph.edges.filter((e) => e.resolution === r).length +
+        graph.diagnostics.filter((d) => told[r].includes(d.kind)).length,
     );
   for (const a of graph.analyzers)
-    if (a.status === "partial" && failures.length + unparsed === 0)
+    if (
+      a.status === "partial" &&
+      !failures.some((d) => (d.analyzer ?? a.id) === a.id) &&
+      !unparsed.some((f) => (f.analyzer ?? a.id) === a.id)
+    )
       gaps.push(`analyzer ${a.id} calls itself partial and does not say of what`);
   const limits = graph.diagnostics.filter((d) => d.kind === "limit").length;
   if (limits > 0) gaps.push(`${limits} analyzer limits were reached`);
@@ -162,16 +173,17 @@ export function projectGraph(
    */
   const paths = files.map((f) => f.path);
   const skip = new Set(graph.files.filter((f) => metadata.has(f.language)).map((f) => f.path));
-  const strays = new Set<string>();
+  // Asked of what is listed, before anything is added: an importer may be somebody else's target too, and
+  // what it imports may be anything.
+  const strays = new Set(
+    graph.edges.map((e) => e.from).filter((from) => !index.has(from) && !skip.has(from)),
+  );
   const edges: number[] = [];
   for (const e of graph.edges) {
     if (e.resolution !== "resolved" || e.to === undefined || skip.has(e.from) || skip.has(e.to))
       continue;
     const from = index.get(e.from);
-    if (from === undefined) {
-      strays.add(e.from);
-      continue;
-    }
+    if (from === undefined || strays.has(e.from)) continue;
     let to = index.get(e.to);
     if (to === undefined) {
       to = paths.push(e.to) - 1;
@@ -182,11 +194,22 @@ export function projectGraph(
     if (kind < 0 || relation < 0) unsupported.push(`an edge of kind ${e.kind}, ${e.relation}`);
     edges.push(from, to, kind, relation);
   }
-  // An exception of a Go import may name the import path instead of a file: it is each file behind it.
+  // An exception of a Go import may name the import path instead of a file: it is each file behind it. It
+  // excuses imports by that path only, so where the same files are imported by another one as well, files
+  // cannot say it, and nothing is said.
   const behind = new Map<string, Set<string>>();
+  const pathsOf = new Map<string, Set<string>>();
   for (const e of graph.edges)
-    if (e.to !== undefined && e.specifier !== undefined && go.has(e.from))
+    if (e.to !== undefined && e.specifier !== undefined && go.has(e.from)) {
       behind.set(e.specifier, (behind.get(e.specifier) ?? new Set()).add(e.to));
+      pathsOf.set(e.to, (pathsOf.get(e.to) ?? new Set()).add(e.specifier));
+    }
+  const excepted = (domains?.exceptions ?? []) as { fromDomain: string; toFile: string }[];
+  for (const x of excepted)
+    if ([...(behind.get(x.toFile) ?? [])].some((f) => (pathsOf.get(f)?.size ?? 0) > 1))
+      unsupported.push(
+        `an exception for ${x.toFile}, whose files are imported by another path as well`,
+      );
   if (strays.size > 0) gaps.push(`${strays.size} files import something and are not listed`);
   if (unsupported.length > 0) return { ok: false, unsupported: [...new Set(unsupported)] };
 
@@ -206,12 +229,11 @@ export function projectGraph(
       edges,
       domain_rule: domains !== undefined,
       ignore_kinds: numbers(domains?.ignoreKinds, KINDS, ["type"]),
-      exceptions: ((domains?.exceptions ?? []) as { fromDomain: string; toFile: string }[]).flatMap(
-        (x) =>
-          [x.toFile, ...(behind.get(x.toFile) ?? [])].map((to_file) => ({
-            from_domain: x.fromDomain,
-            to_file,
-          })),
+      exceptions: excepted.flatMap((x) =>
+        [x.toFile, ...(behind.get(x.toFile) ?? [])].map((to_file) => ({
+          from_domain: x.fromDomain,
+          to_file,
+        })),
       ),
       cycle_rule: cycles !== undefined,
       cycle_kinds: numbers(cycles?.kinds, KINDS, ["runtime"]),
