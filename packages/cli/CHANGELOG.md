@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.30.0
+
+- dispatch reconcile --confirm: the owner's word that a checkout that cannot be compared with the published head holds nothing newer (dispatch 0.10.0).
+- comforge verification doctor, check and compare (optional, experimental @comforge/verification): off by default, advisory, exit 4 for whatever is not a proof. A new optional setting, verification.engine.
+- Takes validation 0.8.0, dispatch 0.10.0 and verification 0.1.0 as its optional peers.
+
 ## 0.29.0
 
 - `comforge audit` reads one commit's health as findings with evidence and coverage, never a score; `--mode deep` adds an agent limited to a snapshot reader. `dispatch options`, `estimate`, `handoff`, `takeover` and `return` choose a launch's model and continue a held job by hand.
