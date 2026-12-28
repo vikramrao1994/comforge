@@ -13,13 +13,18 @@ export type Containment = (typeof CONTAINMENTS)[number];
 const SANDBOX = "/usr/bin/sandbox-exec";
 const BWRAP = "/usr/bin/bwrap";
 
-/** Everything is denied; the program itself and the system's libraries can be read, it can be started once. */
+/**
+ * Everything is denied; the program itself and the system's libraries can be read, it can be started once. The
+ * calls named at the end are not covered by a sandbox's other rules: two of them give the arguments and the
+ * environment of this user's other processes, the rest make shared objects that outlive the program.
+ */
 const PROFILE = `(version 1)
 (deny default)
 (allow process-exec (literal (param "ENGINE")))
 (allow file-read* (literal (param "ENGINE")) (literal "/") (subpath "/usr/lib") (subpath "/System/Library") (subpath "/System/Volumes/Preboot/Cryptexes/OS"))
 (allow file-read-metadata (subpath "/usr") (subpath "/System"))
-(allow sysctl-read)`;
+(deny process-info*)
+(deny syscall-unix (syscall-number SYS_sysctl) (syscall-number SYS_proc_info) (syscall-number SYS_shmget) (syscall-number SYS_semget) (syscall-number SYS_msgget))`;
 
 /** The program and arguments that start `file` with this containment. Nothing goes through a shell. */
 export function contained(how: Containment, file: string): readonly [string, readonly string[]] {

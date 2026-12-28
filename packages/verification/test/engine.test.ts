@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir, userInfo } from "node:os";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   cacheKey,
@@ -13,7 +14,6 @@ import {
   type Run,
   readSettings,
   removeStages,
-  settingsPath,
 } from "../src/index.ts";
 import { digest, graph, input, limits, place, reply, scripted, settingsFor } from "./fixtures.ts";
 
@@ -211,14 +211,24 @@ describe("which engine runs", () => {
   });
 
   test("neither HOME nor a folder whose name begins with two dots chooses the engine", () => {
-    const home = process.env.HOME;
-    process.env.HOME = place();
-    try {
-      expect(settingsPath()).toBe(
-        path.join(userInfo().homedir, ".config/comforge/verification.json"),
-      );
-    } finally {
-      process.env.HOME = home;
+    // Asked in a process of its own that was started with another HOME, in each runtime.
+    const module = path.join(import.meta.dir, "../src/settings.ts");
+    const script = `import(${JSON.stringify(module)}).then((m) => console.log(m.settingsPath()));`;
+    const entry = spawnSync(process.platform === "darwin" ? "/usr/bin/id" : "/usr/bin/getent", [
+      ...(process.platform === "darwin" ? ["-P"] : ["passwd"]),
+      String(process.getuid?.()),
+    ]).stdout.toString();
+    const own = entry.trim().split(":").at(-2) as string;
+    const elsewhere = place();
+    for (const runtime of [process.execPath, "node"]) {
+      const r = spawnSync(runtime, ["-e", script], {
+        env: { HOME: elsewhere, PATH: process.env.PATH },
+        encoding: "utf8",
+      });
+      expect([runtime, r.stdout.trim()]).toEqual([
+        runtime,
+        path.join(own, ".config/comforge/verification.json"),
+      ]);
     }
     const dir = place();
     const inside = path.join(dir, "..own");

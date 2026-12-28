@@ -2,8 +2,9 @@
  * Which engine runs. The owner says so in a file of their own, outside every repository: neither a
  * policy, a candidate, an MCP client nor an environment variable can name an executable.
  */
+
+import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { userInfo } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
@@ -17,9 +18,37 @@ export const SettingsSchema = z
   .strict();
 export type Settings = z.infer<typeof SettingsSchema>;
 
-/** The home that the system has for this user: `HOME` is a variable, and a variable chooses no program. */
-export const settingsPath = (home: string = userInfo().homedir): string =>
-  path.join(home, ".config", "comforge", "verification.json");
+/**
+ * The home that the system has for this user: `HOME` is a variable, and a variable chooses no program. The
+ * account's own entry is read, because `os.userInfo()` gives back `HOME` in one of the runtimes (Bun).
+ */
+export function accountHome(): string | null {
+  const uid = process.getuid?.();
+  if (uid === undefined) return null;
+  const ask = (program: string, args: string[]) =>
+    spawnSync(program, args, { encoding: "utf8", env: {}, timeout: 5000 }).stdout ?? "";
+  const lines = () => {
+    if (process.platform === "darwin") return ask("/usr/bin/id", ["-P", String(uid)]);
+    try {
+      return readFileSync("/etc/passwd", "utf8");
+    } catch {
+      return "";
+    }
+  };
+  // name:password:uid:…:home:shell, with more fields between on macOS.
+  const homeIn = (text: string) =>
+    text
+      .split("\n")
+      .map((l) => l.trim().split(":"))
+      .find((f) => f.length >= 7 && f[2] === String(uid))
+      ?.at(-2);
+  const home = homeIn(lines()) ?? homeIn(ask("/usr/bin/getent", ["passwd", String(uid)]));
+  return home && path.isAbsolute(home) ? home : null;
+}
+
+/** Null when the system does not say where this user's home is: then there is no engine. */
+export const settingsPath = (home: string | null = accountHome()): string | null =>
+  home === null ? null : path.join(home, ".config", "comforge", "verification.json");
 
 export type SettingsRead =
   | { readonly state: "none" }

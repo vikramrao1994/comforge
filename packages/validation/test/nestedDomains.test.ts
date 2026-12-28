@@ -195,9 +195,9 @@ describe("a domain added inside another", () => {
       cls([a, b], [a, b, { id: "in", root: "src/a/x", mayImport: ["b"] }], cycles).classification,
     ).toBe("tightened");
     const exceptions = [{ fromDomain: "z", toFile: "src/b/y.ts", reason: "reviewed earlier" }];
-    expect(
-      cls([b], [b, { id: "z", root: "src/z" }], [domains({ exceptions })]).classification,
-    ).toBe("tightened");
+    const plain: D = { id: "z", root: "src/z" };
+    expect(cls([b], [b, plain], [domains({ exceptions })]).classification).toBe("tightened");
+    expect(cls([b], [b, plain], [watch(), domains({ exceptions })]).classification).toBe("mixed");
   });
 
   test("the owned roots of a literal rule: what a change of them does depends on the literals", () => {

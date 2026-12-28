@@ -151,6 +151,8 @@ export function createEngine(options: EngineOptions): VerificationEngine {
     });
     if (!(PLATFORMS as readonly string[]).includes(platform))
       return status("unsupported", `there is no engine for ${platform}`);
+    if (file === null)
+      return status("missing", "the system does not say where this user's home folder is");
     const read = readSettings(file, options.checkout);
     if (read.state === "none") return status("missing", `${file} does not exist`);
     if (read.state === "refused") return status("error", read.detail);

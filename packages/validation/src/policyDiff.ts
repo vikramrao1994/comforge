@@ -348,9 +348,13 @@ function liftedByAdded(b: ArchitecturePolicy, a: ArchitecturePolicy): Map<string
       r.type === "domain-dependencies" ? r.exceptions.map((e) => e.fromDomain) : [],
     ),
   );
-  // Files that no domain had were not banned from anything, so there is nothing to except them from.
+  // Files that no domain had and no rule watched were not banned from anything: nothing is excepted.
   for (const d of added)
-    if (!out.has(d.id) && excepted.has(d.id) && domainOf(d.root, b.domains))
+    if (
+      !out.has(d.id) &&
+      excepted.has(d.id) &&
+      (domainOf(d.root, b.domains) || watching(d.root).size > 0)
+    )
       out.set(d.id, `makes an exception count that names ${d.id}`);
   return out;
 }

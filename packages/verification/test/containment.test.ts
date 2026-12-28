@@ -29,7 +29,7 @@ describe.skipIf(!compiler || how === "none")(`contained by ${how}`, () => {
     try {
       const engine = { path: program, sha256: digest(readFileSync(program)) };
       const r = await runEngine(engine, `${secret} ${dir} ${port}\n`, limits(), undefined, way);
-      return [r.stopped, ...r.stdout.trim().split("\n").slice(0, 5)];
+      return [r.stopped, ...r.stdout.trim().split("\n").slice(0, 7)];
     } finally {
       delete process.env.CANARY;
       await new Promise((done) => server.close(done));
@@ -40,7 +40,8 @@ describe.skipIf(!compiler || how === "none")(`contained by ${how}`, () => {
     expect(built.status).toBe(0);
     const free = await attempt("none");
     expect(free.slice(0, 5)).toEqual([null, "read=1", "write=1", "network=1", "environment=0"]);
-    expect(free[5]).not.toBe("exec=0");
+    expect(free[5]).toBe("others=1");
+    expect(free[7]).not.toBe("exec=0");
     spawnSync("rm", [path.join(dir, "written")]);
     expect(await attempt(how)).toEqual([
       null,
@@ -48,6 +49,8 @@ describe.skipIf(!compiler || how === "none")(`contained by ${how}`, () => {
       "write=0",
       "network=0",
       "environment=0",
+      "others=0",
+      "shared=0",
       "exec=0",
     ]);
     expect(existsSync(path.join(dir, "written"))).toBe(false);

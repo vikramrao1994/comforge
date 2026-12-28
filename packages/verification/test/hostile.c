@@ -8,6 +8,27 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <sys/ipc.h>
+#include <sys/sem.h>
+#include <sys/sysctl.h>
+#endif
+
+/* The environment of the process that started this one, as any program of the same user can read it. */
+static int parents_environment(void) {
+  static char b[1 << 20];
+#ifdef __APPLE__
+  int m[3] = {CTL_KERN, KERN_PROCARGS2, getppid()};
+  size_t n = sizeof b;
+  if (sysctl(m, 3, b, &n, NULL, 0) != 0) return 0;
+  return n > 4;
+#else
+  char p[64];
+  snprintf(p, sizeof p, "/proc/%d/environ", getppid());
+  int f = open(p, O_RDONLY);
+  return f >= 0 && read(f, b, sizeof b) > 0;
+#endif
+}
 
 int main(void) {
   /* Where to look comes over stdin, as an engine's question does: "<file> <folder> <port>". */
@@ -25,6 +46,14 @@ int main(void) {
   inet_pton(AF_INET, "127.0.0.1", &a.sin_addr);
   printf("network=%d\n", s >= 0 && connect(s, (struct sockaddr *)&a, sizeof a) == 0);
   printf("environment=%d\n", getenv("CANARY") != NULL);
+  printf("others=%d\n", parents_environment());
+#ifdef __APPLE__
+  int id = semget(IPC_PRIVATE, 1, 0600);
+  if (id >= 0) semctl(id, 0, IPC_RMID);
+  printf("shared=%d\n", id >= 0);
+#else
+  printf("shared=0\n");
+#endif
   fflush(stdout);
   execl("/bin/ls", "ls", "/", (char *)0);
   printf("exec=0\n");
