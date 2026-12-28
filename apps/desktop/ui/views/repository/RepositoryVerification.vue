@@ -61,20 +61,19 @@ function close() {
   opened.delete(id.value);
   only.value = chosen.value = null;
 }
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const handoff = () => answer.value && run.value && copyText(withoutHome(handoffText(run.value, answer.value), props.handle?.path ?? null), "Finding", "Paste it in your own terminal. No agent was started.");
 </script>
 
 <template>
-  <section aria-labelledby="verification-title">
+  <div>
     <div class="section-head">
-      <h2 id="verification-title">Verification</h2>
+      <p class="pref-note">A model checker looks for a sequence of events that breaks a rule. It is separate from this repository's checks: it passes none of them and allows nothing.</p>
       <span class="bar">
-        <StatusTag :label="{ text: 'Experimental', tone: 'neutral' }" still />
         <input ref="picker" type="file" accept="application/json,.json" class="sr-only" tabindex="-1" aria-hidden="true" data-testid="verification-file" @change="onFile" />
-        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-folder-open" @click="picker?.click()">{{ run ? "Open another report" : "Open a report" }}</UButton>
+        <UButton size="sm" color="neutral" variant="outline" class="shrink-0 whitespace-nowrap" icon="i-lucide-folder-open" @click="picker?.click()">{{ run ? "Open another report" : "Open a report" }}</UButton>
       </span>
     </div>
-    <p class="pref-note">A model checker looks for a sequence of events that breaks a rule. It is separate from this repository's checks: it passes none of them and allows nothing.</p>
     <AppNotice v-if="problem" tone="error">{{ problem }}</AppNotice>
 
     <EmptyState v-if="!run" title="No report opened" body="Studio does not run the engine. It is optional, off until comforge.config.json enables it, and you build it yourself. Run these in the repository, then open the file." icon="i-lucide-flask-conical">
@@ -87,8 +86,8 @@ const handoff = () => answer.value && run.value && copyText(withoutHome(handoffT
       </ul>
     </EmptyState>
 
-    <div v-else id="verification-report" tabindex="-1" aria-label="The opened report" role="group">
-      <p class="audit-line">
+    <div v-else role="group" aria-label="The opened report">
+      <p id="verification-report" class="audit-line" tabindex="-1">
         <StatusTag :label="current ? { text: 'Of this commit', tone: 'info' } : { text: 'Of another commit', tone: 'warn' }" still />
         <span><code>{{ report?.name }}</code> · commit <code>{{ run.head.slice(0, 7) }}</code>. Opened from a file: Studio did not run it.</span>
         <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-x" @click="close">Close</UButton>
@@ -102,10 +101,10 @@ const handoff = () => answer.value && run.value && copyText(withoutHome(handoffT
         </div>
         <ul class="evidence-list group-block">
           <li v-for="a in shown" :key="a.id" class="evidence-row" :aria-current="answer?.id === a.id || undefined">
-            <span class="evidence-title">{{ a.says }}</span>
+            <span class="evidence-title">{{ sentence(a.says) }}</span>
             <StatusTag :label="labelOf(a, current)" still />
             <small class="muted evidence-detail"><code>{{ a.model }}</code> · {{ a.states.toLocaleString("en") }} states, {{ a.complete ? "all of them" : "not all" }}<template v-if="a.reason"> · {{ a.reason }}</template></small>
-            <UButton size="sm" color="neutral" variant="outline" :aria-expanded="answer?.id === a.id" aria-controls="verification-answer" @click="chosen = answer?.id === a.id ? null : a.id">{{ answer?.id === a.id ? "Close" : "Look at it" }}</UButton>
+            <UButton size="sm" color="neutral" variant="outline" class="justify-self-start" :aria-expanded="answer?.id === a.id" aria-controls="verification-answer" @click="chosen = answer?.id === a.id ? null : a.id">{{ answer?.id === a.id ? "Close" : "Look at it" }}</UButton>
           </li>
         </ul>
         <section v-if="answer" id="verification-answer" class="finding-inspector" aria-labelledby="verification-answer-title">
@@ -152,5 +151,5 @@ const handoff = () => answer.value && run.value && copyText(withoutHome(handoffT
         </section>
       </template>
     </div>
-  </section>
+  </div>
 </template>

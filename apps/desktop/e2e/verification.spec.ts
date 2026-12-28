@@ -1,0 +1,110 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+
+/**
+ * A model checker's report in Studio (issue #232), over a file that `comforge verification check --scope all
+ * --json` really wrote about a small synthetic repository: accessible in both schemes, whole in the smallest
+ * window, read with the keyboard, at once, and with nothing asked of the native side. COMFORGE_CAPTURE_DIR
+ * keeps pictures of each state.
+ */
+const REPORT = readFileSync(path.join(import.meta.dirname, "verification-report.json"), "utf8");
+/** The commit of the preview's repository (ui/test/fake.ts). */
+const HEAD = "c0ffee1234567890c0ffee1234567890c0ffee12";
+const SHOTS = process.env.COMFORGE_CAPTURE_DIR;
+const shot = async (page: Page, name: string) => {
+  if (SHOTS && test.info().project.name === "webkit") await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+};
+const enter = async (page: Page, what: Locator) => {
+  await what.focus();
+  await page.keyboard.press("Enter");
+};
+const section = async (page: Page) => {
+  await enter(page, page.getByRole("tab", { name: "Governance" }));
+  await enter(page, page.getByTestId("model-checking").locator("summary").first());
+  await expect(page.getByRole("heading", { name: "Verification", exact: true })).toBeVisible();
+};
+const open = async (page: Page) => {
+  await page.goto("/preview.html?scenario=workspace&view=repository");
+  await expect(page.locator("h1")).toBeVisible();
+  await section(page);
+};
+const give = (page: Page, text: string) =>
+  page.getByTestId("verification-file").setInputFiles({ name: "verification.json", mimeType: "application/json", buffer: Buffer.from(text) });
+const accessible = async (page: Page) => {
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  expect(await page.locator(".content-scroll").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+};
+
+for (const [name, width, height] of [
+  ["small", 760, 560],
+  ["wide", 1180, 780],
+] as const)
+  test(`accessible in both schemes and whole at ${width} by ${height}, in every state`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await open(page);
+      await accessible(page);
+      await page.getByRole("heading", { name: "Verification", exact: true }).scrollIntoViewIfNeeded();
+      await shot(page, `studio-none-${name}-${colorScheme}`);
+      await give(page, REPORT);
+      await expect(page.getByText("Of another commit")).toBeVisible();
+      await accessible(page);
+      await shot(page, `studio-stale-${name}-${colorScheme}`);
+      await give(page, REPORT.replaceAll(JSON.parse(REPORT).head, HEAD));
+      await expect(page.getByText("Of this commit")).toBeVisible();
+      await shot(page, `studio-current-${name}-${colorScheme}`);
+      await enter(page, page.getByRole("button", { name: "Look at it" }).last());
+      for (let i = 0; i < 6; i++) await enter(page, page.getByRole("button", { name: "Next" }));
+      await accessible(page);
+      await page.locator("#verification-answer").scrollIntoViewIfNeeded();
+      await shot(page, `studio-witness-${name}-${colorScheme}`);
+      await give(page, "{");
+      await expect(page.getByText("The file is not JSON")).toBeVisible();
+      await enter(page, page.getByRole("button", { name: "Close", exact: true }).first());
+    }
+  });
+
+test("by keyboard to where the rule breaks, quickly, and nothing is asked of the native side", async ({ page }) => {
+  await open(page);
+  const calls = () => page.evaluate(() => (window as unknown as { __calls: unknown[] }).__calls.length);
+  const before = await calls();
+  await give(page, REPORT);
+  await expect(page.locator("#verification-report")).toBeFocused();
+  // A press to the changed page, as the reader waits for it.
+  const press = (selector: string, text: string) =>
+    page.evaluate(
+      ([s, t]) =>
+        new Promise<number>((done) => {
+          const all = [...document.querySelectorAll<HTMLButtonElement>(s as string)].filter((b) => b.textContent?.trim() === t);
+          const at = performance.now();
+          all.at(-1)?.click();
+          requestAnimationFrame(() => {
+            const c = new MessageChannel();
+            c.port1.onmessage = () => done(performance.now() - at);
+            c.port2.postMessage(0);
+          });
+        }),
+      [selector, text],
+    );
+  const opened: number[] = [];
+  for (let i = 0; i < 20; i++) {
+    opened.push(await press("button", "Look at it"));
+    await expect(page.locator("#verification-answer")).toBeVisible();
+    await enter(page, page.locator("[aria-current]").getByRole("button", { name: "Close", exact: true }));
+  }
+  opened.sort((a, b) => a - b);
+  console.log(`${test.info().project.name}: inspector opens, p50 ${opened[9]?.toFixed(1)} ms, p95 ${opened[18]?.toFixed(1)} ms`);
+  expect(opened[18]).toBeLessThan(100);
+  await page.getByRole("button", { name: "Look at it" }).last().focus();
+  await page.keyboard.press("Enter");
+  const next = page.getByRole("button", { name: "Next" });
+  await next.focus();
+  for (let i = 0; i < 40 && (await next.isEnabled()); i++) await page.keyboard.press("Enter");
+  await expect(page.locator('#verification-answer [role="status"]')).toContainText("here the rule is broken");
+  expect(await calls()).toBe(before);
+});

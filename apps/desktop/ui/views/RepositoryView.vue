@@ -4,8 +4,8 @@
  * one next step, and six things to do), Architecture (who imports whom), Readiness (can a
  * job's checks run here), Environment (the values its jobs get), Capabilities (what the agent may
  * do, and what is in force), Governance (its committed policies, and this computer's test-first
- * default), Automation (this computer's route, after delivery, after merge) and Verification (a model
- * checker's report that the person opens; issue #232). Environment,
+ * default; at its end, a model checker's report that the person opens, issue #232) and Automation (this
+ * computer's route, after delivery, after merge). Environment,
  * Capabilities, Governance and Automation edit one draft of the local dispatch configuration,
  * reviewed and saved once; saving authorizes no job. A known description is shown at once from the
  * store and read again in the background.
@@ -14,6 +14,7 @@ import { leaveAtOnce } from "../motion.ts";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import AppNotice from "../components/AppNotice.vue";
 import EmptyState from "../components/EmptyState.vue";
+import FoldSection from "../components/FoldSection.vue";
 import StatusTag from "../components/StatusTag.vue";
 import { AUDIT_LABEL, auditScopes, supportsAudits } from "../audits.ts";
 import { type Label, clockTime } from "../model.ts";
@@ -43,7 +44,6 @@ const TABS = [
   { value: "capabilities", label: "Capabilities", icon: "i-lucide-shield-check" },
   { value: "governance", label: "Governance", icon: "i-lucide-scale" },
   { value: "automation", label: "Automation", icon: "i-lucide-workflow" },
-  { value: "verification", label: "Verification", icon: "i-lucide-flask-conical" },
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 /** Routes of 0.1.5 keep working: Permissions is now Capabilities (its values: Environment). */
@@ -321,9 +321,10 @@ function discard() {
   <div v-else-if="tab === 'governance'" id="panel-governance" role="tabpanel" aria-labelledby="tab-governance">
     <RepositoryRules :place="place" :handle="handle" :focus="focus" />
     <RepositoryGovernance :handle="handle" :onboarding="onboarding" :focus="focus" @refresh="refreshSetup" />
-  </div>
-  <div v-else-if="tab === 'verification'" id="panel-verification" role="tabpanel" aria-labelledby="tab-verification">
-    <RepositoryVerification :place="place" :handle="handle" />
+    <!-- Issue #232: optional and experimental, so closed, and no tab of its own. -->
+    <FoldSection id="verification-title" title="Verification" note="Experimental: a model checker's report, opened from a file" :open="focus === 'verification'" data-testid="model-checking">
+      <RepositoryVerification :place="place" :handle="handle" />
+    </FoldSection>
   </div>
   <div v-else id="panel-automation" role="tabpanel" aria-labelledby="tab-automation">
     <RepositoryAutomation v-model:repository-key="key" :handle="handle" />

@@ -470,7 +470,7 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         path: "/work/api",
         repository: "example/api",
         remote: "github" as const,
-        head: "abc",
+        head: "c0ffee1234567890c0ffee1234567890c0ffee12",
         branch: "main",
       })),
     repositoryOpen: (key) =>
@@ -479,7 +479,7 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
         path: "/work/widgets",
         repository: "example/widgets",
         remote: "github" as const,
-        head: "abc",
+        head: "c0ffee1234567890c0ffee1234567890c0ffee12",
         branch: "main",
       })),
     repositoryRecent: () => record("repositoryRecent", [], () => [...(state.local ?? [])]),

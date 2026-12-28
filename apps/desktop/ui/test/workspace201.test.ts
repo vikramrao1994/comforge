@@ -95,7 +95,6 @@ describe("repositories", () => {
       "Capabilities",
       "Governance",
       "Automation",
-      "Verification",
     ]);
     expect(wrapper.text()).toContain("Comforge is not set up in this repository.");
     expect(wrapper.get("#panel-overview details").attributes("open")).toBeUndefined();
