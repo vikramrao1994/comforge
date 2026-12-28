@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "Covers the review fixes of comforge verification: a signal ends the engine, and rules that are not asked are named.",
+  "breaking": null,
+  "covers": [
+    "c57ee82220bfa48e9faee9ab36899c22d4006ad1"
+  ]
+}
