@@ -110,6 +110,75 @@ describe("the supervisor (real processes)", () => {
     },
   );
 
+  test.skipIf(!posix)("the prompt is given only after the process is recorded", async () => {
+    const order: string[] = [];
+    const run = (onSpawn: () => Promise<void>) =>
+      runSupervised({
+        executable: "/bin/sh",
+        args: ["-c", 'read -r line; echo "got:$line"'],
+        cwd: tmpdir(),
+        env: { PATH: "/usr/bin:/bin" },
+        stdin: "the task\n",
+        timeoutMs: 20_000,
+        graceMs: 10_000,
+        maxOutputBytes: 1024,
+        onSpawn,
+      });
+    const given = await run(async () => {
+      await new Promise((res) => setTimeout(res, 200));
+      order.push("recorded");
+    });
+    expect([given.code, given.stdout.trim(), order]).toEqual([0, "got:the task", ["recorded"]]);
+
+    // A process that cannot be recorded never sees its task and gets no time to finish.
+    const started = Date.now();
+    const refused = await run(() => Promise.reject(new Error("the lease is gone")));
+    expect(refused).toMatchObject({ cancelled: true, stdout: "" });
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  test.skipIf(!posix)(
+    "one that ignores TERM is killed at once when it cannot be recorded",
+    async () => {
+      const started = Date.now();
+      const r = await runSupervised({
+        executable: "/bin/sh",
+        args: ["-c", "trap '' TERM; while :; do sleep 0.1; done"],
+        cwd: tmpdir(),
+        env: { PATH: "/usr/bin:/bin" },
+        timeoutMs: 20_000,
+        graceMs: 10_000,
+        maxOutputBytes: 1024,
+        onSpawn: async () => {
+          await new Promise((res) => setTimeout(res, 200));
+          throw new Error("the lease is gone");
+        },
+      });
+      expect(r).toMatchObject({ cancelled: true, signal: "SIGKILL" });
+      expect(Date.now() - started).toBeLessThan(5_000);
+    },
+  );
+
+  test.skipIf(!posix)("a run ended while it was being recorded never gets its prompt", async () => {
+    const ac = new AbortController();
+    const r = await runSupervised({
+      executable: "/bin/sh",
+      args: ["-c", "trap '' TERM; read -r line; echo \"got:$line\""],
+      cwd: tmpdir(),
+      env: { PATH: "/usr/bin:/bin" },
+      stdin: "the task\n",
+      timeoutMs: 20_000,
+      graceMs: 3_000,
+      maxOutputBytes: 1024,
+      signal: ac.signal,
+      onSpawn: async () => {
+        await new Promise((res) => setTimeout(res, 150));
+        ac.abort();
+      },
+    });
+    expect([r.cancelled, r.stdout.trim()]).toEqual([true, "got:"]);
+  });
+
   test("redaction masks common credential shapes and labelled values", () => {
     // Built at run time: no credential-shaped literal sits in the source.
     const gh = `ghp_${"0123456789".repeat(3)}`;

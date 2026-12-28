@@ -1,13 +1,17 @@
 /**
  * The models of @comforge/verification against the code they stand for. A model proves something
  * about itself; these tests say that each guard it has is one that the real functions have, and
- * that its counterexamples happen in the real dispatcher. They need no engine.
+ * that what they found is closed in the real dispatcher. They need no engine.
  */
 import { describe, expect, test } from "bun:test";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { type ActionContext, createGrantProtocol, keyIdFor } from "@comforge/core";
+import type { StoredRecord } from "@comforge/dispatch";
+import { createMemoryLedger } from "@comforge/ledger";
 import { diffPolicy } from "@comforge/validation";
-import { DIGEST, newWorld, processes, rig } from "../../packages/dispatch/test/harness.ts";
+import { config, DIGEST, newWorld, processes, rig } from "../../packages/dispatch/test/harness.ts";
 
 describe("policy-relaxation/v1", () => {
   const protocol = createGrantProtocol({
@@ -116,37 +120,34 @@ describe("policy-relaxation/v1", () => {
 });
 
 /**
- * The models' counterexamples, step by step, in the real dispatcher over its test rig. They pin gaps, not
- * wishes: when the dispatcher closes one, its test and its model change with it.
+ * What the dispatcher models are about, step by step, in the real dispatcher over its test rig. Both
+ * were gaps when the models found them (issue #232).
  */
-describe("what the dispatcher models find", () => {
-  /** A job whose first attempt was delivered and whose second one is `second`. */
-  async function afterLostAnswer() {
-    const r = rig();
+describe("what the dispatcher models found", () => {
+  /** A job whose first attempt was delivered, and that was retried. */
+  async function afterLostAnswer(more: Parameters<typeof rig>[0] = {}) {
+    const r = rig(more);
     await r.dispatcher.scan({ record: true });
     const id = (await r.store.list())[0]?.operationId as string;
     const job = async () => (await r.store.get(id)) as NonNullable<Awaited<ReturnType<typeof r.store.get>>>;
     await r.dispatcher.authorize({ jobId: id, expectDigest: DIGEST, maxLaunches: 3 } as never);
-    // The first attempt is verified and delivered, and the answer is lost.
     r.world.lifecycle.deliverScript = ["lost-response"];
     await r.dispatcher.runOnce({ execute: true });
     const first = await job();
     expect(first.state).toBe("uncertain");
-    expect(first.verifiedHead).toBe(first.head as string);
     const lifecycleSays = (stage: string) => {
       const record = r.world.initiatives.get(first.initiative as string);
       if (record) Object.assign(record, { stage, pullRequest: 77 });
     };
-    // The lifecycle does not know of it yet; the owner confirms that it ended, and retries.
+    // The lifecycle does not know of the delivery yet; the owner confirms that the attempt ended, and retries.
     lifecycleSays("verified");
-    const held = await r.dispatcher.recover(id, { execute: true, terminate: false, confirm: true });
-    expect(held.state).toBe("blocked");
+    await r.dispatcher.recover(id, { execute: true, terminate: false, confirm: true });
     await r.dispatcher.retry(id, { execute: true });
     return { r, id, job, lifecycleSays };
   }
 
   for (const by of ["recover", "reconcile"] as const)
-    test(`dispatcher-completion/v1: ${by} completes a job over work that nobody checked`, async () => {
+    test(`dispatcher-completion/v1: ${by} does not complete a job over work that nobody checked`, async () => {
       const { r, id, job, lifecycleSays } = await afterLostAnswer();
       // The second agent commits; its lease expires before anything is checked.
       r.world.agent.beforeExit = async () => {
@@ -156,67 +157,140 @@ describe("what the dispatcher models find", () => {
       await r.dispatcher.runOnce({ execute: true });
       const second = await job();
       expect([second.state, second.reason, second.attempts.length]).toEqual(["uncertain", "lease-lost", 2]);
+      const newer = [...r.world.heads.values()][0]?.sha as string;
+      expect(newer).not.toBe(second.verifiedHead as string);
       lifecycleSays("published");
-      if (by === "recover") await r.dispatcher.recover(id, { execute: true, terminate: false });
-      else
-        await r.dispatcher.reconcileDelivered(id, {
-          pullRequest: 77,
-          expectHead: second.verifiedHead as string,
-          execute: true,
-        });
-      const done = await job();
-      expect(done.state).toBe("completed");
-      expect([...r.world.heads.values()][0]?.sha).not.toBe(done.verifiedHead as string);
-      // What was delivered had been verified, once: only the newer work goes unmentioned.
+      if (by === "recover") {
+        const done = await r.dispatcher.recover(id, { execute: true, terminate: false });
+        expect(done).toMatchObject({ resolution: "blocked", state: "blocked", evidence: { checkout: "newer", checkoutHead: newer } });
+        expect((await job()).reasonDetail).toMatchObject({ head: newer, publishedHead: second.verifiedHead as string });
+      } else {
+        const asked = r.dispatcher.reconcileDelivered(id, { pullRequest: 77, expectHead: second.verifiedHead as string, execute: true });
+        await expect(asked).rejects.toThrow(/newer work/);
+        expect((await job()).state).toBe("uncertain");
+      }
       expect(r.world.pushes).toBe(1);
     });
 
-  test("dispatcher-launch/v1: a worker that stalls after recording a launch starts its agent late", async () => {
+  const recovering = (over = {}) => ({ config: config({ recovery: { enabled: true, ...over }, limits: { maxAttempts: 5 } }) });
+
+  test("dispatcher-completion/v1: automatic recovery does not complete it over uncommitted work either", async () => {
+    const world = newWorld();
+    world.remote = { head: null, relation: "absent", pullRequest: null } as never;
+    const { r, id, job, lifecycleSays } = await afterLostAnswer({ world, ...recovering() });
+    // The delivery is refused for its description, so another agent is asked; it is cut off, uncommitted.
+    world.lifecycle.deliverScript = ["throws-contract"];
+    await r.dispatcher.runOnce({ execute: true });
+    world.agent.beforeExit = async () => {
+      const at = [...world.heads.values()][0];
+      if (at) at.clean = false;
+      r.clock.now += 100 * 60_000;
+      throw new Error("killed");
+    };
+    r.clock.now += 3_600_000;
+    await r.dispatcher.reconcile();
+    await r.dispatcher.runOnce({ execute: true });
+    world.agent.beforeExit = undefined;
+    expect((await job()).attempts).toHaveLength(2);
+    lifecycleSays("published");
+    for (let i = 0; i < 4; i++) {
+      r.clock.now += 900_000;
+      await r.dispatcher.reconcile();
+    }
+    expect(await job()).toMatchObject({ state: "uncertain", recovery: { stopped: "delivery-unverified" } });
+    const said = await r.dispatcher.recover(id, { execute: true, terminate: false });
+    expect(said).toMatchObject({ resolution: "blocked", evidence: { checkout: "newer", uncommitted: true } });
+  });
+
+  test("after that a retry asks an agent again: what a cut-off one left is not delivered under an older description", async () => {
+    const { r, id, job, lifecycleSays } = await afterLostAnswer(recovering());
+    await r.store.update(id, (j) => ({ ...j, recovery: null }));
+    r.world.agent.beforeExit = async () => {
+      const at = [...r.world.heads.values()][0];
+      if (at) at.sha = "d".repeat(40);
+      r.clock.now += 100 * 60_000;
+      await r.dispatcher.reconcile();
+    };
+    await r.dispatcher.runOnce({ execute: true });
+    r.world.agent.beforeExit = undefined;
+    lifecycleSays("published");
+    expect((await job()).state).toBe("uncertain");
+    expect(await r.dispatcher.recover(id, { execute: true, terminate: false })).toMatchObject({ resolution: "blocked" });
+    const [agents, pushes] = [r.world.launchedAgents.length, r.world.pushes];
+    r.world.agent.behaviour = "no-commit";
+    await r.dispatcher.retry(id, { execute: true });
+    await r.dispatcher.runOnce({ execute: true });
+    expect(r.world.launchedAgents.length).toBe(agents + 1);
+    expect([pushes, (await job()).attempts.length]).toEqual([1, 3]);
+  });
+
+  test("a checkout that cannot be compared: the owner looks, and says that nothing newer is there", async () => {
+    const world = newWorld();
+    world.gitDir = path.join(world.root, "git");
+    mkdirSync(world.gitDir, { recursive: true });
+    writeFileSync(path.join(world.gitDir, "config"), "[core]\n");
+    const { r, id, job, lifecycleSays } = await afterLostAnswer({ world });
+    await r.store.update(id, (j) => ({ ...j, state: "blocked" }));
+    lifecycleSays("published");
+    // Any other `comforge start` of the repository writes to the configuration that its checkouts share.
+    writeFileSync(path.join(world.gitDir, "config"), '[core]\n[branch "other"]\n');
+    const ask = async (confirm: boolean) =>
+      r.dispatcher.reconcileDelivered(id, { pullRequest: 77, expectHead: (await job()).verifiedHead as string, execute: true, confirm });
+    await expect(ask(false)).rejects.toThrow(/--confirm/);
+    expect(await ask(true)).toMatchObject({ state: "completed", evidence: { checkout: "unknown" } });
+  });
+
+  test("dispatcher-launch/v1: a worker that stalls after recording a launch starts no agent beside another", async () => {
     const world = newWorld();
     const real = processes(world);
     let most = 0;
+    const watching: typeof real = {
+      ...real,
+      run: (spec) =>
+        real.run({
+          ...spec,
+          ...(spec.onSpawn && {
+            onSpawn: async (p) => {
+              most = Math.max(most, world.alive.size);
+              await spec.onSpawn?.(p);
+            },
+          }),
+        }),
+    };
+    const ledger = createMemoryLedger<StoredRecord>();
     let stalled = false;
     let second: ReturnType<typeof rig> | null = null;
-    let first: ReturnType<typeof rig> | null = null;
-    const isAgent = (spec: { args: readonly string[] }) => !["--version", "login", "auth"].includes(spec.args[0] ?? "");
-    const port: typeof real = {
-      ...real,
-      run: async (spec) => {
-        if (!isAgent(spec) || stalled || !first || !second) return real.run(spec);
-        stalled = true;
-        // Worker 1 sleeps here: its launch is recorded, nothing is started. Its lease expires, no agent is
-        // to be found, the owner says so truthfully, and retries.
-        first.clock.now += 100 * 60_000;
-        await second.dispatcher.reconcile();
-        const id = (await second.store.list())[0]?.operationId as string;
-        const r = await second.dispatcher.recover(id, { execute: true, terminate: false, confirm: true });
-        expect([r.state, world.alive.size]).toEqual(["blocked", 0]);
-        await second.dispatcher.retry(id, { execute: true });
-        let woke = false;
-        world.agent.beforeExit = async () => {
-          if (woke) return;
-          woke = true;
-          // Worker 2's agent runs; worker 1 wakes and starts its own.
-          await real
-            .run({
-              ...spec,
-              onSpawn: async (p) => {
-                most = Math.max(most, world.alive.size);
-                await spec.onSpawn?.(p);
-              },
-            })
-            .catch(() => {});
-        };
-        await second.dispatcher.runOnce({ execute: true });
-        throw new Error("the end of the experiment");
+    const first = rig({
+      world,
+      processes: watching,
+      ledger: {
+        ...ledger,
+        // Worker 1 sleeps right after the write that records its launch. Its lease expires, no agent is to
+        // be found, the owner says so truthfully, and retries; worker 2 does the job.
+        replace: async (id, version, record) => {
+          const written = await ledger.replace(id, version, record);
+          if (written && !stalled && second && (record as { state?: string }).state === "running") {
+            stalled = true;
+            first.clock.now += 100 * 60_000;
+            await second.dispatcher.reconcile();
+            const r = await second.dispatcher.recover(id, { execute: true, terminate: false, confirm: true });
+            expect([r.state, world.alive.size]).toEqual(["blocked", 0]);
+            await second.dispatcher.retry(id, { execute: true });
+            await second.dispatcher.runOnce({ execute: true });
+          }
+          return written;
+        },
       },
-    };
-    first = rig({ world, processes: port });
-    second = rig({ world, ledger: first.ledger, clock: first.clock, holder: "second", processes: port });
+    });
+    second = rig({ world, ledger, clock: first.clock, holder: "second", processes: watching });
     await first.dispatcher.scan({ record: true });
     const id = (await first.store.list())[0]?.operationId as string;
     await first.dispatcher.authorize({ jobId: id, expectDigest: DIGEST, maxLaunches: 3 } as never);
-    await first.dispatcher.runOnce({ execute: true }).catch(() => {});
-    expect(most).toBe(2);
+    await first.dispatcher.runOnce({ execute: true });
+    expect(stalled).toBe(true);
+    // Started, not only given work: the late worker finds its lease gone before it starts anything.
+    const started = world.spawned.filter((s) => s.args[0] === "-p").length;
+    expect([started, most, world.launchedAgents.length]).toEqual([1, 1, 1]);
+    expect((await first.store.get(id))?.state).toBe("completed");
   });
 });

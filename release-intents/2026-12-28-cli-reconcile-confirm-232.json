@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "dispatch reconcile --confirm: the owner's word that a checkout that cannot be compared with the published head holds nothing newer (dispatch 0.10.0).",
+  "breaking": null,
+  "covers": []
+}

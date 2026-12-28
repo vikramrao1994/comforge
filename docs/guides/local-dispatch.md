@@ -260,6 +260,7 @@ pull request. What the agent said about itself is kept as evidence, never as the
 | `dispatch run --write` (or `retry`, `answer`, `cancel`) is refused | those write with `--execute` | use `--execute`. `dispatch authorize` takes either flag: it records the grant when run |
 | job `superseded`, `specification-changed` or `head-moved` | the work changed after you authorized it | authorize the new job |
 | job `uncertain` | a dispatcher stopped mid-run, or a delivery's outcome is unknown | with recovery on, read `dispatch inspect` first: it says whether the dispatcher is still reconciling or stopped, and why. Then `dispatch recover JOB` (plan), then `--execute`; for a delivery, `comforge recover ACME-101` first; if its process was never recorded, confirm none runs (look for `COMFORGE_DISPATCH_JOB` in its environment) and pass `--confirm` |
+| job `blocked`, `recovered`, with `newerWork` | the first delivery was published, and the checkout has other work that nobody checked (`head` beside `publishedHead`, or `uncommitted`) | look at the checkout. `dispatch retry JOB --execute` goes on with the job, with another agent if the last one was cut off; or put the checkout back to the published head and use `dispatch reconcile`; or `dispatch cancel JOB` |
 | job `uncertain`, `remote-diverged` | the branch or pull request on GitHub is not at the head this job verified | someone else moved it, or it is not this job's. Look at the branch; nothing was pushed over it |
 | job `uncertain`, `writes-unresolved` | a GitHub write's answer was lost and no copy was found | `comforge recover ACME-101 --execute --abandon`, then `dispatch recover JOB --execute --confirm` and `dispatch retry JOB --execute`: the delivery resumes at the verified head, without another agent launch. Or set `recovery.abandonUnfoundWrites` |
 | job `failed`, `agent-usage-limit`, `agent-auth-lost` or `agent-provider-outage` | the agent's provider refused | with recovery on it waits out the cooldown; sign in again if needed, then `dispatch retry JOB --execute` asks the agent again at once |
@@ -1753,7 +1754,10 @@ npx comforge dispatch reconcile JOB --pr 123 --expect-head SHA --execute  # comp
 
 It completes the job only when the lifecycle's own record shows the initiative published as that
 pull request at that head, and, while the pull request is open, GitHub shows it on the governed
-branch at that head. Anything else refuses, with the evidence it read; then `dispatch cancel JOB`
+branch at that head. With dispatch 0.10.0 the checkout, if it is still there, must hold nothing newer
+than that head either: no other commit and no uncommitted change. If its Git configuration changed
+since the agent ran (another `comforge start` in the repository is enough), it is not read: look there
+yourself, then add `--confirm`. Anything else refuses, with the evidence it read; then `dispatch cancel JOB`
 is the safe way to close the job. Nothing is retried, launched or merged.
 
 ## Choose the model for one launch

@@ -8,7 +8,9 @@ import { createHash } from "node:crypto";
  * - its own process group (POSIX), so a timeout, a cancellation or the dispatcher's shutdown ends
  *   the agent and everything it started (`SIGTERM` to the group, then `SIGKILL` after a grace);
  * - a minimal environment built by the caller (no inherited credential);
- * - stdin closed after the prompt, so a client waiting for a person gets end-of-file, not a hang;
+ * - the prompt given only once the process is recorded (`onSpawn`), and stdin closed after it, so
+ *   a client waiting for a person gets end-of-file, not a hang. A client that takes its prompt as
+ *   an argument has it from the start: for it, only the kill of an unrecorded process protects;
  * - bounded, redacted output: the first and last bytes are kept, secrets are masked before
  *   anything is stored, and only a digest and a short tail leave this module.
  */
@@ -232,14 +234,22 @@ export function runSupervised(spec: ProcessSpec): Promise<ProcessResult> {
       drainTimer.unref?.();
     });
     child.stdin?.on("error", () => {});
-    child.stdin?.end(spec.stdin ?? "");
-    if (child.pid !== undefined && spec.onSpawn) {
-      const identity = { pid: child.pid, startToken: processStartToken(child.pid) };
-      Promise.resolve(spec.onSpawn(identity)).catch(() => {
-        // The identity could not be recorded: the job will be uncertain; stop the process now.
-        cancelled = true;
-        stop();
-      });
+    // A run that was ended meanwhile gets end-of-file, never its task.
+    const give = () => child.stdin?.end(cancelled || timedOut || settled ? "" : (spec.stdin ?? ""));
+    const { onSpawn } = spec;
+    if (child.pid === undefined || !onSpawn) give();
+    else {
+      const pid = child.pid;
+      const identity = { pid, startToken: processStartToken(pid) };
+      // The input is the agent's task: it gets it only once its identity is recorded. One that cannot
+      // be recorded (the lease is gone) has nothing to finish, so it is ended without a grace.
+      Promise.resolve()
+        .then(() => onSpawn(identity))
+        .then(give, () => {
+          cancelled = true;
+          cancelKill?.();
+          cancelKill = terminateGroup(pid, 0);
+        });
     }
   });
 }

@@ -83,7 +83,10 @@
   with a real failure on Linux ([report](../reports/studio-blank-window-001.md#limitations)).
 - **Local dispatch recovery has edges it does not cross.** A launch whose process was never
   recorded, a live agent process, a remote branch or pull request that is not at the verified
-  head, and a GitHub write that stays unknown all stay `uncertain` for the owner. A usage limit,
+  head, and a GitHub write that stays unknown all stay `uncertain` for the owner. An agent gets its
+  task once its process is recorded; Claude Code waits 3 seconds for it, so on a computer that takes
+  longer to write one record the attempt fails and its launch is spent. OpenCode has its task among its
+  arguments and could begin in the moment before an unrecorded process is killed. A usage limit,
   lost sign-in or outage is recognised from the client's wording, a heuristic: an unrecognised one
   is an ordinary failed exit. The isolation checks cannot see whether an account is really
   dedicated or how narrow the delivering credential is. It was run end to end against a real,
