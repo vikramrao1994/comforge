@@ -13,12 +13,13 @@ namespace comforge
 // while an earlier one is unresolved, only checked work delivered. It takes recording a launch and
 // starting its agent for one step; the next model does not.
 //
-// dispatcher-launch/v1: the same with those two apart, as they are in the code. A worker that stalls
-// between them starts its agent late, beside another. `extra` starts it only under a lease that holds.
+// dispatcher-launch/v1: the same with those two apart, as they are in the code. A worker may stall
+// between them; it starts its agent only under a lease that still holds. Without that guard the agent
+// starts late, beside another (found by this model, issue #232).
 //
 // dispatcher-completion/v1: whether a job can be completed although what its last attempt left was not
-// what was delivered. It can (issue #232): `recover` and `reconcile` complete on a publication and do not
-// look at the checkout. `extra` is the comparison that they lack.
+// what was delivered. `recover` and `reconcile` complete on a publication, and compare it with the
+// checkout first. Without that guard they complete over newer work (found by this model, issue #232).
 //
 // Not modelled: time (a lease may expire at any moment while it is held, and is then seen to be), discovery,
 // manual takeover, automatic recovery, checks that the owner deferred, verification secrets, a retry that
@@ -98,7 +99,7 @@ pub enum Step {
 }
 
 @derive(Copy)
-pub struct Dispatcher { split_launch: bool, completion: bool, extra: bool, weaken: u32, jobs: u32, workers: u32, attempts: u32, concurrent: u32 }
+pub struct Dispatcher { split_launch: bool, completion: bool, guarded: bool, weaken: u32, jobs: u32, workers: u32, attempts: u32, concurrent: u32 }
 
 pub const DISPATCH_GUARDS: [str; 8] = ["claim-ready-only", "fencing", "launch-grant", "completion-evidence", "delivery-resolved", "retry-held-only", "recover-agent-ended", "concurrency"]
 
@@ -243,7 +244,7 @@ fn advance(m: Dispatcher, s: DispatchState, a: Step) -> Option<DispatchState> {
             if me.job == IDLE { return .None }
             if me.current && active(job_of(s, me.job).phase) { return .None }
             // A stalled worker notices nothing before it has started its agent.
-            if me.starting && !m.extra { return .None }
+            if me.starting && !m.guarded { return .None }
             return .Some(with_worker(s, worker, Worker { job: IDLE, current: false, starting: false }))
         },
         Step.Crash { worker } => {
@@ -254,7 +255,7 @@ fn advance(m: Dispatcher, s: DispatchState, a: Step) -> Option<DispatchState> {
             let me = worker_of(s, worker)
             if !me.starting { return .None }
             let holds = me.current && active(job_of(s, me.job).phase)
-            if m.extra && !holds { return .None }
+            if m.guarded && !holds { return .None }
             let n = job_of(s, me.job)
             n.agents += 1u32
             if holds { n.seen = true }
@@ -309,8 +310,8 @@ fn advance(m: Dispatcher, s: DispatchState, a: Step) -> Option<DispatchState> {
         Step.Recover { job, confirm } => {
             let j = job_of(s, job)
             if j.phase != Phase.Uncertain || (j.agents > 0u32 && m.keeps(6u32)) { return .None }
-            // Any publication completes it, whatever the checkout holds now.
-            if j.published && !(m.completion && m.extra && behind(j)) {
+            // A publication completes it, unless the checkout holds other work than was published.
+            if j.published && !(m.completion && m.guarded && behind(j)) {
                 return if confirm { .None } else { .Some(with_job(s, job, settle(j, .Completed))) }
             }
             // What cannot be seen to have ended needs the owner's word.
@@ -318,10 +319,10 @@ fn advance(m: Dispatcher, s: DispatchState, a: Step) -> Option<DispatchState> {
             return .Some(with_job(s, job, settle(j, .Blocked)))
         },
         Step.ReconcileDelivered { job } => {
-            // `dispatch reconcile`: the verified head is the published one. The checkout is not looked at.
+            // `dispatch reconcile`: the verified head is the published one, and so is the checkout.
             let j = job_of(s, job)
             let held = j.phase == Phase.Blocked || j.phase == Phase.Failed || j.phase == Phase.Uncertain
-            if !held || !j.published || j.checked != j.remote || (m.completion && m.extra && behind(j)) { return .None }
+            if !held || !j.published || j.checked != j.remote || (m.completion && m.guarded && behind(j)) { return .None }
             let n = j
             n.phase = .Completed
             n.cancel = false

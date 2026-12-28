@@ -110,25 +110,27 @@ describe.skipIf(!engine)("dispatcher-lifecycle/v1", () => {
   });
 });
 
-/** What each finds in the code as it is; conformance.test.ts does the same in the real dispatcher. */
-describe.skipIf(!engine)("what the dispatcher lacks", () => {
-  test("a worker that stalls after recording a launch starts its agent beside another one", async () => {
-    const r = await ask("dispatcher-launch/v1");
+/** The two gaps that the models found, now closed; conformance.test.ts asks the real dispatcher. */
+describe.skipIf(!engine)("what the dispatcher lacked", () => {
+  test("without a lease at the start, a stalled worker starts its agent beside another one", async () => {
+    const r = await ask("dispatcher-launch/v1", BOUNDS, 1);
     expect(r).toMatchObject({
       outcome: "counterexample",
+      weakened: "start-under-lease",
       property: expect.stringContaining("two-agents"),
     });
     expect(steps(r).filter((s) => s.includes("starts the agent"))).toHaveLength(2);
-    expect(await ask("dispatcher-launch/v1", BOUNDS, 1)).toMatchObject({
+    expect(await ask("dispatcher-launch/v1")).toMatchObject({
       outcome: "proved",
-      weakened: "start-under-lease",
+      weakened: null,
     });
   });
 
-  test("a job is completed over work that was not delivered; comparing with the checkout closes it", async () => {
-    const r = await ask("dispatcher-completion/v1");
+  test("without comparing with the checkout, a job is completed over work that was not delivered", async () => {
+    const r = await ask("dispatcher-completion/v1", BOUNDS, 1);
     expect(r).toMatchObject({
       outcome: "counterexample",
+      weakened: "compare-heads",
       property: expect.stringContaining("completed-over-other-work"),
     });
     expect((r.witness.at(-1)?.state as { a: object }).a).toMatchObject({
@@ -137,9 +139,9 @@ describe.skipIf(!engine)("what the dispatcher lacks", () => {
       checked: 1,
       remote: 1,
     });
-    expect(await ask("dispatcher-completion/v1", BOUNDS, 1)).toMatchObject({
+    expect(await ask("dispatcher-completion/v1")).toMatchObject({
       outcome: "proved",
-      weakened: "compare-heads",
+      weakened: null,
     });
   });
 });
@@ -198,7 +200,7 @@ describe.skipIf(!engine)("graph-policy/v1", () => {
   });
 
   test("the same question has the same answer, byte for byte", async () => {
-    const all = await Promise.all([1, 2, 3].map(() => ask("dispatcher-completion/v1")));
+    const all = await Promise.all([1, 2, 3].map(() => ask("dispatcher-completion/v1", BOUNDS, 1)));
     expect(new Set(all.map((r) => JSON.stringify(r))).size).toBe(1);
   });
 });

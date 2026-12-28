@@ -9,7 +9,7 @@ It asks a small, separately built program (the engine) three kinds of question:
 |---|---|---|
 | `graph` | Does the dependency graph break a domain rule, or does a file import itself in a circle? An oracle written independently of `@comforge/validation` | the facts the analyzers gave |
 | `policy` | Can a change that weakens a policy pass without the owner's authority for exactly that candidate? | 3 candidates, one grant, all modes |
-| `dispatcher` | Can two agents run for one job, can a write be repeated blindly, can unchecked work be delivered or hidden? Two of its questions have a counterexample today ([which](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/verification-models.md#what-two-models-find)) | 1 job, 2 workers, 3 attempts; 2 jobs, 2 workers, 1 attempt |
+| `dispatcher` | Can two agents run for one job, can a write be repeated blindly, can unchecked work be delivered or hidden? Two of its questions found gaps, closed in `@comforge/dispatch` 0.10.0 ([which](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/verification-models.md#what-two-models-found)) | 1 job, 2 workers, 3 attempts; 2 jobs, 2 workers, 1 attempt |
 
 ## What an answer means
 

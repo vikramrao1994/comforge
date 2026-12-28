@@ -36,7 +36,7 @@ partial without saying of what, limits, and files that import something and are 
 the rules are about proves nothing.
 
 An imported file that no analyzer lists, such as a JSON file, counts for the domain whose folder it is in. `comforge architecture`
-leaves such imports out today, so the two can disagree there.
+does the same since validation 0.8.0; an earlier one leaves such imports out, so the two can disagree there.
 
 `comforge verification compare` gives both engines the same graphs. The TypeScript engine names some ways round a circle and
 the oracle each group of files that reach each other, so they agree when every way lies in one group and every group has one.
@@ -55,7 +55,8 @@ grant, every combination of changes, all three authorization modes. An operator'
 | `other-findings` | the security gate of `comforge verify`: an approval covers policy changes only |
 
 Assumed: signatures were checked, the clock is right, and the comparison of two policies saw every part of a change for what it
-is. A comparison that takes a weakening for something else is not found here. Left out: tickets, issues and specification digests,
+is. A comparison that takes a weakening for something else is not found here: that a domain inside another can lift a ban on
+imports was found by reading and by a review, and `packages/validation/test/nestedDomains.test.ts` covers it. Left out: tickets, issues and specification digests,
 which a grant binds as well; a second grant. A grant does not bind the digest of the policy, and the model does not claim that.
 
 ## dispatcher-lifecycle/v1
@@ -81,20 +82,27 @@ Taken for one step: recording a launch and starting its agent (the next model do
 Left out: discovery, manual takeover, automatic recovery, checks that the owner deferred (a draft can then be delivered
 unchecked), a retry that resumes without a launch, delivery without a pull request, and that an owner's confirmation may be wrong.
 
-## What two models find
+## What two models found
 
-These have a counterexample in the code as it is. Until the dispatcher closes them, `--scope dispatcher` and `--scope all` exit 1:
-use `graph` or `policy` in a gate. Each happens in the real dispatcher too, over its test rig, in
-`tests/verification/conformance.test.ts`.
+Both had a counterexample in the dispatcher before 0.10.0, and it happened in the real one. Each has one guard now; without it the
+counterexample is back. `tests/verification/conformance.test.ts` takes the same steps in the real dispatcher.
 
-**dispatcher-launch/v1: two agents for a moment.** A worker records a launch and stalls before it starts the agent. Its lease
-expires, the owner confirms, truthfully, that no agent runs, and retries. Worker 2 starts an agent; worker 1 wakes and starts its
-own, and learns only then that its lease is gone. Started only under a lease that holds, the model has no counterexample.
+| Model | Guard | In the code |
+|---|---|---|
+| `dispatcher-launch/v1` | `start-under-lease` | the lease is renewed right before the agent starts, `packages/dispatch/src/dispatcher.ts` |
+| `dispatcher-completion/v1` | `compare-heads` | `recover` and `reconcile` compare the checkout with the published head, same file |
+
+**dispatcher-launch/v1: two agents for a moment.** A worker recorded a launch and stalled before it started the agent. Its lease
+expired, the owner confirmed, truthfully, that no agent ran, and retried. Worker 2 started an agent; worker 1 woke and started its
+own, and learned only then that its lease was gone. The model takes the renewal and the start for one step. In the code a
+process is created in between: it is killed at once if it cannot be recorded, and a client that reads its task from standard input
+does not get it before. OpenCode has its task among its arguments, so there only the renewal and the kill protect.
 
 **dispatcher-completion/v1: completed over other work.** After a delivery whose answer was lost, a confirmed recovery, a retry
-and an expired lease, `dispatch recover` or `dispatch reconcile` completes the job because the first delivery was published.
-Neither looks at the checkout, where a newer commit stays that nobody checked, and nothing mentions it. What was delivered had
-been verified. Compared with the checkout, the model has no counterexample.
+and an expired lease, `dispatch recover` or `dispatch reconcile` completed the job because the first delivery was published.
+Neither looked at the checkout, where a newer commit stayed that nobody had checked, and nothing mentioned it. What was delivered
+had been verified. Not in the model: a checkout that cannot be read, where both ask for the owner's word, and automatic recovery,
+which had the same gap for uncommitted work and has the same comparison now.
 
 ## Limits
 

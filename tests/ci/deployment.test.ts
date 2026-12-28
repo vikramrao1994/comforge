@@ -15,9 +15,9 @@ const GRAPH = loadGraph(REPO);
 const onMain = (files: string[]) => decide({ event: "push", ref: "refs/heads/main", base: "a".repeat(40), head: "b".repeat(40), files, graph: GRAPH });
 
 describe("publication", () => {
-  test("main carries three workflows; none publishes a package from CI, and CI deploys only the knowledge host", () => {
+  test("main carries four workflows; none publishes a package from CI, and CI deploys only the knowledge host", () => {
     // desktop-release.yml publishes the desktop installers, from a release intent merged to main (tests/release/desktopRelease.test.ts).
-    expect(readdirSync(path.join(REPO, ".github/workflows")).sort()).toEqual(["ci.yml", "desktop-release.yml", "release.yml"]);
+    expect(readdirSync(path.join(REPO, ".github/workflows")).sort()).toEqual(["ci.yml", "desktop-release.yml", "release.yml", "verification-engine.yml"]);
     const desktop = readFileSync(path.join(REPO, ".github/workflows/desktop-release.yml"), "utf8");
     for (const word of ["npm publish", "bun publish", "wrangler", "NPM_TOKEN", "NODE_AUTH_TOKEN", "CLOUDFLARE"]) expect(desktop).not.toContain(word);
     const ci = readFileSync(path.join(REPO, ".github/workflows/ci.yml"), "utf8");
@@ -30,6 +30,18 @@ describe("publication", () => {
         .map(([id]) => id),
     ).toEqual(["knowledge-deploy"]);
     expect(ci.match(/secrets\.[A-Z_]+/g)).toEqual(["secrets.CLOUDFLARE_API_TOKEN"]);
+  });
+
+  test("the optional verification engine's workflow only reads: no secret, no publication, no push or pull request starts it", () => {
+    const file = ".github/workflows/verification-engine.yml";
+    const text = readFileSync(path.join(REPO, file), "utf8");
+    const flow = yaml(file) as { on: Record<string, unknown>; permissions: unknown; jobs: Record<string, { permissions?: unknown; environment?: unknown }> };
+    expect(Object.keys(flow.on).sort()).toEqual(["schedule", "workflow_dispatch"]);
+    expect(flow.permissions).toEqual({ contents: "read" });
+    for (const job of Object.values(flow.jobs)) expect([job.permissions, job.environment]).toEqual([undefined, undefined]);
+    expect(text).not.toMatch(/secrets\.|npm publish|bun publish|wrangler|upload-artifact|gh release|git push/);
+    // The compiler is refused unless its digest is the recipe's.
+    expect(text).toContain("packages/verification/engine/build.sh");
   });
 
   test("each npm workflow runs only for a tag of its own package, which only the release job creates", () => {

@@ -1,128 +1,128 @@
 model,jobs,attempts,guard,sample,elapsedMs,outcome,complete,states,transitions,depth,relevant,property
-policy-relaxation/v1,1,3,,0,18.53,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,1,20.19,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,2,17.37,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,3,20.52,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,4,18.28,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,5,18.01,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,6,20.84,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,7,17.52,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,8,16.91,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,9,17.15,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,10,17.81,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,11,18.08,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,12,18.13,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,13,19.11,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,14,17.88,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,15,19.36,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,16,17.96,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,17,17.55,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,18,16.93,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,,19,18.42,proved,true,66048,344064,9,2294,
-policy-relaxation/v1,1,3,candidate,0,10.62,counterexample,false,39868,164376,4,1021,policy policy custom:weakening-without-authority
-policy-relaxation/v1,1,3,repository,0,6.38,counterexample,false,24368,82682,3,442,policy policy custom:weakening-without-authority
-policy-relaxation/v1,1,3,base,0,10.78,counterexample,false,42064,173181,4,1038,policy policy custom:weakening-without-authority
-policy-relaxation/v1,1,3,expiry,0,10.57,counterexample,false,42056,173110,4,1055,policy policy custom:weakening-without-authority
-policy-relaxation/v1,1,3,revocation,0,10.08,counterexample,false,42059,173129,4,1055,policy policy custom:weakening-without-authority
-policy-relaxation/v1,1,3,authority,0,2.83,counterexample,false,966,1278,1,45,policy policy custom:weakening-without-authority
-policy-relaxation/v1,1,3,unknown-class,0,3.25,counterexample,false,966,1278,1,19,policy policy custom:weakening-without-authority
-policy-relaxation/v1,1,3,mixed-class,0,3.09,counterexample,false,1656,2840,1,4,policy policy custom:weakening-without-authority
-policy-relaxation/v1,1,3,other-findings,0,5.15,counterexample,false,891,1167,1,0,policy policy custom:other-finding-accepted
-dispatcher-lifecycle/v1,1,3,,0,13.86,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,1,14.00,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,2,14.06,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,3,13.60,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,4,13.90,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,5,13.89,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,6,13.73,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,7,13.42,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,8,13.03,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,9,13.34,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,10,13.62,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,11,14.06,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,12,14.74,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,13,14.90,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,14,15.08,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,15,15.21,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,16,14.84,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,17,15.32,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,18,13.63,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,,19,13.96,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,1,3,claim-ready-only,0,3.27,counterexample,false,354,1064,6,0,dispatcher job custom:two-agents
-dispatcher-lifecycle/v1,1,3,fencing,0,2.84,counterexample,false,104,214,4,0,dispatcher job custom:write-without-lease
-dispatcher-lifecycle/v1,1,3,launch-grant,0,2.75,counterexample,false,104,210,4,0,dispatcher job custom:launch-without-grant
-dispatcher-lifecycle/v1,1,3,completion-evidence,0,3.86,counterexample,false,337,1019,7,2,dispatcher job custom:completed-without-evidence
-dispatcher-lifecycle/v1,1,3,delivery-resolved,0,4.84,counterexample,false,3383,12168,16,40,dispatcher job custom:sent-while-unresolved
-dispatcher-lifecycle/v1,1,3,retry-held-only,0,2.89,counterexample,false,583,1808,8,2,dispatcher job custom:two-agents
-dispatcher-lifecycle/v1,1,3,recover-agent-ended,0,2.95,counterexample,false,732,2418,9,5,dispatcher job custom:two-agents
-dispatcher-lifecycle/v1,1,3,concurrency,0,13.46,proved,true,16890,76285,30,522,
-dispatcher-lifecycle/v1,2,1,,0,187.01,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,1,177.97,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,2,185.81,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,3,176.73,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,4,188.50,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,5,182.03,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,6,176.28,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,7,182.47,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,8,244.04,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,9,177.74,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,10,174.50,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,11,183.43,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,12,180.02,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,13,185.74,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,14,182.15,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,15,183.53,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,16,181.81,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,17,183.72,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,18,197.47,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,,19,178.50,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,claim-ready-only,0,185.44,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,fencing,0,3.94,counterexample,false,475,1109,4,0,dispatcher job custom:write-without-lease
-dispatcher-lifecycle/v1,2,1,launch-grant,0,3.12,counterexample,false,463,1056,4,0,dispatcher job custom:launch-without-grant
-dispatcher-lifecycle/v1,2,1,completion-evidence,0,4.57,counterexample,false,3590,12414,7,2,dispatcher job custom:completed-without-evidence
-dispatcher-lifecycle/v1,2,1,delivery-resolved,0,178.97,proved,true,202704,1248000,29,8592,
-dispatcher-lifecycle/v1,2,1,retry-held-only,0,186.32,proved,true,202704,1250688,29,8592,
-dispatcher-lifecycle/v1,2,1,recover-agent-ended,0,222.08,proved,true,242688,1526288,29,9168,
-dispatcher-lifecycle/v1,2,1,concurrency,0,3.64,counterexample,false,59,81,2,0,dispatcher dispatcher custom:too-many-at-once
-dispatcher-launch/v1,1,3,,0,3.53,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,1,3.61,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,2,3.67,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,3,3.73,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,4,3.53,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,5,3.60,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,6,3.65,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,7,3.45,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,8,4.75,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,9,5.17,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,10,3.57,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,11,3.56,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,12,3.55,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,13,3.46,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,14,3.45,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,15,3.41,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,16,3.53,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,17,3.36,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,18,3.45,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,,19,3.30,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
-dispatcher-launch/v1,1,3,start-under-lease,0,26.06,proved,true,33770,158929,33,1110,
-dispatcher-completion/v1,1,3,,0,5.23,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,1,4.01,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,2,3.94,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,3,4.29,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,4,4.13,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,5,3.95,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,6,4.31,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,7,4.13,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,8,3.99,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,9,4.05,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,10,3.99,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,11,3.94,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,12,4.22,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,13,4.11,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,14,3.93,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,15,5.76,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,16,4.51,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,17,4.15,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,18,4.06,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,,19,4.07,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work
-dispatcher-completion/v1,1,3,compare-heads,0,14.33,proved,true,18774,85206,34,86,
+policy-relaxation/v1,1,3,,0,19.68,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,1,18.20,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,2,20.06,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,3,20.94,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,4,18.97,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,5,20.05,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,6,18.81,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,7,19.01,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,8,18.94,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,9,21.87,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,10,20.17,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,11,18.23,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,12,21.12,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,13,19.90,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,14,20.12,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,15,19.37,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,16,19.63,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,17,16.98,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,18,19.10,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,,19,21.15,proved,true,66048,344064,9,2294,
+policy-relaxation/v1,1,3,candidate,0,10.82,counterexample,false,39868,164376,4,1021,policy policy custom:weakening-without-authority
+policy-relaxation/v1,1,3,repository,0,7.35,counterexample,false,24368,82682,3,442,policy policy custom:weakening-without-authority
+policy-relaxation/v1,1,3,base,0,11.82,counterexample,false,42064,173181,4,1038,policy policy custom:weakening-without-authority
+policy-relaxation/v1,1,3,expiry,0,11.84,counterexample,false,42056,173110,4,1055,policy policy custom:weakening-without-authority
+policy-relaxation/v1,1,3,revocation,0,13.99,counterexample,false,42059,173129,4,1055,policy policy custom:weakening-without-authority
+policy-relaxation/v1,1,3,authority,0,3.62,counterexample,false,966,1278,1,45,policy policy custom:weakening-without-authority
+policy-relaxation/v1,1,3,unknown-class,0,3.02,counterexample,false,966,1278,1,19,policy policy custom:weakening-without-authority
+policy-relaxation/v1,1,3,mixed-class,0,3.24,counterexample,false,1656,2840,1,4,policy policy custom:weakening-without-authority
+policy-relaxation/v1,1,3,other-findings,0,7.09,counterexample,false,891,1167,1,0,policy policy custom:other-finding-accepted
+dispatcher-lifecycle/v1,1,3,,0,14.24,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,1,13.99,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,2,15.34,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,3,14.41,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,4,13.70,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,5,14.14,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,6,14.41,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,7,13.40,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,8,13.94,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,9,13.52,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,10,13.75,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,11,13.48,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,12,13.66,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,13,13.96,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,14,13.88,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,15,14.06,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,16,13.87,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,17,14.10,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,18,12.89,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,,19,14.20,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,1,3,claim-ready-only,0,2.95,counterexample,false,354,1064,6,0,dispatcher job custom:two-agents
+dispatcher-lifecycle/v1,1,3,fencing,0,3.47,counterexample,false,104,214,4,0,dispatcher job custom:write-without-lease
+dispatcher-lifecycle/v1,1,3,launch-grant,0,2.94,counterexample,false,104,210,4,0,dispatcher job custom:launch-without-grant
+dispatcher-lifecycle/v1,1,3,completion-evidence,0,2.94,counterexample,false,337,1019,7,2,dispatcher job custom:completed-without-evidence
+dispatcher-lifecycle/v1,1,3,delivery-resolved,0,6.30,counterexample,false,3383,12168,16,40,dispatcher job custom:sent-while-unresolved
+dispatcher-lifecycle/v1,1,3,retry-held-only,0,3.35,counterexample,false,583,1808,8,2,dispatcher job custom:two-agents
+dispatcher-lifecycle/v1,1,3,recover-agent-ended,0,3.31,counterexample,false,732,2418,9,5,dispatcher job custom:two-agents
+dispatcher-lifecycle/v1,1,3,concurrency,0,13.32,proved,true,16890,76285,30,522,
+dispatcher-lifecycle/v1,2,1,,0,188.47,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,1,177.38,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,2,178.01,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,3,180.81,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,4,180.00,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,5,181.70,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,6,189.75,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,7,182.12,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,8,184.88,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,9,182.63,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,10,187.78,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,11,186.18,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,12,179.94,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,13,182.81,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,14,188.08,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,15,177.51,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,16,180.93,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,17,182.91,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,18,176.48,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,,19,183.81,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,claim-ready-only,0,184.56,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,fencing,0,3.97,counterexample,false,475,1109,4,0,dispatcher job custom:write-without-lease
+dispatcher-lifecycle/v1,2,1,launch-grant,0,3.24,counterexample,false,463,1056,4,0,dispatcher job custom:launch-without-grant
+dispatcher-lifecycle/v1,2,1,completion-evidence,0,4.38,counterexample,false,3590,12414,7,2,dispatcher job custom:completed-without-evidence
+dispatcher-lifecycle/v1,2,1,delivery-resolved,0,180.30,proved,true,202704,1248000,29,8592,
+dispatcher-lifecycle/v1,2,1,retry-held-only,0,179.46,proved,true,202704,1250688,29,8592,
+dispatcher-lifecycle/v1,2,1,recover-agent-ended,0,216.46,proved,true,242688,1526288,29,9168,
+dispatcher-lifecycle/v1,2,1,concurrency,0,3.30,counterexample,false,59,81,2,0,dispatcher dispatcher custom:too-many-at-once
+dispatcher-launch/v1,1,3,,0,23.96,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,1,25.36,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,2,25.06,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,3,24.97,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,4,24.83,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,5,24.74,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,6,25.09,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,7,25.34,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,8,26.76,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,9,27.49,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,10,27.12,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,11,26.48,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,12,26.50,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,13,26.89,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,14,27.89,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,15,26.95,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,16,27.78,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,17,27.67,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,18,26.49,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,,19,26.95,proved,true,33770,158929,33,1110,
+dispatcher-launch/v1,1,3,start-under-lease,0,4.28,counterexample,false,1517,5156,11,8,dispatcher job custom:two-agents
+dispatcher-completion/v1,1,3,,0,15.42,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,1,14.78,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,2,14.12,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,3,15.49,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,4,14.61,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,5,15.20,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,6,15.78,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,7,15.02,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,8,15.38,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,9,15.53,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,10,15.14,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,11,15.15,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,12,15.12,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,13,15.13,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,14,16.22,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,15,14.29,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,16,14.74,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,17,15.55,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,18,14.18,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,,19,15.50,proved,true,18774,85206,34,86,
+dispatcher-completion/v1,1,3,compare-heads,0,4.25,counterexample,false,2832,9981,15,30,dispatcher job custom:completed-over-other-work

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/verification",
+  "bump": "patch",
+  "summary": "Engine 0.3.0: the two dispatcher questions that had a counterexample are proved with the guards that dispatch 0.10.0 has, and each guard left out brings the counterexample back.",
+  "breaking": null,
+  "covers": []
+}

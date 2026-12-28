@@ -21,7 +21,7 @@ export const PROTOCOL = 1;
  */
 export const ENGINE = {
   id: "blood",
-  version: "0.2.0",
+  version: "0.3.0",
   compiler: "0.0.25",
   source: "https://github.com/anomalyco/blood",
   commit: "427981f4d5a53da52eaa1f70b75170bd23c2de46",
