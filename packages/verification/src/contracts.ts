@@ -82,13 +82,25 @@ export const BoundsSchema = z
 export type Bounds = z.infer<typeof BoundsSchema>;
 
 /** The graph facts that the oracle judges. Edges are four numbers each: from, to, kind, relation. */
+/**
+ * The two long lists are looked at and not copied: a schema of numbers makes a new list of them, which for
+ * 100,000 files is most of the memory that the whole question takes.
+ */
+const Paths = z.custom<string[]>(
+  (v) => Array.isArray(v) && v.every((p) => typeof p === "string" && p !== ""),
+  "a list of paths",
+);
+const Edges = z.custom<number[]>(
+  (v) => Array.isArray(v) && v.length % 4 === 0 && v.every((n) => Number.isInteger(n) && n >= 0),
+  "four whole numbers for each edge",
+);
 export const GraphInputSchema = z
   .object({
     domains: z.array(
       z.object({ id: z.string(), root: z.string(), may_import: z.array(z.string()) }).strict(),
     ),
-    files: z.array(z.string()),
-    edges: z.array(z.number().int().min(0)),
+    files: Paths,
+    edges: Edges,
     domain_rule: z.boolean(),
     ignore_kinds: z.array(z.number().int()),
     exceptions: z.array(z.object({ from_domain: z.string(), to_file: z.string() }).strict()),

@@ -25,9 +25,26 @@ import { readSettings, type Settings, settingsPath } from "./settings.ts";
 export const sha256 = (text: string | Uint8Array): string =>
   createHash("sha256").update(text).digest("hex");
 
+/** A long list by its digest, a piece at a time: its text is never whole in memory. */
+function listDigest(list: readonly (string | number)[]): string {
+  const hash = createHash("sha256");
+  for (let i = 0; i < list.length; i += 4096)
+    hash.update(`${JSON.stringify(list.slice(i, i + 4096))}\n`);
+  return hash.digest("hex");
+}
+
 /** Identifies a question: the same digest is the same facts, model, bounds and limits. */
-export const inputDigest = (input: VerificationInput, limits: Limits): string =>
-  sha256(canonicalJson({ input, limits, protocol: PROTOCOL }));
+export const inputDigest = (input: VerificationInput, limits: Limits): string => {
+  const { graph, ...rest } = input;
+  const lists = graph && { files: listDigest(graph.files), edges: listDigest(graph.edges) };
+  return sha256(
+    canonicalJson({
+      input: { ...rest, ...(graph && { graph: { ...graph, ...lists } }) },
+      limits,
+      protocol: PROTOCOL,
+    }),
+  );
+};
 
 /**
  * What a stored result may be reused for: only the same question asked of the same engine. A cache
