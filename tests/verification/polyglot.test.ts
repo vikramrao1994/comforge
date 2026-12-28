@@ -9,8 +9,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { exportArchitectureGraph, openRepository, parseArchitecturePolicy, runArchitecture } from "@comforge/validation";
-import { compareReports, projectGraph } from "@comforge/verification";
-import { askOracle, engineAt } from "../../benchmarks/verification/compare.ts";
+import { compareGraph, engineAt } from "../../benchmarks/verification/compare.ts";
 
 const REFERENCE = path.resolve(import.meta.dir, "../../examples/validation-consumer");
 const binary = process.env.COMFORGE_VERIFICATION_TEST_ENGINE;
@@ -23,10 +22,8 @@ describe.skipIf(!hasCargo)("the polyglot reference repository", () => {
   const repo = openRepository(dir, { git: () => ({ status: 128, stdout: "" }) });
   const loaded = parseArchitecturePolicy(readFileSync(path.join(dir, "comforge.architecture.json"), "utf8"), "comforge.architecture.json");
 
-  test("its graph has all three languages, and none is refused", async () => {
+  test("its graph has all three languages", async () => {
     const graph = await exportArchitectureGraph(repo, loaded);
-    const p = projectGraph(graph, loaded.policy);
-    expect(p.ok ? p.input.gaps : p.unsupported).toEqual([]);
     for (const language of ["typescript", "rust", "go"]) expect(graph.files.some((f) => f.language === language)).toBe(true);
   });
 
@@ -35,17 +32,14 @@ describe.skipIf(!hasCargo)("the polyglot reference repository", () => {
     try {
       const graph = await exportArchitectureGraph(repo, loaded);
       const theirs = await runArchitecture({ repo, loaded, mode: "validate" });
-      const ours = await askOracle(engine, { graph, policy: loaded.policy } as never);
-      if ("unsupported" in ours) throw new Error(ours.unsupported.join());
-      expect([ours.outcome, ours.reason, ours.relevant > 0]).toEqual(["proved", null, true]);
-      expect(compareReports(theirs, ours).result).toBe("agree");
+      const { ours, comparison } = await compareGraph(engine, graph as never, loaded.policy as never, theirs as never);
+      expect([ours.outcome, ours.reason, ours.gaps, ours.relevant > 0]).toEqual(["proved", null, [], true]);
+      expect(comparison).toBe("agree");
       // Everything a domain may import is taken away: whatever crosses a border now breaks the rule.
       const strict = { ...loaded.policy, domains: loaded.policy.domains.map((d) => ({ ...d, mayImport: [] })) };
-      const broken = await askOracle(engine, { graph, policy: strict } as never);
       const same = await runArchitecture({ repo, loaded: { ...loaded, policy: strict }, mode: "validate" });
-      if ("unsupported" in broken) throw new Error(broken.unsupported.join());
-      expect(broken.outcome).toBe("counterexample");
-      expect(compareReports(same, broken).result).toBe("agree");
+      const { ours: broken, comparison: also } = await compareGraph(engine, graph as never, strict as never, same as never);
+      expect([broken.outcome, also]).toEqual(["counterexample", "agree"]);
       const ends = new Set(broken.imports.map((i) => path.extname(i.from)));
       expect([...ends].filter((e) => [".go", ".rs", ".ts", ".tsx"].includes(e)).length).toBeGreaterThanOrEqual(3);
     } finally {

@@ -74,6 +74,7 @@ export {
   verify,
 } from "./commands/lifecycle.ts";
 export { LEGACY_FORMAT, migrate } from "./commands/migrate.ts";
+export { verificationEvidence } from "./commands/verification.ts";
 export {
   CLI_CAPABILITIES,
   CONFIG_FILE,

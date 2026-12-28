@@ -15,7 +15,7 @@
     "repository": "acme/widgets",
     "head": "4def9a11bc09d9cea1104810280f25a54805aa5e",
     "model": "graph-policy/v1",
-    "inputDigest": "764ef8e6e7620f3d867b6e3e4bb960efc415d495d2578d3bebb3b10e18f50896",
+    "inputDigest": "636900484a458c36fd880518278c715c268ac3b3365bb7029fd33015cf93c55c",
     "policyDigest": "32807b6ce97cf7185e33d6bfddac0ad23cdd794ce2145ec4de678d3be9a1a976",
     "bounds": {
      "candidates": 3,
@@ -33,10 +33,11 @@
     },
     "engine": {
      "id": "blood",
-     "version": "0.3.0",
-     "sha256": "5c995a59e8737faf621ba39f3b28d5fc697d13f95be53a1da72d59400bf33deb",
+     "version": "0.4.0",
+     "sha256": "24ba1a35133aaaaee66007c78ceca74ffd8096a492748067132e2aaa05dfce91",
      "compiler": "0.0.25",
-     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a"
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
     },
     "outcome": "proved",
     "reason": null,
@@ -81,10 +82,11 @@
     },
     "engine": {
      "id": "blood",
-     "version": "0.3.0",
-     "sha256": "5c995a59e8737faf621ba39f3b28d5fc697d13f95be53a1da72d59400bf33deb",
+     "version": "0.4.0",
+     "sha256": "24ba1a35133aaaaee66007c78ceca74ffd8096a492748067132e2aaa05dfce91",
      "compiler": "0.0.25",
-     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a"
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
     },
     "outcome": "proved",
     "reason": null,
@@ -128,10 +130,11 @@
     },
     "engine": {
      "id": "blood",
-     "version": "0.3.0",
-     "sha256": "5c995a59e8737faf621ba39f3b28d5fc697d13f95be53a1da72d59400bf33deb",
+     "version": "0.4.0",
+     "sha256": "24ba1a35133aaaaee66007c78ceca74ffd8096a492748067132e2aaa05dfce91",
      "compiler": "0.0.25",
-     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a"
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
     },
     "outcome": "proved",
     "reason": null,
@@ -175,10 +178,11 @@
     },
     "engine": {
      "id": "blood",
-     "version": "0.3.0",
-     "sha256": "5c995a59e8737faf621ba39f3b28d5fc697d13f95be53a1da72d59400bf33deb",
+     "version": "0.4.0",
+     "sha256": "24ba1a35133aaaaee66007c78ceca74ffd8096a492748067132e2aaa05dfce91",
      "compiler": "0.0.25",
-     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a"
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
     },
     "outcome": "proved",
     "reason": null,
@@ -222,20 +226,21 @@
     },
     "engine": {
      "id": "blood",
-     "version": "0.3.0",
-     "sha256": "5c995a59e8737faf621ba39f3b28d5fc697d13f95be53a1da72d59400bf33deb",
+     "version": "0.4.0",
+     "sha256": "24ba1a35133aaaaee66007c78ceca74ffd8096a492748067132e2aaa05dfce91",
      "compiler": "0.0.25",
-     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a"
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
     },
     "outcome": "proved",
     "reason": null,
     "detail": "the property holds in every state of the model within these bounds",
     "weakened": null,
     "complete": true,
-    "states": 33770,
-    "transitions": 158929,
-    "depth": 33,
-    "relevant": 1110,
+    "states": 66262,
+    "transitions": 348499,
+    "depth": 39,
+    "relevant": 2382,
     "property": null,
     "witness": [],
     "imports": [],
@@ -269,10 +274,11 @@
     },
     "engine": {
      "id": "blood",
-     "version": "0.3.0",
-     "sha256": "5c995a59e8737faf621ba39f3b28d5fc697d13f95be53a1da72d59400bf33deb",
+     "version": "0.4.0",
+     "sha256": "24ba1a35133aaaaee66007c78ceca74ffd8096a492748067132e2aaa05dfce91",
      "compiler": "0.0.25",
-     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a"
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
     },
     "outcome": "proved",
     "reason": null,

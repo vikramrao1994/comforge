@@ -23,6 +23,7 @@ export const VERIFICATION_SCOPES = ["graph", "policy", "dispatcher", "all"] as c
 const PACKAGE = "@comforge/verification";
 export const RUN_SCHEMA = "comforge-verification-run/v1";
 const REQUIRED = [
+  "readEvidence",
   "createEngine",
   "projectGraph",
   "compareReports",
@@ -102,6 +103,25 @@ const number = (
 
 const LABEL = "comforge.architecture.json";
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/**
+ * What a report of `check --json` claims, for a host that shows evidence (comforge-mcp): null for any other
+ * text. Without the optional package it is said that it cannot be read, never what it might mean.
+ */
+export async function verificationEvidence(
+  text: string,
+  expectHead?: string,
+  loader?: VerificationLoader,
+): Promise<Verification.Evidence | { state: "unavailable"; why: string } | null> {
+  if (!text.includes('"comforge-verification-report/v1"')) return null;
+  let v: typeof Verification;
+  try {
+    v = await loadVerification(loader);
+  } catch (error) {
+    return { state: "unavailable", why: (error as Error).message };
+  }
+  return v.readEvidence(text, expectHead);
+}
 
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 

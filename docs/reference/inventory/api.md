@@ -1081,7 +1081,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `BoundsSchema` | schema | — |
 | `ENGINE` | constant | The engine this version was written against. |
 | `ENGINE_STATES` | constant | — |
-| `GraphInputSchema` | schema | The graph facts that the oracle judges. |
+| `EVIDENCE_LIMITS` | constant | — |
+| `GraphInputSchema` | schema | — |
 | `INPUT_SCHEMA` | constant | — |
 | `InputSchema` | schema | — |
 | `LimitsSchema` | schema | — |
@@ -1102,11 +1103,13 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `compareReports` | function | — |
 | `createEngine` | function | — |
 | `exitStatus` | function | Exit statuses, aligned with comforge's own: 0 all proved, 1 a counterexample, 4 anything less. |
-| `generateCase` | function | — |
+| `generateCase` | function | Every second case is of several languages. |
 | `inputDigest` | function | Identifies a question: the same digest is the same facts, model, bounds and limits. |
 | `isCurrent` | function | Whether a stored report is about exactly this head, question and engine: else it is stale. |
 | `listedRepository` | function | A repository that is only a list of names, for judging a generated graph with an engine that asks one. |
+| `looksLikeEvidence` | function | A model checker's report by its look, so that any other file is left alone. |
 | `projectGraph` | function | — |
+| `readEvidence` | function | — |
 | `readSettings` | function | Reads the owner's file. |
 | `removeStages` | function | Removes every private copy; a later run makes a new one. |
 | `settingsPath` | function | The home that the system has for this user: `HOME` is a variable, and a variable chooses no program. |
@@ -1209,6 +1212,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `status` | function | — |
 | `toServiceError` | function | A thrown command error as a value; anything that is not a CliError is `internal`. |
 | `trustedChanges` | function | Trusted sections in which `candidate` differs from `trusted`. |
+| `verificationEvidence` | function | What a report of `check --json` claims, for a host that shows evidence (comforge-mcp): null for any other text. |
 | `verify` | function | — |
 | `withCompletionLink` | function | The body with its completion-link block replaced (or appended); every other byte is kept. |
 

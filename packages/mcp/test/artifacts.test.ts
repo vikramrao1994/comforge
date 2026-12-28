@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { createFakeGitHub as createArtifactGitHub } from "../../artifacts/test/fakeGitHub.ts";
 import type { Principal } from "../src/contracts.ts";
 import type { RemoteGovernanceHost, RemoteHost } from "../src/host.ts";
@@ -252,6 +254,52 @@ describe("artifact exchange over MCP", () => {
     });
     expect(bin.data.delivery).toBe("none");
     expect(bin.data.retrieve).toContain("comforge artifacts pull --issue 3");
+  });
+
+  test("a verification report is read as a claim for one commit; a forged one is not read at all", async () => {
+    const report = readFileSync(
+      path.join(import.meta.dir, "../../../evidence/verification-001/sample-report.json"),
+      "utf8",
+    );
+    const forged = report.replace('"complete": true', '"complete": false');
+    expect(forged).not.toBe(report);
+    const w = world();
+    const pub = await w.open(["publisher"]);
+    const r = await pub.call("comforge_artifacts_attach", {
+      repository: "widgets",
+      issue: 3,
+      files: [
+        { filename: "verification.json", text: report },
+        { filename: "forged.json", text: forged },
+        { filename: "bench.json", text: '{"p95":120}\n' },
+      ],
+      purpose: "evidence",
+      execute: true,
+    });
+    const s = await w.open(["read-only"]);
+    const read = async (name: string, more = {}) => {
+      const { id } = (r.data.manifests as { filename: string; id: string }[]).find(
+        (m) => m.filename === name,
+      ) as { id: string };
+      const c = await s.call("comforge_artifact_content", {
+        repository: "widgets",
+        issue: 3,
+        id,
+        ...more,
+      });
+      return c.data.verification;
+    };
+    const { head } = JSON.parse(report).results[0].report;
+    const good = await read("verification.json", { expectHead: head });
+    expect(good).toMatchObject({ state: "read", standing: "claimed-by-the-file", current: true });
+    expect(good.questions[0]).toMatchObject({ scope: "graph", claims: "proved" });
+    expect((await read("verification.json", { expectHead: "b".repeat(40) })).current).toBe(false);
+    expect((await read("verification.json")).current).toBeNull();
+    expect(await read("forged.json")).toEqual({
+      state: "unreadable",
+      why: "an answer contradicts its own evidence",
+    });
+    expect(await read("bench.json")).toBeUndefined();
   });
 
   test("a host that issues download links gets a resource_link for a binary", async () => {

@@ -66,6 +66,18 @@ export async function askOracle(
   );
 }
 
+/** What the oracle says of a real graph, beside what the existing engine said of it. */
+export async function compareGraph(
+  engine: VerificationEngine,
+  graph: Case["graph"],
+  policy: Case["policy"],
+  theirs: Parameters<typeof compareReports>[0],
+) {
+  const ours = await askOracle(engine, { graph, policy });
+  if ("unsupported" in ours) throw new Error(ours.unsupported.join("; "));
+  return { ours, comparison: compareReports(theirs, ours).result };
+}
+
 export async function compareCase(engine: VerificationEngine, c: Case): Promise<Comparison> {
   const policy = ArchitecturePolicySchema.parse(c.policy);
   const theirs = await runTypeScript({
