@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { AnalyzerUnavailable } from "../src/analyzers.ts";
-import { domainOf, runArchitecture } from "../src/architecture.ts";
+import { runArchitecture } from "../src/architecture.ts";
 import { exitStatus, type Report } from "../src/contracts.ts";
+import { domainOf } from "../src/domains.ts";
 import { GRAPH_SCHEMA } from "../src/graph.ts";
 import { parseArchitecturePolicy } from "../src/policy.ts";
 import type { StagedChange } from "../src/repository.ts";

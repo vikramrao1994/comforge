@@ -18,6 +18,9 @@
  * `PolicyError`: a malformed policy fails validation, it is never classified.
  */
 import { createHash } from "node:crypto";
+import { domainOf } from "./domains.ts";
+import { staticPrefix } from "./engine.ts";
+import { isWithin } from "./paths.ts";
 import {
   type ArchitecturePolicy,
   type HygienePolicy,
@@ -269,15 +272,77 @@ function compareRules(c: Collector, before: unknown, after: unknown) {
       );
 }
 
+/** Whether two domains have one id or one root: which of them counts then depends on their order. */
+const ambiguous = (domains: ArchitecturePolicy["domains"]) =>
+  new Set(domains.map((d) => d.id)).size < domains.length ||
+  new Set(domains.map((d) => d.root)).size < domains.length;
+
+/**
+ * What domains that are added let through, by the id of the domain that does it. A file belongs to the
+ * domain with the longest root above it, so a new domain inside another takes files out of it, with
+ * their limits; and a name that a `mayImport` or an exception already had starts to mean something. So
+ * every folder that is a root before or after is asked what it may import of every other, before and
+ * after. Files without a domain are limited only where an `unmodeled-dependency` rule watches them.
+ */
+function liftedByAdded(b: ArchitecturePolicy, a: ArchitecturePolicy): Map<string, string> {
+  const out = new Map<string, string>();
+  const had = new Set(b.domains.map((d) => d.id));
+  const added = a.domains.filter((d) => !had.has(d.id));
+  if (added.length === 0) return out;
+  const watched = b.rules
+    .flatMap((r) => (r.type === "unmodeled-dependency" ? r.watch : []))
+    .map(staticPrefix);
+  const roots = [...new Set([...b.domains, ...a.domains].map((d) => d.root))].map((root) => ({
+    root,
+    before: domainOf(root, b.domains),
+    after: domainOf(root, a.domains),
+    watched: watched.some((w) => w === "" || isWithin(root, w) || isWithin(w, root)),
+  }));
+  type Root = (typeof roots)[number];
+  const banned = (x: Root, y: Root, when: "before" | "after"): boolean => {
+    const [from, to] = [x[when], y[when]];
+    if (!to || from?.id === to.id) return false;
+    return from ? !from.mayImport.includes(to.id) : x.watched;
+  };
+  for (const x of roots)
+    for (const y of roots) {
+      const by = [x.after, y.after].find((d) => d && !had.has(d.id));
+      if (by && !out.has(by.id) && banned(x, y, "before") && !banned(x, y, "after"))
+        out.set(by.id, `lets ${x.root} import ${y.root}, which it might not before`);
+    }
+  const excepted = new Set(
+    b.rules.flatMap((r) =>
+      r.type === "domain-dependencies" ? r.exceptions.map((e) => e.fromDomain) : [],
+    ),
+  );
+  for (const d of added)
+    if (!out.has(d.id) && excepted.has(d.id))
+      out.set(d.id, `makes an exception count that names ${d.id}`);
+  return out;
+}
+
 function compareArchitecture(c: Collector, b: ArchitecturePolicy, a: ArchitecturePolicy) {
   const domains = (p: ArchitecturePolicy) => new Map(p.domains.map((d) => [d.id, d]));
   const bd = domains(b);
   const ad = domains(a);
+  if (
+    (ambiguous(b.domains) || ambiguous(a.domains)) &&
+    JSON.stringify(b.domains) !== JSON.stringify(a.domains)
+  )
+    c.add(
+      "/domains",
+      "unknown",
+      "domains-ambiguous",
+      "two domains have one id or one root, so which limits count depends on their order",
+    );
+  const lifted = liftedByAdded(b, a);
   for (const [id, d] of ad) {
     const p = `/domains/${esc(id)}`;
     const was = bd.get(id);
     if (!was) {
       c.add(p, "tightened", "domain-added", `adds domain ${id} (${d.root})`);
+      const lets = lifted.get(id);
+      if (lets) c.add(p, "relaxed", "domain-lifts-ban", `domain ${id} (${d.root}) ${lets}`);
       continue;
     }
     c.set(`${p}/mayImport`, was.mayImport, d.mayImport, "relaxed", "tightened", "import");
