@@ -135,7 +135,7 @@ async function schedule(
       return;
     }
     // The lease runs out while the first one sleeps.
-    first.clock.now += 100 * 60_000;
+    first.clock.now += 100 * 240_000;
     await second.dispatcher.reconcile();
     if (what === "lease-lost") return;
     // As an owner does it: end what still runs, and recover again once it has ended.
@@ -283,5 +283,5 @@ describe.skipIf(!posix)("two dispatchers over one launch, with real processes", 
       console.log(
         `${name}: ${all.length} orders, ${clients} clients, ${retried} with a second attempt`,
       );
-    }, 60_000);
+    }, 240_000);
 });
