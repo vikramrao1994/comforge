@@ -68,7 +68,7 @@ Every command that writes to GitHub is a dry run until you pass `--execute`. Eve
 | `comments`, `prs`, `artifact` | Read comments, pull requests and a file at an exact commit, as bounded untrusted text |
 | `dispatch` | The optional local dispatcher (`@comforge/dispatch`; in the repository, not yet released): `scan` for eligible work, `authorize` one job, `run --once` or `watch` to start the signed-in agent in the governed checkout, `verify` and `deliver` through this lifecycle; `status`, `inspect`, `events`, `pause`, `cancel`, `recover`, `retry`, `enqueue`, `doctor`. Off until its local configuration enables it; never merges |
 | `artifacts` | `attach` files to an issue or pull request (native GitHub storage first, a verified manifest per file, one idempotent comment), `list` them without downloading, `pull`, `get` and `verify` them byte-exact, `revoke` and `prune` them, and `inspect` an archive without extracting it (optional `@comforge/artifacts`; cli 0.16.0+) |
-| `verification` | Experimental and off by default: `doctor`, `check` and `compare` ask a separately built, pinned model checker about dependency rules, policy changes and the dispatcher. Advisory; whatever is not a proof exits 4 (optional `@comforge/verification`; next release) |
+| `verification` | Experimental and off by default: `doctor`, `check` and `compare` ask a separately built, pinned model checker about dependency rules, policy changes and the dispatcher. Advisory; whatever is not a proof exits 4 (optional `@comforge/verification`; cli 0.30.0+) |
 
 Programmatic entry points:
 
