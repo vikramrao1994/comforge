@@ -117,7 +117,8 @@ stateDiagram-v2
 
 An `uncertain` job is never run again by itself: `dispatch recover` reconciles the agent process
 (pid and start time) and the lifecycle record first. A publication completes it only when the checkout
-holds nothing newer than the published head; otherwise it is `blocked` with both heads.
+holds nothing newer than the published head; otherwise it is `blocked` with both heads. A command that
+looked at a job which changed meanwhile writes nothing and says so.
 
 ## As a library
 

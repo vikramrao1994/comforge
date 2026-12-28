@@ -1755,7 +1755,8 @@ npx comforge dispatch reconcile JOB --pr 123 --expect-head SHA --execute  # comp
 It completes the job only when the lifecycle's own record shows the initiative published as that
 pull request at that head, and, while the pull request is open, GitHub shows it on the governed
 branch at that head. With dispatch 0.10.0 the checkout, if it is still there, must hold nothing newer
-than that head either: no other commit and no uncommitted change. If its Git configuration changed
+than that head either: no other commit and no uncommitted change. If you verified and delivered newer work from there with
+`comforge deliver`, name that head. If its Git configuration changed
 since the agent ran (another `comforge start` in the repository is enough), it is not read: look there
 yourself, then add `--confirm`. Anything else refuses, with the evidence it read; then `dispatch cancel JOB`
 is the safe way to close the job. Nothing is retried, launched or merged.

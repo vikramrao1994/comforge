@@ -1,6 +1,6 @@
 namespace comforge
 
-// One request on stdin, one reply on stdout. The host checks both ends (src/protocol.ts); this end
+// One request on stdin, one reply on stdout. The host checks both ends (src/engine.ts); this end
 // refuses what it does not know and never says `proved` of a space that it did not walk to its end.
 
 @derive(std.Json)

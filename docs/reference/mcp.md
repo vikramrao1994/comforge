@@ -319,7 +319,7 @@ checks the profile again.
 | `comforge_reviews` | all | `review list` | nothing |
 | `comforge_artifact` | all | `artifact` | nothing |
 | `comforge_artifacts` | all | `artifacts list` | nothing |
-| `comforge_artifact_content` | all | `artifacts get` | nothing (the host may store the file for an expiring download link) |
+| `comforge_artifact_content` | all | `artifacts get`. Of a `comforge verification` report it also returns what the file claims, of which commit and, with `expectHead`, whether that is the one asked about (mcp 0.23.2, when `verification.engine` is enabled) | nothing (the host may store the file for an expiring download link) |
 | `comforge_artifacts_attach` | publisher | `artifacts attach` | storage and one comment (`execute: true`) |
 | `comforge_knowledge_search` | all, where served | `knowledge search` | nothing (a local index file may be refreshed) |
 | `comforge_knowledge_get` | all, where served | `knowledge get` | nothing |

@@ -19,7 +19,19 @@ changed: it says nothing about Comforge and never exits 0.
 
 ## graph-policy/v1
 
-The oracle judges the graph that `comforge architecture graph` computes, at a commit with a clean tree.
+The oracle judges the graph that `comforge architecture graph` computes, at a commit. It is not asked when the tree differs from
+the commit, when Git was told not to look at a file (`assume-unchanged`, `skip-worktree`), or when a name holds a control
+character. Files of the graph that the commit does not have are a gap.
+
+TypeScript, Rust and Go are judged by the same rules, over the edges that their analyzers give:
+
+| Language | What an import is in the graph | Needs |
+|---|---|---|
+| TypeScript, JavaScript | an edge from file to file | the analyzer |
+| Rust | an edge from file to file, with paths written outside `use` | the analyzer's `qualified-paths` facts |
+| Go | an edge to each file of the imported package, with the import path as its specifier; build and test files by their profiles | the analyzer. An exception may name the import path |
+
+Symbols, literals and annotations are not read, so rules about them are named as not covered.
 
 | Covered | Meaning |
 |---|---|
@@ -29,10 +41,11 @@ The oracle judges the graph that `comforge architecture graph` computes, at a co
 
 Rules of other types, and rules that only warn, are not asked: the result names them as not covered, and can still be `proved`
 for the rest. **Refused by name** (`unsupported`): two rules of one type or none, two domains with one root or id, a root that is the
-whole repository or not written plainly, Go files (an import names a folder), Rust files without facts about paths outside
-`use`, a file listed twice, and coverage choices that report gaps as errors or acknowledge them by glob. **Gaps**
+whole repository or not written plainly, an exception for a Go import path whose files are imported by another path as well, Rust
+files without facts about paths outside `use`, a file listed twice, and coverage choices that report gaps as errors or acknowledge them by glob. **Gaps**
 (`inconclusive`): parse failures and unresolved or unsupported imports where the policy calls them incomplete, an analyzer that is
-partial without saying of what, limits, and files that import something and are not listed. A graph in which no import is one that
+partial without saying of what, limits, files that import something and are not listed, and files that the commit does not have.
+A proof names only the rules that were asked, and the incomplete facts that the policy let pass. A graph in which no import is one that
 the rules are about proves nothing.
 
 An imported file that no analyzer lists, such as a JSON file, counts for the domain whose folder it is in. `comforge architecture`
@@ -56,14 +69,16 @@ grant, every combination of changes, all three authorization modes. An operator'
 
 Assumed: signatures were checked, the clock is right, and the comparison of two policies saw every part of a change for what it
 is. A comparison that takes a weakening for something else is not found here: that a domain inside another can lift a ban on
-imports was found by reading and by a review, and `packages/validation/test/nestedDomains.test.ts` covers it. Left out: tickets, issues and specification digests,
+imports was found by reading and by reviews, and `packages/validation/test/nestedDomains.test.ts` covers it. Left out: tickets, issues and specification digests,
 which a grant binds as well; a second grant. A grant does not bind the digest of the policy, and the model does not claim that.
 
 ## dispatcher-lifecycle/v1
 
 One agent at a time for a job, no write without the lease, no launch without a grant, only checked work delivered, no write
 repeated while an earlier one is unresolved, and no more jobs at once than allowed. A pull request may be updated with newer,
-checked work. One job with two workers and three attempts, and two jobs with one attempt each.
+checked work. One job with two workers and three attempts, and two jobs with one attempt each. Two jobs with two or three
+attempts do not fit: 8 million states were not all of them. So nothing is said of a retry of one job while another one runs,
+beyond that the two share only the number of jobs at once and the workers.
 
 | Guard | In the code |
 |---|---|
@@ -84,19 +99,23 @@ unchecked), a retry that resumes without a launch, delivery without a pull reque
 
 ## What two models found
 
-Both had a counterexample in the dispatcher before 0.10.0, and it happened in the real one. Each has one guard now; without it the
+Both had a counterexample in the dispatcher before 0.10.0, and it happened in the real one. Each has guards now; without one the
 counterexample is back. `tests/verification/conformance.test.ts` takes the same steps in the real dispatcher.
 
 | Model | Guard | In the code |
 |---|---|---|
-| `dispatcher-launch/v1` | `start-under-lease` | the lease is renewed right before the agent starts, `packages/dispatch/src/dispatcher.ts` |
+| `dispatcher-launch/v1` | `record-before-release` | the process that is recorded is a gate; it becomes the agent only after the record, `packages/dispatch/src/supervisor.ts` |
+| `dispatcher-launch/v1` | `release-under-lease` | the handoff: a second write under the lease that also asks for a cancel, `packages/dispatch/src/dispatcher.ts` |
 | `dispatcher-completion/v1` | `compare-heads` | `recover` and `reconcile` compare the checkout with the published head, same file |
 
 **dispatcher-launch/v1: two agents for a moment.** A worker recorded a launch and stalled before it started the agent. Its lease
 expired, the owner confirmed, truthfully, that no agent ran, and retried. Worker 2 started an agent; worker 1 woke and started its
-own, and learned only then that its lease was gone. The model takes the renewal and the start for one step. In the code a
-process is created in between: it is killed at once if it cannot be recorded, and a client that reads its task from standard input
-does not get it before. OpenCode has its task among its arguments, so there only the renewal and the kill protect.
+own, and learned only then that its lease was gone. Now each launch is five steps, in the code and in the model: it is recorded;
+a waiting process, the gate, is created; the gate is recorded under the lease; it is released under the lease and only if nobody
+cancelled; it becomes the agent. Whenever the worker is gone, the gate reads end-of-file and ends, with nothing started. That
+holds for a client that has its task among its arguments too. What is left: a worker that stalls between the write of the
+handoff and the release line starts an agent that is recorded and counts as running, but whose lease may be gone. Nothing
+starts beside it, its result is refused, and the next heartbeat ends it.
 
 **dispatcher-completion/v1: completed over other work.** After a delivery whose answer was lost, a confirmed recovery, a retry
 and an expired lease, `dispatch recover` or `dispatch reconcile` completed the job because the first delivery was published.

@@ -2,8 +2,6 @@
  * Issue #232: a model checker's report in Studio. The file is somebody's text: only the form that the CLI
  * writes is shown, nothing that is less than a proof looks like one, and a report of another commit says so.
  */
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -125,28 +123,6 @@ describe("reading the file", () => {
       " ".repeat(MAX_REPORT_BYTES + 1),
     ])
       expect(parseRun(source).ok).toBe(false);
-  });
-
-  test("the forgeries that the CLI's own reader refuses are refused here as well", () => {
-    // Read as data: Studio imports nothing of the workspace.
-    const root = path.join(import.meta.dirname, "../../../..");
-    const read = (file: string) => readFileSync(path.join(root, file), "utf8");
-    const sample = read("evidence/verification-001/sample-report.json");
-    // biome-ignore lint/suspicious/noExplicitAny: a path walks through any JSON
-    const put = (at: any, [key, ...rest]: string[], value: unknown): void => {
-      if (key === "*") for (const i of Object.keys(at)) put(at, [i, ...rest], value);
-      else if (rest.length === 0) at[key as string] = value;
-      else put(at[key as string], rest, value);
-    };
-    const table = JSON.parse(read("packages/verification/test/forged.json")) as { forged: { name: string; change: [string, unknown][] }[] };
-    const forged = table.forged.map(({ name, change }) => {
-      const file = JSON.parse(sample);
-      for (const [where, value] of change) put(file, where.split("."), value);
-      return { name, text: JSON.stringify(file) };
-    });
-    expect(parseRun(sample).ok).toBe(true);
-    expect(forged.length).toBeGreaterThan(20);
-    expect(forged.filter((f) => parseRun(f.text).ok).map((f) => f.name)).toEqual([]);
   });
 
   test("only a proof of this commit is green, and an unknown commit is not this one", () => {

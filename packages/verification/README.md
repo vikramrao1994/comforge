@@ -49,7 +49,13 @@ comforge verification check --scope all
 comforge verification compare --seed 232 --cases 100
 ```
 
+The setting switches on the engine that your own file names, and sets its limits; it cannot name a program.
+
 To remove it, delete the file and the setting.
+
+Somebody else's report can be read, never believed: `readEvidence` says what a file claims, of which commit, and refuses one that
+contradicts itself. `comforge_artifact_content` of `@comforge/mcp` does so for a report among the artifacts of an issue or a pull
+request, and Comforge Studio for a file that you open. Neither starts an engine.
 
 ## Use it as a library
 
@@ -74,14 +80,17 @@ const report = await engine.verify(
 ## Trust and limits
 
 - The engine is started without a shell or arguments, with an empty environment, from a copy of exactly the bytes whose
-  SHA-256 you configured, in a private folder that is deleted after. Time, input, output and memory are bounded, and its
-  whole process group is ended at a limit or when you stop the command.
-- **There is no sandbox.** The engine has no file or network access because its compiler refuses a program that asks for
-  more than its manifest lists. That is Blood's promise; this package does not enforce it.
+  SHA-256 you configured, in a private folder. Time, input, output and memory are bounded, and its whole process group is ended
+  at a limit, at its end or when you stop the command. If the command is killed outright, the engine ends when its walk does,
+  and the next run removes the folder. This protects against a changed file, not against a hostile program of your own user.
+- **It is contained where the system has a way that works**: the macOS sandbox, or `bwrap` on Linux where unprivileged
+  namespaces are allowed. Then it has no network, no files but the system's libraries, no other program and no sight of other
+  processes. `doctor` and every report name the way, or say `none`: then only the compiler promises that the engine uses neither
+  network nor files, and a child that it starts in a session of its own is out of reach.
 - Blood is an early pre-alpha without a compatibility promise. Its cryptography is not used. Its releases have checksums, but
   no signed provenance.
-- The oracle covers `domain-dependencies` and `cycles` over resolved imports, not Go, and refuses by name what it does not
-  cover. Whether the graph's facts are complete stays the analyzers' and the policy's decision.
+- The oracle covers `domain-dependencies` and `cycles` over resolved imports of TypeScript, Rust and Go, and names what it does
+  not cover. Whether the graph's facts are complete stays the analyzers' and the policy's decision.
 - The models were written by reading the code. Where they and the code differ, the code is right:
   [what each guard stands for](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/verification-models.md).
 
