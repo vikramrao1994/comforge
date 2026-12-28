@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.0
+
+- comforge_artifact_content reads a comforge verification report among the artifacts as a claim of a file: its answers, its commit and, with expectHead, whether that is the one asked about. Only where verification.engine is enabled; nothing is run.
+- Pins @comforge/cli 0.30.0 and takes dispatch 0.10.0 as its optional peer.
+
 ## 0.23.1
 
 - Pins @comforge/cli 0.29.0 and takes @comforge/dispatch 0.9.0 as its optional peer.
