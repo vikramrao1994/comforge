@@ -6,7 +6,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 /**
  * A model checker's report in Studio (issue #232), over a file that `comforge verification check --scope all
  * --json` really wrote about a small synthetic repository, before the dispatcher's two gaps were closed (so it
- * has counterexamples to walk through): accessible in both schemes, whole in the smallest
+ * has counterexamples to walk through) and brought to the form that is written now: accessible in both schemes, whole in the smallest
  * window, read with the keyboard, at once, and with nothing asked of the native side. COMFORGE_CAPTURE_DIR
  * keeps pictures of each state.
  */

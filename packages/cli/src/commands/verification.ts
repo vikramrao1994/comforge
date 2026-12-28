@@ -4,7 +4,7 @@ import path from "node:path";
 import type * as Verification from "@comforge/verification";
 import { readWorkingConfig } from "../config.ts";
 import { fail } from "../errors.ts";
-import type { Runtime } from "../runtime.ts";
+import { childEnv, type Runtime } from "../runtime.ts";
 import type { CommandResult } from "./lifecycle.ts";
 import { loadValidation } from "./validation.ts";
 
@@ -33,6 +33,7 @@ const REQUIRED = [
   "LimitsSchema",
   "QUESTIONS",
   "exitStatus",
+  "graphSays",
 ] as const;
 
 export interface VerificationLoader {
@@ -110,17 +111,19 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
  */
 export async function verificationEvidence(
   text: string,
-  expectHead?: string,
-  loader?: VerificationLoader,
+  options: { enabled: boolean; expectHead?: string; loader?: VerificationLoader },
 ): Promise<Verification.Evidence | { state: "unavailable"; why: string } | null> {
   if (!text.includes('"comforge-verification-report/v1"')) return null;
+  // Off is off: nothing of the package is loaded, also not to read what somebody attached.
+  if (!options.enabled)
+    return { state: "unavailable", why: "verification.engine is not enabled for this repository" };
   let v: typeof Verification;
   try {
-    v = await loadVerification(loader);
+    v = await loadVerification(options.loader);
   } catch (error) {
     return { state: "unavailable", why: (error as Error).message };
   }
-  return v.readEvidence(text, expectHead);
+  return v.readEvidence(text, options.expectHead);
 }
 
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
@@ -130,7 +133,8 @@ export async function verification(rt: Runtime, o: VerificationOptions): Promise
   if (o.signal) return ask(rt, o);
   const stop = new AbortController();
   const abort = () => stop.abort();
-  for (const s of SIGNALS) process.once(s, abort);
+  // Kept until the engine has ended: a second signal must not end this process before it.
+  for (const s of SIGNALS) process.on(s, abort);
   try {
     return await ask(rt, { ...o, signal: stop.signal });
   } finally {
@@ -141,7 +145,8 @@ export async function verification(rt: Runtime, o: VerificationOptions): Promise
 async function ask(rt: Runtime, o: VerificationOptions): Promise<CommandResult> {
   const v = await loadVerification(o.loader);
   const git = (args: readonly string[]) => {
-    const r = rt.run("git", [...args], { cwd: rt.cwd, env: rt.env });
+    // Neither GIT_DIR nor another variable of the caller says which repository this is.
+    const r = rt.run("git", [...args], { cwd: rt.cwd, env: childEnv(rt.env) });
     return r.status === 0 ? r.stdout.trim() : null;
   };
   const root = git(["rev-parse", "--show-toplevel"]);
@@ -161,7 +166,10 @@ async function ask(rt: Runtime, o: VerificationOptions): Promise<CommandResult> 
   };
 
   if (o.action === "doctor") {
-    const status = await engine.inspect();
+    const status = await engine.inspect({
+      start: chosen?.enabled === true,
+      ...(o.signal && { signal: o.signal }),
+    });
     const ready = chosen?.enabled === true && status.state === "ready";
     return {
       result: {
@@ -191,13 +199,30 @@ async function ask(rt: Runtime, o: VerificationOptions): Promise<CommandResult> 
   const limits = v.LimitsSchema.parse(chosen.limits ?? {});
   const repository = `${config.repository.owner}/${config.repository.name}`;
 
-  const status = await engine.inspect();
+  const status = await engine.inspect(o.signal && { signal: o.signal });
+  if (o.signal?.aborted) return not("cancelled", "it was cancelled before anything was asked");
   if (status.state !== "ready") return not(status.state, status.detail);
 
   // The graph is read from the working tree, so a result names the commit only if they are the same.
   const graphOf = async () => {
     if (git(["status", "--porcelain", "--untracked-files=no"]) !== "")
       return { problem: "the working tree differs from the commit; commit or stash first" };
+    // `git status` believes what the index was told; these files may differ without a word.
+    const listed = rt.run("git", ["ls-files", "-v", "-z"], { cwd: root, env: childEnv(rt.env) });
+    const entries = listed.status === 0 ? listed.stdout.split("\0").filter(Boolean) : null;
+    if (!entries) return { problem: "the files of the commit could not be listed" };
+    const hidden = entries.filter((e) => !/^H /.test(e)).length;
+    if (hidden > 0)
+      return {
+        problem: `${hidden} files are marked assume-unchanged or skip-worktree, so they may differ from the commit`,
+      };
+    const tracked = new Set(entries.map((e) => e.slice(2)));
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it looks for
+    const odd = [...tracked].filter((f) => /[\u0000-\u001f\u007f]/.test(f)).length;
+    if (odd > 0)
+      return {
+        problem: `${odd} files have a control character in their name, which no analyzer reads`,
+      };
     const val = await loadValidation();
     let text: string;
     try {
@@ -213,12 +238,22 @@ async function ask(rt: Runtime, o: VerificationOptions): Promise<CommandResult> 
     }
     const repo = val.openRepository(root, {
       git: (args) => {
-        const r = rt.run("git", [...args], { cwd: root, env: rt.env });
+        const r = rt.run("git", [...args], { cwd: root, env: childEnv(rt.env) });
         return { status: r.status, stdout: r.stdout };
       },
     });
     const graph = (await val.exportArchitectureGraph(repo, loaded)) as Verification.GraphFacts;
-    const projection = v.projectGraph(graph, loaded.policy as Verification.PolicyFacts);
+    // What was read must be what the commit has: a file that Git does not track, or one behind another
+    // file's back, is no part of it.
+    const used = new Set(graph.files.map((f) => f.path));
+    for (const e of graph.edges)
+      if (e.to !== undefined && e.resolution === "resolved") used.add(e.to);
+    const foreign = [...used].filter((f) => !tracked.has(f)).length;
+    if (git(["rev-parse", "--verify", "HEAD^{commit}"]) !== head)
+      return { problem: "the commit changed while it was read; run it again" };
+    const projection = v.projectGraph(graph, loaded.policy as Verification.PolicyFacts, {
+      gaps: foreign > 0 ? [`${foreign} files of the graph are not in the commit`] : [],
+    });
     return { val, repo, loaded, graph, projection };
   };
   const question = (
@@ -264,8 +299,9 @@ async function ask(rt: Runtime, o: VerificationOptions): Promise<CommandResult> 
         input: g.projection.input,
         policyDigest: g.loaded.identity.digest,
       });
-      add(s, graphQuestion.says, report);
-      Object.assign(results.at(-1) as object, { notCovered: g.projection.notCovered });
+      const { asked, notCovered, tolerated } = g.projection;
+      add(s, v.graphSays(asked), report);
+      Object.assign(results.at(-1) as object, { notCovered, tolerated });
     }
     const exit = v.exitStatus(outcomes);
     const outcome = exit === 0 ? "proved" : exit === 1 ? "counterexample" : "incomplete";
@@ -362,13 +398,14 @@ export function renderVerification(result: Record<string, unknown>): string {
     lines.push(
       how === "none"
         ? "  NOT CONTAINED: this system offers no way that works here to take the network and the files away from the engine; only its compiler promises that it uses neither"
-        : `  contained by ${how}: no network, no files, no other program`,
+        : `  contained by ${how}: no network, no files but the system's libraries, no other program`,
     );
   for (const r of (result.results ?? []) as {
     scope: string;
     says: string;
     unsupported?: string[];
     notCovered?: string[];
+    tolerated?: string[];
     report?: Verification.VerificationReport;
   }[]) {
     const p = r.report;
@@ -390,6 +427,8 @@ export function renderVerification(result: Record<string, unknown>): string {
       lines.push(`    ${i.from} imports ${i.to}: ${i.fromDomain} may not import ${i.toDomain}`);
     for (const c of p.circles.slice(0, 20)) lines.push(`    circle: ${c.path.join(" -> ")}`);
     for (const g of p.gaps) lines.push(`    missing: ${g}`);
+    if (r.tolerated?.length)
+      lines.push(`    incomplete, and let pass by the policy: ${r.tolerated.join("; ")}`);
     if (r.notCovered?.length) lines.push(`    rules it does not cover: ${r.notCovered.join(", ")}`);
   }
   if (result.action === "compare" && result.generated)

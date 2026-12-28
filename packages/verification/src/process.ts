@@ -8,7 +8,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { type Containment, contained } from "./containment.ts";
@@ -34,24 +34,35 @@ export interface Run {
 /** How often its memory is looked at; most runs end before the first look. */
 const LOOK_MS = 250;
 
-function residentMiB(pid: number): number | null {
-  if (process.platform === "linux")
-    try {
-      // With bubblewrap the engine is a child of the process that was started: all of them count.
-      const kib = /^VmRSS:\s+(\d+) kB$/m.exec(readFileSync(`/proc/${pid}/status`, "utf8"))?.[1];
-      const children = readFileSync(`/proc/${pid}/task/${pid}/children`, "utf8").split(" ");
-      const theirs = children.filter(Boolean).map((c) => residentMiB(Number(c)) ?? 0);
-      return Number(kib ?? 0) / 1024 + theirs.reduce((a, b) => a + b, 0) || null;
-    } catch {
-      return null;
+/** The resident memory of all processes in the engine's group: it, and whatever it may have started. */
+function groupMiB(group: number): number | null {
+  let kib = 0;
+  if (process.platform === "linux") {
+    for (const d of readdirSync("/proc")) {
+      if (!/^\d+$/.test(d)) continue;
+      try {
+        // The name of a program may hold anything, so the fields are read after its last bracket.
+        const stat = readFileSync(`/proc/${d}/stat`, "utf8");
+        if (Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[2]) !== group) continue;
+        const rss = /^VmRSS:\s+(\d+) kB$/m.exec(readFileSync(`/proc/${d}/status`, "utf8"))?.[1];
+        kib += Number(rss ?? 0);
+      } catch {
+        // It ended meanwhile.
+      }
     }
-  const r = spawnSync("/bin/ps", ["-o", "rss=", "-p", String(pid)], {
+    return kib > 0 ? kib / 1024 : null;
+  }
+  const r = spawnSync("/bin/ps", ["-axo", "pgid=,rss="], {
     encoding: "utf8",
     timeout: 2000,
+    maxBuffer: 16 * 1024 * 1024,
     env: {},
   });
-  const kib = Number((r.stdout ?? "").trim());
-  return r.status === 0 && kib > 0 ? kib / 1024 : null;
+  for (const line of (r.stdout ?? "").split("\n")) {
+    const [pgid, rss] = line.trim().split(/\s+/).map(Number);
+    if (pgid === group) kib += rss ?? 0;
+  }
+  return kib > 0 ? kib / 1024 : null;
 }
 
 export async function runEngine(
@@ -86,10 +97,48 @@ export async function runEngine(
 
 const stages = new Map<string, string>();
 
+/** Engines that run now, by process group: ended with this process, however it is told to end. */
+const running = new Set<number>();
+const PREFIX = "comforge-engine-";
+function endAll(): void {
+  for (const group of running) endGroup(group);
+  running.clear();
+  removeStages();
+}
+function endGroup(group: number): void {
+  try {
+    process.kill(-group, "SIGKILL");
+  } catch {
+    // Nothing of it is left.
+  }
+}
+/** Copies of processes that were killed outright and could not tidy up: this user's own only. */
+function sweep(): void {
+  for (const name of readdirSync(tmpdir())) {
+    const pid = Number(new RegExp(`^${PREFIX}(\\d+)-`).exec(name)?.[1]);
+    if (!pid || pid === process.pid) continue;
+    const folder = path.join(tmpdir(), name);
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ESRCH") continue;
+      try {
+        const s = lstatSync(folder);
+        if (s.isDirectory() && s.uid === process.getuid?.())
+          rmSync(folder, { recursive: true, force: true });
+      } catch {
+        // Another process was faster.
+      }
+    }
+  }
+}
+
 /**
- * The bytes that were checked are the bytes that run: a copy, in a folder that only this user has,
- * checked again before each run and gone when this process ends. One copy for all runs, because a
- * system may inspect every new program before it starts, which takes longer than most answers.
+ * A copy, in a folder that only this user has, checked again before each run and gone when this process
+ * ends. It protects against an engine that was replaced or updated, not against a hostile process of the
+ * same user, which could change the copy between the check and the start, or the settings themselves. One
+ * copy for all runs, because a system may inspect every new program before it starts, which takes longer
+ * than most answers.
  */
 function staged(digest: string, bytes: Buffer): string {
   const before = stages.get(digest);
@@ -100,8 +149,11 @@ function staged(digest: string, bytes: Buffer): string {
       // Something removed it: made anew below.
     }
     rmSync(path.dirname(before), { recursive: true, force: true });
-  } else if (stages.size === 0) process.once("exit", removeStages);
-  const file = path.join(mkdtempSync(path.join(tmpdir(), "comforge-engine-")), "engine");
+  } else if (stages.size === 0) {
+    process.once("exit", endAll);
+    sweep();
+  }
+  const file = path.join(mkdtempSync(path.join(tmpdir(), `${PREFIX}${process.pid}-`)), "engine");
   writeFileSync(file, bytes, { mode: 0o500 });
   stages.set(digest, file);
   return file;
@@ -135,25 +187,27 @@ function supervise(
       if (stopped) return;
       stopped = why;
       detail = words;
-      try {
-        // The whole group: nothing that it might have started is left.
-        if (child.pid) process.kill(-child.pid, "SIGKILL");
-      } catch {
-        child.kill("SIGKILL");
-      }
+      // The whole group. Contained, it can start nothing; otherwise a child that made a session of its own
+      // is out of reach, and the answer does not wait for it.
+      if (child.pid) endGroup(child.pid);
     };
+    if (child.pid) running.add(child.pid);
     const timer = setTimeout(
       () => stop("timeout", `no answer within ${limits.timeoutMs} ms`),
       limits.timeoutMs,
     );
     const looking = setInterval(() => {
-      const mib = child.pid ? residentMiB(child.pid) : null;
+      const mib = child.pid ? groupMiB(child.pid) : null;
       if (mib !== null && mib > limits.maxMemoryMiB)
         stop("memory-limit", `it used ${Math.round(mib)} MiB of ${limits.maxMemoryMiB}`);
     }, LOOK_MS);
     const abort = () => stop("cancelled", "cancelled");
     signal?.addEventListener("abort", abort, { once: true });
+    let ended = false;
     const end = (run: Run) => {
+      if (ended) return;
+      ended = true;
+      if (child.pid) running.delete(child.pid);
       clearTimeout(timer);
       clearInterval(looking);
       signal?.removeEventListener("abort", abort);
@@ -174,7 +228,7 @@ function supervise(
         stdout: "",
       }),
     );
-    child.on("close", (code, sig) => {
+    const finish = (code: number | null, sig: string | null) => {
       if (stopped) return end({ stopped, detail, stdout: "" });
       if (code !== 0)
         return end({
@@ -183,6 +237,15 @@ function supervise(
           stdout: "",
         });
       end({ stopped: null, detail: "", stdout: Buffer.concat(chunks).toString("utf8") });
+    };
+    child.on("close", finish);
+    child.on("exit", (code, sig) => {
+      // What it left behind ends with it, and somebody who holds its output open is not waited for.
+      if (child.pid) endGroup(child.pid);
+      setTimeout(() => {
+        child.stdout.destroy();
+        finish(code, sig);
+      }, 500).unref();
     });
     child.stdin.end(input);
   });

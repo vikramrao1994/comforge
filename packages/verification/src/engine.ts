@@ -15,6 +15,7 @@ import {
   PROTOCOL,
   REPORT_SCHEMA,
   type Reason,
+  ReportSchema,
   type VerificationEngine,
   type VerificationInput,
   type VerificationReport,
@@ -147,7 +148,7 @@ export function createEngine(options: EngineOptions): VerificationEngine {
       path: null,
       sha256: null,
       version: null,
-      containment: how(),
+      containment: null,
     });
     if (!(PLATFORMS as readonly string[]).includes(platform))
       return status("unsupported", `there is no engine for ${platform}`);
@@ -169,10 +170,15 @@ export function createEngine(options: EngineOptions): VerificationEngine {
       : runEngine(settings, request(input, limits), limits, signal, how());
 
   return {
-    async inspect() {
+    async inspect({ signal, start = true } = {}) {
       const settings = configured();
       if ("state" in settings) return settings;
-      const at = { platform, path: settings.path, sha256: settings.sha256, containment: how() };
+      const at = {
+        platform,
+        path: settings.path,
+        sha256: settings.sha256,
+        containment: null as Containment | null,
+      };
       if (!options.run)
         try {
           const actual = sha256(readFileSync(settings.path));
@@ -191,7 +197,15 @@ export function createEngine(options: EngineOptions): VerificationEngine {
             detail: "the configured engine cannot be read",
           };
         }
-      const run = await ask(settings, PROBE, LimitsSchema.parse({ timeoutMs: 5000 }));
+      if (!start)
+        return {
+          ...at,
+          state: "disabled",
+          version: null,
+          detail: "it is as configured; it was not started",
+        };
+      const run = await ask(settings, PROBE, LimitsSchema.parse({ timeoutMs: 5000 }), signal);
+      at.containment = how();
       if (run.stopped) return { ...at, state: "error", version: null, detail: run.detail };
       const reply = parse(run.stdout);
       if (!reply)
@@ -342,6 +356,16 @@ function judge(
           reply.reason === "" &&
           (graph || (reply.states > 0 && reply.relevant <= reply.states))
         : true;
+  // What was asked can already rule a proof out, whatever the engine says of it.
+  const asked = input.graph;
+  const absent = (asked?.required ?? []).some(
+    (id) =>
+      !asked?.analyzers.some((a) => a.id === id && ["complete", "partial"].includes(a.status)),
+  );
+  if (graph && reply.outcome === "proved" && ((asked?.gaps.length ?? 0) > 0 || absent))
+    return without("error", "malformed-reply", "it calls facts proved that are incomplete");
+  if (graph && (reply.witness.length > 0 || (g && g.judged_edges !== reply.relevant)))
+    return without("error", "malformed-reply", "the answer has the wrong form for its model");
   if (!consistent)
     return without("error", "malformed-reply", "the answer's verdict and its evidence disagree");
 
@@ -368,14 +392,13 @@ function judge(
     detail = graph
       ? "no rule in scope is broken by the facts that were given"
       : "the property holds in every state of the model within these bounds";
-  return {
+  const report: VerificationReport = {
     ...base,
     engine: { ...base.engine, version: reply.engine },
     outcome,
     reason,
     detail,
-    weakened:
-      input.weaken === 0 ? null : (reply.guards[input.weaken - 1] ?? `guard ${input.weaken}`),
+    weakened: input.weaken === 0 ? null : reply.guards[input.weaken - 1] || `guard ${input.weaken}`,
     complete:
       outcome === "proved" ||
       (graph && outcome === "counterexample" && (g?.gaps.length ?? 1) === 0),
@@ -397,6 +420,10 @@ function judge(
     circles: [...(g?.circles ?? [])],
     gaps: [...(g?.gaps ?? [])],
   };
+  // Nothing leaves here that a reader of reports would refuse.
+  return ReportSchema.safeParse(report).success
+    ? report
+    : without("error", "malformed-reply", "the answer does not fit a report");
 }
 
 /** Whether a stored report is about exactly this head, question and engine: else it is stale. */

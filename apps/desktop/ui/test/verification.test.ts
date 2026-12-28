@@ -2,12 +2,15 @@
  * Issue #232: a model checker's report in Studio. The file is somebody's text: only the form that the CLI
  * writes is shown, nothing that is less than a proof looks like one, and a report of another commit says so.
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { RepositoryHandle } from "../types.ts";
 import ui from "../ui.ts";
 import {
+  ASKED,
   changesAt,
   countsOf,
   handoffText,
@@ -32,9 +35,9 @@ const reportOf = (over: Record<string, unknown> = {}) => ({
   model: "policy-relaxation/v1",
   inputDigest: "0".repeat(64),
   policyDigest: null,
-  engine: { id: "blood", version: "0.1.0", sha256: "1".repeat(64), compiler: "0.0.25", checker: "blake3:x" },
-  bounds: { candidates: 3, jobs: 1 },
-  limits: {},
+  engine: { id: "blood", version: "0.1.0", sha256: "1".repeat(64), compiler: "0.0.25", checker: "blake3:x", containment: "macos-sandbox" },
+  bounds: { candidates: 3, jobs: 1, workers: 2, attempts: 3, concurrent: 2 },
+  limits: { maxStates: 500000 },
   weakened: null,
   complete: true,
   states: 66048,
@@ -62,6 +65,12 @@ const broken = reportOf({
   witness: WAY,
   detail: "",
 });
+/** As the CLI does it. */
+const outcomeOf = (results: unknown[]) => {
+  const all = (results as { report?: { outcome?: string } }[]).map((r) => r.report?.outcome);
+  if (all.includes("counterexample")) return "counterexample";
+  return all.length > 0 && all.every((o) => o === "proved") ? "proved" : "incomplete";
+};
 const fileOf = (results: unknown[], over: Record<string, unknown> = {}) =>
   JSON.stringify({
     schema: "comforge-verification-run/v1",
@@ -70,11 +79,14 @@ const fileOf = (results: unknown[], over: Record<string, unknown> = {}) =>
     head: HEAD,
     advisory: true,
     state: "completed",
-    outcome: "counterexample",
+    outcome: outcomeOf(results),
     results,
     ...over,
   });
-const result = (report: unknown, scope = "policy", says = "a sentence of what was asked") => ({ scope, says, report });
+const result = (report: { model?: string }) => {
+  const q = ASKED.find((a) => a.model === report.model) ?? ASKED[0];
+  return { scope: q?.scope, says: q?.says[0], report };
+};
 const parsed = (source: string): VerificationRun => {
   const r = parseRun(source);
   if (!r.ok) throw new Error(r.problem);
@@ -83,9 +95,7 @@ const parsed = (source: string): VerificationRun => {
 
 describe("reading the file", () => {
   test("the CLI's own form, with a scope that was not judged", () => {
-    const run = parsed(
-      fileOf([result(reportOf()), result(broken, "dispatcher"), { scope: "graph", says: "imports", unsupported: ["Go files: an import names a folder"] }]),
-    );
+    const run = parsed(fileOf([result(reportOf()), result(broken), { scope: "graph", says: "imports", unsupported: ["Go files: an import names a folder"] }]));
     expect(run.answers.map((a) => a.outcome)).toEqual(["proved", "counterexample", "unsupported"]);
     expect(run.answers[2]).toMatchObject({ detail: "Go files: an import names a folder", complete: false });
     expect(countsOf(run).map((c) => c.count)).toEqual([1, 0, 1, 0, 1]);
@@ -115,6 +125,28 @@ describe("reading the file", () => {
       " ".repeat(MAX_REPORT_BYTES + 1),
     ])
       expect(parseRun(source).ok).toBe(false);
+  });
+
+  test("the forgeries that the CLI's own reader refuses are refused here as well", () => {
+    // Read as data: Studio imports nothing of the workspace.
+    const root = path.join(import.meta.dirname, "../../../..");
+    const read = (file: string) => readFileSync(path.join(root, file), "utf8");
+    const sample = read("evidence/verification-001/sample-report.json");
+    // biome-ignore lint/suspicious/noExplicitAny: a path walks through any JSON
+    const put = (at: any, [key, ...rest]: string[], value: unknown): void => {
+      if (key === "*") for (const i of Object.keys(at)) put(at, [i, ...rest], value);
+      else if (rest.length === 0) at[key as string] = value;
+      else put(at[key as string], rest, value);
+    };
+    const table = JSON.parse(read("packages/verification/test/forged.json")) as { forged: { name: string; change: [string, unknown][] }[] };
+    const forged = table.forged.map(({ name, change }) => {
+      const file = JSON.parse(sample);
+      for (const [where, value] of change) put(file, where.split("."), value);
+      return { name, text: JSON.stringify(file) };
+    });
+    expect(parseRun(sample).ok).toBe(true);
+    expect(forged.length).toBeGreaterThan(20);
+    expect(forged.filter((f) => parseRun(f.text).ok).map((f) => f.name)).toEqual([]);
   });
 
   test("only a proof of this commit is green, and an unknown commit is not this one", () => {
@@ -218,7 +250,7 @@ describe("the view", () => {
 
   test("a counterexample is walked step by step, to where the rule breaks, and back", async () => {
     const { wrapper, give } = await open();
-    await give(fileOf([result(reportOf()), result(broken, "dispatcher", "a completed job has no newer work")]));
+    await give(fileOf([result(reportOf()), result(broken)]));
     expect(document.activeElement?.id).toBe("verification-report");
     await wrapper
       .findAll("button")
@@ -269,7 +301,8 @@ describe("the view", () => {
 
   test("text of the file is text: markup in it is not rendered", async () => {
     const { wrapper, give } = await open();
-    await give(fileOf([result(reportOf(), "policy", "<img src=x onerror=alert(1)>")]));
+    await give(fileOf([result(reportOf({ detail: "<img src=x onerror=alert(1)>" }))]));
+    await button(wrapper, "Look at it")?.trigger("click");
     expect(wrapper.find("img").exists()).toBe(false);
     expect(wrapper.text()).toContain("<img src=x");
   });

@@ -226,11 +226,16 @@ export interface EngineStatus {
   readonly path: string | null;
   readonly sha256: string | null;
   readonly version: string | null;
-  readonly containment: Containment;
+  /** Null when it was not started: nothing was contained then. */
+  readonly containment: Containment | null;
 }
 
 export interface VerificationEngine {
-  inspect(): Promise<EngineStatus>;
+  /** `start: false` looks at the settings and the file's digest, and starts nothing. */
+  inspect(options?: {
+    readonly signal?: AbortSignal;
+    readonly start?: boolean;
+  }): Promise<EngineStatus>;
   verify(
     input: VerificationInput,
     limits: Limits,
@@ -247,5 +252,8 @@ export function exitStatus(
     Partial<Pick<VerificationReport, "weakened">>)[],
 ): 0 | 1 | 4 {
   if (reports.some((r) => r.outcome === "counterexample")) return 1;
-  return reports.length > 0 && reports.every((r) => r.outcome === "proved" && !r.weakened) ? 0 : 4;
+  return reports.length > 0 &&
+    reports.every((r) => r.outcome === "proved" && (r.weakened ?? null) === null)
+    ? 0
+    : 4;
 }

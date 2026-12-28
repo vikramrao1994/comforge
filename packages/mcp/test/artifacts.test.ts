@@ -14,11 +14,15 @@ const REVISION = "e".repeat(40);
 const NOW = 1_900_000_000_000;
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 7, 7, 7]);
 
-function world(capabilities: string[] = ["issues:comment", "artifacts:write"]) {
+function world(
+  capabilities: string[] = ["issues:comment", "artifacts:write"],
+  verification?: Record<string, unknown>,
+) {
   const gh = createArtifactGitHub();
   const repo = gh.repo("acme/widgets", "bot");
   gh.issue(repo, 3, "alice", "Please build it.");
   const config = baseConfig({
+    ...(verification && { verification }),
     repository: { owner: "acme", name: "widgets", baseBranch: "main", remote: "origin" },
     security: {
       credentials: { source: "env", variable: "ACME_TOKEN" },
@@ -263,7 +267,8 @@ describe("artifact exchange over MCP", () => {
     );
     const forged = report.replace('"complete": true', '"complete": false');
     expect(forged).not.toBe(report);
-    const w = world();
+    const on = { ...baseConfig({}).verification, engine: { enabled: true } };
+    const w = world(undefined, on);
     const pub = await w.open(["publisher"]);
     const r = await pub.call("comforge_artifacts_attach", {
       repository: "widgets",
@@ -300,6 +305,18 @@ describe("artifact exchange over MCP", () => {
       why: "an answer contradicts its own evidence",
     });
     expect(await read("bench.json")).toBeUndefined();
+    // Off is off: what somebody attached is text then, and nothing more is said of it.
+    const { verificationEvidence } = await import("@comforge/cli");
+    const loader = {
+      resolve: () => {
+        throw new Error("loaded");
+      },
+      load: async () => ({}),
+    };
+    expect(await verificationEvidence(report, { enabled: false, loader })).toEqual({
+      state: "unavailable",
+      why: "verification.engine is not enabled for this repository",
+    });
   });
 
   test("a host that issues download links gets a resource_link for a binary", async () => {

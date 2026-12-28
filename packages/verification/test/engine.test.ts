@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -57,6 +65,31 @@ const graphReply = (over: Record<string, unknown> = {}, facts: Record<string, un
   });
 
 describe("what counts as a proof", () => {
+  test("an answer that its own question rules out is no proof", async () => {
+    const asked = (facts: object, body: object) =>
+      answering(body).verify(input("graph-policy/v1", { graph: graph(facts) }), limits());
+    const good = await asked({}, graphReply({ relevant: 1 }));
+    expect(good.outcome).toBe("proved");
+    const bad = [
+      await asked({ gaps: ["7 parse failures"] }, graphReply({ relevant: 1 })),
+      await asked({ required: ["typescript", "go"] }, graphReply({ relevant: 1 })),
+      await asked({}, graphReply({ relevant: 1 }, { judged_edges: 0 })),
+      await asked(
+        {},
+        graphReply({ relevant: 1, witness: [{ action: "x", policy: {}, dispatcher: null }] }),
+      ),
+    ];
+    expect(bad.map((r) => [r.outcome, r.reason])).toEqual(
+      bad.map(() => ["error", "malformed-reply"]),
+    );
+    const nameless = await answering(reply({ guards: [""] })).verify(
+      input("policy-relaxation/v1", { weaken: 1 }),
+      limits(),
+    );
+    expect(nameless.weakened).toBe("guard 1");
+    expect(exitStatus([{ outcome: "proved", weakened: "" }])).toBe(4);
+  });
+
   test("a complete walk that met the property's subject, and nothing less", async () => {
     const r = await answering(reply()).verify(input(), limits());
     expect(r).toMatchObject({ outcome: "proved", complete: true, reason: null, states: 10 });
@@ -361,6 +394,63 @@ describe("the process", () => {
     expect((await e.verify(input(), limits())).outcome).toBe("proved");
     expect(existsSync(copy)).toBe(false);
   });
+
+  test("what an engine leaves running ends with it, and nobody who holds its output is waited for", async () => {
+    const dir = place();
+    const pidOf = (name: string) => Number(readFileSync(path.join(dir, name), "utf8"));
+    const alive = (pid: number) => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    // A child in its group, that holds the output open, beside an answer.
+    const at = performance.now();
+    const r = await run(`/bin/sleep 30 & echo $! > ${dir}/child; ${say(reply())}`);
+    expect(r.outcome).toBe("proved");
+    expect(performance.now() - at).toBeLessThan(10_000);
+    for (let i = 0; i < 100 && alive(pidOf("child")); i++) await Bun.sleep(10);
+    expect(alive(pidOf("child"))).toBe(false);
+    // One with a session of its own is out of reach without containment; the limit holds all the same.
+    const own = `perl -MPOSIX -e 'POSIX::setsid(); open(F, ">", "${dir}/own"); print F $$; close F; sleep 20' &`;
+    const started = performance.now();
+    const late = await run(`${own} sleep 30`, { timeoutMs: 700 });
+    expect(late.reason).toBe("timeout");
+    expect(performance.now() - started).toBeLessThan(10_000);
+    process.kill(pidOf("own"), "SIGKILL");
+  }, 30_000);
+
+  test("the memory of what it started counts as its own", async () => {
+    const hungry = `perl -e '$x = "x" x (300 * 1024 * 1024); sleep 20' & wait`;
+    const r = await run(hungry, { maxMemoryMiB: 128, timeoutMs: 15_000 });
+    expect(r.reason).toBe("memory-limit");
+  }, 30_000);
+
+  test("a copy of a process that was killed outright is removed by the next one, another's is not", async () => {
+    const died = spawnSync("/bin/sh", ["-c", "echo $$"], { encoding: "utf8" }).stdout.trim();
+    const [old, others] = [died, String(process.ppid)].map((pid) => {
+      const folder = path.join(tmpdir(), `comforge-engine-${pid}-test`);
+      mkdirSync(folder, { recursive: true });
+      return folder;
+    }) as [string, string];
+    removeStages();
+    await run(say(reply()));
+    expect([existsSync(old), existsSync(others)]).toEqual([false, true]);
+  }, 20_000);
+
+  test("a look at the settings starts nothing, and says so", async () => {
+    const dir = place();
+    const s = scripted(`: > ${dir}/started; ${say(reply())}`);
+    const e = createEngine({ settingsFile: s.settings, checkout: null, containment: "none" });
+    expect(await e.inspect({ start: false })).toMatchObject({
+      state: "disabled",
+      containment: null,
+    });
+    expect(existsSync(path.join(dir, "started"))).toBe(false);
+    expect((await e.inspect()).containment).toBe("none");
+  }, 20_000);
 
   test("leaves no folder behind", async () => {
     const folders = () => readdirSync(tmpdir()).filter((f) => f.startsWith("comforge-engine-"));

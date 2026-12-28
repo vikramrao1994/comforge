@@ -1082,6 +1082,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `ENGINE` | constant | The engine this version was written against. |
 | `ENGINE_STATES` | constant | — |
 | `EVIDENCE_LIMITS` | constant | — |
+| `GRAPH_SAYS` | constant | What a proof about a graph says of each rule that was asked. |
 | `GraphInputSchema` | schema | — |
 | `INPUT_SCHEMA` | constant | — |
 | `InputSchema` | schema | — |
@@ -1099,11 +1100,13 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `SettingsSchema` | schema | — |
 | `VERIFICATION_VERSION` | constant | This package's version; the release version step rewrites it. |
 | `WitnessStepSchema` | schema | — |
+| `accountHome` | function | The home that the system has for this user: `HOME` is a variable, and a variable chooses no program. |
 | `cacheKey` | function | What a stored result may be reused for: only the same question asked of the same engine. |
 | `compareReports` | function | — |
 | `createEngine` | function | — |
 | `exitStatus` | function | Exit statuses, aligned with comforge's own: 0 all proved, 1 a counterexample, 4 anything less. |
 | `generateCase` | function | Every second case is of several languages. |
+| `graphSays` | function | — |
 | `inputDigest` | function | Identifies a question: the same digest is the same facts, model, bounds and limits. |
 | `isCurrent` | function | Whether a stored report is about exactly this head, question and engine: else it is stale. |
 | `listedRepository` | function | A repository that is only a list of names, for judging a generated graph with an engine that asks one. |
@@ -1112,7 +1115,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `readEvidence` | function | — |
 | `readSettings` | function | Reads the owner's file. |
 | `removeStages` | function | Removes every private copy; a later run makes a new one. |
-| `settingsPath` | function | The home that the system has for this user: `HOME` is a variable, and a variable chooses no program. |
+| `settingsPath` | function | Null when the system does not say where this user's home is: then there is no engine. |
 | `shrinkCase` | function | The smallest graph found that still disagrees: edges are taken away in halves, then quarters, down to one at a time, then the files that no edge needs. |
 
 <a id="comforgecli-0182"></a>

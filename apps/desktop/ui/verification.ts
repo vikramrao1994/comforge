@@ -114,7 +114,67 @@ const list = (v: unknown, what: string, max = 5000): unknown[] =>
   Array.isArray(v) && v.length <= max ? v : no(`${what} is not a list, or too long`);
 const texts = (v: unknown, what: string) => list(v ?? [], what).map((x) => text(x, what));
 
-function answer(raw: unknown, index: number): Answer {
+/**
+ * What the CLI asks, in its own words and bounds. A file that says anything else is not one of its files, or
+ * is of a version that this Studio does not know: a proof is only as good as the question.
+ */
+const GRAPH = ["no import breaks the domain rule", "no file is in a circle"];
+const B = { candidates: 3, jobs: 1, workers: 2, attempts: 3, concurrent: 2 };
+export const ASKED: readonly {
+  scope: string;
+  model: string;
+  bounds: Record<string, number>;
+  says: readonly string[];
+}[] = [
+  {
+    scope: "graph",
+    model: "graph-policy/v1",
+    bounds: B,
+    says: [GRAPH.join(" and "), ...GRAPH].map((s) => `${s}, by the facts the analyzers gave`),
+  },
+  {
+    scope: "policy",
+    model: "policy-relaxation/v1",
+    bounds: B,
+    says: [
+      "a weakening policy change is accepted only with authority for exactly that candidate; signatures are assumed checked",
+    ],
+  },
+  {
+    scope: "dispatcher",
+    model: "dispatcher-lifecycle/v1",
+    bounds: B,
+    says: [
+      "one job, two workers, three attempts: one agent at a time, launches with a grant, only checked work delivered, no write repeated while one is unresolved, none without the lease",
+    ],
+  },
+  {
+    scope: "dispatcher",
+    model: "dispatcher-lifecycle/v1",
+    bounds: { ...B, jobs: 2, attempts: 1, concurrent: 1 },
+    says: ["the same for two jobs and two workers with one attempt each and one job at a time"],
+  },
+  {
+    scope: "dispatcher",
+    model: "dispatcher-launch/v1",
+    bounds: B,
+    says: [
+      "one agent at a time also when a worker stalls between recording a launch and starting its agent",
+    ],
+  },
+  {
+    scope: "dispatcher",
+    model: "dispatcher-completion/v1",
+    bounds: B,
+    says: ["what a completed job's last attempt left is what was delivered"],
+  },
+];
+const KEYS =
+  "schema outcome reason detail repository head model inputDigest policyDigest engine bounds limits weakened complete states transitions depth relevant property witness imports circles gaps".split(
+    " ",
+  );
+
+function answer(raw: unknown, index: number, head: string): Answer {
   const r = object(raw, "a result");
   const base = { id: String(index), scope: text(r.scope, "scope", 40), says: text(r.says, "says") };
   const blank = {
@@ -141,6 +201,9 @@ function answer(raw: unknown, index: number): Answer {
       detail: texts(r.unsupported, "unsupported").join("; "),
     };
   const p = object(r.report, "a report");
+  if (Object.keys(p).some((k) => !KEYS.includes(k)))
+    no("a report holds something that is not known");
+  if (p.head !== head) no("a report is of another commit than its file");
   if (p.schema !== "comforge-verification-report/v1") no("a report has another schema");
   const outcome = OUTCOMES.find((o) => o === p.outcome) ?? no("a report has an unknown outcome");
   if (p.weakened !== null) no("a report leaves a guard out: it is a test, not a result");
@@ -152,12 +215,40 @@ function answer(raw: unknown, index: number): Answer {
   const imports = list(p.imports, "imports").map((i) => object(i, "an import"));
   const circles = list(p.circles, "circles").map((c) => texts(object(c, "a circle").path, "path"));
   const complete = p.complete === true;
+  const states = count(p.states, "states");
+  const relevant = count(p.relevant, "relevant");
+  const bounds = Object.fromEntries(
+    Object.entries(object(p.bounds, "bounds"))
+      .slice(0, 10)
+      .map(([k, v]) => [text(k, "bound", 40), count(v, "bound")]),
+  );
+  const question = ASKED.some(
+    (q) =>
+      q.scope === base.scope &&
+      q.model === p.model &&
+      q.says.includes(base.says) &&
+      Object.entries(q.bounds).every(([k, v]) => bounds[k] === v),
+  );
+  if (!question) no("a report answers a question that this Studio does not know");
   // The CLI never writes these; a file that says so was not written by it.
+  const found = witness.length + imports.length + circles.length;
+  const limit = count(object(p.limits, "limits").maxStates, "maxStates");
   if (
     outcome === "proved" &&
-    (!complete || witness.length > 0 || imports.length + circles.length > 0)
+    (!complete ||
+      found > 0 ||
+      p.reason !== null ||
+      p.property !== null ||
+      texts(p.gaps, "gaps").length > 0 ||
+      states === 0 ||
+      relevant === 0 ||
+      (p.model !== "graph-policy/v1" && states > limit) ||
+      !engine.version ||
+      !engine.sha256 ||
+      !engine.containment)
   )
     no("a report calls something proved that is not");
+  if (outcome === "counterexample" && found === 0) no("a report has a counterexample without one");
   return {
     ...base,
     model: text(p.model, "model", 60),
@@ -165,14 +256,10 @@ function answer(raw: unknown, index: number): Answer {
     reason: p.reason === null ? null : text(p.reason, "reason", 60),
     detail: text(p.detail, "detail"),
     complete,
-    states: count(p.states, "states"),
+    states,
     transitions: count(p.transitions, "transitions"),
-    relevant: count(p.relevant, "relevant"),
-    bounds: Object.fromEntries(
-      Object.entries(object(p.bounds, "bounds"))
-        .slice(0, 10)
-        .map(([k, v]) => [text(k, "bound", 40), count(v, "bound")]),
-    ),
+    relevant,
+    bounds,
     engine: `${text(engine.id, "engine", 40)} ${engine.version === null ? "unknown" : text(engine.version, "version", 64)}`,
     contained: containedBy(engine.containment),
     property: p.property === null ? null : text(p.property, "property", 300),
@@ -218,6 +305,25 @@ export function parseRun(
       const engine = object(r.engine ?? {}, "engine");
       return { ...known, contained: known === SETUP.ready ? containedBy(engine.containment) : "" };
     };
+    const results = list(r.results ?? [], "results", 50);
+    const answers = results.map((raw, i) => answer(raw, i, head));
+    // One file is one run: of one repository, by one engine, and its outcome is the one of its answers.
+    const reports = results.flatMap((x) =>
+      object(x, "a result").report === undefined
+        ? []
+        : [object(object(x, "a result").report, "a report")],
+    );
+    const one = (of: (p: Record<string, unknown>) => unknown) => new Set(reports.map(of)).size <= 1;
+    if (!one((p) => p.repository) || !one((p) => object(p.engine, "engine").sha256))
+      no("The reports are of different repositories or engines");
+    const has = (o: VerificationOutcome) => answers.some((a) => a.outcome === o);
+    const outcome = has("counterexample")
+      ? "counterexample"
+      : answers.every((a) => a.outcome === "proved")
+        ? "proved"
+        : "incomplete";
+    if (answers.length > 0 && r.outcome !== outcome)
+      no("The file's outcome is not the one of its answers");
     return {
       ok: true,
       run: {
@@ -226,7 +332,7 @@ export function parseRun(
         outcome: doctor ? "" : text(r.outcome, "outcome", 40),
         state: text(r.state, "state", 40),
         detail: text(r.detail ?? "", "detail"),
-        answers: list(r.results ?? [], "results", 50).map(answer),
+        answers,
       },
     };
   } catch (error) {

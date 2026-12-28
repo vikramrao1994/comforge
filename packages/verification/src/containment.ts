@@ -34,11 +34,18 @@ export function contained(how: Containment, file: string): readonly [string, rea
     return [SANDBOX, ["-D", `ENGINE=${real}`, "-p", PROFILE, real]];
   }
   if (how === "bubblewrap") {
-    const libraries = ["/lib", "/lib64", "/usr/lib", "/usr/lib64"].flatMap((d) => [
-      "--ro-bind-try",
+    // The loader and the C library, by the names that systems have for them, and nothing beside them: a
+    // whole library folder also holds programs.
+    const folders = ["/lib", "/lib64", "/usr/lib", "/usr/lib64"].flatMap((d) => [
       d,
-      d,
+      `${d}/x86_64-linux-gnu`,
+      `${d}/aarch64-linux-gnu`,
     ]);
+    const names = ["ld-linux-x86-64.so.2", "ld-linux-aarch64.so.1", "libc.so.6", "libm.so.6"];
+    const libraries = folders
+      .flatMap((d) => names.map((n) => `${d}/${n}`))
+      .filter((f) => existsSync(f))
+      .flatMap((f) => ["--ro-bind", f, f]);
     return [
       BWRAP,
       // Namespaces of its own for everything: no network but an empty one, no process but its own. It

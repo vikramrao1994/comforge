@@ -77,7 +77,16 @@ export interface PolicyFacts {
 }
 
 export type Projection =
-  | { readonly ok: true; readonly input: GraphInput; readonly notCovered: readonly string[] }
+  | {
+      readonly ok: true;
+      readonly input: GraphInput;
+      /** The types of rule that are judged. */
+      readonly asked: readonly string[];
+      /** Rules of the policy that are not, by id. */
+      readonly notCovered: readonly string[];
+      /** Incomplete facts that the policy lets pass: a proof is in spite of them. */
+      readonly tolerated: readonly string[];
+    }
   | { readonly ok: false; readonly unsupported: readonly string[] };
 
 /** Files that configure an analyzer rather than being source. */
@@ -133,8 +142,13 @@ export function projectGraph(
 
   const { coverage } = policy;
   const gaps = [...(options.gaps ?? [])];
+  const tolerated: string[] = [];
   const gap = (action: string, what: string, count: number) => {
-    if (count === 0 || action === "ignore" || action === "warn") return;
+    if (count === 0) return;
+    if (action === "ignore" || action === "warn") {
+      tolerated.push(`${count} ${what}`);
+      return;
+    }
     if (action === "error" || coverage.acknowledged.length > 0)
       unsupported.push(
         `${what} that the policy ${action === "error" ? "reports as errors" : "acknowledges by glob"}`,
@@ -218,6 +232,8 @@ export function projectGraph(
     (names ?? otherwise).map((n) => all.indexOf(n));
   return {
     ok: true,
+    asked: asked.map((r) => r.type),
+    tolerated,
     notCovered: policy.rules.filter((r) => !asked.includes(r)).map((r) => r.id),
     input: {
       domains: policy.domains.map((d) => ({

@@ -10,12 +10,23 @@ export interface Question {
 
 const BOUNDS: Bounds = { candidates: 3, jobs: 1, workers: 2, attempts: 3, concurrent: 2 };
 
+/** What a proof about a graph says of each rule that was asked. A rule that is not there is not claimed. */
+export const GRAPH_SAYS: Readonly<Record<string, string>> = {
+  "domain-dependencies": "no import breaks the domain rule",
+  cycles: "no file is in a circle",
+};
+export const graphSays = (asked: readonly string[]): string =>
+  `${Object.keys(GRAPH_SAYS)
+    .filter((type) => asked.includes(type))
+    .map((type) => GRAPH_SAYS[type])
+    .join(" and ")}, by the facts the analyzers gave`;
+
 export const QUESTIONS: Readonly<Record<Scope, readonly Question[]>> = {
   graph: [
     {
       model: "graph-policy/v1",
       bounds: BOUNDS,
-      says: "no import breaks a domain rule and no file is in a circle, by the facts the analyzers gave",
+      says: graphSays(Object.keys(GRAPH_SAYS)),
     },
   ],
   policy: [

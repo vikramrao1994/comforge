@@ -9,7 +9,7 @@
  "results": [
   {
    "scope": "graph",
-   "says": "no import breaks a domain rule and no file is in a circle, by the facts the analyzers gave",
+   "says": "no import breaks the domain rule and no file is in a circle, by the facts the analyzers gave",
    "report": {
     "schema": "comforge-verification-report/v1",
     "repository": "acme/widgets",
@@ -36,7 +36,8 @@
      "version": "0.2.0",
      "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
      "compiler": "0.0.25",
-     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a"
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
     },
     "outcome": "proved",
     "reason": null,
@@ -84,7 +85,8 @@
      "version": "0.2.0",
      "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
      "compiler": "0.0.25",
-     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a"
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
     },
     "outcome": "proved",
     "reason": null,
@@ -131,7 +133,8 @@
      "version": "0.2.0",
      "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
      "compiler": "0.0.25",
-     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a"
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
     },
     "outcome": "proved",
     "reason": null,
@@ -178,7 +181,8 @@
      "version": "0.2.0",
      "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
      "compiler": "0.0.25",
-     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a"
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
     },
     "outcome": "proved",
     "reason": null,
@@ -225,7 +229,8 @@
      "version": "0.2.0",
      "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
      "compiler": "0.0.25",
-     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a"
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
     },
     "outcome": "counterexample",
     "reason": null,
@@ -885,7 +890,8 @@
      "version": "0.2.0",
      "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
      "compiler": "0.0.25",
-     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a"
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
     },
     "outcome": "counterexample",
     "reason": null,

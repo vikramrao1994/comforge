@@ -320,7 +320,10 @@ export async function artifactContent(
     const max = Math.min(input.maxChars ?? MAX_TEXT_CHARS, MAX_TEXT_CHARS);
     const text = new TextDecoder().decode(bytes);
     // A model checker's report is a claim of a file, for one commit; nothing is run to read it.
-    const verification = await verificationEvidence(text, input.expectHead);
+    const verification = await verificationEvidence(text, {
+      enabled: access.config.verification?.engine?.enabled === true,
+      ...(input.expectHead !== undefined && { expectHead: input.expectHead }),
+    });
     return success("comforge_artifact_content", `${filename}: text (${bytes.byteLength} bytes)`, {
       ...base,
       delivery: "text",

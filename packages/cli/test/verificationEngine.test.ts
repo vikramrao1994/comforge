@@ -48,8 +48,12 @@ function repository(engine: object | null = { enabled: true }) {
   const rt = {
     cwd: dir,
     env: process.env,
-    run: (c: string, args: string[], o: { cwd?: string } = {}) => {
-      const r = spawnSync(c, args, { cwd: o.cwd ?? dir, encoding: "utf8" });
+    run: (c: string, args: string[], o: { cwd?: string; env?: NodeJS.ProcessEnv } = {}) => {
+      const r = spawnSync(c, args, {
+        cwd: o.cwd ?? dir,
+        encoding: "utf8",
+        ...(o.env && { env: o.env }),
+      });
       return { status: r.status, stdout: r.stdout, stderr: r.stderr };
     },
   } as unknown as Runtime;
@@ -172,6 +176,81 @@ describe("comforge verification", () => {
     expect([r.exit, r.result.outcome, f.asked.length]).toEqual([4, "incomplete", 0]);
     expect(JSON.stringify(r.result.results)).toContain("differs from the commit");
   });
+
+  test("a graph is of the commit it names: nothing else of the tree or the environment is read as it", async () => {
+    const graphOf = async (
+      change: (r: ReturnType<typeof repository>) => Record<string, string> | undefined,
+    ) => {
+      const r = repository();
+      const env = change(r);
+      const f = fake((i) => ({ gaps: i.graph?.gaps ?? [] }));
+      const said = await run(
+        { ...r.rt, ...(env && { env: { ...process.env, ...env } }) },
+        { ...f, scope: "graph" },
+      );
+      return { text: JSON.stringify(said.result.results), asked: f.asked, head: r };
+    };
+    const git = (dir: string, ...args: string[]) => {
+      const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+      if (r.status !== 0) throw new Error(r.stderr);
+      return r.stdout.trim();
+    };
+    // A file that Git does not know, and that an import needs.
+    const extra = await graphOf(({ dir }) => {
+      writeFileSync(path.join(dir, "src/a/new.ts"), "export const n = 1;\n");
+      return undefined;
+    });
+    expect(extra.asked[0]?.graph?.gaps).toEqual(["1 files of the graph are not in the commit"]);
+    // A change that Git was told not to look at.
+    const hidden = await graphOf(({ dir }) => {
+      git(dir, "update-index", "--assume-unchanged", "src/a/x.ts");
+      writeFileSync(path.join(dir, "src/a/x.ts"), "export const a = 3;\n");
+      return undefined;
+    });
+    expect([hidden.asked.length, hidden.text]).toEqual([
+      0,
+      expect.stringContaining("assume-unchanged"),
+    ]);
+    // A name that no analyzer reads.
+    const odd = await graphOf(({ dir }) => {
+      writeFileSync(path.join(dir, "src/a/k\nx.ts"), 'import "../b/y.ts";\n');
+      git(dir, "add", "-A");
+      git(dir, "commit", "-qm", "two");
+      return undefined;
+    });
+    expect([odd.asked.length, odd.text]).toEqual([0, expect.stringContaining("control character")]);
+    // Another repository in the environment.
+    const other = repository();
+    writeFileSync(path.join(other.dir, "more"), "x");
+    git(other.dir, "add", "-A");
+    git(other.dir, "commit", "-qm", "another");
+    let own = "";
+    const sent = await graphOf(({ dir }) => {
+      own = git(dir, "rev-parse", "HEAD");
+      return { GIT_DIR: path.join(other.dir, ".git"), GIT_WORK_TREE: other.dir };
+    });
+    expect(sent.asked[0]?.head).toBe(own);
+  }, 30_000);
+
+  test("a proof about a graph says only what was asked, and what the policy let pass", async () => {
+    const { rt, dir } = repository();
+    const only = { ...POLICY, rules: [POLICY.rules[0]] };
+    writeFileSync(path.join(dir, "comforge.architecture.json"), JSON.stringify(only));
+    writeFileSync(path.join(dir, "src/a/x.ts"), 'import "./gone.ts";\nexport const a = 1;\n');
+    spawnSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qam", "two"],
+      { cwd: dir },
+    );
+    const r = await run(rt, { ...fake(), scope: "graph" });
+    expect(r.result.results[0]).toMatchObject({
+      says: "no import breaks the domain rule, by the facts the analyzers gave",
+      tolerated: ["1 unresolved imports"],
+    });
+  }, 20_000);
 
   test("compare: agreement is 0, a disagreement is 1 with the smallest graph that has it", async () => {
     const { rt } = repository();
