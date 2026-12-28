@@ -13,6 +13,8 @@ export interface StagePainter {
 }
 /** Where the shapes begin in the uniform array (handoff.wgsl). */
 const FIRST = 2 + INKS;
+/** How many shapes share a box, and how far a shape can be seen outside itself: its shadow and its soft edge. */
+const [RUN, HALO] = [8, 4];
 /** The whole picture: about 512 by 384 physical pixels, whatever the screen. */
 const MAX_PIXELS = 512 * 384;
 
@@ -55,7 +57,7 @@ export async function createStagePainter(canvas: HTMLCanvasElement, onFailure: (
       [size[0] / BOX.w, BOX.y, 0, 0],
       [BOX.w, BOX.h, 0, 0],
       ...inksOf(canvas.parentElement ?? canvas),
-      ...Array.from({ length: 2 * MAX_SHAPES }, () => [0, 0, 0, 0]),
+      ...Array.from({ length: 2 * MAX_SHAPES + MAX_SHAPES / RUN }, () => [0, 0, 0, 0]),
     ];
     const put = (at: number, a: number, b: number, c: number, d: number) => {
       const v = params[at];
@@ -67,11 +69,17 @@ export async function createStagePainter(canvas: HTMLCanvasElement, onFailure: (
         const count = shapes.length;
         if (count > MAX_SHAPES) throw new Error("too many shapes");
         put(0, size[0] / BOX.w, BOX.y, count, 0);
+        let [l, r, t, b] = [1e3, -1e3, 1e3, -1e3];
         for (let i = 0; i < count; i++) {
-          const [x, y, w, h, r, turn, ink] = shapes[i] as Shape;
-          const t = (turn * Math.PI) / 180;
-          put(FIRST + 2 * i, x, y, w, h);
-          put(FIRST + 1 + 2 * i, Math.cos(t), Math.sin(t), r, ink);
+          const [x, y, w, h, corner, turn, ink, joined] = shapes[i] as Shape;
+          const [c, s] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+          put(FIRST + 2 * i, x, y, joined ? -w : w, h);
+          put(FIRST + 1 + 2 * i, c, s, corner, ink);
+          const [ex, ey] = [Math.abs(c) * w + Math.abs(s) * h + HALO, Math.abs(s) * w + Math.abs(c) * h + HALO];
+          [l, r, t, b] = [Math.min(l, x - ex), Math.max(r, x + ex), Math.min(t, y - ey), Math.max(b, y + ey)];
+          if (i % RUN < RUN - 1 && i < count - 1) continue;
+          put(FIRST + 2 * MAX_SHAPES + Math.floor(i / RUN), (l + r) / 2, (t + b) / 2, (r - l) / 2, (b - t) / 2);
+          [l, r, t, b] = [1e3, -1e3, 1e3, -1e3];
         }
         figures.set({ params });
         frame(gpu, (f) => f.pass(out, figures));

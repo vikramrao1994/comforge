@@ -115,7 +115,7 @@ the owner on issue #227, when `main` stood 40 B under it).
 
 ### Scenes
 
-A scene is one recorded step drawn as a handoff: who passed what to whom, and how it ended (#227, R3 to R5).
+A scene is one recorded step drawn as a handoff: who passed what to whom, and how it ended (#227, R3 to R6).
 `lib/scenes.ts` names the step and what is drawn for it; `buildScenes` resolves it from the playground's
 scenarios at build time and **refuses a scene that its record does not carry**:
 
@@ -135,14 +135,17 @@ Meaning and movement are two files, and only the first may read a record:
 | File | Owns |
 |---|---|
 | `utils/handoffProjection.ts` | what may be said of a step: the run, what stands at each end, the thing, the outcome, the record, and whether anything is known. Only an agent that the record names is a robot. `saidOf` is the drawing in words, for assistive technology, the status and the list of all steps |
-| `utils/handoffMotion.ts` | where every shape is for a progress from 0 to 1: a pure function with no clock. At 1 it is the picture that the server sends. The figures, the way, the token and the boundary share one box, so that a hand meets the token at every width. An agent is a rig: a head that turns, eyes that narrow, two bones to an arm, a hand with fingers; `detail` says how much of it is drawn. What is not known does not move; what was stopped ends before its boundary; only agents move |
+| `utils/handoffMotion.ts` | where every shape is for a progress from 0 to 1: a pure function with no clock. At 1 it is the picture that the server sends. The figures, the way, the token and the boundary share one box, so that a hand meets the token at every width. An agent is a rig: a head that turns, eyes that narrow, two bones to an arm, a hand with fingers; `detail` says how much of it is drawn. Its body swings when something is caught, stopped or let go (`springEnvelope`); the token, the boundary and a result never do. What is not known does not move; what was stopped ends before its boundary; only agents move |
 | `HandoffStage` | draws those shapes as SVG; under them, in a row of their own, the two names and between them the name of the thing |
-| `useOneMovement` | the site's only frame clock (`check:design`, `timers`): 720 ms, then nothing is scheduled |
+| `useOneMovement` | the site's only frame clock (`check:design`, `timers`): 1.05 to 1.4 s by the step (`durationOf`), then nothing is scheduled |
 | `useStagePainter`, `utils/framePace.ts`, `gpu/` | the same shapes once more with volume and every joint, by WebGPU ([below](#webgpu)) |
 
-A pose is changed in `poseOf` and looked at for every step at 0, .2, .5, .8 and 1. `tests/logic/scenes.test.ts` then
-holds what the eye misses: no part of an agent on the token or near a boundary, bones of constant length, and no
-shape that jumps between two moments. A step moves for the reader's choice, also of the step that is there, or while
+A pose is changed in `poseOf` and looked at for every step at 0, .15, .35, .55, .7, .85 and 1; .55 (`MEET`) is where the
+token is caught or stopped, and the blow follows it. What swings is added to the pose (`press`, `sway`, `nod`, `lag`) and
+is 0 at both ends, so the still picture is the pose alone. The hand that acts stays where the token is while the body
+moves behind it, and the feet stay on the ground. `tests/logic/scenes.test.ts` then holds what the eye misses: no part of
+an agent on the token, near a boundary or outside the picture, a hand that keeps the token's edge, bones of constant
+length, a body pressed by 14 % at most, and no shape that jumps between two moments. A step moves for the reader's choice, also of the step that is there, or while
 Play goes on; Stop makes it whole at once and leaves nothing to run.
 
 Comforge Studio keeps its own drawing (`HandoffLine`, `utils/verbs.ts`, `handoff.css`, `actors.css`), which
@@ -150,21 +153,22 @@ it imports by path; the homepage does not use it since R4, and a change to one i
 
 ### WebGPU
 
-A pinned [`vgpu`](https://vgpu.sh) draws the hero's figures over the SVG, from the same shapes (#227, R4 and R5).
+A pinned [`vgpu`](https://vgpu.sh) draws the hero's figures over the SVG, from the same shapes (#227, R4 to R6).
 It is on by the owner's decision, before people were asked or real phones measured
-([homepage-008](../reports/homepage-008.md#limitations)); `?renderer=svg` in the address leaves it out, and
+([homepage-009](../reports/homepage-009.md#limitations)); `?renderer=svg` in the address leaves it out, and
 one condition in `useStagePainter` turns it off for everyone. Nothing depends on it:
 
 - its code, adapter and device are asked for only when a step moves, never on load, with reduced motion, off
-  screen or in a hidden page; `check:output` fails if a page names the chunk, or if it is over 51,200 B gzip;
+  screen or in a hidden page; `check:output` fails if a page names the chunk, or if it is over 76,800 B gzip (it was 51,200 until
+  the owner raised it for R6, which uses 50,917);
 - the SVG stays until the first frame of the step on screen that finished **without an error**. `Frame.done` never
   rejects, so errors are taken from the device;
 - a failure lasts for the session it happened in, one press or one playing: the steps after it are the SVG's, and
   only another press asks again. A request that is still unanswered is never doubled, also after leaving the page
   and coming back; what answers late is disposed of;
 - Stop, a resize, a theme change, a hidden page and leaving the scene drop the canvas and everything it holds;
-- frames are drawn by the time between a screen's frames (`framePace`), and not while the device still draws the one
-  before. One device, one pass, one uniform array that is reused, at most 512 by 384 pixels, nothing at rest.
+- frames are drawn by the time between a screen's frames (`framePace`), about 30 a second on a device that keeps
+  missing them, and not while the device still draws the one before. One device, one pass, one uniform array that is reused, at most 512 by 384 pixels, nothing at rest.
 
 `tests/e2e/gpu.spec.ts` runs it in CI on a software device and breaks it in each of these ways. After a
 change to `gpu/handoff.wgsl`, run `bunx vgpu check app/gpu/handoff.wgsl --require-validation`.

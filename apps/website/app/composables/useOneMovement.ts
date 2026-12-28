@@ -3,7 +3,7 @@
  * (scripts/check-design.ts, `timers`): it runs from `start` to the last frame and schedules nothing at
  * rest. `settle` ends it where it ends, whatever interrupts it.
  */
-export function useOneMovement(ms: number, onFrame: (between: boolean, now: number) => void) {
+export function useOneMovement(onFrame: (between: boolean, now: number) => void) {
   const progress = ref(1);
   let frame = 0;
   function settle() {
@@ -13,13 +13,14 @@ export function useOneMovement(ms: number, onFrame: (between: boolean, now: numb
     progress.value = 1;
     onFrame(false, performance.now());
   }
-  function start() {
+  /** `ms`: how long this one takes. */
+  function start(ms: number) {
     cancelAnimationFrame(frame);
     progress.value = 0;
     let last = performance.now();
     const tick = (now: number) => {
-      // A frame that came late does not skip the movement.
-      progress.value = Math.min(1, progress.value + Math.min(50, Math.max(0, now - last)) / ms);
+      // A frame that came late does not skip the movement, and down to ten a second it takes no longer than it should.
+      progress.value = Math.min(1, progress.value + Math.min(100, Math.max(0, now - last)) / ms);
       last = now;
       // The next frame first: whatever the drawing does, the movement ends.
       frame = progress.value < 1 ? requestAnimationFrame(tick) : 0;

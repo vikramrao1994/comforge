@@ -17,7 +17,7 @@ import data from "../../.generated/data/scenes.json";
 import { ORIGINS, type Scene, UNKNOWN_SCENE } from "../../lib/scenes";
 import { SHARED } from "../utils/connected";
 import { CONTEXT } from "../utils/homepage";
-import { DURATION_MS, shapesOf } from "../utils/handoffMotion";
+import { durationOf, shapesOf } from "../utils/handoffMotion";
 import { handoffOf, saidOf, wordOf } from "../utils/handoffProjection";
 
 const SCENES = (data as unknown as { hero: Scene[] }).hero;
@@ -40,7 +40,7 @@ const handoff = computed(() => handoffOf(scene.value));
 const { canvas, wanted, lit, ask, paint, drop } = useStagePainter();
 const drawn = () => shapesOf(handoff.value, progress.value, 2);
 /** How far the step on screen has come: 1 is its still picture, and the server's. */
-const { progress, start, settle } = useOneMovement(DURATION_MS, (between, now) => paint(drawn, between ? now : undefined));
+const { progress, start, settle } = useOneMovement((between, now) => paint(drawn, between ? now : undefined));
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 /** Play goes no further. */
@@ -59,7 +59,7 @@ function stop() {
 /** The step on screen, moved once, if it may move: else its still picture is there at once. */
 function move(gesture: boolean) {
   if (reduced.value || !visible.value || !handoff.value.isKnown) return stop();
-  start();
+  start(durationOf(handoff.value));
   // Its first frame is its own, on every device: never the step before under new names.
   void ask(gesture, drawn);
   paint(drawn);
@@ -81,7 +81,7 @@ function schedule() {
     show(at.value + 1, false);
     if (at.value < SCENES.length - 1) return schedule();
     // It plays until the last step has moved: until then the button stops it.
-    timer = setTimeout(quiet, DURATION_MS);
+    timer = setTimeout(quiet, durationOf(handoff.value));
   }, DWELL_MS);
 }
 /** From the first step to the last, once. With reduced motion the last step is simply there. */
@@ -209,6 +209,15 @@ onBeforeUnmount(quiet);
 .context-stages { display: grid; flex: 1 1 12rem; grid-template-columns: repeat(auto-fit, minmax(max(4rem, 30%), 1fr)); gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-inset); }
 @media (min-width: 480px) { .context-stages { grid-template-columns: repeat(auto-fit, minmax(max(4.5rem, 14%), 1fr)); } }
 .context-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.75rem), 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
+/* Text so large that a line holds a word or two (320 px at 200 %): one thing under another, in the order of the
+   drawing, and whole rather than cut. A container's rem is the reader's; a screen's would not be. */
+#handoff-panel { container-type: inline-size; }
+@container (max-width: 8.5rem) {
+  .context-scene .stage-names { flex-direction: column; }
+  .context-scene .stage-names > * { align-self: center; width: auto; max-width: 100%; }
+  .stage-ground, .context-kept { padding-inline: 4px; }
+  .context-scene .scene-line code { max-width: 100%; white-space: normal; }
+}
 .context-stages button { min-height: 2.75rem; border-radius: 8px; color: var(--ui-text-toned); font-size: 0.875rem; cursor: pointer; }
 .context-stages button:hover { color: var(--ui-text-highlighted); }
 .context-stages button[aria-selected="true"] { background: var(--ui-bg); color: var(--ui-text-highlighted); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border-subtle); }

@@ -232,7 +232,9 @@ test("a failure while playing lasts for that playing: the steps after it are the
   await open(page);
   await fault(page, "refused");
   await page.getByTestId("scene-play").click();
-  await plain(page);
+  // Not until the first step has ended: on a slow device the second would be over by then.
+  await expect.poll(async () => (await told(page)).asked).toBeGreaterThan(1);
+  await expect(page.locator(".stage-canvas")).toHaveCount(0, { timeout: 3_000 });
   const { asked } = await told(page);
   await fault(page);
   await expect(scene(page)).toHaveAttribute("data-scene", "build", { timeout: 8_000 });
