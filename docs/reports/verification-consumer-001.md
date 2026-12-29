@@ -85,7 +85,7 @@ Existing users: 15 command lines gave the same output and exit status with the o
 
 ## Release
 
-Prepared here as the campaign `verification-consumer-001`: `@comforge/verification` 0.2.0, then `@comforge/cli` 0.31.0, whose peer it is, then `@comforge/mcp` 0.25.0,
+Prepared here as the campaign `verification-consumer-001`. The candidates are `@comforge/verification` 0.2.0, then `@comforge/cli` 0.31.0, whose peer it is, then `@comforge/mcp` 0.25.0,
 which depends on that CLI exactly and reads the new reports. No other package changes. **Nothing is published yet:** that follows the merge, green
 CI and the owner's approval of each release run. Studio's reader is in this change; Studio 0.1.15 follows once the packages can be installed.
 
