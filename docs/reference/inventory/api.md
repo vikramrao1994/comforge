@@ -1072,7 +1072,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `readReceiverConfig` | function | Reads a receiver configuration file: the JSON, checked, with defaults filled. |
 | `repositoryKey` | function | A repository's file: keyed by its name, so no sender can claim another tenant's file by id. |
 
-## `@comforge/verification` 0.1.0
+## `@comforge/verification` 0.2.0
 
 ### `@comforge/verification`
 
@@ -1161,7 +1161,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.30.0
+## `@comforge/cli` 0.31.0
 
 ### `@comforge/cli`
 
@@ -1330,7 +1330,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.24.0
+## `@comforge/mcp` 0.25.0
 
 ### `@comforge/mcp`
 
