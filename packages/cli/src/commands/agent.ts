@@ -205,10 +205,10 @@ export const COMMANDS = [
   {
     name: "verification",
     usage:
-      "verification <doctor|check|compare> [--scope graph|policy|dispatcher|all] [--seed N] [--cases N]",
+      "verification <doctor|list|check|compare|build> [--scope graph|policy|dispatcher|all|consumer] [--model ID,ID] [--seed N] [--cases N] [--archive FILE --out FILE]",
     summary:
-      "Experimental and off by default (optional @comforge/verification and an engine the owner builds and pins): an independent oracle for domain rules and cycles, and bounded models of policy changes and the dispatcher. check needs --scope; compare asks both engines the same graphs. proved is said of a model within stated bounds. Advisory: it approves nothing, and whatever is not a proof exits 4, a counterexample 1.",
-    writes: "none",
+      "Experimental and off by default (optional @comforge/verification and an engine the owner builds and pins): an independent oracle for domain rules and cycles, and bounded models of policy changes and the dispatcher. check needs --scope; compare asks both engines the same graphs. A repository can bring models of its own (comforge.models.json): list shows them, --scope consumer or --model asks about them with the engine that the owner registered for their sources, build makes that engine and registers nothing. proved is said of a model within stated bounds. Advisory: it approves nothing, and whatever is not a proof exits 4, a counterexample 1.",
+    writes: "none; build writes the file named by --out",
     dryRunByDefault: false,
   },
   {

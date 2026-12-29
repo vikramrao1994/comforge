@@ -149,3 +149,40 @@ test("the forgeries that the CLI's own reader refuses are refused here as well, 
   }
   expect(shown).toEqual([]);
 });
+
+test("a report about a repository's own models: accessible, whole in the smallest window, and opened at once", async ({ page }) => {
+  const own = readFileSync(path.join(import.meta.dirname, "../../../packages/verification/test/sample-model-report.json"), "utf8");
+  await page.setViewportSize({ width: 760, height: 560 });
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await open(page);
+    await give(page, own);
+    await expect(page.getByText("Of this commit")).toBeVisible();
+    await enter(page, page.getByRole("button", { name: "Look at it" }).first());
+    await expect(page.locator("#verification-answer")).toContainText("3 needed, 1 redundant");
+    await accessible(page);
+    await page.locator("#verification-answer").scrollIntoViewIfNeeded();
+    await shot(page, `studio-own-models-${colorScheme}`);
+  }
+  // From the file to its answers on the screen, as the reader waits for it.
+  const opened = await page.evaluate(async (text) => {
+    const input = document.querySelector<HTMLInputElement>('[data-testid="verification-file"]');
+    if (!input) throw new Error("there is no place to give a file");
+    const times: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      const files = new DataTransfer();
+      files.items.add(new File([text], `own-${i}.json`, { type: "application/json" }));
+      input.files = files.files;
+      const at = performance.now();
+      input.dispatchEvent(new Event("change"));
+      while (!document.querySelector("#verification-report")?.textContent?.includes(`own-${i}.json`)) {
+        if (performance.now() - at > 5000) throw new Error("the report did not open");
+        await new Promise((next) => requestAnimationFrame(next));
+      }
+      times.push(performance.now() - at);
+    }
+    return times.sort((a, b) => a - b);
+  }, own);
+  console.log(`${test.info().project.name}: own models open, p50 ${opened[9]?.toFixed(1)} ms, p95 ${opened[18]?.toFixed(1)} ms`);
+  if (!process.env.CI) expect(opened[18]).toBeLessThan(100);
+});

@@ -319,6 +319,48 @@ describe("artifact exchange over MCP", () => {
     });
   });
 
+  test("a report about a repository's own models is read as a claim too, and nothing is started", async () => {
+    const report = readFileSync(
+      path.join(import.meta.dir, "../../verification/test/sample-model-report.json"),
+      "utf8",
+    );
+    const w = world(undefined, { ...baseConfig({}).verification, engine: { enabled: true } });
+    const pub = await w.open(["publisher"]);
+    const r = await pub.call("comforge_artifacts_attach", {
+      repository: "widgets",
+      issue: 3,
+      files: [
+        { filename: "models.json", text: report },
+        { filename: "forged.json", text: report.replace('"refused": 23', '"refused": 0') },
+      ],
+      purpose: "evidence",
+      execute: true,
+    });
+    const s = await w.open(["read-only"]);
+    const read = async (name: string) => {
+      const id = (r.data.manifests as { filename: string; id: string }[]).find(
+        (m) => m.filename === name,
+      )?.id;
+      const { head } = JSON.parse(report);
+      const args = { repository: "widgets", issue: 3, id, expectHead: head };
+      return (await s.call("comforge_artifact_content", args)).data.verification;
+    };
+    expect(await read("models.json")).toMatchObject({
+      state: "read",
+      standing: "claimed-by-the-file",
+      current: true,
+      questions: [
+        {
+          model: "acme-download/v1",
+          claims: "proved",
+          consumer: { namespace: "acme", guards: { caught: 3, redundant: 1, open: [] } },
+        },
+        { model: "acme-quota/v1" },
+      ],
+    });
+    expect(await read("forged.json")).toMatchObject({ state: "unreadable" });
+  });
+
   test("a host that issues download links gets a resource_link for a binary", async () => {
     const w = world();
     const pub = await w.open(["publisher"]);

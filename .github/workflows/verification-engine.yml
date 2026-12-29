@@ -37,8 +37,19 @@ jobs:
           curl --fail --silent --show-error --location --output "$RUNNER_TEMP/blood.tar.gz" \
             https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-x86_64.tar.gz
           sh packages/verification/engine/build.sh "$RUNNER_TEMP/blood.tar.gz" "$RUNNER_TEMP/comforge-engine"
+      # Ubuntu 24.04 keeps unprivileged programs from making namespaces, which is all that bubblewrap needs.
+      # The example's engine has to be contained; this runner is thrown away after the job.
+      - name: Install the containment
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # A consumer's models, as docs/guides/verify-your-own-models.md has it; nothing is registered here.
+      - name: Build the example's engine
+        run: |
+          bun benchmarks/verification/buildExample.ts "$RUNNER_TEMP/blood.tar.gz" "$RUNNER_TEMP/acme-models"
       - name: Models, mutations and the comparison
         run: |
+          export COMFORGE_VERIFICATION_TEST_MODELS="$RUNNER_TEMP/acme-models"
           export COMFORGE_VERIFICATION_TEST_ENGINE="$RUNNER_TEMP/comforge-engine"
-          bun test --isolate --timeout 60000 packages/verification/test tests/verification
+          bun test --isolate --timeout 60000 packages/verification/test tests/verification packages/cli/test/verificationModels.test.ts
           bun benchmarks/verification/compare.ts --engine "$COMFORGE_VERIFICATION_TEST_ENGINE" --seed 232 --cases 1000

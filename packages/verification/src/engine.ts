@@ -22,6 +22,7 @@ import {
 } from "./contracts.ts";
 import { type Run, runEngine } from "./process.ts";
 import { readSettings, type Settings, settingsPath } from "./settings.ts";
+import { Count, Text } from "./wire.ts";
 
 export const sha256 = (text: string | Uint8Array): string =>
   createHash("sha256").update(text).digest("hex");
@@ -60,13 +61,6 @@ export const PROVED = {
   model: "the property holds in every state of the model within these bounds",
 } as const;
 
-const Count = z.number().int().min(0);
-/** A program's own names; anything else in a reply is refused before it is shown. */
-const Text = z
-  .string()
-  .max(4096)
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it refuses
-  .regex(/^[^\u0000-\u0008\u000b-\u001f\u007f]*$/);
 const Reply = z
   .object({
     protocol: z.literal(PROTOCOL),
@@ -433,7 +427,11 @@ function judge(
 
 /** Whether a stored report is about exactly this head, question and engine: else it is stale. */
 export function isCurrent(
-  report: VerificationReport,
+  report: {
+    readonly head: string;
+    readonly inputDigest: string;
+    readonly engine: { readonly sha256: string | null };
+  },
   now: { readonly head: string; readonly inputDigest: string; readonly engineSha256: string },
 ): boolean {
   return (
