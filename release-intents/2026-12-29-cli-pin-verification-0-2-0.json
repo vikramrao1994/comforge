@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "Its optional peer is @comforge/verification 0.2.0.",
+  "breaking": null,
+  "covers": [
+    "3eed1b4e001fc670cdeb9aa990a8c240ec570438"
+  ]
+}
