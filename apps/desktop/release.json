@@ -1,17 +1,14 @@
 {
   "schema": "comforge-desktop-release-intent/v1",
-  "version": "0.1.13",
-  "summary": "Every screen shows who is acting and as what: a coding agent that was recorded, the checks on this computer, the dispatcher, or you. Nothing is shown as an agent that is not one.",
+  "version": "0.1.14",
+  "summary": "A coding agent starts only once its process is recorded, so a stalled dispatcher cannot start a second one. Before you update, stop every running dispatcher and let no agent work.",
   "changes": [
-    "A job says who acts on it now: the agent with its attempt, the dispatcher, the repository's validation, or you. It shows the thing that state is about, such as the specification or the pull request, and what was handed over to get there.",
-    "What was handed over is drawn as a line with the thing on it: at the receiver, before a named boundary, or still at the source. A question, a check, a result, a delivery, a stop and a return each have a shape and a movement of their own, played once when a job's record changes.",
-    "Only a coding agent that was recorded at work has the robot's face. A quick audit, a rule, a search and a check are drawn as the fixed checks on this computer they are, and say \"not AI\".",
-    "Before a launch no agent is shown: the configured one is named as configured and not started. An agent is shown at work only once its process is recorded; until then the job says \"Start not confirmed\".",
-    "A change of a job's record is shown once, for at most half a second. A reload, the same record read again, an out-of-date read, a hidden window and the first read after the window came back move nothing. With reduced motion everything is there at once.",
-    "From a read that failed, a job that was going on is not said to be going on: its tag, its sentence, its stage and its actor say \"Out of date\", with when it was last read.",
-    "A rule's panel shows the file that declares it, what would run it and the action together, and says what is declared apart from what is known to be enforced. The stages of a job say Verified, Delivered or Not launched, and which stage is next.",
-    "Where each of these comes from can be opened in place: the kind, the client as recorded or configured, the model as approved, the attempt, the commit, the source and its time.",
-    "With more than one repository, the overview counts all jobs by where they stand, with who is at work in each group. A count opens exactly those jobs.",
-    "No command, permission, timer or network request was added."
+    "Before you update: stop every dispatcher on this computer, in Studio and in a terminal, and wait until no agent works. An older dispatcher can take an agent that this version started for ended.",
+    "The bundled engine is CLI 0.30.0 with dispatcher 0.10.0 and validation 0.8.0.",
+    "An agent waits at its start until its process is recorded under a valid lease. If that does not happen, it ends without having begun.",
+    "Recover and Mark delivered no longer complete a job while its checkout holds newer or uncommitted work. When the checkout cannot be compared, Studio shows why, and you confirm in a terminal.",
+    "Architecture checks see imports they missed before, such as another domain's JSON or JavaScript file. A repository can get findings it did not have.",
+    "A change of the architecture policy that lets files import something they could not before now needs your approval, also when it only adds a domain.",
+    "Repository, Verification: open the report of the optional model checker, step through a counterexample, and see which commit it is of. Studio does not run the checker."
   ]
 }
