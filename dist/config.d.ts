@@ -78,6 +78,18 @@ export declare const SECTION_DEFAULTS: {
         security?: {
             policy: string;
         } | undefined;
+        engine?: {
+            enabled: boolean;
+            id: "blood";
+            mode: "advisory";
+            limits?: {
+                timeoutMs?: number | undefined;
+                maxStates?: number | undefined;
+                maxInputBytes?: number | undefined;
+                maxOutputBytes?: number | undefined;
+                maxMemoryMiB?: number | undefined;
+            } | undefined;
+        } | undefined;
     };
     readonly publication: {
         checks: {
@@ -232,6 +244,18 @@ export declare const ConfigSchema: z.ZodObject<{
         }, z.core.$strict>>>;
         security: z.ZodOptional<z.ZodObject<{
             policy: z.ZodDefault<z.ZodString>;
+        }, z.core.$strict>>;
+        engine: z.ZodOptional<z.ZodObject<{
+            enabled: z.ZodDefault<z.ZodBoolean>;
+            id: z.ZodDefault<z.ZodLiteral<"blood">>;
+            mode: z.ZodDefault<z.ZodLiteral<"advisory">>;
+            limits: z.ZodOptional<z.ZodObject<{
+                timeoutMs: z.ZodOptional<z.ZodNumber>;
+                maxStates: z.ZodOptional<z.ZodNumber>;
+                maxInputBytes: z.ZodOptional<z.ZodNumber>;
+                maxOutputBytes: z.ZodOptional<z.ZodNumber>;
+                maxMemoryMiB: z.ZodOptional<z.ZodNumber>;
+            }, z.core.$strict>>;
         }, z.core.$strict>>;
     }, z.core.$strict>>;
     publication: z.ZodDefault<z.ZodObject<{
@@ -419,6 +443,18 @@ export declare const trustedPart: (config: ComforgeConfig) => {
         }[];
         security?: {
             policy: string;
+        } | undefined;
+        engine?: {
+            enabled: boolean;
+            id: "blood";
+            mode: "advisory";
+            limits?: {
+                timeoutMs?: number | undefined;
+                maxStates?: number | undefined;
+                maxInputBytes?: number | undefined;
+                maxOutputBytes?: number | undefined;
+                maxMemoryMiB?: number | undefined;
+            } | undefined;
         } | undefined;
     } | {
         checks: {

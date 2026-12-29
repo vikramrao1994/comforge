@@ -17,6 +17,7 @@ import { REPORT_ACTIONS } from "./commands/report.js";
 import { renderSecurity, SECURITY_ACTIONS, security, } from "./commands/security.js";
 import { TDD_ACTIONS } from "./commands/tdd.js";
 import { ARCHITECTURE_ACTIONS, HYGIENE_ACTIONS, renderValidation, validation, } from "./commands/validation.js";
+import { renderVerification, VERIFICATION_ACTIONS, verification } from "./commands/verification.js";
 import { configJsonSchema } from "./config.js";
 import { openContext } from "./context.js";
 import { CliError, EXIT, errorJson, exitOf, fail } from "./errors.js";
@@ -49,6 +50,8 @@ const VALUE_FLAGS = new Set([
     "--mixed-scope",
     "--policy",
     "--graph",
+    "--seed",
+    "--cases",
     "--template",
     "--outcome",
     "--status",
@@ -281,6 +284,7 @@ const KNOWN_FLAGS = {
     consumer: ["--rollback", "--execute", "--write"],
     hygiene: ["--policy", "--graph"],
     architecture: ["--policy", "--graph"],
+    verification: ["--scope", "--seed", "--cases"],
     security: ["--policy", "--base", "--head", "--sarif", "--require-trusted-policy", "--reason"],
     knowledge: [
         "--rebuild",
@@ -647,6 +651,21 @@ export async function runCommand(p, rt) {
                 action,
                 policy: str(p, "--policy"),
                 graph: str(p, "--graph"),
+            });
+        }
+        case "verification": {
+            const action = p.positional[0] ?? "";
+            if (!VERIFICATION_ACTIONS.includes(action) || p.positional.length > 1)
+                fail("usage", `verification <${VERIFICATION_ACTIONS.join("|")}>`);
+            if (action !== "compare" && (p.flags.has("--seed") || p.flags.has("--cases")))
+                fail("usage", "--seed and --cases apply to verification compare");
+            if (action === "doctor" && p.flags.has("--scope"))
+                fail("usage", "verification doctor takes no --scope");
+            return verification(rt, {
+                action: action,
+                ...(str(p, "--scope") !== undefined && { scope: str(p, "--scope") }),
+                ...(str(p, "--seed") !== undefined && { seed: str(p, "--seed") }),
+                ...(str(p, "--cases") !== undefined && { cases: str(p, "--cases") }),
             });
         }
         case "security": {
@@ -1122,6 +1141,8 @@ function readText(file) {
 export function renderHuman(command, result) {
     if (command === "hygiene" || command === "architecture")
         return renderValidation(command, result);
+    if (command === "verification")
+        return renderVerification(result);
     if (command === "security")
         return renderSecurity(result);
     if (command === "dispatch")

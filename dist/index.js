@@ -14,6 +14,7 @@ export { advisoryReviews, artifact, artifactReadable, governanceCommands, issueC
 export { init } from "./commands/init.js";
 export { BRIEF_EXPANSIONS, BRIEF_SCHEMA, brief, cleanup, revise, start, status, verify, } from "./commands/lifecycle.js";
 export { LEGACY_FORMAT, migrate } from "./commands/migrate.js";
+export { verificationEvidence, } from "./commands/verificationEvidence.js";
 export { CLI_CAPABILITIES, CONFIG_FILE, CONFIG_SCHEMA, ConfigSchema, configJsonSchema, HOST_CAPABILITIES, parseConfig, SECTION_DEFAULTS, TRUSTED_SECTIONS, trustedChanges, } from "./config.js";
 export { openContext, } from "./context.js";
 export { CliError, ERROR_CODES, EXIT } from "./errors.js";

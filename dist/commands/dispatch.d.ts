@@ -78,7 +78,10 @@ export interface DispatchOptions {
     /** Revision 2: `events --lifecycle-refusals`. */
     lifecycleRefusals?: boolean;
     terminate?: boolean;
-    /** recover: the owner confirms that no agent process of the job remains. */
+    /**
+     * recover: the owner confirms that no agent process of the job remains. recover, reconcile: that
+     * a checkout that cannot be compared holds nothing newer than what was published.
+     */
     confirm?: boolean;
     offline?: boolean;
     request?: string;

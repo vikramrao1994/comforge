@@ -146,6 +146,29 @@ const VerificationSection = z
         .object({ policy: REL_PATH.default("comforge.security.json") })
         .strict()
         .optional(),
+    /**
+     * `comforge verification` (optional, experimental @comforge/verification): off unless enabled, and
+     * advisory only. It names neither the engine's file nor the models: the owner's own settings name
+     * the file, the command line the scope. No default, so configurations without it keep their digest.
+     */
+    engine: z
+        .object({
+        enabled: z.boolean().default(false),
+        id: z.literal("blood").default("blood"),
+        mode: z.literal("advisory").default("advisory"),
+        limits: z
+            .object({
+            timeoutMs: z.number().int().min(100).max(600_000).optional(),
+            maxStates: z.number().int().min(1).max(5_000_000).optional(),
+            maxInputBytes: z.number().int().min(1024).max(67_108_864).optional(),
+            maxOutputBytes: z.number().int().min(1024).max(67_108_864).optional(),
+            maxMemoryMiB: z.number().int().min(32).max(16_384).optional(),
+        })
+            .strict()
+            .optional(),
+    })
+        .strict()
+        .optional(),
 })
     .strict();
 /** A repository-relative glob: `**` any number of segments, `*` and `?` within one segment. */

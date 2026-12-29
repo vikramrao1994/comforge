@@ -14,6 +14,7 @@ export { advisoryReviews, artifact, artifactReadable, type GovernanceContext, go
 export { init } from "./commands/init.ts";
 export { BRIEF_EXPANSIONS, BRIEF_SCHEMA, type BriefExpansion, brief, type CommandResult, cleanup, revise, start, status, verify, } from "./commands/lifecycle.ts";
 export { LEGACY_FORMAT, migrate } from "./commands/migrate.ts";
+export { type VerificationClaims, verificationEvidence, } from "./commands/verificationEvidence.ts";
 export { CLI_CAPABILITIES, CONFIG_FILE, CONFIG_SCHEMA, type ComforgeConfig, ConfigSchema, configJsonSchema, HOST_CAPABILITIES, parseConfig, SECTION_DEFAULTS, TRUSTED_SECTIONS, trustedChanges, } from "./config.ts";
 export { type CommandContext, type ContextOptions, type CredentialProvider, openContext, } from "./context.ts";
 export { CliError, ERROR_CODES, type ErrorCode, EXIT, type ExitStatus } from "./errors.ts";

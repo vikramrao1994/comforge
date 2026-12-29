@@ -75,7 +75,7 @@ export const DISPATCH_ACTION_FLAGS = {
     // 0.28.0 (issue #206 R3): what a job may do, as outcomes, with each agent's support.
     capabilities: ["--repository"],
     // 0.28.0 (issue #206 R2): a held job whose work the lifecycle shows delivered outside it.
-    reconcile: ["--pr", "--expect-head", "--execute"],
+    reconcile: ["--pr", "--expect-head", "--execute", "--confirm"],
     mcp: ["--repository"],
     "mcp-probe": ["--repository", "--server", "--client", "--scope", "--timeout"],
     // 0.28.0 (issue #206 R2): the engine-derived unsigned grant for one job, for a remote signer.
@@ -1619,6 +1619,7 @@ export async function dispatch(rt, options) {
                         pullRequest: options.pr,
                         expectHead: options.expectHead,
                         execute: options.execute === true,
+                        confirm: options.confirm === true,
                     })),
                 };
             }
