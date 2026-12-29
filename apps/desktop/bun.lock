@@ -6,10 +6,10 @@
       "name": "comforge-desktop",
       "dependencies": {
         "@comforge/artifacts": "0.2.1",
-        "@comforge/cli": "0.29.0",
-        "@comforge/dispatch": "0.9.0",
+        "@comforge/cli": "0.30.0",
+        "@comforge/dispatch": "0.10.0",
         "@comforge/knowledge": "0.1.2",
-        "@comforge/validation": "0.7.1",
+        "@comforge/validation": "0.8.0",
         "tree-sitter-go": "0.25.0",
         "tree-sitter-rust": "0.24.0",
         "ts-morph": "28.0.0",
@@ -59,11 +59,11 @@
 
     "@comforge/artifacts": ["@comforge/artifacts@0.2.1", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-Pxv52U+rNXC//r9QWQn0Z8zGlbDJoRSTwCljTHookudMN96lWOBF9J04WLrbG+Mc78XNLzl/4Y6PTI63v1sDyg=="],
 
-    "@comforge/cli": ["@comforge/cli@0.29.0", "", { "dependencies": { "@comforge/core": "0.6.0", "@comforge/github": "0.9.0", "@comforge/ledger": "0.1.1", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/artifacts": "0.2.1", "@comforge/dispatch": "0.9.0", "@comforge/knowledge": "0.1.2", "@comforge/validation": "0.7.1" }, "optionalPeers": ["@comforge/artifacts", "@comforge/dispatch", "@comforge/knowledge", "@comforge/validation"], "bin": { "comforge": "dist/cli.js", "comforge-hook": "dist/hook.js" } }, "sha512-0NtfrfsbbNZ9NiU6LF4FcCPKQySSXY5FKe9hReKOCLaP+ecACVbIR85LVZywimjRsxix7Y/yL2p/RCKksc6nZA=="],
+    "@comforge/cli": ["@comforge/cli@0.30.0", "", { "dependencies": { "@comforge/core": "0.6.0", "@comforge/github": "0.9.0", "@comforge/ledger": "0.1.1", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/artifacts": "0.2.1", "@comforge/dispatch": "0.10.0", "@comforge/knowledge": "0.1.2", "@comforge/validation": "0.8.0", "@comforge/verification": "0.1.0" }, "optionalPeers": ["@comforge/artifacts", "@comforge/dispatch", "@comforge/knowledge", "@comforge/validation", "@comforge/verification"], "bin": { "comforge": "dist/cli.js", "comforge-hook": "dist/hook.js" } }, "sha512-8hXgWaM0Bs7Ob26fzw+00/dHrf/Q2eroGGZh/Hx1G1+A1bpfEDHG5VQ93AKMKTvp3BzwKTGz/rVNVOspLVM+Dg=="],
 
     "@comforge/core": ["@comforge/core@0.6.0", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-ODruDYn1HFKJ6Kn9T+n+zUog5Mz09YQv+GLTguYPSCRekXWIWkX4Yj0e/yOt7VREt2KUYTs+T1KVcxnZu9tQ6g=="],
 
-    "@comforge/dispatch": ["@comforge/dispatch@0.9.0", "", { "dependencies": { "@comforge/core": "0.6.0", "@comforge/ledger": "0.1.1", "zod": "^4.6.6" } }, "sha512-umwN9GI49aUV+lDj8R02cyzLeji9guudta43NlHfljaoyCX5oT6uVWm8euB+tHtn2GQWZ28j772Z9qkXjlLL9g=="],
+    "@comforge/dispatch": ["@comforge/dispatch@0.10.0", "", { "dependencies": { "@comforge/core": "0.6.0", "@comforge/ledger": "0.1.1", "zod": "^4.6.6" } }, "sha512-vfk6fCbtl6W+e7BXA38k4b4TcC6VkWF2IXqOkeLCC93a03+VMIfz2T4WitNKrJR5ssiaXgWvsOuuKJQIurUKCg=="],
 
     "@comforge/github": ["@comforge/github@0.9.0", "", { "dependencies": { "@comforge/core": "^0.6.0", "zod": "^4.6.6" } }, "sha512-byZdF1ufa/7wRJpXjBJpp/UzoWFqX1usW82R5yML3rgci0FgATifzOINPZMZgjpC+BvyHKYyddwmMEfygUjYpg=="],
 
@@ -71,7 +71,7 @@
 
     "@comforge/ledger": ["@comforge/ledger@0.1.1", "", {}, "sha512-QdnceNRAeoDHE9mUQnB+XgtjbovbrPcSiHMcnLAA+dMyaIcxTXw6HCLuUTcFhw/ntlK6+15HB7VF+W5+qu1Bzw=="],
 
-    "@comforge/validation": ["@comforge/validation@0.7.1", "", { "dependencies": { "yaml": "^2.9.1", "zod": "^4.6.6" }, "peerDependencies": { "tree-sitter-go": "^0.25.0", "tree-sitter-rust": "^0.24.0", "ts-morph": "^28.0.0", "web-tree-sitter": "^0.27.2" }, "optionalPeers": ["tree-sitter-go", "tree-sitter-rust", "ts-morph", "web-tree-sitter"] }, "sha512-M83yGdnInAritNymnnfr9GUNNS1dvDZnDeD/ZCHgNTYHhppx5HoGuirVbl9/qZi78+va760GZ7xeik2WJIBy3Q=="],
+    "@comforge/validation": ["@comforge/validation@0.8.0", "", { "dependencies": { "yaml": "^2.9.1", "zod": "^4.6.6" }, "peerDependencies": { "tree-sitter-go": "^0.25.0", "tree-sitter-rust": "^0.24.0", "ts-morph": "^28.0.0", "web-tree-sitter": "^0.27.2" }, "optionalPeers": ["tree-sitter-go", "tree-sitter-rust", "ts-morph", "web-tree-sitter"] }, "sha512-iKz/jU1jmpZZNpgcIxI1TojZijJy5zifpbt6Ebidj54VQuqIE0dUYxUnLSOcIrdmOAd+SZXOLrjFsZzHGtT1Zw=="],
 
     "@floating-ui/core": ["@floating-ui/core@1.8.1", "", { "dependencies": { "@floating-ui/utils": "^0.2.13" } }, "sha512-ICELHXRERaMRzWhB8/3NbOyS+2C/bCmb1xblaZnXoI8Uv5L1vRLtw7ZHKKWC3OXstsWfBxQQRYFWnJbE4pR1lA=="],
 

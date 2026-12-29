@@ -6,6 +6,29 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.14
+
+A safer start of an agent, on the published engine (issue #232). A developer preview, like 0.1.13.
+
+- **Before you update**, stop every dispatcher on this computer, in Studio and in a terminal, and let
+  no agent work. The two versions write a running agent's start time in different forms, and an older
+  dispatcher can take an agent that this version started for ended.
+- **The bundled engine** is CLI 0.30.0 with dispatcher 0.10.0 and validation 0.8.0.
+- **One agent for a job.** An agent waits at its start until its process is recorded under a valid
+  lease. A dispatcher that stalled in between cannot start a second one, and an agent whose start was
+  not recorded ends without having begun.
+- **No job completed over newer work.** Recover and **Mark delivered** refuse while the job's checkout
+  holds another commit or files that are not committed. When the checkout cannot be compared, Studio
+  shows the reason; you look there and confirm in a terminal, with `--confirm`.
+- **More imports are seen.** Architecture checks now judge imports of files they did not list before,
+  such as another domain's `.json` or `.js` file. A repository can get findings it did not have.
+- **A wider policy asks you.** A change of the architecture policy that lets files import something they
+  could not before needs your approval, also when it only adds a domain.
+- **Repository › Verification** opens the report that `comforge verification … --json` wrote: what
+  was asked, whether every state was seen, of which commit it is, and the steps to a counterexample. The
+  model checker is optional and off by default. Studio does not run it and starts nothing from there.
+- No permission, timer or network request was added.
+
 ## 0.1.13
 
 Who is acting, and as what, on every screen (issue #227). A developer preview, like 0.1.12.

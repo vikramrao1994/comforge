@@ -146,8 +146,8 @@ did not have. Both series are in the evidence.
 - **Linux x86-64 was only emulated**, without containment, with an engine that was built for it on arm64: the compiler does not
   start in the emulator. The optional workflow does it on a real one, but GitHub starts a workflow by hand only once it is on
   `main`.
-- **Studio does not run the engine.** Its CLI is the published one, which does not have the command yet. It shows the CLI's
-  files: tried in the packaged application with real ones, ready, off, missing, proved, inconclusive, cancelled, of another
+- **Studio does not run the engine.** Studio 0.1.14 carries CLI 0.30.0, which has the command, but only opens the files
+  it writes: tried in the packaged application with real ones, ready, off, missing, proved, inconclusive, cancelled, of another
   commit, a counterexample and a broken file. How long its first view takes was not measured against the version before.
 - **A killed command** (`SIGKILL`) leaves its engine until the walk ends.
 - **A forged report that is consistent cannot be told.** Both readers say that a file claims it.
@@ -156,9 +156,10 @@ did not have. Both series are in the evidence.
   TypeScript, could probably have found the same two orders without a young compiler to pin and a program to contain. What helped
   was a complete walk, and a second engine written apart from the first.
 - **No person has tried it.** The reviewers were sessions of a model, and so was the author.
-- **Prepared, not published.** This change versions `@comforge/validation` 0.8.0, `@comforge/dispatch` 0.10.0,
-  `@comforge/verification` 0.1.0, `@comforge/cli` 0.30.0 and `@comforge/mcp` 0.24.0. `@comforge/verification` does not exist
-  on npm yet: the owner publishes its first version by hand.
+- **Published on 29 December 2026:** `@comforge/validation` 0.8.0, `@comforge/dispatch` 0.10.0, `@comforge/verification` 0.1.0,
+  `@comforge/cli` 0.30.0 and `@comforge/mcp` 0.24.0. Each was read back from npm: its files are those of its release tag, and
+  its provenance names that tag and commit ([records](../../releases/records/)). The optional workflow on a real Linux x86-64
+  machine had not been run when they were published.
 
 Raw samples: [`evidence/verification-001/`](../../evidence/verification-001/README.md). Why it is built this way:
 [decision 0018](../decisions/0018-optional-verification-engine.md).
