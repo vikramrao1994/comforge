@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type * as Artifacts from "@comforge/artifacts";
-import { artifactBatchDigest, type ComforgeConfig } from "@comforge/cli";
+import { artifactBatchDigest, type ComforgeConfig, verificationEvidence } from "@comforge/cli";
 import type { Principal } from "./contracts.ts";
 import { withGrantFile } from "./grants.ts";
 import type { RemoteGovernanceHost, RemoteHost } from "./host.ts";
@@ -224,6 +224,7 @@ export async function artifactContent(
     repository: string;
     id?: string;
     url?: string;
+    expectHead?: string;
     maxChars?: number;
     delivery?: "image" | "resource" | "link";
   },
@@ -318,9 +319,15 @@ export async function artifactContent(
   if (delivery !== "link" && how === "text") {
     const max = Math.min(input.maxChars ?? MAX_TEXT_CHARS, MAX_TEXT_CHARS);
     const text = new TextDecoder().decode(bytes);
+    // A model checker's report is a claim of a file, for one commit; nothing is run to read it.
+    const verification = await verificationEvidence(text, {
+      enabled: access.config.verification?.engine?.enabled === true,
+      ...(input.expectHead !== undefined && { expectHead: input.expectHead }),
+    });
     return success("comforge_artifact_content", `${filename}: text (${bytes.byteLength} bytes)`, {
       ...base,
       delivery: "text",
+      ...(verification && { verification }),
       text: { text: text.slice(0, max), truncated: text.length > max, trust: "untrusted" },
     });
   }

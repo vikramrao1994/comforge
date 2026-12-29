@@ -413,10 +413,10 @@ export declare function createDispatchControl(host: DispatchControlHost): Promis
      * accepted, used or refused one is in its own events, not here.
      */
     inspect(principal: Principal, repositoryId: string, issue: number): Promise<{
-        issue?: undefined;
         ok: false;
         reason: string;
         repository?: undefined;
+        issue?: undefined;
         envelopes?: undefined;
         truncated?: undefined;
         malformed?: undefined;

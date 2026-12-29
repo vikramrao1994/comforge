@@ -55,6 +55,7 @@ export declare function artifactContent(d: ArtifactDeps, input: Target & {
     repository: string;
     id?: string;
     url?: string;
+    expectHead?: string;
     maxChars?: number;
     delivery?: "image" | "resource" | "link";
 }): Promise<ToolSuccess>;

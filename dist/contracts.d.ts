@@ -236,6 +236,7 @@ export declare const INPUTS: {
         pr: z.ZodOptional<z.ZodNumber>;
         id: z.ZodOptional<z.ZodString>;
         url: z.ZodOptional<z.ZodString>;
+        expectHead: z.ZodOptional<z.ZodString>;
         maxChars: z.ZodOptional<z.ZodNumber>;
         delivery: z.ZodOptional<z.ZodEnum<{
             image: "image";

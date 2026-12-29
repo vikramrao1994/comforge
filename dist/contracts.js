@@ -343,6 +343,7 @@ export const INPUTS = {
             .regex(/^https:\/\/github\.com\/user-attachments\/(assets|files)\/[^\s]{1,300}$/)
             .optional()
             .describe("An unmanaged attachment URL from comforge_artifacts"),
+        expectHead: Sha.optional().describe("For a verification report: the commit it should be of"),
         maxChars: z.number().int().min(100).max(40_000).optional(),
         delivery: z
             .enum(["image", "resource", "link"])

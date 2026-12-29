@@ -7,7 +7,7 @@ var __rewriteRelativeImportExtension = (this && this.__rewriteRelativeImportExte
     return path;
 };
 import { createHash } from "node:crypto";
-import { artifactBatchDigest } from "@comforge/cli";
+import { artifactBatchDigest, verificationEvidence } from "@comforge/cli";
 import { withGrantFile } from "./grants.js";
 import { success, ToolRefusal } from "./results.js";
 /**
@@ -234,9 +234,15 @@ export async function artifactContent(d, input) {
     if (delivery !== "link" && how === "text") {
         const max = Math.min(input.maxChars ?? MAX_TEXT_CHARS, MAX_TEXT_CHARS);
         const text = new TextDecoder().decode(bytes);
+        // A model checker's report is a claim of a file, for one commit; nothing is run to read it.
+        const verification = await verificationEvidence(text, {
+            enabled: access.config.verification?.engine?.enabled === true,
+            ...(input.expectHead !== undefined && { expectHead: input.expectHead }),
+        });
         return success("comforge_artifact_content", `${filename}: text (${bytes.byteLength} bytes)`, {
             ...base,
             delivery: "text",
+            ...(verification && { verification }),
             text: { text: text.slice(0, max), truncated: text.length > max, trust: "untrusted" },
         });
     }
