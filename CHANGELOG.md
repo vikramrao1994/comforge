@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0
+
+- A client starts behind a gate that opens after its process was recorded under the lease, and ends with all it started. An owner's command writes only what it looked at. A start time is in UTC, on Linux the kernel's count: stop older dispatchers on the ledger before updating.
+- An agent starts only under a lease renewed right before, and gets its prompt once its process is recorded. recover, reconcile and automatic recovery never complete a job over newer or uncommitted work in its checkout; reconcile takes confirm when it cannot be compared.
+
 ## 0.9.0
 
 - An authorization can bind a launch's model, effort and token limits; attempts keep the usage their client reported, and `estimate` forecasts from comparable launches. A held job can be taken over by a person and returned: nothing launches meanwhile, and its head is verified as usual.

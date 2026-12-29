@@ -854,6 +854,10 @@ export declare function createDispatcher(options: DispatcherOptions): {
             process: string;
             attemptPhase: "exited" | "launching" | "running" | null;
             lifecycleStage: string | null;
+            checkout?: "newer" | "none" | "published" | "unknown" | undefined;
+            checkoutHead?: string | null | undefined;
+            uncommitted?: boolean | undefined;
+            publishedHead?: string | null | undefined;
         };
         resolution: "blocked" | "completed" | "confirm-required" | "terminate-first";
         next?: undefined;
@@ -865,6 +869,10 @@ export declare function createDispatcher(options: DispatcherOptions): {
             process: string;
             attemptPhase: "exited" | "launching" | "running" | null;
             lifecycleStage: string | null;
+            checkout?: "newer" | "none" | "published" | "unknown" | undefined;
+            checkoutHead?: string | null | undefined;
+            uncommitted?: boolean | undefined;
+            publishedHead?: string | null | undefined;
         };
         resolution: "terminate-first";
         state: "awaiting_authorization" | "blocked" | "cancelled" | "claimed" | "completed" | "delivering" | "discovered" | "failed" | "preparing" | "ready" | "running" | "superseded" | "uncertain" | "verifying";
@@ -877,6 +885,10 @@ export declare function createDispatcher(options: DispatcherOptions): {
             process: string;
             attemptPhase: "exited" | "launching" | "running" | null;
             lifecycleStage: string | null;
+            checkout?: "newer" | "none" | "published" | "unknown" | undefined;
+            checkoutHead?: string | null | undefined;
+            uncommitted?: boolean | undefined;
+            publishedHead?: string | null | undefined;
         };
         resolution: "blocked" | "completed" | "confirm-required";
         state: "awaiting_authorization" | "blocked" | "cancelled" | "claimed" | "completed" | "delivering" | "discovered" | "failed" | "preparing" | "ready" | "running" | "superseded" | "uncertain" | "verifying";
@@ -1354,6 +1366,7 @@ export declare function createDispatcher(options: DispatcherOptions): {
         pullRequest: number;
         expectHead: string;
         execute: boolean;
+        confirm?: boolean;
     }) => Promise<{
         state?: undefined;
         jobId: string;

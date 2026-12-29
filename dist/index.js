@@ -41,9 +41,9 @@ export { CLEANUP_STATES, createDispatchStore, LeaseLost, StoreConflict, startedA
 export const systemProcesses = {
     run,
     alive,
-    terminate: (pid) => terminate(pid),
+    terminate: (pid) => terminate(pid, undefined, true),
 };
-export const DISPATCH_VERSION = "0.9.0";
+export const DISPATCH_VERSION = "0.10.0";
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
  * (`agents.adapters`). Declared adapters are data from the trusted local configuration only.

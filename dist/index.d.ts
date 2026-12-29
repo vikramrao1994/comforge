@@ -29,7 +29,7 @@ export { type Attempt, CLEANUP_STATES, type CleanupState, type CleanupStateName,
 export type { ProcessResult, ProcessSpec, } from "./supervisor.ts";
 /** The default process port: real processes, process groups, pid and start-time identity. */
 export declare const systemProcesses: import("./ports.ts").ProcessPort;
-export declare const DISPATCH_VERSION = "0.9.0";
+export declare const DISPATCH_VERSION = "0.10.0";
 /**
  * The registry a configuration describes: the built-in clients, plus the adapters it declares
  * (`agents.adapters`). Declared adapters are data from the trusted local configuration only.

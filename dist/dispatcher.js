@@ -1549,7 +1549,7 @@ export function createDispatcher(options) {
             return false;
         const id = job.operationId;
         const last = job.attempts.at(-1);
-        if (last?.process && options.processes.alive(last.process))
+        if (stillRuns(last))
             return false;
         // Decided on this snapshot: a job that changed meanwhile is looked at again, not written.
         const same = (j) => j.state === "uncertain" && j.seq === job.seq;
@@ -1719,7 +1719,11 @@ export function createDispatcher(options) {
         if (stage && (stage.stage === "published" || stage.stage === "completed")) {
             if (remote.relation !== "at-head" || remote.pullRequest?.headSha !== job.head)
                 return hold("remote-diverged", seen);
-            await write(id, (j) => j.state === "uncertain"
+            // Work that nobody checked is never hidden behind `completed`: the owner's `recover` names it.
+            const beside = await besidePublished(job, lifecycle, job.head);
+            if (beside.state === "newer" || beside.state === "unknown")
+                return hold("delivery-unverified", seen);
+            await write(id, (j) => same(j)
                 ? planned({
                     // The pull request first, so the completed event carries it as a delivery's does.
                     ...transition({
@@ -1747,7 +1751,8 @@ export function createDispatcher(options) {
             return hold("writes-unresolved", seen);
         // Every write is known and the remote is this job's own: the lifecycle's delivery resumes
         // from its recorded stages, with its own idempotency keys. Nothing is sent twice.
-        if (!job.attempts.some((a) => a.outcome?.completion !== undefined))
+        // Only what the last agent finished: an older completion is about other work.
+        if (!lastFinished(job))
             return hold("delivery-unverified", seen);
         return resume("deliver", seen);
     }
@@ -3698,8 +3703,29 @@ export function createDispatcher(options) {
         }
         return attempt?.outcome ?? null;
     }
+    /**
+     * Whether an attempt's process may still run. One whose end was recorded does not: this dispatcher saw it
+     * end, with all that it had started in its group, and its number may be anybody's since.
+     */
+    const stillRuns = (a) => !!a?.process && a.phase !== "exited" && options.processes.alive(a.process);
     /** Whether someone worked in the job's checkout: an agent's launch, or a person's takeover. */
     const hasWork = (j) => j.attempts.length > 0 || j.manual?.state === "returned";
+    /**
+     * Whoever worked last said what they completed: they were not cut off in the middle of it, with
+     * only the completion of an earlier attempt to describe what they left.
+     */
+    function lastFinished(j) {
+        const said = describedBy(j);
+        if (said?.completion === undefined)
+            return false;
+        const last = j.attempts.at(-1);
+        if (said === last?.outcome)
+            return true;
+        // What a person returned describes the work only until another agent starts on it.
+        const returned = j.manual?.returnedAt;
+        return (said === j.manual?.outcome &&
+            (!last || (!!returned && Date.parse(last.startedAt) <= Date.parse(returned))));
+    }
     function nextStep(job) {
         const answering = answerPending(job);
         const verifyLeft = job.resumeAt === "verify";
@@ -4416,6 +4442,10 @@ export function createDispatcher(options) {
                 let veto = null;
                 await guarded((j) => {
                     veto = vetoOf(j, agent, true);
+                    // Whatever was decided about the attempt before, it is asked once more whether it runs.
+                    const previous = j.attempts.at(-1);
+                    if (!veto && stillRuns(previous))
+                        veto = "process-unknown";
                     if (veto)
                         return null;
                     if (!j.authorization)
@@ -4456,6 +4486,17 @@ export function createDispatcher(options) {
                         at: "launch",
                     });
                 }
+                // The lease is renewed right before the start: a worker that stalled since it recorded the launch
+                // finds it gone here, and starts nothing beside the agent of a later attempt.
+                await guarded((j) => j.lease
+                    ? {
+                        ...j,
+                        lease: {
+                            ...j.lease,
+                            expiresAt: isoAt(clock() + config.limits.leaseSeconds * 1000),
+                        },
+                    }
+                    : null);
                 const started = clock();
                 const ran = await options.processes.run({
                     executable,
@@ -4488,6 +4529,23 @@ export function createDispatcher(options) {
                             checkpoint: "process-recorded",
                             attempts: j.attempts.map((a) => a.n === n ? { ...a, phase: "running", process: identity } : a),
                         }));
+                        // The handoff: who released the client still held the job, and nobody had cancelled it, at
+                        // a write after the one that recorded the process. From here on the client is running for
+                        // everyone: whoever takes the job over finds it by pid and start time, and waits for its end.
+                        let stopped = false;
+                        let holdsUntil = 0;
+                        await guarded((j) => {
+                            stopped = j.cancelRequested;
+                            if (stopped || !j.lease)
+                                return null;
+                            holdsUntil = clock() + config.limits.leaseSeconds * 1000;
+                            return { ...j, lease: { ...j.lease, expiresAt: isoAt(holdsUntil) } };
+                        });
+                        if (stopped)
+                            throw new Error("cancelled before the client was released");
+                        // The write itself may have taken long: a lease that ran out meanwhile releases nothing.
+                        if (clock() >= holdsUntil)
+                            throw new Error("the lease ran out before the release");
                     },
                 });
                 // Issue #178: the launch's secret values are masked in what is kept, whatever port ran it.
@@ -5096,8 +5154,8 @@ export function createDispatcher(options) {
                     : {}),
                 notBefore: null,
                 // The owner's retry restarts the recovery budget; the step that remained is kept. Work
-                // recovered at its verified head needs only its delivery, never another agent launch
-                // (the delivery step reads the head again and refuses any other).
+                // recovered needs only its delivery, never another agent launch (the delivery step reads the
+                // head again and verifies any other), unless its last agent was cut off: then another goes on.
                 recovery: cur.recovery
                     ? {
                         ...cur.recovery,
@@ -5106,7 +5164,7 @@ export function createDispatcher(options) {
                         nextRetryAt: null,
                         stopped: null,
                         ...(cur.reason === "recovered" && cur.verifiedHead && cur.checkout
-                            ? { action: "deliver" }
+                            ? { action: lastFinished(cur) ? "deliver" : "launch" }
                             : {}),
                     }
                     : null,
@@ -5123,9 +5181,30 @@ export function createDispatcher(options) {
         };
     }
     /**
+     * What a job's checkout holds beside the head that was published (issue #232). `newer`: another commit,
+     * or changes that nobody committed. `unknown`: it is there and cannot be read safely.
+     */
+    async function besidePublished(job, lifecycle, published) {
+        if (!job.checkout || !existsSync(job.checkout))
+            return { state: "none", head: null };
+        // What made Git run code there must be what it was, before any Git command runs in it again.
+        if (job.gitDirs && job.gitFingerprint && gitFingerprint(job.gitDirs) !== job.gitFingerprint)
+            return { state: "unknown", head: null };
+        const at = await lifecycle.head(job.checkout).catch(() => null);
+        if (!at || published === null)
+            return { state: "unknown", head: at?.sha ?? null };
+        return {
+            state: at.sha === published && at.clean ? "published" : "newer",
+            head: at.sha,
+            ...(!at.clean && { uncommitted: true }),
+        };
+    }
+    /**
      * Reconciles an uncertain job with what is observable: the agent process (by pid and start
      * time) and the lifecycle's own record. It never reruns anything. A live process must be ended
      * first (`terminate`); a delivery the lifecycle cannot confirm needs `comforge recover` there.
+     * A publication completes the job only when the checkout holds nothing newer: a later attempt's work
+     * that nobody checked holds it as blocked, named, instead of disappearing behind `completed`.
      */
     async function recover(jobId, opts) {
         // The owner's own reconciliation: nothing automatic moves the job under it.
@@ -5136,32 +5215,44 @@ export function createDispatcher(options) {
                 state: job.state,
             });
         const last = job.attempts.at(-1);
-        const alive = last?.process ? options.processes.alive(last.process) : false;
+        const alive = stillRuns(last);
         const found = entryOf(job.candidate.repository);
         const ports = portsFor(found.key, found.entry);
         let stage = null;
         if (job.initiative)
             try {
                 const s = await ports.lifecycle.status(job.initiative);
-                stage = { stage: s.stage, pullRequest: s.pullRequest };
+                const head = s.publishedHead ?? job.verifiedHead ?? null;
+                stage = { stage: s.stage, pullRequest: s.pullRequest, head };
             }
             catch {
                 stage = null;
             }
+        // What cannot be observed is not assumed ended: a launch without a recorded process, or a
+        // delivery the lifecycle does not show as published, needs the owner's confirmation.
+        const delivered = stage && (stage.stage === "published" || stage.stage === "completed");
+        const beside = delivered && !alive ? await besidePublished(job, ports.lifecycle, stage?.head ?? null) : null;
         const evidence = {
             process: last?.process ? (alive ? "running" : "ended") : last ? "unknown" : "none",
             attemptPhase: last?.phase ?? null,
             lifecycleStage: stage?.stage ?? null,
+            ...(beside && {
+                checkout: beside.state,
+                checkoutHead: beside.head,
+                ...(beside.uncommitted && { uncommitted: true }),
+                publishedHead: stage?.head ?? null,
+            }),
         };
-        // What cannot be observed is not assumed ended: a launch without a recorded process, or a
-        // delivery the lifecycle does not show as published, needs the owner's confirmation.
-        const delivered = stage && (stage.stage === "published" || stage.stage === "completed");
         const reachedDelivery = job.events.some((e) => e.to === "delivering");
         const unobservable = (last !== undefined && last.phase !== "exited" && !last.process) ||
             (reachedDelivery && !delivered);
         let resolution;
         if (alive)
             resolution = "terminate-first";
+        else if (beside?.state === "newer")
+            resolution = "blocked";
+        else if (beside?.state === "unknown" && !opts.confirm)
+            resolution = "confirm-required";
         else if (delivered)
             resolution = "completed";
         else if (unobservable && !opts.confirm)
@@ -5171,15 +5262,17 @@ export function createDispatcher(options) {
         if (!opts.execute)
             return { jobId, executed: false, evidence, resolution };
         if (resolution === "confirm-required")
-            fail("conflict", reachedDelivery
-                ? "the delivery's outcome is unknown: run comforge recover for the initiative, then recover this job again (or --confirm that it ended)"
-                : "the agent's process was never recorded: make sure no agent runs for this job (its environment carries COMFORGE_DISPATCH_JOB), then --confirm", evidence);
+            fail("conflict", beside?.state === "unknown"
+                ? "the delivery was published, but the checkout cannot be compared with it (its Git configuration or hooks changed since the agent ran, or it cannot be read): look for newer work there, then --confirm that there is none"
+                : reachedDelivery
+                    ? "the delivery's outcome is unknown: run comforge recover for the initiative, then recover this job again (or --confirm that it ended)"
+                    : "the agent's process was never recorded: make sure no agent runs for this job (its environment carries COMFORGE_DISPATCH_JOB), then --confirm", evidence);
         if (resolution === "terminate-first") {
             if (!opts.terminate)
                 fail("conflict", "the agent process still runs: end it first (--terminate)", evidence);
             // Only the recorded process, still the same one (pid and start time), is ended.
-            if (last?.process && options.processes.alive(last.process))
-                options.processes.terminate(last.process.pid);
+            if (stillRuns(last))
+                options.processes.terminate(last?.process?.pid);
             return {
                 jobId,
                 executed: true,
@@ -5189,16 +5282,31 @@ export function createDispatcher(options) {
                 next: "recover again once it has ended",
             };
         }
+        let moved = false;
         const j = await write(jobId, (cur) => {
-            if (cur.state !== "uncertain")
+            // Decided on this snapshot: another command may have retried the job, and an agent may run again.
+            moved = cur.state !== job.state || cur.seq !== job.seq;
+            if (moved)
                 return null;
             if (resolution === "completed")
                 return planned(transition({ ...cur, pullRequest: stage?.pullRequest ?? cur.pullRequest }, "completed", now(), "recovered"));
             // A cancel the owner asked for while the job ran is honoured once its process is gone.
             if (cur.cancelRequested)
                 return transition(cur, "cancelled", now(), "cancelled-by-owner");
-            return planned(transition(cur, "blocked", now(), "recovered", { stage: stage?.stage ?? null }));
+            return planned(transition(cur, "blocked", now(), "recovered", {
+                stage: stage?.stage ?? null,
+                ...(beside?.state === "newer" && {
+                    newerWork: true,
+                    head: beside.head,
+                    ...(beside.uncommitted && { uncommitted: true }),
+                    publishedHead: stage?.head ?? null,
+                }),
+            }));
         });
+        if (moved)
+            fail("conflict", "the job changed while it was looked at: nothing was written; ask again", {
+                state: j.state,
+            });
         await store.release(jobId, { stale: true }).catch(() => { });
         return { jobId, executed: true, evidence, resolution, state: j.state };
     }
@@ -5208,7 +5316,9 @@ export function createDispatcher(options) {
      * from a pull request merely existing: the job must have a verified head, the owner names it
      * and the pull request, the lifecycle's own record must show this initiative published as that
      * pull request at that head, and a pull request still open must be the governed branch's at
-     * that head on GitHub. Anything unknown or different refuses; nothing is retried or launched.
+     * that head on GitHub. The checkout must hold nothing newer than that head; when it cannot be
+     * compared, the owner looks and says so (`confirm`). Anything else unknown or different refuses;
+     * nothing is retried or launched.
      */
     async function reconcileDelivered(jobId, opts) {
         const job = (await store.get(jobId)) ?? fail("not-found", `no job ${jobId}`);
@@ -5217,19 +5327,25 @@ export function createDispatcher(options) {
                 state: job.state,
             });
         const last = job.attempts.at(-1);
-        if (last?.process && options.processes.alive(last.process))
-            fail("conflict", "the agent process still runs: end it first (dispatch recover --terminate)");
+        if (stillRuns(last))
+            fail("conflict", "the agent process, or something that it started, still runs: end it first (dispatch recover --terminate for an uncertain job, else end process " +
+                String(last?.process?.pid) +
+                " yourself)");
         const verified = job.verifiedHead ?? null;
         if (!job.initiative || verified === null)
             fail("conflict", "this job has no verified head: nothing it verified can be called delivered. Cancel it instead", { verifiedHead: verified });
-        if (opts.expectHead !== verified)
-            fail("conflict", "--expect-head does not name the head this job verified", {
-                expected: opts.expectHead,
-                verifiedHead: verified,
-            });
         const found = entryOf(job.candidate.repository);
         const { lifecycle } = portsFor(found.key, found.entry);
         const stage = await lifecycle.status(job.initiative).catch(() => null);
+        // The head this job verified, or a newer one that a person verified and delivered from its checkout: the
+        // lifecycle publishes no other, and its record is what is asked.
+        const delivered = opts.expectHead;
+        if (delivered !== verified && delivered !== (stage?.publishedHead ?? null))
+            fail("conflict", "--expect-head does not name the head this job verified, nor the one the lifecycle published", {
+                expected: opts.expectHead,
+                verifiedHead: verified,
+                lifecyclePublishedHead: stage?.publishedHead ?? null,
+            });
         if (!stage)
             fail("conflict", "the lifecycle's record of this initiative cannot be read", {
                 initiative: job.initiative,
@@ -5245,8 +5361,22 @@ export function createDispatcher(options) {
             fail("conflict", "the lifecycle records no publication of this initiative: deliver it with comforge deliver from its governed checkout, then reconcile; or cancel the job", evidence);
         if (stage?.pullRequest !== opts.pullRequest)
             fail("conflict", "the lifecycle published this initiative as another pull request", evidence);
-        if (stage?.publishedHead && stage.publishedHead !== verified)
-            fail("conflict", "the lifecycle published another head than the one this job verified", evidence);
+        if (stage?.publishedHead && stage.publishedHead !== delivered)
+            fail("conflict", "the lifecycle published another head than --expect-head names", evidence);
+        const beside = await besidePublished(job, lifecycle, delivered);
+        Object.assign(evidence, {
+            checkout: beside.state,
+            checkoutHead: beside.head,
+            ...(beside.uncommitted && { uncommitted: true }),
+        });
+        // Another head than the one this job verified is taken only when the checkout is there and at it: without
+        // it nobody can see that no other work of the job is left behind.
+        if (delivered !== verified && beside.state !== "published")
+            fail("conflict", "that head is not the one this job verified, and its checkout is not at it: newer work cannot be ruled out", evidence);
+        if (beside.state === "newer" || (beside.state === "unknown" && !opts.confirm))
+            fail("conflict", beside.state === "newer"
+                ? "the checkout holds newer work than the head that was published (another commit, or files that are not committed): verify and deliver it with comforge from there, then reconcile with that head; or put the checkout back to the published head; or cancel the job"
+                : "the checkout cannot be compared with the published head (its Git configuration or hooks changed since the agent ran, or it cannot be read): look for newer work there, then --confirm that there is none", evidence);
         // A pull request still open is checked on GitHub; a merged or closed one is no longer listed,
         // and the lifecycle's own record of the publication is the evidence.
         if (lifecycle.remote) {
@@ -5266,22 +5396,26 @@ export function createDispatcher(options) {
             if (remote?.relation === "diverged")
                 fail("conflict", "the governed branch on GitHub has moved away from the verified head", evidence);
             if (remote?.pullRequest &&
-                (remote.pullRequest.number !== opts.pullRequest || remote.pullRequest.headSha !== verified))
+                (remote.pullRequest.number !== opts.pullRequest || remote.pullRequest.headSha !== delivered))
                 fail("conflict", "the open pull request of the governed branch is not that pull request at the verified head", evidence);
         }
         if (!opts.execute)
             return { jobId, executed: false, evidence, resolution: "completed" };
+        let moved = false;
         const j = await write(jobId, (cur) => {
-            if (!["blocked", "failed", "uncertain"].includes(cur.state))
+            moved = cur.state !== job.state || cur.seq !== job.seq;
+            if (moved)
                 return null;
             return planned({
                 ...transition({
                     ...cur,
                     pullRequest: opts.pullRequest,
+                    head: delivered,
+                    verifiedHead: delivered,
                     ...(cur.manual?.state === "active"
                         ? { manual: { ...cur.manual, state: "returned", returnedAt: now() } }
                         : {}),
-                }, "completed", now(), "reconciled-by-owner", { pullRequest: opts.pullRequest, head: verified }),
+                }, "completed", now(), "reconciled-by-owner", { pullRequest: opts.pullRequest, head: delivered }),
                 delivery: {
                     mode: cur.delivery?.mode ?? cur.authorization?.authorization.delivery ?? "draft",
                     result: "complete",
@@ -5289,6 +5423,10 @@ export function createDispatcher(options) {
                 checkpoint: "delivered",
             });
         });
+        if (moved)
+            fail("conflict", "the job changed while it was looked at: nothing was written; ask again", {
+                state: j.state,
+            });
         await store.release(jobId, { stale: true }).catch(() => { });
         return { jobId, executed: true, evidence, resolution: "completed", state: j.state };
     }
@@ -5312,7 +5450,7 @@ export function createDispatcher(options) {
         if (j.cancelRequested)
             add("cancel-requested", "a cancel is pending: cancel or recover the job");
         const last = j.attempts.at(-1);
-        if (last?.process && options.processes.alive(last.process))
+        if (stillRuns(last))
             add("process-running", "the agent's process still runs");
         else if (last && last.phase !== "exited")
             add("process-unknown", "it is not recorded that the last agent process ended");
