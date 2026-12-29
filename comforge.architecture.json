@@ -47,10 +47,16 @@
       "mayImport": ["core", "ledger"]
     },
     {
+      "id": "verification",
+      "root": "packages/verification/src",
+      "description": "Optional, experimental model checking behind an adapter. Core only: it reads validation's graph and report as data.",
+      "mayImport": ["core"]
+    },
+    {
       "id": "cli",
       "root": "packages/cli/src",
-      "description": "The lifecycle and its services; knowledge, validation, artifacts and dispatch are optional peers.",
-      "mayImport": ["core", "github", "ledger", "knowledge", "validation", "artifacts", "dispatch"]
+      "description": "The lifecycle and its services; knowledge, validation, artifacts, dispatch and verification are optional.",
+      "mayImport": ["core", "github", "ledger", "knowledge", "validation", "artifacts", "dispatch", "verification"]
     },
     {
       "id": "mcp",

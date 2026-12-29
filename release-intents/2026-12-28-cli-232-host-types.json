@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "Covers the types of the report reading, which name nothing of the optional package.",
+  "breaking": null,
+  "covers": [
+    "07aab88c06d20e14800546cb3e3e1f69769ea340"
+  ]
+}

@@ -245,6 +245,7 @@ cheapest. One data point, not a general saving:
 | [`@comforge/validation`](packages/validation/README.md) | optional: hygiene, architecture and agent-security policy checks |
 | [`@comforge/artifacts`](packages/artifacts/README.md) | optional: verified files on issues and pull requests |
 | [`@comforge/dispatch`](packages/dispatch/README.md) | optional: a local dispatcher that runs your signed-in agent on work you authorized ([guide](docs/guides/local-dispatch.md)) |
+| [`@comforge/verification`](packages/verification/README.md) | optional and experimental: model checking of dependency rules, policy changes and the dispatcher ([models](docs/reference/verification-models.md)) |
 | [`@comforge/core`](packages/core/README.md) | contracts: specifications, grants, reviews, completion records |
 | [`@comforge/github`](packages/github/README.md) | typed GitHub reads and caller-authorized writes |
 | [`@comforge/ledger`](packages/ledger/README.md) | durable, recoverable records of every write |

@@ -83,7 +83,11 @@
   with a real failure on Linux ([report](../reports/studio-blank-window-001.md#limitations)).
 - **Local dispatch recovery has edges it does not cross.** A launch whose process was never
   recorded, a live agent process, a remote branch or pull request that is not at the verified
-  head, and a GitHub write that stays unknown all stay `uncertain` for the owner. A usage limit,
+  head, and a GitHub write that stays unknown all stay `uncertain` for the owner. An agent
+  starts only after its process is recorded and released. If the dispatcher stalls in the moment between
+  the last check of its lease and the release, that agent runs on until the next heartbeat (a third of the
+  lease): recorded, alone, and with a result that is refused. On macOS and Linux it is started through
+  `/bin/sh`, which sets `PWD` and `SHLVL` and may drop variables whose names are not identifiers. A usage limit,
   lost sign-in or outage is recognised from the client's wording, a heuristic: an unrecognised one
   is an ordinary failed exit. The isolation checks cannot see whether an account is really
   dedicated or how narrow the delivering credential is. It was run end to end against a real,

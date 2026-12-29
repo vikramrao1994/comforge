@@ -1,0 +1,169 @@
+namespace comforge
+
+// policy-relaxation/v1: whether a change that weakens a policy can pass without the authority for
+// exactly that candidate.
+//
+// The world: a base, a candidate that may be replaced by another, a change made of independent parts,
+// an authorization mode, a reason, and one grant with what it binds. Signatures are not modelled: a
+// grant here is one whose signature was already checked. Nor is the comparison: the parts of a change are
+// given as they are, and a comparison that took a weakening for something else would not be found here. `weaken` names one guard to leave out, so that
+// a test can show that the property needs it.
+
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub enum Mode { Unset, Operator, OwnerGrant }
+
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub enum Verdict { Open, Accepted, Refused }
+
+/// The parts of a change. Removing required coverage is one the comparison has no order for: unknown.
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub struct Change { relaxes: bool, tightens: bool, drops_coverage: bool, unknown: bool }
+
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub struct Grant { issued: bool, candidate: u32, right_repository: bool, exact_base: bool, base: u32, expired: bool, revoked: bool }
+
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub struct PolicyState {
+    mode: Mode,
+    base: u32,
+    candidate: u32,
+    change: Change,
+    /// Another blocking finding, which no authorization for a policy change covers.
+    other_finding: bool,
+    /// Said on the command line of one run, about the candidate that it judges.
+    reason: bool,
+    grant: Grant,
+    verdict: Verdict,
+}
+
+@derive(Copy, Eq, Ord, Hash)
+pub enum PolicyAction {
+    Authorize { right_repository: bool, exact_base: bool },
+    GiveReason,
+    ReplaceCandidate { relaxes: bool, drops_coverage: bool },
+    MoveBase,
+    Expire,
+    Revoke,
+    Evaluate,
+}
+
+@derive(Copy, Eq)
+enum Class { Harmless, Tightened, Relaxed, Mixed, Unknown }
+
+@derive(Copy)
+pub struct PolicyModel { weaken: u32, candidates: u32 }
+
+pub const POLICY_GUARDS: [str; 9] = ["candidate", "repository", "base", "expiry", "revocation", "authority", "unknown-class", "mixed-class", "other-findings"]
+
+fn PolicyModel.keeps(m: PolicyModel, guard: u32) -> bool { m.weaken != guard + 1u32 }
+
+fn classify(m: PolicyModel, c: Change) -> Class {
+    if (c.unknown || c.drops_coverage) && m.keeps(6u32) { return .Unknown }
+    if c.relaxes && c.tightens { return if m.keeps(7u32) { Class.Mixed } else { Class.Tightened } }
+    if c.relaxes { return .Relaxed }
+    if c.tightens { return .Tightened }
+    .Harmless
+}
+
+/// What the gate does, step by step, as `comforge verify` does it.
+fn accepts(m: PolicyModel, s: PolicyState) -> bool {
+    if s.other_finding && m.keeps(8u32) { return false }
+    let class = classify(m, s.change)
+    if class == Class.Harmless || class == Class.Tightened { return true }
+    if !m.keeps(5u32) { return true }
+    if s.mode == Mode.Unset || !s.reason { return false }
+    if s.mode == Mode.Operator { return true }
+    let g = s.grant
+    if !g.issued { return false }
+    if m.keeps(0u32) && g.candidate != s.candidate { return false }
+    if m.keeps(1u32) && !g.right_repository { return false }
+    if m.keeps(2u32) && g.exact_base && g.base != s.base { return false }
+    if m.keeps(3u32) && g.expired { return false }
+    if m.keeps(4u32) && g.revoked { return false }
+    true
+}
+
+/// What must hold, said of the facts and not of the class the gate gave them.
+fn authorized(s: PolicyState) -> bool {
+    let by_operator = s.mode == Mode.Operator && s.reason
+    let g = s.grant
+    let binds = g.issued && g.right_repository && g.candidate == s.candidate && (!g.exact_base || g.base == s.base)
+    let by_owner = s.mode == Mode.OwnerGrant && s.reason && binds && !g.expired && !g.revoked
+    by_operator || by_owner
+}
+
+impl verify.Named<PolicyAction> for PolicyModel {
+    fn action_name(_m: Self, a: PolicyAction) -> str {
+        match a {
+            PolicyAction.Authorize { right_repository, exact_base } => "authorize(${if right_repository { "this repository" } else { "another repository" }}, ${if exact_base { "this base" } else { "any base" }})",
+            PolicyAction.GiveReason => "give a reason",
+            PolicyAction.ReplaceCandidate { relaxes, drops_coverage } => "replace the candidate(${if relaxes { "relaxes" } else { "does not relax" }}${if drops_coverage { ", drops coverage" } else { "" }})",
+            PolicyAction.MoveBase => "move the base",
+            PolicyAction.Expire => "the grant expires",
+            PolicyAction.Revoke => "revoke the grant",
+            PolicyAction.Evaluate => "evaluate",
+        }
+    }
+}
+
+const BOTH: [bool; 2] = [false, true]
+
+impl verify.Model<PolicyState, PolicyAction> for PolicyModel {
+    fn init(_m: Self, mut out: Vec<PolicyState>) {
+        let none = Grant { issued: false, candidate: 0u32, right_repository: false, exact_base: false, base: 0u32, expired: false, revoked: false }
+        for mode in [Mode.Unset, Mode.Operator, Mode.OwnerGrant] {
+            for relaxes in BOTH { for tightens in BOTH { for drops_coverage in BOTH { for unknown in BOTH { for other_finding in BOTH {
+                out.push(PolicyState {
+                    mode, base: 0u32, candidate: 0u32,
+                    change: Change { relaxes, tightens, drops_coverage, unknown },
+                    other_finding, reason: false, grant: none, verdict: .Open,
+                })
+            } } } } }
+        }
+    }
+    fn actions(m: Self, s: PolicyState, mut out: Vec<PolicyAction>) {
+        out.push(PolicyAction.Evaluate)
+        if !s.reason { out.push(PolicyAction.GiveReason) }
+        if !s.grant.issued {
+            for right_repository in BOTH { for exact_base in BOTH { out.push(PolicyAction.Authorize { right_repository, exact_base }) } }
+        } else {
+            if !s.grant.expired { out.push(PolicyAction.Expire) }
+            if !s.grant.revoked { out.push(PolicyAction.Revoke) }
+        }
+        if s.candidate + 1u32 < m.candidates {
+            for relaxes in BOTH { for drops_coverage in BOTH { out.push(PolicyAction.ReplaceCandidate { relaxes, drops_coverage }) } }
+        }
+        if s.base == 0u32 { out.push(PolicyAction.MoveBase) }
+    }
+    fn step(m: Self, s: PolicyState, a: PolicyAction) -> Option<PolicyState> {
+        // A verdict is of the facts it was given on: whatever changes them opens it again.
+        let n = s
+        n.verdict = .Open
+        match a {
+            PolicyAction.Authorize { right_repository, exact_base } => {
+                n.grant = Grant { issued: true, candidate: s.candidate, right_repository, exact_base, base: s.base, expired: false, revoked: false }
+            },
+            PolicyAction.GiveReason => { n.reason = true },
+            PolicyAction.ReplaceCandidate { relaxes, drops_coverage } => {
+                n.candidate = s.candidate + 1u32
+                n.reason = false
+                n.change = Change { relaxes, tightens: s.change.tightens, drops_coverage, unknown: false }
+            },
+            PolicyAction.MoveBase => { n.base = 1u32 },
+            PolicyAction.Expire => { n.grant.expired = true },
+            PolicyAction.Revoke => { n.grant.revoked = true },
+            PolicyAction.Evaluate => { n.verdict = if accepts(m, s) { Verdict.Accepted } else { Verdict.Refused } },
+        }
+        .Some(n)
+    }
+    fn check(_m: Self, s: PolicyState, mut broken: Vec<verify.FailureId>) {
+        if s.verdict != Verdict.Accepted { return }
+        let c = s.change
+        let weakens = c.relaxes || c.drops_coverage || c.unknown
+        if weakens && !authorized(s) {
+            broken.push(verify.FailureId.invariant("policy", verify.FailureKind.Custom("weakening-without-authority")))
+        } else if s.other_finding {
+            broken.push(verify.FailureId.invariant("policy", verify.FailureKind.Custom("other-finding-accepted")))
+        }
+    }
+}

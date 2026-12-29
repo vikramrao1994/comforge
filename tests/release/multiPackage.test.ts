@@ -77,7 +77,7 @@ describe("the package registry", () => {
   });
 
   test("dependencies run one way: github on core, dispatch on core and ledger, the cli on them, the mcp on the cli, nothing on the mcp", () => {
-    expect(dependentsOf("@comforge/core")).toEqual(["@comforge/github", "@comforge/cli", "@comforge/mcp", "@comforge/dispatch"]);
+    expect(dependentsOf("@comforge/core")).toEqual(["@comforge/github", "@comforge/cli", "@comforge/mcp", "@comforge/dispatch", "@comforge/verification"]);
     expect(dependentsOf("@comforge/github")).toEqual(["@comforge/cli", "@comforge/mcp"]);
     expect(dependentsOf("@comforge/ledger")).toEqual(["@comforge/dispatch", "@comforge/cli", "@comforge/mcp"]);
     expect(dependentsOf("@comforge/cli")).toEqual(["@comforge/mcp"]);

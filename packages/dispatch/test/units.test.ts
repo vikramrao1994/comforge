@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -107,6 +108,123 @@ describe("the supervisor (real processes)", () => {
         maxOutputBytes: 1024,
       });
       expect(missing.spawnError).not.toBeNull();
+    },
+  );
+
+  test.skipIf(!posix)("the prompt is given only after the process is recorded", async () => {
+    const order: string[] = [];
+    const run = (onSpawn: () => Promise<void>) =>
+      runSupervised({
+        executable: "/bin/sh",
+        args: ["-c", 'read -r line; echo "got:$line"'],
+        cwd: tmpdir(),
+        env: { PATH: "/usr/bin:/bin" },
+        stdin: "the task\n",
+        timeoutMs: 20_000,
+        graceMs: 10_000,
+        maxOutputBytes: 1024,
+        onSpawn,
+      });
+    const given = await run(async () => {
+      await new Promise((res) => setTimeout(res, 200));
+      order.push("recorded");
+    });
+    expect([given.code, given.stdout.trim(), order]).toEqual([0, "got:the task", ["recorded"]]);
+
+    // A process that cannot be recorded never sees its task and gets no time to finish.
+    const started = Date.now();
+    const refused = await run(() => Promise.reject(new Error("the lease is gone")));
+    expect(refused).toMatchObject({ cancelled: true, stdout: "" });
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  test.skipIf(!posix)(
+    "a client with its task among its arguments does not start before the record either",
+    async () => {
+      const mark = path.join(mkdtempSync(path.join(tmpdir(), "dispatch-gate-")), "ran");
+      const run = (
+        onSpawn: () => Promise<void>,
+        args = ["-c", 'echo "$1" >> "$2"', "sh", "a 'b' $c;", mark],
+      ) =>
+        runSupervised({
+          executable: "/bin/sh",
+          args,
+          cwd: tmpdir(),
+          env: { PATH: "/usr/bin:/bin" },
+          timeoutMs: 20_000,
+          maxOutputBytes: 1024,
+          onSpawn,
+        });
+      await run(async () => {
+        await new Promise((res) => setTimeout(res, 300));
+        expect(existsSync(mark)).toBe(false);
+        throw new Error("the lease is gone");
+      });
+      expect(existsSync(mark)).toBe(false);
+      let recorded = { pid: 0, startToken: null as string | null };
+      const r = await runSupervised({
+        executable: "/bin/sh",
+        args: ["-c", 'echo "$1" >> "$2"; echo $$; sleep 0.4', "sh", "a 'b' $c;", mark],
+        cwd: tmpdir(),
+        env: { PATH: "/usr/bin:/bin" },
+        timeoutMs: 20_000,
+        maxOutputBytes: 1024,
+        onSpawn: (p) => {
+          recorded = p;
+          setTimeout(() => expect(processAlive(p)).toBe(true), 250);
+        },
+      });
+      // The process that was recorded is the client, and its arguments arrive as they were given.
+      expect(Number(r.stdout.trim())).toBe(recorded.pid);
+      expect(readFileSync(mark, "utf8")).toBe("a 'b' $c;\n");
+    },
+  );
+
+  test.skipIf(!posix)(
+    "a dispatcher killed before the release leaves nothing running and nothing started",
+    async () => {
+      const dir = mkdtempSync(path.join(tmpdir(), "dispatch-crash-"));
+      const [mark, pidFile] = [path.join(dir, "ran"), path.join(dir, "pid")];
+      const script = `import { writeFileSync } from "node:fs";
+      import { runSupervised } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/supervisor.ts"))};
+      await runSupervised({ executable: "/usr/bin/touch", args: [${JSON.stringify(mark)}], cwd: "/", env: {},
+        timeoutMs: 60000, maxOutputBytes: 1024,
+        onSpawn: async (p) => { writeFileSync(${JSON.stringify(pidFile)}, String(p.pid)); process.kill(process.pid, "SIGKILL"); await new Promise(() => {}); } });`;
+      const died = spawnSync(process.execPath, ["-e", script], {
+        encoding: "utf8",
+        timeout: 20_000,
+      });
+      expect(died.signal).toBe("SIGKILL");
+      const gate = Number(readFileSync(pidFile, "utf8"));
+      for (let i = 0; i < 50 && processAlive({ pid: gate, startToken: null }); i++)
+        await new Promise((res) => setTimeout(res, 20));
+      expect([processAlive({ pid: gate, startToken: null }), existsSync(mark)]).toEqual([
+        false,
+        false,
+      ]);
+    },
+  );
+
+  test.skipIf(!posix)(
+    "a run ended while it was being recorded never starts its client",
+    async () => {
+      const ac = new AbortController();
+      const r = await runSupervised({
+        executable: "/bin/sh",
+        args: ["-c", "trap '' TERM; read -r line; echo \"got:$line\""],
+        cwd: tmpdir(),
+        env: { PATH: "/usr/bin:/bin" },
+        stdin: "the task\n",
+        timeoutMs: 20_000,
+        graceMs: 3_000,
+        maxOutputBytes: 1024,
+        signal: ac.signal,
+        onSpawn: async () => {
+          await new Promise((res) => setTimeout(res, 150));
+          ac.abort();
+        },
+      });
+      expect([r.cancelled, r.stdout.trim()]).toEqual([true, ""]);
     },
   );
 

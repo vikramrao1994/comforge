@@ -1,0 +1,13 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "A client starts behind a gate that opens after its process was recorded under the lease, and ends with all it started. An owner's command writes only what it looked at. A start time is in UTC, on Linux the kernel's count: stop older dispatchers on the ledger before updating.",
+  "breaking": null,
+  "covers": [
+    "8d021eebd137e5ce3c6fc3b6dadaa500f20260bb",
+    "7e8dd04696252e16bb6ba397d52a60d4911641e7",
+    "6fa6a699a1bed0656d43792b2fa53a896b08900e",
+    "2876dd5fa1b4b40f54d7e766f8d4ca99559ba297"
+  ]
+}

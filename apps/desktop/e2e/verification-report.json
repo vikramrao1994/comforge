@@ -1,0 +1,1731 @@
+{
+ "schema": "comforge-verification-run/v1",
+ "action": "check",
+ "scope": "all",
+ "head": "4def9a11bc09d9cea1104810280f25a54805aa5e",
+ "advisory": true,
+ "state": "completed",
+ "outcome": "counterexample",
+ "results": [
+  {
+   "scope": "graph",
+   "says": "no import breaks the domain rule and no file is in a circle, by the facts the analyzers gave",
+   "report": {
+    "schema": "comforge-verification-report/v1",
+    "repository": "acme/widgets",
+    "head": "4def9a11bc09d9cea1104810280f25a54805aa5e",
+    "model": "graph-policy/v1",
+    "inputDigest": "764ef8e6e7620f3d867b6e3e4bb960efc415d495d2578d3bebb3b10e18f50896",
+    "policyDigest": "32807b6ce97cf7185e33d6bfddac0ad23cdd794ce2145ec4de678d3be9a1a976",
+    "bounds": {
+     "candidates": 3,
+     "jobs": 1,
+     "workers": 2,
+     "attempts": 3,
+     "concurrent": 2
+    },
+    "limits": {
+     "timeoutMs": 10000,
+     "maxStates": 500000,
+     "maxInputBytes": 16777216,
+     "maxOutputBytes": 8388608,
+     "maxMemoryMiB": 1024
+    },
+    "engine": {
+     "id": "blood",
+     "version": "0.5.0",
+     "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
+     "compiler": "0.0.25",
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
+    },
+    "outcome": "proved",
+    "reason": null,
+    "detail": "no rule in scope is broken by the facts that were given",
+    "weakened": null,
+    "complete": true,
+    "states": 2,
+    "transitions": 1,
+    "depth": 0,
+    "relevant": 1,
+    "property": null,
+    "witness": [],
+    "imports": [],
+    "circles": [],
+    "gaps": []
+   },
+   "notCovered": [],
+   "tolerated": []
+  },
+  {
+   "scope": "policy",
+   "says": "a weakening policy change is accepted only with authority for exactly that candidate; signatures are assumed checked",
+   "report": {
+    "schema": "comforge-verification-report/v1",
+    "repository": "acme/widgets",
+    "head": "4def9a11bc09d9cea1104810280f25a54805aa5e",
+    "model": "policy-relaxation/v1",
+    "inputDigest": "4147cc44fbba5ffafd371783b90d33a10ce8943f0fb58c06fbdff558efea2cb2",
+    "policyDigest": null,
+    "bounds": {
+     "candidates": 3,
+     "jobs": 1,
+     "workers": 2,
+     "attempts": 3,
+     "concurrent": 2
+    },
+    "limits": {
+     "timeoutMs": 10000,
+     "maxStates": 500000,
+     "maxInputBytes": 16777216,
+     "maxOutputBytes": 8388608,
+     "maxMemoryMiB": 1024
+    },
+    "engine": {
+     "id": "blood",
+     "version": "0.5.0",
+     "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
+     "compiler": "0.0.25",
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
+    },
+    "outcome": "proved",
+    "reason": null,
+    "detail": "the property holds in every state of the model within these bounds",
+    "weakened": null,
+    "complete": true,
+    "states": 66048,
+    "transitions": 344064,
+    "depth": 9,
+    "relevant": 2294,
+    "property": null,
+    "witness": [],
+    "imports": [],
+    "circles": [],
+    "gaps": []
+   }
+  },
+  {
+   "scope": "dispatcher",
+   "says": "one job, two workers, three attempts: one agent at a time, launches with a grant, only checked work delivered, no write repeated while one is unresolved, none without the lease",
+   "report": {
+    "schema": "comforge-verification-report/v1",
+    "repository": "acme/widgets",
+    "head": "4def9a11bc09d9cea1104810280f25a54805aa5e",
+    "model": "dispatcher-lifecycle/v1",
+    "inputDigest": "c297bf21aa25bcf168d40553e89bd0a01baf7b1f0cc703dcd4154b2b22ded383",
+    "policyDigest": null,
+    "bounds": {
+     "candidates": 3,
+     "jobs": 1,
+     "workers": 2,
+     "attempts": 3,
+     "concurrent": 2
+    },
+    "limits": {
+     "timeoutMs": 10000,
+     "maxStates": 500000,
+     "maxInputBytes": 16777216,
+     "maxOutputBytes": 8388608,
+     "maxMemoryMiB": 1024
+    },
+    "engine": {
+     "id": "blood",
+     "version": "0.5.0",
+     "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
+     "compiler": "0.0.25",
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
+    },
+    "outcome": "proved",
+    "reason": null,
+    "detail": "the property holds in every state of the model within these bounds",
+    "weakened": null,
+    "complete": true,
+    "states": 16890,
+    "transitions": 76285,
+    "depth": 30,
+    "relevant": 522,
+    "property": null,
+    "witness": [],
+    "imports": [],
+    "circles": [],
+    "gaps": []
+   }
+  },
+  {
+   "scope": "dispatcher",
+   "says": "the same for two jobs and two workers with one attempt each and one job at a time",
+   "report": {
+    "schema": "comforge-verification-report/v1",
+    "repository": "acme/widgets",
+    "head": "4def9a11bc09d9cea1104810280f25a54805aa5e",
+    "model": "dispatcher-lifecycle/v1",
+    "inputDigest": "c6556a318cf0d4d7cf3c4cb047d82f576541fa4fbfba22601ce116b36b33dc58",
+    "policyDigest": null,
+    "bounds": {
+     "candidates": 3,
+     "jobs": 2,
+     "workers": 2,
+     "attempts": 1,
+     "concurrent": 1
+    },
+    "limits": {
+     "timeoutMs": 10000,
+     "maxStates": 500000,
+     "maxInputBytes": 16777216,
+     "maxOutputBytes": 8388608,
+     "maxMemoryMiB": 1024
+    },
+    "engine": {
+     "id": "blood",
+     "version": "0.5.0",
+     "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
+     "compiler": "0.0.25",
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
+    },
+    "outcome": "proved",
+    "reason": null,
+    "detail": "the property holds in every state of the model within these bounds",
+    "weakened": null,
+    "complete": true,
+    "states": 202704,
+    "transitions": 1248000,
+    "depth": 29,
+    "relevant": 8592,
+    "property": null,
+    "witness": [],
+    "imports": [],
+    "circles": [],
+    "gaps": []
+   }
+  },
+  {
+   "scope": "dispatcher",
+   "says": "one agent at a time also when a worker stalls between recording a launch and starting its agent",
+   "report": {
+    "schema": "comforge-verification-report/v1",
+    "repository": "acme/widgets",
+    "head": "4def9a11bc09d9cea1104810280f25a54805aa5e",
+    "model": "dispatcher-launch/v1",
+    "inputDigest": "68f7d7528bc95da0bc497d6c96ccfd225482b0b40da435d041db25ce0729f655",
+    "policyDigest": null,
+    "bounds": {
+     "candidates": 3,
+     "jobs": 1,
+     "workers": 2,
+     "attempts": 3,
+     "concurrent": 2
+    },
+    "limits": {
+     "timeoutMs": 10000,
+     "maxStates": 500000,
+     "maxInputBytes": 16777216,
+     "maxOutputBytes": 8388608,
+     "maxMemoryMiB": 1024
+    },
+    "engine": {
+     "id": "blood",
+     "version": "0.5.0",
+     "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
+     "compiler": "0.0.25",
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
+    },
+    "outcome": "counterexample",
+    "reason": null,
+    "detail": "",
+    "weakened": null,
+    "complete": false,
+    "states": 1517,
+    "transitions": 5156,
+    "depth": 11,
+    "relevant": 8,
+    "property": "dispatcher job custom:two-agents",
+    "witness": [
+     {
+      "action": "",
+      "state": {
+       "a": {
+        "phase": "Ready",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 1 claims job 1",
+      "state": {
+       "a": {
+        "phase": "Claimed",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": true,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 1 prepares",
+      "state": {
+       "a": {
+        "phase": "Preparing",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": true,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 1 records a launch",
+      "state": {
+       "a": {
+        "phase": "Running",
+        "attempts": 1,
+        "checked": 0,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": false,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": true,
+        "starting": true
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "the lease of job 1 expires",
+      "state": {
+       "a": {
+        "phase": "Uncertain",
+        "attempts": 1,
+        "checked": 0,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": false,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": false,
+        "starting": true
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "the owner recovers job 1, confirming that it ended",
+      "state": {
+       "a": {
+        "phase": "Blocked",
+        "attempts": 1,
+        "checked": 0,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": false,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": false,
+        "starting": true
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 1 starts the agent",
+      "state": {
+       "a": {
+        "phase": "Blocked",
+        "attempts": 1,
+        "checked": 0,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 1,
+        "seen": false,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": false,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "the owner retries job 1",
+      "state": {
+       "a": {
+        "phase": "Ready",
+        "attempts": 1,
+        "checked": 0,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 1,
+        "seen": false,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": false,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 2 claims job 1",
+      "state": {
+       "a": {
+        "phase": "Claimed",
+        "attempts": 1,
+        "checked": 0,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 1,
+        "seen": false,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": false,
+        "starting": false
+       },
+       "w": {
+        "job": 0,
+        "current": true,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 2 prepares",
+      "state": {
+       "a": {
+        "phase": "Preparing",
+        "attempts": 1,
+        "checked": 0,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 1,
+        "seen": false,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": false,
+        "starting": false
+       },
+       "w": {
+        "job": 0,
+        "current": true,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 2 records a launch",
+      "state": {
+       "a": {
+        "phase": "Running",
+        "attempts": 2,
+        "checked": 0,
+        "launches_left": 1,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 1,
+        "seen": false,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": false,
+        "starting": false
+       },
+       "w": {
+        "job": 0,
+        "current": true,
+        "starting": true
+       }
+      }
+     },
+     {
+      "action": "worker 2 starts the agent",
+      "state": {
+       "a": {
+        "phase": "Running",
+        "attempts": 2,
+        "checked": 0,
+        "launches_left": 1,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 2,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": false,
+        "starting": false
+       },
+       "w": {
+        "job": 0,
+        "current": true,
+        "starting": false
+       }
+      }
+     }
+    ],
+    "imports": [],
+    "circles": [],
+    "gaps": []
+   }
+  },
+  {
+   "scope": "dispatcher",
+   "says": "what a completed job's last attempt left is what was delivered",
+   "report": {
+    "schema": "comforge-verification-report/v1",
+    "repository": "acme/widgets",
+    "head": "4def9a11bc09d9cea1104810280f25a54805aa5e",
+    "model": "dispatcher-completion/v1",
+    "inputDigest": "ad4d0a14e5c8ef1858bdd128c9e6b2ca54641a955e16e7d2270b7187c61d27a6",
+    "policyDigest": null,
+    "bounds": {
+     "candidates": 3,
+     "jobs": 1,
+     "workers": 2,
+     "attempts": 3,
+     "concurrent": 2
+    },
+    "limits": {
+     "timeoutMs": 10000,
+     "maxStates": 500000,
+     "maxInputBytes": 16777216,
+     "maxOutputBytes": 8388608,
+     "maxMemoryMiB": 1024
+    },
+    "engine": {
+     "id": "blood",
+     "version": "0.5.0",
+     "sha256": "2e2d13a5e68227ef5e61212194020bfc32e6572220dc57149aa123e7c9ba6e9e",
+     "compiler": "0.0.25",
+     "checker": "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a",
+     "containment": "macos-sandbox"
+    },
+    "outcome": "counterexample",
+    "reason": null,
+    "detail": "",
+    "weakened": null,
+    "complete": false,
+    "states": 2832,
+    "transitions": 9981,
+    "depth": 15,
+    "relevant": 30,
+    "property": "dispatcher job custom:completed-over-other-work",
+    "witness": [
+     {
+      "action": "",
+      "state": {
+       "a": {
+        "phase": "Ready",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 1 claims job 1",
+      "state": {
+       "a": {
+        "phase": "Claimed",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": true,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 1 prepares",
+      "state": {
+       "a": {
+        "phase": "Preparing",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": true,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 1 launches the agent",
+      "state": {
+       "a": {
+        "phase": "Running",
+        "attempts": 1,
+        "checked": 0,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 1,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": true,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "an agent of job 1 ends",
+      "state": {
+       "a": {
+        "phase": "Running",
+        "attempts": 1,
+        "checked": 0,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": true,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 1 verifies",
+      "state": {
+       "a": {
+        "phase": "Verifying",
+        "attempts": 1,
+        "checked": 0,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": true,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 1: verification passes",
+      "state": {
+       "a": {
+        "phase": "Delivering",
+        "attempts": 1,
+        "checked": 1,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": true,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 1 delivers: taken, no answer",
+      "state": {
+       "a": {
+        "phase": "Uncertain",
+        "attempts": 1,
+        "checked": 1,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "Unknown",
+        "published": false,
+        "remote": 1,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "the owner recovers job 1, confirming that it ended",
+      "state": {
+       "a": {
+        "phase": "Blocked",
+        "attempts": 1,
+        "checked": 1,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "Unknown",
+        "published": false,
+        "remote": 1,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "the owner retries job 1",
+      "state": {
+       "a": {
+        "phase": "Ready",
+        "attempts": 1,
+        "checked": 1,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "Unknown",
+        "published": false,
+        "remote": 1,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 1 claims job 1",
+      "state": {
+       "a": {
+        "phase": "Claimed",
+        "attempts": 1,
+        "checked": 1,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "Unknown",
+        "published": false,
+        "remote": 1,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": true,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 1 prepares",
+      "state": {
+       "a": {
+        "phase": "Preparing",
+        "attempts": 1,
+        "checked": 1,
+        "launches_left": 2,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "Unknown",
+        "published": false,
+        "remote": 1,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": true,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "worker 1 launches the agent",
+      "state": {
+       "a": {
+        "phase": "Running",
+        "attempts": 2,
+        "checked": 1,
+        "launches_left": 1,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 1,
+        "seen": true,
+        "sent": "Unknown",
+        "published": false,
+        "remote": 1,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": true,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "the lease of job 1 expires",
+      "state": {
+       "a": {
+        "phase": "Uncertain",
+        "attempts": 2,
+        "checked": 1,
+        "launches_left": 1,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 1,
+        "seen": true,
+        "sent": "Unknown",
+        "published": false,
+        "remote": 1,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": false,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "the writes of job 1 are reconciled",
+      "state": {
+       "a": {
+        "phase": "Uncertain",
+        "attempts": 2,
+        "checked": 1,
+        "launches_left": 1,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 1,
+        "seen": true,
+        "sent": "Yes",
+        "published": true,
+        "remote": 1,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": false,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     },
+     {
+      "action": "the owner reconciles job 1 with its pull request",
+      "state": {
+       "a": {
+        "phase": "Completed",
+        "attempts": 2,
+        "checked": 1,
+        "launches_left": 1,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 1,
+        "seen": true,
+        "sent": "Yes",
+        "published": true,
+        "remote": 1,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "b": {
+        "phase": "Cancelled",
+        "attempts": 0,
+        "checked": 0,
+        "launches_left": 3,
+        "grant": true,
+        "regranted": false,
+        "cancel": false,
+        "agents": 0,
+        "seen": true,
+        "sent": "No",
+        "published": false,
+        "remote": 0,
+        "delivered_unchecked": false,
+        "resent": false,
+        "launched_without_grant": false,
+        "late_write": false
+       },
+       "v": {
+        "job": 0,
+        "current": false,
+        "starting": false
+       },
+       "w": {
+        "job": 9,
+        "current": false,
+        "starting": false
+       }
+      }
+     }
+    ],
+    "imports": [],
+    "circles": [],
+    "gaps": []
+   }
+  }
+ ]
+}

@@ -369,7 +369,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgevalidation-040"></a>
 
-## `@comforge/validation` 0.7.1
+## `@comforge/validation` 0.8.0
 
 ### `@comforge/validation`
 
@@ -625,7 +625,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `sha256Hex` | function | — |
 | `verifyBytes` | function | The only way bytes become trusted: their size and SHA-256 equal the manifest's. |
 
-## `@comforge/dispatch` 0.9.0
+## `@comforge/dispatch` 0.10.0
 
 ### `@comforge/dispatch`
 
@@ -1072,9 +1072,55 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `readReceiverConfig` | function | Reads a receiver configuration file: the JSON, checked, with defaults filled. |
 | `repositoryKey` | function | A repository's file: keyed by its name, so no sender can claim another tenant's file by id. |
 
+## `@comforge/verification` 0.1.0
+
+### `@comforge/verification`
+
+| Export | Kind | Summary |
+|---|---|---|
+| `BoundsSchema` | schema | — |
+| `ENGINE` | constant | The engine this version was written against. |
+| `ENGINE_STATES` | constant | — |
+| `EVIDENCE_LIMITS` | constant | — |
+| `GRAPH_SAYS` | constant | What a proof about a graph says of each rule that was asked. |
+| `GraphInputSchema` | schema | — |
+| `INPUT_SCHEMA` | constant | — |
+| `InputSchema` | schema | — |
+| `LimitsSchema` | schema | — |
+| `MODEL_IDS` | constant | — |
+| `OUTCOMES` | constant | — |
+| `PLATFORMS` | constant | Where upstream publishes a compiler that this repository's recipe was checked with. |
+| `PROTOCOL` | constant | The version of the JSON exchanged with the engine (engine/src/main.blood). |
+| `QUESTIONS` | constant | — |
+| `REASONS` | constant | Why a result is not a proof, for a program; `detail` says it in words. |
+| `REPORT_SCHEMA` | constant | — |
+| `ReportSchema` | schema | — |
+| `SCOPES` | constant | — |
+| `SETTINGS_SCHEMA` | constant | — |
+| `SettingsSchema` | schema | — |
+| `VERIFICATION_VERSION` | constant | This package's version; the release version step rewrites it. |
+| `WitnessStepSchema` | schema | — |
+| `accountHome` | function | The home that the system has for this user: `HOME` is a variable, and a variable chooses no program. |
+| `cacheKey` | function | What a stored result may be reused for: only the same question asked of the same engine. |
+| `compareReports` | function | — |
+| `createEngine` | function | — |
+| `exitStatus` | function | Exit statuses, aligned with comforge's own: 0 all proved, 1 a counterexample, 4 anything less. |
+| `generateCase` | function | Every second case is of several languages. |
+| `graphSays` | function | — |
+| `inputDigest` | function | Identifies a question: the same digest is the same facts, model, bounds and limits. |
+| `isCurrent` | function | Whether a stored report is about exactly this head, question and engine: else it is stale. |
+| `listedRepository` | function | A repository that is only a list of names, for judging a generated graph with an engine that asks one. |
+| `looksLikeEvidence` | function | A model checker's report by its look, so that any other file is left alone. |
+| `projectGraph` | function | — |
+| `readEvidence` | function | — |
+| `readSettings` | function | Reads the owner's file. |
+| `removeStages` | function | Removes every private copy; a later run makes a new one. |
+| `settingsPath` | function | Null when the system does not say where this user's home is: then there is no engine. |
+| `shrinkCase` | function | The smallest graph found that still disagrees: edges are taken away in halves, then quarters, down to one at a time, then the files that no edge needs. |
+
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.29.0
+## `@comforge/cli` 0.30.0
 
 ### `@comforge/cli`
 
@@ -1169,6 +1215,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `status` | function | — |
 | `toServiceError` | function | A thrown command error as a value; anything that is not a CliError is `internal`. |
 | `trustedChanges` | function | Trusted sections in which `candidate` differs from `trusted`. |
+| `verificationEvidence` | function | Null for any other text. |
 | `verify` | function | — |
 | `withCompletionLink` | function | The body with its completion-link block replaced (or appended); every other byte is kept. |
 
@@ -1242,7 +1289,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.23.1
+## `@comforge/mcp` 0.24.0
 
 ### `@comforge/mcp`
 

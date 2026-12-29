@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/verification",
+  "bump": "minor",
+  "summary": "First release, experimental: an independent oracle for domain rules and cycles, and bounded models of policy changes and the dispatcher, asked of an engine that the owner builds and pins by digest. Only a complete walk is ever called proved.",
+  "breaking": null,
+  "covers": []
+}

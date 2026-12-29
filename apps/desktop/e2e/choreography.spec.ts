@@ -110,6 +110,8 @@ test("the same record read again, and an out-of-date read, move nothing; the fac
   await step(page, "next");
   await page.waitForTimeout(700);
   await expect(page.locator(scene)).toContainText("Implementing the specification");
+  // The step before may still move on a slow computer; from its end on nothing does.
+  await expect.poll(() => moving(page, scene), { timeout: 10_000 }).toEqual([]);
   for (let i = 0; i < 5; i += 1) {
     await step(page, "same");
     expect(await moving(page, scene)).toEqual([]);

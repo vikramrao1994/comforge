@@ -57,7 +57,7 @@ interface ValidationModule {
  * The @comforge/validation version this CLI is released with (its exact peer dependency): what a
  * repository without a package.json runs through npx. A literal, kept equal by a test.
  */
-export const VALIDATION_PEER_VERSION = "0.7.1";
+export const VALIDATION_PEER_VERSION = "0.8.0";
 
 /**
  * The optional peers each architecture analyzer loads (ranges as @comforge/validation declares

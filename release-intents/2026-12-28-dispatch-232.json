@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/dispatch",
+  "bump": "minor",
+  "summary": "An agent starts only under a lease renewed right before, and gets its prompt once its process is recorded. recover, reconcile and automatic recovery never complete a job over newer or uncommitted work in its checkout; reconcile takes confirm when it cannot be compared.",
+  "breaking": null,
+  "covers": []
+}

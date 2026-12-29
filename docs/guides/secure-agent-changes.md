@@ -384,8 +384,8 @@ reorder is `equivalent`. The classification:
 | `tightened` | only more is enforced: a rule, domain, scope, required check or validation command added; an allowance removed; an action raised | none |
 | `equivalent` | the same policy written differently: order, defaults, descriptions | none |
 | `relaxed` | only less is enforced: a rule, domain or validation command removed; an import, exception, exclusion, trusted endpoint, trusted key or capability added; `deny` lowered to `warn`, `error` to `warning`; a limit raised; writes authorized | `relaxed` |
-| `mixed` | relaxed and tightened together | `mixed` |
-| `unknown` | an effect the schema does not prove: a domain root moved, a validation command replaced, coverage, analyzer or limit settings changed, the base branch changed | `unknown` |
+| `mixed` | relaxed and tightened together, for example an added domain that lets files import what they might not before, because it lies inside another one or because a `mayImport` or an exception already names it (`domain-lifts-ban`, validation 0.8.0+; `tightened` before) | `mixed` |
+| `unknown` | an effect the schema does not prove: a domain root moved, two domains with one id or one root, a validation command replaced, coverage, analyzer or limit settings changed, the base branch changed | `unknown` |
 | deleted | the policy file is removed | `deleted` |
 
 A candidate that does not parse is `unparseable` and blocks. `comforge security explain

@@ -57,7 +57,7 @@ How it works and why: [architecture](concepts/architecture.md) ·
 
 Exact and complete: [CLI](reference/cli.md) · [MCP](reference/mcp.md) ·
 [TypeScript API](reference/api.md) · [configuration](reference/configuration.md) ·
-[errors and exit codes](reference/errors.md) · [compatibility](reference/compatibility.md) ·
+[errors and exit codes](reference/errors.md) · [verification models](reference/verification-models.md) · [compatibility](reference/compatibility.md) ·
 [core walkthrough](reference/core.md) · [which interface to use](reference/tool-selection.md) ·
 [capability registry](capabilities.json) (every command and tool, mapped to its guide, demo and
 limits) · [index](reference/README.md)
@@ -156,6 +156,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [lifecycle-base-001](reports/lifecycle-base-001.md),
 [self-governance-001](reports/self-governance-001.md),
 [knowledge-cd-001](reports/knowledge-cd-001.md),
+[verification-001](reports/verification-001.md),
 [validation-go-001](reports/validation-go-001.md),
 [validation-polyglot-hardening-001](reports/validation-polyglot-hardening-001.md),
 [homepage-002](reports/homepage-002.md),

@@ -133,7 +133,7 @@ describe("dependency graph", () => {
   test("is read from the registry and every manifest field, optional integrations included", () => {
     expect(GRAPH.core).toEqual([]);
     expect(GRAPH.github).toEqual(["core"]);
-    expect([...GRAPH.cli].sort()).toEqual(["artifacts", "core", "dispatch", "github", "knowledge", "ledger", "validation"]);
+    expect([...GRAPH.cli].sort()).toEqual(["artifacts", "core", "dispatch", "github", "knowledge", "ledger", "validation", "verification"]);
     expect([...GRAPH.dispatch].sort()).toEqual(["core", "ledger"]);
     expect([...GRAPH.mcp].sort()).toEqual(["artifacts", "cli", "core", "dispatch", "github", "knowledge", "ledger"]);
   });
@@ -149,12 +149,13 @@ describe("dependency graph", () => {
     }
   });
   test("dependents are transitive", () => {
-    expect(affectedPackages(["core"], GRAPH)).toEqual(["core", "github", "dispatch", "cli", "mcp"]);
+    expect(affectedPackages(["core"], GRAPH)).toEqual(["core", "github", "dispatch", "verification", "cli", "mcp"]);
+    expect(affectedPackages(["verification"], GRAPH)).toEqual(["verification", "cli", "mcp"]);
     expect(affectedPackages(["ledger"], GRAPH)).toEqual(["ledger", "dispatch", "cli", "mcp"]);
     expect(affectedPackages(["dispatch"], GRAPH)).toEqual(["dispatch", "cli", "mcp"]);
     expect(affectedPackages(["validation"], GRAPH)).toEqual(["validation", "cli", "mcp"]);
     expect(affectedPackages(["mcp"], GRAPH)).toEqual(["mcp"]);
-    const chain = { ...GRAPH, core: [], github: ["core"], ledger: ["github"], dispatch: [], cli: ["ledger"], mcp: [] } as Graph;
+    const chain = { ...GRAPH, core: [], github: ["core"], ledger: ["github"], dispatch: [], verification: [], cli: ["ledger"], mcp: [] } as Graph;
     expect(affectedPackages(["core"], chain)).toEqual(["core", "github", "ledger", "cli"]);
   });
 });
@@ -343,7 +344,7 @@ describe("routing decisions", () => {
     expect(shape(d)).toEqual({ tests: ["mcp", "tests/"], workerUser: false, rehearsal: true, website: true });
   });
   test("core changes everything that depends on it; with one more leaf that is every package", () => {
-    expect(shape(pr(["packages/core/src/index.ts"])).tests).toEqual(["core", "github", "dispatch", "cli", "mcp", "tests/"]);
+    expect(shape(pr(["packages/core/src/index.ts"])).tests).toEqual(["core", "github", "dispatch", "verification", "cli", "mcp", "tests/"]);
     const all = pr([
       "packages/core/src/a.ts",
       "packages/ledger/src/a.ts",

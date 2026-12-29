@@ -204,6 +204,7 @@ function architecture(): string {
       lines: ["optional: authorized", "jobs, local agents"],
       mono: true,
     }),
+    `<text x="1160" y="368" text-anchor="end" class="label">OPTIONAL, EXPERIMENTAL: @comforge/verification (MODEL CHECKING)</text>`,
     `<text x="24" y="380" class="label">WHAT IT TOUCHES</text>`,
     box({
       x: six(0),
@@ -273,8 +274,8 @@ function architecture(): string {
   return frame(
     W,
     476,
-    "Comforge architecture: nine packages",
-    "Three interfaces (the comforge CLI from @comforge/cli, the comforge-mcp server from @comforge/mcp over stdio or Streamable HTTP, and the TypeScript SDK) call one set of services: the lifecycle (specification, start, adopt, verify, deliver, recover, cleanup), knowledge, repository and security policy, artifacts and local dispatch. They are built on seven libraries: @comforge/core (contracts and authorization, no I/O), @comforge/github (typed reads and caller-authorized writes), @comforge/ledger (durable write records), the optional @comforge/knowledge (an index of committed documents; lexical, hybrid only through the SDK), the optional @comforge/validation (hygiene, architecture and agent-security policy with TypeScript, Rust and Go analyzers), the optional @comforge/artifacts (files exchanged on issues and pull requests with verified manifests) and the optional @comforge/dispatch (owner-authorized jobs run by locally signed-in coding agents). They act on Git checkouts, GitHub, local state, committed documents, source, GitHub file storage and the person's own agent clients. Comforge never merges, approves, deploys or closes an issue.",
+    "Comforge architecture: ten packages",
+    "Three interfaces (the comforge CLI from @comforge/cli, the comforge-mcp server from @comforge/mcp over stdio or Streamable HTTP, and the TypeScript SDK) call one set of services: the lifecycle (specification, start, adopt, verify, deliver, recover, cleanup), knowledge, repository and security policy, artifacts and local dispatch. They are built on eight libraries: @comforge/core (contracts and authorization, no I/O), @comforge/github (typed reads and caller-authorized writes), @comforge/ledger (durable write records), the optional @comforge/knowledge (an index of committed documents; lexical, hybrid only through the SDK), the optional @comforge/validation (hygiene, architecture and agent-security policy with TypeScript, Rust and Go analyzers), the optional @comforge/artifacts (files exchanged on issues and pull requests with verified manifests) the optional @comforge/dispatch (owner-authorized jobs run by locally signed-in coding agents) and the optional, experimental @comforge/verification (model checking). They act on Git checkouts, GitHub, local state, committed documents, source, GitHub file storage and the person's own agent clients. Comforge never merges, approves, deploys or closes an issue.",
     body,
   );
 }

@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/verification",
+  "bump": "none",
+  "summary": "Covers the first version and its review fixes, which the first-release intent describes.",
+  "breaking": null,
+  "covers": [
+    "34eeb263b04c95af8cd3f7cb41f385d2e152be95",
+    "c57ee82220bfa48e9faee9ab36899c22d4006ad1"
+  ]
+}

@@ -145,7 +145,12 @@ export interface World {
   discoverGate?: Promise<void>;
   /** Checkout heads by checkout path; the fake agent advances them. */
   heads: Map<string, { sha: string; clean: boolean }>;
-  initiatives: Map<string, { checkout: string; stage: string; pullRequest: number | null }>;
+  initiatives: Map<
+    string,
+    { checkout: string; stage: string; pullRequest: number | null; publishedHead?: string }
+  >;
+  /** Called while the lifecycle's record is read: what happens meanwhile. */
+  whileReading?: (() => Promise<void>) | undefined;
   calls: string[];
   /** What the fake agent does on launch. */
   agent: {
@@ -362,8 +367,17 @@ export function lifecycle(world: World): LifecyclePort {
     },
     async status(initiative) {
       const i = world.initiatives.get(initiative);
-      return i
-        ? { stage: i.stage, checkout: i.checkout, pullRequest: i.pullRequest }
+      const said = i && { ...i };
+      const meanwhile = world.whileReading;
+      world.whileReading = undefined;
+      await meanwhile?.();
+      return said
+        ? {
+            stage: said.stage,
+            checkout: said.checkout,
+            pullRequest: said.pullRequest,
+            ...(said.publishedHead !== undefined && { publishedHead: said.publishedHead }),
+          }
         : { stage: "missing", checkout: null, pullRequest: null };
     },
     async agentSettingsChanged() {
@@ -613,7 +627,13 @@ export function processes(world: World): ProcessPort {
       }
       const pid = nextPid++;
       world.alive.add(pid);
-      await spec.onSpawn?.({ pid, startToken: `start-${pid}` });
+      try {
+        await spec.onSpawn?.({ pid, startToken: `start-${pid}` });
+      } catch {
+        // As the supervisor does: a process that is not released was never the client, and is ended.
+        world.alive.delete(pid);
+        return result({ code: null, signal: "SIGTERM", cancelled: true });
+      }
       const b =
         world.agent.scripts?.[agentId]?.shift() ??
         world.agent.script?.shift() ??

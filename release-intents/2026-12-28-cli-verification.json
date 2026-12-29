@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "comforge verification doctor, check and compare (optional, experimental @comforge/verification): off by default, advisory, exit 4 for whatever is not a proof. A new optional setting, verification.engine.",
+  "breaking": null,
+  "covers": []
+}

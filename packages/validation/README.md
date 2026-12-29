@@ -164,7 +164,7 @@ verification to hosts.
 | Type | Checks |
 |---|---|
 | `manifest-integrity` | unique domain ids and roots, roots exist, `mayImport` and declared relationships name real domains |
-| `domain-dependencies` | every edge between domains is in `mayImport` (type-only edges ignored by default) |
+| `domain-dependencies` | every edge between domains is in `mayImport` (type-only edges ignored by default). An imported file that no analyzer lists, such as JSON, counts for the domain of its folder, also under `files.ignoreDirectories` (0.8.0+) |
 | `cycles` | file-level cycles of static runtime edges (configurable kinds and relations) |
 | `restricted-dependency` | files under `from` never depend on the repository files in `to` or the packages in `packages` |
 | `resource-ownership` | only `owners` use a resource (an external specifier or a repository file); `owners: []` with an `unowned` reason means no file may |

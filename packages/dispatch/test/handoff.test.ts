@@ -176,7 +176,11 @@ describe("handoff", () => {
     world.alive.add(4711);
     await set({
       lease: null,
-      attempts: attempts.map((a) => ({ ...a, process: { pid: 4711, startToken: "s" } })),
+      attempts: attempts.map((a) => ({
+        ...a,
+        phase: "running" as const,
+        process: { pid: 4711, startToken: "s" },
+      })),
     });
     expect(await problems()).toContain("process-running");
     expect(await code(r.dispatcher.takeover({ jobId, expectHead: HEAD, execute: true }))).toBe(

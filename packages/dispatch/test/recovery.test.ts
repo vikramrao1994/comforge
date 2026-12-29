@@ -1030,8 +1030,23 @@ describe("a crash at every checkpoint, then a restart", () => {
     expect(confirmed.state).toBe("blocked");
   });
 
-  test("while the agent ran: a live process is left alone; once it is gone the work is continued", async () => {
+  /** The second write with a recorded process is the handoff: from there on the client runs. */
+  const released = () => {
+    let writes = 0;
+    return (j: { checkpoint?: string | null }) =>
+      j.checkpoint === "process-recorded" && ++writes === 2;
+  };
+
+  test("after the process was recorded, before its release: no client ran, and the work goes on", async () => {
     const r = await crashAt((j) => j.checkpoint === "process-recorded");
+    expect(launches(r)).toBe(0);
+    await drive(r, 4, 4000);
+    const job = await only(r);
+    expect([job.state, job.attempts.length, launches(r)]).toEqual(["completed", 2, 1]);
+  });
+
+  test("while the agent ran: a live process is left alone; once it is gone the work is continued", async () => {
+    const r = await crashAt(released());
     const pid = (await only(r)).attempts[0]?.process?.pid as number;
     r.world.alive.add(pid);
     await drive(r, 4, 4000);
@@ -1095,7 +1110,7 @@ describe("a crash at every checkpoint, then a restart", () => {
   });
 
   test("a cancel the owner asked for before the crash is honoured, not lost", async () => {
-    const r = await crashAt((j) => j.checkpoint === "process-recorded");
+    const r = await crashAt(released());
     const job = await only(r);
     await run(r);
     // An uncertain job is not closed directly; the request is kept for its reconciliation.

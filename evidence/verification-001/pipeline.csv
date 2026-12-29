@@ -1,0 +1,81 @@
+repository,command,sample,elapsedMs,exitCode
+comforge,architecture validate,0,1641.2,0
+comforge,verification check --scope graph,0,1945.8,0
+comforge,verification check --scope graph,1,1953.8,0
+comforge,architecture validate,1,1757.2,0
+comforge,architecture validate,2,1718.8,0
+comforge,verification check --scope graph,2,2065.5,0
+comforge,verification check --scope graph,3,2087.4,0
+comforge,architecture validate,3,1697.3,0
+comforge,architecture validate,4,1617.7,0
+comforge,verification check --scope graph,4,2002.0,0
+comforge,verification check --scope graph,5,1940.0,0
+comforge,architecture validate,5,1826.5,0
+comforge,architecture validate,6,1696.0,0
+comforge,verification check --scope graph,6,2109.1,0
+comforge,verification check --scope graph,7,2199.6,0
+comforge,architecture validate,7,1958.7,0
+comforge,architecture validate,8,1783.2,0
+comforge,verification check --scope graph,8,3005.5,0
+comforge,verification check --scope graph,9,2311.3,0
+comforge,architecture validate,9,1793.3,0
+comforge,architecture validate,10,1820.4,0
+comforge,verification check --scope graph,10,2955.6,0
+comforge,verification check --scope graph,11,2015.4,0
+comforge,architecture validate,11,1668.4,0
+comforge,architecture validate,12,1638.2,0
+comforge,verification check --scope graph,12,2232.5,0
+comforge,verification check --scope graph,13,2221.9,0
+comforge,architecture validate,13,1651.9,0
+comforge,architecture validate,14,1659.8,0
+comforge,verification check --scope graph,14,1950.0,0
+comforge,verification check --scope graph,15,2195.8,0
+comforge,architecture validate,15,1778.3,0
+comforge,architecture validate,16,1652.3,0
+comforge,verification check --scope graph,16,2099.4,0
+comforge,verification check --scope graph,17,2217.9,0
+comforge,architecture validate,17,1756.3,0
+comforge,architecture validate,18,1689.7,0
+comforge,verification check --scope graph,18,2354.1,0
+comforge,verification check --scope graph,19,2093.7,0
+comforge,architecture validate,19,1862.3,0
+polyglot-reference,architecture validate,0,282.6,0
+polyglot-reference,verification check --scope graph,0,550.0,0
+polyglot-reference,verification check --scope graph,1,587.1,0
+polyglot-reference,architecture validate,1,308.5,0
+polyglot-reference,architecture validate,2,318.1,0
+polyglot-reference,verification check --scope graph,2,548.9,0
+polyglot-reference,verification check --scope graph,3,578.1,0
+polyglot-reference,architecture validate,3,292.2,0
+polyglot-reference,architecture validate,4,286.6,0
+polyglot-reference,verification check --scope graph,4,531.0,0
+polyglot-reference,verification check --scope graph,5,529.8,0
+polyglot-reference,architecture validate,5,289.0,0
+polyglot-reference,architecture validate,6,286.5,0
+polyglot-reference,verification check --scope graph,6,528.0,0
+polyglot-reference,verification check --scope graph,7,560.0,0
+polyglot-reference,architecture validate,7,287.0,0
+polyglot-reference,architecture validate,8,294.6,0
+polyglot-reference,verification check --scope graph,8,800.1,0
+polyglot-reference,verification check --scope graph,9,563.5,0
+polyglot-reference,architecture validate,9,312.5,0
+polyglot-reference,architecture validate,10,310.7,0
+polyglot-reference,verification check --scope graph,10,577.2,0
+polyglot-reference,verification check --scope graph,11,556.8,0
+polyglot-reference,architecture validate,11,286.1,0
+polyglot-reference,architecture validate,12,278.7,0
+polyglot-reference,verification check --scope graph,12,516.7,0
+polyglot-reference,verification check --scope graph,13,523.4,0
+polyglot-reference,architecture validate,13,282.0,0
+polyglot-reference,architecture validate,14,282.1,0
+polyglot-reference,verification check --scope graph,14,606.3,0
+polyglot-reference,verification check --scope graph,15,531.2,0
+polyglot-reference,architecture validate,15,294.0,0
+polyglot-reference,architecture validate,16,293.3,0
+polyglot-reference,verification check --scope graph,16,578.2,0
+polyglot-reference,verification check --scope graph,17,607.5,0
+polyglot-reference,architecture validate,17,304.9,0
+polyglot-reference,architecture validate,18,277.9,0
+polyglot-reference,verification check --scope graph,18,507.3,0
+polyglot-reference,verification check --scope graph,19,515.4,0
+polyglot-reference,architecture validate,19,282.3,0

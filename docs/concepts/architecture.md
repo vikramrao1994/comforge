@@ -13,6 +13,7 @@
 | `@comforge/validation` | Optional. Repository hygiene, architecture and agent-security policy engines over a language-independent dependency graph; TypeScript, Rust and Go analyzers and external scanners as optional peers | none | published 0.7.0 |
 | `@comforge/artifacts` | Optional. Files exchanged on issues and pull requests: a verified manifest per file, native GitHub storage first, discovery without download, byte-exact retrieval, revocation | zod | published 0.2.1 |
 | `@comforge/dispatch` | Optional. A local dispatcher: owner-authorized jobs in a compare-and-swap ledger, agent adapters (Claude Code, Codex, OpenCode), a process supervisor, and typed ports to GitHub reads and the lifecycle | core, ledger | published 0.5.0 |
+| `@comforge/verification` | Optional, experimental. An adapter to a separately built model checker: an independent oracle for domain rules and cycles, and bounded models of policy changes and the dispatcher. Advisory | core, zod | not published yet |
 | `@comforge/cli` | The lifecycle: config, start/verify/deliver/recover/cleanup, authorization, protocol services, runtime authority | core, github, ledger (knowledge, validation, artifacts and dispatch, optional) | published 0.25.0 |
 | `@comforge/mcp` | MCP server (stdio and HTTP) with tool profiles, and embeddable host services | cli, core, github, ledger (knowledge and artifacts, optional) | published 0.21.0 |
 
@@ -38,6 +39,8 @@ flowchart TD
   cli -. optional peer .-> dispatch["@comforge/dispatch"]
   dispatch --> core
   dispatch --> ledger
+  cli -. optional peer .-> verification["@comforge/verification"]
+  verification --> core
 ```
 
 `@comforge/knowledge` depends on no sibling. The CLI and the MCP server load it when it is
@@ -46,7 +49,9 @@ loads it for `hygiene`, `architecture` and `security` only. `@comforge/artifacts
 sibling; the CLI loads it for `artifacts`, and the MCP server for its three artifact tools.
 `@comforge/dispatch` depends on core and ledger only and reaches GitHub and the lifecycle through
 ports the CLI implements with its own services; the CLI loads it for `dispatch`, and the MCP
-server never does ([decision 0014](../decisions/0014-local-dispatch.md)).
+server never does ([decision 0014](../decisions/0014-local-dispatch.md)). `@comforge/verification` depends on
+core only and reads a graph and a report as data; the CLI loads it for `verification`, and nothing else
+uses it ([decision 0018](../decisions/0018-optional-verification-engine.md)).
 
 ### Knowledge investigation
 

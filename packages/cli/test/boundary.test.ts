@@ -24,7 +24,9 @@ describe("@comforge/cli dependency boundary", () => {
         // An optional peer is loaded at run time; only its types may be imported statically.
         const typeOnlyPeer =
           /^import type\b/.test(m[1] as string) &&
-          (m[2] === "@comforge/artifacts" || m[2] === "@comforge/dispatch");
+          ["@comforge/artifacts", "@comforge/dispatch", "@comforge/verification"].includes(
+            m[2] as string,
+          );
         if (!allowed.test(m[2] as string) && !typeOnlyPeer) bad.push(`${f}: ${m[2]}`);
       }
       for (const m of source.matchAll(
