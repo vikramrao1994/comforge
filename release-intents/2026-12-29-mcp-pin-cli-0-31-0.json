@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Depends on @comforge/cli 0.31.0.",
+  "breaking": null,
+  "covers": [
+    "2ab5a5384063e2e5f5835bcc6a2e296fc599d99c"
+  ]
+}
