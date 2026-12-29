@@ -16,6 +16,7 @@ import {
   type Report,
   VALIDATION_VERSION,
 } from "./contracts.ts";
+import { domainOf } from "./domains.ts";
 import {
   type AnalyzerLoader,
   type EngineContext,
@@ -48,14 +49,6 @@ import { matchesAnySpecifier, specifierPatternProblem } from "./specifiers.ts";
 
 type RuleOf<T extends ArchitectureRule["type"]> = Extract<ArchitectureRule, { type: T }>;
 
-/** The domain owning a path: the longest root that is the path itself or a directory above it. */
-export function domainOf(path: string, domains: readonly Domain[]): Domain | undefined {
-  let best: Domain | undefined;
-  for (const d of domains)
-    if (isWithin(path, d.root) && (!best || d.root.length > best.root.length)) best = d;
-  return best;
-}
-
 interface ArchitectureContext extends EngineContext {
   readonly policy: ArchitecturePolicy;
   readonly graph: DependencyGraph;
@@ -69,6 +62,14 @@ interface ArchitectureContext extends EngineContext {
   /** Why a rule could not judge part of its scope; each makes the run `incomplete`. */
   readonly reasons: string[];
 }
+
+/**
+ * Whether an import's target is judged: every file but an analyzer's own metadata (a `Cargo.toml`). A
+ * file that no analyzer lists, such as JSON or a `.js` file beside `.ts` ones, belongs to the domain of
+ * its folder like any other.
+ */
+const isTarget = (ctx: ArchitectureContext, path: string): boolean =>
+  ctx.analyzed.has(path) || !ctx.languages.has(path);
 
 function ownerOf(ctx: ArchitectureContext, path: string): Domain | undefined {
   if (!ctx.owner.has(path)) ctx.owner.set(path, domainOf(path, ctx.policy.domains));
@@ -175,7 +176,7 @@ function domainDependencies(
       e.to !== undefined &&
       !rule.ignoreKinds.includes(e.kind) &&
       ctx.analyzed.has(e.from) &&
-      ctx.analyzed.has(e.to),
+      isTarget(ctx, e.to),
   );
   for (const group of byDependency(candidates)) {
     // One finding per forbidden target domain of the dependency.
@@ -526,7 +527,7 @@ function unmodeledDependency(
       e.resolution === "resolved" &&
       e.to !== undefined &&
       !rule.ignoreKinds.includes(e.kind) &&
-      ctx.analyzed.has(e.to),
+      isTarget(ctx, e.to),
   );
   const reported = new Set<string>();
   for (const e of edges) {
@@ -709,7 +710,7 @@ function buildPlan(ctx: ArchitectureContext): ArchitecturePlan {
       !e.to ||
       e.kind === "type" ||
       !ctx.analyzed.has(e.from) ||
-      !ctx.analyzed.has(e.to)
+      !isTarget(ctx, e.to)
     )
       continue;
     const from = ownerOf(ctx, e.from);

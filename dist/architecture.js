@@ -1,17 +1,16 @@
 import { buildReport, VALIDATION_VERSION, } from "./contracts.js";
+import { domainOf } from "./domains.js";
 import { ExceptionLedger, evaluateCoverage, expectedGraphFiles, finding, isAnalyzerMetadata, isArchived, runAnalyzers, rustPathFactsReason, scopedFiles, selectFiles, unconfiguredRequired, unusedAcknowledgementFindings, } from "./engine.js";
 import { declaresFacts, dependencyKey, METADATA_LANGUAGES, } from "./graph.js";
 import { checkSuppliedGraph, withProvenance } from "./graphTrust.js";
 import { basenameOf, compareStrings, dirnameOf, isWithin, matchesAny } from "./paths.js";
 import { matchesAnySpecifier, specifierPatternProblem } from "./specifiers.js";
-/** The domain owning a path: the longest root that is the path itself or a directory above it. */
-export function domainOf(path, domains) {
-    let best;
-    for (const d of domains)
-        if (isWithin(path, d.root) && (!best || d.root.length > best.root.length))
-            best = d;
-    return best;
-}
+/**
+ * Whether an import's target is judged: every file but an analyzer's own metadata (a `Cargo.toml`). A
+ * file that no analyzer lists, such as JSON or a `.js` file beside `.ts` ones, belongs to the domain of
+ * its folder like any other.
+ */
+const isTarget = (ctx, path) => ctx.analyzed.has(path) || !ctx.languages.has(path);
 function ownerOf(ctx, path) {
     if (!ctx.owner.has(path))
         ctx.owner.set(path, domainOf(path, ctx.policy.domains));
@@ -95,7 +94,7 @@ function domainDependencies(ctx, rule) {
         e.to !== undefined &&
         !rule.ignoreKinds.includes(e.kind) &&
         ctx.analyzed.has(e.from) &&
-        ctx.analyzed.has(e.to));
+        isTarget(ctx, e.to));
     for (const group of byDependency(candidates)) {
         // One finding per forbidden target domain of the dependency.
         const violations = new Map();
@@ -401,7 +400,7 @@ function unmodeledDependency(ctx, rule) {
     const edges = edgesFromFiles(ctx, files).filter((e) => e.resolution === "resolved" &&
         e.to !== undefined &&
         !rule.ignoreKinds.includes(e.kind) &&
-        ctx.analyzed.has(e.to));
+        isTarget(ctx, e.to));
     const reported = new Set();
     for (const e of edges) {
         const to = ownerOf(ctx, e.to);
@@ -563,7 +562,7 @@ function buildPlan(ctx) {
             !e.to ||
             e.kind === "type" ||
             !ctx.analyzed.has(e.from) ||
-            !ctx.analyzed.has(e.to))
+            !isTarget(ctx, e.to))
             continue;
         const from = ownerOf(ctx, e.from);
         const to = ownerOf(ctx, e.to);

@@ -1,8 +1,9 @@
 /** @comforge/validation — public API. */
 export * from "./analyzers.ts";
 export type { ArchitecturePlan, ArchitectureRunOptions } from "./architecture.ts";
-export { analysisFiles, buildArchitectureGraph, domainOf, exportArchitectureGraph, runArchitecture, } from "./architecture.ts";
+export { analysisFiles, buildArchitectureGraph, exportArchitectureGraph, runArchitecture, } from "./architecture.ts";
 export * from "./contracts.ts";
+export { domainOf } from "./domains.ts";
 export type { AnalyzerLoader } from "./engine.ts";
 export * from "./evidenceManifest.ts";
 export * from "./graph.ts";

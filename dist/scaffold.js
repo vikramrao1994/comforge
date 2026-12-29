@@ -8,7 +8,8 @@
  * it passes on the day it is adopted and every new dependency between domains is a visible policy
  * change (see `policyDiff.ts`). Tightening it is the owner's next step, never done silently.
  */
-import { buildArchitectureGraph, domainOf } from "./architecture.js";
+import { buildArchitectureGraph } from "./architecture.js";
+import { domainOf } from "./domains.js";
 import { parseArchitecturePolicy, parseHygienePolicy, } from "./policy.js";
 import { parseSecurityPolicy } from "./security/policy.js";
 export const SCAFFOLD_KINDS = ["architecture", "hygiene", "security"];

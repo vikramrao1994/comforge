@@ -8,7 +8,8 @@
  * it passes on the day it is adopted and every new dependency between domains is a visible policy
  * change (see `policyDiff.ts`). Tightening it is the owner's next step, never done silently.
  */
-import { buildArchitectureGraph, domainOf } from "./architecture.ts";
+import { buildArchitectureGraph } from "./architecture.ts";
+import { domainOf } from "./domains.ts";
 import {
   type ArchitecturePolicy,
   type Domain,
