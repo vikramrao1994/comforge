@@ -1,0 +1,200 @@
+{
+  "schema": "comforge-desktop-release/v1",
+  "version": "0.1.14",
+  "tag": "desktop/v0.1.14",
+  "commit": "57ea3904d7116e08ff3365d8260c818337717f28",
+  "channel": "preview",
+  "published": "2026-12-29T13:28:47+01:00",
+  "summary": "A coding agent starts only once its process is recorded, so a stalled dispatcher cannot start a second one. Before you update, stop every running dispatcher and let no agent work.",
+  "changes": [
+    "Before you update: stop every dispatcher on this computer, in Studio and in a terminal, and wait until no agent works. An older dispatcher can take an agent that this version started for ended.",
+    "The bundled engine is CLI 0.30.0 with dispatcher 0.10.0 and validation 0.8.0.",
+    "An agent waits at its start until its process is recorded under a valid lease. If that does not happen, it ends without having begun.",
+    "Recover and Mark delivered no longer complete a job while its checkout holds newer or uncommitted work. When the checkout cannot be compared, Studio shows why, and you confirm in a terminal.",
+    "Architecture checks see imports they missed before, such as another domain's JSON or JavaScript file. A repository can get findings it did not have.",
+    "A change of the architecture policy that lets files import something they could not before now needs your approval, also when it only adds a domain.",
+    "Repository, Verification: open the report of the optional model checker, step through a counterexample, and see which commit it is of. Studio does not run the checker."
+  ],
+  "platforms": [
+    {
+      "target": "aarch64-apple-darwin",
+      "os": "macOS (Apple silicon)",
+      "support": "supported",
+      "signing": "adhoc",
+      "label": "supported; ad-hoc signed, not notarized (macOS asks before it opens it)"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "os": "Linux (x86-64)",
+      "support": "preview",
+      "signing": "unsigned",
+      "label": "preview; no code signature (verify the checksum)"
+    }
+  ],
+  "candidates": [
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.14",
+      "commit": "57ea3904d7116e08ff3365d8260c818337717f28",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.30.0",
+          "@comforge/dispatch": "0.10.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.8.0",
+          "tree-sitter-go": "0.25.0",
+          "tree-sitter-rust": "0.24.0",
+          "ts-morph": "28.0.0",
+          "web-tree-sitter": "0.27.2",
+          "zod": "4.6.6"
+        },
+        "integrity": "c6a44f8f243094d4209ccf127e21f16d8fdd562c9c9ef6c03cda5ab4d107c5d7"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.14-aarch64-apple-darwin-adhoc-preview.dmg",
+          "sha256": "3ed6b0c3291cc2e87c199c472489a6ca0ed322ecb6109aaede5759855d3956cf",
+          "bytes": 36291099
+        }
+      ],
+      "update": {
+        "name": "comforge-dispatcher-0.1.14-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "sha256": "722cedb0e11149163c1d4d4ef2c7afc631dda06ac69dc048842b6e7d07f0ed0d",
+        "bytes": 37091320,
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bkdveFZrSFcxTWJEcXpaNGp4cWRHWUJPdW1LL1BxYkJoWWtjUzVmV2N3MTFlNEp3NHViZERhN1JTNTQvVWFVV25qbEpnU3ZrenlsMW1NRE0xck43ZWdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTUwMjMwCWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMTQKamMwWkpvMTgwUGJPcU8wWW1Ielg0Tlg5RDhXUExxTXRZYWQvcU94RXFFajNpdVYvUmwvbmZpeGhOcUJwWW9CcDQyeTJlNlEzQUI1MHUxNDkvR0FYQ0E9PQo="
+      }
+    },
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.14",
+      "commit": "57ea3904d7116e08ff3365d8260c818337717f28",
+      "target": "x86_64-unknown-linux-gnu",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.30.0",
+          "@comforge/dispatch": "0.10.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.8.0",
+          "tree-sitter-go": "0.25.0",
+          "tree-sitter-rust": "0.24.0",
+          "ts-morph": "28.0.0",
+          "web-tree-sitter": "0.27.2",
+          "zod": "4.6.6"
+        },
+        "integrity": "663cfa05419fde0c8a528daeeac73dd1e5606fafb7badc6415f0aeb2ddb2db31"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.14-x86_64-unknown-linux-gnu-preview.deb",
+          "sha256": "65d284c67f20d7d50597046f176d798e0cc0b30db8c498dca5c3c222e767dd5c",
+          "bytes": 49123050
+        },
+        {
+          "name": "comforge-dispatcher-0.1.14-x86_64-unknown-linux-gnu-preview.AppImage",
+          "sha256": "6e35f34c7515f16501003d5c09aefce3275c03a09a9e7ae9fcbcb5e602f8da80",
+          "bytes": 128764408
+        }
+      ]
+    }
+  ],
+  "installChecks": [
+    {
+      "schema": "comforge-desktop-install-check/v1",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "image": {
+        "name": "comforge-dispatcher-0.1.14-aarch64-apple-darwin-adhoc-preview.dmg",
+        "sha256": "3ed6b0c3291cc2e87c199c472489a6ca0ed322ecb6109aaede5759855d3956cf",
+        "bytes": 36291099
+      },
+      "application": {
+        "identifier": "dev.comforge.dispatcher",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 1816,
+        "infoPlistBound": true,
+        "hardenedRuntime": true
+      },
+      "runtime": {
+        "identifier": "comforge-runtime-555549444c4c440755553144a14e3ddc7a476075",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 0,
+        "infoPlistBound": false,
+        "hardenedRuntime": true
+      },
+      "code": [
+        {
+          "path": "Contents/MacOS/comforge-desktop",
+          "entitlements": {},
+          "hardenedRuntime": true,
+          "team": null,
+          "cdhash": "24abc3e508f21358127d7fa935b92e08a770928e"
+        },
+        {
+          "path": "Contents/MacOS/comforge-runtime",
+          "entitlements": {
+            "com.apple.security.cs.allow-jit": true
+          },
+          "hardenedRuntime": true,
+          "team": null,
+          "cdhash": "be3265fac32e567ede8f65df8cfbb9303bd65a28"
+        }
+      ],
+      "jit": true,
+      "selfCheck": {
+        "desktop": "0.1.14",
+        "signing": "adhoc",
+        "verification": "verified",
+        "ok": true
+      },
+      "updateArchive": {
+        "name": "comforge-dispatcher-0.1.14-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "application": {
+          "identifier": "dev.comforge.dispatcher",
+          "kind": "adhoc",
+          "team": null,
+          "sealedFiles": 1816,
+          "infoPlistBound": true,
+          "hardenedRuntime": true
+        },
+        "code": [
+          {
+            "path": "Contents/MacOS/comforge-desktop",
+            "entitlements": {},
+            "hardenedRuntime": true,
+            "team": null,
+            "cdhash": "24abc3e508f21358127d7fa935b92e08a770928e"
+          },
+          {
+            "path": "Contents/MacOS/comforge-runtime",
+            "entitlements": {
+              "com.apple.security.cs.allow-jit": true
+            },
+            "hardenedRuntime": true,
+            "team": null,
+            "cdhash": "be3265fac32e567ede8f65df8cfbb9303bd65a28"
+          }
+        ]
+      }
+    }
+  ],
+  "feed": {
+    "version": "0.1.14",
+    "notes": "A coding agent starts only once its process is recorded, so a stalled dispatcher cannot start a second one. Before you update, stop every running dispatcher and let no agent work.\n- Before you update: stop every dispatcher on this computer, in Studio and in a terminal, and wait until no agent works. An older dispatcher can take an agent that this version started for ended.\n- The bundled engine is CLI 0.30.0 with dispatcher 0.10.0 and validation 0.8.0.\n- An agent waits at its start until its process is recorded under a valid lease. If that does not happen, it ends without having begun.\n- Recover and Mark delivered no longer complete a job while its checkout holds newer or uncommitted work. When the checkout cannot be compared, Studio shows why, and you confirm in a terminal.\n- Architecture checks see imports they missed before, such as another domain's JSON or JavaScript file. A repository can get findings it did not have.\n- A change of the architecture policy that lets files import something they could not before now needs your approval, also when it only adds a domain.\n- Repository, Verification: open the report of the optional model checker, step through a counterexample, and see which commit it is of. Studio does not run the checker.",
+    "pub_date": "2026-12-29T13:28:47+01:00",
+    "platforms": {
+      "darwin-aarch64": {
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bkdveFZrSFcxTWJEcXpaNGp4cWRHWUJPdW1LL1BxYkJoWWtjUzVmV2N3MTFlNEp3NHViZERhN1JTNTQvVWFVV25qbEpnU3ZrenlsMW1NRE0xck43ZWdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTUwMjMwCWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMTQKamMwWkpvMTgwUGJPcU8wWW1Ielg0Tlg5RDhXUExxTXRZYWQvcU94RXFFajNpdVYvUmwvbmZpeGhOcUJwWW9CcDQyeTJlNlEzQUI1MHUxNDkvR0FYQ0E9PQo=",
+        "url": "https://github.com/vikramrao1994/comforge/releases/download/desktop/v0.1.14/comforge-dispatcher-0.1.14-aarch64-apple-darwin-adhoc-preview.app.tar.gz"
+      }
+    }
+  }
+}

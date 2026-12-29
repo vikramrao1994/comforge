@@ -66,7 +66,7 @@ of the three series fails.
 ## Two engines, one graph
 
 Random graphs, every second one of several languages: 1,000 each of seeds 232 and 233 on macOS, 1,000 on Linux arm64 and 2,000 on
-Linux x86-64 (emulated). 15 graphs with known faults, and the polyglot reference repository through its real analyzers, clean and
+Linux x86-64 (emulated), then the 1,000 of seed 232 on a real Linux x86-64 machine. 15 graphs with known faults, and the polyglot reference repository through its real analyzers, clean and
 with every border closed. **No disagreement, and every planted fault was found.**
 
 ## Reviewed
@@ -143,9 +143,10 @@ did not have. Both series are in the evidence.
   recorded, alone and with a result that is refused. The next heartbeat ends it, a third of the lease later.
 - **An older dispatcher on the same ledger** takes an agent that this version started for ended. Stop every dispatcher, and let no
   agent run, before you update.
-- **Linux x86-64 was only emulated**, without containment, with an engine that was built for it on arm64: the compiler does not
-  start in the emulator. The optional workflow does it on a real one, but GitHub starts a workflow by hand only once it is on
-  `main`.
+- **On Linux x86-64 the engine ran without containment**, first in an emulator with an engine built on arm64, then on a real
+  machine: on 29 December 2026 the [optional workflow](https://github.com/vikramrao1994/comforge/actions/runs/52530562934) built
+  the engine there from the pinned compiler, at `57ea3904`. The models held, each removed guard broke its property, and both
+  engines agreed on 1,000 graphs of seed 232. That machine offers no containment that works, so its test was skipped.
 - **Studio does not run the engine.** Studio 0.1.14 carries CLI 0.30.0, which has the command, but only opens the files
   it writes: tried in the packaged application with real ones, ready, off, missing, proved, inconclusive, cancelled, of another
   commit, a counterexample and a broken file. How long its first view takes was not measured against the version before.
@@ -159,7 +160,9 @@ did not have. Both series are in the evidence.
 - **Published on 29 December 2026:** `@comforge/validation` 0.8.0, `@comforge/dispatch` 0.10.0, `@comforge/verification` 0.1.0,
   `@comforge/cli` 0.30.0 and `@comforge/mcp` 0.24.0. Each was read back from npm: its files are those of its release tag, and
   its provenance names that tag and commit ([records](../../releases/records/)). The optional workflow on a real Linux x86-64
-  machine had not been run when they were published.
+  machine ran only after they were published, and passed.
+- **Studio 0.1.14** was published on the same day from `57ea3904`, as a pre-release. Its four public installers match the
+  [release record](../../releases/desktop/0.1.14.json) and both checksum files. The website's captures and tour are of it.
 
 Raw samples: [`evidence/verification-001/`](../../evidence/verification-001/README.md). Why it is built this way:
 [decision 0018](../decisions/0018-optional-verification-engine.md).
