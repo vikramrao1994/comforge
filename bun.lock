@@ -157,7 +157,7 @@
     },
     "packages/verification": {
       "name": "@comforge/verification",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@comforge/core": "0.6.0",
         "zod": "^4.6.6",

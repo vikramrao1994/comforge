@@ -43,7 +43,7 @@
     "@comforge/dispatch": "0.10.0",
     "@comforge/knowledge": "0.1.2",
     "@comforge/validation": "0.8.0",
-    "@comforge/verification": "0.1.0"
+    "@comforge/verification": "0.2.0"
   },
   "peerDependenciesMeta": {
     "@comforge/artifacts": {
