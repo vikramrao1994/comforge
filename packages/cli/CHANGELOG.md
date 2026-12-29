@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.31.0
+
+- comforge verification for models of your own: list, check --scope consumer or --model, and build, which makes their engine and registers nothing. --scope all stays Comforge's models. Needs @comforge/verification 0.2.0.
+- Its optional peer is @comforge/verification 0.2.0.
+
 ## 0.30.0
 
 - comforge verification compares what was read with the commit's own contents, claims only the rules that were asked, says what the policy let pass and what contained the engine, and ends the engine with the command.
