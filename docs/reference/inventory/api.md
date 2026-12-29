@@ -1099,7 +1099,6 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `MODEL_PROTOCOL` | constant | — |
 | `MODEL_PROVED` | constant | All that a proof of a model says of itself. |
 | `MODEL_REASONS` | constant | Why a model is not proved, beyond the reasons that the built-in models have. |
-| `MODEL_REASONS_OF` | constant | Which reasons go with an outcome that is neither a proof nor a counterexample. |
 | `MODEL_REPORT_SCHEMA` | constant | — |
 | `MODEL_RUN_SCHEMA` | constant | — |
 | `ModelReportSchema` | schema | — |
@@ -1127,14 +1126,12 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `chooseEngine` | function | The owner's engine for a pack, built from exactly these sources. |
 | `compareModelReports` | function | What two reports about one model say differently. |
 | `compareReports` | function | — |
-| `contradicts` | function | Whether the engine answered, and not what the description says. |
 | `createEngine` | function | — |
 | `createModelEngine` | function | — |
 | `enginesPath` | function | — |
 | `exitStatus` | function | Exit statuses, aligned with comforge's own: 0 all proved, 1 a counterexample, 4 anything less. |
 | `generateCase` | function | Every second case is of several languages. |
 | `graphSays` | function | — |
-| `guardHolds` | function | A counterexample about something else shows nothing about this guard. |
 | `inputDigest` | function | Identifies a question: the same digest is the same facts, model, bounds and limits. |
 | `isCurrent` | function | Whether a stored report is about exactly this head, question and engine: else it is stale. |
 | `isSource` | function | Whether a file of the engine's folder is one of its sources: names that begin with a dot are not. |
