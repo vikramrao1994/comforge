@@ -2,8 +2,6 @@
  * Issue #236: reports about models that a repository brings itself. Studio knows none of these models, so it
  * shows their own words, and refuses a file that contradicts itself.
  */
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, test } from "vitest";
@@ -13,7 +11,12 @@ import { handoffText, labelOf, parseRun, useOpenedReports } from "../verificatio
 import RepositoryVerification from "../views/repository/RepositoryVerification.vue";
 
 /** What the real engine said of examples/verification-consumer. */
-const SAMPLE = readFileSync(path.join(import.meta.dirname, "../../../../packages/verification/test/sample-model-report.json"), "utf8");
+const SAMPLE = Object.values(
+  import.meta.glob("../../../../packages/verification/test/sample-model-report.json", { query: "?raw", import: "default", eager: true }) as Record<
+    string,
+    string
+  >,
+)[0] as string;
 // biome-ignore lint/suspicious/noExplicitAny: a test spoils any part of it
 type Any = any;
 const changed = (change: (file: Any, first: Any) => void): string => {

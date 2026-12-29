@@ -10,7 +10,7 @@ import {
   MAX_STEPS,
   OUTCOMES,
   type VerificationRun,
-} from "./verification.ts";
+} from "./verificationForm.ts";
 
 export const MODEL_RUN = "comforge-model-run/v1";
 const PROVED =

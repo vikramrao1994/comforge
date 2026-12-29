@@ -31,7 +31,7 @@ One task per page, with the steps, real output and fixes: [all guides](guides/RE
   [block security regressions](guides/secure-agent-changes.md)
 - [Govern agent writes](guides/govern-writes.md) · [run an initiative test-first](guides/run-test-first.md) ·
   [verify evidence](guides/verify-evidence.md) ·
-  [exchange files between agents](guides/exchange-artifacts.md) ·
+  [exchange files between agents](guides/exchange-artifacts.md) · [check models of your own rules](guides/verify-your-own-models.md) ·
   [run authorized work with a local agent dispatcher](guides/local-dispatch.md) ·
   [run it from the desktop application](guides/dispatcher-desktop.md)
 - Agent setup: [Claude Code](integrations/claude-code.md) · [Codex](integrations/codex.md) ·
@@ -57,7 +57,7 @@ How it works and why: [architecture](concepts/architecture.md) ·
 
 Exact and complete: [CLI](reference/cli.md) · [MCP](reference/mcp.md) ·
 [TypeScript API](reference/api.md) · [configuration](reference/configuration.md) ·
-[errors and exit codes](reference/errors.md) · [verification models](reference/verification-models.md) · [compatibility](reference/compatibility.md) ·
+[errors and exit codes](reference/errors.md) · [verification models](reference/verification-models.md) and [your own](reference/consumer-models.md) · [compatibility](reference/compatibility.md) ·
 [core walkthrough](reference/core.md) · [which interface to use](reference/tool-selection.md) ·
 [capability registry](capabilities.json) (every command and tool, mapped to its guide, demo and
 limits) · [index](reference/README.md)
@@ -157,6 +157,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [self-governance-001](reports/self-governance-001.md),
 [knowledge-cd-001](reports/knowledge-cd-001.md),
 [verification-001](reports/verification-001.md),
+[verification-consumer-001](reports/verification-consumer-001.md),
 [validation-go-001](reports/validation-go-001.md),
 [validation-polyglot-hardening-001](reports/validation-polyglot-hardening-001.md),
 [homepage-002](reports/homepage-002.md),

@@ -1,7 +1,8 @@
 # Verification models
 
 What `comforge verification` (optional and experimental) asks, what each model leaves out, and which code each guard stands for.
-A proof is about the model within its bounds. Where a model and the code differ, the code is right.
+A proof is about the model within its bounds. Where a model and the code differ, the code is right. A repository can bring
+[models of its own](consumer-models.md).
 
 ## Outcomes
 

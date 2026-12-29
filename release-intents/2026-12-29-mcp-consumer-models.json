@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "minor",
+  "summary": "comforge_artifact_content reads reports about a repository's own verification models as claims, with their bounds and guards. Still nothing is started over MCP. Uses @comforge/cli 0.31.0.",
+  "breaking": null,
+  "covers": []
+}

@@ -252,10 +252,15 @@ and pinned ([setup](../../packages/verification/README.md#set-it-up)), and it is
 | `verification check --scope policy`, `--scope dispatcher`, `--scope all` | the bounded models, or everything | nothing |
 | `verification compare` | both engines on this repository's graph and on small random ones; a disagreement comes with the smallest graph that has it | nothing |
 | `verification compare --seed 7 --cases 500` | another series of random graphs, and how many (default 232 and 100, at most 5,000) | nothing |
+| `verification list` | what can be asked: Comforge's models, those of `comforge.models.json`, and which registered engine would answer. Starts nothing | nothing |
+| `verification check --scope consumer` | all models of `comforge.models.json`, each with every guard left out once | nothing |
+| `verification check --model ID,ID` | exactly these models of it; one that is not there fails the command | nothing |
+| `verification build [ENGINE] --archive FILE --out FILE` | builds the engine of those models with the pinned compiler, and prints what the owner may register | the engine at `--out`, outside the repository |
 
 Exit statuses: `0` only if everything asked was proved, or both engines agreed; `1` a counterexample or a disagreement; `4`
 anything else, a disabled or missing engine included. What each answer means, and what the models leave out:
-[verification models](verification-models.md).
+[verification models](verification-models.md) and, for models of your own, [their reference](consumer-models.md). `--scope all` does
+not include those.
 
 ## Repository health audits
 

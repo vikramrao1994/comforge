@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "comforge verification for models of your own: list, check --scope consumer or --model, and build, which makes their engine and registers nothing. --scope all stays Comforge's models. Needs @comforge/verification 0.2.0.",
+  "breaking": null,
+  "covers": []
+}

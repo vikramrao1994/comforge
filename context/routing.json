@@ -121,12 +121,16 @@
         "bounded model",
         "blood engine",
         "independent oracle",
-        "comforge verification"
+        "comforge verification",
+        "consumer model",
+        "comforge.models.json"
       ],
       "files": [
         "packages/verification/src",
         "packages/verification/engine",
         "packages/cli/src/commands/verification.ts",
+        "packages/cli/src/commands/verificationModels.ts",
+        "examples/verification-consumer",
         "tests/verification/conformance.test.ts"
       ],
       "skills": [
@@ -135,10 +139,12 @@
       ],
       "docs": [
         "docs/reference/verification-models.md",
-        "docs/decisions/0018-optional-verification-engine.md"
+        "docs/reference/consumer-models.md",
+        "docs/decisions/0018-optional-verification-engine.md",
+        "docs/decisions/0019-consumer-models.md"
       ],
       "validation": [
-        "bun test --isolate packages/verification/test packages/cli/test/verificationEngine.test.ts tests/verification"
+        "bun test --isolate packages/verification/test packages/cli/test/verificationEngine.test.ts packages/cli/test/verificationModels.test.ts tests/verification"
       ]
     },
     "repository-health": {

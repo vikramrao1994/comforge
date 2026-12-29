@@ -1079,21 +1079,41 @@ Every runtime export of every published subpath. Types are exported alongside an
 | Export | Kind | Summary |
 |---|---|---|
 | `BoundsSchema` | schema | — |
+| `COMPILER` | constant | — |
+| `COMPILER_ARCHIVES` | constant | The compiler's archives, from its own release page. |
 | `ENGINE` | constant | The engine this version was written against. |
+| `ENGINES_SCHEMA` | constant | — |
 | `ENGINE_STATES` | constant | — |
 | `EVIDENCE_LIMITS` | constant | — |
+| `EnginesSchema` | schema | — |
 | `GRAPH_SAYS` | constant | What a proof about a graph says of each rule that was asked. |
 | `GraphInputSchema` | schema | — |
+| `GuardResultSchema` | schema | — |
 | `INPUT_SCHEMA` | constant | — |
 | `InputSchema` | schema | — |
 | `LimitsSchema` | schema | — |
+| `MODELS_FILE` | constant | — |
+| `MODELS_SCHEMA` | constant | — |
 | `MODEL_IDS` | constant | — |
+| `MODEL_LIMITS` | constant | — |
+| `MODEL_PROTOCOL` | constant | — |
+| `MODEL_PROVED` | constant | All that a proof of a model says of itself. |
+| `MODEL_REASONS` | constant | Why a model is not proved, beyond the reasons that the built-in models have. |
+| `MODEL_REPORT_SCHEMA` | constant | — |
+| `MODEL_RUN_SCHEMA` | constant | — |
+| `ModelReportSchema` | schema | — |
+| `ModelRunSchema` | schema | — |
+| `ModelSchema` | schema | — |
 | `OUTCOMES` | constant | — |
 | `PLATFORMS` | constant | Where upstream publishes a compiler that this repository's recipe was checked with. |
 | `PROTOCOL` | constant | The version of the JSON exchanged with the engine (engine/src/main.blood). |
+| `PackSchema` | schema | — |
 | `QUESTIONS` | constant | — |
 | `REASONS` | constant | Why a result is not a proof, for a program; `detail` says it in words. |
+| `REDUNDANT` | constant | What a guard is expected to be when another one makes its loss harmless. |
 | `REPORT_SCHEMA` | constant | — |
+| `RESERVED_NAMESPACES` | constant | Names that belong to the models of Comforge itself. |
+| `RegistrationSchema` | schema | One program that the owner lets answer for models of a repository. |
 | `ReportSchema` | schema | — |
 | `SCOPES` | constant | — |
 | `SETTINGS_SCHEMA` | constant | — |
@@ -1101,22 +1121,42 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `VERIFICATION_VERSION` | constant | This package's version; the release version step rewrites it. |
 | `WitnessStepSchema` | schema | — |
 | `accountHome` | function | The home that the system has for this user: `HOME` is a variable, and a variable chooses no program. |
+| `buildModelEngine` | function | — |
 | `cacheKey` | function | What a stored result may be reused for: only the same question asked of the same engine. |
+| `chooseEngine` | function | The owner's engine for a pack, built from exactly these sources. |
+| `compareModelReports` | function | What two reports about one model say differently. |
 | `compareReports` | function | — |
+| `contradicts` | function | Whether the engine answered, and not what the description says. |
 | `createEngine` | function | — |
+| `createModelEngine` | function | — |
+| `enginesPath` | function | — |
 | `exitStatus` | function | Exit statuses, aligned with comforge's own: 0 all proved, 1 a counterexample, 4 anything less. |
 | `generateCase` | function | Every second case is of several languages. |
 | `graphSays` | function | — |
+| `guardHolds` | function | A counterexample about something else shows nothing about this guard. |
 | `inputDigest` | function | Identifies a question: the same digest is the same facts, model, bounds and limits. |
 | `isCurrent` | function | Whether a stored report is about exactly this head, question and engine: else it is stale. |
 | `listedRepository` | function | A repository that is only a list of names, for judging a generated graph with an engine that asks one. |
 | `looksLikeEvidence` | function | A model checker's report by its look, so that any other file is left alone. |
+| `modelClaims` | function | What a reader wants to know of one model, without its states. |
+| `modelDigest` | function | Identifies a model with everything that is claimed of it. |
+| `modelExitStatus` | function | 0: every model proved with every guard as declared. |
+| `modelInputDigest` | function | Digest of a question about a model: the same digest is the same model, commit, sources and limits. |
+| `modelRunOutcome` | function | — |
+| `packDigest` | function | Identifies a pack with its engine and all of its models. |
+| `packageProblem` | function | Only standard input and output, and only the pinned checker: the compiler holds it to both. |
+| `parseModels` | function | — |
 | `projectGraph` | function | — |
+| `readEngines` | function | Reads the owner's file for the engines of consumer models. |
 | `readEvidence` | function | — |
-| `readSettings` | function | Reads the owner's file. |
+| `readModelRun` | function | `raw`: the parsed file. |
+| `readSettings` | function | Reads the owner's file for the built-in models. |
+| `readSources` | function | What an engine is built from: `package.blood`, `package.lock` and all of `src/`. |
 | `removeStages` | function | Removes every private copy; a later run makes a new one. |
 | `settingsPath` | function | Null when the system does not say where this user's home is: then there is no engine. |
 | `shrinkCase` | function | The smallest graph found that still disagrees: edges are taken away in halves, then quarters, down to one at a time, then the files that no edge needs. |
+| `sourceDigest` | function | One digest of everything an engine is built from, and of the module that is its program. |
+| `walkReference` | function | — |
 
 <a id="comforgecli-0182"></a>
 

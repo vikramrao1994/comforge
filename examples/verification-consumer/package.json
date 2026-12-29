@@ -2,7 +2,7 @@
   "name": "acme-verification-consumer",
   "version": "0.0.0",
   "private": true,
-  "description": "Independent example consumer of @comforge/verification: a graph projected and compared, a missing engine told apart from a proof, and a stale report recognized, with synthetic data and no engine.",
+  "description": "Independent example consumer of @comforge/verification: a graph projected and compared, a missing engine told apart from a proof, a stale report recognized, and two models of its own with the sources of their engine. Synthetic data; it runs without an engine.",
   "type": "module",
   "scripts": {
     "start": "node src/main.ts",
