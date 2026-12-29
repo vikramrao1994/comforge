@@ -13,7 +13,8 @@ program, a limit or a permission, and an unknown field is refused.
 |---|---|
 | `namespace` | every model id of the pack begins with it. `comforge`, `graph`, `policy` and `dispatcher` are reserved |
 | `engine.id`, `engine.version` | which engine is asked, and what it must call itself in each answer |
-| `engine.source`, `engine.main` | the folder that it is built from (`package.blood`, `package.lock`, `src/`) and the module with its `main` |
+| `engine.source` | the folder that it is built from. Every file in it counts, but those whose name begins with a dot |
+| `engine.main` | only for an engine in Blood, which `verification build` needs: the module with its `main` |
 | `models[].id` | `<namespace>-<name>/v<number>`. A model that asks something else gets another number |
 | `models[].says` | what a proof of it says, in one line |
 | `models[].bounds` | how large the world of the model is. They stand in its source: they are told here, not sent |
@@ -38,7 +39,12 @@ flag, environment variable, configuration, MCP client or model names a program.
 | `compiler` | what built it, in the owner's words; reports repeat it |
 | `namespaces` | whose models it may answer for |
 | `packs` | optional: only descriptions with one of these digests (`verification list --json` has them) |
-| `containment` | `required` (the default): not started where the system cannot contain it. `optional`: started, and the report says `none` |
+| `containment` | `required` (the default): not started where the system cannot contain it. `optional`: contained where that works. `none`: never contained. Reports say what was used |
+
+Contained, a program gets the C library and nothing else. A compiled C or Blood program starts; a script, and in our trials on macOS
+a Go, Rust or Bun program, does not (`engine-crashed`). Such an engine needs `none`, and then only its author's word says that it stays
+away from the network and your files. For an engine that `verification build` did not make, write the entry by hand; `verification list --json` has
+the `source` digest.
 
 ## What counts as proved
 
@@ -51,14 +57,15 @@ something was allowed and something refused in it, and the loss of **every** gua
 | `counterexample` | the model itself can break an invariant; the report has the steps. Its guards are not asked about | 1 |
 | `inconclusive`, `guard-not-noticed` | without a guard nothing breaks, or something else does: the description or the model is wrong | 1 |
 | `inconclusive`, `guard-unresolved` | a run without a guard ended at a limit or in an error | 4 |
-| `inconclusive`: `state-limit`, `timeout`, `memory-limit`, `output-limit`, `cancelled`, `empty-subject` | not all was seen, or nothing was allowed or refused | 4 |
+| `inconclusive`: `state-limit`, `timeout`, `memory-limit`, `input-limit`, `output-limit`, `cancelled` | not all was seen | 4 |
+| `inconclusive`: `empty-subject`, `no-verdict` | nothing was allowed or nothing refused; or the engine itself says that it does not know | 4 |
 | `error`: `engine-missing`, `engine-stale`, `not-permitted` | no engine of that name, none built from these sources, or not for this namespace or pack | 4 |
 | `error`: `engine-changed`, `engine-crashed`, `engine-incompatible`, `malformed-reply`, `identity-mismatch`, `guard-mismatch` | the program is another, or its answer does not fit the question | 4 |
-| `unsupported`, `not-contained` | containment is required and this system has none | 4 |
+| `unsupported`: `not-contained`, `unsupported-semantics` | containment is required and this system has none; or the engine does not know the model | 4 |
 
 A run that asks nothing says `not-run`, with a state, and exits 4: `disabled`, `no-models`, `refused`, `unknown-model` or
-`not-this-commit` (the description or the engine's sources differ from the commit). For several models the status is 1 if any has
-1, else 0 only if all have 0. No other command changes, and `--scope all` stays the models of Comforge.
+`not-this-commit` (the configuration, the description or the engine's sources differ from the commit) or `cancelled`. The `outcome` of a run is
+`proved` (exit 0), `counterexample` or `disagreement` (a guard; both 1), `incomplete` or `not-run` (both 4). No other command changes, and `--scope all` stays the models of Comforge.
 
 ## The protocol
 
@@ -78,11 +85,15 @@ One JSON object on stdin, one on stdout, then the engine ends with status 0. A q
 | `reason` | why it is less than a proof; empty otherwise |
 | `property` | the broken invariant, bare or after `custom:`; empty otherwise |
 | `guards` | all guards of the model, the same in each answer |
-| `states`, `transitions`, `depth` | what was seen |
-| `allowed`, `refused` | in how many states what the model is about was allowed, and refused |
+| `states`, `transitions`, `depth` | what was seen; `depth` is at most `states` |
+| `allowed`, `refused` | in how many states what the model is about was allowed, and refused. Both above 0 for a proof, also without a `redundant` guard |
 | `witness` | for a counterexample: `{ "action": "", "state": "{…}" }` for the start, then one for each step. A state is JSON as text |
 
-An engine gets no argument, no environment, no network and no file where the system can contain it. Any language will do; the
+At `max_states` an engine stops and answers `inconclusive` with `states` equal to it. Names of invariants, guards and models are lower case
+with hyphens, at most 60 characters. An action has at most 300 characters, a state 65,536 and is a JSON object, a witness 10,000 steps.
+All text is plain: no line break and no control character. What does not fit is `malformed-reply`, and the report says where.
+
+An engine gets no argument and no environment, and is [contained](#the-owners-file) unless the owner says otherwise. The
 [example](../../examples/verification-consumer/models/) is in Blood, whose compiler `verification build` pins.
 
 ## The report
@@ -91,7 +102,10 @@ An engine gets no argument, no environment, no network and no file where the sys
 about, and a `comforge-model-report/v1` for each model with its whole description, the digests of the question, the sources and
 the program, what contained it, the guards, the steps, and the time and memory of that run. `readEvidence`, `comforge_artifact_content`
 and Comforge Studio read it as a claim: a file that contradicts itself is refused, and one that does not may still be made up.
-`isCurrent` says whether it is of this commit, question and program.
+`isCurrent` says whether it is of this commit, question and program. Studio does not check the digests, and says so.
+
+From TypeScript, `createModelEngine` takes the commit as you give it and does not read `comforge.config.json`. Whoever calls it makes sure that the
+files are those of that commit; the command does.
 
 ## Limits
 

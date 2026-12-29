@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { containment } from "../src/containment.ts";
 import {
@@ -11,7 +19,9 @@ import {
   isCurrent,
   MODEL_RUN_SCHEMA,
   type ModelReport,
+  modelDigest,
   modelExitStatus,
+  modelInputDigest,
   modelRunOutcome,
   packageProblem,
   packDigest,
@@ -19,6 +29,7 @@ import {
   readEngines,
   readEvidence,
   readModelRun,
+  readModels,
   readSources,
   removeStages,
   sourceDigest,
@@ -138,8 +149,6 @@ describe("what a repository says of its models", () => {
     rmSync(path.join(dir, "models/src/link.blood"));
     symlinkSync(path.join(dir, "models"), path.join(dir, "elsewhere"));
     expect(() => readSources(dir, "elsewhere")).toThrow("behind a link");
-    rmSync(path.join(dir, "models/package.lock"));
-    expect(() => readSources(dir, "models")).toThrow();
     expect(() => readSources(dir, "../models")).toThrow();
   });
 });
@@ -419,6 +428,27 @@ describe("somebody else's report", () => {
     const stopped = await asking(() => ({ stopped: "timeout", detail: "" }));
     expect(readModelRun(file([stopped]))).toMatchObject({ ok: true });
 
+    const guard = (expected: string, over: object): ModelReport => ({
+      ...good,
+      guards: good.guards.map((g) => (g.expected === expected ? { ...g, ...over } : g)),
+    });
+    /** A proof of a model that no description may have, with digests that fit. */
+    const posing = (over: Partial<ModelReport["model"]>, namespace: string): ModelReport => {
+      const model = { ...good.model, ...over };
+      const template = good.guards[0] as ModelReport["guards"][number];
+      const r: ModelReport = {
+        ...good,
+        namespace,
+        model,
+        modelDigest: modelDigest(model),
+        guards: Object.entries(model.guards).map(([name, expected]) =>
+          expected === "redundant"
+            ? { ...template, name, expected, outcome: "proved", property: null, steps: 0 }
+            : { ...template, name, expected, property: expected },
+        ),
+      };
+      return { ...r, inputDigest: modelInputDigest(r) };
+    };
     const [g0, ...rest] = good.guards;
     const forged: [string, object][] = [
       ["another outcome", file([bad], { outcome: "proved" })],
@@ -446,6 +476,24 @@ describe("somebody else's report", () => {
       ["asked and not asked", file([good], { notAsked: [DOWNLOAD] })],
       ["something more", file([good], { approved: true })],
       ["an authority", file([good], { advisory: false })],
+      // What a review of the first version found to be accepted.
+      ["a guard proved without a state", file([guard("redundant", { states: 0 })])],
+      ["a guard proved at a limit", file([guard("redundant", { reason: "timeout" })])],
+      [
+        "a guard found by a crash",
+        file([guard("sent-twice", { reason: "engine-crashed", states: 0, steps: 0 })]),
+      ],
+      ["a guard with more states than allowed", file([guard("sent-twice", { states: 9e9 })])],
+      ["deeper than its states", file([{ ...good, depth: 1e9 }])],
+      ["a counterexample without an engine", file([{ ...bad, reason: "engine-missing" }])],
+      ["a missing engine that ran", file([{ ...stopped, reason: "engine-missing", states: 3 }])],
+      ["guards that nobody asked about", file([{ ...stopped, reason: "guard-not-noticed" }])],
+      ["only redundant guards", file([posing({ guards: { x: "redundant" } }, "acme")])],
+      ["a model of Comforge", file([posing({ id: "dispatcher-lifecycle/v1" }, "dispatcher")])],
+      [
+        "an invariant twice",
+        file([posing({ invariants: ["a", "a"], guards: { x: "a" } }, "acme")]),
+      ],
       ["nothing", file([])],
     ];
     for (const [what, f] of forged)
@@ -453,11 +501,75 @@ describe("somebody else's report", () => {
   });
 });
 
+describe("what a review of the first version found", () => {
+  test("an engine cannot draw lines or turn text around in what a terminal shows", async () => {
+    for (const reason of ["x\n  acme-download/v1: proved", "a\u009b2J", "a\u202eb"]) {
+      const r = await asking(() => ({ outcome: "unsupported", reason }));
+      expect([r.reason, /[\n\u009b\u202e]/.test(r.detail)]).toEqual(["malformed-reply", false]);
+    }
+    const state = await asking(() => ({
+      outcome: "counterexample",
+      property: "sent-twice",
+      witness: [{ action: "", state: JSON.stringify({ x: "\u001b[2J" }) }],
+    }));
+    expect(state.reason).toBe("malformed-reply");
+  });
+  test("a counterexample with impossible numbers is none, also of a guard", async () => {
+    for (const over of [{ states: 0 }, { states: 9e9 }, { depth: 9e9 }]) {
+      const r = await asking((a) => (a.weaken === 4 ? over : {}));
+      expect([over, r.outcome, r.reason]).toEqual([over, "inconclusive", "guard-unresolved"]);
+      expect(r.detail).toContain("taken-once (malformed-reply)");
+    }
+    expect((await asking(() => ({ depth: 11 }))).reason).toBe("malformed-reply");
+  });
+  test("an author of an engine is told what does not fit, and which limit it was not", async () => {
+    const detail = async (over: object) => (await asking(() => ({ ...over }))).detail;
+    expect(await detail({ more: 1 })).toContain("more");
+    expect(await detail({ property: null })).toContain("property");
+    expect(await detail({ guards: ["taken_once"] })).toContain("guards.0");
+    const own = await asking(() => ({ outcome: "inconclusive", reason: "I gave up" }));
+    expect([own.reason, own.detail]).toEqual(["no-verdict", "I gave up"]);
+  });
+  test("the owner is told which file, and what is wrong in it", async () => {
+    const said = async (enginesFile_: string) =>
+      (await asking(undefined, { enginesFile: enginesFile_ })).detail;
+    expect(await said("/nonexistent/engines.json")).toContain("/nonexistent/engines.json does not");
+    expect(await said(enginesFile([registration({ sha256: "x" })]))).toContain("engines.0.sha256");
+    expect(await said(enginesFile([registration(), registration()]))).toContain("there twice");
+  });
+  test("a description behind a link, or too large, is not read", () => {
+    const dir = checkout();
+    const file = path.join(dir, "comforge.models.json");
+    rmSync(file);
+    expect(readModels(dir)).toBeNull();
+    symlinkSync("/dev/random", file);
+    expect(readModels(dir)?.read).toMatchObject({ ok: false });
+    rmSync(file);
+    writeFileSync(file, " ".repeat(300_000));
+    expect(readModels(dir)?.read).toMatchObject({ ok: false });
+  });
+  test("an engine in another language needs none of Blood's files; hidden files are no sources", () => {
+    const dir = place();
+    mkdirSync(path.join(dir, "engine"));
+    writeFileSync(path.join(dir, "engine/engine.c"), "int main() {}\n");
+    const before = sourceDigest(undefined, readSources(dir, "engine"));
+    writeFileSync(path.join(dir, "engine/.DS_Store"), "x");
+    expect(sourceDigest(undefined, readSources(dir, "engine"))).toBe(before);
+  });
+  test("a run that asked nothing says so to a reader", () => {
+    const run = { schema: MODEL_RUN_SCHEMA, action: "check", state: "unknown-model", results: [] };
+    expect(readEvidence(JSON.stringify(run))).toEqual({
+      state: "unreadable",
+      why: "nothing was asked in that run: unknown-model",
+    });
+  });
+});
+
 describe("building an engine", () => {
   const build = (over: Partial<Parameters<typeof buildModelEngine>[0]> = {}) => {
     const r = buildModelEngine({
       checkout: EXAMPLE,
-      pack: PACK,
+      packs: [PACK],
       archive: path.join(EXAMPLE, "comforge.models.json"),
       out: path.join(place(), "engine"),
       platform: "linux-x64",
@@ -476,16 +588,22 @@ describe("building an engine", () => {
     const at = (f: string) => readFileSync(path.join(EXAMPLE, "models", f), "utf8");
     const [manifest, lock] = [at("package.blood"), at("package.lock")];
     expect(packageProblem(manifest, lock)).toBeNull();
-    for (const caps of [
-      "[.Stdio, .Net]",
-      "[.Net]",
-      "[]",
-      "[.Stdio] // caps: [.Stdio]\ncaps: [.Fs]",
-    ])
-      expect(packageProblem(manifest.replace("[.Stdio]", caps), lock)).toContain("caps");
-    expect(packageProblem(manifest.replace("caps: [.Stdio]", "// caps: [.Stdio]"), lock)).toContain(
-      "caps",
-    );
+    for (const [from, to] of [
+      ["[.Stdio]", "[.Stdio, .Net]"],
+      ["[.Stdio]", "[]"],
+      ["caps: [.Stdio]", "// caps: [.Stdio]"],
+      ["caps: [.Stdio]", "/* caps: [.Stdio] */ caps: [.Fs]"],
+      ['name: "acme"', 'name: "a//b", caps: [.Stdio, .Net], note: "x"'],
+      ["source: .Blood }", 'source: .Blood }, Dep { name: "more", source: .Git }'],
+      ["0.0.25", "0.0.26"],
+    ] as const) {
+      expect(manifest).toContain(from);
+      expect(packageProblem(manifest.replace(from, to), lock)).toContain("caps");
+    }
+    const second =
+      '} LockedDep { url: "http://evil.example/x.git" commit: "eee" hash: "blake3:00" }';
+    expect(packageProblem(manifest, lock.replace(/\}/, second))).toContain("pin");
+    expect(packageProblem(manifest, lock.replace("anomalyco", "somebody"))).toContain("pin");
     expect(packageProblem(manifest, lock.replace(ENGINE.commit, "0".repeat(40)))).toContain("pin");
     expect(packageProblem(manifest, "")).toContain("pin");
   });

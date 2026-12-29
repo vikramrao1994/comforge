@@ -4,18 +4,25 @@
  * is checked is that the report does not contradict itself. Nothing is run.
  */
 import { count, list, no, object, text, texts } from "./reportText.ts";
-import {
-  type Answer,
-  containedBy,
-  MAX_STEPS,
-  OUTCOMES,
-  type VerificationRun,
-} from "./verificationForm.ts";
+import { type Answer, containedBy, OUTCOMES, type VerificationRun } from "./verificationForm.ts";
 
 export const MODEL_RUN = "comforge-model-run/v1";
 const PROVED =
   "the invariants hold in every state of the model within its bounds, and the loss of each guard has the effect that is declared";
 const REDUNDANT = "redundant";
+/** As many as the CLI writes at most; the view shows the first of them. */
+const MAX_STEPS = 10_000;
+/** The models of Comforge itself: a repository's own cannot pass for one of them. */
+const RESERVED = ["comforge", "dispatcher", "graph", "policy"];
+const REASONS: Record<string, string> = {
+  inconclusive:
+    "state-limit timeout memory-limit output-limit input-limit cancelled empty-subject no-verdict guard-not-noticed guard-unresolved",
+  unsupported: "unsupported-semantics not-contained",
+  error:
+    "engine-missing engine-stale not-permitted engine-changed engine-crashed engine-incompatible malformed-reply identity-mismatch guard-mismatch",
+};
+const fits = (outcome: string, reason: string | null) =>
+  reason !== null && (REASONS[outcome]?.split(" ").includes(reason) ?? false);
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const name = (v: unknown, what: string) => {
   const s = text(v, what, 60);
@@ -49,11 +56,19 @@ function answer(
   const id = text(model.id, "model", 80);
   if (!/^[a-z][a-z0-9-]*\/v[1-9]\d{0,3}$/.test(id) || !id.startsWith(`${namespace}-`))
     no("a model is outside its namespace");
+  if (RESERVED.some((n) => namespace === n || namespace.startsWith(`${n}-`)))
+    no("a model takes the name of one of Comforge's");
   const invariants = list(model.invariants, "invariants", 64).map((i) => name(i, "an invariant"));
   const declared = Object.entries(object(model.guards, "guards")).map(
     ([k, v]) => [name(k, "a guard"), name(v, "an invariant")] as const,
   );
   if (declared.length === 0 || declared.length > 64) no("a model has no guards, or too many");
+  if (new Set(invariants).size !== invariants.length || invariants.includes(REDUNDANT))
+    no("a model has an invariant twice");
+  if (declared.some(([, v]) => v !== REDUNDANT && !invariants.includes(v)))
+    no("a guard names an invariant that its model does not have");
+  if (declared.every(([, v]) => v === REDUNDANT))
+    no("a model has no guard whose loss would be noticed");
   const bounds = Object.fromEntries(
     Object.entries(object(model.bounds, "bounds"))
       .slice(0, 32)
@@ -86,6 +101,18 @@ function answer(
         : found === "counterexample" && broke === expected;
     if (it.ok !== holds || (broke !== null && !invariants.includes(broke)))
       no("a report judges a guard wrongly");
+    const [seen, steps] = [count(it.states, "states"), count(it.steps, "steps")];
+    const numbers =
+      found === "proved" || found === "counterexample"
+        ? it.reason === null &&
+          seen > 0 &&
+          seen <= limit &&
+          steps < seen &&
+          (found === "proved" ? broke === null && steps === 0 : broke !== null)
+        : fits(found, it.reason === null ? null : text(it.reason, "reason", 60)) &&
+          broke === null &&
+          steps === 0;
+    if (!numbers) no("a guard's outcome and its numbers disagree");
     return {
       name: name(it.name, "a guard"),
       expected,
@@ -104,6 +131,24 @@ function answer(
     (outcome !== "counterexample" && witness.length > 0)
   )
     no("a report has a counterexample without one");
+  if (count(p.depth, "depth") > states || Math.max(allowed, refused) > states)
+    no("a report's numbers do not fit each other");
+  if (
+    outcome === "counterexample" &&
+    (reason !== null || complete || states === 0 || states > limit || witness.length > states)
+  )
+    no("a report has a counterexample that is none");
+  if (
+    !complete &&
+    outcome !== "counterexample" &&
+    (!fits(outcome, reason) || reason?.startsWith("guard-not") || reason === "guard-unresolved")
+  )
+    no("a report has an outcome without its reason");
+  if (
+    ["engine-missing", "engine-stale", "not-permitted", "not-contained"].includes(reason ?? "") &&
+    (states > 0 || engine.containment !== null)
+  )
+    no("a report has states and no engine");
   if (complete !== guards.length > 0) no("a report's guards do not fit its walk");
   const named = new Map(guards.map((g) => [g.name, g.expected]));
   if (
@@ -194,6 +239,7 @@ export function modelRun(r: Record<string, unknown>): VerificationRun {
     outcome,
     state,
     detail: text(r.detail ?? "", "detail"),
+    notAsked: list(r.notAsked ?? [], "notAsked", 1024).map((m) => text(m, "a model", 80)),
     answers: results.map(({ missed: _, from: __, ...a }) => a),
   };
 }

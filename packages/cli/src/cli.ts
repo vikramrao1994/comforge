@@ -88,7 +88,7 @@ interface Parsed {
  * Flags that may be given more than once. Each value is kept whole: `--expect-test` takes one
  * full test identity, commas and all. In the `--flag=value` form the value may start with `--`.
  */
-const REPEATABLE_FLAGS = new Set(["--expect-test"]);
+const REPEATABLE_FLAGS = new Set(["--expect-test", "--model"]);
 
 const VALUE_FLAGS = new Set([
   "--grant",
@@ -729,7 +729,12 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         fail("usage", "--model applies to verification check");
       if (action !== "build" && (p.flags.has("--archive") || p.flags.has("--out")))
         fail("usage", "--archive and --out apply to verification build");
-      const models = p.flags.has("--model") ? strs(p, "--model") : undefined;
+      // Every one that was named: a gate must not lose a model because the flag was given twice.
+      const models = p.lists
+        .get("--model")
+        ?.flatMap((m) => m.split(","))
+        .map((m) => m.trim())
+        .filter(Boolean);
       if (models?.length === 0) fail("usage", "--model takes one or more model ids, with commas");
       return verification(rt, {
         action: action as (typeof VERIFICATION_ACTIONS)[number],

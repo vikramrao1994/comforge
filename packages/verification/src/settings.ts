@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { Name } from "./wire.ts";
+import { firstIssue, Name } from "./wire.ts";
 
 export const SETTINGS_SCHEMA = "comforge-verification-engine/v1";
 export const SettingsSchema = z
@@ -91,8 +91,8 @@ function owned<T>(
   let value: T;
   try {
     value = schema.parse(JSON.parse(readFileSync(file, "utf8")));
-  } catch {
-    return refused(`the settings do not follow ${schema.name}`);
+  } catch (error) {
+    return refused(`the settings do not follow ${schema.name}: ${firstIssue(error)}`);
   }
   if (checkout !== null) {
     const root = real(checkout);
@@ -132,8 +132,11 @@ export const RegistrationSchema = z
     namespaces: z.array(Name).min(1).max(16),
     /** Left out: any description of those namespaces. Otherwise only packs with one of these digests. */
     packs: z.array(Digest).min(1).max(64).optional(),
-    /** `required`: where the system cannot contain it, it is not started. */
-    containment: z.enum(["required", "optional"]).default("required"),
+    /**
+     * `required`: where the system cannot contain it, it is not started. `optional`: contained where that
+     * works. `none`: never contained, for a program that needs more than the C library to start.
+     */
+    containment: z.enum(["required", "optional", "none"]).default("required"),
   })
   .strict();
 export type Registration = z.infer<typeof RegistrationSchema>;
@@ -142,7 +145,7 @@ export const EnginesSchema = z
   .strict()
   .refine(
     ({ engines }) => new Set(engines.map((e) => `${e.id} ${e.source}`)).size === engines.length,
-    "one engine is named twice for the same sources",
+    "one engine is there twice for the same sources",
   );
 
 export const enginesPath = (home: string | null = accountHome()): string | null =>

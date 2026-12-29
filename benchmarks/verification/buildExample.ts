@@ -19,8 +19,6 @@ if (!archive || !out) throw new Error("an archive and an output file are require
 const checkout = path.join(import.meta.dir, "../../examples/verification-consumer");
 const read = parseModels(readFileSync(path.join(checkout, MODELS_FILE), "utf8"));
 if (!read.ok) throw new Error(read.problem);
-const [pack] = read.packs;
-if (!pack) throw new Error("the example has no models");
-const built = buildModelEngine({ checkout, pack, archive, out: path.resolve(out) });
+const built = buildModelEngine({ checkout, packs: read.packs, archive, out: path.resolve(out) });
 if (!built.ok) throw new Error(built.problem);
 console.log(JSON.stringify(built.registration, null, 2));

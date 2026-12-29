@@ -1,0 +1,161 @@
+phase,commit,command,sample,elapsedMs,peakRssMiB,exitCode
+now,02c573d99071,architecture validate --json,0,1760.20,559.9,1
+0.30.0,,architecture validate --json,0,1758.58,571.9,1
+0.30.0,,architecture validate --json,1,1758.34,528.2,1
+now,02c573d99071,architecture validate --json,1,1806.84,580.5,1
+now,02c573d99071,architecture validate --json,2,1730.23,573.0,1
+0.30.0,,architecture validate --json,2,1696.85,629.4,1
+0.30.0,,architecture validate --json,3,1962.60,578.4,1
+now,02c573d99071,architecture validate --json,3,1765.42,580.3,1
+now,02c573d99071,architecture validate --json,4,1868.05,573.4,1
+0.30.0,,architecture validate --json,4,1847.69,571.9,1
+0.30.0,,architecture validate --json,5,1805.29,571.6,1
+now,02c573d99071,architecture validate --json,5,1750.54,536.0,1
+now,02c573d99071,architecture validate --json,6,1825.41,557.4,1
+0.30.0,,architecture validate --json,6,1771.81,581.7,1
+0.30.0,,architecture validate --json,7,1845.71,544.2,1
+now,02c573d99071,architecture validate --json,7,1811.15,565.0,1
+now,02c573d99071,architecture validate --json,8,1734.79,569.1,1
+0.30.0,,architecture validate --json,8,1851.15,576.1,1
+0.30.0,,architecture validate --json,9,1787.46,548.7,1
+now,02c573d99071,architecture validate --json,9,1681.00,517.2,1
+now,02c573d99071,architecture validate --json,10,1791.03,559.8,1
+0.30.0,,architecture validate --json,10,1818.55,560.5,1
+0.30.0,,architecture validate --json,11,1814.14,576.3,1
+now,02c573d99071,architecture validate --json,11,1921.06,571.9,1
+now,02c573d99071,architecture validate --json,12,1847.54,585.6,1
+0.30.0,,architecture validate --json,12,1719.87,578.0,1
+0.30.0,,architecture validate --json,13,1756.00,564.9,1
+now,02c573d99071,architecture validate --json,13,1752.53,567.1,1
+now,02c573d99071,architecture validate --json,14,1747.94,540.9,1
+0.30.0,,architecture validate --json,14,1778.21,527.2,1
+0.30.0,,architecture validate --json,15,1808.89,574.0,1
+now,02c573d99071,architecture validate --json,15,1720.65,526.9,1
+now,02c573d99071,architecture validate --json,16,1743.31,589.2,1
+0.30.0,,architecture validate --json,16,1674.23,601.0,1
+0.30.0,,architecture validate --json,17,1845.94,523.7,1
+now,02c573d99071,architecture validate --json,17,1797.90,584.4,1
+now,02c573d99071,architecture validate --json,18,1737.00,588.0,1
+0.30.0,,architecture validate --json,18,1812.76,544.3,1
+0.30.0,,architecture validate --json,19,1684.24,590.8,1
+now,02c573d99071,architecture validate --json,19,1700.89,606.8,1
+now,02c573d99071,hygiene validate --json,0,2027.98,342.1,0
+0.30.0,,hygiene validate --json,0,1571.28,346.3,0
+0.30.0,,hygiene validate --json,1,1486.45,377.6,0
+now,02c573d99071,hygiene validate --json,1,1684.53,342.8,0
+now,02c573d99071,hygiene validate --json,2,1488.62,382.4,0
+0.30.0,,hygiene validate --json,2,1898.07,337.7,0
+0.30.0,,hygiene validate --json,3,1492.71,372.7,0
+now,02c573d99071,hygiene validate --json,3,1476.25,361.5,0
+now,02c573d99071,hygiene validate --json,4,1733.76,348.3,0
+0.30.0,,hygiene validate --json,4,1514.99,353.0,0
+0.30.0,,hygiene validate --json,5,1464.04,381.1,0
+now,02c573d99071,hygiene validate --json,5,1619.37,355.5,0
+now,02c573d99071,hygiene validate --json,6,1651.51,354.0,0
+0.30.0,,hygiene validate --json,6,1516.76,392.1,0
+0.30.0,,hygiene validate --json,7,1882.79,323.0,0
+now,02c573d99071,hygiene validate --json,7,1496.02,380.0,0
+now,02c573d99071,hygiene validate --json,8,1471.88,373.9,0
+0.30.0,,hygiene validate --json,8,1663.37,344.3,0
+0.30.0,,hygiene validate --json,9,1568.47,349.3,0
+now,02c573d99071,hygiene validate --json,9,1604.98,348.8,0
+now,02c573d99071,hygiene validate --json,10,1546.32,362.0,0
+0.30.0,,hygiene validate --json,10,1489.22,378.9,0
+0.30.0,,hygiene validate --json,11,1498.28,377.5,0
+now,02c573d99071,hygiene validate --json,11,1501.89,378.5,0
+now,02c573d99071,hygiene validate --json,12,1553.37,343.3,0
+0.30.0,,hygiene validate --json,12,1495.57,382.6,0
+0.30.0,,hygiene validate --json,13,1585.02,357.1,0
+now,02c573d99071,hygiene validate --json,13,1633.84,337.8,0
+now,02c573d99071,hygiene validate --json,14,1639.81,336.3,0
+0.30.0,,hygiene validate --json,14,1558.13,350.3,0
+0.30.0,,hygiene validate --json,15,1497.95,383.2,0
+now,02c573d99071,hygiene validate --json,15,1530.93,368.8,0
+now,02c573d99071,hygiene validate --json,16,2024.03,326.3,0
+0.30.0,,hygiene validate --json,16,1644.09,352.6,0
+0.30.0,,hygiene validate --json,17,1457.38,356.4,0
+now,02c573d99071,hygiene validate --json,17,1526.59,352.5,0
+now,02c573d99071,hygiene validate --json,18,1586.70,342.3,0
+0.30.0,,hygiene validate --json,18,1538.78,339.0,0
+0.30.0,,hygiene validate --json,19,1557.81,378.4,0
+now,02c573d99071,hygiene validate --json,19,1713.67,347.4,0
+now,02c573d99071,--version,0,53.96,51.3,0
+0.30.0,,--version,0,61.44,53.2,0
+0.30.0,,--version,1,55.43,52.5,0
+now,02c573d99071,--version,1,55.46,52.9,0
+now,02c573d99071,--version,2,56.68,51.7,0
+0.30.0,,--version,2,52.88,49.8,0
+0.30.0,,--version,3,55.45,51.6,0
+now,02c573d99071,--version,3,55.41,52.0,0
+now,02c573d99071,--version,4,56.85,51.8,0
+0.30.0,,--version,4,56.57,50.9,0
+0.30.0,,--version,5,57.20,50.6,0
+now,02c573d99071,--version,5,58.14,52.8,0
+now,02c573d99071,--version,6,54.94,51.8,0
+0.30.0,,--version,6,58.18,49.7,0
+0.30.0,,--version,7,54.37,51.4,0
+now,02c573d99071,--version,7,56.65,52.1,0
+now,02c573d99071,--version,8,55.46,51.5,0
+0.30.0,,--version,8,54.77,52.4,0
+0.30.0,,--version,9,57.05,52.4,0
+now,02c573d99071,--version,9,54.76,51.7,0
+now,02c573d99071,--version,10,56.00,51.3,0
+0.30.0,,--version,10,55.30,51.5,0
+0.30.0,,--version,11,55.43,51.2,0
+now,02c573d99071,--version,11,54.94,50.6,0
+now,02c573d99071,--version,12,56.76,50.6,0
+0.30.0,,--version,12,54.16,50.5,0
+0.30.0,,--version,13,54.03,51.6,0
+now,02c573d99071,--version,13,55.40,56.2,0
+now,02c573d99071,--version,14,56.56,55.3,0
+0.30.0,,--version,14,57.72,50.8,0
+0.30.0,,--version,15,56.55,51.2,0
+now,02c573d99071,--version,15,56.87,50.5,0
+now,02c573d99071,--version,16,56.82,50.9,0
+0.30.0,,--version,16,53.87,52.8,0
+0.30.0,,--version,17,55.34,52.0,0
+now,02c573d99071,--version,17,53.95,51.0,0
+now,02c573d99071,--version,18,54.88,51.0,0
+0.30.0,,--version,18,54.52,50.5,0
+0.30.0,,--version,19,54.01,51.7,0
+now,02c573d99071,--version,19,54.71,52.5,0
+now,02c573d99071,--help,0,55.76,51.6,0
+0.30.0,,--help,0,54.91,50.8,0
+0.30.0,,--help,1,55.75,52.2,0
+now,02c573d99071,--help,1,55.42,51.5,0
+now,02c573d99071,--help,2,57.12,50.7,0
+0.30.0,,--help,2,57.19,51.8,0
+0.30.0,,--help,3,55.16,50.6,0
+now,02c573d99071,--help,3,54.61,50.7,0
+now,02c573d99071,--help,4,56.85,52.5,0
+0.30.0,,--help,4,54.95,51.8,0
+0.30.0,,--help,5,55.71,50.7,0
+now,02c573d99071,--help,5,54.80,52.3,0
+now,02c573d99071,--help,6,55.44,52.1,0
+0.30.0,,--help,6,54.96,50.6,0
+0.30.0,,--help,7,56.11,49.3,0
+now,02c573d99071,--help,7,54.42,51.4,0
+now,02c573d99071,--help,8,54.89,52.2,0
+0.30.0,,--help,8,56.53,50.3,0
+0.30.0,,--help,9,56.06,51.8,0
+now,02c573d99071,--help,9,57.91,51.3,0
+now,02c573d99071,--help,10,56.95,51.4,0
+0.30.0,,--help,10,56.54,52.2,0
+0.30.0,,--help,11,58.47,51.3,0
+now,02c573d99071,--help,11,58.21,51.8,0
+now,02c573d99071,--help,12,98.66,57.0,0
+0.30.0,,--help,12,62.69,51.4,0
+0.30.0,,--help,13,64.39,52.2,0
+now,02c573d99071,--help,13,83.50,51.4,0
+now,02c573d99071,--help,14,104.55,52.4,0
+0.30.0,,--help,14,61.69,51.1,0
+0.30.0,,--help,15,58.72,50.5,0
+now,02c573d99071,--help,15,58.13,51.4,0
+now,02c573d99071,--help,16,56.29,51.1,0
+0.30.0,,--help,16,58.14,51.4,0
+0.30.0,,--help,17,55.61,50.7,0
+now,02c573d99071,--help,17,56.25,51.0,0
+now,02c573d99071,--help,18,59.70,52.2,0
+0.30.0,,--help,18,58.68,51.8,0
+0.30.0,,--help,19,58.94,51.4,0
+now,02c573d99071,--help,19,58.66,51.9,0

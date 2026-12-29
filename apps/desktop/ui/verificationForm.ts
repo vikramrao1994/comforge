@@ -54,6 +54,8 @@ export interface VerificationRun {
   state: string;
   detail: string;
   answers: Answer[];
+  /** Models that the repository describes and that this run was not asked about. */
+  notAsked?: string[];
   /** What `doctor` found, when the file is its result: it asks nothing and proves nothing. */
   setup: { label: Label; next: string; contained: string } | null;
 }

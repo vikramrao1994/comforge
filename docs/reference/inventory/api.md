@@ -1099,6 +1099,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `MODEL_PROTOCOL` | constant | — |
 | `MODEL_PROVED` | constant | All that a proof of a model says of itself. |
 | `MODEL_REASONS` | constant | Why a model is not proved, beyond the reasons that the built-in models have. |
+| `MODEL_REASONS_OF` | constant | Which reasons go with an outcome that is neither a proof nor a counterexample. |
 | `MODEL_REPORT_SCHEMA` | constant | — |
 | `MODEL_RUN_SCHEMA` | constant | — |
 | `ModelReportSchema` | schema | — |
@@ -1136,22 +1137,25 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `guardHolds` | function | A counterexample about something else shows nothing about this guard. |
 | `inputDigest` | function | Identifies a question: the same digest is the same facts, model, bounds and limits. |
 | `isCurrent` | function | Whether a stored report is about exactly this head, question and engine: else it is stale. |
+| `isSource` | function | Whether a file of the engine's folder is one of its sources: names that begin with a dot are not. |
 | `listedRepository` | function | A repository that is only a list of names, for judging a generated graph with an engine that asks one. |
 | `looksLikeEvidence` | function | A model checker's report by its look, so that any other file is left alone. |
 | `modelClaims` | function | What a reader wants to know of one model, without its states. |
 | `modelDigest` | function | Identifies a model with everything that is claimed of it. |
 | `modelExitStatus` | function | 0: every model proved with every guard as declared. |
 | `modelInputDigest` | function | Digest of a question about a model: the same digest is the same model, commit, sources and limits. |
+| `modelProblem` | function | What is wrong with a model of a namespace, although it has the right form; null when nothing is. |
 | `modelRunOutcome` | function | — |
 | `packDigest` | function | Identifies a pack with its engine and all of its models. |
-| `packageProblem` | function | Only standard input and output, and only the pinned checker: the compiler holds it to both. |
+| `packageProblem` | function | Only standard input and output, and only the pinned checker. |
 | `parseModels` | function | — |
 | `projectGraph` | function | — |
 | `readEngines` | function | Reads the owner's file for the engines of consumer models. |
 | `readEvidence` | function | — |
 | `readModelRun` | function | `raw`: the parsed file. |
+| `readModels` | function | The description at the root of a checkout, with the bytes that were read, so that a caller can compare those with a commit. |
 | `readSettings` | function | Reads the owner's file for the built-in models. |
-| `readSources` | function | What an engine is built from: `package.blood`, `package.lock` and all of `src/`. |
+| `readSources` | function | What an engine is built from: every file in its folder but those whose name begins with a dot. |
 | `removeStages` | function | Removes every private copy; a later run makes a new one. |
 | `settingsPath` | function | Null when the system does not say where this user's home is: then there is no engine. |
 | `shrinkCase` | function | The smallest graph found that still disagrees: edges are taken away in halves, then quarters, down to one at a time, then the files that no edge needs. |

@@ -18,7 +18,7 @@ invariant that is declared for it must break. A proof whose guards were not all 
 **Containment is required unless the owner says otherwise.** For Comforge's own engine it stays advisory. An engine compiled from a
 repository's sources is less known, and an owner who wants a gate must be able to rely on it.
 
-**One small protocol, any engine.** A state is JSON as text, so the protocol does not grow with the models. Loading models into one
+**One small protocol.** Another engine can answer it, but contained only if the C library is all that it needs. A state is JSON as text, so the protocol does not grow with the models. Loading models into one
 common engine was not done: Blood compiles them in, and has no way to load one that was looked at.
 
 **Reports of their own.** The schemas for Comforge's models stay as they are, so older readers read them and refuse the new ones.

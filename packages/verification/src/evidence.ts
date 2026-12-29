@@ -84,6 +84,8 @@ export type Evidence =
       readonly current: boolean | null;
       readonly engine: VerificationReport["engine"] | null;
       readonly questions: readonly EvidenceQuestion[];
+      /** Models that the repository describes and that this run was not asked about (0.2.0). */
+      readonly notAsked?: readonly string[];
     };
 
 /** A model checker's report by its look, so that any other file is left alone. */
@@ -101,6 +103,7 @@ function modelEvidence(run: ModelRun, expectHead?: string): Evidence {
     current: expectHead === undefined ? null : expectHead === run.head,
     // There may be several; each question names its own.
     engine: null,
+    notAsked: run.notAsked,
     questions: run.results.map((r) => {
       const steps = r.witness.slice(1).map((s) => s.action);
       return {

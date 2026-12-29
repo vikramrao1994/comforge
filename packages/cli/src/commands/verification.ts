@@ -44,6 +44,7 @@ const REQUIRED = [
   "exitStatus",
   "graphSays",
   "parseModels",
+  "readModels",
   "readSources",
   "createModelEngine",
   "buildModelEngine",
@@ -173,9 +174,14 @@ function sameContent(root: string, file: string, entry: TreeEntry): boolean {
   } catch {
     return false;
   }
-  const hash = createHash(entry.id.length === 64 ? "sha256" : "sha1");
-  return hash.update(`blob ${bytes.byteLength}\0`).update(bytes).digest("hex") === entry.id;
+  return blobId(bytes, entry) === entry.id;
 }
+/** What Git would call these bytes, in the kind of name that the entry has. */
+const blobId = (bytes: Uint8Array, entry: TreeEntry): string =>
+  createHash(entry.id.length === 64 ? "sha256" : "sha1")
+    .update(`blob ${bytes.byteLength}\0`)
+    .update(bytes)
+    .digest("hex");
 
 /**
  * Whether what was read is what the commit has: by the contents of each file that was used, not by what Git
@@ -280,7 +286,18 @@ async function ask(rt: Runtime, o: VerificationOptions): Promise<CommandResult> 
   if (!root) return fail("git-failed", "comforge verification needs a Git repository");
   const head = git(["rev-parse", "--verify", "HEAD^{commit}"]);
   if (!head) return fail("git-failed", "the repository has no commit to verify");
+  // Read before it is used, so that a report cannot name another repository than the commit's.
+  const configBytes = () => {
+    try {
+      return readFileSync(path.join(root, "comforge.config.json"));
+    } catch {
+      return Buffer.alloc(0);
+    }
+  };
+  const configBefore = configBytes();
   const config = readWorkingConfig(root);
+  if (!configBefore.equals(configBytes()))
+    return fail("git-failed", "comforge.config.json changed while it was read; run it again");
   const treeOf = () =>
     commitFiles((args) =>
       rt.run("git", args, { cwd: root, env: { ...childEnv(rt.env), GIT_NO_REPLACE_OBJECTS: "1" } }),
@@ -290,14 +307,15 @@ async function ask(rt: Runtime, o: VerificationOptions): Promise<CommandResult> 
     root,
     head,
     config,
+    configFile: { name: "comforge.config.json", bytes: configBefore },
     commit: () => {
       const tree = treeOf();
       if (!tree || git(["rev-parse", "--verify", "HEAD^{commit}"]) !== head) return null;
       return {
         paths: [...tree.keys()],
-        same: (f) => {
+        holds: (f, bytes) => {
           const entry = tree.get(f);
-          return entry !== undefined && sameContent(root, f, entry);
+          return entry?.mode.startsWith("100") === true && blobId(bytes, entry) === entry.id;
         },
       };
     },

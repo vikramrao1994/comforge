@@ -16,7 +16,8 @@ npx comforge verification check --scope consumer
 - The Blood 0.0.25 archive for your platform from [its release page](https://github.com/anomalyco/blood/releases/tag/v0.0.25)
   (about 136 MB). The build uses the network once more, for the pinned model checker.
 
-This page uses the CLI. `createModelEngine` in `@comforge/verification` does the same from TypeScript. MCP reads reports and starts nothing.
+This page uses the CLI. From TypeScript, `createModelEngine` asks the same engine, and leaves it to you to check that the files are those of the
+commit. MCP reads reports and starts nothing.
 
 ## 1. Add a model and its description
 
@@ -46,7 +47,7 @@ Switch it on in the configuration, and commit all three:
 ## 2. Build the engine
 
 ```sh
-npx comforge verification build --archive blood-0.0.25-macos-arm64.tar.gz --out ~/.local/lib/acme-models
+npx comforge verification build --archive blood-0.0.25-macos-arm64.tar.gz --out ~/.local/lib/acme-models-1
 ```
 
 It refuses another archive, an engine that asks for more than standard input and output, and a place inside the repository. It prints
@@ -64,8 +65,8 @@ comforge verification build: built (advisory, experimental)
 ## 3. Register it
 
 Which program runs is your decision and not the repository's, so it stands in your own file. Put the printed object in
-`~/.config/comforge/verification-engines.json`, readable by you alone (`chmod 600`). When the models change, build again and add the new entry;
-each branch finds the engine of its own sources.
+`~/.config/comforge/verification-engines.json`, readable by you alone (`chmod 600`). When the models change, build again with another
+`--out` and add the new entry: each branch finds the engine of its own sources. A build never replaces another engine.
 
 ## 4. Ask
 
@@ -123,6 +124,8 @@ Say in `comforge.models.json` that `taken-once` is `redundant`, commit, and ask 
 
 | You see | Because | Do |
 |---|---|---|
+| `engine-missing` | your file is not there, does not have its form, or names no such engine; the message says which | correct it. It is looked for in your account's home folder, whatever `HOME` says |
+| `engine-crashed` | it failed, or needs more than containment gives it | [what starts contained](../reference/consumer-models.md#the-owners-file) |
 | `engine-stale` | no registered engine was built from these sources | build and register again |
 | `not-this-commit` | the description or the sources differ from the commit | commit or stash |
 | `not-contained` | the system cannot take the network and the files away | install bubblewrap; in a container, allow it namespaces |

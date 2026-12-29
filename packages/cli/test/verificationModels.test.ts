@@ -189,6 +189,62 @@ describe("comforge verification, a repository's own models", () => {
     }
   });
 
+  test("an answer is of the bytes that the commit has, also when they are swapped meanwhile and put back", async () => {
+    // Another engine is registered for the changed sources, so that nothing else would stop it.
+    const r = repository();
+    const file = path.join(r.dir, "models/src/quota.blood");
+    const own = readFileSync(file, "utf8");
+    const f = fake();
+    const said = await run(r.rt, {
+      scope: "consumer",
+      modelEngine: (o) => {
+        writeFileSync(file, "namespace acme\n");
+        const engine = f.modelEngine(o);
+        return {
+          ...engine,
+          verify: async (...asked) => {
+            writeFileSync(file, "namespace acme\n");
+            const report = await engine.verify(...asked);
+            writeFileSync(file, own);
+            return report;
+          },
+        };
+      },
+    });
+    expect([said.exit, said.result.state]).toEqual([4, "not-this-commit"]);
+    // The description, changed when it is read and restored before the commit is listed.
+    const d = repository();
+    const models = path.join(d.dir, "comforge.models.json");
+    const before = readFileSync(models, "utf8");
+    writeFileSync(models, before.replace("a download link", "NOT IN THE COMMIT"));
+    const late = {
+      ...d.rt,
+      run: (c: string, args: string[], o: object) => {
+        if (args[0] === "ls-tree") writeFileSync(models, before);
+        return d.rt.run(c, args, o);
+      },
+    } as Runtime;
+    const swapped = await run(late, { ...fake(), scope: "consumer" });
+    expect([swapped.exit, swapped.result.state]).toEqual([4, "not-this-commit"]);
+    // The repository's name is the commit's as well.
+    const c = repository();
+    const config = path.join(c.dir, "comforge.config.json");
+    writeFileSync(config, `${readFileSync(config, "utf8")}\n`);
+    expect((await run(c.rt, { ...fake(), scope: "consumer" })).result.state).toBe(
+      "not-this-commit",
+    );
+  });
+
+  test("--model may be given twice, and none of them is lost", async () => {
+    const { rt } = repository();
+    const args = ["verification", "check", "--model", "acme-x/v1", "--model", `${QUOTA},acme-y/v1`];
+    const said = (await runCommand(parseArgs(args), rt)) as { result: Result; exit?: number };
+    expect([said.exit, said.result.detail]).toEqual([
+      4,
+      expect.stringContaining("acme-x/v1, acme-y/v1"),
+    ]);
+  });
+
   test("a counterexample is 1 and is told step by step; a doubt is 4", async () => {
     const { rt } = repository();
     const found = await run(rt, {
@@ -229,6 +285,7 @@ describe("comforge verification, a repository's own models", () => {
       reason: "engine-missing",
     });
     expect(renderVerification(nobody.result)).toContain("engine-missing");
+    expect(renderVerification(nobody.result)).toContain("OFF:");
   });
 
   test("the built-in scopes do not notice the file: all is what it was", async () => {

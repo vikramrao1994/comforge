@@ -110,6 +110,8 @@ const handoff = () => answer.value && run.value && copyText(withoutHome(handoffT
       </dl>
       <AppNotice v-else-if="run.answers.length === 0" tone="warn">Nothing was asked: {{ run.detail || run.state }}.</AppNotice>
       <template v-else>
+        <AppNotice v-if="run.notAsked?.length" tone="warn">Not asked in this run: {{ run.notAsked.join(", ") }}.</AppNotice>
+        <p v-if="run.answers.some((a) => a.own)" class="pref-note">These models, their names and bounds are the repository's own words. Studio checks that the file agrees with itself, and does not check its digests: someone could have edited it.</p>
         <div class="toolbar" role="group" aria-label="Show">
           <UButton size="sm" color="neutral" :variant="only === null ? 'soft' : 'ghost'" :aria-pressed="only === null" @click="only = null">All {{ run.answers.length }}</UButton>
           <UButton v-for="c in counts" :key="c.outcome" size="sm" color="neutral" :variant="only === c.outcome ? 'soft' : 'ghost'" :aria-pressed="only === c.outcome" @click="only = c.outcome">{{ c.label }} {{ c.count }}</UButton>
@@ -166,8 +168,8 @@ const handoff = () => answer.value && run.value && copyText(withoutHome(handoffT
               <tbody><tr v-for="c in changes" :key="c.name"><th scope="row"><code>{{ c.name }}</code></th><td>{{ c.before }}</td><td>{{ c.after }}</td></tr></tbody>
             </table>
             <details class="group-block">
-              <summary>All {{ last }} steps</summary>
-              <ol><li v-for="(s, i) in answer.witness.slice(1)" :key="i" :aria-current="step === i + 1 ? 'step' : undefined">{{ s.action }}</li></ol>
+              <summary>{{ last > 500 ? `The first 500 of ${last} steps` : `All ${last} steps` }}</summary>
+              <ol><li v-for="(s, i) in answer.witness.slice(1, 501)" :key="i" :aria-current="step === i + 1 ? 'step' : undefined">{{ s.action }}</li></ol>
             </details>
           </template>
         </section>

@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -22,6 +23,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { canonicalJson } from "@comforge/core";
 import { ENGINE } from "./contracts.ts";
 import { type ModelPack, readSources, sourceDigest } from "./models.ts";
 import { type Registration, RegistrationSchema } from "./settings.ts";
@@ -49,27 +51,63 @@ export type Built =
   | { readonly ok: true; readonly registration: Registration }
   | { readonly ok: false; readonly problem: string };
 
-/** What a package says of itself, without its comments. */
-const spoken = (text: string) => text.replace(/\/\/.*$/gm, "");
+/** The words of a package file. Null when it holds anything but names, plain strings and brackets. */
+function words(text: string): string[] | null {
+  const out: string[] = [];
+  const word = /\s+|,|\/\/[^\n]*|("[^"\\\n]*"|\.?[A-Za-z_]\w*|[{}[\]:])/y;
+  while (word.lastIndex < text.length) {
+    const m = word.exec(text);
+    if (!m) return null;
+    if (m[1]) out.push(m[1]);
+  }
+  return out;
+}
+const pinnedLock = [
+  ...["Lock", "{", "deps", ":", "[", "LockedDep", "{", "name", ":", '"verify"'],
+  ...["url", ":", `"${ENGINE.source}.git"`, "version", ":", '"0.1.0"'],
+  ...["ref", ":", `"refs/tags/v${ENGINE.compiler}"`, "commit", ":", `"${ENGINE.commit}"`],
+  ...["hash", ":", `"${ENGINE.checker}"`, "path", ":", '"pkg/verify"', "}", "]", "}"],
+];
+/** Strings that are the author's own: the package's name and its entry. */
+const OWN = '"…"';
+const pinnedPackage = [
+  ...[
+    "Package",
+    "{",
+    "name",
+    ":",
+    OWN,
+    "entry",
+    ":",
+    OWN,
+    "toolchain",
+    ":",
+    `"${ENGINE.compiler}"`,
+  ],
+  ...["caps", ":", "[", ".Stdio", "]", "deps", ":", "["],
+  ...["Dep", "{", "name", ":", '"verify"', "source", ":", ".Blood", "}", "]", "}"],
+];
 
-/** Only standard input and output, and only the pinned checker: the compiler holds it to both. */
+/**
+ * Only standard input and output, and only the pinned checker. Both files are compared word for word with
+ * what they must be, so that nothing has to be understood in them.
+ */
 export function packageProblem(manifest: string, lock: string): string | null {
-  const caps = [...spoken(manifest).matchAll(/\bcaps\s*:\s*\[([^\]]*)\]/g)].map((m) =>
-    m[1]?.trim(),
-  );
-  if (caps.length !== 1 || !/^\.Stdio\s*,?$/.test(caps[0] ?? ""))
-    return "package.blood must ask for caps: [.Stdio] and nothing else";
-  const said = spoken(lock.replace(/"https:\/\//g, '"'));
-  const all = (key: string) =>
-    [...said.matchAll(new RegExp(`\\b${key}\\s*:\\s*"([^"]*)"`, "g"))].map((m) => m[1]);
-  if (all("commit").join() !== ENGINE.commit || all("hash").join() !== ENGINE.checker)
+  const said = words(manifest);
+  const same =
+    said?.length === pinnedPackage.length &&
+    pinnedPackage.every((w, i) => (w === OWN ? said[i]?.startsWith('"') : said[i] === w));
+  if (!same)
+    return "package.blood must have the example's fields in their order: caps: [.Stdio], the pinned toolchain and no dependency but the checker";
+  if (words(lock)?.join(" ") !== pinnedLock.join(" "))
     return `package.lock must pin the model checker of ${COMPILER} and nothing else`;
   return null;
 }
 
 export function buildModelEngine(o: {
   readonly checkout: string;
-  readonly pack: ModelPack;
+  /** The packs that this engine answers for; they describe one engine. */
+  readonly packs: readonly ModelPack[];
   /** The compiler's archive. */
   readonly archive: string;
   /** Where the program goes: outside the repository. */
@@ -78,6 +116,11 @@ export function buildModelEngine(o: {
 }): Built {
   const no = (problem: string): Built => ({ ok: false, problem });
   const platform = o.platform ?? `${process.platform}-${process.arch}`;
+  const [engine] = o.packs.map((p) => p.engine);
+  if (!engine || o.packs.some((p) => canonicalJson(p.engine) !== canonicalJson(engine)))
+    return no("the packs must describe one engine");
+  const { main } = engine;
+  if (!main) return no(`the engine ${engine.id} names no main module, so it is not one in Blood`);
   const pinned = COMPILER_ARCHIVES[platform];
   if (!pinned) return no(`there is no pinned compiler for ${platform}`);
   const out = path.resolve(o.out);
@@ -94,7 +137,7 @@ export function buildModelEngine(o: {
   let sources: ReturnType<typeof readSources>;
   try {
     archive = readFileSync(o.archive);
-    sources = readSources(o.checkout, o.pack.engine.source);
+    sources = readSources(o.checkout, engine.source);
   } catch (error) {
     return no((error as Error).message);
   }
@@ -135,12 +178,15 @@ export function buildModelEngine(o: {
       (readFileSync(at("engine", "package.lock"), "utf8") === lock
         ? null
         : "package.lock is not what the compiler makes of package.blood") ??
-      run(
-        at("tool", "blood"),
-        ["build", o.pack.engine.main, "--frozen", "-o", at("out")],
-        at("engine"),
-      );
+      run(at("tool", "blood"), ["build", main, "--frozen", "-o", at("out")], at("engine"));
     if (failed) return no(failed);
+    // Another build may be registered from there: it stays what its digest says.
+    const before = lstatSync(out, { throwIfNoEntry: false });
+    if (
+      before &&
+      !(before.isFile() && digest(readFileSync(out)) === digest(readFileSync(at("out"))))
+    )
+      return no(`${out} is there already and is another file: give each build a name of its own`);
     // In one step, so that nobody finds half of it.
     const partial = path.join(folder, `.${path.basename(out)}.${process.pid}`);
     copyFileSync(at("out"), partial);
@@ -149,12 +195,12 @@ export function buildModelEngine(o: {
     return {
       ok: true,
       registration: RegistrationSchema.parse({
-        id: o.pack.engine.id,
+        id: engine.id,
         path: out,
         sha256: digest(readFileSync(at("out"))),
-        source: sourceDigest(o.pack.engine.main, sources),
+        source: sourceDigest(main, sources),
         compiler: COMPILER,
-        namespaces: [o.pack.namespace],
+        namespaces: o.packs.map((p) => p.namespace),
       }),
     };
   } finally {

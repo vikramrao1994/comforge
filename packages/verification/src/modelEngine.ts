@@ -30,7 +30,7 @@ import {
 } from "./models.ts";
 import { type Run, runEngine } from "./process.ts";
 import { enginesPath, type Registration, readEngines } from "./settings.ts";
-import { Count, Name, Text } from "./wire.ts";
+import { allPlain, Count, firstIssue, Line, Name } from "./wire.ts";
 
 export const MODEL_PROTOCOL = 1;
 export const MODEL_REPORT_SCHEMA = "comforge-model-report/v1";
@@ -45,8 +45,37 @@ export const MODEL_REASONS = [
   "guard-mismatch",
   "guard-not-noticed",
   "guard-unresolved",
+  "no-verdict",
 ] as const;
 export type ModelReason = (typeof MODEL_REASONS)[number];
+
+/** Which reasons go with an outcome that is neither a proof nor a counterexample. */
+export const MODEL_REASONS_OF: Readonly<Record<string, readonly ModelReason[]>> = {
+  inconclusive: [
+    "state-limit",
+    "timeout",
+    "memory-limit",
+    "output-limit",
+    "input-limit",
+    "cancelled",
+    "empty-subject",
+    "no-verdict",
+    "guard-not-noticed",
+    "guard-unresolved",
+  ],
+  unsupported: ["unsupported-semantics", "not-contained"],
+  error: [
+    "engine-missing",
+    "engine-stale",
+    "not-permitted",
+    "engine-changed",
+    "engine-crashed",
+    "engine-incompatible",
+    "malformed-reply",
+    "identity-mismatch",
+    "guard-mismatch",
+  ],
+};
 
 /** All that a proof of a model says of itself. */
 export const MODEL_PROVED =
@@ -133,10 +162,10 @@ const Reply = z
     protocol: z.literal(MODEL_PROTOCOL),
     engine: z.string().max(64),
     id: z.string().max(64),
-    model: Text,
+    model: Line,
     outcome: z.enum(OUTCOMES),
-    reason: Text,
-    property: Text,
+    reason: Line,
+    property: Line,
     guards: z.array(Name).max(64),
     states: Count,
     transitions: Count,
@@ -144,7 +173,7 @@ const Reply = z
     allowed: Count,
     refused: Count,
     witness: z
-      .array(z.object({ action: Text.max(300), state: z.string().max(65_536) }).strict())
+      .array(z.object({ action: Line.max(300), state: z.string().max(65_536) }).strict())
       .max(10_000),
   })
   .strict();
@@ -185,6 +214,10 @@ export interface ModelEngineOptions {
 }
 export interface ModelQuestion {
   readonly repository: string;
+  /**
+   * The commit that the report will name. It is taken as given: whoever asks makes sure that the description
+   * and the engine's sources in the checkout are those of this commit, as `comforge verification` does.
+   */
   readonly head: string;
   readonly pack: ModelPack;
   /** The id of one of the pack's models. */
@@ -257,7 +290,10 @@ export function createModelEngine(options: ModelEngineOptions): ModelEngine {
     if (read.state === "refused")
       return { ok: false, source, reason: "engine-missing", detail: read.detail };
     const engines = read.state === "read" ? read.engines : [];
-    return { ...chooseEngine(engines, pack, source), source };
+    const chosen = chooseEngine(engines, pack, source);
+    if (!chosen.ok && read.state === "none")
+      return { ...chosen, detail: `${chosen.detail}: ${file} does not exist`, source };
+    return { ...chosen, source };
   };
 
   return {
@@ -332,7 +368,7 @@ export function createModelEngine(options: ModelEngineOptions): ModelEngine {
       };
       if (!found.ok) return report(failed("error", found.reason, found.detail));
       const { engine } = found;
-      const contain = how();
+      const contain = engine.containment === "none" ? "none" : how();
       if (contain === "none" && engine.containment === "required")
         return report(
           failed(
@@ -362,7 +398,9 @@ export function createModelEngine(options: ModelEngineOptions): ModelEngine {
           ? failed(
               BOUNDED.includes(run.stopped) ? "inconclusive" : "error",
               run.stopped,
-              run.detail,
+              run.stopped === "engine-crashed" && contain !== "none"
+                ? `${run.detail}; ${contain} lets it use the C library and nothing else, which a script, or a program of another runtime, may need to start`
+                : run.detail,
             )
           : judge(run.stdout, asked, pack, model, limits);
         return { verdict, elapsedMs: run.elapsedMs ?? 0 };
@@ -399,7 +437,8 @@ export function createModelEngine(options: ModelEngineOptions): ModelEngine {
       };
       await Promise.all(Array.from({ length: Math.min(AT_ONCE, names.length) }, worker));
 
-      const about2 = (gs: GuardResult[]) => gs.map((g) => g.name).join(", ");
+      const about2 = (gs: GuardResult[]) =>
+        gs.map((g) => (g.reason ? `${g.name} (${g.reason})` : g.name)).join(", ");
       const missed = guards.filter((g) => !g.ok && contradicts(g));
       const open = guards.filter((g) => !g.ok && !contradicts(g));
       const said: Verdict =
@@ -460,8 +499,9 @@ function judge(
     witness = reply.witness.map((s) =>
       WitnessStepSchema.parse({ action: s.action, state: JSON.parse(s.state) }),
     );
-  } catch {
-    return malformed("the engine's answer does not follow the protocol");
+    if (!allPlain(witness)) throw new Error("witness: a state holds a control character");
+  } catch (error) {
+    return malformed(`the engine's answer does not follow the protocol: ${firstIssue(error)}`);
   }
   if (reply.engine !== pack.engine.version)
     return failed(
@@ -490,9 +530,11 @@ function judge(
   ];
   if (differ.length > 0 || new Set(reply.guards).size !== reply.guards.length)
     return failed("error", "guard-mismatch", differ.join("; ") || "a guard is there twice");
+  if (reply.depth > reply.states) return malformed("it went deeper than it has states");
   const property = reply.property === "" ? null : (reply.property.split("custom:").at(-1) ?? "");
   if (reply.outcome === "counterexample") {
-    if (witness.length === 0 || property === null)
+    const seen = reply.states > 0 && reply.states <= limits.maxStates;
+    if (witness.length === 0 || witness.length > reply.states || property === null || !seen)
       return malformed("the answer's verdict and its evidence disagree");
     if (!model.invariants.includes(property))
       return malformed("it breaks an invariant that the description does not have");
@@ -505,7 +547,11 @@ function judge(
   if (reply.outcome === "inconclusive")
     return said(
       "inconclusive",
-      reply.states >= limits.maxStates ? "state-limit" : "empty-subject",
+      reply.states >= limits.maxStates
+        ? "state-limit"
+        : reply.allowed === 0 || reply.refused === 0
+          ? "empty-subject"
+          : "no-verdict",
       reply.reason,
     );
   if (reply.reason !== "" || reply.allowed > reply.states || reply.refused > reply.states)

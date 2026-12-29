@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import type * as Verification from "@comforge/verification";
 import type { ComforgeConfig } from "../config.ts";
 import { fail } from "../errors.ts";
@@ -14,33 +12,35 @@ import type { CommandResult } from "./lifecycle.ts";
  */
 export const RUN_SCHEMA = "comforge-model-run/v1";
 
-/** The committed files by path, and whether the working tree has the same bytes. */
+/** The committed files by path, and whether the commit has exactly these bytes at one. */
 export interface CommitFiles {
   readonly paths: readonly string[];
-  same(file: string): boolean;
+  holds(file: string, bytes: Uint8Array): boolean;
 }
 export interface ModelCommand {
   readonly v: typeof Verification;
   readonly root: string;
   readonly head: string;
   readonly config: ComforgeConfig;
-  /** Read again for each use, so that what is compared is what is there now. Null when Git cannot say. */
+  /** Null when Git cannot say. */
   readonly commit: () => CommitFiles | null;
+  /** The configuration as it was read, which names the repository. */
+  readonly configFile: { readonly name: string; readonly bytes: Uint8Array };
   readonly enginesFile?: string;
   readonly engine?: (options: Verification.ModelEngineOptions) => Verification.ModelEngine;
   readonly signal?: AbortSignal;
 }
 
 type Packs = readonly Verification.ModelPack[];
-const readPacks = (c: ModelCommand): { packs: Packs } | { state: string; problem: string } => {
-  let text: string;
-  try {
-    text = readFileSync(path.join(c.root, c.v.MODELS_FILE), "utf8");
-  } catch {
+const readPacks = (
+  c: ModelCommand,
+): { packs: Packs; bytes: Uint8Array } | { state: string; problem: string } => {
+  const found = c.v.readModels(c.root);
+  if (!found)
     return { state: "no-models", problem: `there is no ${c.v.MODELS_FILE} in this repository` };
-  }
-  const read = c.v.parseModels(text);
-  return read.ok ? { packs: read.packs } : { state: "refused", problem: read.problem };
+  return found.read.ok
+    ? { packs: found.read.packs, bytes: found.bytes }
+    : { state: "refused", problem: found.read.problem };
 };
 const engineOf = (c: ModelCommand): Verification.ModelEngine =>
   (c.engine ?? c.v.createModelEngine)({
@@ -93,35 +93,51 @@ export function listModels(c: ModelCommand): CommandResult {
   };
 }
 
-/** Whether the description and the sources of the engine are those of the commit; else what is not. */
-function uncommitted(c: ModelCommand, packs: Packs): string | null {
+/**
+ * The digest of each engine's sources, from bytes that the commit has. The description and the configuration
+ * are compared by the bytes that were used, not by what stands there a moment later.
+ */
+function committedSources(
+  c: ModelCommand,
+  packs: Packs,
+  description: Uint8Array,
+): { digests: ReadonlyMap<string, string> } | { problem: string } {
   const commit = c.commit();
-  if (!commit) return "the files of the commit could not be listed";
+  if (!commit) return { problem: "the files of the commit could not be listed" };
   const known = new Set(commit.paths);
-  const used = [c.v.MODELS_FILE];
-  for (const folder of new Set(packs.map((p) => p.engine.source))) {
-    const inside = (name: string) => `${folder}/${name}`;
-    let there: string[];
+  const differs = (file: string, bytes: Uint8Array) =>
+    !known.has(file)
+      ? `${file} is not in the commit`
+      : commit.holds(file, bytes)
+        ? null
+        : `${file} differs from the commit; commit or stash first`;
+  const first =
+    differs(c.v.MODELS_FILE, description) ?? differs(c.configFile.name, c.configFile.bytes);
+  if (first) return { problem: first };
+  const digests = new Map<string, string>();
+  for (const { engine } of packs) {
+    if (digests.has(engine.id)) continue;
+    let files: readonly Verification.SourceFile[];
     try {
-      there = c.v.readSources(c.root, folder).map((f) => inside(f.path));
+      files = c.v.readSources(c.root, engine.source);
     } catch (error) {
-      return (error as Error).message;
+      return { problem: (error as Error).message };
     }
-    const committed = commit.paths.filter(
+    const there = new Set(files.map((f) => `${engine.source}/${f.path}`));
+    const gone = commit.paths.find(
       (f) =>
-        f === inside("package.blood") ||
-        f === inside("package.lock") ||
-        f.startsWith(inside("src/")),
+        f.startsWith(`${engine.source}/`) &&
+        c.v.isSource(f.slice(engine.source.length + 1)) &&
+        !there.has(f),
     );
-    const gone = committed.find((f) => !there.includes(f));
-    if (gone) return `${gone} is in the commit and not there`;
-    used.push(...there);
+    if (gone) return { problem: `${gone} is in the commit and not there` };
+    for (const f of files) {
+      const problem = differs(`${engine.source}/${f.path}`, f.bytes);
+      if (problem) return { problem };
+    }
+    digests.set(engine.id, c.v.sourceDigest(engine.main, files));
   }
-  for (const f of used) {
-    if (!known.has(f)) return `${f} is not in the commit`;
-    if (!commit.same(f)) return `${f} differs from the commit; commit or stash first`;
-  }
-  return null;
+  return { digests };
 }
 
 export async function checkModels(
@@ -144,8 +160,8 @@ export async function checkModels(
     return not("unknown-model", `${c.v.MODELS_FILE} does not have ${missing.join(", ")}`);
   const asked = all.filter((m) => only === null || only.includes(m.id));
   const packs = [...new Set(asked.map((m) => m.pack))];
-  const before = uncommitted(c, packs);
-  if (before) return not("not-this-commit", before);
+  const sources = committedSources(c, packs, read.bytes);
+  if ("problem" in sources) return not("not-this-commit", sources.problem);
   const limits = c.v.LimitsSchema.parse(chosen.limits ?? {});
   const repository = `${c.config.repository.owner}/${c.config.repository.name}`;
   const engine = engineOf(c);
@@ -156,13 +172,8 @@ export async function checkModels(
     const question = { repository, head: c.head, pack, model: id };
     results.push(await engine.verify(question, limits, c.signal));
   }
-  // A report names the commit, so what was read meanwhile must still be it.
-  const after = uncommitted(c, packs);
-  if (after) return not("not-this-commit", after);
-  if (
-    new Set(results.map((r) => `${r.engine.id} ${r.sourceDigest}`)).size !==
-    new Set(results.map((r) => r.engine.id)).size
-  )
+  // Each answer must be of an engine for exactly the sources that the commit has.
+  if (results.some((r) => r.sourceDigest !== sources.digests.get(r.engine.id)))
     return not("not-this-commit", "the sources of an engine changed while it was asked");
   const exit = c.v.modelExitStatus(results);
   return {
@@ -189,11 +200,9 @@ export function buildModels(
   if (o.engine === undefined && ids.length > 1)
     return fail("usage", `name one of the engines: verification build <${ids.join("|")}>`);
   const packs = read.packs.filter((p) => p.engine.id === (o.engine ?? ids[0]));
-  const [pack] = packs;
-  if (!pack) return fail("usage", `${c.v.MODELS_FILE} has no engine ${o.engine}`);
-  const built = c.v.buildModelEngine({ checkout: c.root, pack, archive: o.archive, out: o.out });
+  if (packs.length === 0) return fail("usage", `${c.v.MODELS_FILE} has no engine ${o.engine}`);
+  const built = c.v.buildModelEngine({ checkout: c.root, packs, archive: o.archive, out: o.out });
   if (!built.ok) return fail("io", built.problem, { reason: "engine-not-built" });
-  const engine = { ...built.registration, namespaces: packs.map((p) => p.namespace) };
   return {
     result: {
       schema: RUN_SCHEMA,
@@ -201,7 +210,7 @@ export function buildModels(
       state: "built",
       detail: "nothing is registered: the owner puts this in the file below",
       settings: c.v.enginesPath(),
-      registration: { schema: c.v.ENGINES_SCHEMA, engines: [engine] },
+      registration: { schema: c.v.ENGINES_SCHEMA, engines: [built.registration] },
     },
   };
 }
@@ -221,6 +230,8 @@ export function renderModels(result: Record<string, unknown>): string {
   if (result.action === "build")
     lines.push(`  ${String(result.settings)}:`, JSON.stringify(result.registration, null, 2));
   if (result.action === "list") {
+    if (!result.enabled)
+      lines.push("  OFF: verification.engine.enabled is not true in comforge.config.json");
     for (const q of result.builtIn as { scope: string; model: string; says: string }[])
       lines.push(`  ${q.model} (--scope ${q.scope}): ${q.says}`);
     type Listed = Verification.PackStatus & {
