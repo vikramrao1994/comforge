@@ -331,7 +331,7 @@ onBeforeUnmount(clearTimer);
 }
 /* A station taking part in the chosen stage: the signal on its edge, and its role in full weight. */
 .station[data-on] { border-top-color: var(--site-signal); }
-.station-role { font-size: 1.375rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; color: var(--ui-text-toned); }
+.station-role { overflow-wrap: anywhere; font-size: 1.375rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; color: var(--ui-text-toned); }
 .station[data-on] .station-role { color: var(--ui-text-highlighted); }
 .station-how { margin-top: 0.125rem; font-family: var(--font-mono); font-size: 0.75rem; color: var(--ui-text-toned); }
 .station-repo {

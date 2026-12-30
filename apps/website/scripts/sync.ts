@@ -27,6 +27,7 @@ import {
   guidedInconsistencies,
 } from "../../../tooling/benchmarks/guided";
 import { buildAdoption, type CatalogInput } from "../lib/adoption";
+import { AssuranceProblem, buildModelCase } from "../lib/assurance";
 import { type GuidedEvidence, guidedRows } from "../lib/benchmarks";
 import { compareRegisterSchema } from "../lib/compare";
 import {
@@ -1092,6 +1093,16 @@ export function generate(): {
   } catch (e) {
     if (!(e instanceof ScenarioProblem)) throw e;
     problems.push(`workflow playground: ${e.message}`);
+  }
+  // The homepage's bounded model (#239): the engine's two recorded answers, refused unless they say what is shown.
+  try {
+    files.set(
+      "data/assurance.json",
+      `${JSON.stringify({ model: buildModelCase(read) }, null, 2)}\n`,
+    );
+  } catch (e) {
+    if (!(e instanceof AssuranceProblem)) throw e;
+    problems.push(`homepage model: ${e.message}`);
   }
   // The desktop application: release records and captures, checked against each other and against
   // the committed image files; and the update feed installed applications ask.

@@ -8,7 +8,7 @@
  * Playback is user-started only. While playing, the active scene prints line by line, then moves
  * on; it stops on pause, a scene chosen by hand, leaving the viewport, a hidden page and unmount,
  * and a finished run never restarts itself. With reduced motion, Play settles on the last scene
- * with every line shown. Without JavaScript every scene reads in full, in order, inside the same
+ * with every line shown. Without JavaScript every scene names its commands and links its transcript, inside the same
  * fixed-height frame, so hydrating never moves the page.
  */
 import session from "../../.generated/data/session.json";
@@ -141,14 +141,14 @@ const lineClass: Record<Line["kind"], string> = {
   out: "",
   exit: "session-exit",
 };
-/** A scene as the transcript has it, without the search's highlight markers. */
-const plain = (s: { lines: { text: string }[] }) => s.lines.map((l) => parts(l.text).map((x) => x.t).join("")).join("\n");
+/** What was run in a scene, without what it printed. */
+const commands = (s: { lines: Line[] }) => s.lines.filter((l) => l.kind === "cmd").map((l) => l.text).join("\n");
 </script>
 
 <template>
   <div ref="root" class="session" data-testid="session-replay" :data-playing="playing" :data-scene="active">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <div role="tablist" aria-label="Scenes of the recorded session" class="session-tabs grid w-full grid-cols-2 gap-2 sm:grid-cols-4 lg:w-auto lg:flex-1">
+      <div role="tablist" aria-label="Scenes of the recorded session" class="session-tabs grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2 sm:grid-cols-4 lg:w-auto lg:flex-1">
         <button
           v-for="(s, i) in scenes"
           :id="`session-tab-${i}`"
@@ -198,9 +198,10 @@ const plain = (s: { lines: { text: string }[] }) => s.lines.map((l) => parts(l.t
         <template v-else>
           <section v-for="(s, i) in scenes" :key="s.id" :aria-label="`Scene ${i + 1}: ${s.label}`" class="mb-6">
             <p class="session-note font-mono text-xs">0{{ i + 1 }} {{ s.label }} — {{ s.outcome }}</p>
-            <!-- Before it is live, and without JavaScript, all four scenes in full, as plain text: an element
-                 for each line cost the document 400 B and said nothing more (#227, R3). -->
-            <pre class="session-pre">{{ plain(s) }}</pre>
+            <!-- Before it is live, and without JavaScript: what was run in each scene, with the page that has
+                 all it printed. Four scenes in full were a twelfth of the homepage document (#239). -->
+            <pre class="session-pre">{{ commands(s) }}</pre>
+            <p class="session-source text-sm"><NuxtLink :to="s.page" no-prefetch class="underline underline-offset-2">What it printed</NuxtLink></p>
           </section>
         </template>
       </div>

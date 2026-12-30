@@ -3,9 +3,9 @@
  * data/benchmarks.json). `pages/index.vue` only places them; the visuals read recorded evidence
  * themselves (docs/contributing/website-frontend.md#homepage).
  *
- * The page tells one story (#203, #227 R3): one repository whose context stays while the agents change,
- * what that makes possible, the agents it connects, real runs to step through, the rules, the optional
- * Studio, what was measured, and the way in. Each chapter is a heading, one sentence and one visual; the
+ * The page tells one story (#239): agents build, independent checks decide what ships. Then the five layers of
+ * that, how to take up a part of it, the agents it connects, real runs to step through, the rules, what was
+ * measured, the optional Studio, and the way in. Each chapter is a heading, one sentence and one visual; the
  * depth is behind a disclosure or in the docs it links.
  */
 
@@ -72,7 +72,8 @@ export function campaignMethod(c: Campaign): { term: string; detail: string }[] 
 }
 
 /**
- * The headlines the page has had. `context` leads since #227 R3, on the owner's request: the reader's
+ * The headlines the page has had. `assurance` leads since #239, on the owner's request: who builds, and what
+ * decides what ships. `context` led from #227 R3 until then, on the owner's request: the reader's
  * agents change, and what their engineering knows does not. It is the brand headline
  * (docs/contributing/visual-identity.md#identity), shared with the README and the social card.
  * `brand` held that place from #162 until then. `independence` is the owner's positioning: vendor
@@ -82,6 +83,7 @@ export function campaignMethod(c: Campaign): { term: string; detail: string }[] 
  * (docs/reports/homepage-006.md#revision-2-positioning).
  */
 export const HEADLINES = {
+  assurance: ["Build with agents.", "Verify what ships."],
   context: ["Your agents change.", "Your engineering context stays."],
   brand: ["Your agents write code.", "Comforge makes the work hold together."],
   independence: ["Your tools. Your agents.", "No lock-in."],
@@ -94,12 +96,10 @@ export const HEADLINES = {
  * cost and not universal compatibility.
  */
 export const HERO = {
-  kicker: "Open-source engineering harness for coding agents",
-  headline: HEADLINES.context,
+  kicker: "Open-source automated software assurance",
+  headline: HEADLINES.assurance,
   /** The page's description (meta, social card) and the line under the headline. */
-  summary: "Connect coding agents, knowledge and governed delivery.",
-  /** The rest of the promise, where there is room for it: a small phone shows the scene instead (#227, R5). */
-  keep: "Keep your tools, your rules and your work.",
+  summary: "Comforge brings architecture validation, security enforcement, automated testing, behavioral verification and evidence-backed delivery into your existing engineering workflow.",
   /** Who decides, in one line: two readers of the page could not say who merges (#227, R3). */
   control: ["Comforge delivers only what your checks passed.", "You review and merge."],
   /** The three ways in, said early: Studio is one of them and never required. */
@@ -130,14 +130,33 @@ export const CONTEXT = {
   } as Record<string, string[]>,
 } as const;
 
-/** The six capability blocks (components/CapabilityScenes.vue): each drawn by the scene of its id. */
-export const CAPABILITIES = [
-  { id: "context", title: "Shared context", link: { label: "Connected agents", to: "#connected-agents" } },
-  { id: "governed", title: "Governed changes", link: { label: "What is blocked", to: "#governance" } },
-  { id: "intelligence", title: "Repository intelligence", link: { label: "Architecture rules", to: "#validation" } },
-  { id: "delivery", title: "Verified delivery", link: { label: "Step through a delivery", to: "#workflow" } },
-  { id: "recovery", title: "Recoverable work", link: { label: "Interrupted delivery", to: "/workflows?scenario=recovery#playground" } },
-  { id: "interoperability", title: "Interoperability", link: { label: "Every integration", to: "/integrations" } },
+/**
+ * The three pillars, equally visible beside the claim (issue #239): assurance is what it is for, the other two
+ * are what lets a team take it up. Each leads to the chapter that shows it.
+ */
+export const PILLARS = [
+  { name: "Assurance", says: "Independent checks and a record of each result, not trust in a model's output.", to: "#capabilities" },
+  { name: "Adaptability", says: "Take one package or all of it. Your rules decide what is asked.", to: "#adaptability" },
+  { name: "Interoperability", says: "Your repository keeps the context, whichever agent or client works.", to: "#connected-agents" },
+] as const;
+
+/**
+ * The five layers (components/AssuranceLayers.vue). `adoption`: whether a team that uses Comforge has it at once,
+ * configures it, or leaves it out: a layer that is not set up has no result, and never a pass.
+ */
+export const LAYERS = [
+  { id: "architecture", title: "Architecture", adoption: "with your policy", asks: "Do the imports keep the boundaries you drew? TypeScript, JavaScript, Go and Rust.", link: { label: "Architecture rules", to: "#validation" } },
+  { id: "security", title: "Security and permissions", adoption: "with your policy", asks: "Does the change weaken a guard, and may this client do that at all?", link: { label: "What is blocked", to: "#governance" } },
+  { id: "implementation", title: "Implementation", adoption: "your own commands", asks: "Do your tests and checks pass on this exact commit?", link: { label: "Test-first evidence", to: "/docs/concepts/test-driven-development" } },
+  { id: "delivery", title: "Delivery", adoption: "when you authorize it", asks: "Is what is published the commit that passed, with its record, for a person to review?", link: { label: "Step through a delivery", to: "#workflow" } },
+  { id: "behavior", title: "Behavior", adoption: "optional, experimental", asks: "Is there an order of events that breaks the rule? A bounded model, asked by an engine you build.", link: { label: "Check your own rules", to: "/docs/guides/verify-your-own-models" } },
+] as const;
+
+/** Three ways to take it up (components/pages: the adaptability chapter), each whole by itself. */
+export const STACKS = [
+  { name: "Only the checks", with: ["Architecture", "Hygiene", "Security"], uses: "@comforge/validation, as a library or in CI", code: "npx comforge architecture validate", link: { label: "Enforce your architecture", to: "/docs/guides/enforce-architecture" } },
+  { name: "Add a model", with: ["The checks", "Your bounded models"], uses: "@comforge/verification and an engine that you build", code: "npx comforge verification check --scope consumer", link: { label: "Check your own rules", to: "/docs/guides/verify-your-own-models" } },
+  { name: "Governed delivery", with: ["The checks", "Specification, evidence, pull request"], uses: "@comforge/cli, or @comforge/mcp from your client", code: "npx comforge start ACME-101 --issue 12", link: { label: "Quickstart", to: "/docs/getting-started/quickstart-cli" } },
 ] as const;
 
 /** The page title: the headline as one line. */
@@ -146,18 +165,23 @@ export const TITLE = HERO.headline.join(" ");
 /** Each chapter's kicker, heading and lead, in page order. */
 export const CHAPTERS = {
   capabilities: {
-    kicker: "What it does",
-    heading: "One repository. Many ways to work.",
-    lead: "What agents may read, change and deliver, and what stops them.",
+    kicker: "Assurance",
+    heading: "Five independent questions. One commit.",
+    lead: "Each layer has its own evidence. One that is off or unfinished is never a pass.",
+  },
+  adaptability: {
+    kicker: "Adaptability",
+    heading: "Take the part you need.",
+    lead: "Every package works by itself. Add a layer when it earns its place.",
   },
   session: {
     kicker: "Watch it work",
     heading: "The work itself, not a promise.",
-    lead: "The released Studio window, then the CLI in a session CI re-records on every change.",
+    lead: "The released Studio window, then the CLI, re-recorded by CI.",
     replay: "The recorded terminal session",
   },
   connected: {
-    kicker: "Connected agents · MCP",
+    kicker: "Interoperability · MCP",
     heading: "Different agents. One engineering context.",
     lead: "Plan in one client, build in another, review from a third: each client gets only what your host grants.",
     link: { label: "MCP reference", to: "/docs/api/mcp" },
@@ -174,7 +198,7 @@ export const CHAPTERS = {
   workflow: {
     kicker: "Interactive workflow",
     heading: "Step through real runs.",
-    lead: "Six scenarios from recorded runs, a blocked change and an interrupted write among them. Comforge never merges: a person does.",
+    lead: "Seven scenarios, a repair and an interrupted write among them. Comforge never merges: a person does.",
     link: { label: "Every scenario, shareable", to: "/workflows#playground" },
     ledger: "An interrupted write is reconciled from its record. Comforge never resends it on its own.",
   },
@@ -195,7 +219,6 @@ export const CHAPTERS = {
     lead: "The published engine judges each edit: stricter, the same, or relaxed.",
     caption: "A policy edit, previewed with the engine's verdict before anything is written.",
     link: { label: "Set up a repository", to: "/docs/getting-started/onboarding" },
-    tdd: { label: "Test-first, and where it applies", to: "/docs/concepts/test-driven-development" },
   },
   validation: {
     heading: "Architecture rules, the same in every language.",

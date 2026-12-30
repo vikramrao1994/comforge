@@ -4,14 +4,14 @@
 // in utils/homepage.ts; each visual reads recorded evidence itself; facts come from the generator.
 // Every anchor the page had before #203 still lands on the content it names.
 import benchmarks from "../../.generated/data/benchmarks.json";
-import { type Campaign, CHAPTERS, CLIENTS, campaignMethod, DEEPER, HERO, measuredFigures, TITLE } from "~/utils/homepage";
+import { type Campaign, CHAPTERS, CLIENTS, campaignMethod, DEEPER, HERO, measuredFigures, PILLARS, STACKS, TITLE } from "~/utils/homepage";
 
 const { site, repository } = useSite();
 useSeoMeta({
   title: TITLE,
-  description: `${HERO.summary} ${HERO.keep}`,
+  description: HERO.summary,
   ogTitle: `Comforge — ${TITLE}`,
-  ogDescription: `${HERO.summary} ${HERO.keep}`,
+  ogDescription: HERO.summary,
   ogType: "website",
 });
 useHead({ titleTemplate: "Comforge — %s" });
@@ -26,13 +26,14 @@ const measured = measuredFigures(v, condition);
 const method = campaignMethod(benchmarks.guided as unknown as Campaign);
 
 const capabilities = ref<HTMLElement | null>(null);
+const adaptability = ref<HTMLElement | null>(null);
 const connected = ref<HTMLElement | null>(null);
 const workflow = ref<HTMLElement | null>(null);
 const studio = ref<HTMLElement | null>(null);
 const governance = ref<HTMLElement | null>(null);
 const proof = ref<HTMLElement | null>(null);
 const start = ref<HTMLElement | null>(null);
-useReveal([capabilities, connected, workflow, governance, studio, proof, start]);
+useReveal([capabilities, adaptability, connected, workflow, governance, proof, studio, start]);
 /** The second action goes to the scene, and plays it: counted, so that a press before the scene is live is kept. */
 const asked = useState("comforge-handoff-asked", () => 0);
 
@@ -44,8 +45,9 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
 </script>
 
 <template>
-  <div>
-    <!-- 1. The claim, and the work that shows it: one repository, six recorded steps. -->
+  <!-- Large text: a long word breaks before it makes its column, and so the page, wider than the screen. -->
+  <div class="wrap-anywhere">
+    <!-- 1. The claim, the three pillars, and the work that shows it: six recorded steps of one run. -->
     <section class="ambient-scene relative isolate overflow-hidden border-b border-default" aria-labelledby="hero-title">
       <AmbientField />
       <div class="hero-grid grid-band pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
@@ -58,16 +60,19 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
             {{ HERO.headline[0] }}<br><span class="text-toned">{{ HERO.headline[1] }}</span>
           </h1>
           <!-- The smallest phones show the scene in the first screen instead of the second half of each. -->
-          <p class="mt-3 max-w-[46ch] text-toned sm:mt-6 sm:text-xl">{{ HERO.summary }} <span class="max-[359px]:hidden">{{ HERO.keep }}</span></p>
+          <p class="max-[359px]:sr-only mt-3 max-w-[46ch] text-toned sm:mt-6 sm:text-lg">{{ HERO.summary }}</p>
           <p class="mt-1 max-w-[46ch] font-semibold text-highlighted sm:mt-3 sm:text-lg" data-testid="hero-control"><span class="block max-[359px]:hidden">{{ HERO.control[0] }}</span> {{ HERO.control[1] }}</p>
           <div class="hero-actions mt-3 flex flex-wrap gap-2 sm:mt-8 sm:gap-3">
             <UButton to="/start" size="xl" class="min-h-11" icon="i-lucide-terminal">Get started</UButton>
-            <UButton to="#handoff" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play" @click="asked += 1">See the handoff</UButton>
+            <UButton to="#handoff" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play" @click="asked += 1">See assurance in action</UButton>
           </div>
         </div>
         <!-- On a phone the scene comes right after the actions; beside it, on a desktop, the rest of the claim. -->
         <LazyRepositoryContextScene hydrate-on-idle class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1" />
         <div class="min-w-0">
+          <ul class="grid gap-x-6 gap-y-2 pb-2 sm:grid-cols-3" aria-label="What it is built on" data-testid="pillars">
+            <li v-for="p in PILLARS" :key="p.name" class="border-t border-default pt-1"><NuxtLink :to="p.to" class="text-highlighted" :class="link">{{ p.name }}</NuxtLink><p class="text-sm text-toned">{{ p.says }}</p></li>
+          </ul>
           <ul class="flex flex-wrap gap-x-5 text-sm" aria-label="Ways to use it">
             <li v-for="s in HERO.surfaces" :key="s.to"><NuxtLink :to="s.to" no-prefetch class="text-highlighted" :class="link">{{ s.label }}</NuxtLink></li>
           </ul>
@@ -86,17 +91,35 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       </div>
     </section>
 
-    <!-- 2. What it does: six gestures, five of them recorded steps. -->
+    <!-- 2. Assurance: five layers, each with its question, its evidence and how it can end. -->
     <section id="capabilities" ref="capabilities" class="scroll-mt-16 border-b border-default" aria-labelledby="capabilities-title">
       <div :class="[inner, chapter]">
         <p class="eyebrow">{{ CHAPTERS.capabilities.kicker }}</p>
         <h2 id="capabilities-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.capabilities.heading }}</h2>
         <p class="mt-4 max-w-[60ch] text-lg text-toned">{{ CHAPTERS.capabilities.lead }}</p>
-        <LazyCapabilityScenes hydrate-never class="mt-10" />
+        <LazyAssuranceLayers hydrate-never class="mt-10" />
       </div>
     </section>
 
-    <!-- 3. Connected agents: what they share through the repository, the recorded handoff, and
+    <!-- 3. Adaptability: three ways to take it up, each whole by itself. -->
+    <section id="adaptability" ref="adaptability" class="scroll-mt-16 border-b border-default" aria-labelledby="adaptability-title">
+      <div :class="[inner, chapter]">
+        <p class="eyebrow">{{ CHAPTERS.adaptability.kicker }}</p>
+        <h2 id="adaptability-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.adaptability.heading }}</h2>
+        <p class="mt-4 max-w-[60ch] text-lg text-toned">{{ CHAPTERS.adaptability.lead }}</p>
+        <ul class="mt-10 grid gap-x-12 gap-y-8 lg:grid-cols-3" data-testid="stacks">
+          <li v-for="s in STACKS" :key="s.name" class="flex min-w-0 flex-col border-t border-default pt-4">
+            <h3 class="text-xl font-semibold tracking-tight text-highlighted">{{ s.name }}</h3>
+            <p class="mt-1 text-toned">{{ s.with.join(" + ") }}</p>
+            <p class="mt-1 text-sm text-muted">{{ s.uses }}</p>
+            <code class="my-3 overflow-x-auto rounded-lg bg-muted p-3 text-sm whitespace-nowrap">{{ s.code }}</code>
+            <NuxtLink :to="s.link.to" no-prefetch class="mt-auto text-highlighted" :class="link">{{ s.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 4. Interoperability: what agents share through the repository, the recorded handoff, and
          (on request) how a session finds what was decided and which client takes which path. -->
     <section id="connected-agents" ref="connected" class="grid-band scroll-mt-16 border-b border-default bg-muted/50" aria-labelledby="connected-title">
       <div :class="[inner, chapter]">
@@ -132,7 +155,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       </div>
     </section>
 
-    <!-- 4. The interactive workflow: real runs, one scenario at a time. -->
+    <!-- 5. The interactive workflow: real runs, one scenario at a time. -->
     <section id="workflow" ref="workflow" class="scroll-mt-16 border-b border-default" aria-labelledby="workflow-title">
       <div :class="[inner, chapter]">
         <div class="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
@@ -150,7 +173,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       </div>
     </section>
 
-    <!-- 5. Governance: what is blocked and where it holds, and architecture rules. -->
+    <!-- 5b. Governance: what is blocked and where it holds, and architecture rules. -->
     <section id="governance" ref="governance" class="scroll-mt-16" aria-labelledby="governance-title">
       <div :class="[inner, chapter]">
         <div class="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
@@ -186,48 +209,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       </div>
     </section>
 
-    <!-- 6. Comforge Studio: optional, local, a developer preview; a policy change under review. -->
-    <section id="studio" ref="studio" class="scroll-mt-16 border-b border-default bg-muted/50" aria-labelledby="studio-title">
-      <div :class="[inner, chapter]" class="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-16">
-        <div class="max-w-[52ch]">
-          <p class="eyebrow">{{ CHAPTERS.studio.kicker }}</p>
-          <h2 id="studio-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.studio.heading }}</h2>
-          <p class="mt-5 text-lg text-toned">{{ CHAPTERS.studio.lead }}</p>
-          <div class="mt-6 flex flex-wrap gap-3">
-            <UButton :to="CHAPTERS.studio.link.to" size="lg" class="min-h-11" icon="i-lucide-download">{{ CHAPTERS.studio.link.label }}</UButton>
-          </div>
-          <div id="policy-review" class="mt-10 scroll-mt-16 border-t border-default pt-6" data-testid="policy-review">
-            <h3 class="text-xl font-semibold tracking-tight text-highlighted">{{ CHAPTERS.policy.heading }}</h3>
-            <p class="mt-2 text-toned">{{ CHAPTERS.policy.lead }}</p>
-            <p class="mt-1 flex flex-wrap gap-x-6">
-              <NuxtLink :to="CHAPTERS.policy.link.to" class="text-highlighted" :class="link">{{ CHAPTERS.policy.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
-              <NuxtLink :to="CHAPTERS.policy.tdd.to" class="text-highlighted" :class="link">{{ CHAPTERS.policy.tdd.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
-            </p>
-          </div>
-        </div>
-        <ProductCapture name="policy-review" :caption="CHAPTERS.policy.caption" class="min-w-0 self-end" />
-        <!-- The work itself: the released window in a tour, and the CLI in a recorded terminal. -->
-        <div id="session" class="scroll-mt-16 border-t border-default pt-12 lg:col-span-2" role="group" aria-labelledby="session-title">
-        <div class="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
-          <div>
-            <p class="eyebrow">{{ CHAPTERS.session.kicker }}</p>
-            <h3 id="session-title" class="mt-3 text-2xl font-semibold tracking-tight text-highlighted sm:text-3xl">{{ CHAPTERS.session.heading }}</h3>
-          </div>
-          <p class="max-w-[60ch] text-lg text-toned">{{ CHAPTERS.session.lead }}</p>
-        </div>
-        <MediaPlayer media="studio-tour" class="mt-10" />
-        <details class="mt-6" data-testid="session-disclosure">
-          <summary :class="more">{{ CHAPTERS.session.replay }}</summary>
-          <!-- The session's own dark band, as before #203: its colours are the code surface's. -->
-          <div class="code-surface mt-2 rounded-2xl p-4 sm:p-8">
-            <LazySessionReplay hydrate-on-visible />
-          </div>
-        </details>
-        </div>
-      </div>
-    </section>
-
-    <!-- 7. What was measured: the four figures under their conditions, the method beside them. -->
+    <!-- 6. What was measured: the four figures under their conditions, the method beside them. -->
     <section ref="proof" aria-labelledby="measured">
       <div :class="[inner, chapter]">
         <div id="proof" class="code-surface scroll-mt-16 rounded-2xl p-6 sm:p-10" data-testid="proof">
@@ -254,6 +236,46 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
             <NuxtLink :to="CHAPTERS.proof.link.to" :class="link" class="dark-link">{{ CHAPTERS.proof.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
             <NuxtLink :to="CHAPTERS.proof.negative.to" :class="link" class="dark-link">{{ CHAPTERS.proof.negative.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
           </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Comforge Studio: optional, local, a developer preview; a policy change under review. -->
+    <section id="studio" ref="studio" class="scroll-mt-16 border-b border-default bg-muted/50" aria-labelledby="studio-title">
+      <div :class="[inner, chapter]" class="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-16">
+        <div class="max-w-[52ch]">
+          <p class="eyebrow">{{ CHAPTERS.studio.kicker }}</p>
+          <h2 id="studio-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.studio.heading }}</h2>
+          <p class="mt-5 text-lg text-toned">{{ CHAPTERS.studio.lead }}</p>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <UButton :to="CHAPTERS.studio.link.to" size="lg" class="min-h-11" icon="i-lucide-download">{{ CHAPTERS.studio.link.label }}</UButton>
+          </div>
+          <div id="policy-review" class="mt-10 scroll-mt-16 border-t border-default pt-6" data-testid="policy-review">
+            <h3 class="text-xl font-semibold tracking-tight text-highlighted">{{ CHAPTERS.policy.heading }}</h3>
+            <p class="mt-2 text-toned">{{ CHAPTERS.policy.lead }}</p>
+            <p class="mt-1 flex flex-wrap gap-x-6">
+              <NuxtLink :to="CHAPTERS.policy.link.to" class="text-highlighted" :class="link">{{ CHAPTERS.policy.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+            </p>
+          </div>
+        </div>
+        <ProductCapture name="policy-review" :caption="CHAPTERS.policy.caption" class="min-w-0 self-end" />
+        <!-- The work itself: the released window in a tour, and the CLI in a recorded terminal. -->
+        <div id="session" class="scroll-mt-16 border-t border-default pt-12 lg:col-span-2" role="group" aria-labelledby="session-title">
+        <div class="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
+          <div>
+            <p class="eyebrow">{{ CHAPTERS.session.kicker }}</p>
+            <h3 id="session-title" class="mt-3 text-2xl font-semibold tracking-tight text-highlighted sm:text-3xl">{{ CHAPTERS.session.heading }}</h3>
+          </div>
+          <p class="max-w-[60ch] text-lg text-toned">{{ CHAPTERS.session.lead }}</p>
+        </div>
+        <MediaPlayer media="studio-tour" class="mt-10" />
+        <details class="mt-6" data-testid="session-disclosure">
+          <summary :class="more">{{ CHAPTERS.session.replay }}</summary>
+          <!-- The session's own dark band, as before #203: its colours are the code surface's. -->
+          <div class="code-surface mt-2 rounded-2xl p-4 sm:p-8">
+            <LazySessionReplay hydrate-on-visible />
+          </div>
+        </details>
         </div>
       </div>
     </section>
@@ -302,11 +324,11 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
   text-wrap: balance;
 }
 /* The smallest phones: the headline in three lines and both actions in one row. */
-@media (max-width: 359px) {
-  .display-1 { font-size: 1.75rem; margin-top: 0; }
+@media (max-width: 479px) {
   .hero-actions :deep(.iconify) { display: none; }
-  .hero-actions > * { padding-inline: 0.875rem; }
+  .hero-actions > * { padding-inline: 0.75rem; font-size: 0.9375rem; }
 }
+@media (max-width: 359px) { .display-1 { font-size: 1.75rem; margin-top: 0; } }
 .display-2 {
   font-size: clamp(2.25rem, 1.4rem + 2.6vw, 4rem);
   line-height: 1.04;

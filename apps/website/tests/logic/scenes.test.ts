@@ -25,7 +25,7 @@ import {
   WAY,
 } from "../../app/utils/handoffMotion";
 import { type Handoff, handoffOf, OUTCOMES, saidOf } from "../../app/utils/handoffProjection";
-import { CAPABILITIES, CONTEXT } from "../../app/utils/homepage";
+import { CONTEXT, LAYERS } from "../../app/utils/homepage";
 import { buildScenarios } from "../../lib/scenarios";
 import {
   buildScenes,
@@ -39,7 +39,20 @@ import {
 const ROOT = path.resolve(__dirname, "../../../..");
 const scenarios = buildScenarios((rel) => readFileSync(path.join(ROOT, rel), "utf8"));
 const hero = buildScenes(HERO_SCENES, scenarios);
-const blocks = buildScenes(CAPABILITY_SCENES, scenarios);
+/** A record that leaves its outcome open: the page shows none now, and the rules for it stay. */
+const RECOVERY: SceneDef = {
+  id: "recovery",
+  origin: "recorded-cli",
+  step: { scenario: "recovery", id: "drop" },
+  from: { who: "Agent A", kind: "agent", runner: "agent-a" },
+  to: { who: "The record on GitHub", kind: "repository" },
+  object: { label: "Completion record", icon: "i-lucide-file-text" },
+  outcome: "unknown",
+  verb: "hold",
+  boundary: { label: "Incomplete", unknown: true },
+  text: "The connection drops mid-write. Comforge does not resend on its own: you reconcile the record, or give it up.",
+};
+const blocks = buildScenes([...CAPABILITY_SCENES, RECOVERY], scenarios);
 const of = (id: string) => HERO_SCENES.find((s) => s.id === id) as SceneDef;
 const refused = (d: SceneDef) => () => buildScenes([d], scenarios);
 
@@ -53,7 +66,10 @@ describe("the scenes and their records", () => {
       "Verify",
       "Deliver",
     ]);
-    expect(blocks.map((s) => s.id)).toEqual(CAPABILITIES.map((c) => c.id));
+    // A picture for every layer but the one that has its model instead.
+    expect([...CAPABILITY_SCENES.map((s) => s.id), "behavior"].sort()).toEqual(
+      LAYERS.map((l) => l.id as string).sort(),
+    );
   });
   it("carries the recorded line, the exit code and the transcript of every step that was recorded", () => {
     for (const s of [...hero, ...blocks].filter((x) => x.origin !== "schematic")) {
@@ -93,7 +109,7 @@ describe("the scenes and their records", () => {
   it("one schematic, labelled, with no runner and no outcome", () => {
     const drawn = blocks.filter((s) => s.origin === "schematic");
     expect(drawn.map((s) => [s.id, s.outcome, s.evidence])).toEqual([
-      ["intelligence", "planned", null],
+      ["architecture", "planned", null],
     ]);
     expect(ORIGINS.schematic).toMatch(/not a run/);
   });
@@ -231,7 +247,7 @@ describe("what may be drawn of a scene (utils/handoffProjection.ts)", () => {
           party.kind === "agent" && !!party.runner,
         ]);
     expect([id("deliver").srcRole, id("deliver").dstRole]).toEqual(["comforge", "person"]);
-    expect([id("stop").dstRole, id("governed").dstRole]).toEqual(["checks", "repository"]);
+    expect([id("stop").dstRole, id("security").dstRole]).toEqual(["checks", "repository"]);
   });
   it("says in words who, to whom, what, and where it is now", () => {
     expect(hero.map(saidOf)).toEqual([
@@ -256,7 +272,7 @@ describe("what may be drawn of a scene (utils/handoffProjection.ts)", () => {
   });
   it("an id the page does not know, a schematic and an open outcome are not known", () => {
     const known = [...all, UNKNOWN_SCENE].map((s) => handoffOf(s)).filter((h) => !h.isKnown);
-    expect(known.map((h) => h.stageId)).toEqual(["intelligence", "recovery", "unknown"]);
+    expect(known.map((h) => h.stageId)).toEqual(["architecture", "recovery", "unknown"]);
   });
   it("every step uses something the repository keeps, and every outcome has a word", () => {
     for (const s of hero) expect(CONTEXT.uses[s.id]?.length, s.id).toBeGreaterThan(0);

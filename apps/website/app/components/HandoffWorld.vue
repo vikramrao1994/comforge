@@ -36,7 +36,7 @@ const stopped = computed(() => (props.scene.boundary && (props.view[5] ?? 0) > 0
 
 <style>
 /* Not scoped, as HandoffStage: an attribute on every element costs the homepage document. The inks are there. */
-.world-names { position: relative; justify-content: center; overflow: clip; border-top: 1px solid var(--border-subtle); }
+.world-names { position: relative; justify-content: center; overflow: clip; }
 .world-names span { position: absolute; width: 26%; transform: translateX(-50%); }
 /* Who goes by on the way to another step goes by behind it. */
 .world-names b { z-index: 1; background: var(--ui-bg); }

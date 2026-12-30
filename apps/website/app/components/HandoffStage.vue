@@ -52,7 +52,7 @@ const box = ([x, y, w, h, r, turn]: Shape) => ({ x: n(x - w), y: n(y - h), width
 /* Nothing was stopped: what is known ends here. */
 .stage-stop[data-unknown] { color: var(--ui-text-toned); }
 /* Two lines are kept for a name, so that nothing under it moves from one step to the next. */
-.stage-names { display: flex; flex-wrap: wrap; min-height: 2.75rem; justify-content: space-between; gap: 0.125rem 0; padding-top: 0.25rem; border-top: 2px solid var(--ui-text-highlighted); font-size: clamp(0.6875rem, 3vw, 0.75rem); font-weight: 600; color: var(--ui-text-highlighted); }
+.stage-names { display: flex; flex-wrap: wrap; min-height: 2.75rem; justify-content: space-between; gap: 0.125rem 0; padding-top: 0.25rem; border-top: 1px solid var(--border-subtle); font-size: clamp(0.6875rem, 3vw, 0.75rem); font-weight: 600; color: var(--ui-text-highlighted); }
 .stage-names span { width: 26.4%; min-width: min-content; text-align: center; line-height: 1.25; }
 .stage-names b { align-self: start; max-width: 46%; padding: 1px 6px; border: 1px solid var(--ui-border-accented); border-radius: 6px; text-align: center; line-height: 1.25; }
 .stage-names small { display: block; font-weight: 400; color: var(--ui-text-toned); }

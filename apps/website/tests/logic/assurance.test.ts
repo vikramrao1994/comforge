@@ -1,0 +1,68 @@
+/** The homepage's bounded model (issue #239): what the engine answered, and nothing that it did not. */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { buildModelCase, MODEL_DIR } from "../../lib/assurance";
+
+const ROOT = path.resolve(__dirname, "../../../..");
+const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
+/** The same files with one of them changed. */
+const changed = (name: string, change: (s: string) => string) => (rel: string) =>
+  rel === `${MODEL_DIR}/${name}` ? change(read(rel)) : read(rel);
+
+describe("the model on the homepage", () => {
+  it("is the recorded counterexample and the recorded proof of one rule", () => {
+    const m = buildModelCase(read);
+    expect(m.broken.property).toBe("sent-twice");
+    expect(m.broken.steps.map((s) => s.sent)).toEqual([0, 1, 1, 2]);
+    expect([m.fixed.states, m.fixed.transitions, m.fixed.needed, m.fixed.redundant]).toEqual([
+      51, 82, 3, 1,
+    ]);
+    expect(m.packages).toBe("verification 0.2.0, cli 0.31.0");
+    // What was repaired is what the public example has.
+    expect(read("examples/verification-consumer/models/src/download.blood")).toContain(m.repair);
+  });
+  it.each([
+    [
+      "a proof that did not see every state",
+      "fixed.json",
+      '"complete":true',
+      '"complete":false',
+      /not proved in every state/,
+    ],
+    [
+      "a limit called a proof",
+      "fixed.json",
+      '"outcome":"proved"',
+      '"outcome":"inconclusive"',
+      /not proved/,
+    ],
+    [
+      "an engine that nothing contained",
+      "fixed.json",
+      '"containment":"bubblewrap"',
+      '"containment":null',
+      /not contained/,
+    ],
+    [
+      "a broken model without its steps",
+      "broken.json",
+      '"outcome":"counterexample"',
+      '"outcome":"error"',
+      /no counterexample/,
+    ],
+    [
+      "other bounds in the two",
+      "broken.json",
+      '"requests":2',
+      '"requests":3',
+      /same model and bounds/,
+    ],
+  ])("refuses %s", (_name, file, from, to, why) => {
+    const compact = (s: string) => JSON.stringify(JSON.parse(s));
+    expect(compact(read(`${MODEL_DIR}/${file}`))).toContain(from);
+    expect(() => buildModelCase(changed(file, (s) => compact(s).replaceAll(from, to)))).toThrow(
+      why,
+    );
+  });
+});

@@ -7,7 +7,9 @@ import {
   DEEPER,
   HEADLINES,
   HERO,
+  LAYERS,
   measuredFigures,
+  PILLARS,
   TITLE,
 } from "../../app/utils/homepage";
 
@@ -46,7 +48,6 @@ const copy = [
   ...HERO.headline,
   HERO.summary,
   ...HERO.control,
-  HERO.keep,
   HERO.qualifier,
   ...Object.values(CHAPTERS).flatMap((c) => [
     "kicker" in c ? c.kicker : "",
@@ -98,8 +99,18 @@ describe("homepage content (utils/homepage.ts)", () => {
     // The negative result is linked beside the positive one, never left out.
     expect(CHAPTERS.proof.negative.to).toBe("/docs/benchmarks/e2e-001-diagnosis");
   });
-  it("leads with what stays while the agents change, and says what kind of thing Comforge is", () => {
-    expect(HERO.headline).toEqual(HEADLINES.context);
+  it("leads with who builds and what decides what ships, and says what kind of thing Comforge is", () => {
+    expect(HERO.headline).toEqual(HEADLINES.assurance);
+    expect(HEADLINES.assurance).toEqual(["Build with agents.", "Verify what ships."]);
+    // Three pillars, each with a chapter of its own.
+    expect(PILLARS.map((x) => [x.name, x.to])).toEqual([
+      ["Assurance", "#capabilities"],
+      ["Adaptability", "#adaptability"],
+      ["Interoperability", "#connected-agents"],
+    ]);
+    // What is optional says so, and nothing that is off is called a pass.
+    expect(LAYERS.find((l) => l.id === "behavior")?.adoption).toMatch(/optional, experimental/);
+    expect(CHAPTERS.capabilities.lead).toMatch(/never a pass/);
     expect(HEADLINES.context).toEqual(["Your agents change.", "Your engineering context stays."]);
     // The headline before it and the positioning line stay on record.
     expect(HEADLINES.brand).toEqual([
@@ -108,8 +119,7 @@ describe("homepage content (utils/homepage.ts)", () => {
     ]);
     expect(HEADLINES.independence).toEqual(["Your tools. Your agents.", "No lock-in."]);
     expect(TITLE).toBe(HERO.headline.join(" "));
-    expect(HERO.kicker).toMatch(/engineering harness/i);
-    expect(HERO.keep).toBe("Keep your tools, your rules and your work.");
+    expect(HERO.kicker).toBe("Open-source automated software assurance");
     // The three ways in, early: Studio is one of them, optional and a preview.
     expect(HERO.surfaces.map((s) => s.label)).toEqual([
       "CLI",
@@ -140,7 +150,18 @@ describe("homepage content (utils/homepage.ts)", () => {
     expect(copy.split(/\s+/).filter(Boolean).length).toBeLessThan(330);
     for (const lead of Object.values(CHAPTERS).map((c) => ("lead" in c ? c.lead : "")))
       expect(lead.split(/\s+/).length).toBeLessThanOrEqual(30);
-    for (const word of ["AI-native", "enterprise", "guarantee", "sandbox", "secure by", "100%"])
+    for (const word of [
+      "automatically secure",
+      "formally verified",
+      "certified",
+      "compliant",
+      "AI-native",
+      "enterprise",
+      "guarantee",
+      "sandbox",
+      "secure by",
+      "100%",
+    ])
       expect(copy.toLowerCase()).not.toContain(word.toLowerCase());
     // What Comforge does not do is said where it matters.
     expect(CHAPTERS.workflow.lead).toMatch(/never merges/);

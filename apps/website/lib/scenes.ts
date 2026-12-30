@@ -171,21 +171,20 @@ export const HERO_SCENES: SceneDef[] = [
   },
 ];
 
-/** The capability blocks: one gesture each, beside what it is about. */
+/** The layers of assurance that a recorded step shows (issue #239): one picture each, beside what is asked. */
 export const CAPABILITY_SCENES: SceneDef[] = [
   {
-    id: "context",
-    origin: "recorded-sdk",
-    step: step("handoff", "review"),
-    from: agent("reviewer"),
-    to: REPOSITORY,
-    object: { label: "Advisory review", icon: SHEET },
-    outcome: "transferred",
-    verb: "take",
-    text: "A third client reads the evidence and leaves an advisory review, bound to that commit.",
+    id: "architecture",
+    origin: "schematic",
+    from: REPOSITORY,
+    to: { who: "Fixed checks", kind: "checks" },
+    object: { label: "Your policies", icon: "i-lucide-scale" },
+    outcome: "planned",
+    verb: "relate",
+    text: "Architecture, hygiene and security policies are read by fixed checks. These checks ask no model.",
   },
   {
-    id: "governed",
+    id: "security",
     origin: "recorded-sdk",
     step: step("handoff", "refused"),
     from: agent("reader"),
@@ -197,17 +196,7 @@ export const CAPABILITY_SCENES: SceneDef[] = [
     text: "This client was granted reading only. It holds no tool to write with, so its write is refused.",
   },
   {
-    id: "intelligence",
-    origin: "schematic",
-    from: REPOSITORY,
-    to: { who: "Fixed checks", kind: "checks" },
-    object: { label: "Your policies", icon: "i-lucide-scale" },
-    outcome: "planned",
-    verb: "relate",
-    text: "Architecture, hygiene and security policies are read by fixed checks. These checks ask no model.",
-  },
-  {
-    id: "delivery",
+    id: "implementation",
     origin: "recorded-cli",
     step: step("handoff", "verify"),
     also: ["start"],
@@ -219,19 +208,7 @@ export const CAPABILITY_SCENES: SceneDef[] = [
     text: "Checks are bound to one commit, and Comforge delivers only a commit that passed.",
   },
   {
-    id: "recovery",
-    origin: "recorded-cli",
-    step: step("recovery", "drop"),
-    from: agent("agent-a"),
-    to: { who: "The record on GitHub", kind: "repository" },
-    object: { label: "Completion record", icon: SHEET },
-    outcome: "unknown",
-    verb: "hold",
-    boundary: { label: "Incomplete", unknown: true },
-    text: "The connection drops mid-write. Comforge does not resend on its own: you reconcile the record, or give it up.",
-  },
-  {
-    id: "interoperability",
+    id: "delivery",
     origin: "recorded-cli",
     step: step("handoff", "deliver"),
     also: ["plan"],

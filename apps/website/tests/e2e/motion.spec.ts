@@ -18,7 +18,7 @@ test.describe("progressive enhancement", () => {
     await expect(page.locator("h1")).toBeVisible();
     // Every homepage scene reads as rendered on the server; evidence detail is in native
     // disclosures, which open without JavaScript.
-    await expect(page.getByTestId("session-frame")).toContainText("pullRequest: 101");
+    await expect(page.getByTestId("session-frame")).toContainText("comforge deliver");
     await page.getByTestId("session-disclosure").locator("summary").click();
     await expect(page.getByTestId("session-frame")).toBeVisible();
     await expect(page.getByTestId("validation-verdicts")).toContainText("exit 4");
@@ -39,6 +39,7 @@ test.describe("progressive enhancement", () => {
     await page.getByTestId("playground-text").locator("summary").click();
     for (const name of [
       "Feature delivery",
+      "Blocked, then repaired",
       "Policy violation",
       "Interrupted delivery",
       "Failing CI",

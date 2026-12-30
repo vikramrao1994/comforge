@@ -323,13 +323,14 @@ export function wake(places: readonly Vec[], widest = 7): Shape[] {
   return out;
 }
 
-/** What passes, the boundary of a stop, and behind the token where it came from: a still says its direction by that alone. */
+/** What passes, the boundary of a stop, and a few drops behind the token, larger towards it: a still says its direction by them. */
 function between(h: Handoff, p: number): Shape[] {
   const [x, y] = tokenAt(h, p);
   const from = tokenAt(h, 0)[0];
-  const stopped = h.outcome === "blocked" || (!h.isKnown && h.outcome === "unknown");
+  // Known to be open, not a schematic: that has no record, and nothing in it ended anywhere.
+  const stopped = h.outcome === "blocked" || (!h.isKnown && !!h.evidenceRef);
   return [
-    ...wake([0, 0.25, 0.5, 0.75, 1].map((t) => [mix(from, x, t), y] as const), 5).map((s) => s.slice(0, 7) as unknown as Shape),
+    ...(Math.abs(x - from) > 60 ? [0.3, 0.47, 0.64, 0.81].map((t, i): Shape => [mix(from, x, t), y, 1.6 + 0.8 * i, 1.6 + 0.8 * i, 4, 0, INK.panel]) : []),
     ...(stopped ? [[BARRIER.x, 86, 1.6, 56, 1.6, 0, h.outcome === "blocked" ? INK.stop : INK.line] as Shape] : []),
     ...sheet(x, y),
   ];
