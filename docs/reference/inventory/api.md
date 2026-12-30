@@ -1161,7 +1161,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.31.0
+## `@comforge/cli` 0.32.0
 
 ### `@comforge/cli`
 
@@ -1334,7 +1334,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.25.0
+## `@comforge/mcp` 0.26.0
 
 ### `@comforge/mcp`
 
