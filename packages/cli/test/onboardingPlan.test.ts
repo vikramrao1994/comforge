@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { renderHuman } from "../src/cli.ts";
@@ -166,7 +166,8 @@ describe("inspect and plan", () => {
 
   test("not a Git repository, a missing profile and foreign flags are usage errors", async () => {
     const r = repo(GO);
-    rmSync(path.join(r.dir, ".git"), { recursive: true });
+    // Moved in one step: what Git still does in there after a commit can make a removal fail.
+    renameSync(path.join(r.dir, ".git"), path.join(path.dirname(r.dir), "git-gone"));
     expect((await r.cli("onboarding", "inspect")).code).toBe(2);
     const g = repo(GO);
     for (const args of [

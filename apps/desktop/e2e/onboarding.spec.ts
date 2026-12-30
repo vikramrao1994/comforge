@@ -92,14 +92,15 @@ test("the guide goes on from where it is when the person turns round, and is the
         const guide = document.querySelector(".setup-guide") as HTMLElement;
         const seen: number[] = [];
         const started = performance.now();
-        let turned = false;
+        let turned = 0;
         const look = () => {
           seen.push(guide.getBoundingClientRect().x);
           if (!turned && seen.length === 5) {
-            turned = true;
+            turned = performance.now();
             (document.querySelector(".setup-stage") as HTMLElement).click();
           }
-          if (performance.now() - started < 900) requestAnimationFrame(look);
+          // From the turn on, not from the start: a slow computer draws the first frames late.
+          if (performance.now() - (turned || started) < 1500) requestAnimationFrame(look);
           else done(seen);
         };
         requestAnimationFrame(look);
