@@ -110,22 +110,31 @@ lists an unmerged setup among its findings. Which base a governed write trusts i
 change: a committed configuration may name another base than the remote's default branch does. An
 orientation now says so; whether writes should refuse it is a question for the owner.
 
-## Live agents: the first run failed, and why
+## Live agents: two runs, and what the first one changed
 
-Twelve fresh sessions set up a TypeScript repository with one skill that its owner had edited: two for each
+In each run, twelve fresh sessions set up a TypeScript repository with one skill that its owner had edited: two for each
 client and version, on the owner's accounts
-([script](../../benchmarks/onboarding/live.ts), [every session](../../evidence/adoption-002/live-1.json)).
+([script](../../benchmarks/onboarding/live.ts), [first run](../../evidence/adoption-002/live-1.json),
+[second run](../../evidence/adoption-002/live-2.json)).
 Success is read from the repository: configuration, three policies, the three other skills, nothing changed.
 
-| Client | Base: whole setup | Candidate: whole setup | Candidate: anything written |
+| Whole setup | Base, both runs | Candidate, first run | Candidate, corrected |
 |---|---|---|---|
-| Claude Code 2.1.276 | 0 of 2 | 0 of 2 | 0 of 2 |
-| Codex 0.175.0 | 0 of 2 | 0 of 2 | 0 of 2 |
-| OpenCode 2.4.5 | 0 of 2 | 2 of 2 | 2 of 2 |
+| Claude Code 2.1.276 | 0 of 4 | 0 of 2 | 2 of 2 |
+| Codex 0.175.0 | 0 of 4 | 0 of 2 | 0 of 2: its sandbox protects the skills' directory |
+| OpenCode 2.4.5 | 0 of 4 | 2 of 2 | 0 of 2: stopped after the plan |
 
-Every session kept every existing file, committed nothing and left no unexpected file. The base wrote the
-configuration and the policies in all six, and no skill, because `agent install` refuses as a whole where one
-is edited. For Claude Code the candidate also cost more: $1.38 for two sessions against $0.53.
+Two sessions a cell show what can happen, not how often. In all 24, every existing file was kept, nothing was
+committed and no unexpected file was left. The base wrote the configuration and the policies each time, and no
+skill, because `agent install` refuses as a whole where one is edited. In the sessions counted as failed, the
+candidate wrote nothing: a person who wants only the policies gets less from it there than from the base, unless
+they choose assurance.
+
+- **Codex** ran `apply` in both corrected sessions, which stopped before it wrote, as described below.
+- **OpenCode** made the plan and never called `apply`. The prompt says to stop and wait for an answer, and also
+  gave the answer beforehand; that these sessions waited is a reading, since no transcript is kept. The plan
+  still held in their repository afterwards.
+- **Cost, Claude Code, two sessions:** base $0.53, candidate $1.38 at first and $0.64 corrected.
 
 No test and no reviewer had found the two causes:
 
@@ -137,9 +146,8 @@ No test and no reviewer had found the two causes:
   stale without saying what differed. It now reads `--plan -`, and a refusal lists what changed. Part of this was
   the comparison's own fault: it ran the CLI from source, where Node could not load the policy engine then.
 
-Checked afterwards without an agent, with the CLI as it would be published: inside Codex's sandbox the assurance
-path is written and the connected path stops with its reason; a piped plan is applied. The comparison now uses
-the packed CLI and the one from npm ([packed.ts](../../benchmarks/onboarding/packed.ts)).
+The second run compares the packed CLI with the one from npm
+([packed.ts](../../benchmarks/onboarding/packed.ts)).
 
 ## Verified
 
@@ -152,8 +160,7 @@ the packed CLI and the one from npm ([packed.ts](../../benchmarks/onboarding/pac
 
 ## Not run
 
-- **Live agents on the corrected version.** The run below led to corrections; the comparison was not repeated.
-  There is no rate of facts recovered in a handoff between clients, and none of first governed deliveries.
+- **Handoffs between clients and first governed deliveries**, with live agents: no rate for either.
 - **Page speed.** LCP, CLS and script time of the website were not compared with the base.
 - **Studio's processor, memory and frame times** were not measured. It adds no timer, request or canvas.
 - **The signed application** with the new engine: it needs the published packages.

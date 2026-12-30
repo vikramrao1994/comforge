@@ -149,6 +149,9 @@ describe("the four stages", () => {
     expect(stage()).toContain("Verify");
     expect(wrapper.text()).toContain("Local draft");
     expect(wrapper.text()).not.toContain("On the base branch");
+    await click("Connect");
+    expect(wrapper.text()).toContain("has the current skills. Each agent keeps");
+    await click("Verify");
     await click("Run a quick audit");
     expect(useDispatcher(pinia).route.name).toBe("health");
     expect(asked("auditStart")).toHaveLength(1);

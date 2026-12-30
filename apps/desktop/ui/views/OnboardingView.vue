@@ -334,7 +334,7 @@ watch(
         </template>
 
         <template v-else-if="setup.stage === 'connect'">
-          <p class="muted"><template v-if="agentRows.length || stateOf('connect') === 'skipped'">{{ detailOf("connect") }} </template>Each agent keeps its own permissions, and asks you itself before it trusts this project.</p>
+          <p class="muted"><template v-if="agentRows.length || stateOf('connect') === 'skipped'">{{ `${detailOf("connect")} ` }}</template>Each agent keeps its own permissions, and asks you itself before it trusts this project.</p>
           <div v-if="agentRows.length" class="pref-group">
             <div v-for="a in agentRows" :key="a.id" class="pref-row">
               <div class="pref-text">
