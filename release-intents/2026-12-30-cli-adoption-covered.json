@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "Part of 0.32.0: corrections to the setup plan and orientation from a second review, before its release.",
+  "breaking": null,
+  "covers": ["b06a330c0b0cd82838364d1b68480e9463aac3d3"]
+}
