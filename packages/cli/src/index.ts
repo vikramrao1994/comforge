@@ -74,6 +74,7 @@ export {
   verify,
 } from "./commands/lifecycle.ts";
 export { LEGACY_FORMAT, migrate } from "./commands/migrate.ts";
+export { type OrientOptions, orient } from "./commands/orient.ts";
 export {
   type VerificationClaims,
   verificationEvidence,
@@ -109,6 +110,13 @@ export {
   intentClasses,
 } from "./intent.ts";
 export { stableJson } from "./json.ts";
+export {
+  decisionFacts,
+  ORIENTATION_SCHEMA,
+  type Orientation,
+  type OrientationInput,
+  projectOrientation,
+} from "./orientation.ts";
 export {
   completionProtocol,
   currentResults,

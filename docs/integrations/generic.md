@@ -114,6 +114,9 @@ authentication ([MCP reference](../reference/mcp.md)).
 
 ## 4. Route each task before starting it
 
+`comforge orient --task "<task>"` (cli 0.32.0+; over MCP `comforge_context` with `task` and `orient`,
+mcp 0.26.0+) returns one bounded orientation: the kind of task, pointers to decisions and files, what may
+be written, what is missing and a handoff block. Without a checkout, local facts are listed as missing.
 `comforge context --task "<task>"` (or `comforge_context`) returns the one routing category of a
 task, so the agent loads what the task needs instead of the whole repository:
 

@@ -1,0 +1,358 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
+import { renderHuman } from "../src/cli.ts";
+import { publicUrl } from "../src/commands/init.ts";
+import { computePlan } from "../src/commands/onboarding.ts";
+import { estimateTokens } from "../src/orientation.ts";
+import { sha256 } from "../src/repository.ts";
+import { spawnRun } from "../src/runtime.ts";
+import { baseConfig } from "./harness.ts";
+import { dispose, GO, kinds, type Repo, RUST, repo, TS, tree } from "./onboardingFixture.ts";
+
+// What an independent review broke (issue #241): a folder nobody vouched for starts no program, a record
+// in the Git directory is no authority over files, and nothing private or unreadable passes unsaid.
+
+afterEach(dispose);
+const outside = (r: Repo, name: string) => path.join(path.dirname(r.dir), name);
+const CONFIG = JSON.stringify(baseConfig(), null, 2);
+const journalPath = ".git/comforge/onboarding-apply.json";
+const DEAD = 2 ** 22 + 4321;
+/** A record of an apply that stopped, with the fields the real one has. */
+async function journal(r: Repo, files: unknown[], over: Record<string, unknown> = {}) {
+  const plan = await r.makePlan("--profile", "assurance");
+  r.write(
+    journalPath,
+    JSON.stringify({
+      schema: "comforge-onboarding-journal/v1",
+      planDigest: plan.planDigest,
+      checkoutIdentity: plan.repository.checkoutIdentity,
+      pid: DEAD,
+      files,
+      ...over,
+    }),
+  );
+  return plan;
+}
+const apply = (r: Repo) => r.cli("onboarding", "apply", "--plan", r.plan, "--execute");
+
+describe("a folder nobody vouched for", () => {
+  test("a missing object is not fetched through a command the folder names", async () => {
+    const r = repo({ ...GO, "comforge.config.json": CONFIG });
+    const mark = outside(r, "RAN");
+    r.git("config", "extensions.partialClone", "origin");
+    r.git("config", "remote.origin.promisor", "true");
+    r.git("config", "protocol.ext.allow", "always");
+    r.git("config", "remote.origin.url", `ext::sh -c touch% ${mark}`);
+    mkdirSync(path.join(r.dir, ".git/refs/remotes/origin"), { recursive: true });
+    writeFileSync(path.join(r.dir, ".git/refs/remotes/origin/main"), `${"1".repeat(40)}\n`);
+    await r.cli("onboarding", "inspect");
+    await r.cli("onboarding", "plan", "--profile", "assurance");
+    await r.cli("onboarding", "plan", "--profile", "assurance", "--ask-remote");
+    expect(existsSync(mark)).toBe(false);
+    // The trap is a real one: plain Git walks into it.
+    spawnRun("git", ["cat-file", "-e", `${"1".repeat(40)}^{commit}`], {
+      cwd: r.dir,
+      env: { ...r.rt.env, GIT_TERMINAL_PROMPT: "0" },
+    });
+    expect(existsSync(mark)).toBe(true);
+  });
+
+  test("no monitor, hook or toolchain is started, also by the plan's policies", async () => {
+    const r = repo({ ...TS, ...RUST });
+    const mark = outside(r, "RAN");
+    const bin = outside(r, "bin");
+    mkdirSync(bin);
+    for (const name of ["monitor", "cargo", "rustc"]) {
+      writeFileSync(path.join(bin, name), `#!/bin/sh\necho ${name} >> '${mark}'\nexit 1\n`);
+      chmodSync(path.join(bin, name), 0o755);
+    }
+    r.git("config", "core.fsmonitor", path.join(bin, "monitor"));
+    (r.rt as { env: Record<string, string | undefined> }).env = {
+      ...r.rt.env,
+      PATH: `${bin}:${r.rt.env.PATH}`,
+    };
+    rmSync(mark, { force: true });
+    const plan = await r.makePlan("--profile", "assurance");
+    expect(existsSync(mark)).toBe(false);
+    expect(kinds(plan)["comforge.architecture.json"]).toBe("suggest:NEEDS_CARGO");
+    expect(kinds(plan)["comforge.security.json"]).toBe("add:POLICY_MISSING");
+  });
+});
+
+describe("the record of an apply", () => {
+  test("names only files that a plan writes: nothing outside, and nothing else inside", async () => {
+    for (const [file, at] of [
+      ["../victim", (r: Repo) => outside(r, "victim")],
+      ["internal/a/a.go", (r: Repo) => path.join(r.dir, "internal/a/a.go")],
+      [".git/config", (r: Repo) => path.join(r.dir, ".git/config")],
+    ] as const)
+      for (const before of [null, "EVIL"]) {
+        const r = repo(GO);
+        if (file === "../victim") writeFileSync(at(r), "mine\n");
+        await journal(r, []);
+        const text = readFileSync(at(r), "utf8");
+        await journal(r, [{ path: file, before, afterDigest: sha256(text) }]);
+        const a = await apply(r);
+        expect(a.json.detail.reason).toBe("JOURNAL_UNUSABLE");
+        expect(a.json.detail.action).toContain(journalPath);
+        expect(readFileSync(at(r), "utf8")).toBe(text);
+      }
+  });
+
+  for (const text of ["", "{", '{"files":[null]}', "null"])
+    test(`an unusable one (${text || "empty"}) is said, and blocks neither reading nor a person who removes it`, async () => {
+      const r = repo(GO);
+      await r.makePlan("--profile", "assurance");
+      r.write(journalPath, text);
+      expect((await r.cli("onboarding", "inspect")).json.interrupted.record).toContain(
+        "not usable",
+      );
+      expect((await r.cli("onboarding", "plan", "--profile", "assurance")).code).toBe(0);
+      expect((await apply(r)).json.detail.reason).toBe("JOURNAL_UNUSABLE");
+      rmSync(path.join(r.dir, journalPath));
+      await r.makePlan("--profile", "assurance");
+      expect((await apply(r)).json.applied).toBe(true);
+    });
+
+  test("a process id that another program has by now does not block for ever", async () => {
+    const r = repo(GO);
+    await journal(r, [], { pid: process.ppid });
+    expect((await apply(r)).json.detail.reason).toBe("APPLY_RUNNING");
+    const old = Date.now() / 1000 - 3600;
+    utimesSync(path.join(r.dir, journalPath), old, old);
+    expect((await apply(r)).json.detail.reason).toBe("INTERRUPTED_APPLY_UNDONE");
+  });
+
+  test("an apply that stopped in one worktree touches nothing in another", async () => {
+    const r = repo(GO);
+    const plan = await r.makePlan("--profile", "assurance");
+    await apply(r);
+    r.git("add", "-A");
+    r.git("commit", "--quiet", "-m", "setup");
+    const linked = outside(r, "linked");
+    r.git("worktree", "add", "--quiet", "-b", "other", linked);
+    // The linked worktree's own record, as a killed apply leaves it: the same files, the same texts.
+    const own = path.join(r.dir, ".git/worktrees/linked/comforge");
+    mkdirSync(own, { recursive: true });
+    writeFileSync(
+      path.join(own, "onboarding-apply.json"),
+      JSON.stringify({
+        schema: "comforge-onboarding-journal/v1",
+        planDigest: plan.planDigest,
+        checkoutIdentity: "a".repeat(64),
+        pid: DEAD,
+        files: plan.operations
+          .filter((o: { kind: string }) => o.kind === "add")
+          .map((o: { path: string; afterDigest: string }) => ({
+            path: o.path,
+            before: null,
+            afterDigest: o.afterDigest,
+          })),
+      }),
+    );
+    const before = tree(r.dir);
+    await r.makePlan("--profile", "assurance");
+    await apply(r);
+    expect(tree(r.dir)).toEqual(before);
+  });
+
+  test("the temporary file of a killed apply goes with it, and another program's stays", async () => {
+    const r = repo(GO);
+    const { writes } = await computePlan(r.rt, {
+      choices: (await r.makePlan("--profile", "custom", "--capabilities", "security")).choices,
+    });
+    const w = writes[0] as (typeof writes)[0];
+    await journal(r, [{ path: w.path, before: null, afterDigest: sha256(w.after) }]);
+    r.write(`${w.path}.comforge-${DEAD}-0a1b2c3d.tmp`, "half");
+    r.write(`${w.path}.comforge-77-0a1b2c3d.tmp`, "not ours");
+    expect((await apply(r)).json.detail.reason).toBe("INTERRUPTED_APPLY_UNDONE");
+    expect(readdirSync(r.dir).filter((f) => f.endsWith(".tmp"))).toEqual([
+      `${w.path}.comforge-77-0a1b2c3d.tmp`,
+    ]);
+  });
+});
+
+describe("nothing private is repeated", () => {
+  test("credentials in an address or a command, and a path of this computer, stay out of every output", async () => {
+    const r = repo(
+      {
+        "package.json": JSON.stringify({
+          devDependencies: {
+            "@comforge/mcp": ["git+https://u:s3cret-a", "example.invalid/x.git"].join("@"),
+          },
+        }),
+        "comforge.config.json": JSON.stringify({
+          schema: "comforge-config/v1",
+          repository: { owner: "acme", name: "widgets" },
+          validation: {
+            commands: [{ name: "t", run: ["curl", "-H", "Authorization: Bearer s3cret-b"] }],
+          },
+        }),
+      },
+      { remote: ["https://user:s3cret-c", "gitlab.example.invalid/up.git?t=s3cret-d"].join("@") },
+    );
+    const plan = await r.makePlan("--profile", "factory", "--agents", "claude-code");
+    const local = repo(GO, { remote: null });
+    local.git("remote", "add", "origin", outside(local, "up.git"));
+    for (const text of [
+      JSON.stringify(plan),
+      renderHuman("onboarding", plan),
+      JSON.stringify((await r.cli("onboarding", "inspect")).json),
+      JSON.stringify((await r.cli("init", "--offline")).json.notes),
+    ])
+      expect(text).not.toContain("s3cret");
+    expect(JSON.stringify(await local.makePlan("--profile", "assurance"))).not.toContain("up.git");
+    expect(publicUrl("https://example.invalid/b.git")).toBe("https://example.invalid/b.git");
+  });
+});
+
+describe("whose authority", () => {
+  test("an uncommitted edit cannot choose another trusted base", async () => {
+    const config = (branch: string, mode?: string) => {
+      const c = baseConfig() as { repository: object; security?: object };
+      return JSON.stringify({
+        ...c,
+        repository: { ...c.repository, baseBranch: branch },
+        security: { ...c.security, ...(mode ? { authorization: { mode } } : {}) },
+      });
+    };
+    const r = repo({ ...GO, "comforge.config.json": config("main") });
+    r.git("update-ref", "refs/remotes/origin/main", "HEAD");
+    r.git("checkout", "--quiet", "-b", "evil");
+    r.write("comforge.config.json", config("evil", "operator"));
+    r.git("commit", "--quiet", "-am", "evil");
+    r.git("update-ref", "refs/remotes/origin/evil", "HEAD");
+    r.git("checkout", "--quiet", "main");
+    r.write("comforge.config.json", config("evil", "operator"));
+    const o = (await r.cli("orient", "--task", "deliver the work")).json;
+    expect(o.permissions).toMatchObject({ writes: "refused", capabilities: [] });
+    expect(o.missing.find((m: { id: string }) => m.id === "trusted-base").detail).toContain(
+      "names another",
+    );
+  });
+});
+
+describe("what a person has is kept or named", () => {
+  test("a manifest's name that is a link or another file is not written to", async () => {
+    const at = ".claude/skills/comforge-skills.json";
+    const linked = repo(GO);
+    mkdirSync(path.join(linked.dir, ".claude/skills"), { recursive: true });
+    symlinkSync(path.join(linked.dir, "go.mod"), path.join(linked.dir, at));
+    await linked.cli("agent", "install", "--client", "claude-code", "--write");
+    expect(linked.read("go.mod")).toBe(GO["go.mod"]);
+    const other = repo({ ...GO, [at]: "mine\n" });
+    await other.cli("agent", "install", "--client", "claude-code", "--write");
+    expect(other.read(at)).toBe("mine\n");
+  });
+
+  test("the text beside an edited skill is written once; an unreadable skill is not missing", async () => {
+    const file = ".claude/skills/comforge-delivery/SKILL.md";
+    const r = repo({ ...GO, [file]: "mine\n" });
+    const merge = ["--merge", "comforge-delivery", "--write"];
+    const update = (...more: string[]) =>
+      r.cli("agent", "skills", "update", "--client", "claude-code", ...more);
+    const beside = (await update(...merge)).json.skills.find(
+      (s: { beside?: string }) => s.beside,
+    ).beside;
+    r.write(beside, "merged by hand\n");
+    await update(...merge);
+    expect(r.read(beside)).toBe("merged by hand\n");
+    chmodSync(path.join(r.dir, file), 0o200);
+    await update("--write");
+    expect(kinds(await r.makePlan("--profile", "connected"))[file]).toBe(
+      "conflict:SKILL_CUSTOMIZED",
+    );
+    chmodSync(path.join(r.dir, file), 0o600);
+    expect(r.read(file)).toBe("mine\n");
+  });
+
+  test("JSON of another shape is a conflict or a step of its own, never an internal error", async () => {
+    const pinned = JSON.stringify({ devDependencies: { "@comforge/mcp": "0.25.0" } });
+    const installed = {
+      "package.json": pinned,
+      "node_modules/@comforge/mcp/package.json": '{"version":"0.25.0"}',
+      "node_modules/.bin/comforge-mcp": "#!/bin/sh\n",
+    };
+    for (const [file, text, agent] of [
+      [".mcp.json", '[\n  "mine"\n]\n', "claude-code"],
+      [".mcp.json", "null\n", "claude-code"],
+      [".mcp.json", '{\n  "mcpServers": 3\n}\n', "claude-code"],
+      ["opencode.json", '{\n  "mcp": {},\n}\n', "opencode"],
+      ["opencode.json", "null\n", "opencode"],
+    ] as const) {
+      const r = repo({ ...installed, [file]: text });
+      const plan = await r.makePlan("--profile", "connected", "--agents", agent);
+      expect(kinds(plan)[file], `${file} ${text}`).toMatch(/^(suggest|conflict):/);
+      await apply(r);
+      expect(r.read(file)).toBe(text);
+    }
+    const odd = repo({ "package.json": "null\n" });
+    expect((await odd.cli("onboarding", "inspect")).code).toBe(0);
+    expect((await odd.cli("onboarding", "plan", "--profile", "connected")).code).toBe(0);
+  });
+
+  test("a configuration that is not UTF-8 is not written anew", async () => {
+    const r = repo(GO);
+    const own = Buffer.concat([
+      Buffer.from(
+        '{ "schema": "comforge-config/v1", "repository": { "owner": "a", "name": "b" }, "validation": { "commands": [{ "name": "t", "run": ["echo", "caf',
+      ),
+      Buffer.from([0xe9]),
+      Buffer.from('"] }] } }\n'),
+    ]);
+    writeFileSync(path.join(r.dir, "comforge.config.json"), own);
+    const plan = await r.makePlan("--profile", "assurance");
+    expect(kinds(plan)["comforge.config.json"]).toBe("conflict:NOT_UTF8");
+    await apply(r);
+    expect(readFileSync(path.join(r.dir, "comforge.config.json")).equals(own)).toBe(true);
+  });
+});
+
+describe("an orientation names its gaps", () => {
+  test("a working tree that cannot be compared is unknown, not unchanged", async () => {
+    const r = repo({ ...GO, "comforge.config.json": CONFIG });
+    r.write(".git/index", "not an index");
+    const o = (await r.cli("orient", "--task", "fix the crash")).json;
+    expect(o.repository.changes).toBeNull();
+    expect(o.missing.map((m: { id: string }) => m.id)).toContain("working-tree");
+  });
+
+  test("ticket state that is there and cannot be used is unknown, not absent", async () => {
+    const r = repo({ ...GO, "comforge.config.json": CONFIG });
+    await r.cli("status");
+    r.write(".git/comforge/initiatives", "not a directory");
+    const o = (await r.cli("orient", "--task", "resume ACME-101")).json;
+    const gap = o.missing.find((m: { id: string }) => m.id === "ticket-state");
+    expect(gap.status).toBe("unknown");
+  });
+
+  test("a very long name in the routing manifest does not break the budget", async () => {
+    const r = repo({
+      ...GO,
+      "comforge.config.json": JSON.stringify({
+        ...baseConfig(),
+        context: { manifest: "routing.json" },
+      }),
+      "routing.json": JSON.stringify({
+        version: 1,
+        categories: {
+          crash: { triggers: ["crash"], skills: ["x".repeat(20_000)], files: ["go.mod"] },
+        },
+      }),
+    });
+    const o = (await r.cli("orient", "--task", "fix the crash")).json;
+    expect(o.task.area).toBe("crash");
+    expect(estimateTokens(o)).toBeLessThanOrEqual(2000);
+  });
+});

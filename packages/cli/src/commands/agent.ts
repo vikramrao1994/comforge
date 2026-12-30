@@ -49,9 +49,9 @@ export const COMMANDS = [
   {
     name: "agent",
     usage:
-      "agent install --client claude-code|codex|opencode [--mcp] [--toolset NAME] [--offline] [--hooks [--mode off|observe|enforce] [--tdd-mode off|observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C,D]] [--write] [--force] | agent hooks <status|check|uninstall> [--client claude-code|codex|opencode] [--scope project|local] [--write] [--force] | agent hooks evaluate [--client claude-code|codex|opencode] --mode MODE [--tdd-mode MODE] [--fail-closed] [--github-servers A,B] [--other-servers C,D] [--event FILE]",
+      "agent install --client claude-code|codex|opencode [--mcp] [--toolset NAME] [--offline] [--hooks [--mode off|observe|enforce] [--tdd-mode off|observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C,D]] [--write] [--force] | agent hooks <status|check|uninstall> [--client claude-code|codex|opencode] [--scope project|local] [--write] [--force] | agent skills <status|update|uninstall> --client claude-code|codex|opencode [--keep A,B] [--merge A,B] [--replace A,B] [--write] | agent hooks evaluate [--client claude-code|codex|opencode] --mode MODE [--tdd-mode MODE] [--fail-closed] [--github-servers A,B] [--other-servers C,D] [--event FILE]",
     summary:
-      "Plan (or write) the agent integration: task-shaped skills, with --mcp a comforge entry in .mcp.json, and with --hooks an opt-in tool-call hook (Claude Code and Codex PreToolUse, an OpenCode plugin) that denies direct git push, GitHub writes and package publication before they run (observe by default; enforce explicitly). hooks status/check/uninstall inspect, test and remove only Comforge's own entry; evaluate shows the decision for one event.",
+      "Plan (or write) the agent integration: task-shaped skills, with --mcp a comforge entry in .mcp.json, and with --hooks an opt-in tool-call hook (Claude Code and Codex PreToolUse, an OpenCode plugin) that denies direct git push, GitHub writes and package publication before they run (observe by default; enforce explicitly). hooks status/check/uninstall inspect, test and remove only Comforge's own entry; evaluate shows the decision for one event. skills compares the installed skills with this version: unedited ones can be updated or removed, an edited one is kept until --keep, --merge or --replace names it.",
     writes: "repository files, only with --write",
     dryRunByDefault: true,
   },
@@ -77,6 +77,23 @@ export const COMMANDS = [
     summary:
       "The one routing category a task matches; or one initiative's resume brief: state, blockers and the next step in one read.",
     writes: "none",
+    dryRunByDefault: false,
+  },
+  {
+    name: "onboarding",
+    usage:
+      "onboarding inspect | onboarding plan --profile assurance|connected|factory|minimal|custom [--capabilities A,B] [--agents A,B] [--language LIST] [--base-branch NAME] [--ask-remote] [--offline] | onboarding apply --plan FILE [--execute]",
+    summary:
+      "One reviewed setup plan over init, agent install and doctor. inspect says what is here, what is in force and which profile fits. plan lists every file as add, keep, suggest or conflict, with a digest over the repository, its inputs and the choices; no network unless --ask-remote. apply computes the plan again and writes only when nothing changed, all files or none. It keeps existing values and edited files, and never installs, commits, grants or starts anything.",
+    writes: "repository files, only apply with --execute",
+    dryRunByDefault: true,
+  },
+  {
+    name: "orient",
+    usage: "orient --task TEXT",
+    summary:
+      "What an agent needs before it starts, in one bounded read (about 2,000 estimated tokens at most): the kind of task, pointers to committed decisions and files with their freshness, what may be written here, the ticket's state, the skills to open, what is missing, a handoff block and the next step. Local; starts nothing.",
+    writes: "none (the derived knowledge index may refresh)",
     dryRunByDefault: false,
   },
   {

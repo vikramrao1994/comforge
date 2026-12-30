@@ -135,6 +135,10 @@ export const INPUTS = {
         .max(500)
         .optional()
         .describe("Task text to route; omit to list categories"),
+      orient: z
+        .boolean()
+        .optional()
+        .describe("With task: a bounded orientation (facts, limits, skills, handoff)"),
       initiative: InitiativeId.optional().describe("Instead of task: its resume brief"),
       expand: z
         .array(z.enum(["validation", "delivery", "provisioning", "specification"]))
@@ -145,6 +149,9 @@ export const INPUTS = {
     .strict()
     .refine((i) => !(i.task !== undefined && i.initiative !== undefined), {
       message: "task or initiative, not both",
+    })
+    .refine((i) => i.orient !== true || i.task !== undefined, {
+      message: "orient belongs to task",
     })
     .refine(
       (i) => i.initiative !== undefined || (i.expand === undefined && i.known === undefined),
@@ -634,7 +641,7 @@ export const TOOLS: Readonly<Record<ToolName, ToolContract>> = {
     name: "comforge_context",
     title: "Route a task",
     description:
-      "Use at the start of a task: which kind of task it is and where to begin (task), or one initiative's state, blockers and next step (initiative).",
+      "Use at the start of a task: which kind of task it is and where to begin (task; orient adds what is known, allowed and missing), or one initiative's state, blockers and next step (initiative).",
     profiles: READ,
     executes: false,
     writes: false,

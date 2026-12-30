@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { ADOPTION_AGENTS, ADOPTION_CAPABILITIES, CAPABILITY_IDS } from "../../packages/cli/src/adoption.ts";
+import { ADOPTION_AGENTS, ADOPTION_CAPABILITIES, ADOPTION_COMMANDS, ADOPTION_PATHS, CAPABILITY_IDS } from "../../packages/cli/src/adoption.ts";
+import { COMMANDS } from "../../packages/cli/src/commands/agent.ts";
 import { HOOK_CLIENTS } from "../../packages/cli/src/hooks/clients.ts";
+import { PLAN_CAPABILITIES, PROFILE_CAPABILITIES } from "../../packages/cli/src/onboardingPlan.ts";
 import { PACKAGE_NAMES } from "../../tooling/release/packages.ts";
 
 // The adoption catalog is what doctor reports and what the website's setup prompt offers: its
@@ -42,9 +44,28 @@ describe("adoption catalog", () => {
     for (const c of ADOPTION_CAPABILITIES) if (c.agents !== "any") for (const a of c.agents) expect(integrated).toContain(a);
   });
 
+  test("a path promises exactly what its plan proposes, and nothing opt-in", () => {
+    for (const p of ADOPTION_PATHS) {
+      const planned = p.capabilities.filter((c) => (PLAN_CAPABILITIES as readonly string[]).includes(c));
+      expect(planned.sort()).toEqual([...PROFILE_CAPABILITIES[p.id]].sort());
+      // Decision search needs no file of its own, so a plan has nothing to write for it.
+      expect(p.capabilities.filter((c) => !planned.includes(c))).toEqual(p.id === "assurance" ? [] : ["knowledge"]);
+      for (const id of p.capabilities) expect(ADOPTION_CAPABILITIES.find((c) => c.id === id)?.optIn).toBeUndefined();
+    }
+    for (const c of ADOPTION_COMMANDS) expect(COMMANDS.map((x) => x.name as string)).toContain(c.id);
+  });
+
+  test("Studio offers the same paths, parts and words", () => {
+    const studio = readFileSync(path.join(REPO, "apps/desktop/ui/onboarding.ts"), "utf8");
+    for (const p of ADOPTION_PATHS) for (const text of [`id: "${p.id}"`, `label: "${p.label}"`, `"${p.summary}"`]) expect(studio).toContain(text);
+    for (const id of PLAN_CAPABILITIES) expect(studio).toContain(`{ id: "${id}", label: `);
+  });
+
   test("the generated copy the website reads equals the source", () => {
     const generated = JSON.parse(readFileSync(path.join(REPO, "docs/reference/inventory/adoption.json"), "utf8"));
     expect(generated.capabilities).toEqual(JSON.parse(JSON.stringify(ADOPTION_CAPABILITIES)));
     expect(generated.agents).toEqual(JSON.parse(JSON.stringify(ADOPTION_AGENTS)));
+    expect(generated.paths).toEqual(JSON.parse(JSON.stringify(ADOPTION_PATHS)));
+    expect(generated.commands).toEqual(JSON.parse(JSON.stringify(ADOPTION_COMMANDS)));
   });
 });

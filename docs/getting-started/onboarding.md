@@ -27,6 +27,42 @@ npx comforge init --policies recommended --write
 - **Credentials and network:** none are needed. `init` and `doctor` ask the remote which branch
   is its default (`git ls-remote`, the credential Git already has); `--offline` skips that.
 
+## Choose where to start
+
+| Path | You get | It needs |
+|---|---|---|
+| **Assurance** | your own checks, and architecture, hygiene and security rules, on this computer | nothing else: no agent, no account |
+| **Connected agents** | assurance; your agent gets skills, the repository's decisions and a read-only MCP server | Claude Code, Codex or OpenCode; the MCP server needs `@comforge/mcp` pinned in `package.json` |
+| **Software factory** | connected agents, and governed delivery | GitHub, and the owner's authorization on the base branch |
+
+Start with the first one that helps; each later path keeps what an earlier one set up. None needs the
+[dispatcher](../guides/dispatcher-desktop.md). Test-first cycles, model checking and tool-call hooks
+are in no path: you add them yourself.
+
+## One reviewed plan
+
+From cli 0.32.0, one plan covers steps 2 to 4 and 6 of this page:
+
+```sh
+npx comforge onboarding inspect
+npx comforge onboarding plan --profile connected --json > ../comforge-plan.json
+npx comforge onboarding apply --plan ../comforge-plan.json --execute
+```
+
+- **`inspect`** reads files and Git. It runs nothing of the repository and asks no network.
+- **`plan`** lists every file as `add`, `keep`, `suggest` (a step of its own, with its command) or
+  `conflict` (something of yours is in the way, and stays). `unresolved` holds the questions only you
+  can answer. Read it, or have your agent show it to you.
+- **`apply`** computes the plan again and writes only when nothing changed since you read it, all
+  files or none. If it answers `stale`, `detail.reason` says what moved: plan again. Without
+  `--execute` it only checks.
+
+An existing value, policy or edited skill is never replaced. `apply` prints the `git add` for what it
+wrote. The result is a local draft: go on with [step 5](#5-merge-through-review). For a first look at
+the commit, which needs no merge: `npx comforge audit plan --mode quick`, then the `audit run` it prints
+([audits](../reference/cli.md#repository-health-audits)). With an earlier CLI, or to see each command by itself, follow all
+the steps.
+
 ## 1. Install the CLI
 
 In a repository with a `package.json`:
@@ -131,7 +167,7 @@ the configuration on the base branch, so it cannot approve or push its own setup
 
 ```sh
 git switch -c adopt-comforge
-git add comforge.config.json comforge.*.json
+git add comforge.config.json comforge.*.json      # and .claude/skills or .agents/skills, if they were written
 git commit -m "chore: adopt comforge"
 ```
 
@@ -154,6 +190,13 @@ npx comforge agent install --client claude-code --write
 ```
 
 Another agent uses the CLI directly; it needs no install.
+
+After a Comforge upgrade, `npx comforge agent skills status --client claude-code` (cli 0.32.0+) says
+which skills are older than your CLI and which you edited. `agent skills update` replaces the unedited
+ones; an edited one waits for your `--keep`, `--merge` or `--replace`.
+
+An agent starts a task with `npx comforge orient --task "<the task>" --agent` (cli 0.32.0+): one
+bounded read of what is known, allowed and missing here. It is also what one agent hands to the next.
 
 ## 7. Owner decisions
 

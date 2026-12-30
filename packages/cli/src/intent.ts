@@ -59,8 +59,19 @@ type IntentClassInput = z.input<typeof IntentClassSchema>;
 
 const HISTORY_PATTERNS = [
   // why + a decision verb: "why did we move", "why was X dropped", "why the team chose"
-  String.raw`\bwhy\b(?: \w+){0,8} (?:choose|chose|chosen|pick|picked|move|moved|switch|switched|adopt|adopted|drop|dropped|remove|removed|replace|replaced|introduce|introduced|deprecate|deprecated|disable|disabled|keep|kept|go|went|decide|decided|split|lower|lowered|raise|raised|change|changed|stop|stopped|abandon|abandoned|prefer|preferred)\b`,
+  String.raw`\bwhy\b(?: \w+){0,8} (?:choose|chose|chosen|pick|picked|move|moved|switch|switched|adopt|adopted|drop|dropped|remove|removed|replace|replaced|introduce|introduced|deprecate|deprecated|disable|disabled|keep|kept|go|went|decide|decided|split|lower|lowered|raise|raised|change|changed|stop|stopped|abandon|abandoned|prefer|preferred|installed|used|built|wrote|pinned)\b`,
   String.raw`\bwhy not\b`,
+  String.raw`\bwhy (?:did|do) (?:we|they|you|the team)\b`,
+  String.raw`\bwhy (?:did|do) (?:we|they|you|the team) (?:\w+ ){0,3}(?:install|use|build|write|pin|add|set|put|make|need|require|have)\b`,
+  String.raw`\b(?:record|note|write up|document) of (?:why|how we|what we)\b`,
+  String.raw`\b(?:what|who) (?:made|convinced|persuaded) (?:us|the team|them|you)\b`,
+  String.raw`\b(?:who|what|how|when) (?:\w+ ){0,3}(?:decided|chose|settled on)\b`,
+  String.raw`\bwhat (?:was|were|is) the (?:thinking|reason|reasoning|motivation|story)\b`,
+  String.raw`\b(?:backstory|back story)\b`,
+  String.raw`\b(?:report|benchmark|experiment|load test|spike|trial) (?:\w+ ){0,3}(?:conclude|concluded|find|found|show|showed|say|said)\b`,
+  String.raw`\b(?:on the table|on what grounds|was there ever|were there ever|instead of what)\b`,
+  String.raw`\b(?:have|had|did) (?:we|they|anyone|somebody|someone) (?:\w+ ){0,3}(?:tried|try|considered|consider|attempted|attempt|discussed|discuss|looked at) (?:\w+ ){0,8}(?:before|already|earlier|in the past)?\b`,
+  String.raw`\bhow (?:did|has|have) (?:\w+ ){0,8}(?:evolve|evolved|change|changed|come about|end up)\b`,
   String.raw`\b(?:reason|reasons|reasoning|thinking|motivation|rationale|justification|context|story) (?:behind|for)\b`,
   String.raw`\bwhat (?:led|motivated|prompted|drove|caused us|made us)\b`,
   String.raw`\bhow did we (?:end up|get to|arrive|come to)\b`,
@@ -137,6 +148,7 @@ export const DEFAULT_INTENTS: Readonly<Record<string, IntentClass>> = {
       "picking up",
       "continue the",
       "where did",
+      "where are we",
       "left off",
       "state of the initiative",
       "initiative state",
@@ -160,6 +172,16 @@ export const DEFAULT_INTENTS: Readonly<Record<string, IntentClass>> = {
       String.raw`\bwhere (?:did|do) (?:we|they|you) (?:leave|stop|get)\b`,
       String.raw`\b(?:take|took|taking) (?:it |this |the \w+ )?over\b`,
       String.raw`\bstatus of\b`,
+      String.raw`\bhow far (?:along|did)\b`,
+      String.raw`\b(?:catch|bring|get|fill) (?:me|us) (?:up|in)\b`,
+      String.raw`\bup to speed\b`,
+      String.raw`\bwhere are we (?:on|with|at)\b`,
+      String.raw`\b(?:carry on|continue|keep going|go on|proceed) (?:\w+ ){0,2}(?:with|from|where|on|what)\b`,
+      String.raw`\b(?:still|left|remains?|remaining) (?:to do|to be done|to finish|needs? (?:doing|to be done)|on [a-z]+ \d+)\b`,
+      String.raw`\b(?:holding (?:up|back)|blocking|stuck on|waiting (?:on|for))\b`,
+      String.raw`\b(?:someone else|somebody else|colleague|coworker|teammate|previous|last|other) (?:\w+ ){0,3}(?:started|stopped|left|began|was working|worked on|session|agent)\b`,
+      String.raw`\b(?:inherited|half (?:done|finished|way done)|handoff|hand off|handing (?:over|off))\b`,
+      String.raw`\b(?:has|have) (?:already )?(?:landed|been done) and what\b`,
       String.raw`\b(?:last|latest) thing (?:done|that happened)\b`,
     ],
     start: [
@@ -196,6 +218,13 @@ export const DEFAULT_INTENTS: Readonly<Record<string, IntentClass>> = {
       String.raw`\breview (?:the|this|my|our|these|pr|pull|branch|diff|change|changes|commit)\b`,
       String.raw`\b(?:audit|check|look over|go over|assess|evaluate) (?:the |this |my |our )?(?:changes?|diff|branch|commits?|pr|pull request)\b`,
       String.raw`\b(?:pr|pull request) \d+\b`,
+      String.raw`\b(?:take a look at|look at|have a look at|go through|read through) (?:the |this |my |our )?(?:pr|pull request|patch|diff|branch|change|changes|commit)\b`,
+      String.raw`\b(?:feedback|comments|opinion|thoughts) on (?:the |this |my |our |these )?(?:\w+ )?(?:pr|pull request|patch|diff|branch|changes?|commits?)\b`,
+      String.raw`\b(?:safe|ready|ok|okay|good) to merge\b`,
+      String.raw`\b(?:did|have) i (?:miss|missed|forget|forgotten|break|broken)\b`,
+      String.raw`\b(?:this|the|my|our) (?:\w+ )?(?:patch|branch|diff|change|changes|pr|pull request|commit) (?:\w+ ){0,4}(?:spec|specification|requirements?|ticket|issue|asks?|break|breaks|regress|regressions?)\b`,
+      String.raw`\bagainst (?:the |its |our )?(?:\w+ )?(?:spec|specification|requirements?|ticket|acceptance criteria)\b`,
+      String.raw`\bsecond (?:pair of eyes|opinion)\b`,
       String.raw`\bcommit range\b`,
     ],
     start: [
@@ -245,6 +274,14 @@ export const DEFAULT_INTENTS: Readonly<Record<string, IntentClass>> = {
       String.raw`\b(?:which|what) (?:file|module|class|function|package|component|directory|folder) (?:\w+ ){0,4}(?:defines|implements|exports|holds|contains|handles|owns|sets)\b`,
       String.raw`\b(?:find|list|show|locate) (?:me )?(?:every|all|the)? ?(?:call sites?|callers|usages?|references|uses|definition|file|files)\b`,
       String.raw`\bwhat(?:s| is)? the signature\b`,
+      String.raw`\b(?:on |in )?(?:which|what) (?:line|lines)\b`,
+      String.raw`\b(?:locate|point me (?:to|at)|take me to|jump to)\b`,
+      String.raw`\bwhat (?:\w+ )?(?:handles|parses|reads|writes|renders|sends|emits|triggers|creates|validates|loads) (?:the|this|our|that|a)\b`,
+      String.raw`\bshow me (?:the |where |every |all )?(?:\w+ ){0,2}(?:code|definition|implementation|source|function|class|file|declared|defined|callers)\b`,
+      String.raw`\b(?:class|function|file|module|component|package|code) (?:is |that is |that s )?(?:responsible for|in charge of|takes care of)\b`,
+      String.raw`\bwhere (?:do|does|did) (?:we|it|the \w+|this) (?:\w+ )?(?:read|write|set|load|parse|call|create|handle|store|check|validate|send|register|define|open)\b`,
+      String.raw`\bwhat (?:parameters|arguments|args|fields|props|type) (?:\w+ ){1,4}(?:take|takes|accept|accepts|return|returns|have|has|expect|expects)\b`,
+      String.raw`\bwhat does \w+ return\b`,
       String.raw`\bwhat line\b`,
       String.raw`\b(?:who|what) (?:calls|imports|uses)\b`,
     ],
@@ -277,6 +314,9 @@ export const DEFAULT_INTENTS: Readonly<Record<string, IntentClass>> = {
     patterns: [
       String.raw`\bwrite (?:a |an |some |the )?(?:\w+ )?(?:unit |integration |e2e |end to end )?tests?\b`,
       String.raw`^(?:fix|add|implement|refactor|rename|port|migrate|remove|delete|update|upgrade|convert|replace|extract|introduce)\b`,
+      String.raw`\b(?:unused|dead|duplicate|duplicated|legacy|messy) (?:\w+ )?(?:code|exports?|imports?|functions?|files?|variables?|types?|styles?)\b`,
+      String.raw`^(?:create|make|build|change|move|split|merge the two|optimi[sz]e|speed up|support|handle|swap|bump|drop|turn|rewrite|wire|expose|validate the|cache|log|parse|allow|prevent|stop|clean up|simplify|reduce|cover|paginate|throttle|debounce|teach) (?:\w+)\b`,
+      String.raw`\b(?:sort it out|make it work|is broken|off by one|throws? an? (?:error|exception)|crash(?:es|ing)? (?:when|on|if)|from (?:leaking|crashing|hanging|failing))\b`,
     ],
     start: [
       'comforge context --task "<task>" for the area\'s files and validation, where the repository has a manifest',
@@ -308,6 +348,15 @@ export const DEFAULT_INTENTS: Readonly<Record<string, IntentClass>> = {
     ],
     patterns: [
       String.raw`\b(?:pr|pull request) (?:\w+ ){0,3}merged\b`,
+      String.raw`\b(?:ship|land|publish|submit|finali[sz]e|wrap up|close out|deliver) (?:\w+ ){0,3}(?:ticket|initiative|work|branch|it|this|[a-z]+ \d+)\b`,
+      String.raw`\b(?:open|create|raise|file|put up|send) (?:a |an |the |up )?(?:\w+ )?(?:pr|pull request)\b`,
+      String.raw`\bput (?:it|this|that) up for review\b`,
+      String.raw`\b(?:pr|pull request|delivery|publication|publish|deliver|it) (?:\w+ ){0,3}(?:died|failed|crashed|interrupted|timed out|half way|halfway|stopped)\b`,
+      String.raw`\b(?:interrupted|partial|unfinished|half finished|uncertain) (?:\w+ )?(?:delivery|publication|publish|write)\b`,
+      String.raw`\b(?:did it|did that|did the \w+|whether it) go through\b`,
+      String.raw`\b(?:pr|pull request|branch|it) (?:\w+ ){0,2}(?:merged|went in|landed|is in)(?: \w+){0,6} (?:tidy|remove|delete|clean|worktree|checkout|cleanup)\b`,
+      String.raw`\b(?:post|publish|record|write|file) (?:\w+ ){0,3}completion\b`,
+      String.raw`\b(?:tidy up|remove|delete|clean up|get rid of) (?:\w+ ){0,3}(?:worktree|checkout)\b`,
       String.raw`\bmerged\b(?: \w+){0,4} (?:cleanup|clean up)\b`,
     ],
     start: [
@@ -321,6 +370,91 @@ export const DEFAULT_INTENTS: Readonly<Record<string, IntentClass>> = {
     toolset: "maintenance",
     notFor: "anything without an owner's authorization: a recommendation is not a grant",
     verify: "read the plan of the dry run; after executing, read back what was published",
+  }),
+  onboarding: IntentClassSchema.parse({
+    label: "Setting up Comforge",
+    cues: [
+      "onboarding",
+      "onboard",
+      "comforge config",
+      "comforge configuration",
+      "agent skills",
+      "installed skills",
+      "comforge skills",
+      "comforge doctor",
+      "comforge init",
+    ],
+    patterns: [
+      String.raw`\b(?:set up|setting up|setup|install|installing|adopt|adopting|add|adding|configure|configuring|bootstrap|enable|wire up|hook up|connect|get started with|start using|introduce|roll out|try out|initiali[sz]e) (?:\w+ ){0,5}comforge\b`,
+      String.raw`\bcomforge (?:\w+ ){0,4}(?:set up|setup|installed|install|installation|configured|onboarded|running here|going)\b`,
+      String.raw`\b(?:set up|install|update|upgrade|refresh|reinstall|add|configure|enable|register|wire up|connect) (?:\w+ ){0,4}(?:skills?|mcp|hooks?)\b`,
+      String.raw`\b(?:skills?|mcp server|mcp entry|hooks?) (?:\w+ ){0,4}(?:out of date|outdated|stale|missing|not installed|installed|set up|configured)\b`,
+      String.raw`\b(?:missing|left|needed|incomplete) (?:\w+ ){0,4}(?:setup|set up|onboarding)\b`,
+      String.raw`\b(?:get|getting|try|trying|use|using|start|run|bring) (?:\w+ ){0,2}comforge (?:\w+ ){0,3}(?:going|running|working|on|in|into|with|for)\b`,
+      String.raw`\bcomforge (?:\w+ ){0,3}(?:skills?|mcp|hooks?|setup|config|configuration|integration)\b`,
+      String.raw`\b(?:before|so that) comforge can\b`,
+      String.raw`\b(?:start|begin|prepare|ready) (?:\w+ ){0,3}(?:governed delivery|the repo|this repo|our repo)\b`,
+      String.raw`\b(?:trusted baseline|awaiting (?:the )?(?:trusted|owner)|doctor says|local plan)\b`,
+      String.raw`\b(?:which|what) (?:onboarding |setup )?profile\b`,
+    ],
+    start: [
+      "comforge onboarding inspect, then onboarding plan --profile assurance|connected|factory: previews, nothing is written",
+      "comforge onboarding apply --plan FILE --execute, only after the developer agreed to that plan",
+    ],
+    needs: [],
+    fallback: [],
+    toolset: null,
+    notFor: "work in a repository that is already set up",
+    verify:
+      "comforge doctor: a local setup stays a draft until the owner merges it to the base branch",
+  }),
+  assurance: IntentClassSchema.parse({
+    label: "Checking the repository",
+    cues: [
+      "architecture check",
+      "architecture rules",
+      "architecture policy",
+      "security policy",
+      "security check",
+      "hygiene",
+      "repository health",
+      "repo health",
+      "health check",
+      "health audit",
+      "domain boundaries",
+      "import cycles",
+      "dependency cycles",
+      "circular imports",
+      "circular dependencies",
+      "policy violations",
+      "compliance",
+    ],
+    patterns: [
+      String.raw`\b(?:audit|scan|health check) (?:\w+ ){0,3}(?:repo|repository|codebase|project|monorepo)\b`,
+      String.raw`\b(?:run|do|start|need|want|give me|get) (?:\w+ ){0,3}(?:audit|health check|scan)\b`,
+      String.raw`\b(?:violat\w+|breaks?|breaking|breach\w*|respects?|obeys?|compl(?:y|ies)|conforms?) (?:\w+ ){0,6}(?:rules?|polic(?:y|ies)|boundar(?:y|ies)|layers?|layering|architecture)\b`,
+      String.raw`\b(?:rules?|polic(?:y|ies)|boundar(?:y|ies)|layers?|layering) (?:\w+ ){0,6}(?:violat\w+|broken|breached|hold|holds|held|respected|enforced)\b`,
+      String.raw`\b(?:which|what) (?:\w+ ){0,2}(?:checks?|validations?|gates?) (?:\w+ ){0,4}(?:pass|run|required|green|must|have to|need)\b`,
+      String.raw`\bhow (?:healthy|clean|secure|sound) (?:is|are)\b`,
+      String.raw`\b(?:any|find|look for|check for) (?:\w+ ){0,3}(?:cycles?|circular|leaked secrets?|committed secrets?|secrets? committed)\b`,
+      String.raw`\b(?:repo|repository|codebase|code base|project) (?:\w+ ){0,3}(?:in good shape|healthy|clean|in order|sound|compliant)\b`,
+      String.raw`\bviolations?\b`,
+      String.raw`\b(?:rules?|polic(?:y|ies)) (?:\w+ ){0,3}(?:followed|met|satisfied|obeyed|kept|adhered)\b`,
+      String.raw`\b(?:credentials?|secrets?|tokens?|keys?|passwords?) (?:\w+ ){0,5}(?:committed|leaked|checked in|in (?:the )?(?:repo|repository|history|git))\b`,
+      String.raw`\b(?:leaked|committed|hard ?coded|checked in) (?:credentials?|secrets?|tokens?|api keys?|passwords?)\b`,
+      String.raw`\b(?:import|imports|importing|depend|depends|depending|reach|reaches|reaching) (?:\w+ ){0,3}(?:each other|in a circle|into|from (?:the )?(?:infrastructure|infra|domain|ui|core|lower|upper|other))\b`,
+      String.raw`\b(?:run|execute) (?:\w+ ){0,3}(?:policy|architecture|security|hygiene|governance) checks?\b`,
+      String.raw`\b(?:state|health|condition) of (?:the |this |our )?(?:repo|repository|codebase|code base)\b`,
+    ],
+    start: [
+      "comforge audit plan --mode quick, then audit run --plan-id ID and audit report --run-id ID: reads files, runs no test",
+      "comforge architecture validate, hygiene validate or security check --base REF for one policy",
+    ],
+    needs: [],
+    fallback: [],
+    toolset: null,
+    notFor: "the logic of one change: read its diff and tests",
+    verify: "say what was not checked: incomplete, blocked and not-applicable are not a pass",
   }),
 };
 
@@ -346,6 +480,10 @@ const normalize = (s: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()} `;
+
+/** A polite or conversational opening, taken off before the patterns: "can you please fix" is "fix". */
+const OPENING =
+  /^(?:(?:please|pls|hey|hi|ok|okay|now|so|can you|could you|would you|will you|i need you to|i need to|i want to|i want you to|i d like to|i d like you to|we need to|we should|we have to|we want to|need to|let s|lets|go ahead and|help me|help us|time to) )+/;
 
 /** The classes in force: the defaults, with a repository's additions and replacements merged. */
 export function intentClasses(overrides: unknown = undefined): Record<string, IntentClass> {
@@ -429,10 +567,11 @@ export function classifyIntent(
   availability: Availability = {},
 ): IntentResult {
   const text = normalize(task);
+  const asked = text.trim().replace(OPENING, "");
   const scored = Object.entries(classes)
     .map(([id, c]) => {
       const cues = c.cues.filter((cue) => text.includes(normalize(cue)));
-      const patterns = c.patterns.filter((p) => new RegExp(p, "u").test(text.trim()));
+      const patterns = c.patterns.filter((p) => new RegExp(p, "u").test(asked));
       const score =
         cues.reduce((a, cue) => a + normalize(cue).trim().split(" ").length, 0) +
         2 * patterns.length;
@@ -500,8 +639,9 @@ export function classifyIntent(
 
 /** Ticket-like ids named in a task (for a bounded local state lookup), at most three. */
 export function ticketsIn(task: string): string[] {
-  return [...new Set(task.match(/\b[A-Z][A-Z0-9]{1,15}-\d{1,6}(?:\.[a-z0-9-]+)?\b/g) ?? [])].slice(
-    0,
-    3,
-  );
+  return [
+    ...new Set(
+      task.match(/\b[A-Z][A-Z0-9]{1,15}(?:-[A-Z0-9]{1,24}){0,6}-\d{1,6}(?:\.[a-z0-9-]+)?\b/g) ?? [],
+    ),
+  ].slice(0, 3);
 }

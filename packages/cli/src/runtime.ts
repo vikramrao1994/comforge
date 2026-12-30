@@ -92,6 +92,38 @@ export function gitRun(rt: Runtime, cwd: string, args: readonly string[]): RunRe
   return rt.run("git", args, { cwd, env: { ...childEnv(rt.env), GIT_TERMINAL_PROMPT: "0" } });
 }
 
+/**
+ * A runtime for reading a folder nobody vouched for: its Git takes no program from the folder's own
+ * settings. A missing object is not fetched, no transport is allowed, and there is no monitor or hook.
+ * (Filters run only where the working tree is compared, which these reads never do.)
+ */
+export function guardedRuntime(rt: Runtime): Runtime {
+  const settings = [
+    ["core.fsmonitor", "false"],
+    ["core.hooksPath", "/dev/null"],
+    ["protocol.allow", "never"],
+  ] as const;
+  const guard: Record<string, string> = {
+    GIT_NO_LAZY_FETCH: "1",
+    GIT_ALLOW_PROTOCOL: "none",
+    GIT_OPTIONAL_LOCKS: "0",
+    GIT_CONFIG_COUNT: String(settings.length),
+  };
+  settings.forEach(([key, value], i) => {
+    guard[`GIT_CONFIG_KEY_${i}`] = key;
+    guard[`GIT_CONFIG_VALUE_${i}`] = value;
+  });
+  return {
+    ...rt,
+    run: (command, args, options) =>
+      rt.run(
+        command,
+        args,
+        command === "git" ? { ...options, env: { ...options.env, ...guard } } : options,
+      ),
+  };
+}
+
 /** git, returning trimmed stdout; any failure is `git-failed` with the command's stderr. */
 export function git(rt: Runtime, cwd: string, args: readonly string[]): string {
   const r = gitRun(rt, cwd, args);

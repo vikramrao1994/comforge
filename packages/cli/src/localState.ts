@@ -1,0 +1,187 @@
+/**
+ * What a checkout says about its own setup, read locally: no network, no credential helper, no
+ * process of the repository's. `onboarding inspect` and `orient` use it where `doctor` would also ask
+ * `gh` and the remote; the states and capability reports are doctor's own (`onboardingReport`).
+ */
+import { accessSync, constants, existsSync, lstatSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import {
+  CONFIG_FILE,
+  type ComforgeConfig,
+  parseConfig,
+  readWorkingConfig,
+  trustedChanges,
+} from "./config.ts";
+import { type OnboardingReport, onboardingReport } from "./diagnostics.ts";
+import { locateRepository, sha256 } from "./repository.ts";
+import { gitRun, guardedRuntime, type Runtime } from "./runtime.ts";
+
+export const readText = (root: string, rel: string): string | null => {
+  try {
+    return readFileSync(path.join(root, rel), "utf8");
+  } catch {
+    return null;
+  }
+};
+
+/** The first part of `rel` that is a symlink, or null. A plan never writes through one. */
+export function linkIn(root: string, rel: string): string | null {
+  const parts = rel.split("/");
+  for (let i = 1; i <= parts.length; i++) {
+    const at = parts.slice(0, i).join("/");
+    try {
+      if (lstatSync(path.join(root, at)).isSymbolicLink()) return at;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** Whether an executable of that name is on PATH, found without starting it. */
+export function onPath(rt: Runtime, name: string): boolean {
+  return (rt.env.PATH ?? "").split(path.delimiter).some((dir) => {
+    if (!dir) return false;
+    try {
+      const file = path.join(dir, name);
+      accessSync(file, constants.X_OK);
+      return statSync(file).isFile();
+    } catch {
+      return false;
+    }
+  });
+}
+
+export interface LocalState {
+  root: string;
+  commonDir: string;
+  /** This checkout's own Git directory: a linked worktree has another than its repository. */
+  gitDir: string;
+  head: string | null;
+  branch: string | null;
+  /** Uncommitted changes; null where they were not asked for. */
+  changes: number | null;
+  working: ComforgeConfig | null;
+  configProblem: string | null;
+  trusted: ComforgeConfig | null;
+  /** `<remote>/<branch>` the working configuration names, and its commit as last fetched. */
+  baseRef: string | null;
+  baseCommit: string | null;
+  baseDigest: string | null;
+  /** The working copy names another base than the committed configuration does. */
+  baseMoved: boolean;
+  report: OnboardingReport;
+  /** present, absent, or unknown: a `gh` login is only asked about by doctor. */
+  credential: "present" | "absent" | "unknown";
+}
+
+/** There, as a file or anything else, also where it cannot be read. */
+export const present = (root: string, rel: string): boolean =>
+  lstatSync(path.join(root, rel), { throwIfNoEntry: false }) !== undefined;
+
+export function readLocalState(
+  given: Runtime,
+  resolvable: (specifier: string) => boolean,
+  /**
+   * Comparing the working tree lets Git run a filter that the checkout's own settings name, so only
+   * `orient`, which an agent runs in its own repository, asks for it; inspecting a folder never does.
+   */
+  options: { changes?: boolean } = {},
+): LocalState {
+  const rt = guardedRuntime(given);
+  const { root, commonDir } = locateRepository(rt);
+  const read = (args: string[]) => {
+    const r = gitRun(rt, root, args);
+    return r.status === 0 ? r.stdout.trim() || null : null;
+  };
+  let working: ComforgeConfig | null = null;
+  let configProblem: string | null = null;
+  if (existsSync(path.join(root, CONFIG_FILE)))
+    try {
+      working = readWorkingConfig(root);
+    } catch (error) {
+      configProblem = error instanceof Error ? error.message : String(error);
+    }
+  const baseRef = working ? `${working.repository.remote}/${working.repository.baseBranch}` : null;
+  const baseCommit = baseRef
+    ? read(["rev-parse", "--verify", "--quiet", `refs/remotes/${baseRef}^{commit}`])
+    : null;
+  const shown = baseRef
+    ? gitRun(rt, root, ["show", `refs/remotes/${baseRef}:${CONFIG_FILE}`])
+    : null;
+  /**
+   * The working copy only says where the base is. When the remote's default branch, or else the commit
+   * that is checked out, has a configuration that names another base, an uncommitted edit has moved it:
+   * then nothing is trusted here, and that is said.
+   */
+  const namesAnotherBase = (): boolean => {
+    if (!working) return false;
+    const { remote, baseBranch } = working.repository;
+    for (const at of [`refs/remotes/${remote}/HEAD`, "HEAD"]) {
+      const r = gitRun(rt, root, ["show", `${at}:${CONFIG_FILE}`]);
+      if (r.status !== 0) continue;
+      try {
+        const own = parseConfig(r.stdout, at).repository;
+        return own.remote !== remote || own.baseBranch !== baseBranch;
+      } catch {}
+    }
+    return false;
+  };
+  const baseMoved = namesAnotherBase();
+  const trustedText = shown?.status === 0 && !baseMoved ? shown.stdout : null;
+  let trusted: ComforgeConfig | null = null;
+  try {
+    if (trustedText !== null) trusted = parseConfig(trustedText, `${CONFIG_FILE} on ${baseRef}`);
+  } catch {}
+  const trustedChanged = trusted && working ? trustedChanges(trusted, working) : [];
+  const source = working?.security.credentials;
+  const credential = !source
+    ? "unknown"
+    : source.source === "env"
+      ? rt.env[source.variable]
+        ? "present"
+        : "absent"
+      : "unknown";
+  const missingTools = (working?.validation.commands ?? [])
+    .map((c) => c.run[0] as string)
+    .filter((exe) => (exe.includes("/") ? !existsSync(path.resolve(root, exe)) : !onPath(rt, exe)));
+  const report = onboardingReport(rt, {
+    root,
+    working,
+    trustedText,
+    trustedChanged,
+    lifecycleReady:
+      trusted !== null &&
+      trustedChanged.length === 0 &&
+      credential === "present" &&
+      missingTools.length === 0 &&
+      !!trusted.security.authorization,
+    credentialPresent: credential === "present",
+    missingTools: [...new Set(missingTools)],
+    resolvable,
+    offline: true,
+  });
+  // Compared with the repository's own filters, in a repository the person works in. A failure is unknown,
+  // never "no changes".
+  const status = options.changes
+    ? gitRun(rt, root, ["status", "--porcelain", "--untracked-files=normal"])
+    : null;
+  const changes = status?.status === 0 ? status.stdout.split("\n").filter(Boolean).length : null;
+  return {
+    root,
+    commonDir,
+    gitDir: path.resolve(root, read(["rev-parse", "--absolute-git-dir"]) ?? commonDir),
+    head: read(["rev-parse", "--verify", "--quiet", "HEAD"]),
+    branch: read(["symbolic-ref", "--quiet", "--short", "HEAD"]),
+    changes,
+    working,
+    configProblem,
+    trusted,
+    baseRef,
+    baseCommit,
+    baseDigest: trustedText === null ? null : sha256(trustedText),
+    baseMoved,
+    report,
+    credential,
+  };
+}

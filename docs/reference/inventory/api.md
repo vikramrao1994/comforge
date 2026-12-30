@@ -1192,6 +1192,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `INITIATIVE_SCHEMA` | constant | Local state, outside every committed artifact: `<git common dir>/comforge/`. |
 | `INTENT_SCHEMA` | constant | Task intent: which kind of engineering task a request is, and where an agent should start. |
 | `LEGACY_FORMAT` | constant | R1: `comforge migrate` imports an earlier lifecycle's local state (`state.legacy` in the trusted configuration) into comforge initiative records. |
+| `ORIENTATION_SCHEMA` | constant | — |
 | `PACKAGE_VERSION` | constant | This package's version. |
 | `PROVISION_RESULT_SCHEMA` | constant | R4: provisioning commands and what they report. |
 | `REVIEW_LIMITS` | constant | Bounds of a published advisory review; generous, fixed, and part of no digest. |
@@ -1219,6 +1220,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `createLifecycleServices` | function | — |
 | `createRemoteGovernance` | function | — |
 | `currentResults` | function | The current completion result per ticket on one issue: the newest verified record by a repository owner, member or collaborator. |
+| `decisionFacts` | function | The parts of a knowledge search an orientation points at: where, which revision, how fresh. |
 | `defaultRuntime` | function | — |
 | `deliver` | function | — |
 | `detectSecrets` | function | — |
@@ -1233,8 +1235,10 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `migrate` | function | — |
 | `openAudits` | function | — |
 | `openContext` | function | — |
+| `orient` | function | — |
 | `parseArgs` | function | — |
 | `parseConfig` | function | — |
+| `projectOrientation` | function | — |
 | `publish` | function | — |
 | `publishComment` | function | — |
 | `publishReview` | function | — |

@@ -23,11 +23,14 @@ Install Comforge in a repository and verify the environment before first use.
 ```sh
 npm install --save-dev --save-exact @comforge/cli @comforge/mcp
 npx comforge doctor --json
-npx comforge capabilities --json
+npx comforge onboarding inspect --json                        # cli 0.32.0+: what is here, which path fits
+npx comforge onboarding plan --profile assurance --json > ../plan.json   # review it with the owner
+npx comforge onboarding apply --plan ../plan.json --execute   # only what was reviewed
 ```
 
 ## Decision rules
 
+- The owner chooses the path (`assurance`, `connected`, `factory`) and agrees to the plan before `apply`; `stale` means plan again.
 - Pin exact versions (`--save-exact`); upgrades are reviewed changes.
 - Install only `@comforge/cli` and `@comforge/mcp`; the library packages come with them.
 - On Windows stop: the CLI refuses with `unsupported-platform`.

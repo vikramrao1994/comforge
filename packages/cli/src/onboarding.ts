@@ -57,6 +57,8 @@ function askRemote(
       ...childEnv(rt.env),
       GIT_TERMINAL_PROMPT: "0",
       GIT_ASKPASS: "true",
+      // Never a transport that is a command (ext::), whatever the folder's own settings allow.
+      GIT_ALLOW_PROTOCOL: rt.env.GIT_ALLOW_PROTOCOL ?? "https:http:ssh:git:file",
       SSH_ASKPASS: "true",
       // Never wait for a password or a host-key prompt (a caller's own ssh command is kept).
       GIT_SSH_COMMAND: rt.env.GIT_SSH_COMMAND ?? "ssh -o BatchMode=yes -o ConnectTimeout=10",
@@ -331,7 +333,7 @@ export function proposeValidation(root: string, detection: Detection): Validatio
   if (exists(root, "package.json")) {
     let pkg: { scripts?: Record<string, string> } = {};
     try {
-      pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+      pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) ?? {};
     } catch {
       recommendations.push("package.json is not valid JSON; its scripts were not read");
     }
@@ -432,7 +434,7 @@ export function proposeTddRunner(root: string, detection: Detection): TddProposa
     let pkg: { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object } =
       {};
     try {
-      pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+      pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) ?? {};
     } catch {
       return unsupported("package.json is not valid JSON; no runner was read", ["package.json"]);
     }

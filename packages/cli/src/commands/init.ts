@@ -66,6 +66,11 @@ export interface InitOptions {
    * the runner and leaves each task to opt in with `start --tdd`). Omitted, nothing is written.
    */
   tdd?: TddMode;
+  /**
+   * Start nothing but git: a Rust architecture policy is read through `cargo metadata`, which takes
+   * settings from the folder, so it is left to a command of its own.
+   */
+  onlyGit?: boolean;
   /** Tests: how @comforge/validation is loaded. */
   validationLoader?: ValidationLoader;
 }
@@ -96,7 +101,7 @@ export function comforgeCommand(
 ): string[] {
   let pkg: Record<string, unknown> = {};
   try {
-    pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+    pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) ?? {};
   } catch {}
   const installed = ["dependencies", "devDependencies"].some(
     (k) => isObject(pkg[k]) && (pkg[k] as Record<string, unknown>)["@comforge/cli"] !== undefined,
@@ -254,11 +259,24 @@ interface PolicyResult {
 
 type ScaffoldFn = (...args: unknown[]) => unknown;
 
+export const NEEDS_CARGO =
+  "reading a Rust workspace starts cargo, which takes settings from the folder; run it yourself in a repository you trust";
+
+/** A remote's address without its credentials; a path of this computer is not repeated. */
+export const publicUrl = (url: string): string =>
+  url === ""
+    ? "none"
+    : /^(?:file:|[./~]|[A-Za-z]:)/.test(url)
+      ? "a path on this computer"
+      : url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, "$1").replace(/[?#].*$/, "");
+
 async function planPolicies(
   root: string,
   detection: Detection,
   wanted: readonly PolicyChoice[],
   loader: ValidationLoader | undefined,
+  git: (args: readonly string[]) => { status: number | null; stdout: string },
+  onlyGit: boolean,
 ): Promise<PolicyResult[]> {
   const unavailable = (note: string) =>
     wanted.map((kind) => ({
@@ -278,13 +296,14 @@ async function planPolicies(
     return unavailable(
       `the installed @comforge/validation has no policy scaffolds; it needs ${VALIDATION_VERSION} or later`,
     );
-  const repo = (v.openRepository as ScaffoldFn)(root);
+  const repo = (v.openRepository as ScaffoldFn)(root, { git });
   const languages = detection.languages
     .filter((l) => l.root && ["go", "typescript", "rust"].includes(l.id))
     .map((l) => l.id);
-  const planned = wanted.map((k) => `comforge.${k}.json`);
   const out: PolicyResult[] = [];
-  for (const kind of wanted) {
+  // Hygiene last: it protects the policies that are there or proposed, never one that has none here.
+  const order = [...wanted].sort((a, b) => Number(a === "hygiene") - Number(b === "hygiene"));
+  for (const kind of order) {
     const file = `comforge.${kind}.json`;
     if (fileExists(root, file)) {
       out.push({
@@ -296,11 +315,18 @@ async function planPolicies(
       });
       continue;
     }
+    if (kind === "architecture" && onlyGit && languages.includes("rust")) {
+      out.push({ kind, path: file, state: "unsupported", written: false, notes: [NEEDS_CARGO] });
+      continue;
+    }
     const scaffold = (
       kind === "architecture"
         ? await (v.scaffoldArchitecture as ScaffoldFn)(repo, languages)
         : kind === "hygiene"
-          ? (v.scaffoldHygiene as ScaffoldFn)(repo, languages, planned)
+          ? (v.scaffoldHygiene as ScaffoldFn)(repo, languages, [
+              ...out.filter((p) => p.state === "absent" || p.state === "exists").map((p) => p.path),
+              file,
+            ])
           : (v.scaffoldSecurity as ScaffoldFn)(repo, languages)
     ) as { text?: string; notes?: string[]; reason?: string };
     out.push(
@@ -322,7 +348,7 @@ async function planPolicies(
           },
     );
   }
-  return out;
+  return wanted.map((k) => out.find((p) => p.kind === k) as PolicyResult);
 }
 
 // --- test-driven development (opt-in) ---------------------------------------------------------
@@ -362,7 +388,11 @@ function tddReport(
 
 // --- init -------------------------------------------------------------------------------------
 
-export async function init(rt: Runtime, options: InitOptions): Promise<CommandResult> {
+/**
+ * Everything `init` would propose, and the exact text it would write, without writing. One
+ * computation for `init` and `onboarding plan`, so the two cannot propose different files.
+ */
+export async function planInit(rt: Runtime, options: InitOptions) {
   const repo = locateRepository(rt);
   const root = repo.root;
   const remote = readRemote(rt, root);
@@ -383,7 +413,14 @@ export async function init(rt: Runtime, options: InitOptions): Promise<CommandRe
       ? ["architecture", "hygiene", "security"]
       : [...(options.policies ?? [])];
   const policies = wanted.length
-    ? await planPolicies(root, detection, wanted, options.validationLoader)
+    ? await planPolicies(
+        root,
+        detection,
+        wanted,
+        options.validationLoader,
+        (args) => gitRun(rt, root, args),
+        options.onlyGit ?? false,
+      )
     : [];
   const present = (kind: PolicyChoice) =>
     fileExists(root, `comforge.${kind}.json`) ||
@@ -408,7 +445,7 @@ export async function init(rt: Runtime, options: InitOptions): Promise<CommandRe
     );
   if (!remote.repository)
     notes.push(
-      `no GitHub remote detected (${remote.name ?? "no remote"}: ${remote.url || "none"}); set repository.owner and repository.name`,
+      `no GitHub remote detected (${remote.name ?? "no remote"}: ${publicUrl(remote.url)}); set repository.owner and repository.name`,
     );
   if (validation.commands.length === 0)
     notes.push(
@@ -455,6 +492,36 @@ export async function init(rt: Runtime, options: InitOptions): Promise<CommandRe
       ? mergeConfig(current, JSON.parse(text) as Record<string, unknown>)
       : null;
   const additions = merge?.changes.filter((c) => c.kind === "add") ?? [];
+  return {
+    root,
+    remote,
+    branch,
+    detection,
+    validation,
+    tddProposal,
+    analyzable,
+    wanted,
+    policies,
+    notes,
+    config,
+    text,
+    file,
+    currentText,
+    current,
+    state,
+    merge,
+    additions,
+    /** What `--write` leaves in comforge.config.json; null when it writes nothing there. */
+    writes:
+      state === "absent" ? text : merge && additions.length > 0 ? stableJson(merge.merged) : null,
+  } as const;
+}
+
+export async function init(rt: Runtime, options: InitOptions): Promise<CommandResult> {
+  const planned = await planInit(rt, options);
+  const { root, remote, branch, detection, validation, tddProposal, analyzable, wanted } = planned;
+  const { policies, notes, config, text, file, currentText, current, state, merge, additions } =
+    planned;
   const recommendations = [
     ...validation.recommendations,
     ...(analyzable &&

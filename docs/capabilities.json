@@ -250,7 +250,9 @@
         "capabilities",
         "context",
         "schema",
-        "consumer"
+        "consumer",
+        "onboarding",
+        "orient"
       ],
       "mcp": [
         "comforge_capabilities",
