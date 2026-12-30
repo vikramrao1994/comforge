@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "Part of 0.32.0: onboarding apply inside a coding agent sandbox and from a pipe, before its release.",
+  "breaking": null,
+  "covers": ["261b5d43c119c2afc836ae2cb2917ea42000c5a5"]
+}
