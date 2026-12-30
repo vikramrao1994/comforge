@@ -15,5 +15,7 @@ Behind [`docs/reports/homepage-010.md`](../../docs/reports/homepage-010.md).
   `node ../../evidence/homepage-010/measure.mjs http://127.0.0.1:4521/ http://127.0.0.1:4522/ out.csv 9 56`. It takes about 25 minutes.
 - [`r3-measurements.csv`](r3-measurements.csv) and [`r3-frames.csv`](r3-frames.csv): the same for revision R3, where `old` is R2 at `8d41c12b` and `new`
   is R3 at `297c1b00`.
+- [`r3-loads.csv`](r3-loads.csv): nine loads of each once more after the second review, where `new` is `1ddf52c9`. What moves in the hero, and what
+  WebGPU draws, did not change between the two.
 
 One machine, 30 December 2026. Nothing here runs in CI.

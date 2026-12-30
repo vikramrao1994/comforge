@@ -143,7 +143,8 @@ fixed before anything else, and 14 more. All 15 are fixed:
 | Play during a movement skipped its result | it is seen to its end first |
 | seven changes to the code that no test noticed | tests for them |
 
-These corrections were not reviewed again.
+These corrections were not reviewed again. The table of measurements above is of `297c1b00`, before them, but for the size of the document. Nine loads of each
+after them, at `1ddf52c9`, are level again: LCP 256 ms beside 252 of R2 on a desktop, and 1160 beside 1184 on the simulated phone.
 
 ## Limitations
 
