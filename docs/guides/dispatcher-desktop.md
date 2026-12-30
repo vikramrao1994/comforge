@@ -18,8 +18,8 @@ An installation updated in place from 0.1.4 or earlier keeps its location,
 
 - **Platform**: macOS on Apple silicon, or Linux on x86-64. Windows is not supported: the
   dispatcher itself refuses it. macOS on Intel is not built or tested.
-- **Bundled engine**: `@comforge/cli` 0.30.0, `@comforge/dispatch` 0.10.0 and `@comforge/validation`
-  0.8.0, run by Bun 1.4.1 (Studio 0.1.14).
+- **Bundled engine**: `@comforge/cli` 0.31.0, `@comforge/dispatch` 0.10.0 and `@comforge/validation`
+  0.8.0, run by Bun 1.4.1 (Studio 0.1.15).
   They ship inside the application; you do not install Node, Bun or the CLI for it.
 - **On this computer already**: `git`, the GitHub CLI (`gh`), and one coding agent (Claude
   Code, Codex or OpenCode) signed in with its own account. The application can start the GitHub

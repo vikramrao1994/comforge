@@ -10,7 +10,7 @@ npx comforge verification check --scope consumer
 
 ## Before you begin
 
-- `@comforge/cli` 0.31.0 and `@comforge/verification` 0.2.0 (release candidates), on Node.js 22.18+ or Bun 1.4+. Experimental.
+- `@comforge/cli` 0.31.0 and `@comforge/verification` 0.2.0 (published), on Node.js 22.18+ or Bun 1.4+. Experimental.
 - A repository with a committed `comforge.config.json` ([quickstart](../getting-started/quickstart-cli.md)).
 - macOS on Apple silicon, or Linux with [bubblewrap](https://github.com/containers/bubblewrap), and Clang 16 or later.
 - The Blood 0.0.25 archive for your platform from [its release page](https://github.com/anomalyco/blood/releases/tag/v0.0.25)

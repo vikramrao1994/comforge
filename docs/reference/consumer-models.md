@@ -1,7 +1,7 @@
 # Models of your own
 
 What `comforge verification` reads, asks and reports when a repository brings its own models: the two files, the protocol of an
-engine, the outcomes and the limits. Experimental and off by default (candidates: `@comforge/verification` 0.2.0+, `@comforge/cli` 0.31.0+).
+engine, the outcomes and the limits. Experimental and off by default (published: `@comforge/verification` 0.2.0+, `@comforge/cli` 0.31.0+).
 To set it up: [the guide](../guides/verify-your-own-models.md). Comforge's own models: [verification models](verification-models.md).
 
 ## comforge.models.json

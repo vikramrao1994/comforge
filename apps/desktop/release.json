@@ -1,14 +1,13 @@
 {
   "schema": "comforge-desktop-release-intent/v1",
-  "version": "0.1.14",
-  "summary": "A coding agent starts only once its process is recorded, so a stalled dispatcher cannot start a second one. Before you update, stop every running dispatcher and let no agent work.",
+  "version": "0.1.15",
+  "summary": "The Verification section also opens reports about models that a repository brings itself, with the guards that each one needs.",
   "changes": [
-    "Before you update: stop every dispatcher on this computer, in Studio and in a terminal, and wait until no agent works. An older dispatcher can take an agent that this version started for ended.",
-    "The bundled engine is CLI 0.30.0 with dispatcher 0.10.0 and validation 0.8.0.",
-    "An agent waits at its start until its process is recorded under a valid lease. If that does not happen, it ends without having begun.",
-    "Recover and Mark delivered no longer complete a job while its checkout holds newer or uncommitted work. When the checkout cannot be compared, Studio shows why, and you confirm in a terminal.",
-    "Architecture checks see imports they missed before, such as another domain's JSON or JavaScript file. A repository can get findings it did not have.",
-    "A change of the architecture policy that lets files import something they could not before now needs your approval, also when it only adds a domain.",
-    "Repository, Verification: open the report of the optional model checker, step through a counterexample, and see which commit it is of. Studio does not run the checker."
+    "If you update from 0.1.13 or earlier: stop every dispatcher on this computer, in Studio and in a terminal, and wait until no agent works. From 0.1.14 this is not needed.",
+    "The bundled engine is CLI 0.31.0 with dispatcher 0.10.0 and validation 0.8.0. Only the CLI is new.",
+    "Repository, Verification: open the report of comforge verification check --scope consumer. For each of the repository's own models it shows the answer, the bounds, what is taken for granted, and which guards are needed, redundant or not as declared.",
+    "It names the models that were not asked in that run, and says that the names and bounds are the repository's own words and that Studio does not check the report's digests.",
+    "A counterexample lists its first 500 steps, so that a very long one stays quick to open. The step buttons still reach all of them.",
+    "Studio still does not run the model checker. No permission, timer or network request was added."
   ]
 }

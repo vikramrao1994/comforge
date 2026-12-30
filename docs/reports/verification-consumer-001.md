@@ -77,8 +77,8 @@ Existing users: 15 command lines gave the same output and exit status with the o
 - **A proof is about a model** within its bounds. Bounds and assumptions are the author's words. That the code does what the model says is for the repository's tests.
 - **A CI job that builds and registers an engine from a pull request trusts the review of the models.** The digest binds the engine to its sources, not
   the sources to the truth.
-- Followed as a new user, step by step, with the three packages as they would be published: npm and Node 24 in a Debian container on arm64. Both models were
-  proved, and changed sources, a wrong guard and a missing bubblewrap ended with 4, 1 and 4. That is not a run from the registry.
+- Followed as a new user, step by step, with the three packages installed from npm, by a script: Node 24 in a Debian container on arm64. Both models were
+  proved, and changed sources, a wrong guard and a missing bubblewrap ended with 4, 1 and 4.
 - Contained by the macOS sandbox, and by bubblewrap in a Debian container on arm64, where all tests passed as well. On Linux x86-64 the example
   runs only in the [optional workflow](../../.github/workflows/verification-engine.yml), which had not run with this change when this was written.
 - Studio checks that a report agrees with itself, not its digests. A consistent forgery cannot be told by any reader.
@@ -87,9 +87,10 @@ Existing users: 15 command lines gave the same output and exit status with the o
 
 ## Release
 
-Prepared here as the campaign `verification-consumer-001`. The candidates are `@comforge/verification` 0.2.0, then `@comforge/cli` 0.31.0, whose peer it is, then `@comforge/mcp` 0.25.0,
-which depends on that CLI exactly and reads the new reports. No other package changes. **Nothing is published yet:** that follows the merge, green
-CI and the owner's approval of each release run. Studio's reader is in this change; Studio 0.1.15 follows once the packages can be installed.
+**Published on 30 December 2026** as the campaign `verification-consumer-001`: `@comforge/verification` 0.2.0, then `@comforge/cli` 0.31.0, whose peer it
+is, then `@comforge/mcp` 0.25.0, which depends on that CLI exactly and reads the new reports. No other package changed. Each was read back from npm: its
+files are those of its release tag, and its provenance names that tag and commit ([records](../../releases/records/)). Studio 0.1.15 carries that CLI and the
+reader of these reports.
 
 To adopt it: raise the three pins together, write `comforge.models.json`, run both runners until they agree, then remove the old one
 ([guide](../guides/verify-your-own-models.md#if-you-already-have-a-runner-of-your-own)).
