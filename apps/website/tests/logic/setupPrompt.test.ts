@@ -34,11 +34,16 @@ const released = (cli: string, validation: string) =>
 const ALL = released("0.20.0", "0.7.0");
 /** Today's npm: the onboarding release is not out yet. */
 const OLD = released("0.19.0", "0.6.0");
+/** An earlier link's recommended prompt, unless a test names another. */
 const opts = (o: Partial<PromptOptions> = {}): PromptOptions => ({
   ...DEFAULT_OPTIONS,
+  profile: "recommended",
   capabilities: [],
   ...o,
 });
+/** npm with the one reviewed plan, and npm just before it. */
+const NEXT = released("0.32.0", "0.8.0");
+const TODAY = released("0.31.0", "0.8.0");
 
 describe("the catalog (lib/adoption.ts)", () => {
   it("marks a capability released only when every required version is on npm", () => {
@@ -271,6 +276,79 @@ describe("test-driven development (opt-in)", () => {
   });
 });
 
+describe("the three paths (#241)", () => {
+  const path = (profile: PromptOptions["profile"], o: Partial<PromptOptions> = {}) =>
+    opts({ profile, ...o });
+  const steps = (p: string) => p.split("\n").filter((l) => /^\d+\. /.test(l));
+
+  it("connected agents is the default; earlier links keep their choice", () => {
+    expect(DEFAULT_OPTIONS.profile).toBe("connected");
+    expect(NEXT.paths.map((p) => p.id)).toEqual(["assurance", "connected", "factory"]);
+    for (const profile of ["assurance", "factory", "recommended", "minimal", "custom"])
+      expect(parseOptions({ profile }, NEXT).profile).toBe(profile);
+  });
+
+  it("with the release: inspect, plan, the developer's answer, apply, orient, audit, doctor", () => {
+    const p = renderPrompt(path("connected"), NEXT);
+    const order = [
+      "onboarding inspect",
+      "onboarding plan --profile connected --agents claude-code --json",
+      "stop and wait for my answer",
+      "Only after I agreed",
+      "onboarding apply --plan <FILE> --execute",
+      "comforge orient --task",
+      "comforge audit plan --mode quick",
+      "local draft until the owner reviews it",
+    ].map((s) => p.indexOf(s));
+    expect(order.every((at, i) => at > (order[i - 1] ?? -1))).toBe(true);
+    expect(p).not.toContain("comforge init");
+  });
+
+  it("before it: the same order with today's commands, and none of the next release's", () => {
+    for (const profile of ["assurance", "connected", "factory"] as const)
+      for (const repo of ["new", "existing"] as const) {
+        const p = renderPrompt(path(profile, { repo }), TODAY);
+        expect(p).not.toMatch(/comforge (onboarding|orient)/);
+        expect(p.indexOf("--write")).toBeGreaterThan(p.indexOf("stop and wait for my answer"));
+        expect(p).toContain("comforge audit plan --mode quick");
+      }
+    expect(renderPrompt(path("assurance"), OLD)).not.toContain("comforge audit");
+    expect(renderPrompt(path("factory"), TODAY)).toContain("--policies recommended --governed");
+  });
+
+  it("assurance names no agent, and nothing opt-in is asked for on any path", () => {
+    const p = renderPrompt(path("assurance", { agent: "codex" }), NEXT);
+    expect(p).not.toMatch(/codex|--agents|agent install|orient/i);
+    for (const data of [NEXT, TODAY])
+      for (const profile of ["assurance", "connected", "factory"] as const)
+        for (const agent of ["claude-code", "codex", "opencode", "other"]) {
+          const text = renderPrompt(path(profile, { agent }), data);
+          expect(steps(text).join("\n")).not.toMatch(
+            /tdd|test-driven|--hooks|dispatch|verification/i,
+          );
+          expect(text).toContain("Leave off, unless I ask");
+          expect(text).toContain("This prompt authorizes nothing");
+          expect(text).not.toMatch(/\b(token|password|api key)\s*[:=]/i);
+          if (agent === "other") expect(text).not.toMatch(/--agents|agent install/);
+        }
+  });
+
+  it("a remote host is prepared by the owner on every path", () => {
+    expect(renderPrompt(path("connected", { connection: "remote" }), NEXT)).toContain(
+      "do not deploy, expose or connect it",
+    );
+  });
+
+  it("a path cannot name an unknown or an opt-in capability", () => {
+    const broken = buildAdoption(
+      { ...catalog, paths: [{ id: "x", label: "X", summary: "x", capabilities: ["tdd", "nope"] }] },
+      [{ name: "@comforge/cli", released: "0.32.0" }],
+    ).problems.join("\n");
+    expect(broken).toContain("no path may include it");
+    expect(broken).toContain("not a capability");
+  });
+});
+
 describe("URL state", () => {
   it("round-trips through the query, defaults omitted", () => {
     const o = opts({
@@ -295,7 +373,7 @@ describe("URL state", () => {
   it("invalid values fall back to the defaults; unknown, unavailable and unreleased ids are dropped", () => {
     expect(
       parseOptions({ repo: "x", language: "cobol", agent: "<script>", profile: "all" }, ALL),
-    ).toEqual(opts());
+    ).toEqual({ ...DEFAULT_OPTIONS, capabilities: [] });
     const q = {
       profile: "custom",
       agent: "other",

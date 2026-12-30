@@ -9,7 +9,7 @@ const ready = async (page: Page) => {
   await expect(page.getByTestId("copy-prompt")).toBeEnabled();
 };
 
-test("without JavaScript the recommended prompt is there to select and copy", async ({
+test("without JavaScript the prompt for connected agents is there to select and copy", async ({
   browser,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
@@ -105,7 +105,7 @@ test("reset restores the defaults and clears the URL", async ({ page }) => {
   await page.getByTestId("reset").click();
   await expect(page).toHaveURL(/\/start$/);
   await expect(prompt(page)).toHaveValue(/Adopt Comforge in this existing repository/);
-  await expect(page.getByRole("radio", { name: "Recommended" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Connected agents" })).toBeChecked();
 });
 
 test("320 px wide: stacked, no horizontal overflow, no request to another origin", async ({
@@ -129,12 +129,12 @@ test("320 px wide: stacked, no horizontal overflow, no request to another origin
   expect(external).toEqual([]);
 });
 
-test("test-driven development: a collapsed opt-in group, reachable by keyboard, never in recommended", async ({
+test("test-driven development: a collapsed opt-in group, reachable by keyboard, never in a path", async ({
   page,
 }) => {
   await page.goto("/start");
   await ready(page);
-  await expect(prompt(page)).not.toHaveValue(/test-driven/i);
+  await expect(prompt(page)).toHaveValue(/Leave off, unless I ask: test-driven development/);
   await page.goto("/start?profile=custom");
   await ready(page);
   const group = page.getByTestId("opt-in");
@@ -153,4 +153,39 @@ test("test-driven development: a collapsed opt-in group, reachable by keyboard, 
   await page.goto("/start?profile=custom&capabilities=tdd");
   await ready(page);
   await expect(page.getByTestId("opt-in")).toHaveAttribute("open", /.*/);
+});
+
+test("the three paths: the prompt follows, assurance asks for no agent, an earlier link keeps its choice", async ({
+  page,
+}) => {
+  await page.goto("/start");
+  await ready(page);
+  await expect(prompt(page)).toHaveValue(/Path: Connected agents\./);
+  await page.getByRole("radio", { name: "Assurance" }).focus();
+  await page.keyboard.press("Space");
+  await expect(prompt(page)).toHaveValue(/Path: Assurance\./);
+  await expect(prompt(page)).not.toHaveValue(/Coding agent:/);
+  await expect(page.getByTestId("opt-agent")).toHaveCount(0);
+  await expect(page).toHaveURL(/profile=assurance/);
+  await page.getByRole("radio", { name: "Software factory" }).click();
+  await expect(prompt(page)).toHaveValue(/until then every GitHub write is refused/);
+  await page.goto("/start?profile=minimal");
+  await ready(page);
+  await expect(page.getByRole("radio", { name: "Minimal" })).toBeChecked();
+});
+
+test("200% text at 320 px: every path is readable without scrolling sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      document.documentElement.style.fontSize = "200%";
+    });
+  });
+  await page.goto("/start");
+  await ready(page);
+  await expect(page.getByRole("radio", { name: "Software factory" })).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 });

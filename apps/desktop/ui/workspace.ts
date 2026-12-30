@@ -32,6 +32,8 @@ export interface Facts {
   onboarding: Onboarding | null;
   /** The bundled engine has audits. */
   audits: boolean;
+  /** The bundled engine has one reviewed setup plan (issue #241). */
+  setup?: boolean;
   /** How many of its jobs need the person. */
   waiting?: number;
 }
@@ -201,7 +203,7 @@ export interface NextStep {
   why: string;
   action: string;
   icon: string;
-  do: "audit" | "health" | "governance";
+  do: "audit" | "health" | "governance" | "setup";
 }
 /** The same as a block. With everything read and nothing to do, that is said, and no button is made up for it. */
 export function stepBlock(f: Facts, pending: boolean, busy: boolean): Block | null {
@@ -254,6 +256,15 @@ export function stepBlock(f: Facts, pending: boolean, busy: boolean): Block | nu
 /** The one next step, from what was read. Null while that is not known: nothing is guessed. */
 export function nextStep(f: Facts): NextStep | null {
   if (f.audits && f.audit === undefined) return null;
+  // Nothing is set up and nothing was looked at: the setup has the first audit in it, and can be left.
+  if (f.setup && f.onboarding?.state === "uninitialized" && f.audit === null)
+    return {
+      title: "Set up this repository, or only look at it",
+      why: "See what is here, choose where to start, and read the exact files before anything is written. A first audit is part of it.",
+      action: "Start",
+      icon: "i-lucide-arrow-right",
+      do: "setup",
+    };
   if (f.audits && f.audit === null)
     return {
       title: "Look at this commit",
@@ -284,7 +295,7 @@ export function nextStep(f: Facts): NextStep | null {
       why: "Proposed from its structure. You see the exact files before anything is written.",
       action: "Preview setup",
       icon: "i-lucide-arrow-right",
-      do: "governance",
+      do: f.setup ? "setup" : "governance",
     };
   return null;
 }

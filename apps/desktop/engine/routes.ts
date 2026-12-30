@@ -8,11 +8,11 @@ import { agentId, cursor, digest, head, jobId, repositoryKey, requestId } from "
 
 /**
  * What a route asks the host to put in a private file for the CLI to read, and the flag that
- * names it: a specification's body. The window never names the file; the host writes it in a
+ * names it: a specification's body, or the setup plan that was reviewed. The window never names the file; the host writes it in a
  * private temporary directory and removes it afterwards, as it does a grant.
  */
 export interface TextFile {
-  flag: "--body-file";
+  flag: "--body-file" | "--plan";
   name: string;
   text: string;
 }
@@ -196,6 +196,33 @@ const agentArgs = (p: z.infer<typeof agentParams>) => [
   ...(p.hooks ? opt(p.tddMode, "--tdd-mode") : []),
   ...flag(p.offline, "--offline"),
 ];
+
+// ── One reviewed setup plan (issue #241, cli 0.32.0+): the published `comforge onboarding` ──
+const onboardingParams = z
+  .strictObject({
+    checkout,
+    profile: z.enum(["assurance", "connected", "factory", "custom"]),
+    capabilities: z
+      .array(
+        z.enum([
+          "validation",
+          "architecture",
+          "hygiene",
+          "security",
+          "agent-skills",
+          "mcp",
+          "governed-delivery",
+        ]),
+      )
+      .min(1)
+      .max(7)
+      .optional(),
+    agents: z.array(client).min(1).max(3).optional(),
+    baseBranch: branch.optional(),
+  })
+  .refine((p) => (p.profile === "custom") === (p.capabilities !== undefined), {
+    message: "capabilities are for a custom setup",
+  });
 
 /** Exact `@comforge/<name>@<version>` pins only: no range, tag or other package. */
 const comforgePin = z
@@ -527,6 +554,31 @@ export const ROUTES = {
     "read",
     z.strictObject({ checkout, offline: z.boolean().optional() }),
     (p) => ({ args: ["doctor", ...flag(p.offline, "--offline")] }),
+  ),
+  /** Files and Git only: no network, and nothing the repository's settings name is started. */
+  onboardingInspect: repositoryRoute("read", z.strictObject({ checkout }), () => ({
+    args: ["onboarding", "inspect"],
+  })),
+  onboardingPlan: repositoryRoute("read", onboardingParams, (p) => ({
+    args: [
+      "onboarding",
+      "plan",
+      "--profile",
+      p.profile,
+      ...(p.capabilities ? ["--capabilities", p.capabilities.join(",")] : []),
+      ...(p.agents ? ["--agents", p.agents.join(",")] : []),
+      ...opt(p.baseBranch, "--base-branch"),
+      "--offline",
+    ],
+  })),
+  /** The plan the native side took again and compared; the CLI computes it once more and compares too. */
+  onboardingApply: repositoryRoute(
+    "control",
+    z.strictObject({ checkout, plan: z.record(z.string(), z.unknown()) }),
+    (p) => ({
+      args: ["onboarding", "apply", "--execute"],
+      files: [{ flag: "--plan", name: "plan.json", text: JSON.stringify(p.plan) }],
+    }),
   ),
   /** A preview: `init` without `--write` writes nothing and runs no script it finds. */
   setupPreview: repositoryRoute("read", initParams, (p) => ({ args: initArgs(p) })),

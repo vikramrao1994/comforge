@@ -53,7 +53,7 @@ export interface Bridge {
   repositoryRead<T = Json>(handle: string, method: string, params?: Json): Promise<T>;
   repositoryPreview(
     handle: string,
-    kind: "setup" | "agent" | "policy" | "packages" | "spec" | "artifacts",
+    kind: "setup" | "onboarding" | "agent" | "policy" | "packages" | "spec" | "artifacts",
     params: Json,
   ): Promise<Json>;
   /**

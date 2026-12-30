@@ -123,6 +123,7 @@ impl App {
     pub fn repository_read(&self, handle: &str, method: &str, mut params: Value) -> Result<Value> {
         const READS: &[&str] = &[
             "repositoryDoctor",
+            "onboardingInspect",
             "hooksStatus",
             "knowledgeStatus",
             "knowledgeSearch",
@@ -209,6 +210,7 @@ impl App {
         match kind {
             "setup" => Ok(("setupPreview", "setupApply")),
             "agent" => Ok(("agentPreview", "agentApply")),
+            "onboarding" => Ok(("onboardingPlan", "onboardingApply")),
             "policy" => Ok(("policyPreview", "policyApply")),
             "packages" => Ok(("packagesPreview", "packagesApply")),
             "spec" => Ok(("specPublishPlan", "specPublish")),
@@ -381,6 +383,7 @@ impl App {
         let preview_method = match plan.method.as_str() {
             "setupApply" => "setupPreview",
             "agentApply" => "agentPreview",
+            "onboardingApply" => "onboardingPlan",
             "policyApply" => "policyPreview",
             "packagesApply" => "packagesPreview",
             "specPublish" => "specPublishPlan",
@@ -420,6 +423,10 @@ impl App {
         if plan.method == "policyApply" {
             // Bound to the file the person reviewed: the engine refuses if it changed since.
             params["expectRevision"] = fresh["revision"].clone();
+        }
+        if plan.method == "onboardingApply" {
+            // Exactly the plan the person confirms: the engine computes it once more and refuses any other.
+            params = json!({ "checkout": checkout.to_string_lossy(), "plan": fresh });
         }
         if !self.prompts.confirm("Apply local changes", &message, "Write files") {
             return Err(AppError::new("cancelled", "nothing was written"));

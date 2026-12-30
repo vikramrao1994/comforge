@@ -5,10 +5,12 @@
 import adoption from "../../.generated/data/adoption.json";
 import type { AdoptionData } from "../../lib/adoptionTypes";
 import {
-  DEFAULT_OPTIONS,
-  parseOptions,
-  PROFILES,
   CONNECTIONS,
+  CUSTOM,
+  DEFAULT_OPTIONS,
+  EARLIER_PROFILES,
+  isPath,
+  parseOptions,
   type PromptOptions,
   renderPrompt,
   REPO_KINDS,
@@ -17,7 +19,7 @@ import {
 } from "~/utils/setupPrompt";
 
 const catalog = adoption as AdoptionData;
-const description = "Choose your repository, language, coding agent and setup, then copy a prompt that has your agent adopt Comforge from the official documentation. The owner decides every permission.";
+const description = "Check a repository, connect your coding agent or govern its deliveries: choose a path, then copy a prompt that has your agent adopt Comforge from the official documentation. The owner decides every permission.";
 useSeoMeta({ title: "Generate a setup prompt", description });
 
 const route = useRoute();
@@ -32,13 +34,23 @@ watch(prompt, (p) => {
 });
 
 const languageItems = [
-  { label: "Detect automatically", value: "auto" },
+  { label: "Detected by your agent", value: "auto" },
   ...catalog.languages.map((l) => ({ label: l.label, value: l.id })),
 ];
 const agentItems = catalog.agents.map((a) => ({ label: a.label, value: a.id }));
 const repoItems = REPO_KINDS.map((r) => ({ label: r.label, value: r.id }));
 const connectionItems = CONNECTIONS.map((c) => ({ label: c.label, value: c.id, description: c.description }));
-const profileItems = PROFILES.map((p) => ({ label: p.label, value: p.id, description: p.description }));
+const pathItems = [
+  ...catalog.paths.map((p) => ({ label: p.label, value: p.id, description: p.summary })),
+  { label: CUSTOM.label, value: CUSTOM.id, description: CUSTOM.description },
+];
+/** An earlier link keeps its choice on the page for as long as it is the choice. */
+const profileItems = computed(() => {
+  const earlier = EARLIER_PROFILES.find((p) => p.id === options.profile);
+  return earlier ? [...pathItems, { label: earlier.label, value: earlier.id, description: earlier.description }] : pathItems;
+});
+const nextRelease = catalog.commands.find((c) => c.id === "onboarding" && !c.released)?.requires.join(", ") ?? null;
+const usesAgent = computed(() => !isPath(options.profile) || catalog.paths.some((p) => p.id === options.profile && p.capabilities.includes("agent-skills")));
 const agentNote = computed(() => catalog.agents.find((a) => a.id === options.agent)?.note ?? "");
 const rows = computed(() =>
   catalog.capabilities.map((c) => ({ ...c, reason: unavailableReason(c, options, catalog) })),
@@ -129,15 +141,15 @@ onBeforeUnmount(() => {
     <p class="mt-4 max-w-3xl text-lg text-muted">Configure, copy, paste into your coding agent. The prompt asks the agent to inspect your repository and follow the <NuxtLink to="/docs/getting-started/onboarding" class="text-primary underline underline-offset-2">onboarding guide</NuxtLink>; it grants nothing, and the owner decides every permission.</p>
 
     <div class="mt-10 grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <form class="space-y-8" aria-label="Setup options" @submit.prevent>
+      <form class="min-w-0 space-y-8 wrap-anywhere" aria-label="Setup options" @submit.prevent>
+        <URadioGroup v-model="options.profile" legend="Where do you want to start?" :items="profileItems" :disabled="!mounted" data-testid="opt-profile" />
         <URadioGroup v-model="options.repo" legend="Repository" :items="repoItems" orientation="horizontal" :disabled="!mounted" data-testid="opt-repo" />
         <UFormField label="Language" name="language" help="Comforge proposes validation commands from the repository's own files.">
           <USelect v-model="options.language" :items="languageItems" class="w-full" :disabled="!mounted" aria-label="Language" data-testid="opt-language" />
         </UFormField>
-        <UFormField label="Coding agent" name="agent" :help="agentNote">
+        <UFormField v-if="usesAgent" label="Coding agent" name="agent" :help="agentNote">
           <USelect v-model="options.agent" :items="agentItems" class="w-full" :disabled="!mounted" aria-label="Coding agent" data-testid="opt-agent" />
         </UFormField>
-        <URadioGroup v-model="options.profile" legend="Setup" :items="profileItems" :disabled="!mounted" data-testid="opt-profile" />
         <URadioGroup v-model="options.connection" legend="Connection" :items="connectionItems" :disabled="!mounted" data-testid="opt-connection" />
 
         <fieldset v-if="options.profile === 'custom'" class="border-t border-default pt-6" data-testid="opt-capabilities">
@@ -160,7 +172,7 @@ onBeforeUnmount(() => {
               <span>Opt-in: test-driven development</span>
               <UIcon name="i-lucide-chevron-right" class="opt-in-icon size-4 shrink-0" aria-hidden="true" />
             </summary>
-            <p class="mt-2 text-sm text-muted">Never part of a recommended or minimal setup. It stays off until the owner chooses it and merges the policy.</p>
+            <p class="mt-2 text-sm text-muted">Never part of a path. It stays off until the owner chooses it and merges the policy.</p>
             <ul class="mt-4 space-y-4">
               <li v-for="c in optInRows" :key="c.id">
                 <UCheckbox
@@ -176,15 +188,15 @@ onBeforeUnmount(() => {
           </details>
         </fieldset>
         <p v-else class="border-t border-default pt-6 text-sm text-muted">
-          {{ options.profile === "minimal" ? "Minimal sets up validation commands and agent skills, where they are released and the agent supports them." : "Recommended lets the agent choose among the released capabilities that fit your repository." }}
-          Capabilities in the next release are never offered, and test-driven development is only ever an explicit custom choice.
+          You can go further later: each path keeps what an earlier one set up. Test-driven development, model checking, hooks and the dispatcher stay off until you choose them.
+          <span v-if="nextRelease" data-testid="next-release">Next release ({{ nextRelease }}): one reviewed plan instead of separate previews. The prompt uses only commands that npm has today.</span>
         </p>
       </form>
 
       <section aria-labelledby="prompt-title" class="min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <h2 id="prompt-title" class="text-xl font-semibold text-highlighted">Your setup prompt</h2>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             <UButton color="neutral" variant="ghost" :disabled="!mounted" data-testid="reset" @click="reset">Reset</UButton>
             <UButton :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'" :disabled="!mounted" data-testid="copy-prompt" @click="copy">{{ copied ? "Copied" : "Copy prompt" }}</UButton>
           </div>
@@ -201,7 +213,9 @@ onBeforeUnmount(() => {
           data-testid="prompt"
         />
         <p class="sr-only" aria-live="polite" data-testid="copy-status">{{ status }}</p>
-        <p class="mt-3 text-sm text-muted">The text is yours to edit; changing an option regenerates it. Without JavaScript, this is the recommended prompt: select it and copy it. See the <NuxtLink to="/docs/getting-started/onboarding" class="text-primary underline underline-offset-2">onboarding guide</NuxtLink> for what each step does.</p>
+        <p class="mt-3 text-sm text-muted">The text is yours to edit; changing an option regenerates it. Without JavaScript, this is the prompt for connected agents: select it and copy it. See the <NuxtLink to="/docs/getting-started/onboarding" class="text-primary underline underline-offset-2">onboarding guide</NuxtLink> for what each step does.</p>
+        <p v-if="!usesAgent" class="mt-3 text-sm text-muted">Without an agent: follow the <NuxtLink to="/docs/getting-started/onboarding" class="text-primary underline underline-offset-2">onboarding guide</NuxtLink> in a terminal. These are the same steps.</p>
+        <p class="mt-3 text-sm text-muted">This page cannot see your repository: your agent reads it on your computer. Rather see it in a window? <NuxtLink to="/desktop" class="text-primary underline underline-offset-2">Install Comforge Studio</NuxtLink> and choose the folder there.</p>
       </section>
     </div>
   </div>

@@ -17,6 +17,7 @@ const LOADERS: Record<Exclude<RouteName, "inbox">, () => Promise<{ default: Comp
   repository: () => import("./views/RepositoryView.vue"),
   settings: () => import("./views/SettingsView.vue"),
   health: () => import("./views/HealthView.vue"),
+  onboarding: () => import("./views/OnboardingView.vue"),
   knowledge: () => import("./views/KnowledgeView.vue"),
   setup: () => import("./views/SetupView.vue"),
   new: () => import("./views/SpecView.vue"),

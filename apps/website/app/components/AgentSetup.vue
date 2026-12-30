@@ -78,10 +78,10 @@ onBeforeUnmount(() => {
       <UButton size="lg" class="min-h-11" :disabled="!mounted" :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'" data-testid="setup-copy" @click="copy">
         {{ copied ? "Copied" : "Copy setup prompt" }}
       </UButton>
-      <UButton :to="customize" size="lg" class="min-h-11" color="neutral" variant="outline" trailing-icon="i-lucide-arrow-right" data-testid="setup-customize">Choose every option</UButton>
+      <UButton :to="customize" size="lg" class="min-h-11" color="neutral" variant="outline" trailing-icon="i-lucide-arrow-right" data-testid="setup-customize">Choose another path</UButton>
     </div>
     <p class="sr-only" aria-live="polite">{{ status }}</p>
-    <p class="mt-3 text-sm text-muted">Paste it into your agent. It follows the official documentation; you decide every permission.</p>
+    <p class="mt-3 text-sm text-muted">This connects your agent. To only check a repository, or to govern deliveries, choose another path. You decide every permission.</p>
     <details class="mt-4 text-sm">
       <summary class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-highlighted">Read the prompt first</summary>
       <pre class="code-surface mt-2 max-h-80 overflow-auto rounded-lg p-4 font-mono text-xs whitespace-pre-wrap" tabindex="0" aria-label="Setup prompt" data-testid="setup-prompt">{{ prompt }}</pre>
