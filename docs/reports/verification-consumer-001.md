@@ -77,6 +77,8 @@ Existing users: 15 command lines gave the same output and exit status with the o
 - **A proof is about a model** within its bounds. Bounds and assumptions are the author's words. That the code does what the model says is for the repository's tests.
 - **A CI job that builds and registers an engine from a pull request trusts the review of the models.** The digest binds the engine to its sources, not
   the sources to the truth.
+- Followed as a new user, step by step, with the three packages as they would be published: npm and Node 24 in a Debian container on arm64. Both models were
+  proved, and changed sources, a wrong guard and a missing bubblewrap ended with 4, 1 and 4. That is not a run from the registry.
 - Contained by the macOS sandbox, and by bubblewrap in a Debian container on arm64, where all tests passed as well. On Linux x86-64 the example
   runs only in the [optional workflow](../../.github/workflows/verification-engine.yml), which had not run with this change when this was written.
 - Studio checks that a report agrees with itself, not its digests. A consistent forgery cannot be told by any reader.
