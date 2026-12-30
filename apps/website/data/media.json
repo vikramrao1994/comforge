@@ -3,18 +3,18 @@
   "media": [
     {
       "id": "studio-tour",
-      "title": "Comforge Studio 0.1.14: a tour",
+      "title": "Comforge Studio 0.1.15: a tour",
       "summary": "A job approved and followed to its pull request, a question answered, a job's files opened, a blocked job, the workflow lane.",
       "kind": "fixture-recording",
       "statement": "The released window's interface, recorded from the release commit's own sources over the application's synthetic test data: not the packaged application on a desktop, and no real repository, account or run.",
       "release": {
-        "version": "0.1.14",
-        "tag": "desktop/v0.1.14",
-        "commit": "57ea3904d7116e08ff3365d8260c818337717f28"
+        "version": "0.1.15",
+        "tag": "desktop/v0.1.15",
+        "commit": "01b5038ea0b75340ad912a377fd2b8b1a26a10a5"
       },
       "recording": {
         "script": "apps/website/scripts/capture-desktop.ts",
-        "renderer": "WebKit (Playwright 1.65.2), 1180×780 CSS pixels, recorded at 1180×780; H.264 (libx264, CRF 30), 30 frames a second",
+        "renderer": "WebKit (Playwright 1.65.2), 1180×780 CSS pixels, recorded at 1062×702; H.264 (libx264, CRF 30), 30 frames a second",
         "scenarios": [
           "inbox",
           "question",
@@ -27,24 +27,24 @@
         "audio": "none"
       },
       "video": {
-        "file": "desktop/media/0.1.14/studio-tour.mp4",
-        "sha256": "1bdc564d2fdbc79c385c075cd6fbae1c126456cec8aa24099672df4c9b904a8f",
-        "bytes": 1028154,
+        "file": "desktop/media/0.1.15/studio-tour.mp4",
+        "sha256": "2e535e6b8d7615a97f0a4c8c640fb0b359f973687295b45551fe89b1de1217c1",
+        "bytes": 771264,
         "mime": "video/mp4",
-        "width": 1180,
-        "height": 780,
-        "duration": 73.2
+        "width": 1062,
+        "height": 702,
+        "duration": 72.9
       },
       "poster": {
-        "file": "desktop/media/0.1.14/studio-tour-poster.webp",
-        "sha256": "a39156e290ed0338ec18f086ed273fdffa56d2d2fc0cdaece89f8d34666f2dd8",
-        "bytes": 91838,
+        "file": "desktop/media/0.1.15/studio-tour-poster.webp",
+        "sha256": "9a6bf121f6bcfeee49221c2af469bd36ef228a2b07f4a95fab232079dca7e2ea",
+        "bytes": 92108,
         "width": 2360,
         "height": 1560
       },
       "captions": {
-        "file": "desktop/media/0.1.14/studio-tour.vtt",
-        "sha256": "4bdeefd6fa264087cbed2752321c03f16138d42b46bdf6355a2231308a00b868",
+        "file": "desktop/media/0.1.15/studio-tour.vtt",
+        "sha256": "bcbf31cf117469012a02e2717d4b9eb95cf72ce841a9131086075be5ac8bd607",
         "bytes": 1425,
         "lang": "en"
       },
@@ -77,17 +77,17 @@
         {
           "id": "files",
           "title": "Open what the job works from",
-          "start": 47.2
+          "start": 47.1
         },
         {
           "id": "blocked",
           "title": "A blocked job says why",
-          "start": 57.4
+          "start": 57.3
         },
         {
           "id": "workflows",
           "title": "The workflow, stage by stage",
-          "start": 64.5
+          "start": 64.3
         }
       ],
       "transcript": [
@@ -123,12 +123,12 @@
         },
         {
           "start": 31.1,
-          "end": 36.9,
+          "end": 36.8,
           "text": "A draft pull request. Merging it is yours."
         },
         {
           "start": 36.9,
-          "end": 41.5,
+          "end": 41.4,
           "text": "An agent's question stops the job and waits for you."
         },
         {
@@ -137,28 +137,28 @@
           "text": "Its text is the agent's own, marked untrusted. Your answer is bound to that one request."
         },
         {
-          "start": 47.2,
-          "end": 50.2,
+          "start": 47.1,
+          "end": 50.1,
           "text": "Files: what the issue and the pull request carry, by kind."
         },
         {
-          "start": 50.2,
-          "end": 54.2,
+          "start": 50.1,
+          "end": 54,
           "text": "Checked against its manifest, then shown. An HTML mockup is a picture: nothing in it runs."
         },
         {
-          "start": 54.2,
-          "end": 57.4,
+          "start": 54.1,
+          "end": 57.2,
           "text": "A PDF is drawn page by page, read only."
         },
         {
-          "start": 57.4,
-          "end": 64.5,
+          "start": 57.3,
+          "end": 64.3,
           "text": "A check before launch failed: no agent was started, and the job says what to fix."
         },
         {
-          "start": 64.5,
-          "end": 73.1,
+          "start": 64.3,
+          "end": 72.9,
           "text": "Workflows: every stage, who decides it, and the jobs and agents at each."
         }
       ],
