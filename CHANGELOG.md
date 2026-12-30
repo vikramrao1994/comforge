@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.0
+
+- comforge_artifact_content reads reports about a repository's own verification models as claims, with their bounds and guards. Still nothing is started over MCP. Uses @comforge/cli 0.31.0.
+- Depends on @comforge/cli 0.31.0.
+
 ## 0.24.0
 
 - comforge_artifact_content reads a comforge verification report among the artifacts as a claim of a file: its answers, its commit and, with expectHead, whether that is the one asked about. Only where verification.engine is enabled; nothing is run.

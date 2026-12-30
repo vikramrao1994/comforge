@@ -3,10 +3,10 @@
   "files": {
     ".github/comforge/npm-release.mjs": "01ce3ca81fb4777e0a4aa01b70ae092914d26d7c5b9e07d833d80f255c27d8c2",
     ".github/workflows/npm-publish-mcp.yml": "5d96889e2a42bee9bafbce8a2cb018dd48751ee837279446358949fb1d8a9f82",
-    "CHANGELOG.md": "3160e1fe0ded2fce2bb916d1ab4e8e764768222122e8f72297a83a180c3cc042",
+    "CHANGELOG.md": "491169b14cf09a938fbbae23002dec18a1fcbaa58418c6310b67e571239dad27",
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "README.md": "e8badd69e1b5b1c5e663817f82dca493e1b1502d7aff573038047e720754ab0f",
-    "RELEASE.json": "2903861c019b48b975db750c877484adf303b4fa0ad645cb78003d4d95a7c7ba",
+    "RELEASE.json": "96506e9f3b97d4ceb366a32e52b04a1bc51a0426a5c0ca90fea4960679cf63e4",
     "dist/apps/knowledgeExplorerView.d.ts": "104f64f2780fe12c9a6d27de8142aa54276743b676aa458bdf532faedab310ba",
     "dist/apps/knowledgeExplorerView.js": "042e2e1043349d77992171a17f444dbd093efcc5abbd229c23e4fca916e3b409",
     "dist/apps/reviewDashboardView.d.ts": "d0255b0a00de185723af88d5d52a907b0bb21e660cff71580afaab713dd7665f",
@@ -49,13 +49,13 @@
     "dist/taskWorker.js": "e683b8d0c41a3d873eb49691139c3748b23effb79ba3a04403d9799d8cc0cd92",
     "dist/tasks.d.ts": "35acb185b2c3aac187dbdc507a25fae951527ff56e9a20ea998b0742b077ef62",
     "dist/tasks.js": "c6a5f9d3e4836e7ac33e140a0528b7629a4886da0cd6817286ba23a6eaafa926",
-    "dist/tools.d.ts": "81d52745cdb39f254c7b72c4a23bd83a254d54c1b0c758ddb41291862efbb116",
-    "dist/tools.js": "f6244aeef1f813314ba5393cf18b31cef542f89b068e31f33fd458f6736f7055",
+    "dist/tools.d.ts": "f36b19712ea824c6bb58bbd8e54c496a44953bd1adb57513b23c58ae065d2f3a",
+    "dist/tools.js": "583d4e18ba2fdb6d07cc779b570a15cc25152be7a8cbe78df17db0c15f7d0552",
     "examples/mcp-consumer/README.md": "43a4a3d82ebb593f9419c90206de4442f8bfccb223e322ce9369996e222feadf",
     "examples/mcp-consumer/demo.mjs": "98b8d4b4c0d55fe03ae52482fcb247b8d1edca1d52ede0a69f91c3f9653619df",
-    "examples/mcp-consumer/package.json": "69611c713348083219dfed725917a3b0e920c2265523473c4b2f35a44a8fbaff",
+    "examples/mcp-consumer/package.json": "f6e703a5b0809cf71ca98b8f3f1389ef9852a825a4ea2998659b87d972a4c168",
     "llms.txt": "406ec3456f246af1e1a849a19478e601b20d7e21ace1c09f94aa4555a90ec4ee",
-    "package.json": "cf6c51abeb88a57b672b3aed6659c791f88b60acdf31204c606ebda2f77d2587",
+    "package.json": "f89e2daec182283c680fa96e232e3a7e3a39722b12db6db1299e51c320e73643",
     "src/apps/knowledgeExplorerView.ts": "58671f4741a39ab373adb5af7ea3d25ff53f55d3899125e88fd96312547be33c",
     "src/apps/reviewDashboardView.ts": "dc15e5d5d421000bcee5b0082b136d20814b0bbe686c22db530507761169e41f",
     "src/apps.ts": "83eee067c3d06a3333ac6d17740b7e1702b869d323d8e4de5037e971e1d28d43",
@@ -77,6 +77,6 @@
     "src/stdio.ts": "9d0e5a6ffd311f720fb8f59b719b6e7867e207024d7936008f064047f65b44c6",
     "src/taskWorker.ts": "b3a23fb5b8c6719d12e4d563bf41b96df3c601d69fe6ad85eb976e754f732f81",
     "src/tasks.ts": "b6db167f2590418835a23e244bc6e84536cc257464416bb3b3824af0931d5361",
-    "src/tools.ts": "372ac64465c326a2ca9d997b2d29291714e3dba6c27c1b5052ff1abb0d463250"
+    "src/tools.ts": "3ac2f3d058dd9459daac95a6769ac1d579bffebe7b369ff18c2d720a2c8f1844"
   }
 }
