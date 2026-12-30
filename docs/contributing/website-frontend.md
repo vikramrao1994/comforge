@@ -110,8 +110,8 @@ server-rendered visuals that read without JavaScript, accepting that a first vis
 second round trip. The budget is a ceiling, not a target: an interactive demo still loads as its
 own chunk (`ValidationDemo`, only when opened), and full transcripts are links, not inlined. The
 other ceilings, all gzip: largest JavaScript chunk 250,000 B, all client JavaScript 900,000 B,
-search index 260,000 B ([docs-skill-001](../reports/docs-skill-001.md#budgets); raised from 250,000 by
-the owner on issue #227, when `main` stood 40 B under it).
+search index 270,000 B ([docs-skill-001](../reports/docs-skill-001.md#budgets); raised by the owner from
+250,000 on issue #227 and from 260,000 on issue #236).
 
 ### Scenes
 
