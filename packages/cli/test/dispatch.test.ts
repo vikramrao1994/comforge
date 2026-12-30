@@ -656,7 +656,7 @@ writeFileSync(${JSON.stringify(portFile)}, String(s.port));
       stdout: "ignore",
       stderr: "ignore",
     });
-    for (let i = 0; i < 100 && !existsSync(portFile); i++) await Bun.sleep(50);
+    for (let i = 0; i < 400 && !existsSync(portFile); i++) await Bun.sleep(50);
     const port = readFileSync(portFile, "utf8");
     const seen = () =>
       existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : [];

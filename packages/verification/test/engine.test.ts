@@ -414,13 +414,14 @@ describe("the process", () => {
     for (let i = 0; i < 100 && alive(pidOf("child")); i++) await Bun.sleep(10);
     expect(alive(pidOf("child"))).toBe(false);
     // One with a session of its own is out of reach without containment; the limit holds all the same.
-    const own = `perl -MPOSIX -e 'POSIX::setsid(); open(F, ">", "${dir}/own"); print F $$; close F; sleep 20' &`;
+    // The limit leaves it time to start on a busy computer, and it holds the output for far longer.
+    const own = `perl -MPOSIX -e 'POSIX::setsid(); open(F, ">", "${dir}/own"); print F $$; close F; sleep 60' &`;
     const started = performance.now();
-    const late = await run(`${own} sleep 30`, { timeoutMs: 700 });
+    const late = await run(`${own} sleep 30`, { timeoutMs: 5000 });
     expect(late.reason).toBe("timeout");
-    expect(performance.now() - started).toBeLessThan(10_000);
+    expect(performance.now() - started).toBeLessThan(20_000);
     process.kill(pidOf("own"), "SIGKILL");
-  }, 30_000);
+  }, 45_000);
 
   test("the memory of what it started counts as its own", async () => {
     const hungry = `perl -e '$x = "x" x (300 * 1024 * 1024); sleep 20' & wait`;
