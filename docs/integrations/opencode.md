@@ -2,7 +2,7 @@
 
 # Set up OpenCode with Comforge
 
-Give OpenCode your repository's committed decisions through four skills and a read-only MCP
+Give OpenCode your repository's committed decisions through task skills and a read-only MCP
 server, then a plugin that denies direct pushes, merges and GitHub writes before they run. This
 page is for OpenCode 2; OpenCode 1.x is not supported.
 

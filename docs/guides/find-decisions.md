@@ -76,7 +76,7 @@ Your agent gets the same two calls over MCP, plus a skill that tells it when to 
 npx comforge agent install --client claude-code --write
 ```
 
-That writes four skills under `.claude/skills/`. Review them like code, then commit them. To add
+That writes task skills under `.claude/skills/`. Review them like code, then commit them. To add
 the read-only MCP server as well, follow [your agent's setup page](../integrations/README.md).
 
 <a id="in-typescript"></a>

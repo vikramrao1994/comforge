@@ -1,3 +1,133 @@
 # Adoption 002: one reviewed setup plan and a bounded start for agents (issue #241)
 
-**State: in work.** This page is completed with its measurements before delivery.
+Setting up Comforge took several commands, each with a preview of its own, and nothing told a developer
+where to begin. An agent that started a task had to put its context together from five commands. Now one
+plan covers the setup: it is read once, bound to the repository it was made for, and written whole or not
+at all. One bounded read starts an agent's task and hands it to the next agent.
+
+Specification: issue #241 (digest `e4005b05…`), with its four input artifacts, pulled and verified by
+SHA-256. Base `d8118610`. Machine: Apple silicon, 10 cores, 16 GB, macOS, Node 26.3.
+
+**State: implemented and versioned in this pull request, not published.** Until `@comforge/cli` 0.32.0 is on
+npm, the website offers only commands that npm has, and Studio 0.1.15 keeps its earlier setup.
+
+## What was there and is reused
+
+| Need | Existing part |
+|---|---|
+| what a setup proposes | `init`'s own computation, now `planInit`, and `agent install`'s MCP entry, now `planMcpEntry` |
+| where a repository stands | `doctor`'s onboarding states and capability reports; the four stages are a view of them |
+| what a task is | the intent classes and the routing manifest |
+| decisions, ticket state | knowledge search and the initiative brief, unchanged |
+| Studio's writes | the native plan: previewed again, compared, confirmed in a system dialog |
+| the first audit | the quick audit of #216 |
+| the website's gate | the adoption catalog and the release records |
+
+No package, state store or service was added.
+
+## What is new
+
+- **`onboarding inspect | plan | apply`.** Three paths (assurance, connected agents, software factory), and
+  custom and minimal. A plan lists each file as `add`, `keep`, `suggest` or `conflict`, with its open
+  questions. `apply` never takes content from the plan file: it computes the plan again and writes only if
+  the two are identical. Test-first cycles, model checking, hooks and the dispatcher are in no path.
+- **`orient`**, and `comforge_context` with `orient` over MCP: the kind of task, pointers to decisions and
+  files with their freshness, what may be written, what is missing, a handoff block and the next step. A
+  repository served without a checkout answers it too, and names every local fact as unavailable.
+- **Skills.** Two more, onboarding and assurance. Each installed text is judged by its digest against every
+  text a release shipped, so an unedited old skill can be updated and an edited one is never touched
+  without a decision that names it.
+- **Studio.** Discover, Configure, Connect and Verify, for a folder that no dispatcher knows.
+- **Website.** The three paths on `/start`, with today's commands before the release and the plan after it.
+
+## Rejected
+
+- **Trusting the plan file.** Checking its digest would show that it was not edited, not that it still fits.
+- **A progress record for the stages.** It would say "done" for a file that was deleted since.
+- **A new MCP tool for orientation.** Every tool costs each session; one optional input costs almost nothing.
+- **Reading a Rust workspace during a plan.** `cargo` takes settings from the folder. It is a command of its own.
+- **A model for routing.** The specification asks for a deterministic start. The price is below.
+
+## Measured
+
+Base and candidate alternating, one process at a time, 20 runs each (5 for the last row), fresh Node process,
+file cache not emptied. [Script](../../benchmarks/onboarding/measure.ts),
+[summary](../../evidence/adoption-002/timing.json), [every run](../../evidence/adoption-002/timing.csv).
+
+| 10,000 files, milliseconds | Base p50 / p95 | Candidate p50 / p95 | Target p95 |
+|---|---|---|---|
+| `doctor --offline` | 369 / 391 | 380 / 404 | none |
+| `onboarding inspect` | not there | 405 / 469 | 3,000 |
+| `orient`, index there | not there | 556 / 648 | 1,000 |
+| `onboarding plan`, connected | not there | 2,256 / 2,382 (first 4,782) | none |
+
+An orientation of that repository is about 502 tokens (bytes / 4, an estimate; the limit is 2,000).
+
+**Routing misses its target.** An independent agent wrote 180 tasks before the classifier was changed, and
+the set was opened once, after it was frozen
+([set and digests](../../benchmarks/agent-integration/holdout-v3.json)).
+
+| Sealed set, 180 tasks | Base | Candidate | Target |
+|---|---|---|---|
+| Right class | 66 (37 %) | 104 (58 %) | 90 % |
+| Wrong class | 10 | 6 | |
+| No class: the agent uses its own tools | 104 | 70 | |
+
+Weakest are assurance (7 of 20) and code navigation (9 of 20). Fixed phrases do not reach paraphrases. It was
+not tuned on this set afterwards; a next attempt needs a new one.
+
+| Other targets | Result |
+|---|---|
+| Existing files kept | every fixture, byte for byte, except settings added to a `comforge.config.json` and an MCP entry |
+| Writes on a second apply | 0 |
+| Changes outside the plan, starts, network | 0 in the recorded processes of every test |
+| Decisions, minutes to a first audit | 3 to 5 for each repository, under one minute, for an independent agent; no person was timed |
+| Capability selection | as expected on every fixture, which the author wrote: no independent rate |
+
+## What reviews found
+
+Three agents that had not seen the work reviewed it: trust and races, the interface, and a first-time
+consumer. They reported 45 items. Fixed, each with a test where it can regress:
+
+- **A folder could start a program.** A Git setting of an untrusted folder ran a command during `inspect` and
+  `plan`, through a missing object, a file monitor or `cargo`. Git now gets no program, hook or transport
+  from the folder, and nothing else starts.
+- **The record of an interrupted apply was believed.** A crafted one deleted files outside the repository, and
+  one worktree's undid another's commit. It is now checked, per checkout, and limited to the plan's files.
+- **Private text was repeated:** credentials in a remote's address, a package's address or a command.
+- **An uncommitted edit chose the trusted base** that an orientation reported.
+- **An empty repository failed its own hygiene check;** commands were printed that do not run as printed; a bug
+  fix got no usable next step; an edited skill was called current.
+- **Studio** called nothing "Local draft", led the assurance path to an agent step, and did not say what was
+  written where the person was.
+
+Not changed: changing an option on `/start` still replaces an edited prompt, as the page says. An audit still
+lists an unmerged setup among its findings. Which base a governed write trusts is decided as before this
+change; the review asked the question for writes and did not test it.
+
+## Verified
+
+- Studio's native layer over the packed candidate CLI: declined, stale, confirmed, repeated
+  (`bun tooling/desktop-candidate.ts`, with a script in the place of an agent).
+- Every stage in WebKit and Chromium: WCAG checks in both schemes, keyboard alone, 760 px, text at 200 %, a
+  movement that is turned round, reduced motion, and nothing asked or drawn at rest for five seconds.
+- `/start` at 320 px, also with text at 200 %. The site's size budgets hold; the homepage document is 34,748
+  of 35,000 bytes.
+
+## Not run
+
+- **Live agents.** The comparison on Claude Code, Codex and OpenCode is written
+  ([script](../../benchmarks/onboarding/live.ts)) and was not run: it starts unattended agents on the owner's
+  accounts, which is the owner's decision. So there is no measured success, cost or time for an agent, no
+  rate of facts recovered in a handoff between clients, and no rate of first governed deliveries.
+- **Page speed.** LCP, CLS and script time of the website were not compared with the base.
+- **Studio's processor, memory and frame times** were not measured. It adds no timer, request or canvas.
+- **The signed application** with the new engine: it needs the published packages.
+- Linux and Windows for this change, beyond CI.
+
+## After the merge
+
+1. The owner approves the releases of `@comforge/cli` 0.32.0 and `@comforge/mcp` 0.26.0.
+2. A records pull request reads both back from npm, raises Studio's pins and its version, and turns the
+   website's prompts to the plan.
+3. Studio's release, then the harness of this repository, each with the owner's approval.

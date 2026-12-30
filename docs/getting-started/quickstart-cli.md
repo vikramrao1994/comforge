@@ -22,7 +22,7 @@ npx comforge knowledge search "decision"
 - **Credentials and network:** steps 1 to 5 read nothing from GitHub and need no credential.
   Only the optional [governed changes](#optional-make-governed-changes) call GitHub.
 - **Writes:** the search writes a derived index to `.comforge/knowledge/`, which Git ignores.
-  Step 5 writes `comforge.config.json` and four skills under `.claude/skills/` in your working
+  Step 5 writes `comforge.config.json` and task skills under `.claude/skills/` in your working
   tree, and nothing else.
 - **Run the project-local executable.** `npx comforge` runs `node_modules/.bin/comforge`. In a
   workflow you trust, never run `npx @comforge/cli@…`, `bunx` or a version range: they run
@@ -126,7 +126,7 @@ Skip this step in a clone of a GitHub repository; it already has the remote.
 ```sh
 npx comforge init --write                                                # comforge.config.json, detected
 npx comforge context --task "why was the widget cache decided" --agent   # task kind and where to start
-npx comforge agent install --client claude-code --write                  # four skills under .claude/skills
+npx comforge agent install --client claude-code --write                  # task skills under .claude/skills
 ```
 
 `init` writes `comforge.config.json` with the owner, name, base branch and test command it

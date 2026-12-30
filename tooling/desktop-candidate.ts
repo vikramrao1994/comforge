@@ -361,7 +361,16 @@ try {
   console.log(
     `engine: ${JSON.stringify(packages)}, Bun ${Bun.version}, ${process.platform} ${process.arch}`,
   );
-  native("candidate_audit", "candidate_deep", "candidate_takeover");
+  // The setup plan (issue #241) needs cli 0.32.0: with --published only once Studio pins it.
+  const setup =
+    published &&
+    !existsSync(path.join(engine, "node_modules/@comforge/cli/dist/commands/onboarding.js"));
+  native(
+    "candidate_audit",
+    "candidate_deep",
+    "candidate_takeover",
+    ...(setup ? [] : ["candidate_onboarding"]),
+  );
 
   // While the person has it, the dispatcher starts nothing.
   await held.dispatch("run", "--once", "--execute");

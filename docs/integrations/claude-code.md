@@ -2,7 +2,7 @@
 
 # Set up Claude Code with Comforge
 
-Give Claude Code your repository's committed decisions through four skills and a read-only MCP
+Give Claude Code your repository's committed decisions through task skills and a read-only MCP
 server, then, if you want it, a hook that denies direct pushes and GitHub writes before they
 run. Start with the read-only part: it writes files you review like code, and nothing else.
 
@@ -76,7 +76,8 @@ comforge agent
   next: ["rerun with --write to create the files"]
 ```
 
-The four skills cover decisions and history, resuming an initiative, task routing and delivery.
+The skills cover decisions and history, resuming an initiative, task routing and delivery; from cli
+0.32.0 also setup and repository checks.
 Claude Code lists each skill's name and description at session start (707 characters here) and
 loads a body only when the task matches. Every skill says when the agent's own search, read and
 git are the better tool. `--toolset investigation` lists every read instead; add `--offline`

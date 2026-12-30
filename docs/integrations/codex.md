@@ -2,7 +2,7 @@
 
 # Set up Codex with Comforge
 
-Give Codex your repository's committed decisions through four skills and a read-only MCP
+Give Codex your repository's committed decisions through task skills and a read-only MCP
 server, then a tool-call hook that denies direct pushes, merges and GitHub writes before they
 run. Codex runs any of it only in a project you trust, and the hook only after you review it.
 
