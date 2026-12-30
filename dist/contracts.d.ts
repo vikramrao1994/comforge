@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { type Containment } from "./containment.ts";
 /** This package's version; the release version step rewrites it. */
-export declare const VERIFICATION_VERSION = "0.1.0";
+export declare const VERIFICATION_VERSION = "0.2.0";
 export declare const INPUT_SCHEMA = "comforge-verification-input/v1";
 export declare const REPORT_SCHEMA = "comforge-verification-report/v1";
 /** The version of the JSON exchanged with the engine (engine/src/main.blood). */

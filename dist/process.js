@@ -184,6 +184,8 @@ function supervise([program, args], cwd, input, limits, signal) {
             detached: true,
             stdio: ["pipe", "pipe", "ignore"],
         });
+        const began = performance.now();
+        let peakMiB = null;
         const chunks = [];
         let size = 0;
         let stopped = null;
@@ -203,6 +205,8 @@ function supervise([program, args], cwd, input, limits, signal) {
         const timer = setTimeout(() => stop("timeout", `no answer within ${limits.timeoutMs} ms`), limits.timeoutMs);
         const looking = setInterval(() => {
             const mib = child.pid ? treeMiB(child.pid) : null;
+            if (mib !== null)
+                peakMiB = Math.max(peakMiB ?? 0, mib);
             if (mib !== null && mib > limits.maxMemoryMiB)
                 stop("memory-limit", `it used ${Math.round(mib)} MiB of ${limits.maxMemoryMiB}`);
         }, LOOK_MS);
@@ -218,7 +222,7 @@ function supervise([program, args], cwd, input, limits, signal) {
             clearTimeout(timer);
             clearInterval(looking);
             signal?.removeEventListener("abort", abort);
-            resolve(run);
+            resolve({ ...run, elapsedMs: performance.now() - began, peakMiB });
         };
         child.stdout.on("data", (chunk) => {
             size += chunk.length;

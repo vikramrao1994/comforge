@@ -7,6 +7,7 @@ import { containment } from "./containment.js";
 import { ENGINE, InputSchema, LimitsSchema, PLATFORMS, PROTOCOL, REPORT_SCHEMA, ReportSchema, } from "./contracts.js";
 import { runEngine } from "./process.js";
 import { readSettings, settingsPath } from "./settings.js";
+import { Count, Text } from "./wire.js";
 export const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 /** A long list by its digest, a piece at a time: its text is never whole in memory. */
 function listDigest(list) {
@@ -35,13 +36,6 @@ export const PROVED = {
     graph: "no rule in scope is broken by the facts that were given",
     model: "the property holds in every state of the model within these bounds",
 };
-const Count = z.number().int().min(0);
-/** A program's own names; anything else in a reply is refused before it is shown. */
-const Text = z
-    .string()
-    .max(4096)
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it refuses
-    .regex(/^[^\u0000-\u0008\u000b-\u001f\u007f]*$/);
 const Reply = z
     .object({
     protocol: z.literal(PROTOCOL),

@@ -13,6 +13,8 @@ import {
   type VerificationReport,
 } from "./contracts.ts";
 import { inputDigest, PROVED } from "./engine.ts";
+import { MODEL_RUN_SCHEMA } from "./modelEngine.ts";
+import { type ModelRun, modelClaims, readModelRun } from "./modelEvidence.ts";
 import { GRAPH_SAYS, graphSays, QUESTIONS } from "./scopes.ts";
 
 export const EVIDENCE_LIMITS = { bytes: 8 * 1024 * 1024, steps: 40, findings: 20 } as const;
@@ -67,6 +69,8 @@ export interface EvidenceQuestion {
   readonly steps: readonly string[];
   /** There was more than is shown here. */
   readonly shortened: boolean;
+  /** Of a model that a repository brings itself (0.2.0): its own bounds, engine, assumptions and guards. */
+  readonly consumer?: ReturnType<typeof modelClaims>;
 }
 export type Evidence =
   | { readonly state: "unreadable"; readonly why: string }
@@ -80,11 +84,48 @@ export type Evidence =
       readonly current: boolean | null;
       readonly engine: VerificationReport["engine"] | null;
       readonly questions: readonly EvidenceQuestion[];
+      /** Models that the repository describes and that this run was not asked about (0.2.0). */
+      readonly notAsked?: readonly string[];
     };
 
 /** A model checker's report by its look, so that any other file is left alone. */
 export const looksLikeEvidence = (text: string): boolean =>
-  text.length <= EVIDENCE_LIMITS.bytes && text.includes('"comforge-verification-report/v1"');
+  text.length <= EVIDENCE_LIMITS.bytes &&
+  (text.includes('"comforge-verification-report/v1"') || text.includes(`"${MODEL_RUN_SCHEMA}"`));
+
+/** A run over a repository's own models, in the same words as one over the built-in ones. */
+function modelEvidence(run: ModelRun, expectHead?: string): Evidence {
+  return {
+    state: "read",
+    standing: "claimed-by-the-file",
+    repository: run.results[0]?.repository ?? "",
+    head: run.head,
+    current: expectHead === undefined ? null : expectHead === run.head,
+    // There may be several; each question names its own.
+    engine: null,
+    notAsked: run.notAsked,
+    questions: run.results.map((r) => {
+      const steps = r.witness.slice(1).map((s) => s.action);
+      return {
+        scope: "consumer",
+        says: r.model.says,
+        model: r.model.id,
+        claims: r.outcome,
+        reason: r.reason,
+        complete: r.complete,
+        states: r.states,
+        bounds: null,
+        notCovered: [],
+        tolerated: [],
+        gaps: [],
+        findings: r.property === null ? [] : [`${r.property} can happen`],
+        steps: steps.slice(0, EVIDENCE_LIMITS.steps),
+        shortened: steps.length > EVIDENCE_LIMITS.steps,
+        consumer: modelClaims(r),
+      };
+    }),
+  };
+}
 
 export function readEvidence(text: string, expectHead?: string): Evidence {
   if (Buffer.byteLength(text) > EVIDENCE_LIMITS.bytes)
@@ -94,6 +135,10 @@ export function readEvidence(text: string, expectHead?: string): Evidence {
     const raw = JSON.parse(text);
     if (!plain(raw))
       return { state: "unreadable", why: "it holds characters that are not plain text" };
+    if (raw?.schema === MODEL_RUN_SCHEMA) {
+      const read = readModelRun(raw);
+      return read.ok ? modelEvidence(read.run, expectHead) : { state: "unreadable", why: read.why };
+    }
     file = File.parse(raw);
   } catch {
     return { state: "unreadable", why: "it does not have the form of a verification report" };

@@ -11,7 +11,7 @@ import { z } from "zod";
 import { CONTAINMENTS, type Containment } from "./containment.ts";
 
 /** This package's version; the release version step rewrites it. */
-export const VERIFICATION_VERSION = "0.1.0";
+export const VERIFICATION_VERSION = "0.2.0";
 export const INPUT_SCHEMA = "comforge-verification-input/v1";
 export const REPORT_SCHEMA = "comforge-verification-report/v1";
 /** The version of the JSON exchanged with the engine (engine/src/main.blood). */

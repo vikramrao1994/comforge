@@ -39,6 +39,10 @@ export interface Run {
   readonly stdout: string;
   /** False when it ended before a process was made. */
   readonly started?: false;
+  /** How long the process lived. */
+  readonly elapsedMs?: number;
+  /** The most memory that was seen of it and all it started; null when it ended before the first look. */
+  readonly peakMiB?: number | null;
 }
 
 /** How often its memory is looked at; most runs end before the first look. */
@@ -219,6 +223,8 @@ function supervise(
       detached: true,
       stdio: ["pipe", "pipe", "ignore"],
     });
+    const began = performance.now();
+    let peakMiB: number | null = null;
     const chunks: Buffer[] = [];
     let size = 0;
     let stopped: Run["stopped"] = null;
@@ -238,6 +244,7 @@ function supervise(
     );
     const looking = setInterval(() => {
       const mib = child.pid ? treeMiB(child.pid) : null;
+      if (mib !== null) peakMiB = Math.max(peakMiB ?? 0, mib);
       if (mib !== null && mib > limits.maxMemoryMiB)
         stop("memory-limit", `it used ${Math.round(mib)} MiB of ${limits.maxMemoryMiB}`);
     }, LOOK_MS);
@@ -251,7 +258,7 @@ function supervise(
       clearTimeout(timer);
       clearInterval(looking);
       signal?.removeEventListener("abort", abort);
-      resolve(run);
+      resolve({ ...run, elapsedMs: performance.now() - began, peakMiB });
     };
     child.stdout.on("data", (chunk: Buffer) => {
       size += chunk.length;

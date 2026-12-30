@@ -1,4 +1,5 @@
 import { type VerificationReport } from "./contracts.ts";
+import { modelClaims } from "./modelEvidence.ts";
 export declare const EVIDENCE_LIMITS: {
     readonly bytes: number;
     readonly steps: 40;
@@ -22,6 +23,8 @@ export interface EvidenceQuestion {
     readonly steps: readonly string[];
     /** There was more than is shown here. */
     readonly shortened: boolean;
+    /** Of a model that a repository brings itself (0.2.0): its own bounds, engine, assumptions and guards. */
+    readonly consumer?: ReturnType<typeof modelClaims>;
 }
 export type Evidence = {
     readonly state: "unreadable";
@@ -36,6 +39,8 @@ export type Evidence = {
     readonly current: boolean | null;
     readonly engine: VerificationReport["engine"] | null;
     readonly questions: readonly EvidenceQuestion[];
+    /** Models that the repository describes and that this run was not asked about (0.2.0). */
+    readonly notAsked?: readonly string[];
 };
 /** A model checker's report by its look, so that any other file is left alone. */
 export declare const looksLikeEvidence: (text: string) => boolean;

@@ -6,6 +6,8 @@
 import { z } from "zod";
 import { ENGINE, exitStatus, INPUT_SCHEMA, ReportSchema, SCOPES, } from "./contracts.js";
 import { inputDigest, PROVED } from "./engine.js";
+import { MODEL_RUN_SCHEMA } from "./modelEngine.js";
+import { modelClaims, readModelRun } from "./modelEvidence.js";
 import { GRAPH_SAYS, graphSays, QUESTIONS } from "./scopes.js";
 export const EVIDENCE_LIMITS = { bytes: 8 * 1024 * 1024, steps: 40, findings: 20 };
 /** What a file may not hold: characters that a terminal obeys, or that show text in another order. */
@@ -36,7 +38,41 @@ const File = z.object({
         .max(32),
 });
 /** A model checker's report by its look, so that any other file is left alone. */
-export const looksLikeEvidence = (text) => text.length <= EVIDENCE_LIMITS.bytes && text.includes('"comforge-verification-report/v1"');
+export const looksLikeEvidence = (text) => text.length <= EVIDENCE_LIMITS.bytes &&
+    (text.includes('"comforge-verification-report/v1"') || text.includes(`"${MODEL_RUN_SCHEMA}"`));
+/** A run over a repository's own models, in the same words as one over the built-in ones. */
+function modelEvidence(run, expectHead) {
+    return {
+        state: "read",
+        standing: "claimed-by-the-file",
+        repository: run.results[0]?.repository ?? "",
+        head: run.head,
+        current: expectHead === undefined ? null : expectHead === run.head,
+        // There may be several; each question names its own.
+        engine: null,
+        notAsked: run.notAsked,
+        questions: run.results.map((r) => {
+            const steps = r.witness.slice(1).map((s) => s.action);
+            return {
+                scope: "consumer",
+                says: r.model.says,
+                model: r.model.id,
+                claims: r.outcome,
+                reason: r.reason,
+                complete: r.complete,
+                states: r.states,
+                bounds: null,
+                notCovered: [],
+                tolerated: [],
+                gaps: [],
+                findings: r.property === null ? [] : [`${r.property} can happen`],
+                steps: steps.slice(0, EVIDENCE_LIMITS.steps),
+                shortened: steps.length > EVIDENCE_LIMITS.steps,
+                consumer: modelClaims(r),
+            };
+        }),
+    };
+}
 export function readEvidence(text, expectHead) {
     if (Buffer.byteLength(text) > EVIDENCE_LIMITS.bytes)
         return { state: "unreadable", why: `it is over ${EVIDENCE_LIMITS.bytes} bytes` };
@@ -45,6 +81,10 @@ export function readEvidence(text, expectHead) {
         const raw = JSON.parse(text);
         if (!plain(raw))
             return { state: "unreadable", why: "it holds characters that are not plain text" };
+        if (raw?.schema === MODEL_RUN_SCHEMA) {
+            const read = readModelRun(raw);
+            return read.ok ? modelEvidence(read.run, expectHead) : { state: "unreadable", why: read.why };
+        }
         file = File.parse(raw);
     }
     catch {

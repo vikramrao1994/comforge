@@ -57,6 +57,22 @@ Somebody else's report can be read, never believed: `readEvidence` says what a f
 contradicts itself. `comforge_artifact_content` of `@comforge/mcp` does so for a report among the artifacts of an issue or a pull
 request, and Comforge Studio for a file that you open. Neither starts an engine.
 
+## Models of your own
+
+Since 0.2.0 a repository can bring its own models: `comforge.models.json` says what they claim, and your own file
+`~/.config/comforge/verification-engines.json` which program may answer, bound to the sources it was built from. A model is proved only
+when its whole space was walked and leaving out each guard broke what you declared.
+
+```sh
+comforge verification build --archive blood-0.0.25-macos-arm64.tar.gz --out ~/.local/lib/acme-models
+comforge verification check --scope consumer
+```
+
+[The guide](https://github.com/vikramrao1994/comforge/blob/main/docs/guides/verify-your-own-models.md),
+[every field and the protocol](https://github.com/vikramrao1994/comforge/blob/main/docs/reference/consumer-models.md), and
+[two small models to copy](https://github.com/vikramrao1994/comforge/tree/main/examples/verification-consumer). From TypeScript: `parseModels`,
+`createModelEngine`, `buildModelEngine`, `readEvidence`, and `walkReference` for a second opinion written in TypeScript.
+
 ## Use it as a library
 
 ```ts

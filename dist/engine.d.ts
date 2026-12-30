@@ -1,4 +1,4 @@
-import { type Limits, type VerificationEngine, type VerificationInput, type VerificationReport } from "./contracts.ts";
+import { type Limits, type VerificationEngine, type VerificationInput } from "./contracts.ts";
 import { type Run } from "./process.ts";
 export declare const sha256: (text: string | Uint8Array) => string;
 /** Identifies a question: the same digest is the same facts, model, bounds and limits. */
@@ -26,7 +26,13 @@ export interface EngineOptions {
 }
 export declare function createEngine(options: EngineOptions): VerificationEngine;
 /** Whether a stored report is about exactly this head, question and engine: else it is stale. */
-export declare function isCurrent(report: VerificationReport, now: {
+export declare function isCurrent(report: {
+    readonly head: string;
+    readonly inputDigest: string;
+    readonly engine: {
+        readonly sha256: string | null;
+    };
+}, now: {
     readonly head: string;
     readonly inputDigest: string;
     readonly engineSha256: string;

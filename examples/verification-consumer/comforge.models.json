@@ -1,0 +1,35 @@
+{
+  "schema": "comforge-models/v1",
+  "packs": [
+    {
+      "namespace": "acme",
+      "engine": { "id": "acme-models", "version": "1.0.0", "source": "models", "main": "acme.main" },
+      "models": [
+        {
+          "id": "acme-download/v1",
+          "says": "a download link gives its document at most once, only to its owner and never after it expired",
+          "bounds": { "links": 1, "requests": 2 },
+          "assumptions": [
+            "taking the link and reading its expiry again are one write in the database",
+            "who asks is known: signing in is not part of the model"
+          ],
+          "invariants": ["sent-twice", "sent-after-expiry", "sent-to-somebody-else"],
+          "guards": {
+            "owner": "sent-to-somebody-else",
+            "expiry-at-look": "redundant",
+            "expiry-at-send": "sent-after-expiry",
+            "taken-once": "sent-twice"
+          }
+        },
+        {
+          "id": "acme-quota/v1",
+          "says": "jobs never hold more than the quota, and a failed job gives back its share once",
+          "bounds": { "jobs": 2, "quota": 1 },
+          "assumptions": ["the quota is read and taken in one write"],
+          "invariants": ["over-the-quota", "returned-twice"],
+          "guards": { "limit": "over-the-quota", "return-once": "returned-twice" }
+        }
+      ]
+    }
+  ]
+}

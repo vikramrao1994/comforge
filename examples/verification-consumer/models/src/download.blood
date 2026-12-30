@@ -1,0 +1,84 @@
+namespace acme
+
+// acme-download/v1: a link that gives a document once, to one person, for a time. Two requests arrive at
+// once, from the owner of the link or from somebody else. Each looks at the link first and sends later, and
+// the link may expire in between.
+
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub enum Progress { Waiting, Looked, Over }
+
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub struct DownloadState {
+    a: Progress, b: Progress,
+    /// Whether that request is from somebody else.
+    a_foreign: bool, b_foreign: bool,
+    taken: bool, expired: bool,
+    sent: u32,
+    /// What happened, for the invariants: a state alone does not say when a document was sent.
+    sent_late: bool, sent_foreign: bool,
+    /// The last step was refused.
+    refused: bool,
+}
+
+@derive(Copy, Eq, Ord, Hash)
+pub enum DownloadAction { Look { second: bool, foreign: bool }, Send { second: bool }, Expire }
+
+@derive(Copy)
+pub struct DownloadModel { weaken: u32 }
+
+pub const DOWNLOAD_GUARDS: [str; 4] = ["owner", "expiry-at-look", "expiry-at-send", "taken-once"]
+const EITHER: [bool; 2] = [false, true]
+
+fn DownloadModel.keeps(m: DownloadModel, guard: u32) -> bool { m.weaken != guard + 1u32 }
+
+impl verify.Named<DownloadAction> for DownloadModel {
+    fn action_name(_m: Self, a: DownloadAction) -> str {
+        match a {
+            DownloadAction.Look { second, foreign } => "request ${if second { "2" } else { "1" }}, from ${if foreign { "somebody else" } else { "the owner" }}, looks at the link",
+            DownloadAction.Send { second } => "request ${if second { "2" } else { "1" }} sends the document",
+            DownloadAction.Expire => "the link expires",
+        }
+    }
+}
+
+impl verify.Model<DownloadState, DownloadAction> for DownloadModel {
+    fn init(_m: Self, mut out: Vec<DownloadState>) {
+        out.push(DownloadState { a: .Waiting, b: .Waiting, a_foreign: false, b_foreign: false, taken: false, expired: false, sent: 0u32, sent_late: false, sent_foreign: false, refused: false })
+    }
+    fn actions(_m: Self, s: DownloadState, mut out: Vec<DownloadAction>) {
+        for second in EITHER {
+            let at = if second { s.b } else { s.a }
+            if at == Progress.Waiting { for foreign in EITHER { out.push(DownloadAction.Look { second, foreign }) } }
+            if at == Progress.Looked { out.push(DownloadAction.Send { second }) }
+        }
+        if !s.expired { out.push(DownloadAction.Expire) }
+    }
+    fn step(m: Self, s: DownloadState, a: DownloadAction) -> Option<DownloadState> {
+        let n = s
+        n.refused = false
+        match a {
+            DownloadAction.Look { second, foreign } => {
+                let refuse = foreign && m.keeps(0u32) || s.expired && m.keeps(1u32)
+                let to = if refuse { Progress.Over } else { Progress.Looked }
+                if second { n.b = to; n.b_foreign = foreign } else { n.a = to; n.a_foreign = foreign }
+                n.refused = refuse
+            },
+            DownloadAction.Send { second } => {
+                if second { n.b = .Over } else { n.a = .Over }
+                // One write takes the link and reads its expiry again: whoever looked earlier may be too late.
+                if s.expired && m.keeps(2u32) || s.taken && m.keeps(3u32) { n.refused = true; return .Some(n) }
+                n.taken = true
+                n.sent = s.sent + 1u32
+                n.sent_late = s.sent_late || s.expired
+                n.sent_foreign = s.sent_foreign || (if second { s.b_foreign } else { s.a_foreign })
+            },
+            DownloadAction.Expire => { n.expired = true },
+        }
+        .Some(n)
+    }
+    fn check(_m: Self, s: DownloadState, mut broken: Vec<verify.FailureId>) {
+        if s.sent > 1u32 { broken.push(verify.FailureId.invariant("download", verify.FailureKind.Custom("sent-twice"))) }
+        else if s.sent_late { broken.push(verify.FailureId.invariant("download", verify.FailureKind.Custom("sent-after-expiry"))) }
+        else if s.sent_foreign { broken.push(verify.FailureId.invariant("download", verify.FailureKind.Custom("sent-to-somebody-else"))) }
+    }
+}
