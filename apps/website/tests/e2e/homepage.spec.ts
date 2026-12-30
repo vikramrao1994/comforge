@@ -135,7 +135,9 @@ test.describe("layout", () => {
       await expect(scene.getByRole("tab", { name: "Blocked" })).toBeEnabled();
       for (const name of ["Build", "Blocked", "Revise"]) {
         await scene.getByRole("tab", { name }).click();
-        for (const part of await scene.locator(".stage-names > *").all())
+        for (const part of await scene
+          .locator(".stage-names > [data-here], .stage-names > b")
+          .all())
           await expect(part).toBeInViewport({ ratio: 1 });
       }
       expect(
@@ -169,7 +171,7 @@ test.describe("layout", () => {
           const card = root.getBoundingClientRect();
           return [
             ...root.querySelectorAll<HTMLElement>(
-              "[role=tab], .context-kept, .stage-stop, .stage-names > *, .stage-text, [data-testid=scene-play]",
+              "[role=tab], .context-kept, .world-stop, .stage-names > [data-here], .stage-names > b, .stage-text, [data-testid=scene-play]",
             ),
           ].flatMap((e) => {
             const b = e.getBoundingClientRect();
@@ -190,7 +192,7 @@ test.describe("layout", () => {
         });
         // The names in the drawing's order, whichever way they are laid out.
         const names = await scene
-          .locator(".stage-names > *")
+          .locator(".stage-names > [data-here]")
           .evaluateAll((all) =>
             all.map((e) => e.getBoundingClientRect()).map((r) => [r.top, r.left]),
           );
@@ -503,17 +505,23 @@ test.describe("the handoff scene", () => {
       const bar = of(
         [...s.querySelectorAll("rect")].find((r) => r.getAttribute("height") === "112"),
       );
-      const label = of(s.querySelector(".stage-stop"));
+      const label = of(s.querySelector(".world-stop"));
       return {
         width: x.width,
         left: (token?.left ?? 0) - x.left,
         right: (token?.right ?? 0) - x.left,
         stop: bar ? bar.left - x.left : null,
         stopEnd: label ? label.right - x.left : 0,
-        texts: [...s.querySelectorAll(".stage-names > *")].map((e) => {
-          const b = e.getBoundingClientRect();
-          return [b.left - x.left, b.right - x.left, (e as HTMLElement).scrollWidth <= b.width + 1];
-        }) as [number, number, boolean][],
+        texts: [...s.querySelectorAll(".stage-names > [data-here], .stage-names > b")]
+          .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+          .map((e) => {
+            const b = e.getBoundingClientRect();
+            return [
+              b.left - x.left,
+              b.right - x.left,
+              (e as HTMLElement).scrollWidth <= b.width + 1,
+            ];
+          }) as [number, number, boolean][],
       };
     });
 
@@ -521,7 +529,7 @@ test.describe("the handoff scene", () => {
     await page.goto("/");
     await live(page);
     await expect(scene(page)).toHaveAttribute("data-scene", "build");
-    await expect(page.getByTestId("scene-origin")).toHaveText("Recorded CLI run: connected-agents");
+    await expect(page.getByTestId("scene-origin")).toHaveText("Recorded CLI run: assurance-loop");
     await expect(scene(page).locator("code").first()).toContainText(
       "the digest that was published",
     );
@@ -533,7 +541,7 @@ test.describe("the handoff scene", () => {
     expect(at.right).toBeGreaterThan(at.width * 0.68);
   });
 
-  test("a stop ends before its boundary, and what comes back goes the other way", async ({
+  test("a commit that fails stops at the checks, and what they found goes back to the same agent", async ({
     page,
   }) => {
     await page.goto("/");
@@ -541,15 +549,18 @@ test.describe("the handoff scene", () => {
     const blocked = await watch(page, "Blocked");
     expect(blocked.pictures).toBeGreaterThan(3);
     await rest(page);
-    await expect(scene(page).locator(".stage-stop")).toHaveText("3 blocking");
-    await expect(scene(page).locator(".stage-names")).toHaveText(
-      /Coding agent\s*Weakened guard\s*Pull request\s*not reached/,
-    );
-    await expect(scene(page)).toContainText(
-      "Comforge publishes nothing until its checks pass on this exact head.",
-    );
+    await expect(scene(page).locator(".world-stop")).toHaveText("3 blocking");
+    await expect(scene(page).locator(".stage-names [data-here]")).toHaveText([
+      "Coding agent",
+      "Repository checks",
+    ]);
+    await expect(scene(page)).toContainText("Comforge refuses to publish it.");
+    // The agent that made it is the one that gets it back: the same element, in the same place.
+    const agent = await stage(page).locator("[data-part=coder]").elementHandle();
     const back = await watch(page, "Revise");
-    await expect(stage(page)).toHaveAttribute("data-way", "back");
+    expect(await agent?.evaluate((e) => e.isConnected && e.getAttribute("data-part"))).toBe(
+      "coder",
+    );
     // From the right to the left, and only that way.
     expect(back.places[0]).toBeGreaterThan((back.places.at(-1) as number) + 60);
     expect([...back.places].sort((a, b) => b - a)).toEqual(back.places);
@@ -558,6 +569,8 @@ test.describe("the handoff scene", () => {
     // No tick on a pull request that waits.
     await rest(page);
     await expect(stage(page).locator(".i8, .i9")).toHaveCount(0);
+    // Nothing is left between the figures: neither a line nor the wake of what passed.
+    await expect(stage(page).locator("[data-part=wake]")).toHaveCount(0);
     // The step that is there can be played again.
     expect((await watch(page, "Deliver")).pictures).toBeGreaterThan(3);
   });
@@ -611,7 +624,7 @@ test.describe("the handoff scene", () => {
     await page.keyboard.press("ArrowRight");
     await expect(scene(page).getByRole("tab", { name: "Blocked" })).toBeFocused();
     await expect(scene(page).getByRole("status")).toContainText(
-      "Blocked. Coding agent to Pull request: Weakened guard. Stopped at 3 blocking, not reached.",
+      "Blocked. Coding agent to Repository checks: One commit. Stopped there: 3 blocking.",
     );
     await page.keyboard.press("End");
     await expect(scene(page).getByRole("tab", { name: "Deliver" })).toBeFocused();
@@ -627,7 +640,7 @@ test.describe("the handoff scene", () => {
     await live(page);
     await page.getByRole("link", { name: "See the handoff" }).click();
     const play = page.getByTestId("scene-play");
-    await expect(play).toHaveAttribute("aria-label", "Stop the handoff");
+    await expect(play).toHaveAttribute("aria-label", "Pause");
     await expect(scene(page)).toHaveAttribute("data-scene", "plan");
     await expect(scene(page)).toHaveAttribute("data-scene", "build", { timeout: 8_000 });
     await scene(page).getByRole("tab", { name: "Verify" }).click();
@@ -675,7 +688,7 @@ test.describe("the handoff scene", () => {
     expect(await picture()).toEqual(after);
   });
 
-  test("Play answers at once from the first step too, and a return to the page plays nothing", async ({
+  test("Pause holds the pose and goes on from it, Stop lets the step come to rest, and a return plays nothing", async ({
     page,
   }) => {
     await page.goto("/");
@@ -684,16 +697,25 @@ test.describe("the handoff scene", () => {
     await rest(page);
     await page.getByTestId("scene-play").click();
     await expect(stage(page)).toHaveAttribute("data-moving", "true", { timeout: 1_000 });
-    // Stop is a stop: whole at once, on the step where it was, and nothing goes on.
+    // Held in the middle: the same picture for longer than a step is read, and no step follows.
+    await page.waitForTimeout(350);
     await page.getByTestId("scene-play").click();
-    await expect(stage(page)).not.toHaveAttribute("data-moving", { timeout: 200 });
-    const stopped = await stage(page).locator("svg").innerHTML();
+    await expect(page.getByTestId("scene-play")).toHaveAttribute("aria-label", "Go on");
+    const held = await stage(page).locator("svg").innerHTML();
+    await page.waitForTimeout(3_600);
+    await expect(stage(page)).toHaveAttribute("data-moving", "true");
+    expect(await stage(page).locator("svg").innerHTML()).toBe(held);
+    await page.getByTestId("scene-play").click();
+    await expect.poll(() => stage(page).locator("svg").innerHTML()).not.toBe(held);
+    // Stopped, the step comes to its rest, and nothing follows it.
+    await page.getByTestId("scene-stop").click();
+    await rest(page);
     await page.waitForTimeout(3_600);
     await expect(scene(page)).toHaveAttribute("data-scene", "plan");
-    expect(await stage(page).locator("svg").innerHTML()).toBe(stopped);
+    await expect(page.getByTestId("scene-stop")).toHaveCount(0);
     // The hero's action is one press: it is not kept for the next visit.
     await page.getByRole("link", { name: "See the handoff" }).click();
-    await expect(page.getByTestId("scene-play")).toHaveAttribute("aria-label", "Stop the handoff");
+    await expect(page.getByTestId("scene-play")).toHaveAttribute("aria-label", "Pause");
     await page.locator("header").getByRole("link", { name: "Workflows" }).click();
     await page.waitForURL(/\/workflows/);
     await page.goBack();
@@ -782,8 +804,7 @@ test.describe("the handoff scene", () => {
     // The scene's own code comes late: the press is kept, not lost.
     await page.route("**/_nuxt/*.js", async (route) => {
       const body = await (await route.fetch()).text();
-      if (body.includes("Play the handoff, step by step"))
-        await new Promise((d) => setTimeout(d, 1_500));
+      if (body.includes("Play, step by step")) await new Promise((d) => setTimeout(d, 1_500));
       await route.fulfill({ body, contentType: "text/javascript" });
     });
     await page.goto("/");
@@ -821,7 +842,7 @@ test.describe("the handoff scene", () => {
     await page.getByTestId("scene-proof").locator("summary").click();
     await expect(page.getByTestId("scene-proof").getByRole("listitem")).toHaveCount(6);
     await expect(page.getByTestId("scene-proof")).toContainText(
-      "Coding agent to Pull request: Weakened guard. Stopped at 3 blocking, not reached.",
+      "Coding agent to Repository checks: One commit. Stopped there: 3 blocking.",
     );
     const blocks = page.getByTestId("capabilities");
     await expect(blocks.locator("> li")).toHaveCount(6);

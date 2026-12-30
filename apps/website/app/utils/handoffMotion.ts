@@ -43,7 +43,7 @@ export function springEnvelope(p: number, a: number, b: number, cycles = 1.4, de
   const top = Math.atan(w / decay) / w;
   return (span(u, 0, 0.12) * (1 - span(u, 0.75, 1)) * Math.exp(-decay * (u - top)) * Math.sin(w * u)) / Math.sin(w * top);
 }
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const DEG = Math.PI / 180;
 const polar = (a: number, l: number): Vec => [Math.cos(a * DEG) * l, Math.sin(a * DEG) * l];
 
@@ -86,7 +86,7 @@ interface Hand {
   curl: number;
   point: number;
 }
-interface Pose {
+export interface Pose {
   /** Lean of the whole body, tilt and turn of the head, towards what it faces. */
   lean: number;
   tilt: number;
@@ -108,7 +108,7 @@ interface Pose {
 }
 const REST_NEAR: Hand = { at: [31, -15], palm: 75, spread: 0.2, curl: 0.5, point: 0 };
 const REST_FAR: Hand = { at: [-25, -24], palm: 110, spread: 0.2, curl: 0.5, point: 0 };
-const REST: Pose = { lean: 0, tilt: 0, yaw: 0.4, gaze: [3, 0], lid: 1, near: REST_NEAR, far: REST_FAR, press: 0, sway: 0, nod: 0, lag: 0 };
+export const REST: Pose = { lean: 0, tilt: 0, yaw: 0.4, gaze: [3, 0], lid: 1, near: REST_NEAR, far: REST_FAR, press: 0, sway: 0, nod: 0, lag: 0 };
 /** A hand moved a little. */
 const nudge = (k: Hand, x: number, y: number): Hand => ({ ...k, at: [k.at[0] + x, k.at[1] + y] });
 const hand = (a: Hand, b: Hand, t: number): Hand => ({ at: [mix(a.at[0], b.at[0], t), mix(a.at[1], b.at[1], t)], palm: mix(a.palm, b.palm, t), spread: mix(a.spread, b.spread, t), curl: mix(a.curl, b.curl, t), point: mix(a.point, b.point, t) });
@@ -124,7 +124,7 @@ const POINT: Hand = { at: [42, -53], palm: -4, spread: 0.2, curl: 0.9, point: 1 
 const UNDER: Hand = { at: [15, -34], palm: 10, spread: 0.4, curl: 0.3, point: 0 };
 
 /** What an agent does with it: gives, is stopped, or receives. Crouch, act, meet, swing back, rest. */
-function poseOf(h: Handoff, giver: boolean, p: number): Pose {
+export function poseOf(h: Handoff, giver: boolean, p: number): Pose {
   if (!h.isKnown) return REST;
   /** The blow, and the same a little later in the head and in what hangs loose. */
   const blow = (at: number, cycles = 1.4, decay = 3.2) => [0, 0.05, 0.09].map((late) => springEnvelope(p, at + late, 1, cycles, decay)) as [number, number, number];
@@ -193,8 +193,9 @@ export function armOf(shoulder: Vec, wrist: Vec): { elbow: Vec; wrist: Vec } {
 /** All of them one skin: each melts into the next. */
 const melted = (shapes: Shape[]): Shape[] => shapes.map((s, i) => (i < shapes.length - 1 ? [s[0], s[1], s[2], s[3], s[4], s[5], s[6], 1] : s));
 
-/** A robot, standing at `x`, facing `d` (1 right, -1 left). Two silhouettes and two colours: a client's round head with an aerial, a coding agent's square one with ears. */
-function robot(x: number, d: 1 | -1, role: Role, o: Pose, detail: Detail): Shape[] {
+export const isAgent = (role: Role): role is "client" | "coder" => role === "client" || role === "coder";
+/** A robot, standing at `x`, facing `d` (1 right, -1 left, and between them on its way round). Two silhouettes and two colours: a client's round head with an aerial, a coding agent's square one with ears. */
+export function robot(x: number, d: number, role: Role, o: Pose, detail: Detail): Shape[] {
   const client = role === "client";
   const [body, shade, light] = client ? [INK.clientBody, INK.clientShade, INK.clientLight] : [INK.body, INK.shade, INK.light];
   /** Pressed on its feet it gets wider; the head, a moment later and half as much. */
@@ -281,7 +282,7 @@ function robot(x: number, d: 1 | -1, role: Role, o: Pose, detail: Detail): Shape
 }
 
 /** What is not an agent has no face, no limbs and no movement. `mark`: from 0 to 1, only for a result its record prints. */
-function thing(x: number, role: Role, mark: number, failed: boolean): Shape[] {
+export function thing(x: number, role: Role, mark: number, failed: boolean): Shape[] {
   const ground: Shape = [x, 145, 34, 3.5, 3.5, 0, INK.shadow];
   if (role === "person") return [ground, [x, 101, 41, 41, 41, 0, INK.dark], [x, 88, 13, 13, 13, 0, INK.eye], [x, 119, 23, 12, 12, 0, INK.eye]];
   if (role === "comforge") return [ground, [x, 104, 36, 36, 11, 0, INK.dark], [x - 9, 97, 10, 3, 3, 40, INK.eye], [x - 9, 109, 10, 3, 3, -40, INK.eye], [x + 13, 115, 9, 3, 3, 0, INK.eye]];
@@ -297,25 +298,40 @@ function thing(x: number, role: Role, mark: number, failed: boolean): Shape[] {
   return [ground, [x - 19, 74, 20, 11, 6, 0, INK.line], [x, 106, 42, 36, 8, 0, INK.line], [x, 112, 42, 30, 8, 0, INK.panel], [x - 11, 112, 2.4, 14, 2.4, 0, INK.line], [x, 108, 12, 2.4, 2.4, -32, INK.line], [x - 11, 98, 5, 5, 5, 0, INK.line], [x - 11, 126, 5, 5, 5, 0, INK.line], [x + 11, 101, 5, 5, 5, 0, INK.line]];
 }
 
-/** The way with its direction, the boundary of a stop, and the token: a small sheet, the same for everything that passes. */
+/** What passes: a small sheet, the same for everything. */
+export const sheet = (x: number, y: number): Shape[] => [
+  [x, y, WAY.token, WAY.token, 5, 0, INK.mark],
+  [x, y, WAY.token - 1.8, WAY.token - 1.8, 3.6, 0, INK.page],
+  [x, y - 3.4, 5.4, 1.2, 1.2, 0, INK.mark],
+  [x - 1.4, y + 2.4, 4, 1.2, 1.2, 0, INK.mark],
+];
+
+/**
+ * What a thing on its way leaves behind it: one soft ribbon through the places where it was, from the oldest, thin, to
+ * where it is. It says where the thing came from and that it moves; at rest all of them are one place, and it is gone.
+ */
+export function wake(places: readonly Vec[], widest = 7): Shape[] {
+  const out: Shape[] = [];
+  for (let i = 1; i < places.length; i++) {
+    const [a, b] = [places[i - 1] as Vec, places[i] as Vec];
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const thick = (widest * i) / (places.length - 1);
+    if (long > 0.05) out.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, long / 2 + thick, thick, thick, Math.atan2(b[1] - a[1], b[0] - a[0]) / DEG, INK.panel, 1]);
+  }
+  const last = out.at(-1);
+  if (last) out[out.length - 1] = [last[0], last[1], last[2], last[3], last[4], last[5], last[6]];
+  return out;
+}
+
+/** What passes, the boundary of a stop, and behind the token where it came from: a still says its direction by that alone. */
 function between(h: Handoff, p: number): Shape[] {
-  const { y, reach, token } = WAY;
-  const [a, b] = [LEFT + reach - token - 4, RIGHT - reach + token + 4];
-  const d = flipped(h) ? -1 : 1;
-  const tip = d > 0 ? b : a;
+  const [x, y] = tokenAt(h, p);
+  const from = tokenAt(h, 0)[0];
   const stopped = h.outcome === "blocked" || (!h.isKnown && h.outcome === "unknown");
-  const [x] = tokenAt(h, p);
-  const stretch = (l: number, r: number): Shape => [(l + r) / 2, y, (r - l) / 2, 1, 1, 0, INK.line];
   return [
-    // Beyond a boundary the way was not taken: it is broken there.
-    ...(stopped ? [stretch(a, BARRIER.x), ...[0.2, 0.5, 0.8].map((t) => stretch(mix(BARRIER.x, b, t) - 6, mix(BARRIER.x, b, t) + 6))] : [stretch(a, b)]),
-    [tip - 3 * d, y - 3, 5, 1, 1, 45 * d, INK.line],
-    [tip - 3 * d, y + 3, 5, 1, 1, -45 * d, INK.line],
+    ...wake([0, 0.25, 0.5, 0.75, 1].map((t) => [mix(from, x, t), y] as const), 5).map((s) => s.slice(0, 7) as unknown as Shape),
     ...(stopped ? [[BARRIER.x, 86, 1.6, 56, 1.6, 0, h.outcome === "blocked" ? INK.stop : INK.line] as Shape] : []),
-    [x, y, token, token, 5, 0, INK.mark],
-    [x, y, token - 1.8, token - 1.8, 3.6, 0, INK.page],
-    [x, y - 3.4, 5.4, 1.2, 1.2, 0, INK.mark],
-    [x - 1.4, y + 2.4, 4, 1.2, 1.2, 0, INK.mark],
+    ...sheet(x, y),
   ];
 }
 
@@ -324,7 +340,7 @@ export function shapesOf(h: Handoff, p: number, detail: Detail = 1): Shape[] {
   const end = (role: Role, giver: boolean): Shape[] => {
     const left = giver !== back;
     const x = left ? LEFT : RIGHT;
-    if (role === "client" || role === "coder") return robot(x, left ? 1 : -1, role, poseOf(h, giver, p), detail);
+    if (isAgent(role)) return robot(x, left ? 1 : -1, role, poseOf(h, giver, p), detail);
     // The mark is the record's: a pass once the token has arrived, a failure that was there before it went back.
     const passed = h.outcome === "complete" && !giver;
     return thing(x, role, passed ? span(p, 0.78, 0.96) : back && giver ? 1 : 0, back);

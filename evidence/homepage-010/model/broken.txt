@@ -1,0 +1,12 @@
+comforge verification check: counterexample (advisory, experimental)
+  acme-download/v1: COUNTEREXAMPLE
+    asked: a download link gives its document at most once, only to its owner and never after it expired
+    within: links 1, requests 2
+    50 states, 79 transitions, not all; 21 ms
+    engine: acme-models 1.0.0, contained by bubblewrap
+    broken: sent-twice
+    1. request 1, from the owner, looks at the link
+    2. request 1 sends the document
+    3. request 2, from the owner, looks at the link
+    4. request 2 sends the document
+  not asked: acme-quota/v1

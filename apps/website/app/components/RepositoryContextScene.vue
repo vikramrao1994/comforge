@@ -17,8 +17,8 @@ import data from "../../.generated/data/scenes.json";
 import { ORIGINS, type Scene, UNKNOWN_SCENE } from "../../lib/scenes";
 import { SHARED } from "../utils/connected";
 import { CONTEXT } from "../utils/homepage";
-import { durationOf, shapesOf } from "../utils/handoffMotion";
 import { handoffOf, saidOf, wordOf } from "../utils/handoffProjection";
+import { drawn, retarget, sample, still, trail } from "../utils/handoffWorld";
 
 const SCENES = (data as unknown as { hero: Scene[] }).hero;
 /** The runs the steps are of, each once. */
@@ -26,6 +26,7 @@ const runs = [...new Map(SCENES.flatMap((s) => (s.evidence ? [[s.evidence.run, s
 /** Reading time for each step while playing: a pace named here, not a motion token. */
 const DWELL_MS = 3200;
 const START = 1; // Build: the repository gives, an agent receives.
+const STEPS = SCENES.map(handoffOf);
 
 const root = ref<HTMLElement | null>(null);
 const at = ref(START);
@@ -36,63 +37,90 @@ const mounted = ref(false);
 const reduced = useReducedMotion();
 const { visible } = useSceneVisibility(root);
 const scene = computed(() => SCENES[at.value] ?? UNKNOWN_SCENE);
-const handoff = computed(() => handoffOf(scene.value));
 const { canvas, wanted, lit, ask, paint, drop } = useStagePainter();
-const drawn = () => shapesOf(handoff.value, progress.value, 2);
-/** How far the step on screen has come: 1 is its still picture, and the server's. */
-const { progress, start, settle } = useOneMovement((between, now) => paint(drawn, between ? now : undefined));
+/** What goes on, and how much of it is over: together the picture, for both renderers. */
+const move = shallowRef(still(STEPS, START));
+const { elapsed, held, over, start, settle, hold, go } = useOneMovement((between, now) => paint(shapes, between ? now : undefined));
+/** The moment on the screen: a movement that is over, and the page as the server sent it, are where it ends. */
+const moment = computed(() => (over() ? move.value.lasts : elapsed.value));
+const view = computed(() => sample(STEPS, move.value, moment.value));
+const end = computed(() => sample(STEPS, move.value, move.value.lasts));
+const was = computed(() => trail(STEPS, move.value, moment.value));
+const shapes = () => drawn(view.value, 2, was.value).flatMap((p) => p.shapes);
+const paused = ref(false);
 let timer: ReturnType<typeof setTimeout> | null = null;
 
-/** Play goes no further. */
+/** Nothing comes after the step on screen. */
 function quiet() {
   if (timer) clearTimeout(timer);
   timer = null;
-  playing.value = false;
+  playing.value = paused.value = false;
 }
-/** Stop: the step on screen is whole at once, and nothing is left to run, to draw or to arrive. */
-function stop() {
+/** Where nobody sees it, or nobody wants it to move: whole at once, and nothing is left to run or to draw. */
+function rest() {
   quiet();
   // The canvas first: then settling draws nothing on it.
   drop();
   settle();
 }
-/** The step on screen, moved once, if it may move: else its still picture is there at once. */
-function move(gesture: boolean) {
-  if (reduced.value || !visible.value || !handoff.value.isKnown) return stop();
-  start(durationOf(handoff.value));
-  // Its first frame is its own, on every device: never the step before under new names.
-  void ask(gesture, drawn);
-  paint(drawn);
+/** The reader's Stop: no step follows, and the one on screen comes to its rest instead of jumping there. */
+function stop() {
+  quiet();
+  go();
 }
+/** Into step `i`, from whatever is on the screen and as fast as it goes. */
 function show(i: number, gesture: boolean) {
   used.value = true;
+  const next = retarget(STEPS, move.value, moment.value, i);
   at.value = i;
-  move(gesture);
+  if (reduced.value || !visible.value || !STEPS[i]?.isKnown) {
+    drop();
+    move.value = still(STEPS, i);
+    start(move.value.lasts);
+    return settle();
+  }
+  move.value = next;
+  start(next.lasts);
+  void ask(gesture, shapes);
+  paint(shapes);
 }
 /** Also the step that is there: then it is played again. */
 function choose(i: number) {
   quiet();
   show(i, true);
 }
-function schedule() {
+function schedule(ms = DWELL_MS) {
   timer = setTimeout(() => {
     // Started off screen (the hero's action, on a phone), or left since: nothing goes on unseen.
-    if (!visible.value || at.value >= SCENES.length - 1) return stop();
+    if (!visible.value || at.value >= SCENES.length - 1) return rest();
     show(at.value + 1, false);
     if (at.value < SCENES.length - 1) return schedule();
-    // It plays until the last step has moved: until then the button stops it.
-    timer = setTimeout(quiet, durationOf(handoff.value));
-  }, DWELL_MS);
+    // It plays until the last step has moved: until then the button holds it.
+    timer = setTimeout(quiet, move.value.lasts);
+  }, ms);
 }
-/** From the first step to the last, once. With reduced motion the last step is simply there. */
+/** Play from the first step to the last, once; pressed again it holds everything where it is, and then goes on. */
 function play() {
-  if (playing.value) return stop();
+  if (paused.value) {
+    paused.value = false;
+    go();
+    if (at.value < SCENES.length - 1) schedule(Math.max(600, DWELL_MS - elapsed.value));
+    else timer = setTimeout(quiet, move.value.lasts - elapsed.value);
+    return;
+  }
+  if (playing.value) {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    paused.value = true;
+    return hold();
+  }
   quiet();
   if (reduced.value) return show(SCENES.length - 1, true);
   show(0, true);
   playing.value = true;
   schedule();
 }
+const finished = computed(() => used.value && !playing.value && at.value === SCENES.length - 1);
 async function onKey(event: KeyboardEvent) {
   if (event.altKey || event.ctrlKey || event.metaKey) return; // the browser's own
   const last = SCENES.length - 1;
@@ -104,8 +132,8 @@ async function onKey(event: KeyboardEvent) {
   root.value?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
 }
 // What was under way is where it ends; nothing is left to play on return.
-watch(visible, (v) => !v && stop());
-watch(reduced, (r) => r && stop());
+watch(visible, (v) => !v && rest());
+watch(reduced, (r) => r && rest());
 /** The hero's second action: a press before this is live is played once it is, and each press only once. */
 const asked = useState("comforge-handoff-asked", () => 0);
 onMounted(() => {
@@ -127,7 +155,7 @@ onBeforeUnmount(quiet);
   <figure id="handoff" ref="root" class="context-scene plate scroll-mt-24" data-testid="context-scene" :data-scene="scene.id">
     <figcaption class="flex flex-wrap items-baseline justify-between gap-x-3">
       <span class="font-semibold tracking-tight text-highlighted max-[359px]:sr-only sm:text-xl">{{ CONTEXT.heading }}</span>
-      <span class="text-xs text-toned">Three recorded runs, not live</span>
+      <span class="text-xs text-toned">One recorded run, not live</span>
     </figcaption>
 
     <!-- The steps before what they show: read and tabbed in that order. -->
@@ -146,14 +174,15 @@ onBeforeUnmount(quiet);
           @click="choose(i)"
         >{{ s.stage }}</button>
       </div>
-      <UButton color="neutral" variant="ghost" class="min-h-11 min-w-11 shrink-0 justify-center" :icon="playing ? 'i-lucide-square' : 'i-lucide-play'" :aria-label="playing ? 'Stop the handoff' : 'Play the handoff, step by step'" :disabled="!mounted" data-testid="scene-play" @click="play" />
+      <UButton color="neutral" variant="ghost" class="min-h-11 min-w-11 shrink-0 justify-center" :icon="playing && !paused ? 'i-lucide-pause' : finished ? 'i-lucide-rotate-ccw' : 'i-lucide-play'" :aria-label="paused ? 'Go on' : playing ? 'Pause' : finished ? 'Replay from the first step' : 'Play, step by step'" :disabled="!mounted" data-testid="scene-play" @click="play" />
+      <UButton v-if="playing" color="neutral" variant="ghost" class="min-h-11 min-w-11 shrink-0 justify-center" icon="i-lucide-square" aria-label="Stop" data-testid="scene-stop" @click="stop" />
     </div>
 
     <div id="handoff-panel" role="tabpanel" :aria-labelledby="`handoff-${scene.id}`">
-      <!-- Covered by the canvas the SVG is at rest: whole, for when it is seen again. -->
-      <HandoffStage :scene="scene" :progress="lit ? 1 : progress" class="mt-2 sm:mt-3" :data-moving="progress < 1 || undefined" :data-lit="lit || undefined" data-testid="stage">
+      <!-- Covered by the canvas the SVG rests. If WebGPU fails it is drawn again at the moment that it is then. -->
+      <HandoffWorld :scenes="SCENES" :scene="scene" :view="lit ? end : view" :was="lit ? [] : was" class="mt-2 sm:mt-3" :data-moving="!over() || undefined" :data-lit="lit || undefined" data-testid="stage">
         <canvas v-if="wanted" ref="canvas" class="stage-canvas" />
-      </HandoffStage>
+      </HandoffWorld>
       <!-- What stays, under every step: the same four things, the ones this step uses marked. -->
       <div class="stage-ground">
         <p class="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-highlighted"><UIcon name="i-lucide-folder-git-2" class="size-4" aria-hidden="true" />{{ CONTEXT.repository }} <span class="text-xs font-normal text-toned">{{ CONTEXT.marked }}</span></p>
@@ -175,13 +204,13 @@ onBeforeUnmount(quiet);
 
     <!-- Where each step comes from, and all of them in words: also without JavaScript. -->
     <details class="mt-2 text-sm" data-testid="scene-proof">
-      <summary class="min-h-11 cursor-pointer py-3 font-semibold text-highlighted">All six steps in words, from three recorded runs</summary>
+      <summary class="min-h-11 cursor-pointer py-3 font-semibold text-highlighted">All six steps in words, from one recorded run</summary>
       <ol class="grid gap-3 pb-2">
         <li v-for="s in SCENES" :key="s.id" class="border-t border-default pt-2">
           <p class="text-toned"><b class="text-highlighted">{{ s.stage }}.</b> {{ saidOf(s) }} {{ s.text }} {{ s.next }}</p>
         </li>
       </ol>
-      <p class="pb-2 text-muted">Transcripts: <template v-for="r in runs" :key="r.run"><NuxtLink :to="r.source" no-prefetch class="underline underline-offset-4">{{ r.run }}</NuxtLink>{{ " " }}</template></p>
+      <p class="pb-2 text-muted">Transcript: <template v-for="r in runs" :key="r.run"><NuxtLink :to="r.source" no-prefetch class="underline underline-offset-4">{{ r.run }}</NuxtLink>{{ " " }}</template></p>
     </details>
   </figure>
 </template>
