@@ -8,7 +8,7 @@ at all. One bounded read starts an agent's task and hands it to the next agent.
 Specification: issue #241 (digest `e4005b05…`), with its four input artifacts, pulled and verified by
 SHA-256. Base `d8118610`. Machine: Apple silicon, 10 cores, 16 GB, macOS, Node 26.3.
 
-**State: implemented and versioned in this pull request, not published.** Until `@comforge/cli` 0.32.0 is on
+**State: implemented and versioned in this pull request, not published.** Until the candidate `@comforge/cli` 0.32.0 is on
 npm, the website offers only commands that npm has, and Studio 0.1.15 keeps its earlier setup.
 
 ## What was there and is reused
@@ -127,7 +127,7 @@ change; the review asked the question for writes and did not test it.
 
 ## After the merge
 
-1. The owner approves the releases of `@comforge/cli` 0.32.0 and `@comforge/mcp` 0.26.0.
+1. The owner approves the releases of the candidates `@comforge/cli` 0.32.0 and `@comforge/mcp` 0.26.0.
 2. A records pull request reads both back from npm, raises Studio's pins and its version, and turns the
    website's prompts to the plan.
 3. Studio's release, then the harness of this repository, each with the owner's approval.
