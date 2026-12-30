@@ -47,7 +47,10 @@ const active = (to: string) => (to === "/" ? route.path === "/" : route.path ===
       <div class="ml-auto flex flex-wrap items-center gap-1">
         <DocsSearch />
         <ThemeToggle />
-        <UButton :to="repository" target="_blank" rel="noopener" icon="i-simple-icons-github" color="neutral" variant="ghost" aria-label="Comforge on GitHub" class="hidden sm:inline-flex" />
+        <UButton :to="repository" target="_blank" rel="noopener" color="neutral" variant="ghost" aria-label="Comforge on GitHub" class="hidden p-1.5 sm:inline-flex">
+          <!-- A file of its own: as an icon it was 400 B of every page's document (#239, R3). -->
+          <span class="size-5 bg-current" style="mask: url(/github-mark.svg) center / contain no-repeat" aria-hidden="true" />
+        </UButton>
         <UButton icon="i-lucide-menu" color="neutral" variant="ghost" class="lg:hidden" aria-label="Open menu" :aria-expanded="open" aria-controls="mobile-nav" @click="open = true" />
       </div>
     </div>

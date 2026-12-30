@@ -49,6 +49,31 @@ export function measuredFigures(values: Record<string, string>, conditions: Reco
   ];
 }
 
+/** What the generator reads from the recorded model and the recorded run (lib/assurance.ts). */
+export interface Outcomes {
+  model: { id: string; bounds: string; engine: string; packages: string; broken: { property: string; steps: unknown[] }; fixed: { states: number } };
+  run: { failed: { commit: string; findings: number }; passed: { commit: string }; checks: number; pullRequest: number; source: string };
+}
+/** The evidence chapter: each row one question, before a repair and after it, with what it does not say. No number is typed here. */
+export function outcomesOf({ model: m, run: r }: Outcomes) {
+  return [
+    {
+      name: "A rule, as a bounded model",
+      before: { figure: `${m.broken.steps.length} steps to break it`, says: `With one guard taken out. Counterexample found: ${m.broken.property}.` },
+      after: { figure: `${m.fixed.states} states, none breaks it`, says: `With the guard. Proved in all ${m.fixed.states} states of the model.` },
+      limit: `A public example, its guard removed on purpose: ${m.id}, ${m.bounds}, ${m.engine}, ${m.packages}. It proves the model within these bounds, not the code.`,
+      link: { label: "Walk through it", to: "#capabilities" },
+    },
+    {
+      name: "A change, through its checks",
+      before: { figure: `${r.failed.commit} refused`, says: `${r.failed.findings} blocking findings: nothing is published.` },
+      after: { figure: `${r.passed.commit} passes`, says: `The same ${r.checks} checks pass on the repaired commit, which waits for a person as pull request #${r.pullRequest}.` },
+      limit: "One recorded run on a synthetic GitHub, with a scripted agent.",
+      link: { label: "The transcript", to: r.source },
+    },
+  ];
+}
+
 /** What the generator records about the benchmark campaign (data/benchmarks.json, `guided`). */
 export interface Campaign {
   setup: { client: string; model: string; arms: Record<string, string> };
@@ -249,9 +274,11 @@ export const CHAPTERS = {
     link: { label: "Enforce your architecture", to: "/docs/guides/enforce-architecture" },
   },
   proof: {
-    kicker: "Measured",
+    kicker: "Evidence",
     heading: "Evidence over promises.",
-    lead: "One exploratory campaign measured less repeated context and rework; another found no saving.",
+    lead: "Independent checks expose failures, verify repairs, and bind their results to the work.",
+    efficiency: "Engineering efficiency: one exploratory campaign",
+    efficiencyLead: "It measured less repeated context and rework; another found no saving. Neither says that anything is correct.",
     link: { label: "Method, data and limits", to: "/benchmarks" },
     negative: { label: "The campaign that found no saving", to: "/docs/benchmarks/e2e-001-diagnosis" },
   },

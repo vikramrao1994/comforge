@@ -857,8 +857,8 @@ test.describe("the handoff scene", () => {
       "Coding agent to Repository checks: One commit. Stopped there: 3 blocking.",
     );
     const blocks = page.getByTestId("capabilities");
-    await expect(blocks.locator("> li")).toHaveCount(5);
-    await expect(blocks.locator("[data-capability=behavior]")).toContainText(
+    await expect(blocks.locator("> li")).toHaveCount(4);
+    await expect(page.locator("#capabilities [data-capability=behavior]")).toContainText(
       "optional, experimental",
     );
     await expect(blocks.locator("[data-capability=architecture]")).toContainText(
@@ -947,6 +947,7 @@ test.describe("recorded session", () => {
     await session(page).scrollIntoViewIfNeeded();
     await page.getByTestId("session-play").click();
     await expect(session(page)).toHaveAttribute("data-playing", "true");
+    await page.getByTestId("proof-efficiency").evaluate((d) => d.setAttribute("open", ""));
     await page.getByTestId("proof-figures").scrollIntoViewIfNeeded();
     await expect(session(page)).toHaveAttribute("data-playing", "false");
   });
@@ -1043,6 +1044,7 @@ test.describe("delivery, proof and setup", () => {
       "Cost",
       "Blind quality (1–5)",
     ]);
+    await page.getByTestId("proof-efficiency").locator("> summary").click();
     const method = page.getByTestId("proof-method");
     await method.locator("summary").click();
     await expect(method).toContainText("against vanilla");
@@ -1253,6 +1255,7 @@ test.describe("connected agents", () => {
     await expect(relay(page)).toHaveAttribute("data-stage", "1");
     await page.getByTestId("relay-play").click();
     await expect(relay(page)).toHaveAttribute("data-playing", "true");
+    await page.getByTestId("proof-efficiency").evaluate((d) => d.setAttribute("open", ""));
     await page.getByTestId("proof-figures").scrollIntoViewIfNeeded();
     await expect(relay(page)).toHaveAttribute("data-playing", "false");
   });
@@ -1342,9 +1345,9 @@ test.describe("without JavaScript", () => {
       "first-workflow",
     ]);
     const model = page.getByTestId("model-example");
-    await expect(model).toContainText("Counterexample: sent-twice");
+    await expect(model).toContainText("Counterexample found: sent-twice");
     await expect(model).toContainText("Proved in all 51 states of the model");
-    await expect(model).toContainText("not of the code");
+    await expect(model).toContainText("not the code");
     await expect(page.getByTestId("context-provenance")).toContainText(
       "docs/decisions/0004-price-cache.md:9–14",
     );

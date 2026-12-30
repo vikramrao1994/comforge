@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildModelCase, MODEL_DIR } from "../../lib/assurance";
+import { buildModelCase, buildRunOutcome, MODEL_DIR } from "../../lib/assurance";
 
 const ROOT = path.resolve(__dirname, "../../../..");
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
@@ -62,5 +62,54 @@ describe("the model on the homepage", () => {
     expect(() => buildModelCase(changed(file, (s) => compact(s).replaceAll(from, to)))).toThrow(
       why,
     );
+  });
+});
+
+describe("the recorded run in the evidence", () => {
+  const RUN = "docs/demos/data/assurance-loop.json";
+  it("is one change: refused as one commit, passed as another, and that one is the pull request", () => {
+    const r = buildRunOutcome(read);
+    expect(r).toEqual({
+      failed: { commit: "1976164", findings: 3 },
+      passed: { commit: "10b22a4" },
+      checks: 2,
+      pullRequest: 101,
+      source: "/docs/demos/assurance-loop",
+    });
+    for (const x of [r.failed.commit, r.passed.commit])
+      expect(read("docs/demos/assurance-loop.md")).toContain(x);
+  });
+  type Run = {
+    records: {
+      blocked: { json: { status: string; commit: string } };
+      passed: { json: { status: string; tests: string[] } };
+      status: { json: { publications: { commit: string }[] } };
+    };
+  };
+  it.each([
+    [
+      "a first commit that passed",
+      (r: Run) => {
+        r.records.blocked.json.status = "PASS";
+      },
+    ],
+    [
+      "a repair that failed",
+      (r: Run) => {
+        r.records.passed.json.status = "FAIL";
+      },
+    ],
+    ["fewer checks for the repair", (r: Run) => r.records.passed.json.tests.pop()],
+    [
+      "another commit in the pull request",
+      (r: Run) => {
+        (r.records.status.json.publications[0] as { commit: string }).commit =
+          r.records.blocked.json.commit;
+      },
+    ],
+  ])("refuses %s", (_name, change) => {
+    const run = JSON.parse(read(RUN)) as Run;
+    (change as (r: Run) => unknown)(run);
+    expect(() => buildRunOutcome(() => JSON.stringify(run))).toThrow(RUN);
   });
 });

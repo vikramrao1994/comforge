@@ -4,7 +4,8 @@
 // in utils/homepage.ts; each visual reads recorded evidence itself; facts come from the generator.
 // Every anchor the page had before #203 still lands on the content it names.
 import benchmarks from "../../.generated/data/benchmarks.json";
-import { type Campaign, CHAPTERS, CLIENTS, campaignMethod, DEEPER, FACTORY, HERO, measuredFigures, PILLARS, STACKS, TITLE } from "~/utils/homepage";
+import outcomes from "../../.generated/data/outcomes.json";
+import { type Campaign, CHAPTERS, CLIENTS, campaignMethod, DEEPER, FACTORY, HERO, measuredFigures, outcomesOf, PILLARS, STACKS, TITLE } from "~/utils/homepage";
 
 const { site, repository } = useSite();
 useSeoMeta({
@@ -23,6 +24,7 @@ const tabs = [
   { label: "Governed changes", code: site.install.governed },
 ];
 const measured = measuredFigures(v, condition);
+const OUTCOMES = outcomesOf(outcomes);
 const method = campaignMethod(benchmarks.guided as unknown as Campaign);
 
 const factory = ref<HTMLElement | null>(null);
@@ -115,6 +117,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
         <h2 id="capabilities-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.capabilities.heading }}</h2>
         <p class="mt-4 max-w-[60ch] text-lg text-toned">{{ CHAPTERS.capabilities.lead }}</p>
         <LazyAssuranceLayers hydrate-never class="mt-10" />
+        <LazyModelExample hydrate-on-visible />
       </div>
     </section>
 
@@ -233,14 +236,25 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       </div>
     </section>
 
-    <!-- 6. What was measured: the four figures under their conditions, the method beside them. -->
+    <!-- 6. Evidence: what checks found and what their repairs passed; then, on request, what a campaign measured. -->
     <section ref="proof" aria-labelledby="measured">
       <div :class="[inner, chapter]">
         <div id="proof" class="code-surface scroll-mt-16 rounded-2xl p-6 sm:p-10" data-testid="proof">
           <p class="eyebrow on-dark">{{ CHAPTERS.proof.kicker }}</p>
           <h2 id="measured" class="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">{{ CHAPTERS.proof.heading }}</h2>
           <p class="mt-2 max-w-[60ch] on-dark-muted">{{ CHAPTERS.proof.lead }}</p>
-          <dl class="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2 xl:grid-cols-4" data-testid="proof-figures">
+          <!-- One comparison to a row: what was wrong, and the same question after its repair. -->
+          <div class="mt-8 grid gap-8" data-testid="proof-outcomes">
+            <div v-for="o in OUTCOMES" :key="o.name" class="outcome">
+              <h3>{{ o.name }}</h3>
+              <p v-for="r in [o.before, o.after]" :key="r.figure"><b>{{ r.figure }}</b> {{ r.says }}</p>
+              <p>{{ o.limit }} <NuxtLink :to="o.link.to" no-prefetch class="dark-link">{{ o.link.label }}</NuxtLink></p>
+            </div>
+          </div>
+          <details class="mt-8 border-t border-(--site-code-border)" data-testid="proof-efficiency">
+            <summary class="min-h-11 cursor-pointer py-3 font-semibold">{{ CHAPTERS.proof.efficiency }}</summary>
+            <p class="max-w-[60ch] text-sm on-dark-muted">{{ CHAPTERS.proof.efficiencyLead }}</p>
+          <dl class="mt-4 grid gap-x-10 gap-y-8 sm:grid-cols-2 xl:grid-cols-4" data-testid="proof-figures">
             <div v-for="m in measured" :key="m.label" class="figure-cell min-w-0 border-t border-(--site-code-border) pt-4">
               <dt class="text-sm font-medium on-dark-muted">{{ m.label }}</dt>
               <dd class="figure mt-2 tabular-nums">{{ m.value }}</dd>
@@ -260,6 +274,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
             <NuxtLink :to="CHAPTERS.proof.link.to" :class="link" class="dark-link">{{ CHAPTERS.proof.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
             <NuxtLink :to="CHAPTERS.proof.negative.to" :class="link" class="dark-link">{{ CHAPTERS.proof.negative.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
           </p>
+          </details>
         </div>
       </div>
     </section>
@@ -390,6 +405,13 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
 .on-dark { color: var(--site-code-fg); }
 .on-dark-muted { color: var(--site-code-muted); }
 .dark-link { color: var(--site-code-fg); }
+/* A question, before its repair and after it, and under them what neither says. */
+.outcome { display: grid; gap: 0.75rem 2.5rem; padding-top: 1rem; border-top: 1px solid var(--site-code-border); color: var(--site-code-muted); }
+.outcome h3, .outcome b { color: var(--site-code-fg); font-weight: 600; }
+.outcome b { display: block; font-size: 1.5rem; }
+.outcome p:last-child { font-size: 0.875rem; }
+.outcome a { text-decoration: underline; }
+@media (min-width: 1024px) { .outcome { grid-template-columns: 14rem 1fr 1fr; } .outcome p:last-child { grid-column: 2 / -1; } }
 .dark-link:focus-visible { outline-color: var(--site-code-fg); }
 #proof summary { color: var(--site-code-fg); }
 </style>

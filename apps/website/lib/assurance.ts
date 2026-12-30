@@ -5,6 +5,8 @@
  * counterexample is one, with its steps, and a proof is one only where every state was seen, every guard did what is
  * declared and the engine was contained. Nothing here runs an engine.
  */
+import { buildModelGraph, type ModelGraph, type RecordedAnswer } from "./modelGraph";
+
 export interface ModelStep {
   /** What happened, in the model's own words. */
   action: string;
@@ -22,8 +24,10 @@ export interface ModelCase {
   repair: string;
   packages: string;
   source: string;
+  /** Its states, drawn only if they are those that the engine counted. */
+  graph: ModelGraph;
 }
-interface Answer {
+interface Answer extends Pick<RecordedAnswer, "transitions" | "depth"> {
   outcome: string;
   property: string | null;
   complete: boolean;
@@ -35,7 +39,7 @@ interface Answer {
     guards: Record<string, string>;
   };
   engine: { compiler: string | null; containment: string | null };
-  guards: { expected?: string; ok?: boolean }[];
+  guards: RecordedAnswer["guards"];
   witness: { action: string; state: Record<string, unknown> }[];
 }
 
@@ -106,5 +110,57 @@ export function buildModelCase(read: (rel: string) => string): ModelCase {
     repair,
     packages: versions.join(", "),
     source: "/docs/guides/verify-your-own-models",
+    graph: buildModelGraph(fixed, broken),
+  };
+}
+
+/** What the recorded run of one change came to (docs/demos/data/assurance-loop.json), for the evidence chapter. */
+export interface RunOutcome {
+  failed: { commit: string; findings: number };
+  passed: { commit: string };
+  checks: number;
+  pullRequest: number;
+  source: string;
+}
+const RUN = "docs/demos/data/assurance-loop.json";
+export function buildRunOutcome(read: (rel: string) => string): RunOutcome {
+  const no = (why: string): never => {
+    throw new AssuranceProblem(`${RUN}: ${why}`);
+  };
+  const { records: r } = JSON.parse(read(RUN)) as {
+    records: Record<
+      "blocked" | "passed",
+      {
+        exit: number;
+        json: { commit: string; status: string; tests: string[]; findings: string[] };
+      }
+    > & {
+      status: {
+        json: {
+          publications: { commit: string; prNumber: number }[];
+          validations: { commit: string; status: string }[];
+        };
+      };
+    };
+  };
+  const [bad, good] = [r.blocked.json, r.passed.json];
+  if (r.blocked.exit === 0 || bad.status !== "FAIL" || !bad.findings.length)
+    no("the first commit did not fail");
+  if (r.passed.exit !== 0 || good.status !== "PASS" || good.findings.length)
+    no("the second commit did not pass");
+  if (bad.commit === good.commit) no("one commit both failed and passed");
+  if (
+    bad.tests.map((t) => t.split(":")[0]).join() !== good.tests.map((t) => t.split(":")[0]).join()
+  )
+    no("the two were not asked the same checks");
+  const [pub, more] = r.status.json.publications;
+  if (!pub || more || !pub.commit.startsWith(good.commit))
+    return no("what was published is not the commit that passed");
+  return {
+    failed: { commit: bad.commit.slice(0, 7), findings: bad.findings.length },
+    passed: { commit: good.commit.slice(0, 7) },
+    checks: good.tests.length,
+    pullRequest: pub.prNumber,
+    source: "/docs/demos/assurance-loop",
   };
 }

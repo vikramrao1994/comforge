@@ -158,8 +158,11 @@ describe("homepage content (utils/homepage.ts)", () => {
     expect(HERO.qualifier).toMatch(/Not zero migration cost, not universal compatibility/);
   });
   it("ties the proof to continuity without a universal claim, and adoption to portability", () => {
-    expect(CHAPTERS.proof.lead).toMatch(/less repeated context and rework/);
-    expect(CHAPTERS.proof.lead).toMatch(/another found no saving/);
+    expect(CHAPTERS.proof.efficiencyLead).toMatch(/less repeated context and rework/);
+    expect(CHAPTERS.proof.efficiencyLead).toMatch(
+      /another found no saving\. Neither says that anything is correct/,
+    );
+    expect(CHAPTERS.proof.lead).not.toMatch(/token|cost|faster|saving/i);
     expect(CHAPTERS.start.portable).toMatch(/Markdown in your repository/);
     expect(CHAPTERS.start.adopt.to).toBe("/docs/demos/adopt-existing-work");
   });

@@ -10,6 +10,7 @@
  * was there before, at the same speed, also in the middle of another movement. Nothing here has a clock.
  */
 import type { Handoff, Role } from "./handoffProjection";
+import { FADE, withRemainder } from "./remainder";
 import {
   BOX,
   type Detail,
@@ -158,21 +159,11 @@ export function trail(
     return [v[1] ?? 0, v[2] ?? 0];
   });
 }
-/** How long a remainder takes to die out: always before the token is met. */
-const FADE = 520;
-/** 1 and flat at the start, 0 and flat at the end, in value, speed and acceleration. */
-const fade = (u: number) => 1 - u * u * u * (10 - 15 * u + 6 * u * u);
-/** 0 at both ends; at the start its slope is 1, and at the end 0. */
-const carry = (u: number) => u * (1 - u) ** 3 * (1 + 3 * u);
-
 export function sample(steps: readonly Handoff[], m: Move, ms: number): number[] {
   const own = durationOf(steps[m.to] as Handoff);
   const p = Math.max(0, Math.min(1, (ms - m.lead) / own));
   const target = stateAt(steps, m.to, p);
-  const u = ms / FADE;
-  if (u >= 1) return target;
-  const [f, c] = [fade(Math.max(0, u)), carry(Math.max(0, u)) * FADE];
-  return target.map((v, i) => v + (m.rest[i] ?? 0) * f + (m.speed[i] ?? 0) * c);
+  return withRemainder(target, m.rest, m.speed, ms);
 }
 /** Step `i` at rest: a movement that is over. */
 export const still = (steps: readonly Handoff[], i: number): Move => {

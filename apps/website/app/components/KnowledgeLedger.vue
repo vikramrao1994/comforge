@@ -75,8 +75,8 @@ async function onKey(e: KeyboardEvent) {
 .ledger-turns { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-inset); }
 .ledger-turns button { flex: 1 1 7rem; min-height: 2.75rem; padding-inline: 0.5rem; border-radius: 8px; color: var(--ui-text-toned); font-size: 0.875rem; cursor: pointer; }
 .ledger-turns button:hover { color: var(--ui-text-highlighted); }
-.ledger-turns button[aria-selected="true"] { background: var(--ui-bg); color: var(--ui-text-highlighted); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border-subtle); }
-.ledger-turns button:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 1px; }
+.ledger-turns button[aria-selected="true"], .ledger-turns button[aria-pressed="true"] { background: var(--ui-bg); color: var(--ui-text-highlighted); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border-subtle); }
+.ledger-turns button:focus-visible, .model-steps button:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 1px; }
 .ledger-body { display: grid; gap: 1.5rem 3rem; margin-top: 1.5rem; }
 /* Room for the longest turn, so that the records under it keep their place on a phone too. */
 .ledger-agent { min-height: 11.5rem; }

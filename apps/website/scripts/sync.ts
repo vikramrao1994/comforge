@@ -27,7 +27,7 @@ import {
   guidedInconsistencies,
 } from "../../../tooling/benchmarks/guided";
 import { buildAdoption, type CatalogInput } from "../lib/adoption";
-import { AssuranceProblem, buildModelCase } from "../lib/assurance";
+import { AssuranceProblem, buildModelCase, buildRunOutcome } from "../lib/assurance";
 import { type GuidedEvidence, guidedRows } from "../lib/benchmarks";
 import { compareRegisterSchema } from "../lib/compare";
 import { buildConnected, buildRepositoryCase, ConnectedProblem } from "../lib/connected";
@@ -1098,9 +1098,14 @@ export function generate(): {
   }
   // The homepage's bounded model (#239): the engine's two recorded answers, refused unless they say what is shown.
   try {
+    const model = buildModelCase(read);
+    files.set("data/assurance.json", `${JSON.stringify({ model })}\n`);
+    // Apart from the graph, which only the model's own code needs.
+    const { graph, ...told } = model;
+    const { says: _, ...short } = told;
     files.set(
-      "data/assurance.json",
-      `${JSON.stringify({ model: buildModelCase(read) }, null, 2)}\n`,
+      "data/outcomes.json",
+      `${JSON.stringify({ model: { ...short, transitions: graph.transitions }, run: buildRunOutcome(read) }, null, 2)}\n`,
     );
   } catch (e) {
     if (!(e instanceof AssuranceProblem)) throw e;
