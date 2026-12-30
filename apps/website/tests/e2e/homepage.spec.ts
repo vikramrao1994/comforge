@@ -1412,3 +1412,19 @@ test("every chapter passes axe in both themes, after the session and the gate we
     ).toEqual([]);
   }
 });
+
+// A sign that the page's font does not have is looked for in every font of the reader's system before the page can be
+// laid out: two of them, a cross and a tick, took a simulated phone 90 ms (#239, R3). An icon says the same.
+test("the homepage's text has no sign that its font lacks, but those it had", async ({ page }) => {
+  await page.goto("/");
+  const signs = await page.evaluate(() => {
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const found = new Set<string>();
+    for (let n = walk.nextNode(); n; n = walk.nextNode())
+      if (!n.parentElement?.closest("style, script"))
+        for (const c of n.textContent ?? "") if ((c.codePointAt(0) ?? 0) > 0x24f) found.add(c);
+    return [...found];
+  });
+  const had = "\u2013\u2014\u201c\u201d\u2019\u2026\u203a\u2192\u2212\u2318";
+  expect(signs.filter((c) => !had.includes(c))).toEqual([]);
+});

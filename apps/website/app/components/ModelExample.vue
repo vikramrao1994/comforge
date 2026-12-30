@@ -108,12 +108,12 @@ watch(reduced, (r) => r && rest());
           <ol class="model-steps">
             <li v-for="(s, i) in m.broken.steps" :key="i"><button type="button" :aria-current="at === i + 1 ? 'step' : undefined" :disabled="!mounted" @click="choose(i + 1)">{{ s.action }}<small v-if="s.sent"> · sent {{ s.sent }}×</small></button></li>
           </ol>
-          <p class="model-verdict text-error">✕ Counterexample found: {{ m.broken.property }}</p>
+          <p class="model-verdict text-error"><UIcon name="i-lucide-circle-x" aria-hidden="true" /> Counterexample found: {{ m.broken.property }}</p>
         </div>
         <div :data-now="after || undefined">
           <h4>With the guard</h4>
           <code class="model-line">+ {{ m.repair }}</code>
-          <p class="model-verdict text-success">✓ Proved in all {{ m.fixed.states }} states of the model</p>
+          <p class="model-verdict text-success"><UIcon name="i-lucide-circle-check" aria-hidden="true" /> Proved in all {{ m.fixed.states }} states of the model</p>
         </div>
       </div>
     </div>
