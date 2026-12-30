@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.32.0
+
+- One reviewed setup plan (onboarding inspect, plan, apply), a bounded start for agents (orient), agent skills status|update|uninstall, two more skills, and intents for setup and assurance. Fixed: ticket ids of several parts; the hygiene scaffold named a policy that was not proposed.
+
 ## 0.31.0
 
 - comforge verification for models of your own: list, check --scope consumer or --model, and build, which makes their engine and registers nothing. --scope all stays Comforge's models. Needs @comforge/verification 0.2.0.
