@@ -137,12 +137,27 @@ export interface Move {
   /** What was left over, and its speed in units a millisecond. */
   rest: State;
   speed: State;
+  /** The movement that this one interrupted, and how far it was: its wake is still there. */
+  before?: { move: Move; ms: number };
 }
 /** The moments behind the one on the screen whose places the wake goes through, in ms. */
 const TRAIL = [165, 150, 135, 120, 105, 90, 75, 60, 45, 30, 15, 0];
-/** Where the token was a little while ago in this movement, from the oldest: its x in the world, and its height. */
-export const trail = (steps: readonly Handoff[], m: Move, ms: number): (readonly [number, number])[] =>
-  ms >= m.lasts ? [] : TRAIL.map((ago) => sample(steps, m, Math.max(0, ms - ago))).map((v) => [v[1] ?? 0, v[2] ?? 0]);
+/** Where the token was a little while ago, from the oldest: its x in the world, and its height. Also in the movement before this one. */
+export function trail(
+  steps: readonly Handoff[],
+  m: Move,
+  ms: number,
+): (readonly [number, number])[] {
+  if (ms >= m.lasts) return [];
+  return TRAIL.map((ago) => {
+    const then = ms - ago;
+    const v =
+      then < 0 && m.before
+        ? sample(steps, m.before.move, Math.max(0, m.before.ms + then))
+        : sample(steps, m, Math.max(0, then));
+    return [v[1] ?? 0, v[2] ?? 0];
+  });
+}
 /** How long a remainder takes to die out: always before the token is met. */
 const FADE = 520;
 /** 1 and flat at the start, 0 and flat at the end, in value, speed and acceleration. */
@@ -175,7 +190,9 @@ export function retarget(steps: readonly Handoff[], m: Move, ms: number, to: num
   // Longer where there is further to go, and nothing where the step begins as it is.
   const far = Math.max(Math.abs(rest[0] ?? 0), Math.abs(rest[1] ?? 0));
   const lead = Math.round(300 * Math.min(1, far / WAY.reach));
-  return { to, lead, lasts: lead + durationOf(steps[to] as Handoff), rest, speed };
+  const { before: _, ...move } = m;
+  const interrupted = ms < m.lasts ? { before: { move, ms } } : {};
+  return { to, lead, lasts: lead + durationOf(steps[to] as Handoff), rest, speed, ...interrupted };
 }
 /** The furthest progress at which a remainder can still be there, for the tests: before `MEET`. */
 export const fadedAt = (h: Handoff, lead: number) => (FADE - lead) / durationOf(h);
@@ -205,11 +222,18 @@ export function drawn(v: State, detail: Detail = 1, was: readonly (readonly [num
       const [d, pose] = posed(v, HEAD + SIZE * AGENTS.indexOf(role));
       parts.push({ id: role, shapes: robot(at, d, role, pose, detail) });
     } else if (role === "checks") {
+      // One result at a time, and each grows and goes: a failure that is taken back first leaves, then a pass comes.
+      const mark = Math.abs(failed - passed);
       const bad = failed > passed;
-      // The gate stands in the ground while it is shut, and sinks into it for what passed.
+      // The gate stands in the ground while it is shut, and sinks into it before anything gets there: also when the
+      // reader goes from a failure straight to a later step.
+      const room = Math.max(0, Math.min(1, (placeOf(role) + GATE - token - 24) / 80));
+      const up = shut * room;
       const gate: Shape[] =
-        shut > 0.01 ? [[at + GATE, 144 - 56 * shut, 1.6, 56 * shut, 1.6, 0, bad ? INK.stop : INK.line]] : [];
-      parts.push({ id: role, shapes: [...thing(at, role, bad ? failed : passed, bad), ...gate] });
+        up > 0.01
+          ? [[at + GATE, 144 - 56 * up, 1.6, 56 * up, 1.6, 0, bad ? INK.stop : INK.line]]
+          : [];
+      parts.push({ id: role, shapes: [...thing(at, role, mark, bad), ...gate] });
     } else parts.push({ id: role, shapes: thing(at, role, 0, false) });
   }
   return parts;

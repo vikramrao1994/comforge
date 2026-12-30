@@ -4,7 +4,7 @@
 // in utils/homepage.ts; each visual reads recorded evidence itself; facts come from the generator.
 // Every anchor the page had before #203 still lands on the content it names.
 import benchmarks from "../../.generated/data/benchmarks.json";
-import { type Campaign, CHAPTERS, CLIENTS, campaignMethod, DEEPER, HERO, measuredFigures, PILLARS, STACKS, TITLE } from "~/utils/homepage";
+import { type Campaign, CHAPTERS, CLIENTS, campaignMethod, DEEPER, FACTORY, HERO, measuredFigures, PILLARS, STACKS, TITLE } from "~/utils/homepage";
 
 const { site, repository } = useSite();
 useSeoMeta({
@@ -25,6 +25,7 @@ const tabs = [
 const measured = measuredFigures(v, condition);
 const method = campaignMethod(benchmarks.guided as unknown as Campaign);
 
+const factory = ref<HTMLElement | null>(null);
 const capabilities = ref<HTMLElement | null>(null);
 const adaptability = ref<HTMLElement | null>(null);
 const connected = ref<HTMLElement | null>(null);
@@ -34,7 +35,7 @@ const studio = ref<HTMLElement | null>(null);
 const governance = ref<HTMLElement | null>(null);
 const proof = ref<HTMLElement | null>(null);
 const start = ref<HTMLElement | null>(null);
-useReveal([capabilities, adaptability, connected, knowledge, workflow, governance, proof, studio, start]);
+useReveal([factory, capabilities, adaptability, connected, knowledge, workflow, governance, proof, studio, start]);
 /** The second action goes to the scene, and plays it: counted, so that a press before the scene is live is kept. */
 const asked = useState("comforge-handoff-asked", () => 0);
 
@@ -65,7 +66,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
           <p class="mt-1 max-w-[46ch] font-semibold text-highlighted sm:mt-3 sm:text-lg" data-testid="hero-control"><span class="block max-[359px]:hidden">{{ HERO.control[0] }}</span> {{ HERO.control[1] }}</p>
           <div class="hero-actions mt-3 flex flex-wrap gap-2 sm:mt-8 sm:gap-3">
             <UButton to="/start" size="xl" class="min-h-11" icon="i-lucide-terminal">Get started</UButton>
-            <UButton to="#handoff" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play" @click="asked += 1">See assurance in action</UButton>
+            <UButton to="#handoff" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play" @click="asked += 1">See the factory in action</UButton>
           </div>
         </div>
         <!-- On a phone the scene comes right after the actions; beside it, on a desktop, the rest of the claim. -->
@@ -89,6 +90,21 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
           <li class="inline-flex min-h-11 items-center text-toned">{{ HERO.clients }}</li>
           <li v-for="c in CLIENTS" :key="c.name" class="text-muted"><NuxtLink :to="c.to" no-prefetch class="text-highlighted" :class="link">{{ c.name }}</NuxtLink> {{ c.verified }}</li>
         </ul>
+      </div>
+    </section>
+
+    <!-- 1b. The factory's parts: a map of what there is, each with whether it is needed. -->
+    <section id="factory" ref="factory" class="scroll-mt-16 border-b border-default bg-muted/50" aria-labelledby="factory-title">
+      <div :class="[inner, chapter]" class="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <div>
+          <p class="eyebrow">{{ CHAPTERS.factory.kicker }}</p>
+          <h2 id="factory-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.factory.heading }}</h2>
+        </div>
+        <ol data-testid="factory">
+          <li v-for="f in FACTORY" :key="f.part" class="grid items-baseline gap-x-6 border-t border-default py-2 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
+            <NuxtLink :to="f.to" no-prefetch class="text-highlighted" :class="link">{{ f.part }}</NuxtLink><span class="text-toned">{{ f.is }}</span><small class="text-muted">{{ f.need }}</small>
+          </li>
+        </ol>
       </div>
     </section>
 
@@ -157,7 +173,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
         <h3 class="mt-14 text-2xl font-semibold tracking-tight text-highlighted">{{ CHAPTERS.knowledge.found }}</h3>
         <p class="mt-2 flex flex-wrap items-center gap-x-6 text-toned">
           {{ CHAPTERS.knowledge.search }}
-          <NuxtLink v-for="l in [CHAPTERS.knowledge.link, CHAPTERS.knowledge.hybrid]" :key="l.to" :to="l.to" no-prefetch class="text-highlighted" :class="link">{{ l.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+          <NuxtLink v-for="l in [CHAPTERS.knowledge.link, CHAPTERS.knowledge.hybrid, CHAPTERS.knowledge.recipe, CHAPTERS.knowledge.demo]" :key="l.to" :to="l.to" no-prefetch class="text-highlighted" :class="link">{{ l.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
         </p>
         <ContextFlow class="mt-6 min-w-0" />
       </div>
@@ -281,7 +297,15 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
           <summary :class="more">{{ CHAPTERS.session.replay }}</summary>
           <!-- The session's own dark band, as before #203: its colours are the code surface's. -->
           <div class="code-surface mt-2 rounded-2xl p-4 sm:p-8">
-            <LazySessionReplay hydrate-on-visible />
+            <ClientOnly>
+              <LazySessionReplay />
+              <!-- It plays only with JavaScript, and is closed until asked for: without it, the runs themselves (#239). -->
+              <template #fallback>
+                <p class="flex flex-wrap gap-x-6" data-testid="session-transcripts">
+                  <NuxtLink v-for="t in ['decision-search', 'security-blocked-regression', 'first-workflow']" :key="t" :to="`/docs/demos/${t}`" no-prefetch class="dark-link" :class="link">{{ t }}</NuxtLink>
+                </p>
+              </template>
+            </ClientOnly>
           </div>
         </details>
         </div>

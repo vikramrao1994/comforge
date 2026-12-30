@@ -37,6 +37,21 @@ describe("the recorded switch between agents", () => {
     }
     expect(JSON.stringify(ledger)).not.toMatch(/token|credential|secret|session id/i);
   });
+  it("shows the results and what each worked from as they were, by name", () => {
+    expect(ledger.records.map((r) => [r.id, r.ref, r.state])).toEqual([
+      ["specification", "issue #100", undefined],
+      ["first-commit", "1564755", "PASS"],
+      ["second-commit", "06caccb", "PASS"],
+      ["pull-request", "#101", undefined],
+    ]);
+    expect(ledger.turns.map((t) => t.reads)).toEqual([
+      [],
+      ["specification"],
+      ["specification", "first-commit"],
+      ["specification", "second-commit"],
+      ["second-commit", "pull-request"],
+    ]);
+  });
   it("says what went wrong in it", () => {
     expect(ledger.turns.filter((t) => t.flaw).map((t) => t.who)).toEqual(["Codex"]);
   });

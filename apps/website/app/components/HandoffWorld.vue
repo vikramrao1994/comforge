@@ -10,8 +10,8 @@ import { BOX, type Detail, type Shape } from "../utils/handoffMotion";
 import { roleOf, saidOf } from "../utils/handoffProjection";
 import { drawn, GATE, placeOf, type State } from "../utils/handoffWorld";
 
-const props = withDefaults(defineProps<{ scenes: readonly Scene[]; scene: Scene; view: State; /** Where the token was, for its wake. */ was?: readonly (readonly [number, number])[]; detail?: Detail }>(), { detail: 1, was: () => [] });
-const parts = computed(() => drawn(props.view, props.detail, props.was));
+const props = withDefaults(defineProps<{ scenes: readonly Scene[]; scene: Scene; view: State; /** Covered by the canvas: the picture rests here, while the names over it go on. */ rest?: State | null; /** Where the token was, for its wake. */ was?: readonly (readonly [number, number])[]; detail?: Detail }>(), { detail: 1, rest: null, was: () => [] });
+const parts = computed(() => drawn(props.rest ?? props.view, props.detail, props.rest ? [] : props.was));
 /** Everybody in the row, once, by the name that the steps give them. */
 const people = [...new Map(props.scenes.flatMap((s) => [s.from, s.to]).map((p: Party) => [roleOf(p), p.who] as const))];
 const n = (v: number) => Math.round(v * 10) / 10;

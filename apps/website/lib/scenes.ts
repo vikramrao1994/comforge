@@ -139,7 +139,7 @@ export const HERO_SCENES: SceneDef[] = [
     outcome: "returned",
     verb: "return",
     text: "What the failed check found goes back to the same agent, which restores the guard in a new commit.",
-    next: "The failed result stays on record.",
+    next: "What failed is checked again, on that commit.",
   },
   {
     id: "verify",

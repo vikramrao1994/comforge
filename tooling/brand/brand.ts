@@ -105,13 +105,13 @@ const MONO = `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
 function social() {
   const s = PALETTE.dark;
   const scale = 3;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="t"><title id="t">Comforge — Build with agents. Verify what ships.</title>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="t"><title id="t">Comforge — Your agents. Your knowledge. Your software factory.</title>
 <rect width="1280" height="640" fill="${s.canvas}"/>
 <rect x="0" y="0" width="1280" height="6" fill="${s.accent}"/>
 <g transform="translate(120 104) scale(${scale})">${mark(0, 0, s)}${wordmark(56, 0, s.ink)}</g>
-<text x="120" y="332" fill="${s.ink}" font-family="${SANS}" font-size="56" font-weight="600">Build with agents.</text>
-<text x="120" y="400" fill="${s.ink}" font-family="${SANS}" font-size="56" font-weight="600">Verify what ships.</text>
-<text x="120" y="462" fill="${s.muted}" font-family="${SANS}" font-size="28">Open-source automated software assurance</text>
+<text x="120" y="332" fill="${s.ink}" font-family="${SANS}" font-size="56" font-weight="600">Your agents. Your knowledge.</text>
+<text x="120" y="400" fill="${s.ink}" font-family="${SANS}" font-size="56" font-weight="600">Your software factory.</text>
+<text x="120" y="462" fill="${s.muted}" font-family="${SANS}" font-size="28">Open-source and governed. Build with agents. Verify what ships.</text>
 <text x="120" y="560" fill="${s.accent}" font-family="${MONO}" font-size="26">npm install --save-dev @comforge/cli @comforge/knowledge</text>
 </svg>
 `;

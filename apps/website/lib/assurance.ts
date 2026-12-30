@@ -16,8 +16,8 @@ export interface ModelCase {
   says: string;
   bounds: string;
   engine: string;
-  broken: { states: number; transitions: number; property: string; steps: ModelStep[] };
-  fixed: { states: number; transitions: number; needed: number; redundant: number };
+  broken: { property: string; steps: ModelStep[] };
+  fixed: { states: number; needed: number; redundant: number };
   /** What the repair adds to the line that was too weak. */
   repair: string;
   packages: string;
@@ -28,7 +28,6 @@ interface Answer {
   property: string | null;
   complete: boolean;
   states: number;
-  transitions: number;
   model: {
     id: string;
     says: string;
@@ -96,14 +95,11 @@ export function buildModelCase(read: (rel: string) => string): ModelCase {
       .join(", "),
     engine: (fixed.engine.compiler ?? "").replace(/ \(.*/, ""),
     broken: {
-      states: broken.states,
-      transitions: broken.transitions,
       property: broken.property ?? "",
       steps: broken.witness.slice(1).map((w) => ({ action: w.action, sent: Number(w.state.sent) })),
     },
     fixed: {
       states: fixed.states,
-      transitions: fixed.transitions,
       needed: declared.filter((g) => g !== "redundant").length,
       redundant: declared.filter((g) => g === "redundant").length,
     },

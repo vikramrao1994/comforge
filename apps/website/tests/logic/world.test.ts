@@ -11,6 +11,7 @@ import { handoffOf } from "../../app/utils/handoffProjection";
 import {
   drawn,
   fadedAt,
+  GATE,
   type Move,
   placeOf,
   ROW,
@@ -128,8 +129,17 @@ describe("a step begins where the last one is", () => {
       }
       ms = Math.max(0, ms - 1000 / 60);
     }
-    // The longest way is the whole row, about 1,400 units in half a second: at most 100 of them in a frame.
-    expect(worst.by, worst.name).toBeLessThan(110);
+    // No faster than the longest movement by itself, the whole row in one, and a little for what it had already.
+    let alone = 0;
+    for (const [a, b] of ways) {
+      const w = retarget(steps, still(steps, a), 1e6, b);
+      for (let t = 0; t < w.lasts; t += 1000 / 60)
+        alone = Math.max(
+          alone,
+          furthest(named(sample(steps, w, t)), named(sample(steps, w, t + 1000 / 60))).by,
+        );
+    }
+    expect(worst.by, worst.name).toBeLessThan(1.25 * alone);
   });
 });
 
@@ -153,18 +163,24 @@ describe("the token", () => {
       );
     }
   });
-  it("lies at the hand of who caught it", () => {
+  it("lies at the hand of who caught it, from the catch on, and never in the hand or away from it", () => {
     for (const id of ["build", "return"]) {
       const i = steps.findIndex((h) => h.stageId === id);
-      const v = stateAt(steps, i, 1);
-      const x = (v[1] ?? 0) - (v[0] ?? 0);
-      const hands = drawn(v, 2).find((p) => p.id === "coder")?.shapes ?? [];
-      const near = Math.min(
-        ...hands
-          .filter((s) => Math.abs(s[1] - WAY.y) < WAY.token)
-          .map((s) => Math.abs(s[0] - x) - WAY.token - s[2]),
-      );
-      expect(near, id).toBeLessThan(2.5);
+      for (let p = MEET; p <= 1; p += 0.05) {
+        const v = stateAt(steps, i, p);
+        const x = (v[1] ?? 0) - (v[0] ?? 0);
+        const middle = placeOf("coder") - (v[0] ?? 0);
+        const towards = Math.sign(x - middle);
+        // The hand is the light part furthest out on the token's side: how far it is from the token's near edge.
+        const hand = Math.max(
+          ...(drawn(v, 2).find((k) => k.id === "coder")?.shapes ?? [])
+            .filter((k) => k[6] === INK.light && Math.abs(k[1] - WAY.y) < 2 * WAY.token)
+            .map((k) => towards * (k[0] - middle) + Math.min(k[2], k[3])),
+        );
+        const gap = towards * (x - middle) - WAY.token - hand;
+        expect(gap, `${id} at ${p}`).toBeLessThan(4);
+        expect(gap, `${id} at ${p}`).toBeGreaterThan(-4);
+      }
     }
   });
 });
@@ -172,6 +188,16 @@ describe("the token", () => {
 describe("its wake", () => {
   const of = (m: Move, ms: number) =>
     drawn(sample(steps, m, ms), 2, trail(steps, m, ms)).find((p) => p.id === "wake")?.shapes ?? [];
+  it("goes on when a movement is interrupted: it does not vanish in a frame", () => {
+    const b = steps.findIndex((h) => h.stageId === "build");
+    const m = retarget(steps, still(steps, 0), 1e6, b);
+    const ms = m.lead + 0.4 * (m.lasts - m.lead);
+    const length = (x: Move, t: number) => of(x, t).reduce((n, k) => n + 2 * (k[2] - k[3]), 0);
+    const next = retarget(steps, m, ms, 0);
+    expect(length(m, ms)).toBeGreaterThan(20);
+    expect(length(next, 0)).toBeCloseTo(length(m, ms), 3);
+    expect(length(next, 17)).toBeGreaterThan(0.5 * length(m, ms));
+  });
   it("follows the token while it moves, thinner the older it is, and nothing lies between the figures at rest", () => {
     for (const [a, b] of ways) {
       const m = retarget(steps, still(steps, a), 1e6, b);
@@ -202,14 +228,59 @@ describe("a result", () => {
   it("is not there before the token is, on the way from any step", () => {
     for (const id of ["stop", "verify"]) {
       const b = steps.findIndex((h) => h.stageId === id);
-      // From the steps before it: none of them has a result to take away.
-      for (const a of [0, 1]) {
+      for (const a of steps.keys()) {
+        // A result that is there already is another commit's: it goes before this one comes.
+        const [, , , , passed, failed] = stateAt(steps, a, 1);
+        const had = !!passed || !!failed;
         const m = retarget(steps, still(steps, a), 1e6, b);
-        for (let ms = 0; ms < m.lead + MEET * (m.lasts - m.lead); ms += 10)
-          expect(marks(sample(steps, m, ms))).toEqual([]);
+        const arrives = m.lead + MEET * (m.lasts - m.lead);
+        // From when the old one is gone, and until well after the token has come: a result follows its commit.
+        for (let ms = had ? arrives - 60 : 0; ms < arrives + 0.12 * (m.lasts - m.lead); ms += 10)
+          expect(marks(sample(steps, m, ms)), `${a} to ${id} at ${ms}`).toEqual([]);
         expect(marks(sample(steps, m, m.lasts)).length).toBeGreaterThan(0);
       }
     }
+  });
+  const gate = (v: readonly number[]) =>
+    (drawn(v).find((p) => p.id === "checks")?.shapes ?? []).filter((k) => k[2] === 1.6 && k[3] > 1);
+  it("the gate is drawn while it is shut, red for a failure, and down before anything passes it", () => {
+    const at = (id: string) =>
+      gate(
+        stateAt(
+          steps,
+          steps.findIndex((h) => h.stageId === id),
+          1,
+        ),
+      );
+    expect(at("stop").map((k) => k[6])).toEqual([INK.stop]);
+    expect(at("return").map((k) => k[6])).toEqual([INK.stop]);
+    expect(at("verify")).toEqual([]);
+    const beyond = placeOf("checks") + GATE;
+    for (const [a, b] of ways) {
+      const m = retarget(steps, still(steps, a), 1e6, b);
+      for (let ms = 0; ms <= m.lasts; ms += 10) {
+        const v = sample(steps, m, ms);
+        if ((v[1] ?? 0) + WAY.token > beyond - 8)
+          expect(gate(v), `${a} to ${b} at ${ms}`).toEqual([]);
+      }
+    }
+  });
+  it("a mark grows and goes: it is never there at once", () => {
+    // Of the state, because the camera may come to a mark that is there already.
+    const size = (v: readonly number[]) => Math.abs((v[4] ?? 0) - (v[5] ?? 0));
+    for (const [a, b] of ways) {
+      const m = retarget(steps, still(steps, a), 1e6, b);
+      for (let ms = 0; ms < m.lasts; ms += 16)
+        expect(
+          Math.abs(size(sample(steps, m, ms + 16)) - size(sample(steps, m, ms))),
+          `${a} to ${b} at ${ms}`,
+        ).toBeLessThan(0.15);
+    }
+    // And it is drawn as large as that, a failure as well as a pass.
+    const stop = steps.findIndex((h) => h.stageId === "stop");
+    const half = stateAt(steps, stop, 1).map((x, i) => (i === 5 ? 0.5 : x));
+    const widest = (v: readonly number[]) => Math.max(...marks(v).map((k) => k[2]));
+    expect(widest(half) / widest(stateAt(steps, stop, 1))).toBeCloseTo(0.5, 2);
   });
   it("the gate is shut until a pass, and the failure stays until the work comes again", () => {
     const [shut, passed, failed] = [3, 4, 5].map((k) =>

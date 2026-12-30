@@ -45,7 +45,6 @@ const stages = connected.stages.map((s) => {
 const refused = connected.refused;
 const rc = connected.repositoryCase;
 const files = proofs.artifacts;
-const sw = connected.switched;
 const short = (sha: string) => sha.slice(0, 7);
 /** How each recorded line reads: a command in weight, output muted, a failure in the denial colour. */
 const lineClass: Record<Line["kind"], string> = {

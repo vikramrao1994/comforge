@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { CONNECTED_CLIENTS, LANES, SHARED } from "../../app/utils/connected";
 import {
@@ -5,11 +7,13 @@ import {
   CLIENTS,
   campaignMethod,
   DEEPER,
+  FACTORY,
   HEADLINES,
   HERO,
   LAYERS,
   measuredFigures,
   PILLARS,
+  STACKS,
   TITLE,
 } from "../../app/utils/homepage";
 
@@ -99,8 +103,9 @@ describe("homepage content (utils/homepage.ts)", () => {
     // The negative result is linked beside the positive one, never left out.
     expect(CHAPTERS.proof.negative.to).toBe("/docs/benchmarks/e2e-001-diagnosis");
   });
-  it("leads with who builds and what decides what ships, and says what kind of thing Comforge is", () => {
-    expect(HERO.headline).toEqual(HEADLINES.assurance);
+  it("leads with the factory, says under it what decides what ships, and what kind of thing Comforge is", () => {
+    expect(HERO.headline).toEqual(HEADLINES.factory);
+    expect(HEADLINES.factory).toEqual(["Your agents. Your knowledge.", "Your software factory."]);
     expect(HEADLINES.assurance).toEqual(["Build with agents.", "Verify what ships."]);
     // Four pillars, each with a chapter of its own.
     expect(PILLARS.map((x) => [x.name, x.to])).toEqual([
@@ -120,7 +125,10 @@ describe("homepage content (utils/homepage.ts)", () => {
     ]);
     expect(HEADLINES.independence).toEqual(["Your tools. Your agents.", "No lock-in."]);
     expect(TITLE).toBe(HERO.headline.join(" "));
-    expect(HERO.kicker).toBe("Open-source automated software assurance");
+    expect(HERO.kicker).toBe("Open-source governed software factory");
+    // A map, not a list of what must be on: what is optional says so, and a person always decides.
+    expect(FACTORY.find((f) => f.part === "Coordination")?.need).toBe("optional");
+    expect(FACTORY.at(-1)).toMatchObject({ is: "A person reviews and merges", need: "always" });
     // The three ways in, early: Studio is one of them, optional and a preview.
     expect(HERO.surfaces.map((s) => s.label)).toEqual([
       "CLI",
@@ -129,9 +137,20 @@ describe("homepage content (utils/homepage.ts)", () => {
     ]);
     // What enforces a rule, and who merges, are on the first screen.
     expect(HERO.control).toEqual([
-      "Comforge delivers only what your checks passed.",
+      "Build with agents. Verify what ships.",
       "You review and merge.",
     ]);
+  });
+  it("shows only commands and packages that the guide beside them has", () => {
+    for (const x of STACKS) {
+      const page = readFileSync(path.resolve(__dirname, `../../../..${x.link.to}.md`), "utf8");
+      // The command and its subcommand; a ticket's number is the reader's.
+      expect(page, x.name).toContain(x.code.split(" ").slice(0, 3).join(" "));
+      for (const p of x.uses.match(/@comforge\/\w+/g) ?? [])
+        if (p !== "@comforge/mcp") expect(page, `${x.name}: ${p}`).toContain(p);
+      // `npx comforge` is the CLI's: a stack that shows it names the package that has it.
+      expect(x.uses).toContain("@comforge/cli");
+    }
   });
   it("qualifies no lock-in where it is said: independence and portable context, not zero cost", () => {
     expect(HERO.qualifier).toMatch(/one agent or provider/);
@@ -152,6 +171,8 @@ describe("homepage content (utils/homepage.ts)", () => {
     for (const lead of Object.values(CHAPTERS).map((c) => ("lead" in c ? c.lead : "")))
       expect(lead.split(/\s+/).length).toBeLessThanOrEqual(30);
     for (const word of [
+      "autonomous",
+      "hands-off",
       "automatically secure",
       "formally verified",
       "certified",

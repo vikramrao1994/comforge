@@ -335,3 +335,42 @@ test("when the device is lost in the middle of a movement the picture goes on fr
     expect(Math.abs((seen[i]?.x ?? 0) - (seen[i - 1]?.x ?? 0))).toBeLessThan(60);
   await plain(page);
 });
+
+test("what stands over the canvas goes with the movement: names travel, and a failure is said when it is seen", async ({
+  page,
+}) => {
+  await open(page);
+  await step(page, "Build");
+  await lit(page);
+  await page.waitForTimeout(1_800);
+  const seen = await page.evaluate(
+    () =>
+      new Promise<{ left: number; stop: boolean; lit: boolean; at: number }[]>((done) => {
+        const root = document.querySelector("[data-testid=stage]") as HTMLElement;
+        const tab = document.querySelector("#handoff-stop") as HTMLElement;
+        const out: { left: number; stop: boolean; lit: boolean; at: number }[] = [];
+        const t0 = performance.now();
+        const look = () => {
+          const name = [...root.querySelectorAll(".world-names span")].find(
+            (e) => e.textContent === "Coding agent",
+          ) as HTMLElement;
+          out.push({
+            left: Number.parseFloat(name.style.left),
+            stop: !!root.querySelector(".world-stop"),
+            lit: !!root.dataset.lit,
+            at: performance.now() - t0,
+          });
+          if (root.dataset.moving || out.length < 5) requestAnimationFrame(look);
+          else done(out);
+        };
+        tab.click();
+        requestAnimationFrame(look);
+      }),
+  );
+  // Under the canvas from its first frame, and not at the end of its way yet.
+  expect(seen.every((s) => s.lit)).toBe(true);
+  expect((seen[0]?.left ?? 0) - (seen.at(-1)?.left ?? 0)).toBeGreaterThan(20);
+  expect(seen[0]?.stop).toBe(false);
+  expect(seen.find((s) => s.stop)?.at ?? 0).toBeGreaterThan(700);
+  expect(seen.at(-1)?.stop).toBe(true);
+});

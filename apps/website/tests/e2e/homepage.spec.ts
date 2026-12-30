@@ -75,7 +75,7 @@ test.describe("layout", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      /Build with agents\.\s*Verify what ships\./,
+      /Your agents\. Your knowledge\.\s*Your software factory\./,
     );
     // Beside its scene the headline is large, not the whole screen: 56–80 px on a desktop.
     const size = await page
@@ -83,7 +83,7 @@ test.describe("layout", () => {
       .evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize));
     expect(size).toBeGreaterThanOrEqual(56);
     expect(size).toBeLessThanOrEqual(80);
-    for (const name of ["Get started", "See assurance in action", "CLI", "MCP server"])
+    for (const name of ["Get started", "See the factory in action", "CLI", "MCP server"])
       await expect(page.getByRole("link", { name, exact: true }).first()).toBeInViewport();
     await expect(page.getByRole("link", { name: "Studio, optional preview" })).toHaveAttribute(
       "href",
@@ -91,7 +91,7 @@ test.describe("layout", () => {
     );
     // What enforces, and who merges.
     await expect(page.getByTestId("hero-control")).toHaveText(
-      "Comforge delivers only what your checks passed. You review and merge.",
+      "Build with agents. Verify what ships. You review and merge.",
     );
     await expect(page.getByTestId("hero-control")).toBeInViewport();
     // No lock-in is qualified where it is said.
@@ -127,7 +127,7 @@ test.describe("layout", () => {
       await page.goto("/");
       const scene = page.getByTestId("context-scene");
       await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
-      for (const name of ["Get started", "See assurance in action"])
+      for (const name of ["Get started", "See the factory in action"])
         await expect(page.getByRole("link", { name, exact: true }).first()).toBeInViewport({
           ratio: 1,
         });
@@ -294,7 +294,7 @@ test.describe("ambient scene", () => {
     const running = async () =>
       (await ambientAnimations(page)).filter(([, , state]) => state === "running");
     if (!isMobile) await page.getByRole("link", { name: "Get started" }).hover();
-    await page.getByRole("link", { name: "See assurance in action" }).focus();
+    await page.getByRole("link", { name: "See the factory in action" }).focus();
     expect(await running()).toEqual([]);
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
     await page.setViewportSize({ width: 800, height: 700 });
@@ -427,12 +427,13 @@ test.describe("ambient scene", () => {
 });
 
 // The chapters in order (#203, #227 R3), each anchor the page had before still on the page.
-test("chapters read in order: assurance, adaptability, interoperability, the workflow, governance, evidence, Studio and the work itself, start", async ({
+test("chapters read in order: the parts, assurance, adaptability, interoperability, the workflow, governance, evidence, Studio and the work itself, start", async ({
   page,
 }) => {
   await page.goto("/");
   const ids = [
     "handoff",
+    "factory",
     "capabilities",
     "adaptability",
     "connected-agents",
@@ -457,8 +458,9 @@ test("chapters read in order: assurance, adaptability, interoperability, the wor
   for (const t of tops) expect(Number.isNaN(t)).toBe(false);
   expect([...tops].sort((a, b) => a - b)).toEqual(tops);
   await expect(page.locator("main h2")).toHaveText([
+    "Every part is yours to choose.",
     "Five independent questions. One commit.",
-    "Take the part you need.",
+    "Compose your own factory.",
     "Different agents. One engineering context.",
     "Change the harness. Keep the knowledge.",
     "Step through real runs.",
@@ -641,7 +643,7 @@ test.describe("the handoff scene", () => {
     test.setTimeout(60_000);
     await page.goto("/");
     await live(page);
-    await page.getByRole("link", { name: "See assurance in action" }).click();
+    await page.getByRole("link", { name: "See the factory in action" }).click();
     const play = page.getByTestId("scene-play");
     await expect(play).toHaveAttribute("aria-label", "Pause");
     await expect(scene(page)).toHaveAttribute("data-scene", "plan");
@@ -710,14 +712,21 @@ test.describe("the handoff scene", () => {
     expect(await stage(page).locator("svg").innerHTML()).toBe(held);
     await page.getByTestId("scene-play").click();
     await expect.poll(() => stage(page).locator("svg").innerHTML()).not.toBe(held);
-    // Stopped, the step comes to its rest, and nothing follows it.
-    await page.getByTestId("scene-stop").click();
+    // The hero's action goes on from a pause as well.
+    await page.getByTestId("scene-play").click();
+    await expect(page.getByTestId("scene-play")).toHaveAttribute("aria-label", "Go on");
+    await page.getByRole("link", { name: "See the factory in action" }).click();
+    await expect(page.getByTestId("scene-play")).toHaveAttribute("aria-label", "Pause");
+    // Stopped by keyboard, the step comes to its rest, nothing follows it, and the focus stays in the scene.
+    await page.getByTestId("scene-stop").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("scene-play")).toBeFocused();
     await rest(page);
     await page.waitForTimeout(3_600);
     await expect(scene(page)).toHaveAttribute("data-scene", "plan");
     await expect(page.getByTestId("scene-stop")).toHaveCount(0);
     // The hero's action is one press: it is not kept for the next visit.
-    await page.getByRole("link", { name: "See assurance in action" }).click();
+    await page.getByRole("link", { name: "See the factory in action" }).click();
     await expect(page.getByTestId("scene-play")).toHaveAttribute("aria-label", "Pause");
     await page.locator("header").getByRole("link", { name: "Workflows" }).click();
     await page.waitForURL(/\/workflows/);
@@ -813,7 +822,7 @@ test.describe("the handoff scene", () => {
     await page.goto("/");
     // The page itself is live (before that, a link can only go to its place), the scene is not.
     await expect(ambient(page)).toHaveAttribute("data-armed", "");
-    await page.getByRole("link", { name: "See assurance in action" }).click();
+    await page.getByRole("link", { name: "See the factory in action" }).click();
     await expect(scene(page)).toHaveAttribute("data-scene", "plan", { timeout: 10_000 });
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });
@@ -1205,10 +1214,6 @@ test.describe("connected agents", () => {
       "/docs/demos/connected-agents",
     );
     await expect(evidence).toContainText("not hosted models");
-    // Switching agents mid-task, as recorded, with the trial's contamination stated.
-    const switched = page.getByTestId("switched");
-    await expect(switched).toContainText("Codex continued from “continue DEMO-001” alone");
-    await expect(switched).toContainText("Codex also read a stray local draft");
     // The repository case says what it did not record.
     await expect(page.getByTestId("repository-case")).toContainText(
       "No connected review was recorded",
@@ -1330,16 +1335,12 @@ test.describe("without JavaScript", () => {
     page,
   }) => {
     await page.goto("/");
-    const frame = page.getByTestId("session-frame");
-    for (const text of [
-      "2 committed documents found",
-      "3 blocking findings",
-      "verify PASS",
-      "pull request #101",
-    ])
-      await expect(frame).toContainText(text);
-    // All of it is one link away.
-    await expect(frame.locator("a", { hasText: "Its transcript" })).toHaveCount(4);
+    // The session plays only with JavaScript: without it, the runs it was taken from.
+    await expect(page.getByTestId("session-transcripts").locator("a")).toHaveText([
+      "decision-search",
+      "security-blocked-regression",
+      "first-workflow",
+    ]);
     const model = page.getByTestId("model-example");
     await expect(model).toContainText("Counterexample: sent-twice, exit 1");
     await expect(model).toContainText("Proved in all 51 states of the model, exit 0");

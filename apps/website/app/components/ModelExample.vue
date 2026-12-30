@@ -12,19 +12,19 @@ const m = (data as unknown as { model: ModelCase }).model;
 <template>
   <figure class="model" data-testid="model-example">
     <div data-model="broken">
-      <h4 class="font-semibold text-highlighted">One guard missing</h4>
+      <h4 class="font-semibold text-highlighted">One guard taken out</h4>
       <ol class="model-steps">
         <li v-for="(s, i) in m.broken.steps" :key="i">{{ s.action }}<small v-if="s.sent"> · sent {{ s.sent }}×</small></li>
       </ol>
-      <p class="model-verdict text-error"><UIcon name="i-lucide-circle-x" class="size-4" aria-hidden="true" />Counterexample: {{ m.broken.property }}, exit 1</p>
+      <p class="model-verdict text-error"><UIcon name="i-lucide-circle-x" class="size-4" aria-hidden="true" />Counterexample: {{ m.broken.property }}</p>
     </div>
     <div data-model="fixed">
-      <h4 class="font-semibold text-highlighted">Repaired</h4>
+      <h4 class="font-semibold text-highlighted">As the example has it</h4>
       <code class="model-line">+ {{ m.repair }}</code>
       <p class="text-toned">Every order of events, then once more without each guard: {{ m.fixed.needed }} are needed and {{ m.fixed.redundant }} is redundant, as declared.</p>
-      <p class="model-verdict text-success"><UIcon name="i-lucide-circle-check" class="size-4" aria-hidden="true" />Proved in all {{ m.fixed.states }} states of the model, exit 0</p>
+      <p class="model-verdict text-success"><UIcon name="i-lucide-circle-check" class="size-4" aria-hidden="true" />Proved in all {{ m.fixed.states }} states of the model</p>
     </div>
-    <figcaption class="text-sm text-muted">Recorded: {{ m.id }}, {{ m.bounds }}, {{ m.engine }}, {{ m.packages }}. A proof of the model within these bounds, not of the code.</figcaption>
+    <figcaption class="text-sm text-muted">The rule: {{ m.says }}. Recorded: {{ m.id }}, {{ m.bounds }}, {{ m.engine }}, {{ m.packages }}. A proof of the model within these bounds, not of the code.</figcaption>
   </figure>
 </template>
 

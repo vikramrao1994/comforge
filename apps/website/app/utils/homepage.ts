@@ -3,8 +3,8 @@
  * data/benchmarks.json). `pages/index.vue` only places them; the visuals read recorded evidence
  * themselves (docs/contributing/website-frontend.md#homepage).
  *
- * The page tells one story (#239): agents build, independent checks decide what ships. Then the five layers of
- * that, how to take up a part of it, the agents it connects, real runs to step through, the rules, what was
+ * The page tells one story (#239): a governed software factory of your own. Its parts, the five questions of its
+ * quality control, how to take up a part of it, the agents it connects, real runs to step through, the rules, what was
  * measured, the optional Studio, and the way in. Each chapter is a heading, one sentence and one visual; the
  * depth is behind a disclosure or in the docs it links.
  */
@@ -72,8 +72,8 @@ export function campaignMethod(c: Campaign): { term: string; detail: string }[] 
 }
 
 /**
- * The headlines the page has had. `assurance` leads since #239, on the owner's request: who builds, and what
- * decides what ships. `context` led from #227 R3 until then, on the owner's request: the reader's
+ * The headlines the page has had. `factory` leads since #239 R2, on the owner's request: what a team has when it runs
+ * all of it. `assurance` says what makes the difference, and stands under it. `context` led from #227 R3 until then, on the owner's request: the reader's
  * agents change, and what their engineering knows does not. It is the brand headline
  * (docs/contributing/visual-identity.md#identity), shared with the README and the social card.
  * `brand` held that place from #162 until then. `independence` is the owner's positioning: vendor
@@ -83,6 +83,7 @@ export function campaignMethod(c: Campaign): { term: string; detail: string }[] 
  * (docs/reports/homepage-006.md#revision-2-positioning).
  */
 export const HEADLINES = {
+  factory: ["Your agents. Your knowledge.", "Your software factory."],
   assurance: ["Build with agents.", "Verify what ships."],
   context: ["Your agents change.", "Your engineering context stays."],
   brand: ["Your agents write code.", "Comforge makes the work hold together."],
@@ -90,18 +91,17 @@ export const HEADLINES = {
 } as const;
 
 /**
- * The hero. The category stays the kicker; the sentence is the promise in the order the page
- * then shows it (connect, carry, ship). "No lock-in" is qualified where it is said: it means
+ * The hero. The category stays the kicker; the sentence is what the whole does, from a change to its delivery. "No lock-in" is qualified where it is said: it means
  * independence from one agent or provider and context the repository owns, not zero migration
  * cost and not universal compatibility.
  */
 export const HERO = {
-  kicker: "Open-source automated software assurance",
-  headline: HEADLINES.assurance,
+  kicker: "Open-source governed software factory",
+  headline: HEADLINES.factory,
   /** The page's description (meta, social card) and the line under the headline. */
-  summary: "Independent assurance for your software, with shared engineering knowledge that moves across your tools, agents and workflows.",
-  /** Who decides, in one line: two readers of the page could not say who merges (#227, R3). */
-  control: ["Comforge delivers only what your checks passed.", "You review and merge."],
+  summary: "Build, validate, verify and deliver software through a governed engineering lifecycle, independent of any single agent, model or harness.",
+  /** What makes the difference, and who decides: two readers of the page could not say who merges (#227, R3). */
+  control: [HEADLINES.assurance.join(" "), "You review and merge."],
   /** The three ways in, said early: Studio is one of them and never required. */
   clients: "Works with, and how far each was verified:",
   surfaces: [
@@ -109,7 +109,7 @@ export const HERO = {
     { label: "MCP server", to: "/docs/getting-started/quickstart-mcp" },
     { label: "Studio, optional preview", to: "/desktop" },
   ],
-  qualifier: "No lock-in to one agent or provider: your context lives in your repository and its GitHub issues. Not zero migration cost, not universal compatibility.",
+  qualifier: "No lock-in to one agent or provider: your context lives in your repository. Not zero migration cost, not universal compatibility.",
 };
 
 /**
@@ -117,7 +117,7 @@ export const HERO = {
  * step, and which of it each recorded step uses.
  */
 export const CONTEXT = {
-  heading: "One engineering context",
+  heading: "One change through the factory",
   repository: "Stays in your repository",
   marked: "marked: used in this step",
   uses: {
@@ -136,9 +136,22 @@ export const CONTEXT = {
  */
 export const PILLARS = [
   { name: "Assurance", says: "Verify independently, with a record of each result.", to: "#capabilities" },
-  { name: "Adaptability", says: "Take one package or all of it, by your rules.", to: "#adaptability" },
+  { name: "Adaptability", says: "Choose your rules, checks and engines.", to: "#adaptability" },
   { name: "Interoperability", says: "Connect the agents, clients and CI you have.", to: "#connected-agents" },
   { name: "Shared knowledge", says: "Decisions and evidence outlive any session.", to: "#knowledge" },
+] as const;
+
+/**
+ * The factory's parts (issue #239, R2): what each is in Comforge, whether all of it needs it, and where it is shown. A map
+ * of what there is, not of what a repository must turn on.
+ */
+export const FACTORY = [
+  { part: "Instructions", is: "Specifications, decisions and policies in your repository", need: "yours", to: "#knowledge" },
+  { part: "Workers", is: "The agents you already use, one or several", need: "interchangeable", to: "#connected-agents" },
+  { part: "Coordination", is: "A dispatcher on your machine, Studio to watch it", need: "optional", to: "/docs/guides/local-dispatch" },
+  { part: "Quality control", is: "Architecture, security, tests, bounded models", need: "you choose which", to: "#capabilities" },
+  { part: "Traceability", is: "Digests, exact commits and a record of each result", need: "with governed delivery", to: "#workflow" },
+  { part: "Final decision", is: "A person reviews and merges", need: "always", to: "#governance" },
 ] as const;
 
 /**
@@ -155,9 +168,9 @@ export const LAYERS = [
 
 /** Three ways to take it up (components/pages: the adaptability chapter), each whole by itself. */
 export const STACKS = [
-  { name: "Only the checks", with: ["Architecture", "Hygiene", "Security"], uses: "@comforge/validation, as a library or in CI", code: "npx comforge architecture validate", link: { label: "Enforce your architecture", to: "/docs/guides/enforce-architecture" } },
-  { name: "Add a model", with: ["The checks", "Your bounded models"], uses: "@comforge/verification and an engine that you build", code: "npx comforge verification check --scope consumer", link: { label: "Check your own rules", to: "/docs/guides/verify-your-own-models" } },
-  { name: "Governed delivery", with: ["The checks", "Specification, evidence, pull request"], uses: "@comforge/cli, or @comforge/mcp from your client", code: "npx comforge start ACME-101 --issue 12", link: { label: "Quickstart", to: "/docs/getting-started/quickstart-cli" } },
+  { name: "Only the checks", with: ["Architecture", "Hygiene", "Security"], uses: "@comforge/validation as a library, or with @comforge/cli: a command for each", code: "npx comforge architecture validate", link: { label: "Enforce your architecture", to: "/docs/guides/enforce-architecture" } },
+  { name: "Add a model", with: ["The checks", "Your bounded models"], uses: "@comforge/cli, @comforge/verification and an engine you build", code: "npx comforge verification check --scope consumer", link: { label: "Check your own rules", to: "/docs/guides/verify-your-own-models" } },
+  { name: "Governed delivery", with: ["The checks", "Specification, evidence, pull request"], uses: "@comforge/cli, or @comforge/mcp from your client; Studio is optional", code: "npx comforge start ACME-101 --issue 12", link: { label: "Quickstart", to: "/docs/getting-started/quickstart-cli" } },
 ] as const;
 
 /** The page title: the headline as one line. */
@@ -165,20 +178,24 @@ export const TITLE = HERO.headline.join(" ");
 
 /** Each chapter's kicker, heading and lead, in page order. */
 export const CHAPTERS = {
+  factory: {
+    kicker: "The factory",
+    heading: "Every part is yours to choose.",
+  },
   capabilities: {
-    kicker: "Assurance",
-    heading: "Five independent questions. One commit.",
-    lead: "Each layer has its own evidence. One that is off or unfinished is never a pass.",
+    kicker: "Quality control",
+    heading: "Five questions, five kinds of evidence.",
+    lead: "Each picture is its own example. A layer that is off or unfinished is never a pass.",
   },
   adaptability: {
     kicker: "Adaptability",
-    heading: "Take the part you need.",
-    lead: "Every package works by itself. Add a layer when it earns its place.",
+    heading: "Compose your own factory.",
+    lead: "Take one library into the CI you have, or run the whole lifecycle.",
   },
   session: {
     kicker: "Watch it work",
     heading: "The work itself, not a promise.",
-    lead: "The released Studio window, then the CLI, re-recorded by CI.",
+    lead: "The released Studio window, then the CLI.",
     replay: "The recorded terminal session",
   },
   connected: {
@@ -193,11 +210,13 @@ export const CHAPTERS = {
   knowledge: {
     kicker: "Shared knowledge",
     heading: "Change the harness. Keep the knowledge.",
-    lead: "Decisions, specifications, policies and evidence stay in your repository and its governed records. Compatible tools retrieve them without the previous agent's conversation.",
+    lead: "Decisions, specifications, policies and evidence stay in your repository and its records. Compatible tools need no earlier conversation.",
     found: "Found and cited, not remembered.",
     search: "Search is lexical and works offline. A host can add semantic ranking.",
     link: { label: "Find past decisions", to: "/docs/guides/find-decisions" },
     hybrid: { label: "Hybrid retrieval", to: "/docs/guides/hybrid-retrieval" },
+    recipe: { label: "The recipe", to: "/docs/recipes/12-knowledge-retrieval" },
+    demo: { label: "A recorded fallback", to: "/docs/demos/hybrid-sdk" },
   },
   workflow: {
     kicker: "Interactive workflow",
@@ -209,7 +228,7 @@ export const CHAPTERS = {
   studio: {
     kicker: "Comforge Studio · developer preview",
     heading: "An optional window on the same work.",
-    lead: "Approve the exact specification, follow each agent, answer its questions. Local, and never required.",
+    lead: "Approve the exact specification, follow each agent, answer its questions. Never required.",
     link: { label: "Download and verify", to: "/desktop#download" },
   },
   governance: {

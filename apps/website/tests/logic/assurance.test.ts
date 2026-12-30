@@ -15,9 +15,7 @@ describe("the model on the homepage", () => {
     const m = buildModelCase(read);
     expect(m.broken.property).toBe("sent-twice");
     expect(m.broken.steps.map((s) => s.sent)).toEqual([0, 1, 1, 2]);
-    expect([m.fixed.states, m.fixed.transitions, m.fixed.needed, m.fixed.redundant]).toEqual([
-      51, 82, 3, 1,
-    ]);
+    expect(m.fixed).toEqual({ states: 51, needed: 3, redundant: 1 });
     expect(m.packages).toBe("verification 0.2.0, cli 0.31.0");
     // What was repaired is what the public example has.
     expect(read("examples/verification-consumer/models/src/download.blood")).toContain(m.repair);

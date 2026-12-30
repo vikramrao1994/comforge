@@ -49,12 +49,12 @@ async function onKey(e: KeyboardEvent) {
           <div v-if="turn" :key="turn.id">
             <p class="flex items-center gap-3 text-xl font-semibold text-highlighted"><AgentAvatar :identity="identity(turn.runner ?? 'custom')" :size="44" aria-hidden="true" />{{ turn.who }}</p>
             <p class="mt-2 text-toned">{{ turn.did }}</p>
-            <p class="mt-1 text-sm text-muted">{{ turn.live ? "A real session." : "A stand-in, not a hosted model." }} {{ turn.flaw }}</p>
+            <p class="mt-1 text-sm text-muted">{{ turn.live ? "A real session in this trial." : "A stand-in, not a hosted model." }} {{ turn.flaw }}</p>
           </div>
         </Transition>
       </div>
       <div class="ledger-kept">
-        <p class="font-semibold text-highlighted">In the repository and its issues</p>
+        <p class="font-semibold text-highlighted">What stays</p>
         <ul>
           <li v-for="r in records" :key="r.id" :data-record="r.id" :data-state="stateOf(r.id).id">
             <span>{{ r.kind }}</span> <code v-if="stateOf(r.id).id !== 'missing'">{{ r.ref }}{{ r.state ? ` · ${r.state}` : "" }}</code> <small>{{ stateOf(r.id).says }}</small>
@@ -64,7 +64,7 @@ async function onKey(e: KeyboardEvent) {
     </div>
     <p class="sr-only" role="status">{{ used && turn ? `${turn.who}. ${turn.did}` : "" }}</p>
     <figcaption class="mt-3 text-sm text-muted">
-      Recorded trial: one task, three coding agents, a synthetic GitHub. <a :href="`https://github.com/vikramrao1994/comforge/blob/main/${source}`" class="underline underline-offset-2">The record</a>.
+      Recorded trial: one task, three coding agents, a synthetic GitHub, one computer: until the pull request the commits and their results were there. <a :href="`https://github.com/vikramrao1994/comforge/blob/main/${source}`" class="underline underline-offset-2">The record</a>.
       <span data-testid="per-client">{{ SHARED.own.label }} {{ SHARED.own.detail }}</span>
     </figcaption>
   </figure>

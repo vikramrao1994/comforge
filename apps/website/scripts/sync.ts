@@ -30,12 +30,7 @@ import { buildAdoption, type CatalogInput } from "../lib/adoption";
 import { AssuranceProblem, buildModelCase } from "../lib/assurance";
 import { type GuidedEvidence, guidedRows } from "../lib/benchmarks";
 import { compareRegisterSchema } from "../lib/compare";
-import {
-  buildConnected,
-  buildRepositoryCase,
-  buildSwitch,
-  ConnectedProblem,
-} from "../lib/connected";
+import { buildConnected, buildRepositoryCase, ConnectedProblem } from "../lib/connected";
 import { buildDesktop } from "../lib/desktop";
 import {
   ASSET_DIR,
@@ -774,7 +769,7 @@ export const STATIC_PAGES = [
   {
     route: "/",
     title: "Comforge",
-    text: "Build with agents. Verify what ships. Open-source automated software assurance for the coding agents you already use: a recorded Comforge Studio tour and terminal session, agents sharing one repository's decisions, policies, specifications, files and evidence, a workflow playground of recorded runs, architecture and security rules enforced by code, measured benchmark evidence and a setup prompt.",
+    text: "Your agents. Your knowledge. Your software factory. Open source and governed, for the coding agents you already use: a recorded Comforge Studio tour and terminal session, agents sharing one repository's decisions, policies, specifications, files and evidence, a workflow playground of recorded runs, architecture and security rules enforced by code, measured benchmark evidence and a setup prompt.",
   },
   {
     route: "/workflows",
@@ -1071,10 +1066,9 @@ export function generate(): {
   try {
     const connected = buildConnected(read);
     const repositoryCase = buildRepositoryCase(read);
-    const switched = buildSwitch(read);
     files.set(
       "data/connected.json",
-      `${JSON.stringify({ ...connected, page: docRoute(connected.transcript), repositoryCase, switched }, null, 2)}\n`,
+      `${JSON.stringify({ ...connected, page: docRoute(connected.transcript), repositoryCase }, null, 2)}\n`,
     );
   } catch (e) {
     if (!(e instanceof ConnectedProblem)) throw e;

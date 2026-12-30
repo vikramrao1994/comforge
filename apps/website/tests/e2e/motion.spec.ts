@@ -18,9 +18,8 @@ test.describe("progressive enhancement", () => {
     await expect(page.locator("h1")).toBeVisible();
     // Every homepage scene reads as rendered on the server; evidence detail is in native
     // disclosures, which open without JavaScript.
-    await expect(page.getByTestId("session-frame")).toContainText("pull request #101");
     await page.getByTestId("session-disclosure").locator("summary").click();
-    await expect(page.getByTestId("session-frame")).toBeVisible();
+    await expect(page.getByTestId("session-transcripts")).toBeVisible();
     await expect(page.getByTestId("validation-verdicts")).toContainText("exit 4");
     await expect(page.getByTestId("ambient-field")).not.toHaveAttribute("data-armed");
     await expect(page.getByTestId("context-flow")).not.toHaveAttribute("data-armed");

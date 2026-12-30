@@ -49,11 +49,20 @@ const was = computed(() => trail(STEPS, move.value, moment.value));
 const shapes = () => drawn(view.value, 2, was.value).flatMap((p) => p.shapes);
 const paused = ref(false);
 let timer: ReturnType<typeof setTimeout> | null = null;
+/** When what the timer waits for is due: a pause keeps what is left of it. */
+let due = 0;
+let left = 0;
+function wait(then: () => void, ms: number) {
+  due = performance.now() + ms;
+  timer = setTimeout(then, ms);
+}
 
 /** Nothing comes after the step on screen. */
 function quiet() {
   if (timer) clearTimeout(timer);
   timer = null;
+  // The Stop button goes with the playing: its focus stays beside it.
+  if (document.activeElement?.matches("[data-testid=scene-stop]")) root.value?.querySelector<HTMLElement>("[data-testid=scene-play]")?.focus();
   playing.value = paused.value = false;
 }
 /** Where nobody sees it, or nobody wants it to move: whole at once, and nothing is left to run or to draw. */
@@ -90,13 +99,13 @@ function choose(i: number) {
   show(i, true);
 }
 function schedule(ms = DWELL_MS) {
-  timer = setTimeout(() => {
+  wait(() => {
     // Started off screen (the hero's action, on a phone), or left since: nothing goes on unseen.
     if (!visible.value || at.value >= SCENES.length - 1) return rest();
     show(at.value + 1, false);
     if (at.value < SCENES.length - 1) return schedule();
     // It plays until the last step has moved: until then the button holds it.
-    timer = setTimeout(quiet, move.value.lasts);
+    wait(quiet, move.value.lasts);
   }, ms);
 }
 /** Play from the first step to the last, once; pressed again it holds everything where it is, and then goes on. */
@@ -104,13 +113,14 @@ function play() {
   if (paused.value) {
     paused.value = false;
     go();
-    if (at.value < SCENES.length - 1) schedule(Math.max(600, DWELL_MS - elapsed.value));
-    else timer = setTimeout(quiet, move.value.lasts - elapsed.value);
+    if (at.value < SCENES.length - 1) schedule(left);
+    else wait(quiet, left);
     return;
   }
   if (playing.value) {
     if (timer) clearTimeout(timer);
     timer = null;
+    left = Math.max(0, due - performance.now());
     paused.value = true;
     return hold();
   }
@@ -143,7 +153,7 @@ onMounted(() => {
     (n) => {
       if (n === 0) return;
       asked.value = 0;
-      if (!playing.value) play();
+      if (!playing.value || paused.value) play();
     },
     { immediate: true },
   );
@@ -155,7 +165,7 @@ onBeforeUnmount(quiet);
   <figure id="handoff" ref="root" class="context-scene plate scroll-mt-24" data-testid="context-scene" :data-scene="scene.id">
     <figcaption class="flex flex-wrap items-baseline justify-between gap-x-3">
       <span class="font-semibold tracking-tight text-highlighted max-[359px]:sr-only sm:text-xl">{{ CONTEXT.heading }}</span>
-      <span class="text-xs text-toned">One recorded run, not live</span>
+      <span class="text-xs text-toned">One recorded run, a scripted agent</span>
     </figcaption>
 
     <!-- The steps before what they show: read and tabbed in that order. -->
@@ -174,13 +184,13 @@ onBeforeUnmount(quiet);
           @click="choose(i)"
         >{{ s.stage }}</button>
       </div>
-      <UButton color="neutral" variant="ghost" class="min-h-11 min-w-11 shrink-0 justify-center" :icon="playing && !paused ? 'i-lucide-pause' : finished ? 'i-lucide-rotate-ccw' : 'i-lucide-play'" :aria-label="paused ? 'Go on' : playing ? 'Pause' : finished ? 'Replay from the first step' : 'Play, step by step'" :disabled="!mounted" data-testid="scene-play" @click="play" />
+      <UButton color="neutral" variant="ghost" class="min-h-11 min-w-11 shrink-0 justify-center" :icon="playing && !paused ? 'i-lucide-pause' : finished ? 'i-lucide-rotate-ccw' : 'i-lucide-play'" :aria-label="reduced && mounted ? 'Show the last step' : paused ? 'Go on' : playing ? 'Pause' : finished ? 'Replay from the first step' : 'Play, step by step'" :disabled="!mounted" data-testid="scene-play" @click="play" />
       <UButton v-if="playing" color="neutral" variant="ghost" class="min-h-11 min-w-11 shrink-0 justify-center" icon="i-lucide-square" aria-label="Stop" data-testid="scene-stop" @click="stop" />
     </div>
 
     <div id="handoff-panel" role="tabpanel" :aria-labelledby="`handoff-${scene.id}`">
       <!-- Covered by the canvas the SVG rests. If WebGPU fails it is drawn again at the moment that it is then. -->
-      <HandoffWorld :scenes="SCENES" :scene="scene" :view="lit ? end : view" :was="lit ? [] : was" class="mt-2 sm:mt-3" :data-moving="!over() || undefined" :data-lit="lit || undefined" data-testid="stage">
+      <HandoffWorld :scenes="SCENES" :scene="scene" :view="view" :rest="lit ? end : null" :was="was" class="mt-2 sm:mt-3" :data-moving="!over() || undefined" :data-lit="lit || undefined" data-testid="stage">
         <canvas v-if="wanted" ref="canvas" class="stage-canvas" />
       </HandoffWorld>
       <!-- What stays, under every step: the same four things, the ones this step uses marked. -->
@@ -210,7 +220,7 @@ onBeforeUnmount(quiet);
           <p class="text-toned"><b class="text-highlighted">{{ s.stage }}.</b> {{ saidOf(s) }} {{ s.text }} {{ s.next }}</p>
         </li>
       </ol>
-      <p class="pb-2 text-muted">Transcript: <template v-for="r in runs" :key="r.run"><NuxtLink :to="r.source" no-prefetch class="underline underline-offset-4">{{ r.run }}</NuxtLink>{{ " " }}</template></p>
+      <p class="pb-2 text-muted">No model took part: the agent's changes are scripted, on a synthetic GitHub. Transcript: <template v-for="r in runs" :key="r.run"><NuxtLink :to="r.source" no-prefetch class="underline underline-offset-4">{{ r.run }}</NuxtLink>{{ " " }}</template></p>
     </details>
   </figure>
 </template>

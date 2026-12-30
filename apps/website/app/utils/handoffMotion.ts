@@ -289,7 +289,7 @@ export function thing(x: number, role: Role, mark: number, failed: boolean): Sha
   if (role === "request") return [ground, [x, 100, 31, 42, 7, 0, INK.panel], [x - 11, 100, 2.4, 20, 2.4, 0, INK.line], [x - 11, 80, 6, 6, 6, 0, INK.line], [x - 11, 121, 6, 6, 6, 0, INK.line], [x + 11, 104, 2.4, 16, 2.4, 0, INK.line], [x + 5, 86, 7, 2.4, 2.4, 0, INK.line], [x + 11, 121, 6, 6, 6, 0, INK.line]];
   if (role === "checks") {
     const tick: Shape[] = failed
-      ? [[x, 100, 14, 3.4, 3.4, 45, INK.stop], [x, 100, 14, 3.4, 3.4, -45, INK.stop]]
+      ? [[x, 100, 14 * mark, 3.4 * mark, 3.4, 45, INK.stop], [x, 100, 14 * mark, 3.4 * mark, 3.4, -45, INK.stop]]
       : [[x - 7 * mark, 101 + 3 * mark, 8 * mark, 3.4 * mark, 3.4, 45, INK.ok], [x + 5 * mark, 101 - 2 * mark, 14 * mark, 3.4 * mark, 3.4, -48, INK.ok]];
     // A gate: two posts, a beam, and a window that shows a mark or nothing.
     return [ground, [x - 34, 104, 5, 40, 3, 0, INK.line], [x + 34, 104, 5, 40, 3, 0, INK.line], [x, 66, 39, 6, 4, 0, INK.line], [x, 101, 26, 22, 8, 0, INK.panel], ...(mark > 0 ? tick : [])];

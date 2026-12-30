@@ -73,7 +73,7 @@ test("the adoption chapter's install command is the quickstart's first command, 
 test("the homepage's actions lead to the setup prompt and the handoff", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/start");
-  const see = page.getByRole("link", { name: "See assurance in action" });
+  const see = page.getByRole("link", { name: "See the factory in action" });
   await expect(see).toHaveAttribute("href", "#handoff");
   await see.click();
   await expect(page.getByTestId("context-scene")).toBeInViewport();
