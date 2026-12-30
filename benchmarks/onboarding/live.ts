@@ -180,7 +180,7 @@ function usage(client: string, text: string) {
     };
   }
   if (client === "codex") {
-    const u = all.findLast((e) => e.type === "turn.completed")?.usage ?? {};
+    const u = all.filter((e) => e.type === "turn.completed").at(-1)?.usage ?? {};
     return {
       model: null,
       tokens_in: u.input_tokens ?? null,
@@ -217,7 +217,7 @@ async function session(client: string, arm: Arm, n: number) {
   ];
   const started = Date.now();
   const r = await new Promise<{ code: number | null; text: string; timedOut: boolean }>((done) => {
-    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+    const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
     for (const k of Object.keys(env))
       if (/^(GITHUB_TOKEN|GH_TOKEN|CLAUDECODE|CLAUDE_CODE_)/.test(k)) delete env[k];
     const child = spawn(program, args, { cwd: dir, env, stdio: ["ignore", "pipe", "ignore"] });
