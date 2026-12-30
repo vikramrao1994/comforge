@@ -13,6 +13,7 @@ import { readWorkingConfig } from "../config.js";
 import { fail } from "../errors.js";
 import { childEnv } from "../runtime.js";
 import { loadValidation } from "./validation.js";
+import { buildModels, checkModels, listModels, RUN_SCHEMA as MODEL_RUN_SCHEMA, renderModels, } from "./verificationModels.js";
 /**
  * `comforge verification`: what an optional, experimental model checker finds out about models of
  * Comforge and about this repository's dependency graph.
@@ -22,8 +23,9 @@ import { loadValidation } from "./validation.js";
  * every repository. The command line names what is checked, never the configuration: a changed
  * configuration cannot take a check away from an owner's gate. Whatever is not a proof is no success.
  */
-export const VERIFICATION_ACTIONS = ["doctor", "check", "compare"];
-export const VERIFICATION_SCOPES = ["graph", "policy", "dispatcher", "all"];
+export const VERIFICATION_ACTIONS = ["doctor", "list", "check", "compare", "build"];
+/** `all` is what it was before a repository could bring models of its own: `consumer` is asked by name. */
+export const VERIFICATION_SCOPES = ["graph", "policy", "dispatcher", "all", "consumer"];
 const PACKAGE = "@comforge/verification";
 export const RUN_SCHEMA = "comforge-verification-run/v1";
 const REQUIRED = [
@@ -38,6 +40,13 @@ const REQUIRED = [
     "QUESTIONS",
     "exitStatus",
     "graphSays",
+    "parseModels",
+    "readModels",
+    "readSources",
+    "createModelEngine",
+    "buildModelEngine",
+    "modelExitStatus",
+    "modelRunOutcome",
 ];
 const defaultLoader = {
     resolve: () => import.meta.resolve(PACKAGE),
@@ -106,24 +115,29 @@ const MANIFESTS = [
     "go.work",
 ];
 const SOURCE = /\.(?:[cm]?[jt]sx?|rs|go)$/;
+function sameContent(root, file, entry) {
+    let bytes;
+    try {
+        if (!lstatSync(path.join(root, file)).isFile())
+            return false;
+        bytes = readFileSync(path.join(root, file));
+    }
+    catch {
+        return false;
+    }
+    return blobId(bytes, entry) === entry.id;
+}
+/** What Git would call these bytes, in the kind of name that the entry has. */
+const blobId = (bytes, entry) => createHash(entry.id.length === 64 ? "sha256" : "sha1")
+    .update(`blob ${bytes.byteLength}\0`)
+    .update(bytes)
+    .digest("hex");
 /**
  * Whether what was read is what the commit has: by the contents of each file that was used, not by what Git
  * says of the tree. A file whose line ends Git converts is refused as well, because it is another content.
  */
 function compareWithCommit(root, tree, read) {
-    const same = (file, entry) => {
-        let bytes;
-        try {
-            if (!lstatSync(path.join(root, file)).isFile())
-                return false;
-            bytes = readFileSync(path.join(root, file));
-        }
-        catch {
-            return false;
-        }
-        const hash = createHash(entry.id.length === 64 ? "sha256" : "sha1");
-        return hash.update(`blob ${bytes.byteLength}\0`).update(bytes).digest("hex") === entry.id;
-    };
+    const same = (file, entry) => sameContent(root, file, entry);
     const none = { gaps: [], tolerated: [] };
     const odd = [...tree.keys()].filter((f) => UNPRINTABLE.test(f)).length;
     if (odd > 0)
@@ -225,7 +239,58 @@ async function ask(rt, o) {
     const head = git(["rev-parse", "--verify", "HEAD^{commit}"]);
     if (!head)
         return fail("git-failed", "the repository has no commit to verify");
+    // Read before it is used, so that a report cannot name another repository than the commit's.
+    const configBytes = () => {
+        try {
+            return readFileSync(path.join(root, "comforge.config.json"));
+        }
+        catch {
+            return Buffer.alloc(0);
+        }
+    };
+    const configBefore = configBytes();
     const config = readWorkingConfig(root);
+    if (!configBefore.equals(configBytes()))
+        return fail("git-failed", "comforge.config.json changed while it was read; run it again");
+    const treeOf = () => commitFiles((args) => rt.run("git", args, { cwd: root, env: { ...childEnv(rt.env), GIT_NO_REPLACE_OBJECTS: "1" } }));
+    const own = {
+        v,
+        root,
+        head,
+        config,
+        configFile: { name: "comforge.config.json", bytes: configBefore },
+        commit: () => {
+            const tree = treeOf();
+            if (!tree || git(["rev-parse", "--verify", "HEAD^{commit}"]) !== head)
+                return null;
+            return {
+                paths: [...tree.keys()],
+                holds: (f, bytes) => {
+                    const entry = tree.get(f);
+                    return entry?.mode.startsWith("100") === true && blobId(bytes, entry) === entry.id;
+                },
+            };
+        },
+        ...(o.enginesFile !== undefined && { enginesFile: o.enginesFile }),
+        ...(o.modelEngine && { engine: o.modelEngine }),
+        ...(o.signal && { signal: o.signal }),
+    };
+    if (o.action === "list")
+        return listModels(own);
+    if (o.action === "build") {
+        if (!o.archive || !o.out)
+            return fail("usage", "verification build [ENGINE] --archive FILE --out FILE");
+        return buildModels(own, {
+            archive: path.resolve(rt.cwd, o.archive),
+            out: path.resolve(rt.cwd, o.out),
+            ...(o.build !== undefined && { engine: o.build }),
+        });
+    }
+    if (o.action === "check" && (o.models || o.scope === "consumer")) {
+        if (o.scope !== undefined && o.scope !== "consumer")
+            return fail("usage", "--model names models of this repository: --scope consumer");
+        return checkModels(own, o.models ?? null);
+    }
     const chosen = config.verification.engine;
     const options = {
         checkout: root,
@@ -302,12 +367,12 @@ async function ask(rt, o) {
         const graph = (await val.exportArchitectureGraph(repo, loaded));
         // What was read must be what the commit has. Git's own opinion of the tree can be bent by its settings, an
         // index flag, a replaced object or a moment's change, so contents are compared, after they were read.
-        const tree = commitFiles((args) => rt.run("git", args, { cwd: root, env: { ...childEnv(rt.env), GIT_NO_REPLACE_OBJECTS: "1" } }));
+        const tree = treeOf();
         if (!tree)
             return { problem: "the files of the commit could not be listed" };
         if (git(["rev-parse", "--verify", "HEAD^{commit}"]) !== head)
             return { problem: "the commit changed while it was read; run it again" };
-        const own = compareWithCommit(root, tree, {
+        const read = compareWithCommit(root, tree, {
             policies: [LABEL, "comforge.config.json"],
             // Whatever file the policy names for an analyzer decides what an import means as well.
             named: stringsIn(loaded.policy.analyzers),
@@ -315,10 +380,10 @@ async function ask(rt, o) {
             used: graph.edges.flatMap((e) => e.to !== undefined && e.resolution === "resolved" ? [e.to] : []),
             roots: loaded.policy.domains.map((d) => d.root),
         });
-        if (own.problem)
-            return { problem: own.problem };
-        const projection = v.projectGraph(graph, loaded.policy, own);
-        const hostGaps = own.gaps;
+        if (read.problem)
+            return { problem: read.problem };
+        const projection = v.projectGraph(graph, loaded.policy, read);
+        const hostGaps = read.gaps;
         return { hostGaps, val, repo, loaded, graph, projection };
     };
     const question = (q, graph) => engine.verify({
@@ -438,6 +503,8 @@ async function ask(rt, o) {
 const MARK = { proved: "proved", counterexample: "COUNTEREXAMPLE" };
 /** Human rendering; `--json` prints the result itself. */
 export function renderVerification(result) {
+    if (result.schema === MODEL_RUN_SCHEMA)
+        return renderModels(result);
     const lines = [
         `comforge verification ${String(result.action)}: ${String(result.outcome ?? result.state)} (advisory, experimental)`,
     ];

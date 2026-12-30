@@ -88,7 +88,7 @@ interface Parsed {
  * Flags that may be given more than once. Each value is kept whole: `--expect-test` takes one
  * full test identity, commas and all. In the `--flag=value` form the value may start with `--`.
  */
-const REPEATABLE_FLAGS = new Set(["--expect-test"]);
+const REPEATABLE_FLAGS = new Set(["--expect-test", "--model"]);
 
 const VALUE_FLAGS = new Set([
   "--grant",
@@ -108,6 +108,7 @@ const VALUE_FLAGS = new Set([
   "--graph",
   "--seed",
   "--cases",
+  "--archive",
   "--template",
   "--outcome",
   "--status",
@@ -338,7 +339,7 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
   consumer: ["--rollback", "--execute", "--write"],
   hygiene: ["--policy", "--graph"],
   architecture: ["--policy", "--graph"],
-  verification: ["--scope", "--seed", "--cases"],
+  verification: ["--scope", "--seed", "--cases", "--model", "--archive", "--out"],
   security: ["--policy", "--base", "--head", "--sarif", "--require-trusted-policy", "--reason"],
   knowledge: [
     "--rebuild",
@@ -715,17 +716,35 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
     }
     case "verification": {
       const action = p.positional[0] ?? "";
-      if (!(VERIFICATION_ACTIONS as readonly string[]).includes(action) || p.positional.length > 1)
+      if (
+        !(VERIFICATION_ACTIONS as readonly string[]).includes(action) ||
+        p.positional.length > (action === "build" ? 2 : 1)
+      )
         fail("usage", `verification <${VERIFICATION_ACTIONS.join("|")}>`);
       if (action !== "compare" && (p.flags.has("--seed") || p.flags.has("--cases")))
         fail("usage", "--seed and --cases apply to verification compare");
-      if (action === "doctor" && p.flags.has("--scope"))
-        fail("usage", "verification doctor takes no --scope");
+      if (!["check", "compare"].includes(action) && p.flags.has("--scope"))
+        fail("usage", `verification ${action} takes no --scope`);
+      if (action !== "check" && p.flags.has("--model"))
+        fail("usage", "--model applies to verification check");
+      if (action !== "build" && (p.flags.has("--archive") || p.flags.has("--out")))
+        fail("usage", "--archive and --out apply to verification build");
+      // Every one that was named: a gate must not lose a model because the flag was given twice.
+      const models = p.lists
+        .get("--model")
+        ?.flatMap((m) => m.split(","))
+        .map((m) => m.trim())
+        .filter(Boolean);
+      if (models?.length === 0) fail("usage", "--model takes one or more model ids, with commas");
       return verification(rt, {
         action: action as (typeof VERIFICATION_ACTIONS)[number],
         ...(str(p, "--scope") !== undefined && { scope: str(p, "--scope") }),
         ...(str(p, "--seed") !== undefined && { seed: str(p, "--seed") }),
         ...(str(p, "--cases") !== undefined && { cases: str(p, "--cases") }),
+        ...(models && { models }),
+        ...(str(p, "--archive") !== undefined && { archive: str(p, "--archive") }),
+        ...(str(p, "--out") !== undefined && { out: str(p, "--out") }),
+        ...(p.positional[1] !== undefined && { build: p.positional[1] }),
       });
     }
     case "security": {

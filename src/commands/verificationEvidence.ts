@@ -22,7 +22,11 @@ export async function verificationEvidence(
     loader?: { resolve(specifier: string): string; load(specifier: string): Promise<unknown> };
   },
 ): Promise<VerificationClaims | null> {
-  if (!text.includes('"comforge-verification-report/v1"')) return null;
+  if (
+    !text.includes('"comforge-verification-report/v1"') &&
+    !text.includes('"comforge-model-run/v1"')
+  )
+    return null;
   // Off is off: nothing of the package is loaded, also not to read what somebody attached.
   if (!options.enabled)
     return {

@@ -7,7 +7,7 @@ import type { CommandResult } from "./lifecycle.ts";
  * tooling sets it in each version PR (tooling/release/packages.ts `versionConstant`), and
  * test/version.test.ts fails when it differs from package.json.
  */
-export declare const PACKAGE_VERSION = "0.30.0";
+export declare const PACKAGE_VERSION = "0.31.0";
 /** What each command does, for `--help`, `capabilities` and documentation. One table, one truth. */
 export declare const COMMANDS: readonly [{
     readonly name: "init";
@@ -131,9 +131,9 @@ export declare const COMMANDS: readonly [{
     readonly dryRunByDefault: false;
 }, {
     readonly name: "verification";
-    readonly usage: "verification <doctor|check|compare> [--scope graph|policy|dispatcher|all] [--seed N] [--cases N]";
-    readonly summary: "Experimental and off by default (optional @comforge/verification and an engine the owner builds and pins): an independent oracle for domain rules and cycles, and bounded models of policy changes and the dispatcher. check needs --scope; compare asks both engines the same graphs. proved is said of a model within stated bounds. Advisory: it approves nothing, and whatever is not a proof exits 4, a counterexample 1.";
-    readonly writes: "none";
+    readonly usage: "verification <doctor|list|check|compare|build> [--scope graph|policy|dispatcher|all|consumer] [--model ID,ID] [--seed N] [--cases N] [--archive FILE --out FILE]";
+    readonly summary: "Experimental and off by default (optional @comforge/verification and an engine the owner builds and pins): an independent oracle for domain rules and cycles, and bounded models of policy changes and the dispatcher. check needs --scope; compare asks both engines the same graphs. A repository can bring models of its own (comforge.models.json): list shows them, --scope consumer or --model asks about them with the engine that the owner registered for their sources, build makes that engine and registers nothing. proved is said of a model within stated bounds. Advisory: it approves nothing, and whatever is not a proof exits 4, a counterexample 1.";
+    readonly writes: "none; build writes the file named by --out";
     readonly dryRunByDefault: false;
 }, {
     readonly name: "security";

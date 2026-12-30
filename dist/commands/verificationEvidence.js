@@ -9,7 +9,8 @@ import { loadVerification } from "./verification.js";
  * report cannot be read, never what it might mean. Nothing is run.
  */
 export async function verificationEvidence(text, options) {
-    if (!text.includes('"comforge-verification-report/v1"'))
+    if (!text.includes('"comforge-verification-report/v1"') &&
+        !text.includes('"comforge-model-run/v1"'))
         return null;
     // Off is off: nothing of the package is loaded, also not to read what somebody attached.
     if (!options.enabled)
