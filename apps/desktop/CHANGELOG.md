@@ -6,6 +6,21 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.15
+
+Reports about a repository's own models (issue #236). A developer preview, like 0.1.14.
+
+- **If you update from 0.1.13 or earlier**, stop every dispatcher on this computer first, in Studio and
+  in a terminal, and let no agent work ([why](#0114)). From 0.1.14 this is not needed.
+- **The bundled engine** is CLI 0.31.0 with dispatcher 0.10.0 and validation 0.8.0. Only the CLI is new.
+- **Repository › Verification** also opens the report that `comforge verification check --scope consumer
+  --json` wrote about models that a repository brings itself. Each shows its answer, its bounds, what is
+  taken for granted, and which guards are needed, redundant or not as declared.
+- **What a report does not say** is said: the models that were not asked in that run, that names and
+  bounds are the repository's own words, and that Studio does not check the report's digests.
+- **A long counterexample** lists its first 500 steps. The step buttons still reach all of them.
+- Studio still does not run the model checker. No permission, timer or network request was added.
+
 ## 0.1.14
 
 A safer start of an agent, on the published engine (issue #232). A developer preview, like 0.1.13.
