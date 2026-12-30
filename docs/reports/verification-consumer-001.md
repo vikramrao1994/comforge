@@ -87,9 +87,10 @@ Existing users: 15 command lines gave the same output and exit status with the o
 
 ## Release
 
-Prepared here as the campaign `verification-consumer-001`. The candidates are `@comforge/verification` 0.2.0, then `@comforge/cli` 0.31.0, whose peer it is, then `@comforge/mcp` 0.25.0,
-which depends on that CLI exactly and reads the new reports. No other package changes. **Nothing is published yet:** that follows the merge, green
-CI and the owner's approval of each release run. Studio's reader is in this change; Studio 0.1.15 follows once the packages can be installed.
+**Published on 30 December 2026** as the campaign `verification-consumer-001`: `@comforge/verification` 0.2.0, then `@comforge/cli` 0.31.0, whose peer it
+is, then `@comforge/mcp` 0.25.0, which depends on that CLI exactly and reads the new reports. No other package changed. Each was read back from npm: its
+files are those of its release tag, and its provenance names that tag and commit ([records](../../releases/records/)). Studio 0.1.15 carries that CLI and the
+reader of these reports.
 
 To adopt it: raise the three pins together, write `comforge.models.json`, run both runners until they agree, then remove the old one
 ([guide](../guides/verify-your-own-models.md#if-you-already-have-a-runner-of-your-own)).
