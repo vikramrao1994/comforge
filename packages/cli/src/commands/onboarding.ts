@@ -61,7 +61,7 @@ import { sha256 } from "../repository.ts";
 import { guardedRuntime, type Runtime } from "../runtime.ts";
 import { parseSkillsManifest, SKILLS, SKILLS_MANIFEST, skillFile, skillState } from "../skills.ts";
 import { PACKAGE_VERSION, resolvesNextToCli } from "./agent.ts";
-import { NEEDS_CARGO, type PolicyChoice, planInit } from "./init.ts";
+import { ANALYZER_FAILED, NEEDS_CARGO, type PolicyChoice, planInit } from "./init.ts";
 import type { CommandResult } from "./lifecycle.ts";
 import { VALIDATION_PEER_VERSION, type ValidationLoader } from "./validation.ts";
 
@@ -367,7 +367,19 @@ export function inspectOnboarding(
         },
         languages: s.report.repository.languages,
         layout: s.report.repository.layout,
-        ambiguity: s.report.repository.ambiguity,
+        ambiguity: [
+          ...s.report.repository.ambiguity,
+          ...(s.baseUnknown
+            ? [
+                `the configuration on ${s.baseRef} is not in this partial clone: git fetch, then look again`,
+              ]
+            : []),
+          ...(s.otherBase
+            ? [
+                `the remote's default branch names ${s.otherBase} as the trusted base, this checkout ${s.baseRef}`,
+              ]
+            : []),
+        ],
       },
       /** Doctor's own state, read without the network. */
       state: s.report.state,
@@ -596,11 +608,13 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
         reasonCode:
           p.state === "unavailable"
             ? "VALIDATION_PACKAGE_MISSING"
-            : text === NEEDS_CARGO
-              ? "NEEDS_CARGO"
-              : planned.analyzable
-                ? "NO_SOURCE_DOMAINS"
-                : "NO_ANALYZER_LANGUAGE",
+            : text === ANALYZER_FAILED
+              ? "ANALYZER_FAILED"
+              : text === NEEDS_CARGO
+                ? "NEEDS_CARGO"
+                : planned.analyzable
+                  ? "NO_SOURCE_DOMAINS"
+                  : "NO_ANALYZER_LANGUAGE",
         rationale: text,
         command:
           p.state === "unavailable"

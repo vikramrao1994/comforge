@@ -16,7 +16,7 @@ import { publicUrl } from "../src/commands/init.ts";
 import { computePlan } from "../src/commands/onboarding.ts";
 import { estimateTokens } from "../src/orientation.ts";
 import { sha256 } from "../src/repository.ts";
-import { spawnRun } from "../src/runtime.ts";
+import { guardedRuntime, spawnRun } from "../src/runtime.ts";
 import { baseConfig } from "./harness.ts";
 import { dispose, GO, kinds, type Repo, RUST, repo, TS, tree } from "./onboardingFixture.ts";
 
@@ -213,7 +213,17 @@ describe("nothing private is repeated", () => {
     ])
       expect(text).not.toContain("s3cret");
     expect(JSON.stringify(await local.makePlan("--profile", "assurance"))).not.toContain("up.git");
-    expect(publicUrl("https://example.invalid/b.git")).toBe("https://example.invalid/b.git");
+    const at = (user: string, rest: string) => [user, rest].join("@");
+    for (const [url, shown] of [
+      [at("https://u:pa", at("s3cret", "h.invalid/x")), "an address on h.invalid"],
+      [`gcrypt::${at("https://u:s3cret", "h.invalid/x")}`, "an address that is not shown"],
+      [at("https://u:TOK/s3cret", "h.invalid/x"), "an address that is not shown"],
+      ["ext::ssh -i /private/key h", "an address that is not shown"],
+      [at("git", "h.invalid:a/b.git"), "an address on h.invalid"],
+      ["/srv/up.git", "a path on this computer"],
+      ["", "none"],
+    ] as const)
+      expect(publicUrl(url)).toBe(shown);
   });
 });
 
@@ -243,7 +253,86 @@ describe("whose authority", () => {
   });
 });
 
+describe("which base, and what is known of it", () => {
+  const names = (branch: string, mode?: string) => {
+    const c = baseConfig() as { repository: object; security?: object };
+    return JSON.stringify({
+      ...c,
+      repository: { ...c.repository, baseBranch: branch },
+      ...(mode ? { security: { ...c.security, authorization: { mode } } } : {}),
+    });
+  };
+  test("a release branch with a committed base of its own is accepted, and the difference is said", async () => {
+    const r = repo({ ...GO, "comforge.config.json": names("main") });
+    r.git("update-ref", "refs/remotes/origin/main", "HEAD");
+    r.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+    r.git("checkout", "--quiet", "-b", "release");
+    r.write("comforge.config.json", names("release"));
+    r.git("commit", "--quiet", "-am", "release");
+    r.git("update-ref", "refs/remotes/origin/release", "HEAD");
+    const o = (await r.cli("orient", "--task", "fix the crash")).json;
+    const gaps = o.missing.map((m: { id: string }) => m.id);
+    expect(gaps).toContain("base-differs");
+    expect(gaps).not.toContain("trusted-base");
+    expect((await r.cli("onboarding", "inspect")).json.repository.ambiguity.join()).toContain(
+      "origin/main",
+    );
+  });
+
+  test("a configuration that a partial clone does not hold is unknown, not absent", async () => {
+    const r = repo({ ...GO, "comforge.config.json": names("main") });
+    r.write("comforge.config.json", `${names("main")}\n`);
+    r.git("commit", "--quiet", "-am", "newer");
+    r.git("update-ref", "refs/remotes/origin/main", "HEAD");
+    const blob = r.git("rev-parse", "HEAD:comforge.config.json");
+    r.git("reset", "--quiet", "--hard", "HEAD~1");
+    rmSync(path.join(r.dir, ".git/objects", blob.slice(0, 2), blob.slice(2)), { force: true });
+    const o = (await r.cli("orient", "--task", "fix the crash")).json;
+    const gap = o.missing.find((m: { id: string }) => m.id === "trusted-base");
+    expect([gap.status, gap.detail]).toEqual(["unknown", expect.stringContaining("partial clone")]);
+    expect(o.permissions.writes).toBe("refused");
+  });
+
+  test("the caller's own Git settings stay in force beside the guard's", async () => {
+    const r = repo(GO);
+    const seen: Record<string, string | undefined>[] = [];
+    guardedRuntime({
+      ...r.rt,
+      env: {
+        ...r.rt.env,
+        GIT_CONFIG_COUNT: "1",
+        GIT_CONFIG_KEY_0: "safe.directory",
+        GIT_CONFIG_VALUE_0: "*",
+      },
+      run: (_c, _a, o) => {
+        seen.push(o.env ?? {});
+        return { status: 0, stdout: "", stderr: "", timedOut: false };
+      },
+    }).run("git", [], {
+      cwd: r.dir,
+      env: { GIT_CONFIG_KEY_0: "safe.directory", GIT_CONFIG_VALUE_0: "*" },
+    });
+    expect(seen[0]).toMatchObject({
+      GIT_CONFIG_COUNT: "4",
+      GIT_CONFIG_KEY_0: "safe.directory",
+      GIT_CONFIG_KEY_1: "core.fsmonitor",
+    });
+  });
+});
+
 describe("what a person has is kept or named", () => {
+  test("a decision about a text that cannot be read is not remembered, and spoils nothing", async () => {
+    const file = ".claude/skills/comforge-history/SKILL.md";
+    const r = repo({ ...GO, [file]: "mine\n" });
+    chmodSync(path.join(r.dir, file), 0);
+    const keep = ["--keep", "comforge-history", "--write"];
+    const update = () => r.cli("agent", "skills", "update", "--client", "claude-code", ...keep);
+    expect((await update()).json.next.join()).toContain("cannot be read");
+    chmodSync(path.join(r.dir, file), 0o644);
+    expect((await update()).code).toBe(0);
+    expect(kinds(await r.makePlan("--profile", "connected"))[file]).toBe("keep:SKILL_KEPT");
+  });
+
   test("a manifest's name that is a link or another file is not written to", async () => {
     const at = ".claude/skills/comforge-skills.json";
     const linked = repo(GO);
@@ -297,7 +386,7 @@ describe("what a person has is kept or named", () => {
       await apply(r);
       expect(r.read(file)).toBe(text);
     }
-    const odd = repo({ "package.json": "null\n" });
+    const odd = repo({ ...TS, "package.json": "null\n" });
     expect((await odd.cli("onboarding", "inspect")).code).toBe(0);
     expect((await odd.cli("onboarding", "plan", "--profile", "connected")).code).toBe(0);
   });

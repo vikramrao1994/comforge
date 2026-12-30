@@ -262,13 +262,22 @@ type ScaffoldFn = (...args: unknown[]) => unknown;
 export const NEEDS_CARGO =
   "reading a Rust workspace starts cargo, which takes settings from the folder; run it yourself in a repository you trust";
 
-/** A remote's address without its credentials; a path of this computer is not repeated. */
-export const publicUrl = (url: string): string =>
-  url === ""
-    ? "none"
-    : /^(?:file:|[./~]|[A-Za-z]:)/.test(url)
-      ? "a path on this computer"
-      : url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, "$1").replace(/[?#].*$/, "");
+/** Where a remote is, by its host alone: everything else in an address can be a credential or a path. */
+export const publicUrl = (url: string): string => {
+  if (url === "") return "none";
+  const scp = /^[^\s/@:]+@([A-Za-z0-9.-]+):(?!:)/.exec(url);
+  if (scp) return `an address on ${scp[1]}`;
+  if (/^(?:https?|ssh|git):\/\//i.test(url))
+    try {
+      const { hostname } = new URL(url);
+      if (/^[A-Za-z0-9.-]+$/.test(hostname)) return `an address on ${hostname}`;
+    } catch {}
+  return /^(?:file:|[./~]|[A-Za-z]:[\\/])/.test(url)
+    ? "a path on this computer"
+    : "an address that is not shown";
+};
+export const ANALYZER_FAILED =
+  "the analyzer could not read this repository's files; comforge architecture plan says more";
 
 async function planPolicies(
   root: string,
@@ -319,16 +328,23 @@ async function planPolicies(
       out.push({ kind, path: file, state: "unsupported", written: false, notes: [NEEDS_CARGO] });
       continue;
     }
-    const scaffold = (
-      kind === "architecture"
-        ? await (v.scaffoldArchitecture as ScaffoldFn)(repo, languages)
-        : kind === "hygiene"
-          ? (v.scaffoldHygiene as ScaffoldFn)(repo, languages, [
-              ...out.filter((p) => p.state === "absent" || p.state === "exists").map((p) => p.path),
-              file,
-            ])
-          : (v.scaffoldSecurity as ScaffoldFn)(repo, languages)
-    ) as { text?: string; notes?: string[]; reason?: string };
+    let scaffold: { text?: string; notes?: string[]; reason?: string };
+    try {
+      scaffold = (
+        kind === "architecture"
+          ? await (v.scaffoldArchitecture as ScaffoldFn)(repo, languages)
+          : kind === "hygiene"
+            ? (v.scaffoldHygiene as ScaffoldFn)(repo, languages, [
+                ...out
+                  .filter((p) => p.state === "absent" || p.state === "exists")
+                  .map((p) => p.path),
+                file,
+              ])
+            : (v.scaffoldSecurity as ScaffoldFn)(repo, languages)
+      ) as typeof scaffold;
+    } catch {
+      scaffold = { reason: ANALYZER_FAILED };
+    }
     out.push(
       scaffold.text === undefined
         ? {

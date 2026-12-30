@@ -70,6 +70,9 @@ export interface LocalState {
   baseDigest: string | null;
   /** The working copy names another base than the committed configuration does. */
   baseMoved: boolean;
+  /** What the remote's default branch names instead, or null. */
+  otherBase: string | null;
+  baseUnknown: boolean;
   report: OnboardingReport;
   /** present, absent, or unknown: a `gh` login is only asked about by doctor. */
   credential: "present" | "absent" | "unknown";
@@ -110,24 +113,28 @@ export function readLocalState(
     ? gitRun(rt, root, ["show", `refs/remotes/${baseRef}:${CONFIG_FILE}`])
     : null;
   /**
-   * The working copy only says where the base is. When the remote's default branch, or else the commit
-   * that is checked out, has a configuration that names another base, an uncommitted edit has moved it:
-   * then nothing is trusted here, and that is said.
+   * The working copy only says where the base is, so an uncommitted edit cannot move it: the committed
+   * configuration has to name the same. Where the remote's default branch names another one, both can be
+   * meant (a release branch with a base of its own); governed writes accept that, and here it is said.
    */
-  const namesAnotherBase = (): boolean => {
-    if (!working) return false;
-    const { remote, baseBranch } = working.repository;
-    for (const at of [`refs/remotes/${remote}/HEAD`, "HEAD"]) {
-      const r = gitRun(rt, root, ["show", `${at}:${CONFIG_FILE}`]);
-      if (r.status !== 0) continue;
-      try {
-        const own = parseConfig(r.stdout, at).repository;
-        return own.remote !== remote || own.baseBranch !== baseBranch;
-      } catch {}
+  const named = (at: string): string | null => {
+    const r = gitRun(rt, root, ["show", `${at}:${CONFIG_FILE}`]);
+    try {
+      const own = r.status === 0 ? parseConfig(r.stdout, at).repository : null;
+      return own ? `${own.remote}/${own.baseBranch}` : null;
+    } catch {
+      return null;
     }
-    return false;
   };
-  const baseMoved = namesAnotherBase();
+  const byDefault = working ? named(`refs/remotes/${working.repository.remote}/HEAD`) : null;
+  const committed = working ? (named("HEAD") ?? byDefault) : null;
+  const baseMoved = committed !== null && committed !== baseRef;
+  const otherBase = !baseMoved && byDefault !== null && byDefault !== baseRef ? byDefault : null;
+  /** The base has the file, and a partial clone does not have its content. */
+  const baseUnknown =
+    shown !== null &&
+    shown.status !== 0 &&
+    read(["ls-tree", "--name-only", `refs/remotes/${baseRef}`, "--", CONFIG_FILE]) !== null;
   const trustedText = shown?.status === 0 && !baseMoved ? shown.stdout : null;
   let trusted: ComforgeConfig | null = null;
   try {
@@ -181,6 +188,8 @@ export function readLocalState(
     baseCommit,
     baseDigest: trustedText === null ? null : sha256(trustedText),
     baseMoved,
+    otherBase,
+    baseUnknown,
     report,
     credential,
   };

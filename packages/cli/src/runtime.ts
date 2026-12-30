@@ -103,15 +103,18 @@ export function guardedRuntime(rt: Runtime): Runtime {
     ["core.hooksPath", "/dev/null"],
     ["protocol.allow", "never"],
   ] as const;
+  // After what the caller passes the same way (a container's safe.directory, for example).
+  const given = Number(rt.env.GIT_CONFIG_COUNT);
+  const first = Number.isSafeInteger(given) && given > 0 ? given : 0;
   const guard: Record<string, string> = {
     GIT_NO_LAZY_FETCH: "1",
     GIT_ALLOW_PROTOCOL: "none",
     GIT_OPTIONAL_LOCKS: "0",
-    GIT_CONFIG_COUNT: String(settings.length),
+    GIT_CONFIG_COUNT: String(first + settings.length),
   };
   settings.forEach(([key, value], i) => {
-    guard[`GIT_CONFIG_KEY_${i}`] = key;
-    guard[`GIT_CONFIG_VALUE_${i}`] = value;
+    guard[`GIT_CONFIG_KEY_${first + i}`] = key;
+    guard[`GIT_CONFIG_VALUE_${first + i}`] = value;
   });
   return {
     ...rt,

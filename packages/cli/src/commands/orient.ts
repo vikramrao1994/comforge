@@ -44,7 +44,8 @@ function area(s: LocalState, task: string) {
   // Without a manifest no area is known, and the repository's own commands are still its checks.
   const checks = (s.working?.validation.commands ?? []).slice(0, 6).map((c) => ({
     kind: "check" as const,
-    source: `${c.name}: ${c.run.join(" ")}`.slice(0, 160),
+    // Its name only: the arguments can hold a credential.
+    source: `${c.name} (validation.commands in comforge.config.json)`,
     freshness: "live" as const,
   }));
   if (!rel) {
@@ -180,10 +181,12 @@ export async function orient(rt: Runtime, options: OrientOptions): Promise<Comma
   else if (!s.trusted)
     missing.push({
       id: "trusted-base",
-      status: "absent",
-      detail: s.baseMoved
-        ? `this checkout's uncommitted configuration names ${s.baseRef} as the base, and the committed one names another: neither is trusted here`
-        : `the configuration is not on ${s.baseRef}, as last fetched: a local draft`,
+      status: s.baseUnknown ? "unknown" : "absent",
+      detail: s.baseUnknown
+        ? `the configuration on ${s.baseRef} is not in this partial clone, and nothing is fetched here`
+        : s.baseMoved
+          ? `this checkout's uncommitted configuration names ${s.baseRef} as the base, and the committed one names another: neither is trusted here`
+          : `the configuration is not on ${s.baseRef}, as last fetched: a local draft`,
       fallback: "the owner reviews and merges it",
     });
   if (s.changes === null)
@@ -192,6 +195,13 @@ export async function orient(rt: Runtime, options: OrientOptions): Promise<Comma
       status: "unknown",
       detail: "Git could not compare the working tree",
       fallback: "git status",
+    });
+  if (s.otherBase)
+    missing.push({
+      id: "base-differs",
+      status: "unknown",
+      detail: `the remote's default branch names ${s.otherBase} as the trusted base, and this checkout names ${s.baseRef}`,
+      fallback: "ask the owner which one holds before a governed write",
     });
   let facts: OrientationFact[] = [];
   // Where code is, and a task that is no engineering question, gain nothing from old decisions.

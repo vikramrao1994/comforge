@@ -200,6 +200,10 @@ describe("comforge orient", () => {
     const o = (await r.cli("orient", "--task", "fix the crash when the list is empty")).json;
     expect(o.facts.some((f: { kind: string }) => f.kind === "check")).toBe(true);
     expect(o.missing.map((m: { id: string }) => m.id)).toContain("routing-manifest");
+    const run = (baseConfig() as { validation: { commands: { run: string[] }[] } }).validation
+      .commands[0]?.run;
+    // A command by its name: its arguments can hold a credential.
+    expect(JSON.stringify(o.facts)).not.toContain(run?.join(" "));
     expect(o.next).not.toContain("comforge context --task");
   });
 

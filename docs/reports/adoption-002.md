@@ -87,7 +87,7 @@ not tuned on this set afterwards; a next attempt needs a new one.
 ## What reviews found
 
 Three agents that had not seen the work reviewed it: trust and races, the interface, and a first-time
-consumer. They reported 45 items. Fixed, each with a test where it can regress:
+consumer. They reported 45 items, and a second round nine. Fixed, each with a test where it can regress:
 
 - **A folder could start a program.** A Git setting of an untrusted folder ran a command during `inspect` and
   `plan`, through a missing object, a file monitor or `cargo`. Git now gets no program, hook or transport
@@ -101,9 +101,14 @@ consumer. They reported 45 items. Fixed, each with a test where it can regress:
 - **Studio** called nothing "Local draft", led the assurance path to an agent step, and did not say what was
   written where the person was.
 
+The trust reviewer then attacked the corrected version: 13 of its 16 findings were gone, three partly, and the
+corrections had six defects of their own, among them a check's arguments in an orientation. Those are fixed
+and tested too; this last round was not reviewed again.
+
 Not changed: changing an option on `/start` still replaces an edited prompt, as the page says. An audit still
 lists an unmerged setup among its findings. Which base a governed write trusts is decided as before this
-change; the review asked the question for writes and did not test it.
+change: a committed configuration may name another base than the remote's default branch does. An
+orientation now says so; whether writes should refuse it is a question for the owner.
 
 ## Verified
 

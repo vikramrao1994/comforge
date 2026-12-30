@@ -92,7 +92,7 @@ export function agentSkills(
       files.push(rel);
     }
     const decided = rows
-      .filter((r) => r.state === "customized" && o.keep.includes(r.skill.name))
+      .filter((r) => r.state === "customized" && r.digest && o.keep.includes(r.skill.name))
       .map((r) => ({ name: r.skill.name, digest: r.digest as string }));
     const ours = rows.filter(
       (r) => r.state === "current" || ["create", "update", "replace"].includes(r.action),
@@ -171,6 +171,11 @@ export function agentSkills(
         rows.some((r) => !["none", "keep", "decide"].includes(r.action))
           ? ["review the changes, then rerun with --write"]
           : []),
+        ...rows
+          .filter((r) => r.state === "customized" && !r.digest)
+          .map(
+            (r) => `${r.rel} cannot be read: it is kept, and a decision about it is not remembered`,
+          ),
         ...(files.length > 0 ? ["review the files like code and commit them"] : []),
       ],
     },
