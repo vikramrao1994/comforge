@@ -1,0 +1,8 @@
+comforge verification check: proved (advisory, experimental)
+  acme-download/v1: proved
+    asked: a download link gives its document at most once, only to its owner and never after it expired
+    within: links 1, requests 2
+    51 states, 82 transitions, all of them; 22 ms
+    engine: acme-models 1.0.0, contained by bubblewrap
+    guards: 3 needed, 1 redundant, of 4 as declared
+  not asked: acme-quota/v1

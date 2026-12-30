@@ -98,6 +98,7 @@ Per-package references are the package READMEs: [cli](../packages/cli/README.md)
   [evidence history](demos/evidence-history.md) · [first workflow](demos/first-workflow.md) ·
   [parallel agents](demos/parallel-agents.md) · [interrupted recovery](demos/interrupted-recovery.md) ·
   [security regression blocked](demos/security-blocked-regression.md) ·
+  [one change, blocked and repaired](demos/assurance-loop.md) ·
   [accidental push stopped](demos/tool-call-hook.md) · [artifact exchange](demos/artifact-exchange.md) ·
   [connected agents](demos/connected-agents.md)
 - **Benchmarks**: every measurement with its unit, versions and limits
@@ -195,6 +196,7 @@ reports: [documentation-001](reports/documentation-001.md), [documentation-002](
 [homepage-005](reports/homepage-005.md),
 [homepage-008](reports/homepage-008.md),
 [homepage-009](reports/homepage-009.md),
+[homepage-010](reports/homepage-010.md),
 [homepage-007](reports/homepage-007.md),
 [homepage-006](reports/homepage-006.md)
 

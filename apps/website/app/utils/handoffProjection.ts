@@ -22,7 +22,7 @@ export interface Handoff {
 
 /** The recorded MCP clients that only read and write records; any other runner builds. */
 const CLIENTS = new Set(["planner", "reviewer", "reader"]);
-const roleOf = (p: Party): Role => (p.kind !== "agent" ? p.kind : CLIENTS.has(p.runner ?? "") ? "client" : "coder");
+export const roleOf = (p: Party): Role => (p.kind !== "agent" ? p.kind : CLIENTS.has(p.runner ?? "") ? "client" : "coder");
 
 export const handoffOf = (s: Scene): Handoff => ({
   runId: s.evidence?.run ?? "",
@@ -47,6 +47,6 @@ export const OUTCOMES: Record<Outcome, string> = {
 export const wordOf = (s: Scene) => s.word ?? OUTCOMES[s.outcome];
 /** The drawing in words, for who does not see it: who, to whom, what, and where it is now. */
 export function saidOf(s: Scene): string {
-  const end = s.outcome === "blocked" ? `Stopped at ${s.boundary?.label}, not reached.` : s.outcome === "unknown" ? `${s.boundary?.label ?? "Not recorded"}.` : `${wordOf(s)}.`;
+  const end = s.outcome === "blocked" ? (s.to.kind === "checks" ? `Stopped there: ${s.boundary?.label}.` : `Stopped at ${s.boundary?.label}, not reached.`) : s.outcome === "unknown" ? `${s.boundary?.label ?? "Not recorded"}.` : `${wordOf(s)}.`;
   return `${s.from.who} to ${s.to.who}: ${s.object.label}. ${end}`;
 }

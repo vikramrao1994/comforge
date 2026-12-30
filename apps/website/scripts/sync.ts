@@ -27,14 +27,10 @@ import {
   guidedInconsistencies,
 } from "../../../tooling/benchmarks/guided";
 import { buildAdoption, type CatalogInput } from "../lib/adoption";
+import { AssuranceProblem, buildModelCase, buildRunOutcome } from "../lib/assurance";
 import { type GuidedEvidence, guidedRows } from "../lib/benchmarks";
 import { compareRegisterSchema } from "../lib/compare";
-import {
-  buildConnected,
-  buildRepositoryCase,
-  buildSwitch,
-  ConnectedProblem,
-} from "../lib/connected";
+import { buildConnected, buildRepositoryCase, ConnectedProblem } from "../lib/connected";
 import { buildDesktop } from "../lib/desktop";
 import {
   ASSET_DIR,
@@ -51,6 +47,7 @@ import {
   svgSize,
   THEMES,
 } from "../lib/diagrams";
+import { buildLedger, KnowledgeProblem } from "../lib/knowledge";
 import { markdownProblems, parseMarkdown, walk as walkTree } from "../lib/markdown";
 import { buildMedia } from "../lib/media";
 import { buildProofs, type Ref } from "../lib/proofs";
@@ -772,7 +769,7 @@ export const STATIC_PAGES = [
   {
     route: "/",
     title: "Comforge",
-    text: "Your agents change. Your engineering context stays. An open-source engineering harness for the coding agents you already use: a recorded Comforge Studio tour and terminal session, agents sharing one repository's decisions, policies, specifications, files and evidence, a workflow playground of recorded runs, architecture and security rules enforced by code, measured benchmark evidence and a setup prompt.",
+    text: "Your agents. Your knowledge. Your software factory. Open source and governed, for the coding agents you already use: a recorded Comforge Studio tour and terminal session, agents sharing one repository's decisions, policies, specifications, files and evidence, a workflow playground of recorded runs, architecture and security rules enforced by code, measured benchmark evidence and a setup prompt.",
   },
   {
     route: "/workflows",
@@ -1069,10 +1066,9 @@ export function generate(): {
   try {
     const connected = buildConnected(read);
     const repositoryCase = buildRepositoryCase(read);
-    const switched = buildSwitch(read);
     files.set(
       "data/connected.json",
-      `${JSON.stringify({ ...connected, page: docRoute(connected.transcript), repositoryCase, switched }, null, 2)}\n`,
+      `${JSON.stringify({ ...connected, page: docRoute(connected.transcript), repositoryCase }, null, 2)}\n`,
     );
   } catch (e) {
     if (!(e instanceof ConnectedProblem)) throw e;
@@ -1092,6 +1088,36 @@ export function generate(): {
   } catch (e) {
     if (!(e instanceof ScenarioProblem)) throw e;
     problems.push(`workflow playground: ${e.message}`);
+  }
+  // The homepage's knowledge ledger (#239, R1): the recorded switch between three agents, each record as a turn left it.
+  try {
+    files.set("data/knowledge.json", `${JSON.stringify(buildLedger(read), null, 2)}\n`);
+  } catch (e) {
+    if (!(e instanceof KnowledgeProblem)) throw e;
+    problems.push(`homepage knowledge: ${e.message}`);
+  }
+  // The homepage's bounded model (#239): the engine's two recorded answers, refused unless they say what is shown.
+  try {
+    const model = buildModelCase(read);
+    files.set("data/assurance.json", `${JSON.stringify({ model })}\n`);
+    // What the evidence chapter says of it, without the rest.
+    const { id, bounds, engine, packages, source, broken } = model;
+    const told = {
+      id,
+      bounds,
+      engine,
+      packages,
+      source,
+      broken,
+      fixed: { states: model.fixed.states },
+    };
+    files.set(
+      "data/outcomes.json",
+      `${JSON.stringify({ model: told, run: buildRunOutcome(read) }, null, 2)}\n`,
+    );
+  } catch (e) {
+    if (!(e instanceof AssuranceProblem)) throw e;
+    problems.push(`homepage model: ${e.message}`);
   }
   // The desktop application: release records and captures, checked against each other and against
   // the committed image files; and the update feed installed applications ask.

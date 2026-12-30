@@ -4,14 +4,15 @@
 // in utils/homepage.ts; each visual reads recorded evidence itself; facts come from the generator.
 // Every anchor the page had before #203 still lands on the content it names.
 import benchmarks from "../../.generated/data/benchmarks.json";
-import { type Campaign, CHAPTERS, CLIENTS, campaignMethod, DEEPER, HERO, measuredFigures, TITLE } from "~/utils/homepage";
+import outcomes from "../../.generated/data/outcomes.json";
+import { type Campaign, CHAPTERS, CLIENTS, campaignMethod, DEEPER, FACTORY, HERO, measuredFigures, outcomesOf, PILLARS, STACKS, TITLE } from "~/utils/homepage";
 
 const { site, repository } = useSite();
 useSeoMeta({
   title: TITLE,
-  description: `${HERO.summary} ${HERO.keep}`,
+  description: HERO.summary,
   ogTitle: `Comforge — ${TITLE}`,
-  ogDescription: `${HERO.summary} ${HERO.keep}`,
+  ogDescription: HERO.summary,
   ogType: "website",
 });
 useHead({ titleTemplate: "Comforge — %s" });
@@ -23,16 +24,20 @@ const tabs = [
   { label: "Governed changes", code: site.install.governed },
 ];
 const measured = measuredFigures(v, condition);
+const OUTCOMES = outcomesOf(outcomes);
 const method = campaignMethod(benchmarks.guided as unknown as Campaign);
 
+const factory = ref<HTMLElement | null>(null);
 const capabilities = ref<HTMLElement | null>(null);
+const adaptability = ref<HTMLElement | null>(null);
 const connected = ref<HTMLElement | null>(null);
+const knowledge = ref<HTMLElement | null>(null);
 const workflow = ref<HTMLElement | null>(null);
 const studio = ref<HTMLElement | null>(null);
 const governance = ref<HTMLElement | null>(null);
 const proof = ref<HTMLElement | null>(null);
 const start = ref<HTMLElement | null>(null);
-useReveal([capabilities, connected, workflow, governance, studio, proof, start]);
+useReveal([factory, capabilities, adaptability, connected, knowledge, workflow, governance, proof, studio, start]);
 /** The second action goes to the scene, and plays it: counted, so that a press before the scene is live is kept. */
 const asked = useState("comforge-handoff-asked", () => 0);
 
@@ -44,8 +49,9 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
 </script>
 
 <template>
-  <div>
-    <!-- 1. The claim, and the work that shows it: one repository, six recorded steps. -->
+  <!-- Large text: a long word breaks before it makes its column, and so the page, wider than the screen. -->
+  <div class="wrap-anywhere">
+    <!-- 1. The claim, the four pillars, and the work that shows it: six recorded steps of one run. -->
     <section class="ambient-scene relative isolate overflow-hidden border-b border-default" aria-labelledby="hero-title">
       <AmbientField />
       <div class="hero-grid grid-band pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
@@ -58,16 +64,19 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
             {{ HERO.headline[0] }}<br><span class="text-toned">{{ HERO.headline[1] }}</span>
           </h1>
           <!-- The smallest phones show the scene in the first screen instead of the second half of each. -->
-          <p class="mt-3 max-w-[46ch] text-toned sm:mt-6 sm:text-xl">{{ HERO.summary }} <span class="max-[359px]:hidden">{{ HERO.keep }}</span></p>
+          <p class="max-[359px]:sr-only mt-3 max-w-[46ch] text-toned sm:mt-6 sm:text-lg">{{ HERO.summary }}</p>
           <p class="mt-1 max-w-[46ch] font-semibold text-highlighted sm:mt-3 sm:text-lg" data-testid="hero-control"><span class="block max-[359px]:hidden">{{ HERO.control[0] }}</span> {{ HERO.control[1] }}</p>
           <div class="hero-actions mt-3 flex flex-wrap gap-2 sm:mt-8 sm:gap-3">
             <UButton to="/start" size="xl" class="min-h-11" icon="i-lucide-terminal">Get started</UButton>
-            <UButton to="#handoff" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play" @click="asked += 1">See the handoff</UButton>
+            <UButton to="#handoff" size="xl" class="min-h-11" color="neutral" variant="outline" icon="i-lucide-play" @click="asked += 1">See the factory in action</UButton>
           </div>
         </div>
         <!-- On a phone the scene comes right after the actions; beside it, on a desktop, the rest of the claim. -->
         <LazyRepositoryContextScene hydrate-on-idle class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1" />
         <div class="min-w-0">
+          <ul class="grid gap-x-6 gap-y-2 pb-2 sm:grid-cols-2" aria-label="What it is built on" data-testid="pillars">
+            <li v-for="p in PILLARS" :key="p.name" class="border-t border-default pt-1"><NuxtLink :to="p.to" class="text-highlighted" :class="link">{{ p.name }}</NuxtLink><p class="text-sm text-toned">{{ p.says }}</p></li>
+          </ul>
           <ul class="flex flex-wrap gap-x-5 text-sm" aria-label="Ways to use it">
             <li v-for="s in HERO.surfaces" :key="s.to"><NuxtLink :to="s.to" no-prefetch class="text-highlighted" :class="link">{{ s.label }}</NuxtLink></li>
           </ul>
@@ -86,17 +95,51 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       </div>
     </section>
 
-    <!-- 2. What it does: six gestures, five of them recorded steps. -->
+    <!-- 1b. The factory's parts: a map of what there is, each with whether it is needed. -->
+    <section id="factory" ref="factory" class="scroll-mt-16 border-b border-default bg-muted/50" aria-labelledby="factory-title">
+      <div :class="[inner, chapter]" class="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <div>
+          <p class="eyebrow">{{ CHAPTERS.factory.kicker }}</p>
+          <h2 id="factory-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.factory.heading }}</h2>
+        </div>
+        <ol data-testid="factory">
+          <li v-for="f in FACTORY" :key="f.part" class="grid items-baseline gap-x-6 border-t border-default py-2 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
+            <NuxtLink :to="f.to" no-prefetch class="text-highlighted" :class="link">{{ f.part }}</NuxtLink><span class="text-toned">{{ f.is }}</span><small class="text-muted">{{ f.need }}</small>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 2. Assurance: five layers, each with its question, its evidence and how it can end. -->
     <section id="capabilities" ref="capabilities" class="scroll-mt-16 border-b border-default" aria-labelledby="capabilities-title">
       <div :class="[inner, chapter]">
         <p class="eyebrow">{{ CHAPTERS.capabilities.kicker }}</p>
         <h2 id="capabilities-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.capabilities.heading }}</h2>
         <p class="mt-4 max-w-[60ch] text-lg text-toned">{{ CHAPTERS.capabilities.lead }}</p>
-        <LazyCapabilityScenes hydrate-never class="mt-10" />
+        <LazyAssuranceLayers hydrate-never class="mt-10" />
+        <LazyModelExample hydrate-on-visible />
       </div>
     </section>
 
-    <!-- 3. Connected agents: what they share through the repository, the recorded handoff, and
+    <!-- 3. Adaptability: three ways to take it up, each whole by itself. -->
+    <section id="adaptability" ref="adaptability" class="scroll-mt-16 border-b border-default" aria-labelledby="adaptability-title">
+      <div :class="[inner, chapter]">
+        <p class="eyebrow">{{ CHAPTERS.adaptability.kicker }}</p>
+        <h2 id="adaptability-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.adaptability.heading }}</h2>
+        <p class="mt-4 max-w-[60ch] text-lg text-toned">{{ CHAPTERS.adaptability.lead }}</p>
+        <ul class="mt-10 grid gap-x-12 gap-y-8 lg:grid-cols-3" data-testid="stacks">
+          <li v-for="s in STACKS" :key="s.name" class="flex min-w-0 flex-col border-t border-default pt-4">
+            <h3 class="text-xl font-semibold tracking-tight text-highlighted">{{ s.name }}</h3>
+            <p class="mt-1 text-toned">{{ s.with.join(" + ") }}</p>
+            <p class="mt-1 text-sm text-muted">{{ s.uses }}</p>
+            <code class="my-3 overflow-x-auto rounded-lg bg-muted p-3 text-sm whitespace-nowrap">{{ s.code }}</code>
+            <NuxtLink :to="s.link.to" no-prefetch class="mt-auto text-highlighted" :class="link">{{ s.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 4. Interoperability: what agents share through the repository, the recorded handoff, and
          (on request) how a session finds what was decided and which client takes which path. -->
     <section id="connected-agents" ref="connected" class="grid-band scroll-mt-16 border-b border-default bg-muted/50" aria-labelledby="connected-title">
       <div :class="[inner, chapter]">
@@ -113,17 +156,8 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
             </p>
           </div>
         </div>
-        <LazySharedRepository hydrate-never class="mx-auto mt-10 max-w-5xl" />
-        <LazyAgentRelay hydrate-on-visible class="mt-14 lg:mt-20" />
-        <div class="mt-8 grid gap-x-12 border-t border-default lg:grid-cols-2">
-          <details id="knowledge" class="scroll-mt-16 border-b border-default" data-testid="knowledge">
-            <summary :class="more">{{ CHAPTERS.connected.knowledge }}</summary>
-            <p class="max-w-[60ch] text-toned">
-              {{ CHAPTERS.knowledge.lead }}
-              <NuxtLink :to="CHAPTERS.knowledge.link.to" class="text-highlighted" :class="link">{{ CHAPTERS.knowledge.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
-            </p>
-            <ContextFlow class="mb-6 mt-4 min-w-0" />
-          </details>
+        <LazyAgentRelay hydrate-on-visible class="mt-10" />
+        <div class="mt-8 border-t border-default">
           <details class="border-b border-default" data-testid="client-paths-disclosure">
             <summary :class="more">{{ CHAPTERS.connected.paths }}</summary>
             <LazyClientPaths hydrate-on-visible class="mb-6 mt-2" />
@@ -132,7 +166,23 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       </div>
     </section>
 
-    <!-- 4. The interactive workflow: real runs, one scenario at a time. -->
+    <!-- 4b. Shared knowledge: the records of a recorded switch between agents, and how one is found and cited. -->
+    <section id="knowledge" ref="knowledge" class="scroll-mt-16 border-b border-default" aria-labelledby="knowledge-title" data-testid="knowledge">
+      <div :class="[inner, chapter]">
+        <p class="eyebrow">{{ CHAPTERS.knowledge.kicker }}</p>
+        <h2 id="knowledge-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.knowledge.heading }}</h2>
+        <p class="mt-4 max-w-[60ch] text-lg text-toned">{{ CHAPTERS.knowledge.lead }}</p>
+        <LazyKnowledgeLedger hydrate-on-visible class="mt-10" />
+        <h3 class="mt-14 text-2xl font-semibold tracking-tight text-highlighted">{{ CHAPTERS.knowledge.found }}</h3>
+        <p class="mt-2 flex flex-wrap items-center gap-x-6 text-toned">
+          {{ CHAPTERS.knowledge.search }}
+          <NuxtLink v-for="l in [CHAPTERS.knowledge.link, CHAPTERS.knowledge.hybrid, CHAPTERS.knowledge.recipe, CHAPTERS.knowledge.demo]" :key="l.to" :to="l.to" no-prefetch class="text-highlighted" :class="link">{{ l.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+        </p>
+        <ContextFlow class="mt-6 min-w-0" />
+      </div>
+    </section>
+
+    <!-- 5. The interactive workflow: real runs, one scenario at a time. -->
     <section id="workflow" ref="workflow" class="scroll-mt-16 border-b border-default" aria-labelledby="workflow-title">
       <div :class="[inner, chapter]">
         <div class="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
@@ -150,7 +200,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       </div>
     </section>
 
-    <!-- 5. Governance: what is blocked and where it holds, and architecture rules. -->
+    <!-- 5b. Governance: what is blocked and where it holds, and architecture rules. -->
     <section id="governance" ref="governance" class="scroll-mt-16" aria-labelledby="governance-title">
       <div :class="[inner, chapter]">
         <div class="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
@@ -186,7 +236,44 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
       </div>
     </section>
 
-    <!-- 6. Comforge Studio: optional, local, a developer preview; a policy change under review. -->
+    <!-- 6. Evidence: what checks found and what their repairs passed; then, on request, what a campaign measured. -->
+    <section ref="proof" aria-labelledby="measured">
+      <div :class="[inner, chapter]">
+        <div id="proof" class="code-surface scroll-mt-16 rounded-2xl p-6 sm:p-10" data-testid="proof">
+          <p class="eyebrow on-dark">{{ CHAPTERS.proof.kicker }}</p>
+          <h2 id="measured" class="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">{{ CHAPTERS.proof.heading }}</h2>
+          <p class="mt-2 max-w-[60ch] on-dark-muted">{{ CHAPTERS.proof.lead }}</p>
+          <!-- One comparison to a row: what was wrong, and the same question after its repair. -->
+          <div class="mt-8" data-testid="proof-outcomes">
+            <div v-for="o in OUTCOMES" :key="o.name" class="outcome">
+              <h3>{{ o.name }}</h3>
+              <p v-for="r in [o.before, o.after]" :key="r.figure"><b>{{ r.figure }}</b> {{ r.says }}</p>
+              <p>{{ o.limit }} <NuxtLink :to="o.link.to" no-prefetch class="dark-link">{{ o.link.label }}</NuxtLink> <a v-if="o.record" :href="o.record" class="dark-link">The record</a></p>
+            </div>
+          </div>
+          <details class="border-t border-(--site-code-border)" data-testid="proof-efficiency">
+            <summary class="min-h-11 cursor-pointer py-3 font-semibold">{{ CHAPTERS.proof.efficiency }}</summary>
+            <p class="max-w-[60ch] text-sm on-dark-muted">{{ CHAPTERS.proof.efficiencyLead }}</p>
+          <dl class="mt-4 grid gap-8 sm:grid-cols-2 xl:grid-cols-4" data-testid="proof-figures">
+            <div v-for="m in measured" :key="m.label" class="figure-cell">
+              <dt class="text-sm font-medium on-dark-muted">{{ m.label }}</dt>
+              <dd class="figure mt-2 tabular-nums">{{ m.value }}</dd>
+              <dd class="mt-2 text-xs on-dark-muted">{{ m.note }}</dd>
+            </div>
+          </dl>
+          <div class="mt-6 text-sm on-dark-muted" data-testid="proof-method">
+            <p v-for="r in method" :key="r.term">{{ r.term }}: {{ r.detail }}</p>
+          </div>
+          <p class="mt-2 flex flex-wrap gap-x-8 text-sm">
+            <NuxtLink :to="CHAPTERS.proof.link.to" :class="link" class="dark-link">{{ CHAPTERS.proof.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+            <NuxtLink :to="CHAPTERS.proof.negative.to" :class="link" class="dark-link">{{ CHAPTERS.proof.negative.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+          </p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Comforge Studio: optional, local, a developer preview; a policy change under review. -->
     <section id="studio" ref="studio" class="scroll-mt-16 border-b border-default bg-muted/50" aria-labelledby="studio-title">
       <div :class="[inner, chapter]" class="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-16">
         <div class="max-w-[52ch]">
@@ -201,7 +288,6 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
             <p class="mt-2 text-toned">{{ CHAPTERS.policy.lead }}</p>
             <p class="mt-1 flex flex-wrap gap-x-6">
               <NuxtLink :to="CHAPTERS.policy.link.to" class="text-highlighted" :class="link">{{ CHAPTERS.policy.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
-              <NuxtLink :to="CHAPTERS.policy.tdd.to" class="text-highlighted" :class="link">{{ CHAPTERS.policy.tdd.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
             </p>
           </div>
         </div>
@@ -220,40 +306,17 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
           <summary :class="more">{{ CHAPTERS.session.replay }}</summary>
           <!-- The session's own dark band, as before #203: its colours are the code surface's. -->
           <div class="code-surface mt-2 rounded-2xl p-4 sm:p-8">
-            <LazySessionReplay hydrate-on-visible />
+            <ClientOnly>
+              <LazySessionReplay />
+              <!-- It plays only with JavaScript, and is closed until asked for: without it, the runs themselves (#239). -->
+              <template #fallback>
+                <p class="flex flex-wrap gap-x-6" data-testid="session-transcripts">
+                  <NuxtLink v-for="t in ['decision-search', 'security-blocked-regression', 'first-workflow']" :key="t" :to="`/docs/demos/${t}`" no-prefetch class="dark-link" :class="link">{{ t }}</NuxtLink>
+                </p>
+              </template>
+            </ClientOnly>
           </div>
         </details>
-        </div>
-      </div>
-    </section>
-
-    <!-- 7. What was measured: the four figures under their conditions, the method beside them. -->
-    <section ref="proof" aria-labelledby="measured">
-      <div :class="[inner, chapter]">
-        <div id="proof" class="code-surface scroll-mt-16 rounded-2xl p-6 sm:p-10" data-testid="proof">
-          <p class="eyebrow on-dark">{{ CHAPTERS.proof.kicker }}</p>
-          <h2 id="measured" class="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">{{ CHAPTERS.proof.heading }}</h2>
-          <p class="mt-2 max-w-[60ch] on-dark-muted">{{ CHAPTERS.proof.lead }}</p>
-          <dl class="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2 xl:grid-cols-4" data-testid="proof-figures">
-            <div v-for="m in measured" :key="m.label" class="figure-cell min-w-0 border-t border-(--site-code-border) pt-4">
-              <dt class="text-sm font-medium on-dark-muted">{{ m.label }}</dt>
-              <dd class="figure mt-2 tabular-nums">{{ m.value }}</dd>
-              <dd class="mt-2 text-xs on-dark-muted">{{ m.note }}</dd>
-            </div>
-          </dl>
-          <details class="mt-6 text-sm" data-testid="proof-method">
-            <summary class="min-h-11 cursor-pointer py-3 font-semibold">How it was measured</summary>
-            <dl class="grid gap-x-10 gap-y-4 lg:grid-cols-3">
-              <div v-for="r in method" :key="r.term">
-                <dt class="font-semibold">{{ r.term }}</dt>
-                <dd class="mt-1 on-dark-muted">{{ r.detail }}</dd>
-              </div>
-            </dl>
-          </details>
-          <p class="mt-2 flex flex-wrap gap-x-8 text-sm">
-            <NuxtLink :to="CHAPTERS.proof.link.to" :class="link" class="dark-link">{{ CHAPTERS.proof.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
-            <NuxtLink :to="CHAPTERS.proof.negative.to" :class="link" class="dark-link">{{ CHAPTERS.proof.negative.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
-          </p>
         </div>
       </div>
     </section>
@@ -302,11 +365,11 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
   text-wrap: balance;
 }
 /* The smallest phones: the headline in three lines and both actions in one row. */
-@media (max-width: 359px) {
-  .display-1 { font-size: 1.75rem; margin-top: 0; }
+@media (max-width: 479px) {
   .hero-actions :deep(.iconify) { display: none; }
-  .hero-actions > * { padding-inline: 0.875rem; }
+  .hero-actions > * { padding-inline: 0.75rem; font-size: 0.9375rem; }
 }
+@media (max-width: 359px) { .display-1 { font-size: 1.75rem; margin-top: 0; } }
 .display-2 {
   font-size: clamp(2.25rem, 1.4rem + 2.6vw, 4rem);
   line-height: 1.04;
@@ -316,7 +379,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
 }
 /* Sized to its own cell, not the viewport: the widest figure ("3.83→4.25", about 4.9 em) fits its
    column whatever the fallback font's metrics (CI's Linux fonts run wider than macOS's). */
-.figure-cell { container-type: inline-size; }
+.figure-cell { container-type: inline-size; padding-top: 1rem; border-top: 1px solid var(--site-code-border); }
 .figure {
   font-size: clamp(2.25rem, 16cqi, 4.5rem);
   line-height: 0.95;
@@ -336,6 +399,13 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
 .on-dark { color: var(--site-code-fg); }
 .on-dark-muted { color: var(--site-code-muted); }
 .dark-link { color: var(--site-code-fg); }
+/* A question, before its repair and after it, and under them what neither says. */
+.outcome { display: grid; gap: 0.75rem 2.5rem; padding-block: 1rem 2rem; border-top: 1px solid var(--site-code-border); color: var(--site-code-muted); }
+.outcome h3, .outcome b { color: var(--site-code-fg); font-weight: 600; }
+.outcome b { display: block; font-size: 1.5rem; }
+.outcome p:last-child { font-size: 0.875rem; }
+.outcome a { text-decoration: underline; }
+@media (min-width: 1024px) { .outcome { grid-template-columns: 14rem 1fr 1fr; } .outcome p:last-child { grid-column: 2 / -1; } }
 .dark-link:focus-visible { outline-color: var(--site-code-fg); }
 #proof summary { color: var(--site-code-fg); }
 </style>

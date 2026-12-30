@@ -75,7 +75,7 @@ test.describe("layout", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      /Your agents change\.\s*Your engineering context stays\./,
+      /Your agents\. Your knowledge\.\s*Your software factory\./,
     );
     // Beside its scene the headline is large, not the whole screen: 56–80 px on a desktop.
     const size = await page
@@ -83,7 +83,7 @@ test.describe("layout", () => {
       .evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize));
     expect(size).toBeGreaterThanOrEqual(56);
     expect(size).toBeLessThanOrEqual(80);
-    for (const name of ["Get started", "See the handoff", "CLI", "MCP server"])
+    for (const name of ["Get started", "See the factory in action", "CLI", "MCP server"])
       await expect(page.getByRole("link", { name, exact: true }).first()).toBeInViewport();
     await expect(page.getByRole("link", { name: "Studio, optional preview" })).toHaveAttribute(
       "href",
@@ -91,7 +91,7 @@ test.describe("layout", () => {
     );
     // What enforces, and who merges.
     await expect(page.getByTestId("hero-control")).toHaveText(
-      "Comforge delivers only what your checks passed. You review and merge.",
+      "Build with agents. Verify what ships. You review and merge.",
     );
     await expect(page.getByTestId("hero-control")).toBeInViewport();
     // No lock-in is qualified where it is said.
@@ -112,7 +112,7 @@ test.describe("layout", () => {
     const clients = page.getByTestId("hero-clients");
     await expect(clients).toContainText("Cursor untested");
     await expect(clients).toContainText("Claude Code registration");
-    await expect(page.locator("#connected-agents").getByTestId("shared-repository")).toHaveCount(1);
+    await expect(page.getByTestId("pillars").getByRole("listitem")).toHaveCount(4);
   });
 
   test("on the smallest phones the claim, both actions and a whole step are in the first screen", async ({
@@ -127,7 +127,7 @@ test.describe("layout", () => {
       await page.goto("/");
       const scene = page.getByTestId("context-scene");
       await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
-      for (const name of ["Get started", "See the handoff"])
+      for (const name of ["Get started", "See the factory in action"])
         await expect(page.getByRole("link", { name, exact: true }).first()).toBeInViewport({
           ratio: 1,
         });
@@ -135,7 +135,9 @@ test.describe("layout", () => {
       await expect(scene.getByRole("tab", { name: "Blocked" })).toBeEnabled();
       for (const name of ["Build", "Blocked", "Revise"]) {
         await scene.getByRole("tab", { name }).click();
-        for (const part of await scene.locator(".stage-names > *").all())
+        for (const part of await scene
+          .locator(".stage-names > [data-here], .stage-names > b")
+          .all())
           await expect(part).toBeInViewport({ ratio: 1 });
       }
       expect(
@@ -169,7 +171,7 @@ test.describe("layout", () => {
           const card = root.getBoundingClientRect();
           return [
             ...root.querySelectorAll<HTMLElement>(
-              "[role=tab], .context-kept, .stage-stop, .stage-names > *, .stage-text, [data-testid=scene-play]",
+              "[role=tab], .context-kept, .world-stop, .stage-names > [data-here], .stage-names > b, .stage-text, [data-testid=scene-play]",
             ),
           ].flatMap((e) => {
             const b = e.getBoundingClientRect();
@@ -190,7 +192,7 @@ test.describe("layout", () => {
         });
         // The names in the drawing's order, whichever way they are laid out.
         const names = await scene
-          .locator(".stage-names > *")
+          .locator(".stage-names > [data-here]")
           .evaluateAll((all) =>
             all.map((e) => e.getBoundingClientRect()).map((r) => [r.top, r.left]),
           );
@@ -292,7 +294,7 @@ test.describe("ambient scene", () => {
     const running = async () =>
       (await ambientAnimations(page)).filter(([, , state]) => state === "running");
     if (!isMobile) await page.getByRole("link", { name: "Get started" }).hover();
-    await page.getByRole("link", { name: "See the handoff" }).focus();
+    await page.getByRole("link", { name: "See the factory in action" }).focus();
     expect(await running()).toEqual([]);
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
     await page.setViewportSize({ width: 800, height: 700 });
@@ -425,13 +427,15 @@ test.describe("ambient scene", () => {
 });
 
 // The chapters in order (#203, #227 R3), each anchor the page had before still on the page.
-test("chapters read in order: what it does, connected agents, the workflow, governance, Studio and the work itself, evidence, start", async ({
+test("chapters read in order: the parts, assurance, adaptability, interoperability, the workflow, governance, evidence, Studio and the work itself, start", async ({
   page,
 }) => {
   await page.goto("/");
   const ids = [
     "handoff",
+    "factory",
     "capabilities",
+    "adaptability",
     "connected-agents",
     "artifacts",
     "knowledge",
@@ -439,11 +443,11 @@ test("chapters read in order: what it does, connected agents, the workflow, gove
     "ledger",
     "governance",
     "validation",
+    "proof",
+    "measured",
     "studio",
     "policy-review",
     "session",
-    "proof",
-    "measured",
     "start",
   ];
   const tops = await page.evaluate(
@@ -454,12 +458,15 @@ test("chapters read in order: what it does, connected agents, the workflow, gove
   for (const t of tops) expect(Number.isNaN(t)).toBe(false);
   expect([...tops].sort((a, b) => a - b)).toEqual(tops);
   await expect(page.locator("main h2")).toHaveText([
-    "One repository. Many ways to work.",
+    "What a factory is made of.",
+    "Five questions, five kinds of evidence.",
+    "Compose your own factory.",
     "Different agents. One engineering context.",
+    "Change the harness. Keep the knowledge.",
     "Step through real runs.",
     "Rules your agents can't talk their way past.",
-    "An optional window on the same work.",
     "Evidence over promises.",
+    "An optional window on the same work.",
     "Your repository. Your agents. Your rules.",
   ]);
   await page.goto("/#session");
@@ -503,17 +510,23 @@ test.describe("the handoff scene", () => {
       const bar = of(
         [...s.querySelectorAll("rect")].find((r) => r.getAttribute("height") === "112"),
       );
-      const label = of(s.querySelector(".stage-stop"));
+      const label = of(s.querySelector(".world-stop"));
       return {
         width: x.width,
         left: (token?.left ?? 0) - x.left,
         right: (token?.right ?? 0) - x.left,
         stop: bar ? bar.left - x.left : null,
         stopEnd: label ? label.right - x.left : 0,
-        texts: [...s.querySelectorAll(".stage-names > *")].map((e) => {
-          const b = e.getBoundingClientRect();
-          return [b.left - x.left, b.right - x.left, (e as HTMLElement).scrollWidth <= b.width + 1];
-        }) as [number, number, boolean][],
+        texts: [...s.querySelectorAll(".stage-names > [data-here], .stage-names > b")]
+          .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+          .map((e) => {
+            const b = e.getBoundingClientRect();
+            return [
+              b.left - x.left,
+              b.right - x.left,
+              (e as HTMLElement).scrollWidth <= b.width + 1,
+            ];
+          }) as [number, number, boolean][],
       };
     });
 
@@ -521,7 +534,7 @@ test.describe("the handoff scene", () => {
     await page.goto("/");
     await live(page);
     await expect(scene(page)).toHaveAttribute("data-scene", "build");
-    await expect(page.getByTestId("scene-origin")).toHaveText("Recorded CLI run: connected-agents");
+    await expect(page.getByTestId("scene-origin")).toHaveText("Recorded CLI run: assurance-loop");
     await expect(scene(page).locator("code").first()).toContainText(
       "the digest that was published",
     );
@@ -533,7 +546,7 @@ test.describe("the handoff scene", () => {
     expect(at.right).toBeGreaterThan(at.width * 0.68);
   });
 
-  test("a stop ends before its boundary, and what comes back goes the other way", async ({
+  test("a commit that fails stops at the checks, and what they found goes back to the same agent", async ({
     page,
   }) => {
     await page.goto("/");
@@ -541,15 +554,18 @@ test.describe("the handoff scene", () => {
     const blocked = await watch(page, "Blocked");
     expect(blocked.pictures).toBeGreaterThan(3);
     await rest(page);
-    await expect(scene(page).locator(".stage-stop")).toHaveText("3 blocking");
-    await expect(scene(page).locator(".stage-names")).toHaveText(
-      /Coding agent\s*Weakened guard\s*Pull request\s*not reached/,
-    );
-    await expect(scene(page)).toContainText(
-      "Comforge publishes nothing until its checks pass on this exact head.",
-    );
+    await expect(scene(page).locator(".world-stop")).toHaveText("3 blocking");
+    await expect(scene(page).locator(".stage-names [data-here]")).toHaveText([
+      "Coding agent",
+      "Repository checks",
+    ]);
+    await expect(scene(page)).toContainText("Comforge refuses to publish it.");
+    // The agent that made it is the one that gets it back: the same element, in the same place.
+    const agent = await stage(page).locator("[data-part=coder]").elementHandle();
     const back = await watch(page, "Revise");
-    await expect(stage(page)).toHaveAttribute("data-way", "back");
+    expect(await agent?.evaluate((e) => e.isConnected && e.getAttribute("data-part"))).toBe(
+      "coder",
+    );
     // From the right to the left, and only that way.
     expect(back.places[0]).toBeGreaterThan((back.places.at(-1) as number) + 60);
     expect([...back.places].sort((a, b) => b - a)).toEqual(back.places);
@@ -558,6 +574,8 @@ test.describe("the handoff scene", () => {
     // No tick on a pull request that waits.
     await rest(page);
     await expect(stage(page).locator(".i8, .i9")).toHaveCount(0);
+    // Nothing is left between the figures: neither a line nor the wake of what passed.
+    await expect(stage(page).locator("[data-part=wake]")).toHaveCount(0);
     // The step that is there can be played again.
     expect((await watch(page, "Deliver")).pictures).toBeGreaterThan(3);
   });
@@ -611,7 +629,7 @@ test.describe("the handoff scene", () => {
     await page.keyboard.press("ArrowRight");
     await expect(scene(page).getByRole("tab", { name: "Blocked" })).toBeFocused();
     await expect(scene(page).getByRole("status")).toContainText(
-      "Blocked. Coding agent to Pull request: Weakened guard. Stopped at 3 blocking, not reached.",
+      "Blocked. Coding agent to Repository checks: One commit. Stopped there: 3 blocking.",
     );
     await page.keyboard.press("End");
     await expect(scene(page).getByRole("tab", { name: "Deliver" })).toBeFocused();
@@ -625,9 +643,9 @@ test.describe("the handoff scene", () => {
     test.setTimeout(60_000);
     await page.goto("/");
     await live(page);
-    await page.getByRole("link", { name: "See the handoff" }).click();
+    await page.getByRole("link", { name: "See the factory in action" }).click();
     const play = page.getByTestId("scene-play");
-    await expect(play).toHaveAttribute("aria-label", "Stop the handoff");
+    await expect(play).toHaveAttribute("aria-label", "Pause");
     await expect(scene(page)).toHaveAttribute("data-scene", "plan");
     await expect(scene(page)).toHaveAttribute("data-scene", "build", { timeout: 8_000 });
     await scene(page).getByRole("tab", { name: "Verify" }).click();
@@ -675,7 +693,7 @@ test.describe("the handoff scene", () => {
     expect(await picture()).toEqual(after);
   });
 
-  test("Play answers at once from the first step too, and a return to the page plays nothing", async ({
+  test("Pause holds the pose and goes on from it, Stop lets the step come to rest, and a return plays nothing", async ({
     page,
   }) => {
     await page.goto("/");
@@ -684,16 +702,32 @@ test.describe("the handoff scene", () => {
     await rest(page);
     await page.getByTestId("scene-play").click();
     await expect(stage(page)).toHaveAttribute("data-moving", "true", { timeout: 1_000 });
-    // Stop is a stop: whole at once, on the step where it was, and nothing goes on.
+    // Held in the middle: the same picture for longer than a step is read, and no step follows.
+    await page.waitForTimeout(350);
     await page.getByTestId("scene-play").click();
-    await expect(stage(page)).not.toHaveAttribute("data-moving", { timeout: 200 });
-    const stopped = await stage(page).locator("svg").innerHTML();
+    await expect(page.getByTestId("scene-play")).toHaveAttribute("aria-label", "Go on");
+    const held = await stage(page).locator("svg").innerHTML();
+    await page.waitForTimeout(3_600);
+    await expect(stage(page)).toHaveAttribute("data-moving", "true");
+    expect(await stage(page).locator("svg").innerHTML()).toBe(held);
+    await page.getByTestId("scene-play").click();
+    await expect.poll(() => stage(page).locator("svg").innerHTML()).not.toBe(held);
+    // The hero's action goes on from a pause as well.
+    await page.getByTestId("scene-play").click();
+    await expect(page.getByTestId("scene-play")).toHaveAttribute("aria-label", "Go on");
+    await page.getByRole("link", { name: "See the factory in action" }).click();
+    await expect(page.getByTestId("scene-play")).toHaveAttribute("aria-label", "Pause");
+    // Stopped by keyboard, the step comes to its rest, nothing follows it, and the focus stays in the scene.
+    await page.getByTestId("scene-stop").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("scene-play")).toBeFocused();
+    await rest(page);
     await page.waitForTimeout(3_600);
     await expect(scene(page)).toHaveAttribute("data-scene", "plan");
-    expect(await stage(page).locator("svg").innerHTML()).toBe(stopped);
+    await expect(page.getByTestId("scene-stop")).toHaveCount(0);
     // The hero's action is one press: it is not kept for the next visit.
-    await page.getByRole("link", { name: "See the handoff" }).click();
-    await expect(page.getByTestId("scene-play")).toHaveAttribute("aria-label", "Stop the handoff");
+    await page.getByRole("link", { name: "See the factory in action" }).click();
+    await expect(page.getByTestId("scene-play")).toHaveAttribute("aria-label", "Pause");
     await page.locator("header").getByRole("link", { name: "Workflows" }).click();
     await page.waitForURL(/\/workflows/);
     await page.goBack();
@@ -782,14 +816,13 @@ test.describe("the handoff scene", () => {
     // The scene's own code comes late: the press is kept, not lost.
     await page.route("**/_nuxt/*.js", async (route) => {
       const body = await (await route.fetch()).text();
-      if (body.includes("Play the handoff, step by step"))
-        await new Promise((d) => setTimeout(d, 1_500));
+      if (body.includes("Play, step by step")) await new Promise((d) => setTimeout(d, 1_500));
       await route.fulfill({ body, contentType: "text/javascript" });
     });
     await page.goto("/");
     // The page itself is live (before that, a link can only go to its place), the scene is not.
     await expect(ambient(page)).toHaveAttribute("data-armed", "");
-    await page.getByRole("link", { name: "See the handoff" }).click();
+    await page.getByRole("link", { name: "See the factory in action" }).click();
     await expect(scene(page)).toHaveAttribute("data-scene", "plan", { timeout: 10_000 });
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });
@@ -821,12 +854,12 @@ test.describe("the handoff scene", () => {
     await page.getByTestId("scene-proof").locator("summary").click();
     await expect(page.getByTestId("scene-proof").getByRole("listitem")).toHaveCount(6);
     await expect(page.getByTestId("scene-proof")).toContainText(
-      "Coding agent to Pull request: Weakened guard. Stopped at 3 blocking, not reached.",
+      "Coding agent to Repository checks: One commit. Stopped there: 3 blocking.",
     );
     const blocks = page.getByTestId("capabilities");
-    await expect(blocks.locator("> li")).toHaveCount(6);
-    await expect(blocks.locator("[data-capability=recovery]")).toContainText("Outcome unknown");
-    await expect(blocks.locator("[data-capability=intelligence]")).toContainText(
+    await expect(blocks.locator("> li")).toHaveCount(4);
+    await expect(page.locator("#capabilities #model")).toContainText("optional, experimental");
+    await expect(blocks.locator("[data-capability=architecture]")).toContainText(
       "Schematic, not a run",
     );
     await context.close();
@@ -912,6 +945,7 @@ test.describe("recorded session", () => {
     await session(page).scrollIntoViewIfNeeded();
     await page.getByTestId("session-play").click();
     await expect(session(page)).toHaveAttribute("data-playing", "true");
+    await page.getByTestId("proof-efficiency").evaluate((d) => d.setAttribute("open", ""));
     await page.getByTestId("proof-figures").scrollIntoViewIfNeeded();
     await expect(session(page)).toHaveAttribute("data-playing", "false");
   });
@@ -1008,8 +1042,8 @@ test.describe("delivery, proof and setup", () => {
       "Cost",
       "Blind quality (1–5)",
     ]);
+    await page.getByTestId("proof-efficiency").locator("> summary").click();
     const method = page.getByTestId("proof-method");
-    await method.locator("summary").click();
     await expect(method).toContainText("against vanilla");
     await expect(method).toContainText("accepted Claude Code");
     await expect(method).toContainText("No significance is claimed");
@@ -1069,7 +1103,7 @@ test.describe("delivery, proof and setup", () => {
 
 const relay = (page: Page) => page.getByTestId("agent-relay");
 test.describe("connected agents", () => {
-  test("what agents share is a map: each record links to the chapter that shows it, and what stays per client is said", async ({
+  test("each record that agents share links to the chapter that shows it, and what stays per client is said", async ({
     page,
   }) => {
     await page.goto("/");
@@ -1082,12 +1116,7 @@ test.describe("connected agents", () => {
       ["Evidence", "#workflow"],
     ] as const)
       await expect(kept.getByRole("link", { name })).toHaveAttribute("href", to);
-    const map = page.getByRole("navigation", { name: "What agents share through your repository" });
-    await expect(map).toContainText("decisions and policies as files");
-    // Roles, not runners: three roles, the builders' faces neutral (a map, not activity).
-    await expect(map.getByRole("list", { name: "Roles" }).getByRole("listitem")).toHaveCount(3);
-    await expect(map.locator(".agent-avatar[data-active]")).toHaveCount(0);
-    await expect(map.getByTestId("per-client")).toContainText(
+    await expect(page.getByTestId("knowledge-ledger").getByTestId("per-client")).toContainText(
       "Nothing shares a secret or passes an authorization",
     );
     await kept.getByRole("link", { name: "Decisions" }).click();
@@ -1184,10 +1213,6 @@ test.describe("connected agents", () => {
       "/docs/demos/connected-agents",
     );
     await expect(evidence).toContainText("not hosted models");
-    // Switching agents mid-task, as recorded, with the trial's contamination stated.
-    const switched = page.getByTestId("switched");
-    await expect(switched).toContainText("Codex continued from “continue DEMO-001” alone");
-    await expect(switched).toContainText("Codex also read a stray local draft");
     // The repository case says what it did not record.
     await expect(page.getByTestId("repository-case")).toContainText(
       "No connected review was recorded",
@@ -1227,6 +1252,7 @@ test.describe("connected agents", () => {
     await expect(relay(page)).toHaveAttribute("data-stage", "1");
     await page.getByTestId("relay-play").click();
     await expect(relay(page)).toHaveAttribute("data-playing", "true");
+    await page.getByTestId("proof-efficiency").evaluate((d) => d.setAttribute("open", ""));
     await page.getByTestId("proof-figures").scrollIntoViewIfNeeded();
     await expect(relay(page)).toHaveAttribute("data-playing", "false");
   });
@@ -1305,18 +1331,20 @@ test.describe("validation demo", () => {
 
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
-  test("every chapter reads in full: all four scenes, the verdicts, the trail, the proof", async ({
+  test("every chapter reads: the session's scenes with their transcripts, the verdicts, the trail, the proof", async ({
     page,
   }) => {
     await page.goto("/");
-    const frame = page.getByTestId("session-frame");
-    for (const text of [
-      "comforge knowledge search",
-      "BLOCK [new] agent/deny-removed",
-      '"status": "PASS"',
-      "pullRequest: 101",
-    ])
-      await expect(frame).toContainText(text);
+    // The session plays only with JavaScript: without it, the runs it was taken from.
+    await expect(page.getByTestId("session-transcripts").locator("a")).toHaveText([
+      "decision-search",
+      "security-blocked-regression",
+      "first-workflow",
+    ]);
+    const model = page.getByTestId("model-example");
+    await expect(model).toContainText("Counterexample found: sent-twice");
+    await expect(model).toContainText("Proved in all 51 states of the model");
+    await expect(model).toContainText("not the code");
     await expect(page.getByTestId("context-provenance")).toContainText(
       "docs/decisions/0004-price-cache.md:9–14",
     );
@@ -1380,4 +1408,20 @@ test("every chapter passes axe in both themes, after the session and the gate we
       scheme,
     ).toEqual([]);
   }
+});
+
+// A sign that the page's font does not have is looked for in every font of the reader's system before the page can be
+// laid out: two of them, a cross and a tick, took a simulated phone 90 ms (#239, R3). An icon says the same.
+test("the homepage's text has no sign that its font lacks, but those it had", async ({ page }) => {
+  await page.goto("/");
+  const signs = await page.evaluate(() => {
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const found = new Set<string>();
+    for (let n = walk.nextNode(); n; n = walk.nextNode())
+      if (!n.parentElement?.closest("style, script"))
+        for (const c of n.textContent ?? "") if ((c.codePointAt(0) ?? 0) > 0x24f) found.add(c);
+    return [...found];
+  });
+  const had = "\u2013\u2014\u201c\u201d\u2019\u2026\u203a\u2192\u2212\u2318";
+  expect(signs.filter((c) => !had.includes(c))).toEqual([]);
 });

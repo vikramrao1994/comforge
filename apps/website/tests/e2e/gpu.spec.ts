@@ -190,14 +190,14 @@ test("an adapter that never answers is given up, and not asked again while it is
   expect(await told(page)).toMatchObject({ asked, made: 0 });
 });
 
-test("Stop while the device is on its way: whole at once, nothing drawn later, and the late device is let go", async ({
+test("leaving while the device is on its way: whole at once, nothing drawn later, and the late device is let go", async ({
   page,
 }) => {
   await open(page);
   await fault(page, "late");
   await page.getByTestId("scene-play").click();
   await expect(stage(page)).toHaveAttribute("data-moving", "true");
-  await page.getByTestId("scene-play").click();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await plain(page);
   await page.evaluate(() => (window as unknown as { T: { answer: () => void } }).T.answer());
   await expect.poll(async () => (await told(page)).made, { timeout: 30_000 }).toBe(1);
@@ -207,19 +207,23 @@ test("Stop while the device is on its way: whole at once, nothing drawn later, a
   expect((await told(page)).submits).toBe(0);
   await expect(scene(page)).toHaveAttribute("data-scene", "plan");
   // The next press begins anew.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await fault(page);
   await step(page, "Build");
   await lit(page);
 });
 
-test("Stop in the middle of a movement leaves nothing to draw", async ({ page }) => {
+test("Stop in the middle of a movement lets it end, and then nothing is drawn", async ({
+  page,
+}) => {
   await open(page);
   await step(page, "Build");
   await lit(page);
   await page.getByTestId("scene-play").click();
   await page.waitForTimeout(150);
-  await page.getByTestId("scene-play").click();
-  await plain(page);
+  await page.getByTestId("scene-stop").click();
+  await expect(stage(page)).not.toHaveAttribute("data-moving");
+  await page.waitForTimeout(300);
   const { submits } = await told(page);
   await page.waitForTimeout(3_800);
   expect((await told(page)).submits).toBe(submits);
@@ -298,4 +302,75 @@ test("leaving and coming back holds one device at most, and none on another page
     await page.goBack();
     await expect(scene(page).getByRole("tab", { name: "Build" })).toBeEnabled();
   }
+});
+
+test("when the device is lost in the middle of a movement the picture goes on from the same moment", async ({
+  page,
+}) => {
+  await open(page);
+  await step(page, "Plan");
+  await lit(page);
+  await step(page, "Deliver");
+  await page.waitForTimeout(500);
+  // The token's place in the frame where the canvas goes, and in those after it.
+  const seen = await page.evaluate(
+    () =>
+      new Promise<{ x: number; moving: boolean }[]>((done) => {
+        const out: { x: number; moving: boolean }[] = [];
+        const root = document.querySelector("[data-testid=stage]") as HTMLElement;
+        const look = () => {
+          const r = root.querySelector("[data-part=token] rect");
+          if (!root.dataset.lit)
+            out.push({ x: Number(r?.getAttribute("x")), moving: !!root.dataset.moving });
+          if (out.length < 5) requestAnimationFrame(look);
+          else done(out);
+        };
+        (window as unknown as { T: { device: GPUDevice } }).T.device.destroy();
+        requestAnimationFrame(look);
+      }),
+  );
+  // Still on its way, not whole at once: neither at the end of its way nor back at its start.
+  expect(seen[0]?.moving).toBe(true);
+  for (let i = 1; i < seen.length; i++)
+    expect(Math.abs((seen[i]?.x ?? 0) - (seen[i - 1]?.x ?? 0))).toBeLessThan(60);
+  await plain(page);
+});
+
+test("what stands over the canvas goes with the movement: names travel, and a failure is said when it is seen", async ({
+  page,
+}) => {
+  await open(page);
+  await step(page, "Build");
+  await lit(page);
+  await page.waitForTimeout(1_800);
+  const seen = await page.evaluate(
+    () =>
+      new Promise<{ left: number; stop: boolean; lit: boolean; at: number }[]>((done) => {
+        const root = document.querySelector("[data-testid=stage]") as HTMLElement;
+        const tab = document.querySelector("#handoff-stop") as HTMLElement;
+        const out: { left: number; stop: boolean; lit: boolean; at: number }[] = [];
+        const t0 = performance.now();
+        const look = () => {
+          const name = [...root.querySelectorAll(".world-names span")].find(
+            (e) => e.textContent === "Coding agent",
+          ) as HTMLElement;
+          out.push({
+            left: Number.parseFloat(name.style.left),
+            stop: !!root.querySelector(".world-stop"),
+            lit: !!root.dataset.lit,
+            at: performance.now() - t0,
+          });
+          if (root.dataset.moving || out.length < 5) requestAnimationFrame(look);
+          else done(out);
+        };
+        tab.click();
+        requestAnimationFrame(look);
+      }),
+  );
+  // Under the canvas from its first frame, and not at the end of its way yet.
+  expect(seen.every((s) => s.lit)).toBe(true);
+  expect((seen[0]?.left ?? 0) - (seen.at(-1)?.left ?? 0)).toBeGreaterThan(20);
+  expect(seen[0]?.stop).toBe(false);
+  expect(seen.find((s) => s.stop)?.at ?? 0).toBeGreaterThan(700);
+  expect(seen.at(-1)?.stop).toBe(true);
 });

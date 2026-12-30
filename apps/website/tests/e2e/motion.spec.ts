@@ -18,13 +18,12 @@ test.describe("progressive enhancement", () => {
     await expect(page.locator("h1")).toBeVisible();
     // Every homepage scene reads as rendered on the server; evidence detail is in native
     // disclosures, which open without JavaScript.
-    await expect(page.getByTestId("session-frame")).toContainText("pullRequest: 101");
     await page.getByTestId("session-disclosure").locator("summary").click();
-    await expect(page.getByTestId("session-frame")).toBeVisible();
+    await expect(page.getByTestId("session-transcripts")).toBeVisible();
     await expect(page.getByTestId("validation-verdicts")).toContainText("exit 4");
     await expect(page.getByTestId("ambient-field")).not.toHaveAttribute("data-armed");
     await expect(page.getByTestId("context-flow")).not.toHaveAttribute("data-armed");
-    await expect(page.getByTestId("shared-repository")).toContainText("In your repository");
+    await expect(page.getByTestId("knowledge-ledger")).toContainText("What stays");
     await expect(page.getByTestId("workflow-playground")).toContainText("Step 1 of 6: Specify");
     await expect(page.locator(".reveal-armed")).toHaveCount(0);
     // The install command, verbatim from the quickstart, in the adoption chapter.
@@ -39,6 +38,7 @@ test.describe("progressive enhancement", () => {
     await page.getByTestId("playground-text").locator("summary").click();
     for (const name of [
       "Feature delivery",
+      "Blocked, then repaired",
       "Policy violation",
       "Interrupted delivery",
       "Failing CI",

@@ -132,7 +132,7 @@ onBeforeUnmount(() => {
       </p>
       <nav class="mt-4" :aria-label="`Chapters of ${m.title}`">
         <ol data-testid="media-chapters">
-          <li v-for="c in m.chapters" :key="c.id" class="flex items-center">
+          <li v-for="c in m.chapters" :key="c.id" class="flex flex-wrap items-center">
             <UButton color="neutral" variant="ghost" size="sm" class="min-h-11 flex-1 justify-start" :disabled="!mounted" :data-chapter="c.id" @click="open(c.id)">
               <span class="w-9 font-mono text-xs text-muted">{{ clock(c.start) }}</span>
               <span>{{ c.title }}</span>

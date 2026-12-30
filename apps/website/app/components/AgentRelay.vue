@@ -45,7 +45,6 @@ const stages = connected.stages.map((s) => {
 const refused = connected.refused;
 const rc = connected.repositoryCase;
 const files = proofs.artifacts;
-const sw = connected.switched;
 const short = (sha: string) => sha.slice(0, 7);
 /** How each recorded line reads: a command in weight, output muted, a failure in the denial colour. */
 const lineClass: Record<Line["kind"], string> = {
@@ -276,15 +275,7 @@ onBeforeUnmount(clearTimer);
       </div>
     </details>
 
-    <div class="mt-8 grid gap-x-10 gap-y-4 md:grid-cols-3">
-      <div>
-        <h3 class="text-lg font-semibold text-highlighted">Switched mid-task</h3>
-        <p class="mt-1 text-sm text-muted" data-testid="switched">
-          {{ sw.agents[0] }} started; {{ sw.agents[1] }} continued from “{{ sw.prompt }}” alone; {{ sw.agents[2] }} reviewed and opened #{{ sw.pullRequest }}.
-          <template v-if="sw.synthetic">Synthetic GitHub.{{ " " }}</template>
-          <template v-if="sw.contaminated">{{ sw.agents[1] }} also read a stray local draft.</template>
-        </p>
-      </div>
+    <div class="mt-8 grid gap-x-10 gap-y-4 md:grid-cols-2">
       <div id="artifacts" class="scroll-mt-24">
         <h3 class="text-lg font-semibold text-highlighted">Files, verified on read</h3>
         <p class="mt-1 text-sm text-muted">
@@ -331,7 +322,7 @@ onBeforeUnmount(clearTimer);
 }
 /* A station taking part in the chosen stage: the signal on its edge, and its role in full weight. */
 .station[data-on] { border-top-color: var(--site-signal); }
-.station-role { font-size: 1.375rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; color: var(--ui-text-toned); }
+.station-role { overflow-wrap: anywhere; font-size: 1.375rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; color: var(--ui-text-toned); }
 .station[data-on] .station-role { color: var(--ui-text-highlighted); }
 .station-how { margin-top: 0.125rem; font-family: var(--font-mono); font-size: 0.75rem; color: var(--ui-text-toned); }
 .station-repo {

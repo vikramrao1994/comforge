@@ -1,0 +1,154 @@
+{
+  "action": "check",
+  "advisory": true,
+  "head": "79959bf09ff64f24dc01185686757a28f3d4a968",
+  "notAsked": [
+    "acme-quota/v1"
+  ],
+  "outcome": "counterexample",
+  "results": [
+    {
+      "allowed": 18,
+      "complete": false,
+      "depth": 4,
+      "detail": "",
+      "engine": {
+        "compiler": "blood 0.0.25 (427981f4d5a5)",
+        "containment": "bubblewrap",
+        "id": "acme-models",
+        "protocol": 1,
+        "sha256": "17d1760e8e5b03834fceae6aa256e8b1440322fa29489b239f1d9e3cac6227f9",
+        "version": "1.0.0"
+      },
+      "guards": [],
+      "head": "79959bf09ff64f24dc01185686757a28f3d4a968",
+      "inputDigest": "ae5f74f66393b0cc3ffa9ab80e49331c64e0603cba6e16c1729588525ab306b7",
+      "limits": {
+        "maxInputBytes": 16777216,
+        "maxMemoryMiB": 1024,
+        "maxOutputBytes": 8388608,
+        "maxStates": 500000,
+        "timeoutMs": 10000
+      },
+      "model": {
+        "assumptions": [
+          "taking the link and reading its expiry again are one write in the database",
+          "who asks is known: signing in is not part of the model"
+        ],
+        "bounds": {
+          "links": 1,
+          "requests": 2
+        },
+        "guards": {
+          "expiry-at-look": "redundant",
+          "expiry-at-send": "sent-after-expiry",
+          "owner": "sent-to-somebody-else",
+          "taken-once": "sent-twice"
+        },
+        "id": "acme-download/v1",
+        "invariants": [
+          "sent-twice",
+          "sent-after-expiry",
+          "sent-to-somebody-else"
+        ],
+        "says": "a download link gives its document at most once, only to its owner and never after it expired"
+      },
+      "modelDigest": "130338bfcf24740873fc7e69dc54e91c8a7c2510bb313dd53a15a87d12ed81e6",
+      "namespace": "acme",
+      "outcome": "counterexample",
+      "property": "sent-twice",
+      "reason": null,
+      "refused": 22,
+      "repository": "acme/widgets",
+      "resources": {
+        "elapsedMs": 8,
+        "peakMiB": null,
+        "totalMs": 39
+      },
+      "schema": "comforge-model-report/v1",
+      "sourceDigest": "6553f7fab03b3fc1cb9b26c1543f21a525e52a0451b07f7beb75c32f8f736c96",
+      "states": 50,
+      "transitions": 79,
+      "witness": [
+        {
+          "action": "",
+          "state": {
+            "a": "Waiting",
+            "a_foreign": false,
+            "b": "Waiting",
+            "b_foreign": false,
+            "expired": false,
+            "refused": false,
+            "sent": 0,
+            "sent_foreign": false,
+            "sent_late": false,
+            "taken": false
+          }
+        },
+        {
+          "action": "request 1, from the owner, looks at the link",
+          "state": {
+            "a": "Looked",
+            "a_foreign": false,
+            "b": "Waiting",
+            "b_foreign": false,
+            "expired": false,
+            "refused": false,
+            "sent": 0,
+            "sent_foreign": false,
+            "sent_late": false,
+            "taken": false
+          }
+        },
+        {
+          "action": "request 1 sends the document",
+          "state": {
+            "a": "Over",
+            "a_foreign": false,
+            "b": "Waiting",
+            "b_foreign": false,
+            "expired": false,
+            "refused": false,
+            "sent": 1,
+            "sent_foreign": false,
+            "sent_late": false,
+            "taken": true
+          }
+        },
+        {
+          "action": "request 2, from the owner, looks at the link",
+          "state": {
+            "a": "Over",
+            "a_foreign": false,
+            "b": "Looked",
+            "b_foreign": false,
+            "expired": false,
+            "refused": false,
+            "sent": 1,
+            "sent_foreign": false,
+            "sent_late": false,
+            "taken": true
+          }
+        },
+        {
+          "action": "request 2 sends the document",
+          "state": {
+            "a": "Over",
+            "a_foreign": false,
+            "b": "Over",
+            "b_foreign": false,
+            "expired": false,
+            "refused": false,
+            "sent": 2,
+            "sent_foreign": false,
+            "sent_late": false,
+            "taken": true
+          }
+        }
+      ]
+    }
+  ],
+  "schema": "comforge-model-run/v1",
+  "scope": "consumer",
+  "state": "completed"
+}

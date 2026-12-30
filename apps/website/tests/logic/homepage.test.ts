@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { CONNECTED_CLIENTS, LANES, SHARED } from "../../app/utils/connected";
 import {
@@ -5,9 +7,13 @@ import {
   CLIENTS,
   campaignMethod,
   DEEPER,
+  FACTORY,
   HEADLINES,
   HERO,
+  LAYERS,
   measuredFigures,
+  PILLARS,
+  STACKS,
   TITLE,
 } from "../../app/utils/homepage";
 
@@ -46,7 +52,6 @@ const copy = [
   ...HERO.headline,
   HERO.summary,
   ...HERO.control,
-  HERO.keep,
   HERO.qualifier,
   ...Object.values(CHAPTERS).flatMap((c) => [
     "kicker" in c ? c.kicker : "",
@@ -98,8 +103,20 @@ describe("homepage content (utils/homepage.ts)", () => {
     // The negative result is linked beside the positive one, never left out.
     expect(CHAPTERS.proof.negative.to).toBe("/docs/benchmarks/e2e-001-diagnosis");
   });
-  it("leads with what stays while the agents change, and says what kind of thing Comforge is", () => {
-    expect(HERO.headline).toEqual(HEADLINES.context);
+  it("leads with the factory, says under it what decides what ships, and what kind of thing Comforge is", () => {
+    expect(HERO.headline).toEqual(HEADLINES.factory);
+    expect(HEADLINES.factory).toEqual(["Your agents. Your knowledge.", "Your software factory."]);
+    expect(HEADLINES.assurance).toEqual(["Build with agents.", "Verify what ships."]);
+    // Four pillars, each with a chapter of its own.
+    expect(PILLARS.map((x) => [x.name, x.to])).toEqual([
+      ["Assurance", "#capabilities"],
+      ["Adaptability", "#adaptability"],
+      ["Interoperability", "#connected-agents"],
+      ["Shared knowledge", "#knowledge"],
+    ]);
+    // What is optional says so, and nothing that is off is called a pass.
+    expect(LAYERS.find((l) => l.id === "behavior")?.adoption).toMatch(/optional, experimental/);
+    expect(CHAPTERS.capabilities.lead).toMatch(/never a pass/);
     expect(HEADLINES.context).toEqual(["Your agents change.", "Your engineering context stays."]);
     // The headline before it and the positioning line stay on record.
     expect(HEADLINES.brand).toEqual([
@@ -108,8 +125,10 @@ describe("homepage content (utils/homepage.ts)", () => {
     ]);
     expect(HEADLINES.independence).toEqual(["Your tools. Your agents.", "No lock-in."]);
     expect(TITLE).toBe(HERO.headline.join(" "));
-    expect(HERO.kicker).toMatch(/engineering harness/i);
-    expect(HERO.keep).toBe("Keep your tools, your rules and your work.");
+    expect(HERO.kicker).toBe("Open-source governed software factory");
+    // A map, not a list of what must be on: what is optional says so, and a person always decides.
+    expect(FACTORY.find((f) => f.part === "Coordination")?.need).toBe("optional");
+    expect(FACTORY.at(-1)).toMatchObject({ is: "A person reviews and merges", need: "always" });
     // The three ways in, early: Studio is one of them, optional and a preview.
     expect(HERO.surfaces.map((s) => s.label)).toEqual([
       "CLI",
@@ -118,9 +137,20 @@ describe("homepage content (utils/homepage.ts)", () => {
     ]);
     // What enforces a rule, and who merges, are on the first screen.
     expect(HERO.control).toEqual([
-      "Comforge delivers only what your checks passed.",
+      "Build with agents. Verify what ships.",
       "You review and merge.",
     ]);
+  });
+  it("shows only commands and packages that the guide beside them has", () => {
+    for (const x of STACKS) {
+      const page = readFileSync(path.resolve(__dirname, `../../../..${x.link.to}.md`), "utf8");
+      // The command and its subcommand; a ticket's number is the reader's.
+      expect(page, x.name).toContain(x.code.split(" ").slice(0, 3).join(" "));
+      for (const p of x.uses.match(/@comforge\/\w+/g) ?? [])
+        if (p !== "@comforge/mcp") expect(page, `${x.name}: ${p}`).toContain(p);
+      // `npx comforge` is the CLI's: a stack that shows it names the package that has it.
+      expect(x.uses).toContain("@comforge/cli");
+    }
   });
   it("qualifies no lock-in where it is said: independence and portable context, not zero cost", () => {
     expect(HERO.qualifier).toMatch(/one agent or provider/);
@@ -128,8 +158,11 @@ describe("homepage content (utils/homepage.ts)", () => {
     expect(HERO.qualifier).toMatch(/Not zero migration cost, not universal compatibility/);
   });
   it("ties the proof to continuity without a universal claim, and adoption to portability", () => {
-    expect(CHAPTERS.proof.lead).toMatch(/less repeated context and rework/);
-    expect(CHAPTERS.proof.lead).toMatch(/another found no saving/);
+    expect(CHAPTERS.proof.efficiencyLead).toMatch(/less repeated context and rework/);
+    expect(CHAPTERS.proof.efficiencyLead).toMatch(
+      /another found no saving\. Neither says that anything is correct/,
+    );
+    expect(CHAPTERS.proof.lead).not.toMatch(/token|cost|faster|saving/i);
     expect(CHAPTERS.start.portable).toMatch(/Markdown in your repository/);
     expect(CHAPTERS.start.adopt.to).toBe("/docs/demos/adopt-existing-work");
   });
@@ -140,7 +173,20 @@ describe("homepage content (utils/homepage.ts)", () => {
     expect(copy.split(/\s+/).filter(Boolean).length).toBeLessThan(330);
     for (const lead of Object.values(CHAPTERS).map((c) => ("lead" in c ? c.lead : "")))
       expect(lead.split(/\s+/).length).toBeLessThanOrEqual(30);
-    for (const word of ["AI-native", "enterprise", "guarantee", "sandbox", "secure by", "100%"])
+    for (const word of [
+      "autonomous",
+      "hands-off",
+      "automatically secure",
+      "formally verified",
+      "certified",
+      "compliant",
+      "AI-native",
+      "enterprise",
+      "guarantee",
+      "sandbox",
+      "secure by",
+      "100%",
+    ])
       expect(copy.toLowerCase()).not.toContain(word.toLowerCase());
     // What Comforge does not do is said where it matters.
     expect(CHAPTERS.workflow.lead).toMatch(/never merges/);
@@ -174,11 +220,6 @@ describe("connected agents (#165)", () => {
     });
   });
   it("shows what agents share through the repository, each linked to its chapter, and what they never share", () => {
-    expect(SHARED.roles.map((r) => r.role)).toEqual(["Plan", "Build", "Review"]);
-    // The builders are the runners Comforge Studio knows; no client outside the integrations table.
-    const names = CLIENTS.map((c) => c.name as string);
-    for (const id of SHARED.roles[1].runners)
-      expect(names.map((n) => n.toLowerCase().replace(" ", "-"))).toContain(id);
     expect(SHARED.reused.map((r) => r.id)).toEqual([
       "decisions",
       "policies",

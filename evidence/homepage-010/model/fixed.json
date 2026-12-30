@@ -1,0 +1,123 @@
+{
+  "action": "check",
+  "advisory": true,
+  "head": "8c344c0d5493802086118cd4c70ae66633afb3b7",
+  "notAsked": [
+    "acme-quota/v1"
+  ],
+  "outcome": "proved",
+  "results": [
+    {
+      "allowed": 19,
+      "complete": true,
+      "depth": 5,
+      "detail": "the invariants hold in every state of the model within its bounds, and the loss of each guard has the effect that is declared",
+      "engine": {
+        "compiler": "blood 0.0.25 (427981f4d5a5)",
+        "containment": "bubblewrap",
+        "id": "acme-models",
+        "protocol": 1,
+        "sha256": "5b4c2cbe699eccef9246730f72ffc8d1fe5ca9008c800215bd27b079b52a1c88",
+        "version": "1.0.0"
+      },
+      "guards": [
+        {
+          "expected": "sent-to-somebody-else",
+          "name": "owner",
+          "ok": true,
+          "outcome": "counterexample",
+          "property": "sent-to-somebody-else",
+          "reason": null,
+          "states": 31,
+          "steps": 2,
+          "transitions": 37
+        },
+        {
+          "expected": "redundant",
+          "name": "expiry-at-look",
+          "ok": true,
+          "outcome": "proved",
+          "property": null,
+          "reason": null,
+          "states": 53,
+          "steps": 0,
+          "transitions": 84
+        },
+        {
+          "expected": "sent-after-expiry",
+          "name": "expiry-at-send",
+          "ok": true,
+          "outcome": "counterexample",
+          "property": "sent-after-expiry",
+          "reason": null,
+          "states": 53,
+          "steps": 3,
+          "transitions": 70
+        },
+        {
+          "expected": "sent-twice",
+          "name": "taken-once",
+          "ok": true,
+          "outcome": "counterexample",
+          "property": "sent-twice",
+          "reason": null,
+          "states": 50,
+          "steps": 4,
+          "transitions": 79
+        }
+      ],
+      "head": "8c344c0d5493802086118cd4c70ae66633afb3b7",
+      "inputDigest": "f3281c204f3ee9e2555df69c106ed97c02d0c5e97706c340ee038a0ce0884ec6",
+      "limits": {
+        "maxInputBytes": 16777216,
+        "maxMemoryMiB": 1024,
+        "maxOutputBytes": 8388608,
+        "maxStates": 500000,
+        "timeoutMs": 10000
+      },
+      "model": {
+        "assumptions": [
+          "taking the link and reading its expiry again are one write in the database",
+          "who asks is known: signing in is not part of the model"
+        ],
+        "bounds": {
+          "links": 1,
+          "requests": 2
+        },
+        "guards": {
+          "expiry-at-look": "redundant",
+          "expiry-at-send": "sent-after-expiry",
+          "owner": "sent-to-somebody-else",
+          "taken-once": "sent-twice"
+        },
+        "id": "acme-download/v1",
+        "invariants": [
+          "sent-twice",
+          "sent-after-expiry",
+          "sent-to-somebody-else"
+        ],
+        "says": "a download link gives its document at most once, only to its owner and never after it expired"
+      },
+      "modelDigest": "130338bfcf24740873fc7e69dc54e91c8a7c2510bb313dd53a15a87d12ed81e6",
+      "namespace": "acme",
+      "outcome": "proved",
+      "property": null,
+      "reason": null,
+      "refused": 23,
+      "repository": "acme/widgets",
+      "resources": {
+        "elapsedMs": 6,
+        "peakMiB": null,
+        "totalMs": 35
+      },
+      "schema": "comforge-model-report/v1",
+      "sourceDigest": "4649f1fb833c8d3825ddd453850b5e3bba4cc9aa780a03b526c709e22dd67d31",
+      "states": 51,
+      "transitions": 82,
+      "witness": []
+    }
+  ],
+  "schema": "comforge-model-run/v1",
+  "scope": "consumer",
+  "state": "completed"
+}

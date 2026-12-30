@@ -41,7 +41,7 @@ watch(reduced, (r) => {
   <figure ref="root" class="flow" data-testid="context-flow" :data-armed="armed ? '' : undefined" :data-converged="converged ? '' : undefined">
     <div class="grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_4rem_minmax(0,1.15fr)] lg:gap-0">
       <ol class="space-y-3" aria-label="Committed documents found">
-        <li class="font-mono text-xs text-muted">$ comforge knowledge search "{{ k.query }}"</li>
+        <li class="font-mono text-xs text-muted [overflow-wrap:anywhere]">$ comforge knowledge search "{{ k.query }}"</li>
         <li v-for="d in documents" :key="d.path" class="flow-doc" :data-cited="d.cited ? '' : undefined">
           <span class="text-xs font-semibold uppercase tracking-wider text-muted">{{ kind(d.path) }}</span>
           <span class="mt-1 block font-mono text-[0.8125rem] text-highlighted [overflow-wrap:anywhere]">{{ d.path }}</span>
@@ -55,7 +55,7 @@ watch(reduced, (r) => {
       <div class="flow-context">
         <p class="flex items-center justify-between gap-3 text-xs">
           <span class="font-semibold uppercase tracking-wider text-muted">Agent context</span>
-          <span class="font-mono text-muted">{{ k.section.bytes }} bytes, not the whole file</span>
+          <span class="font-mono text-muted [overflow-wrap:anywhere]">{{ k.section.bytes }} bytes, not the whole file</span>
         </p>
         <p class="mt-3 font-semibold text-highlighted">{{ k.section.heading }}</p>
         <pre class="mt-2 whitespace-pre-wrap font-sans text-sm leading-relaxed text-default">{{ k.section.text }}</pre>

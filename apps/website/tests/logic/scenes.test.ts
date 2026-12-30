@@ -25,7 +25,7 @@ import {
   WAY,
 } from "../../app/utils/handoffMotion";
 import { type Handoff, handoffOf, OUTCOMES, saidOf } from "../../app/utils/handoffProjection";
-import { CAPABILITIES, CONTEXT } from "../../app/utils/homepage";
+import { CONTEXT, LAYERS } from "../../app/utils/homepage";
 import { buildScenarios } from "../../lib/scenarios";
 import {
   buildScenes,
@@ -39,7 +39,20 @@ import {
 const ROOT = path.resolve(__dirname, "../../../..");
 const scenarios = buildScenarios((rel) => readFileSync(path.join(ROOT, rel), "utf8"));
 const hero = buildScenes(HERO_SCENES, scenarios);
-const blocks = buildScenes(CAPABILITY_SCENES, scenarios);
+/** A record that leaves its outcome open: the page shows none now, and the rules for it stay. */
+const RECOVERY: SceneDef = {
+  id: "recovery",
+  origin: "recorded-cli",
+  step: { scenario: "recovery", id: "drop" },
+  from: { who: "Agent A", kind: "agent", runner: "agent-a" },
+  to: { who: "The record on GitHub", kind: "repository" },
+  object: { label: "Completion record", icon: "i-lucide-file-text" },
+  outcome: "unknown",
+  verb: "hold",
+  boundary: { label: "Incomplete", unknown: true },
+  text: "The connection drops mid-write. Comforge does not resend on its own: you reconcile the record, or give it up.",
+};
+const blocks = buildScenes([...CAPABILITY_SCENES, RECOVERY], scenarios);
 const of = (id: string) => HERO_SCENES.find((s) => s.id === id) as SceneDef;
 const refused = (d: SceneDef) => () => buildScenes([d], scenarios);
 
@@ -53,7 +66,10 @@ describe("the scenes and their records", () => {
       "Verify",
       "Deliver",
     ]);
-    expect(blocks.map((s) => s.id)).toEqual(CAPABILITIES.map((c) => c.id));
+    // A picture for every layer but the one that has its model instead.
+    expect([...CAPABILITY_SCENES.map((s) => s.id), "behavior"].sort()).toEqual(
+      LAYERS.map((l) => l.id as string).sort(),
+    );
   });
   it("carries the recorded line, the exit code and the transcript of every step that was recorded", () => {
     for (const s of [...hero, ...blocks].filter((x) => x.origin !== "schematic")) {
@@ -64,7 +80,7 @@ describe("the scenes and their records", () => {
     const stop = hero.find((s) => s.id === "stop");
     expect([stop?.evidence?.exit, stop?.evidence?.line]).toEqual([
       1,
-      expect.stringContaining("is not PASS"),
+      expect.stringContaining("fail, 3 blocking"),
     ]);
     expect(blocks.find((s) => s.id === "recovery")?.evidence).toMatchObject({
       exit: 4,
@@ -80,20 +96,20 @@ describe("the scenes and their records", () => {
       /quote that is not in its record/,
     );
   });
-  it("says which runs the six steps are of, and which were commands and which calls over MCP", () => {
+  it("is six steps of one run, and says which were commands and which a call over MCP", () => {
     expect(hero.map((s) => [s.id, s.origin, s.evidence?.run])).toEqual([
-      ["plan", "recorded-sdk", "connected-agents"],
-      ["build", "recorded-cli", "connected-agents"],
-      ["stop", "recorded-cli", "security-blocked-regression"],
-      ["return", "recorded-cli", "security-blocked-regression"],
-      ["verify", "recorded-cli", "first-workflow"],
-      ["deliver", "recorded-cli", "first-workflow"],
+      ["plan", "recorded-sdk", "assurance-loop"],
+      ["build", "recorded-cli", "assurance-loop"],
+      ["stop", "recorded-cli", "assurance-loop"],
+      ["return", "recorded-cli", "assurance-loop"],
+      ["verify", "recorded-cli", "assurance-loop"],
+      ["deliver", "recorded-cli", "assurance-loop"],
     ]);
   });
   it("one schematic, labelled, with no runner and no outcome", () => {
     const drawn = blocks.filter((s) => s.origin === "schematic");
     expect(drawn.map((s) => [s.id, s.outcome, s.evidence])).toEqual([
-      ["intelligence", "planned", null],
+      ["architecture", "planned", null],
     ]);
     expect(ORIGINS.schematic).toMatch(/not a run/);
   });
@@ -207,17 +223,18 @@ describe("what may be drawn of a scene (utils/handoffProjection.ts)", () => {
   const id = (s: string) => handoffOf(all.find((x) => x.id === s) as (typeof all)[number]);
   it("names the run, both ends, the thing, the outcome and the record", () => {
     expect(id("verify")).toEqual({
-      runId: "first-workflow",
+      runId: "assurance-loop",
       stageId: "verify",
       srcRole: "coder",
       dstRole: "checks",
-      artifactKind: "One commit",
+      artifactKind: "New commit",
       outcome: "complete",
-      evidenceRef: "/docs/demos/first-workflow",
+      evidenceRef: "/docs/demos/assurance-loop",
       isKnown: true,
     });
-    // Six steps of three runs: never one run.
-    expect(new Set(hero.map((s) => handoffOf(s).runId)).size).toBe(3);
+    // The commit that failed and the one that passed are of the same run, and are not the same commit.
+    expect(new Set(hero.map((s) => handoffOf(s).runId)).size).toBe(1);
+    expect(id("stop").artifactKind).toBe("One commit");
   });
   it("only an agent that the record names is a robot; checks, a repository, Comforge and a person are not", () => {
     for (const s of all)
@@ -230,15 +247,15 @@ describe("what may be drawn of a scene (utils/handoffProjection.ts)", () => {
           party.kind === "agent" && !!party.runner,
         ]);
     expect([id("deliver").srcRole, id("deliver").dstRole]).toEqual(["comforge", "person"]);
-    expect([id("stop").dstRole, id("governed").dstRole]).toEqual(["request", "repository"]);
+    expect([id("stop").dstRole, id("security").dstRole]).toEqual(["checks", "repository"]);
   });
   it("says in words who, to whom, what, and where it is now", () => {
     expect(hero.map(saidOf)).toEqual([
       "Planning client to Your repository: Specification. Handed over.",
       "Your repository to Coding agent: Specification. Handed over.",
-      "Coding agent to Pull request: Weakened guard. Stopped at 3 blocking, not reached.",
+      "Coding agent to Repository checks: One commit. Stopped there: 3 blocking.",
       "Repository checks to Coding agent: 3 findings. Sent back.",
-      "Coding agent to Repository checks: One commit. Passed.",
+      "Coding agent to Repository checks: New commit. Passed.",
       "Comforge to You: Pull request #101. Waits for you.",
     ]);
     expect(saidOf(blocks.find((s) => s.id === "recovery") as (typeof blocks)[number])).toBe(
@@ -249,13 +266,13 @@ describe("what may be drawn of a scene (utils/handoffProjection.ts)", () => {
     expect(hero.find((s) => s.id === "return")?.evidence).toMatchObject({
       step: "check",
       exit: 1,
-      line: expect.stringContaining("fail — 3 blocking"),
+      line: expect.stringContaining("fail, 3 blocking"),
     });
-    expect(refused({ ...of("return"), shown: "widen" })).toThrow("does not rest on");
+    expect(refused({ ...of("return"), shown: "commit" })).toThrow("does not rest on");
   });
   it("an id the page does not know, a schematic and an open outcome are not known", () => {
     const known = [...all, UNKNOWN_SCENE].map((s) => handoffOf(s)).filter((h) => !h.isKnown);
-    expect(known.map((h) => h.stageId)).toEqual(["intelligence", "recovery", "unknown"]);
+    expect(known.map((h) => h.stageId)).toEqual(["architecture", "recovery", "unknown"]);
   });
   it("every step uses something the repository keeps, and every outcome has a word", () => {
     for (const s of hero) expect(CONTEXT.uses[s.id]?.length, s.id).toBeGreaterThan(0);
@@ -301,13 +318,18 @@ describe("how it moves (utils/handoffMotion.ts)", () => {
     expect(mark(of("verify"), 1).every((s) => s[6] === 8)).toBe(true);
     expect(mark(of("return"), 0).every((s) => s[6] === 9)).toBe(true);
   });
+  /** Without the trail behind the token, which is drawn first and grows with its way. */
+  const figures = (h: Handoff, p: number, detail: 0 | 1 | 2 = 1) => {
+    const s = shapesOf(h, p, detail);
+    return s.slice(s.findIndex((x) => x[6] !== INK.panel));
+  };
   it("only a robot moves: what else stands there changes by its mark alone", () => {
     const robot = (r: string) => r === "client" || r === "coder";
     for (const h of all.filter((x) => x.isKnown)) {
       // The left half and the right half of the box are the two ends.
       const half = (p: number, left: boolean) =>
         JSON.stringify(
-          shapesOf(h, p).filter(
+          figures(h, p).filter(
             (s) =>
               s[0] < 235 === left && ![INK.ok, INK.stop, INK.page, INK.mark].includes(s[6] as 8),
           ),
@@ -399,9 +421,9 @@ describe("how it moves (utils/handoffMotion.ts)", () => {
         // The furthest of every shape and moment, asserted once: hundreds of thousands are compared.
         let furthest = { by: 0, at: 0 };
         const added: number[] = [];
-        let before = shapesOf(h, 0, detail);
+        let before = figures(h, 0, detail);
         for (let i = 1; i <= 400; i++) {
-          const now = shapesOf(h, i / 400, detail);
+          const now = figures(h, i / 400, detail);
           if (now.length !== before.length) added.push(now.length - before.length);
           else
             for (let k = 0; k < now.length; k++) {
