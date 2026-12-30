@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.0
+
+- comforge_context takes orient with a task: the CLI's bounded orientation, also for a repository served without a checkout, where every local fact is named as unavailable.
+- Depends on @comforge/cli 0.32.0.
+
 ## 0.25.0
 
 - comforge_artifact_content reads reports about a repository's own verification models as claims, with their bounds and guards. Still nothing is started over MCP. Uses @comforge/cli 0.31.0.
