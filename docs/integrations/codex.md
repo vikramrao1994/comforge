@@ -104,6 +104,11 @@ code and commit them.
 
 <a id="trust-and-review"></a>
 
+
+Codex's `workspace-write` sandbox protects `.git`, `.agents` and `.codex`. So an agent inside Codex can plan the
+setup and cannot write its skills: from cli 0.32.0, `onboarding apply` then says `NOT_WRITABLE`, writes nothing,
+and you run the same command in your own terminal. The assurance path writes no agent files and works there.
+
 ## 3. Trust the project in Codex
 
 Codex reads `.codex/config.toml` and `.codex/hooks.json` only in a **trusted** project. Trust is

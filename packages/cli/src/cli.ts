@@ -573,8 +573,13 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         if (!GLOBAL_FLAGS.includes(flag) && !own[action]?.includes(flag))
           fail("usage", `${flag} is not an option of onboarding ${action}`, { flag, action });
       if (action === "inspect") return inspectOnboarding(rt);
-      if (action === "apply")
-        return applyOnboarding(rt, { plan: path.resolve(rt.cwd, required(p, "--plan")), execute });
+      if (action === "apply") {
+        const plan = required(p, "--plan");
+        return applyOnboarding(rt, {
+          plan: plan === "-" ? plan : path.resolve(rt.cwd, plan),
+          execute,
+        });
+      }
       const among = (flag: string, known: readonly string[]) => {
         if (!p.flags.has(flag)) return undefined;
         const v = strs(p, flag);

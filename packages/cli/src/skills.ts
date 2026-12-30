@@ -97,7 +97,7 @@ Never: merge, approve, deploy, or treat a plan or a recommendation as an authori
 1. \`comforge onboarding inspect --agent\`: what the repository has, what is in force, the recommended profile and why. It runs nothing of the repository.
 2. Ask the developer which profile: \`assurance\` (local checks), \`connected\` (checks, skills and read-only MCP) or \`factory\` (governed delivery). Do not choose for them.
 3. \`comforge onboarding plan --profile <profile> --agents <client> --json > ../comforge-plan.json\` (outside the repository; \`--agents\` names the agents that will work here, and assurance needs none). Show every operation: \`add\`, \`keep\`, \`suggest\`, \`conflict\`, with \`unresolved\`. Existing values and edited files are kept.
-4. After the developer agreed to that plan: \`comforge onboarding apply --plan ../comforge-plan.json --execute\`. \`stale\` means that something changed: plan again and show it again.
+4. After the developer agreed to that plan: \`comforge onboarding apply --plan ../comforge-plan.json --execute\`. \`--plan -\` reads the plan from a pipe. \`stale\` means that something changed: plan again and show it again. \`NOT_WRITABLE\` means that your sandbox protects a place: give the developer the same command for their own terminal, and do not look for another way.
 5. \`comforge doctor --offline\`, then a first audit (skill comforge-assurance).
 6. Installed skills: \`comforge agent skills status --client <client>\`, then \`update\` (a preview without \`--write\`). An edited skill needs a decision from the developer: \`--keep\`, \`--merge\` or \`--replace\`.
 

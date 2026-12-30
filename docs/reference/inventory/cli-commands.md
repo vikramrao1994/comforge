@@ -15,7 +15,7 @@ Flags are what the argument parser accepts (`KNOWN_FLAGS`); a flag marked * is a
 | `doctor` | `comforge doctor [--offline]` | `--offline` | none | — |
 | `capabilities` | `comforge capabilities` | — | none | — |
 | `context` | `comforge context [--task TEXT] \| context --initiative TICKET[.phase] [--expand LIST] [--known DIGEST] \| context check` | `--expand` `--initiative` `--known` `--task` | none | — |
-| `onboarding` | `comforge onboarding inspect \| onboarding plan --profile assurance\|connected\|factory\|minimal\|custom [--capabilities A,B] [--agents A,B] [--language LIST] [--base-branch NAME] [--ask-remote] [--offline] \| onboarding apply --plan FILE [--execute]` | `--agents` `--ask-remote` `--base-branch` `--capabilities` `--execute` `--language` `--offline` `--plan` `--profile` | repository files, only apply with --execute | yes |
+| `onboarding` | `comforge onboarding inspect \| onboarding plan --profile assurance\|connected\|factory\|minimal\|custom [--capabilities A,B] [--agents A,B] [--language LIST] [--base-branch NAME] [--ask-remote] [--offline] \| onboarding apply --plan FILE\|- [--execute]` | `--agents` `--ask-remote` `--base-branch` `--capabilities` `--execute` `--language` `--offline` `--plan` `--profile` | repository files, only apply with --execute | yes |
 | `orient` | `comforge orient --task TEXT` | `--task` | none (the derived knowledge index may refresh) | — |
 | `schema` | `comforge schema <config\|capabilities>` | — | none | — |
 | `start` | `comforge start <TICKET[.phase]> [--issue N] [--expect-digest HEX] [--no-provision] [--tdd observe\|enforce]` | `--expect-digest` `--issue` `--no-provision` `--reopen`* `--tdd` | local checkout and state | — |

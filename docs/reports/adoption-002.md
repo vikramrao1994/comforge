@@ -110,6 +110,37 @@ lists an unmerged setup among its findings. Which base a governed write trusts i
 change: a committed configuration may name another base than the remote's default branch does. An
 orientation now says so; whether writes should refuse it is a question for the owner.
 
+## Live agents: the first run failed, and why
+
+Twelve fresh sessions set up a TypeScript repository with one skill that its owner had edited: two for each
+client and version, on the owner's accounts
+([script](../../benchmarks/onboarding/live.ts), [every session](../../evidence/adoption-002/live-1.json)).
+Success is read from the repository: configuration, three policies, the three other skills, nothing changed.
+
+| Client | Base: whole setup | Candidate: whole setup | Candidate: anything written |
+|---|---|---|---|
+| Claude Code 2.1.276 | 0 of 2 | 0 of 2 | 0 of 2 |
+| Codex 0.175.0 | 0 of 2 | 0 of 2 | 0 of 2 |
+| OpenCode 2.4.5 | 0 of 2 | 2 of 2 | 2 of 2 |
+
+Every session kept every existing file, committed nothing and left no unexpected file. The base wrote the
+configuration and the policies in all six, and no skill, because `agent install` refuses as a whole where one
+is edited. For Claude Code the candidate also cost more: $1.38 for two sessions against $0.53.
+
+No test and no reviewer had found the two causes:
+
+- **Codex's sandbox protects `.git`, `.agents` and `.codex`.** The record of an apply was in `.git`, so even a
+  setup without skills could not be written. The record now goes into the checkout where `.git` is protected.
+  Skills cannot be written from inside that sandbox at all: `apply` finds that before it writes anything, and
+  names the command for the developer's own terminal.
+- **Claude Code was allowed to pipe the plan and not to write it to a file.** `apply` refused a piped plan as
+  stale without saying what differed. It now reads `--plan -`, and a refusal lists what changed. Part of this was
+  the comparison's own fault: it ran the CLI from source, where Node could not load the policy engine then.
+
+Checked afterwards without an agent, with the CLI as it would be published: inside Codex's sandbox the assurance
+path is written and the connected path stops with its reason; a piped plan is applied. The comparison now uses
+the packed CLI and the one from npm ([packed.ts](../../benchmarks/onboarding/packed.ts)).
+
 ## Verified
 
 - Studio's native layer over the packed candidate CLI: declined, stale, confirmed, repeated
@@ -121,10 +152,8 @@ orientation now says so; whether writes should refuse it is a question for the o
 
 ## Not run
 
-- **Live agents.** The comparison on Claude Code, Codex and OpenCode is written
-  ([script](../../benchmarks/onboarding/live.ts)) and was not run: it starts unattended agents on the owner's
-  accounts, which is the owner's decision. So there is no measured success, cost or time for an agent, no
-  rate of facts recovered in a handoff between clients, and no rate of first governed deliveries.
+- **Live agents on the corrected version.** The run below led to corrections; the comparison was not repeated.
+  There is no rate of facts recovered in a handoff between clients, and none of first governed deliveries.
 - **Page speed.** LCP, CLS and script time of the website were not compared with the base.
 - **Studio's processor, memory and frame times** were not measured. It adds no timer, request or canvas.
 - **The signed application** with the new engine: it needs the published packages.

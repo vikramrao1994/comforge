@@ -82,7 +82,7 @@ export const COMMANDS = [
   {
     name: "onboarding",
     usage:
-      "onboarding inspect | onboarding plan --profile assurance|connected|factory|minimal|custom [--capabilities A,B] [--agents A,B] [--language LIST] [--base-branch NAME] [--ask-remote] [--offline] | onboarding apply --plan FILE [--execute]",
+      "onboarding inspect | onboarding plan --profile assurance|connected|factory|minimal|custom [--capabilities A,B] [--agents A,B] [--language LIST] [--base-branch NAME] [--ask-remote] [--offline] | onboarding apply --plan FILE|- [--execute]",
     summary:
       "One reviewed setup plan over init, agent install and doctor. inspect says what is here, what is in force and which profile fits. plan lists every file as add, keep, suggest or conflict, with a digest over the repository, its inputs and the choices; no network unless --ask-remote. apply computes the plan again and writes only when nothing changed, all files or none. It keeps existing values and edited files, and never installs, commits, grants or starts anything.",
     writes: "repository files, only apply with --execute",

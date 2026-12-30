@@ -911,7 +911,44 @@ const JournalSchema = z
   .strict();
 type Journal = z.infer<typeof JournalSchema>;
 /** In this checkout's own Git directory: another worktree's apply is none of this one's business. */
-const journalFile = (s: LocalState) => path.join(s.gitDir, "comforge", "onboarding-apply.json");
+const journalFiles = (s: LocalState) => [
+  path.join(s.gitDir, "comforge", "onboarding-apply.json"),
+  // A coding agent's sandbox can protect the Git directory: then the record is in the checkout, ignored.
+  path.join(s.root, CHECKOUT_RECORD, "onboarding-apply.json"),
+];
+const CHECKOUT_RECORD = ".comforge/onboarding";
+const present1 = (file: string) => lstatSync(file, { throwIfNoEntry: false }) !== undefined;
+/** The record that is there, or where the first one would be. */
+const journalFile = (s: LocalState): string =>
+  journalFiles(s).find(present1) ?? (journalFiles(s)[0] as string);
+function dropJournal(s: LocalState) {
+  for (const file of journalFiles(s)) rmSync(file, { force: true });
+  const dir = path.join(s.root, CHECKOUT_RECORD);
+  if (!present1(dir) || linkIn(s.root, CHECKOUT_RECORD)) return;
+  rmSync(path.join(dir, ".gitignore"), { force: true });
+  dropEmpty(s.root, `${CHECKOUT_RECORD}/x`);
+}
+
+/** Whether a file can be made there: tried, because a sandbox's answer is not in the permissions. */
+function writable(dir: string): boolean {
+  let at = dir;
+  while (!existsSync(at)) at = path.dirname(at);
+  const probe = path.join(at, `.comforge-probe-${process.pid}-${randomBytes(4).toString("hex")}`);
+  try {
+    // A directory that is to be made is tried by its own name: some are protected before they exist.
+    if (at !== dir) {
+      const next = path.join(at, path.relative(at, dir).split(path.sep)[0] as string);
+      mkdirSync(next);
+      rmdirSync(next);
+    }
+    writeFileSync(probe, "", { flag: "wx" });
+    rmSync(probe);
+    return true;
+  } catch {
+    rmSync(probe, { force: true });
+    return false;
+  }
+}
 /** An apply takes seconds. After this long its process id says nothing: it may be another program's. */
 const JOURNAL_MAX_MS = 10 * 60_000;
 function readJournal(s: LocalState): Journal | "unusable" | null {
@@ -1019,11 +1056,16 @@ function create(root: string, abs: string, text: string) {
   }
 }
 
+/** `-` is standard input: a client can let an agent pipe a plan and not let it write a file. */
 function readPlan(file: string): OnboardingPlan {
   let text: string;
   try {
-    if (statSync(file).size > MAX_PLAN_BYTES) return fail("usage", "the plan file is too large");
-    text = readFileSync(file, "utf8");
+    // Standard input is read by its number and never looked at first.
+    const piped = file === "-" || file === "/dev/stdin";
+    if (!piped && statSync(file).size > MAX_PLAN_BYTES)
+      return fail("usage", "the plan file is too large");
+    text = readFileSync(piped ? 0 : file, "utf8");
+    if (text.length > MAX_PLAN_BYTES) return fail("usage", "the plan file is too large");
   } catch (error) {
     if (error instanceof CliError) throw error;
     return fail("usage", "--plan names no readable file");
@@ -1050,7 +1092,10 @@ function readPlan(file: string): OnboardingPlan {
 }
 
 /** Which part of a plan no longer holds, in the order a person would look. */
-function whatChanged(was: OnboardingPlan, is: OnboardingPlan): { reason: string; paths: string[] } {
+function whatChanged(
+  was: OnboardingPlan,
+  is: OnboardingPlan,
+): { reason: string; paths: string[]; changed?: { path: string; was: string; is: string }[] } {
   if (was.repository.checkoutIdentity !== is.repository.checkoutIdentity)
     return { reason: "OTHER_CHECKOUT", paths: [] };
   if (was.repository.head !== is.repository.head) return { reason: "HEAD_MOVED", paths: [] };
@@ -1068,7 +1113,16 @@ function whatChanged(was: OnboardingPlan, is: OnboardingPlan): { reason: string;
   if (paths.length > 0) return { reason: "INPUT_CHANGED", paths };
   if (stableJson(was.repository.base) !== stableJson(is.repository.base))
     return { reason: "BASE_MOVED", paths: [] };
-  return { reason: "PROPOSAL_CHANGED", paths: [] };
+  const say = (p: OnboardingPlan) =>
+    new Map(
+      p.operations.map((x) => [x.path, `${x.kind} ${x.reasonCode} ${x.afterDigest ?? ""}`.trim()]),
+    );
+  const [before, after] = [say(was), say(is)];
+  const changed = [...new Set([...before.keys(), ...after.keys()])]
+    .filter((k) => before.get(k) !== after.get(k))
+    .slice(0, 20)
+    .map((k) => ({ path: k, was: before.get(k) ?? "none", is: after.get(k) ?? "none" }));
+  return { reason: "PROPOSAL_CHANGED", paths: changed.map((c) => c.path), changed };
 }
 
 export async function applyOnboarding(
@@ -1101,7 +1155,7 @@ export async function applyOnboarding(
     fail("conflict", "another apply is writing in this repository", { reason: "APPLY_RUNNING" });
   if (journal && journal !== "unusable" && o.execute) {
     const back = undo(root, journal);
-    rmSync(journalFile(s), { force: true });
+    dropJournal(s);
     fail("stale", "an earlier apply had stopped part-way; what it wrote was undone first", {
       reason: "INTERRUPTED_APPLY_UNDONE",
       ...back,
@@ -1163,8 +1217,31 @@ export async function applyOnboarding(
       afterDigest: sha256(w.after),
     })),
   };
+  // Before anything is written: every place has to take a file. A client's sandbox can protect some (Codex:
+  // .git, .agents and .codex), and an agent cannot change that.
+  const refused = now.writes
+    .map((w) => w.path)
+    .filter((rel) => !writable(path.dirname(path.join(root, rel))));
+  if (refused.length > 0)
+    fail(
+      "io",
+      `these places cannot be written from here: ${refused.join(", ")}; nothing was written`,
+      {
+        reason: "NOT_WRITABLE",
+        paths: refused,
+        action:
+          "a coding agent's sandbox can protect them: the developer runs the same apply command in a terminal of their own, or plans with --profile assurance, which writes no agent files",
+      },
+    );
+  const [inGit, inCheckout] = journalFiles(s) as [string, string];
+  const file = writable(path.dirname(inGit)) ? inGit : inCheckout;
+  if (file === inCheckout) {
+    const link = linkIn(root, CHECKOUT_RECORD);
+    if (link) fail("conflict", `${link} is a symbolic link`, { reason: "SYMLINK" });
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(path.join(path.dirname(file), ".gitignore"), "*\n");
+  }
   // Whole or not at all, and only one: a link to a finished file fails where a record is already there.
-  const file = journalFile(s);
   const draft = temporary(file);
   mkdirSync(path.dirname(file), { recursive: true });
   try {
@@ -1196,7 +1273,7 @@ export async function applyOnboarding(
       pid: record.pid,
       files: record.files.filter((f) => written.includes(f.path)),
     });
-    rmSync(journalFile(s), { force: true });
+    dropJournal(s);
     const known = error instanceof CliError ? error : null;
     fail(
       known?.code ?? "io",
@@ -1208,7 +1285,7 @@ export async function applyOnboarding(
       },
     );
   }
-  rmSync(journalFile(s), { force: true });
+  dropJournal(s);
   return {
     result: {
       ...base,

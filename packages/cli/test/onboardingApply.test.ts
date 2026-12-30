@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -11,6 +12,7 @@ import {
 import path from "node:path";
 import { applyOnboarding, computePlan } from "../src/commands/onboarding.ts";
 import { planDigest } from "../src/onboardingPlan.ts";
+import { spawnRun } from "../src/runtime.ts";
 import { SKILLS, skillFile } from "../src/skills.ts";
 import { dispose, GO, kinds, type Repo, repo, TS, tree } from "./onboardingFixture.ts";
 
@@ -76,6 +78,59 @@ describe("apply", () => {
     await r.makePlan("--profile", "assurance");
     r.write("src/a/index.ts", 'import { b } from "../b/index.ts";\nexport const a = b;\n');
     await stale("PROPOSAL_CHANGED");
+    const said = (await r.cli("onboarding", "apply", "--plan", r.plan)).json.detail.changed;
+    expect(said.map((c: { path: string }) => c.path)).toContain("comforge.architecture.json");
+  });
+
+  test("a place that cannot be written is found before anything is, and named with a way out", async () => {
+    const r = repo({ ...GO, "CLAUDE.md": "x\n", ".claude/settings.json": "{}\n" });
+    await r.makePlan("--profile", "connected");
+    const before = tree(r.dir);
+    chmodSync(path.join(r.dir, ".claude"), 0o500);
+    const a = await r.cli("onboarding", "apply", "--plan", r.plan, "--execute");
+    chmodSync(path.join(r.dir, ".claude"), 0o700);
+    expect([a.code, a.json.error, a.json.detail.reason]).toEqual([3, "io", "NOT_WRITABLE"]);
+    expect(a.json.detail.paths.every((f: string) => f.startsWith(".claude/skills/"))).toBe(true);
+    expect(a.json.detail.action).toContain("in a terminal of their own");
+    expect(tree(r.dir)).toEqual(before);
+  });
+
+  test("a protected Git directory does not stop a setup, and its record leaves nothing behind", async () => {
+    const r = repo(GO);
+    await r.makePlan("--profile", "assurance");
+    chmodSync(path.join(r.dir, ".git"), 0o500);
+    let record: string[] = [];
+    const done = await applyOnboarding(r.rt, {
+      plan: r.plan,
+      execute: true,
+      beforeWrite: () => {
+        record = readdirSync(path.join(r.dir, ".comforge/onboarding")).sort();
+      },
+    }).finally(() => chmodSync(path.join(r.dir, ".git"), 0o700));
+    expect(done.result.applied).toBe(true);
+    expect(record).toEqual([".gitignore", "onboarding-apply.json"]);
+    expect(existsSync(path.join(r.dir, ".comforge"))).toBe(false);
+  });
+
+  test("a plan comes through a pipe as well", async () => {
+    const r = repo(GO);
+    await r.makePlan("--profile", "assurance");
+    const cli = path.join(import.meta.dir, "../src/cli.ts");
+    for (const from of ["-", "/dev/stdin"]) {
+      const run = spawnRun(
+        "sh",
+        [
+          "-c",
+          `cat "$1" | "$2" "$3" onboarding apply --plan ${from} --json`,
+          "sh",
+          r.plan,
+          process.execPath,
+          cli,
+        ],
+        { cwd: r.dir, env: r.rt.env },
+      );
+      expect([from, JSON.parse(run.stdout || run.stderr).wouldWrite?.length]).toEqual([from, 4]);
+    }
   });
 
   test("a malformed plan file is a usage error", async () => {

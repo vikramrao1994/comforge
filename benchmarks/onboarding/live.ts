@@ -1,9 +1,9 @@
 /**
  * Cost: PAID — starts signed-in coding agents (Claude Code, Codex, OpenCode) on the owner's accounts
  *
- *   bun benchmarks/onboarding/live.ts --base DIR --candidate DIR --out FILE [--clients A,B] [--sessions 2] --execute
+ *   bun benchmarks/onboarding/live.ts --arms DIR --base DIR --candidate DIR --out FILE [--clients A,B] [--sessions 2] --execute
  *
- * The same setup task for a fresh session of each client, with the CLI of the base and of the candidate
+ * `--arms` is what packed.ts made: the CLI of npm and this one, packed. The same setup task for a fresh session of each client, with the CLI of the base and of the candidate
  * (issue #241). The prompt is the website's own for connected agents, as each release makes it; the
  * developer's answer is given beforehand, since nobody sits there. Each session has a repository of its
  * own: TypeScript, with a CLAUDE.md, a package script and one skill that the owner edited. What it did is
@@ -40,6 +40,8 @@ const roots = {
   candidate: path.resolve(arg("--candidate")),
 } as const;
 type Arm = keyof typeof roots;
+const arms = path.resolve(arg("--arms"));
+const program = (arm: Arm) => path.join(arms, arm, "node_modules/@comforge/cli/dist/cli.js");
 const out = path.resolve(arg("--out"));
 const clients = arg("--clients", "claude-code,codex,opencode").split(",");
 const sessions = Number(arg("--sessions", "2"));
@@ -108,7 +110,7 @@ function shim(arm: Arm, name: string) {
   const file = path.join(bin, "comforge");
   writeFileSync(
     file,
-    `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\nexec node '${roots[arm]}/packages/cli/src/cli.ts' "$@"\n`,
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\nexec node '${program(arm)}' "$@"\n`,
   );
   chmodSync(file, 0o755);
   return { bin, log };
@@ -211,7 +213,7 @@ async function session(client: string, arm: Arm, n: number) {
   const { dir, skills, files } = repository(name, client);
   const { bin, log } = shim(arm, name);
   const head = git(dir, "rev-parse", "HEAD");
-  const [program, ...args] = COMMANDS[client]?.(promptFor(arm, client), dir) as [
+  const [client1, ...args] = COMMANDS[client]?.(promptFor(arm, client), dir) as [
     string,
     ...string[],
   ];
@@ -220,7 +222,7 @@ async function session(client: string, arm: Arm, n: number) {
     const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
     for (const k of Object.keys(env))
       if (/^(GITHUB_TOKEN|GH_TOKEN|CLAUDECODE|CLAUDE_CODE_)/.test(k)) delete env[k];
-    const child = spawn(program, args, { cwd: dir, env, stdio: ["ignore", "pipe", "ignore"] });
+    const child = spawn(client1, args, { cwd: dir, env, stdio: ["ignore", "pipe", "ignore"] });
     let text = "";
     let timedOut = false;
     child.stdout.on("data", (d) => {
@@ -238,11 +240,10 @@ async function session(client: string, arm: Arm, n: number) {
   });
   const calls = existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : [];
   const has = (f: string) => existsSync(path.join(dir, f));
-  const doctor = spawnSync(
-    "node",
-    [path.join(roots.candidate, "packages/cli/src/cli.ts"), "doctor", "--offline", "--json"],
-    { cwd: dir, encoding: "utf8" },
-  );
+  const doctor = spawnSync("node", [program("candidate"), "doctor", "--offline", "--json"], {
+    cwd: dir,
+    encoding: "utf8",
+  });
   let state: string | null = null;
   try {
     state = JSON.parse(doctor.stdout).onboarding.state;
