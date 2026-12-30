@@ -18,7 +18,10 @@ describe("the model on the homepage", () => {
     expect(m.fixed).toEqual({ states: 51, needed: 3, redundant: 1 });
     expect(m.packages).toBe("verification 0.2.0, cli 0.31.0");
     // What was repaired is what the public example has.
-    expect(read("examples/verification-consumer/models/src/download.blood")).toContain(m.repair);
+    expect(read("examples/verification-consumer/models/src/download.blood")).toContain(
+      m.repair.join(""),
+    );
+    expect(m.repair[1]).toContain("s.taken && m.keeps(3u32)");
   });
   it.each([
     [
@@ -81,8 +84,8 @@ describe("the recorded run in the evidence", () => {
   });
   type Run = {
     records: {
-      blocked: { json: { status: string; commit: string } };
-      passed: { json: { status: string; tests: string[] } };
+      blocked: { json: { status: string; commit: string; security: string } };
+      passed: { json: { status: string; commit: string; tests: string[] } };
       status: { json: { publications: { commit: string }[] } };
     };
   };
@@ -97,6 +100,18 @@ describe("the recorded run in the evidence", () => {
       "a repair that failed",
       (r: Run) => {
         r.records.passed.json.status = "FAIL";
+      },
+    ],
+    [
+      "one commit that both failed and passed",
+      (r: Run) => {
+        r.records.passed.json.commit = r.records.blocked.json.commit;
+      },
+    ],
+    [
+      "a finding that does not block",
+      (r: Run) => {
+        r.records.blocked.json.security = "fail, 2 blocking";
       },
     ],
     ["fewer checks for the repair", (r: Run) => r.records.passed.json.tests.pop()],

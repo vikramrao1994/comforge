@@ -51,7 +51,7 @@ export function measuredFigures(values: Record<string, string>, conditions: Reco
 
 /** What the generator reads from the recorded model and the recorded run (lib/assurance.ts). */
 export interface Outcomes {
-  model: { id: string; bounds: string; engine: string; packages: string; broken: { property: string; steps: unknown[] }; fixed: { states: number } };
+  model: { id: string; bounds: string; engine: string; packages: string; source: string; broken: { property: string; steps: unknown[] }; fixed: { states: number } };
   run: { failed: { commit: string; findings: number }; passed: { commit: string }; checks: number; pullRequest: number; source: string };
 }
 /** The evidence chapter: each row one question, before a repair and after it, with what it does not say. No number is typed here. */
@@ -61,15 +61,17 @@ export function outcomesOf({ model: m, run: r }: Outcomes) {
       name: "A rule, as a bounded model",
       before: { figure: `${m.broken.steps.length} steps to break it`, says: `With one guard taken out. Counterexample found: ${m.broken.property}.` },
       after: { figure: `${m.fixed.states} states, none breaks it`, says: `With the guard. Proved in all ${m.fixed.states} states of the model.` },
-      limit: `A public example, its guard removed on purpose: ${m.id}, ${m.bounds}, ${m.engine}, ${m.packages}. It proves the model within these bounds, not the code.`,
-      link: { label: "Walk through it", to: "#capabilities" },
+      limit: `A public example, broken on purpose: ${m.id}, ${m.bounds}, ${m.engine}, ${m.packages}. It proves the model within these bounds, not the code.`,
+      link: { label: "Walk through it", to: "#model" },
+      record: m.source,
     },
     {
       name: "A change, through its checks",
       before: { figure: `${r.failed.commit} refused`, says: `${r.failed.findings} blocking findings: nothing is published.` },
-      after: { figure: `${r.passed.commit} passes`, says: `The same ${r.checks} checks pass on the repaired commit, which waits for a person as pull request #${r.pullRequest}.` },
+      after: { figure: `${r.passed.commit} passes`, says: `The same ${r.checks} checks pass on the repaired commit, now pull request #${r.pullRequest} for a person to review.` },
       limit: "One recorded run on a synthetic GitHub, with a scripted agent.",
       link: { label: "The transcript", to: r.source },
+      record: null,
     },
   ];
 }
@@ -134,7 +136,7 @@ export const HERO = {
     { label: "MCP server", to: "/docs/getting-started/quickstart-mcp" },
     { label: "Studio, optional preview", to: "/desktop" },
   ],
-  qualifier: "No lock-in to one agent or provider: your context lives in your repository. Not zero migration cost, not universal compatibility.",
+  qualifier: "No lock-in to one agent or provider: your context lives in your repository and its GitHub issues. Not zero migration cost, not universal compatibility.",
 };
 
 /**
@@ -171,7 +173,7 @@ export const PILLARS = [
  * of what there is, not of what a repository must turn on.
  */
 export const FACTORY = [
-  { part: "Instructions", is: "Specifications, decisions and policies in your repository", need: "yours", to: "#knowledge" },
+  { part: "Instructions", is: "Decisions and policies in your repository, specifications as its issues", need: "yours", to: "#knowledge" },
   { part: "Workers", is: "The agents you already use, one or several", need: "interchangeable", to: "#connected-agents" },
   { part: "Coordination", is: "A dispatcher on your machine, Studio to watch it", need: "optional", to: "/docs/guides/local-dispatch" },
   { part: "Quality control", is: "Architecture, security, tests, bounded models", need: "you choose which", to: "#capabilities" },
@@ -210,7 +212,7 @@ export const CHAPTERS = {
   capabilities: {
     kicker: "Quality control",
     heading: "Five questions, five kinds of evidence.",
-    lead: "Each picture is its own example. A layer that is off or unfinished is never a pass.",
+    lead: "Each picture is its own example. An unfinished layer is never a pass.",
   },
   adaptability: {
     kicker: "Adaptability",

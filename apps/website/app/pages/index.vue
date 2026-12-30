@@ -244,32 +244,26 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
           <h2 id="measured" class="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">{{ CHAPTERS.proof.heading }}</h2>
           <p class="mt-2 max-w-[60ch] on-dark-muted">{{ CHAPTERS.proof.lead }}</p>
           <!-- One comparison to a row: what was wrong, and the same question after its repair. -->
-          <div class="mt-8 grid gap-8" data-testid="proof-outcomes">
+          <div class="mt-8" data-testid="proof-outcomes">
             <div v-for="o in OUTCOMES" :key="o.name" class="outcome">
               <h3>{{ o.name }}</h3>
               <p v-for="r in [o.before, o.after]" :key="r.figure"><b>{{ r.figure }}</b> {{ r.says }}</p>
-              <p>{{ o.limit }} <NuxtLink :to="o.link.to" no-prefetch class="dark-link">{{ o.link.label }}</NuxtLink></p>
+              <p>{{ o.limit }} <NuxtLink :to="o.link.to" no-prefetch class="dark-link">{{ o.link.label }}</NuxtLink> <a v-if="o.record" :href="o.record" class="dark-link">The record</a></p>
             </div>
           </div>
-          <details class="mt-8 border-t border-(--site-code-border)" data-testid="proof-efficiency">
+          <details class="border-t border-(--site-code-border)" data-testid="proof-efficiency">
             <summary class="min-h-11 cursor-pointer py-3 font-semibold">{{ CHAPTERS.proof.efficiency }}</summary>
             <p class="max-w-[60ch] text-sm on-dark-muted">{{ CHAPTERS.proof.efficiencyLead }}</p>
-          <dl class="mt-4 grid gap-x-10 gap-y-8 sm:grid-cols-2 xl:grid-cols-4" data-testid="proof-figures">
-            <div v-for="m in measured" :key="m.label" class="figure-cell min-w-0 border-t border-(--site-code-border) pt-4">
+          <dl class="mt-4 grid gap-8 sm:grid-cols-2 xl:grid-cols-4" data-testid="proof-figures">
+            <div v-for="m in measured" :key="m.label" class="figure-cell">
               <dt class="text-sm font-medium on-dark-muted">{{ m.label }}</dt>
               <dd class="figure mt-2 tabular-nums">{{ m.value }}</dd>
               <dd class="mt-2 text-xs on-dark-muted">{{ m.note }}</dd>
             </div>
           </dl>
-          <details class="mt-6 text-sm" data-testid="proof-method">
-            <summary class="min-h-11 cursor-pointer py-3 font-semibold">How it was measured</summary>
-            <dl class="grid gap-x-10 gap-y-4 lg:grid-cols-3">
-              <div v-for="r in method" :key="r.term">
-                <dt class="font-semibold">{{ r.term }}</dt>
-                <dd class="mt-1 on-dark-muted">{{ r.detail }}</dd>
-              </div>
-            </dl>
-          </details>
+          <div class="mt-6 text-sm on-dark-muted" data-testid="proof-method">
+            <p v-for="r in method" :key="r.term">{{ r.term }}: {{ r.detail }}</p>
+          </div>
           <p class="mt-2 flex flex-wrap gap-x-8 text-sm">
             <NuxtLink :to="CHAPTERS.proof.link.to" :class="link" class="dark-link">{{ CHAPTERS.proof.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
             <NuxtLink :to="CHAPTERS.proof.negative.to" :class="link" class="dark-link">{{ CHAPTERS.proof.negative.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
@@ -385,7 +379,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
 }
 /* Sized to its own cell, not the viewport: the widest figure ("3.83→4.25", about 4.9 em) fits its
    column whatever the fallback font's metrics (CI's Linux fonts run wider than macOS's). */
-.figure-cell { container-type: inline-size; }
+.figure-cell { container-type: inline-size; padding-top: 1rem; border-top: 1px solid var(--site-code-border); }
 .figure {
   font-size: clamp(2.25rem, 16cqi, 4.5rem);
   line-height: 0.95;
@@ -406,7 +400,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
 .on-dark-muted { color: var(--site-code-muted); }
 .dark-link { color: var(--site-code-fg); }
 /* A question, before its repair and after it, and under them what neither says. */
-.outcome { display: grid; gap: 0.75rem 2.5rem; padding-top: 1rem; border-top: 1px solid var(--site-code-border); color: var(--site-code-muted); }
+.outcome { display: grid; gap: 0.75rem 2.5rem; padding-block: 1rem 2rem; border-top: 1px solid var(--site-code-border); color: var(--site-code-muted); }
 .outcome h3, .outcome b { color: var(--site-code-fg); font-weight: 600; }
 .outcome b { display: block; font-size: 1.5rem; }
 .outcome p:last-child { font-size: 0.875rem; }

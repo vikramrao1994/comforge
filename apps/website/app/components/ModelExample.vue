@@ -33,17 +33,19 @@ const { elapsed, over, start, settle, hold, go } = useOneMovement((between) => {
 });
 const moment = computed(() => (over() ? walk.value.lasts : elapsed.value));
 const view = computed(() => walked(g, walk.value, moment.value));
-/** The recorded steps as far as they have been taken; the repair takes the last one back. */
-const taken = computed(() => (at.value === AFTER ? BEFORE : at.value === 5 ? 3 : at.value));
 const after = computed(() => at.value > BEFORE);
 /** What a stage says, and once its result is there, the result: never ahead of the picture. */
 const told = (i: number, done: boolean) => {
-  if (i === 0) return "The first state: nobody has asked for the document.";
+  if (i === 0) return "Nobody has asked for the document yet.";
   if (i <= BEFORE) return `Step ${i}: ${m.broken.steps[i - 1]?.action}${i === BEFORE && done ? `, a second time. Counterexample found: ${m.broken.property}` : ""}.`;
   if (i < AFTER) return "The repair: a link that was taken is not taken again.";
-  return `The same step is refused now. ${done ? `Proved in all ${m.fixed.states} states of the model.` : "The engine goes on through every other state."}`;
+  return `The same step is refused now. ${done ? `Proved in all ${m.fixed.states} states of the model.` : "Every other state is asked as well."}`;
 };
-const says = computed(() => told(at.value, Math.max(view.value[3] ?? 0, view.value[4] ?? 0) > 0.5));
+/** Only the stage's own result: another one may still be leaving. */
+const done = computed(() => (view.value[at.value === AFTER ? 4 : 3] ?? 0) > 0.5);
+const says = computed(() => told(at.value, done.value));
+/** Said to who does not see it: what was chosen and its result once it is there, and while it plays the results alone. */
+const said = computed(() => (used.value && (!playing.value || (done.value && (at.value === BEFORE || at.value === AFTER))) ? says.value : ""));
 const paused = ref(false);
 function show(i: number) {
   used.value = true;
@@ -73,7 +75,8 @@ function play() {
   }
   if (reduced.value) return choose(AFTER);
   playing.value = true;
-  show(at.value === AFTER ? 0 : Math.min(AFTER, at.value + 1));
+  // What moves already is seen to its end, and then goes on.
+  if (over()) show(at.value === AFTER ? 0 : at.value + 1);
 }
 /** Unseen, or unwanted: where the stage ends, and no further. */
 function rest() {
@@ -85,10 +88,10 @@ watch(reduced, (r) => r && rest());
 </script>
 
 <template>
-  <figure ref="root" class="model capability" data-testid="model-example" data-capability="behavior" :data-stage="STAGES[at]" :data-moving="!over() || undefined">
+  <figure ref="root" class="model capability scroll-mt-16" id="model" data-testid="model-example" :data-stage="STAGES[at]" :data-moving="!over() || undefined">
     <h3 class="flex flex-wrap items-baseline justify-between gap-x-4 text-xl font-semibold tracking-tight text-highlighted">{{ layer?.title }} <small class="text-sm font-normal text-muted">{{ layer?.adoption }}</small></h3>
-    <p class="mt-1 text-toned">{{ layer?.asks }}</p>
-    <div class="ledger-turns mt-4" role="group" aria-label="Explore what could go wrong">
+    <p class="mt-1 text-toned">Explore what could go wrong: bounded model verification with Blood, an optional engine.</p>
+    <div class="ledger-turns mt-4" role="group" aria-label="The model">
       <button type="button" :aria-pressed="!after" :disabled="!mounted" @click="choose(BEFORE)">Before</button>
       <button type="button" :aria-pressed="after" :disabled="!mounted" @click="choose(AFTER)">After</button>
       <button type="button" :disabled="!mounted" data-testid="model-play" @click="play">{{ reduced && mounted ? "Show the result" : paused ? "Go on" : playing ? "Pause" : at === AFTER ? "Replay" : "Play" }}</button>
@@ -96,49 +99,43 @@ watch(reduced, (r) => r && rest());
     <div class="model-body">
       <div>
         <div class="stage model-stage" aria-hidden="true">
-          <LazyModelPicture v-if="mounted" :graph="g" :view="view" :way="g.trace.slice(0, taken + 1)" />
+          <LazyModelPicture v-if="mounted" :graph="g" :view="view" :after="after" />
         </div>
         <p class="model-says" :aria-hidden="mounted || undefined">{{ used || !mounted ? says : "Play it, or choose a step." }}</p>
-        <!-- Said once for a stage, whole: what is seen says its result when it is there. -->
-        <p class="sr-only" role="status">{{ used ? told(at, true) : "" }}</p>
+        <p class="sr-only" role="status">{{ said }}</p>
       </div>
       <div class="model-words">
         <div :data-now="!after || undefined">
           <h4>With one guard taken out</h4>
-          <ol class="model-steps">
+          <ol>
             <li v-for="(s, i) in m.broken.steps" :key="i"><button type="button" :aria-current="at === i + 1 ? 'step' : undefined" :disabled="!mounted" @click="choose(i + 1)">{{ s.action }}<small v-if="s.sent"> · sent {{ s.sent }}×</small></button></li>
           </ol>
-          <p class="model-verdict text-error"><UIcon name="i-lucide-circle-x" aria-hidden="true" /> Counterexample found: {{ m.broken.property }}</p>
+          <p class="text-error"><UIcon name="i-lucide-circle-x" aria-hidden="true" /> Counterexample found: {{ m.broken.property }}</p>
         </div>
         <div :data-now="after || undefined">
           <h4>With the guard</h4>
-          <code class="model-line">+ {{ m.repair }}</code>
-          <p class="model-verdict text-success"><UIcon name="i-lucide-circle-check" aria-hidden="true" /> Proved in all {{ m.fixed.states }} states of the model</p>
+          <code>{{ m.repair[0] }}<b>{{ m.repair[1] }}</b>{{ m.repair[2] }}</code>
+          <p class="text-success"><UIcon name="i-lucide-circle-check" aria-hidden="true" /> Proved in all {{ m.fixed.states }} states of the model</p>
         </div>
       </div>
     </div>
-    <figcaption class="mt-4 text-sm text-muted">The rule: {{ m.says }}. {{ m.id }}, {{ m.bounds }}, {{ m.engine }}, {{ m.packages }}. It proves the model within these bounds, not the code. Drawn from its source; the engine counted as many states and transitions ({{ g.transitions }}). <a href="https://github.com/vikramrao1994/comforge/tree/main/evidence/homepage-010/model" class="underline">The record</a> <NuxtLink v-if="layer" :to="layer.link.to" no-prefetch class="underline">{{ layer.link.label }}</NuxtLink></figcaption>
+    <figcaption class="text-sm text-muted">The rule: {{ m.says }}. {{ m.id }}, {{ m.bounds }}, {{ m.engine }}, {{ m.packages }}. It proves the model within these bounds, not the code. Drawn from a copy with the engine's counts ({{ g.before.states }} before, {{ g.after.states }} after) and lit by distance, not in its order. <a :href="m.source" class="underline">The record</a> <NuxtLink v-if="layer" :to="layer.link.to" no-prefetch class="underline">{{ layer.link.label }}</NuxtLink></figcaption>
   </figure>
 </template>
 
 <style>
-/* Not scoped, as the other pictures of this page: an attribute on every element costs its document. */
+/* Not scoped, and by element where there is one kind: every name and attribute costs the page's document. */
 .model-body { display: grid; gap: 1rem 3rem; margin-top: 1rem; }
 @media (min-width: 900px) { .model-body { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
-/* Room for the picture before it is drawn. */
+/* Room for the picture before it is drawn, and for two lines under it. */
 .model-stage { aspect-ratio: 470 / 200; }
 .model-says { min-height: 3rem; }
-.model-words { display: grid; align-content: start; gap: 1.25rem; }
 /* Which of the two is on the picture: told by its edge, and in words by the pressed button. */
-.model-words > div { min-width: 0; padding-left: 1rem; border-left: 2px solid var(--border-subtle); }
+.model-words > div { margin-bottom: 1.25rem; padding-left: 1rem; border-left: 2px solid var(--border-subtle); }
 .model-words > [data-now] { border-color: var(--ui-text-highlighted); }
-.model-steps { margin-block: 0.25rem; counter-reset: s; }
-.model-steps button { width: 100%; min-height: 2.75rem; border-radius: 6px; color: var(--ui-text-toned); text-align: left; cursor: pointer; }
-.model-steps button::before { counter-increment: s; content: counter(s) ". "; }
-.model-steps button:hover, .model-steps [aria-current] { color: var(--ui-text-highlighted); }
-.model-steps [aria-current] { font-weight: 600; }
-.model-line { display: block; overflow-x: auto; margin-block: 0.5rem; padding: 0.75rem; border-radius: 8px; background: var(--surface-inset); font-size: 0.8125rem; white-space: nowrap; }
-.model h4, .model-verdict { font-weight: 600; color: var(--ui-text-highlighted); }
-.model .text-error { color: var(--ui-error); }
-.model .text-success { color: var(--ui-success); }
+.model ol { padding-left: 1.25rem; list-style: decimal; }
+.model li button { width: 100%; min-height: 2.75rem; color: var(--ui-text-toned); text-align: left; cursor: pointer; }
+.model li button:hover, .model [aria-current] { color: var(--ui-text-highlighted); }
+.model h4, .model [aria-current], .model-words p { font-weight: 600; }
+.model code { display: block; margin-block: 0.5rem; padding: 0.75rem; border-radius: 8px; background: var(--surface-inset); font-size: 0.8125rem; }
 </style>

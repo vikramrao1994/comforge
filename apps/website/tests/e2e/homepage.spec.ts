@@ -858,9 +858,7 @@ test.describe("the handoff scene", () => {
     );
     const blocks = page.getByTestId("capabilities");
     await expect(blocks.locator("> li")).toHaveCount(4);
-    await expect(page.locator("#capabilities [data-capability=behavior]")).toContainText(
-      "optional, experimental",
-    );
+    await expect(page.locator("#capabilities #model")).toContainText("optional, experimental");
     await expect(blocks.locator("[data-capability=architecture]")).toContainText(
       "Schematic, not a run",
     );
@@ -1046,7 +1044,6 @@ test.describe("delivery, proof and setup", () => {
     ]);
     await page.getByTestId("proof-efficiency").locator("> summary").click();
     const method = page.getByTestId("proof-method");
-    await method.locator("summary").click();
     await expect(method).toContainText("against vanilla");
     await expect(method).toContainText("accepted Claude Code");
     await expect(method).toContainText("No significance is claimed");

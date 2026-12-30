@@ -12,7 +12,7 @@ import { withRemainder } from "./remainder";
 export const STAGES = ["start", "1", "2", "3", "4", "repair", "checked"] as const;
 export const BEFORE = 4;
 export const AFTER = STAGES.length - 1;
-/** The token's place, how far the graph is seen, how much of a failure and of a proof is there, then the engine's look, eyes, lean and press. */
+/** The token's place, how far the graph is seen, how much of a failure and of a proof is there, the engine's look, eyes, lean and press, and how many of the steps lie behind the token. */
 export type Picture = readonly number[];
 const LASTS = [500, 900, 900, 900, 1300, 900, 2000];
 export const lastsOf = (stage: number): number => LASTS[stage] ?? 900;
@@ -25,11 +25,8 @@ const span = (p: number, a: number, b: number) => {
   const t = Math.max(0, Math.min(1, (p - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-export const pointsOf = (g: ModelGraph): GraphPoint[] => g.layers.flat();
-
 export function pictureAt(g: ModelGraph, stage: number, p: number): number[] {
-  const all = pointsOf(g);
-  const on = (k: number) => all[g.trace[k] ?? 0] ?? { x: 0, y: 0 };
+  const on = (k: number) => g.trace[k] ?? { x: 0, y: 0 };
   // The step it takes: forward for the recorded ones, back before the last one for the repair, and once more after it.
   const [from, to] = stage === 0 ? [0, 0] : stage <= BEFORE ? [stage - 1, stage] : stage === 5 ? [4, 3] : [3, 4];
   const last = stage === AFTER;
@@ -45,7 +42,7 @@ export function pictureAt(g: ModelGraph, stage: number, p: number): number[] {
   // It looks at the token, and at the end of the last stage along the graph as it is seen.
   const look = { x: mix(x, mix(24, 354, seen), last ? span(p, 0.3, 0.4) * (1 - proved) : 0), y };
   const far = Math.hypot(look.x - ENGINE.x, look.y - ENGINE.y) || 1;
-  return [x, y, seen, failed, proved, (6 * (look.x - ENGINE.x)) / far, (4 * (look.y - ENGINE.y)) / far, 1 + 0.15 * ready - 0.65 * failed, -8 * hit, 0.05 * ready + 0.1 * hit];
+  return [x, y, seen, failed, proved, (6 * (look.x - ENGINE.x)) / far, (4 * (look.y - ENGINE.y)) / far, 1 + 0.15 * ready - 0.65 * failed, -8 * hit, 0.05 * ready + 0.1 * hit, mix(from, to, t)];
 }
 
 export interface Walk {
@@ -93,7 +90,16 @@ export function engineShapes(v: Picture): Shape[] {
     ...[-8, 8].map((e) => at(x + e + gx, mid + gy, 3.4 + 2 * Math.max(0, 1 - lid), 6 * Math.max(0.1, lid), 3.4, INK.eye)),
   ];
 }
-export const tokenShapes = (v: Picture): Shape[] => sheet(v[0] ?? 0, v[1] ?? 0);
+/** The token, whole in the picture: a quick change of mind may carry it a little past the first state. */
+export const tokenShapes = (v: Picture): Shape[] => sheet(Math.max(13, v[0] ?? 0), Math.max(13, v[1] ?? 0));
+/** The way behind the token: through the states that it left, and as far as it is on the next one. */
+export function wayOf(g: ModelGraph, v: Picture): GraphPoint[] {
+  const gone = Math.max(0, Math.min(g.trace.length - 1, v[10] ?? 0));
+  const whole = Math.floor(gone);
+  const [a, b] = [g.trace[whole], g.trace[whole + 1]];
+  const part = a && b ? [{ x: mix(a.x, b.x, gone - whole), y: mix(a.y, b.y, gone - whole) }] : [];
+  return [...g.trace.slice(0, whole + 1), ...part];
+}
 /** How far a column of the graph is seen, from 0 to 1: one after another, as far away as they are. */
 export const seenOf = (v: Picture, column: number, columns: number): number =>
   Math.max(0, Math.min(1, (v[2] ?? 0) * columns - column));

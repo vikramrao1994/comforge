@@ -10,10 +10,11 @@ import {
   engineShapes,
   lastsOf,
   pictureAt,
-  pointsOf,
   STAGES,
+  seenOf,
   walked,
   walkTo,
+  wayOf,
 } from "../../app/utils/modelScene";
 import { buildModelCase, MODEL_DIR } from "../../lib/assurance";
 
@@ -23,71 +24,146 @@ const { graph: g } = buildModelCase(read);
 const engine = JSON.parse(read(`${MODEL_DIR}/fixed.json`)).results[0];
 const ways = STAGES.flatMap((_, a) => STAGES.map((_, b) => [a, b] as const));
 
+const brokenEngine = JSON.parse(read(`${MODEL_DIR}/broken.json`)).results[0];
 describe("the graph", () => {
-  it("has the states and transitions that the engine counted, and no line to nowhere", () => {
-    expect([g.states, g.transitions]).toEqual([engine.states, engine.transitions]);
-    expect(pointsOf(g)).toHaveLength(engine.states);
-    expect(g.layers).toHaveLength(engine.depth + 1);
-    for (const [a, b] of g.edges) expect(pointsOf(g)[a] && pointsOf(g)[b]).toBeTruthy();
-    // Every state but the first is reached, and none lies on another.
-    expect(new Set(g.edges.map(([, b]) => b)).size).toBe(engine.states - 1);
-    expect(new Set(pointsOf(g).map((p) => `${p.x},${p.y}`)).size).toBe(engine.states);
+  it("has, before and after, the states and transitions that the engine counted, and no line to nowhere", () => {
+    for (const [seen, engineSaw] of [
+      [g.before, brokenEngine],
+      [g.after, engine],
+    ] as const) {
+      const places = seen.layers.flat().map((p) => `${p.x},${p.y}`);
+      expect([seen.states, seen.transitions]).toEqual([engineSaw.states, engineSaw.transitions]);
+      expect(new Set(places).size).toBe(engineSaw.states);
+      for (const e of seen.edges) for (const p of e) expect(places).toContain(`${p.x},${p.y}`);
+      // Every state but the first is reached.
+      expect(new Set(seen.edges.map(([, b]) => `${b.x},${b.y}`)).size).toBe(engineSaw.states - 1);
+    }
   });
-  it("goes the recorded way, each step along a line that is there", () => {
-    expect(g.trace).toHaveLength(5);
-    for (let i = 1; i < g.trace.length; i++)
-      expect(
-        g.edges.some(([a, b]) => a === g.trace[i - 1] && b === g.trace[i]),
-        `step ${i}`,
-      ).toBe(true);
-    expect(g.refused).toBe(true);
+  it("goes from left to right by distance, and the recorded way along lines that are there, in both", () => {
+    expect(g.trace.map((p) => p.x)).toEqual([24, 90, 156, 222, 288]);
+    for (const [d, layer] of g.after.layers.entries())
+      for (const p of layer) expect(p.x).toBe(24 + 66 * d);
+    const at = (p?: { x: number; y: number }) => `${p?.x},${p?.y}`;
+    for (const seen of [g.before, g.after])
+      for (let i = 1; i < g.trace.length; i++)
+        expect(
+          seen.edges.some(([a, b]) => at(a) === at(g.trace[i - 1]) && at(b) === at(g.trace[i])),
+          `step ${i}`,
+        ).toBe(true);
   });
-  it.each([
+  // biome-ignore lint/suspicious/noExplicitAny: a recorded answer, to be spoiled in one place
+  type Any = any;
+  it.each<[string, string, (a: Any) => void]>([
     [
       "another number of states",
       "fixed.json",
-      (a: { states: number }) => {
+      (a) => {
         a.states = 52;
       },
     ],
     [
       "another number of transitions",
       "fixed.json",
-      (a: { transitions: number }) => {
+      (a) => {
         a.transitions = 81;
+      },
+    ],
+    [
+      "another depth",
+      "fixed.json",
+      (a) => {
+        a.depth = 4;
+      },
+    ],
+    [
+      "fewer states before",
+      "broken.json",
+      (a) => {
+        a.states = 5;
+      },
+    ],
+    [
+      "fewer transitions before",
+      "broken.json",
+      (a) => {
+        a.transitions = 7;
+      },
+    ],
+    [
+      "another depth before",
+      "broken.json",
+      (a) => {
+        a.depth = 9;
+      },
+    ],
+    [
+      "another rule that broke",
+      "broken.json",
+      (a) => {
+        a.property = "sent-after-expiry";
+      },
+    ],
+    [
+      "no guards",
+      "fixed.json",
+      (a) => {
+        a.guards = [];
+      },
+    ],
+    [
+      "a guard that was not as declared",
+      "fixed.json",
+      (a) => {
+        a.guards[1].ok = false;
       },
     ],
     [
       "a guard that breaks something else",
       "fixed.json",
-      (a: { guards: { property: string }[] }) => {
-        (a.guards[0] as { property: string }).property = "sent-twice";
+      (a) => {
+        a.guards[0].property = "sent-twice";
       },
     ],
     [
       "a guard that breaks it in fewer steps",
       "fixed.json",
-      (a: { guards: { steps: number }[] }) => {
-        (a.guards[3] as { steps: number }).steps = 3;
+      (a) => {
+        a.guards[3].steps = 3;
+      },
+    ],
+    [
+      "a guard with another number of states",
+      "fixed.json",
+      (a) => {
+        a.guards[0].states = 999;
+      },
+    ],
+    [
+      "a redundant guard with other counts",
+      "fixed.json",
+      (a) => {
+        a.guards[1].transitions = 85;
       },
     ],
     [
       "steps in another order",
       "broken.json",
-      (a: { witness: unknown[] }) => a.witness.splice(1, 2, a.witness[2], a.witness[1]),
+      (a) => {
+        a.witness.splice(1, 2, a.witness[2], a.witness[1]);
+      },
     ],
     [
       "a state that the step does not lead to",
       "broken.json",
-      (a: { witness: { state: { sent: number } }[] }) => {
-        (a.witness[2] as { state: { sent: number } }).state.sent = 0;
+      (a) => {
+        a.witness[2].state.sent = 0;
       },
     ],
   ])("is not drawn for %s", (_name, file, change) => {
     const other = (rel: string) => {
       if (rel !== `${MODEL_DIR}/${file}`) return read(rel);
       const run = JSON.parse(read(rel));
-      (change as (a: unknown) => void)(run.results[0]);
+      change(run.results[0]);
       return JSON.stringify(run);
     };
     expect(() => buildModelCase(other)).toThrow(/not the one that the engine was asked/);
@@ -130,12 +206,33 @@ describe("its movement", () => {
       }
     }
   });
-  it("rests on the state that its step leads to", () => {
-    for (let s = 0; s <= BEFORE; s++) {
-      const p = pointsOf(g)[g.trace[s] ?? 0];
-      expect(pictureAt(g, s, 1).slice(0, 2)).toEqual([p?.x, p?.y]);
+  it("rests on the state that its step leads to: back for the repair, and on the last one again", () => {
+    for (const [s, k] of [0, 1, 2, 3, 4, 3, 4].entries()) {
+      const p = g.trace[k];
+      expect(pictureAt(g, s, 1).slice(0, 2), STAGES[s]).toEqual([p?.x, p?.y]);
+      // The way behind it ends where it is, also on its way there.
+      expect(wayOf(g, pictureAt(g, s, 1)).at(-1), STAGES[s]).toEqual(p);
     }
+    const half = wayOf(g, pictureAt(g, 2, 0.37));
+    expect(half.at(-1)?.x).toBeCloseTo(pictureAt(g, 2, 0.37)[0] ?? 0, 6);
+    expect(wayOf(g, pictureAt(g, 2, 0)).at(-1)).toEqual(g.trace[1]);
     expect(lastsOf(BEFORE)).toBeLessThanOrEqual(1400);
+  });
+  it("lights the states one column after another in the last stage alone, and the engine looks at the token", () => {
+    const lit = (s: number, p: number) =>
+      g.after.layers.map((_, d) => seenOf(pictureAt(g, s, p), d, g.after.layers.length));
+    for (let s = 0; s < AFTER; s++) expect(lit(s, 1)).toEqual(g.after.layers.map(() => 0));
+    expect(lit(AFTER, 0.2)).toEqual(g.after.layers.map(() => 0));
+    const middle = lit(AFTER, 0.58);
+    expect(middle).toEqual([...middle].sort((a, b) => b - a));
+    expect([middle[0], middle.at(-1)]).toEqual([1, 0]);
+    expect(lit(AFTER, 1)).toEqual(g.after.layers.map(() => 1));
+    for (let s = 0; s <= BEFORE; s++) {
+      const [x = 0, y = 0, , , , gx = 0, gy = 0] = pictureAt(g, s, 1);
+      expect(Math.sign(gx)).toBe(Math.sign(x - 424));
+      expect(Math.abs(gy)).toBeLessThanOrEqual(Math.abs(y - 100));
+      expect(gy === 0 || Math.sign(gy) === Math.sign(y - 100)).toBe(true);
+    }
   });
   it("keeps the engine on its foot and in the picture", () => {
     for (const s of STAGES.keys())

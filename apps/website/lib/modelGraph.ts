@@ -1,26 +1,32 @@
 /**
- * The states of the homepage's bounded model (issue #239, R3). The engine's answer has how many it saw and the
+ * The states of the homepage's bounded model (issue #239, R3). The engine's answers have how many it saw and the
  * steps of a counterexample, not the states themselves. So the public example's model
- * (examples/verification-consumer/models/src/download.blood) is written once more here and walked at build time, and
- * nothing of it is drawn unless it agrees with everything that the engine recorded: the number of states and
- * transitions and the depth, the counterexample state by state, and for each guard what its loss breaks and in how
- * many steps, or, of a redundant one, how many states there are then. It proves nothing itself: the engine did.
+ * (examples/verification-consumer/models/src/download.blood) is written once more here and walked at build time, as the
+ * engine walks: from the first state outwards, and no further once it takes up a state that breaks a rule. Nothing of it is
+ * drawn unless it agrees with what the engine recorded: for the model as it is, for the one with its guard taken out and
+ * for the loss of each other guard, how many states and transitions were seen, what broke and after how many steps, and the
+ * counterexample state by state. It proves nothing itself: the engine did.
  */
 export interface GraphPoint {
   x: number;
   y: number;
 }
-export interface ModelGraph {
+/** What was seen of one of the two models. */
+export interface Seen {
   states: number;
   transitions: number;
   /** The states by how many steps away from the first they are. */
   layers: GraphPoint[][];
-  /** Each transition once, as from and to in the order of the layers. */
-  edges: [number, number][];
-  /** The states of the recorded steps, from the first; the last one is where the two models part. */
-  trace: number[];
-  /** What the last step of them does in the model with its guard. */
-  refused: boolean;
+  /** The transitions between them, as two places. */
+  edges: [GraphPoint, GraphPoint][];
+}
+export interface ModelGraph {
+  /** With its guard taken out: as far as the counterexample. */
+  before: Seen;
+  /** As the example has it: all of it. */
+  after: Seen;
+  /** The places of the recorded steps, from the first state. At the last one the two models differ: there it is broken or refused. */
+  trace: GraphPoint[];
 }
 type At = "Waiting" | "Looked" | "Over";
 interface State {
@@ -39,8 +45,12 @@ export interface RecordedAnswer {
   states: number;
   transitions: number;
   depth: number;
+  outcome: string;
+  property: string | null;
+  model: { guards: Record<string, string> };
   guards: {
     name: string;
+    ok: boolean;
     outcome: string;
     property: string | null;
     states: number;
@@ -119,9 +129,10 @@ function walk(lost: string | null) {
   const all = [{ state: FIRST, depth: 0 }];
   const edges: [number, number][] = [];
   let transitions = 0;
-  let broken: { property: string; steps: number } | null = null;
   for (let i = 0; i < all.length; i++) {
     const { state, depth } = all[i] as (typeof all)[number];
+    const property = brokenBy(state);
+    if (property) return { all, index, edges, transitions, property, depth };
     for (const [, next] of stepsFrom(state, lost)) {
       transitions++;
       const key = keyOf(next);
@@ -130,42 +141,95 @@ function walk(lost: string | null) {
         to = all.length;
         index.set(key, to);
         all.push({ state: next, depth: depth + 1 });
-        const property = brokenBy(next);
-        if (property && !broken) broken = { property, steps: depth + 1 };
       }
       if (!edges.some(([a, b]) => a === i && b === to)) edges.push([i, to]);
     }
   }
-  return { all, index, edges, transitions, broken, depth: Math.max(...all.map((x) => x.depth)) };
+  const depth = Math.max(...all.map((x) => x.depth));
+  return { all, index, edges, transitions, property: null, depth };
 }
+type Walked = ReturnType<typeof walk>;
 
 /** The picture's room for the states: six columns, and the height they share. */
 const [LEFT, STEP, TOP, HIGH] = [24, 66, 14, 172];
+/** The state that has the same place in the repaired model: where a document would be sent twice, it is refused. */
+const twin = (s: State): State => (s.sent > 1 ? { ...s, sent: 1, refused: !s.expired } : s);
 
 export function buildModelGraph(fixed: RecordedAnswer, broken: RecordedAnswer): ModelGraph {
   const no = (why: string): never => {
     throw new GraphProblem(`the model as drawn is not the one that the engine was asked: ${why}`);
   };
-  const w = walk(null);
-  if (w.broken) no(`it breaks ${w.broken.property}`);
+  const same = (
+    what: string,
+    w: Walked,
+    a: { outcome: string; property: string | null; states: number; transitions: number },
+    steps?: number,
+  ) => {
+    if (a.outcome !== (w.property ? "counterexample" : "proved") || a.property !== w.property)
+      no(`${what}: ${w.property ?? "nothing"} breaks`);
+    if (a.states !== w.all.length || a.transitions !== w.transitions)
+      no(`${what}: ${w.all.length} states, ${w.transitions} transitions`);
+    if (steps !== undefined && steps !== (w.property ? w.depth : 0))
+      no(`${what}: ${w.depth} steps`);
+  };
+  const [whole, without] = [walk(null), walk("taken-once")];
+  same("as it is", whole, fixed);
+  same("without its guard", without, broken);
+  if (fixed.depth !== whole.depth || broken.depth !== without.depth) no("its depth");
+  const names = Object.keys(fixed.model.guards).sort().join();
   if (
-    w.all.length !== fixed.states ||
-    w.transitions !== fixed.transitions ||
-    w.depth !== fixed.depth
+    names !==
+      fixed.guards
+        .map((g) => g.name)
+        .sort()
+        .join() ||
+    !names
   )
-    no(`${w.all.length} states, ${w.transitions} transitions, ${w.depth} deep`);
+    no("its guards");
   for (const g of fixed.guards) {
-    const without = walk(g.name);
-    if (
-      g.outcome === "proved"
-        ? without.broken || without.all.length !== g.states || without.transitions !== g.transitions
-        : without.broken?.property !== g.property || without.broken?.steps !== g.steps
-    )
-      no(`without ${g.name}`);
+    if (!g.ok) no(`the engine did not find ${g.name} as declared`);
+    same(`without ${g.name}`, walk(g.name), g, g.steps);
   }
-  // The recorded steps, in both: with the guard gone each state is the recorded one, and with it only the last differs.
+  // Columns by distance; in a column, near the states that they come from, so that few lines cross.
+  const place = new Map<string, GraphPoint>();
+  const at = (s: State) =>
+    place.get(keyOf(s)) ?? place.get(keyOf(twin(s))) ?? no("a state without a place");
+  const mean = (v: number[]) => v.reduce((n, x) => n + x, 0) / (v.length || 1);
+  for (let d = 0; d <= whole.depth; d++) {
+    const from = (i: number) =>
+      mean(
+        whole.edges.flatMap(
+          ([a, b]) => place.get(b === i ? keyOf(whole.all[a]?.state ?? {}) : "")?.y ?? [],
+        ),
+      );
+    const here = whole.all
+      .flatMap((x, i) => (x.depth === d ? [i] : []))
+      .sort((a, b) => from(a) - from(b) || a - b);
+    for (const [k, i] of here.entries())
+      place.set(keyOf(whole.all[i]?.state ?? {}), {
+        x: LEFT + STEP * d,
+        y: Math.round(TOP + (HIGH * (k + 0.5)) / here.length),
+      });
+  }
+  const seen = (w: Walked): Seen => {
+    const layers = Array.from({ length: w === whole ? w.depth + 1 : w.depth + 1 }, (_, d) =>
+      w.all.filter((x) => at(x.state).x === LEFT + STEP * d).map((x) => at(x.state)),
+    );
+    const spots = layers.flat();
+    if (
+      spots.length !== w.all.length ||
+      new Set(spots.map((p) => `${p.x},${p.y}`)).size !== spots.length
+    )
+      no("two states in one place");
+    const edges = w.edges.map(([a, b]): [GraphPoint, GraphPoint] => [
+      at((w.all[a] as { state: State }).state),
+      at((w.all[b] as { state: State }).state),
+    ]);
+    return { states: w.all.length, transitions: w.transitions, layers, edges };
+  };
+  // The recorded steps, in both: without the guard each state is the recorded one, and with it only the last differs.
   let [lost, kept] = [FIRST, FIRST];
-  const trace = [0];
+  const trace = [at(FIRST)];
   if (keyOf(broken.witness[0]?.state ?? {}) !== keyOf(FIRST)) no("its first state");
   for (const [i, step] of broken.witness.slice(1).entries()) {
     const find = (s: State, g: string | null) =>
@@ -173,37 +237,15 @@ export function buildModelGraph(fixed: RecordedAnswer, broken: RecordedAnswer): 
     [lost, kept] = [find(lost, "taken-once"), find(kept, null)];
     if (keyOf(lost) !== keyOf(step.state)) no(`the state after step ${i + 1}`);
     if (i < broken.witness.length - 2 && keyOf(lost) !== keyOf(kept))
-      no(`the two part before the last step`);
-    trace.push(w.index.get(keyOf(kept)) ?? no("a state that was not walked"));
+      no("the two part before the last step");
+    trace.push(at(kept));
   }
-  if (!kept.refused || kept.sent !== 1) no("the guard does not refuse the last step");
-  // Columns by distance; in a column, near the states that they come from, so that few lines cross.
-  const place = new Map<number, GraphPoint>();
-  const order: number[] = [];
-  const layers = Array.from({ length: w.depth + 1 }, (_, d) => {
-    const parents = (i: number) =>
-      w.edges
-        .filter(([, b]) => b === i)
-        .map(([a]) => place.get(a)?.y ?? 0)
-        .filter(Boolean);
-    const mean = (v: number[]) => v.reduce((n, x) => n + x, 0) / (v.length || 1);
-    const here = w.all
-      .flatMap((x, i) => (x.depth === d ? [i] : []))
-      .sort((a, b) => mean(parents(a)) - mean(parents(b)) || a - b);
-    return here.map((i, k) => {
-      const p = { x: LEFT + STEP * d, y: Math.round(TOP + (HIGH * (k + 0.5)) / here.length) };
-      place.set(i, p);
-      order.push(i);
-      return p;
-    });
-  });
-  const at = (i: number) => order.indexOf(i);
-  return {
-    states: w.all.length,
-    transitions: w.transitions,
-    layers,
-    edges: w.edges.map(([a, b]) => [at(a), at(b)]),
-    trace: trace.map(at),
-    refused: kept.refused,
-  };
+  if (
+    !kept.refused ||
+    kept.sent !== 1 ||
+    keyOf(twin(lost)) !== keyOf(kept) ||
+    !without.index.has(keyOf(lost))
+  )
+    no("the guard does not refuse the last step");
+  return { before: seen(without), after: seen(whole), trace };
 }

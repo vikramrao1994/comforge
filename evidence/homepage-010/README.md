@@ -13,5 +13,7 @@ Behind [`docs/reports/homepage-010.md`](../../docs/reports/homepage-010.md).
 - [`measure.mjs`](measure.mjs) and [`gzip.ts`](gzip.ts) made them. From `apps/website`, with both builds served by `scripts/serve.ts`:
   `bun ../../evidence/homepage-010/gzip.ts 4521 http://127.0.0.1:4512`, the same for the other build, then
   `node ../../evidence/homepage-010/measure.mjs http://127.0.0.1:4521/ http://127.0.0.1:4522/ out.csv 9 56`. It takes about 25 minutes.
+- [`r3-measurements.csv`](r3-measurements.csv) and [`r3-frames.csv`](r3-frames.csv): the same for revision R3, where `old` is R2 at `8d41c12b` and `new`
+  is R3 at `297c1b00`.
 
 One machine, 30 December 2026. Nothing here runs in CI.

@@ -1100,12 +1100,20 @@ export function generate(): {
   try {
     const model = buildModelCase(read);
     files.set("data/assurance.json", `${JSON.stringify({ model })}\n`);
-    // Apart from the graph, which only the model's own code needs.
-    const { graph, ...told } = model;
-    const { says: _, ...short } = told;
+    // What the evidence chapter says of it, without the rest.
+    const { id, bounds, engine, packages, source, broken } = model;
+    const told = {
+      id,
+      bounds,
+      engine,
+      packages,
+      source,
+      broken,
+      fixed: { states: model.fixed.states },
+    };
     files.set(
       "data/outcomes.json",
-      `${JSON.stringify({ model: { ...short, transitions: graph.transitions }, run: buildRunOutcome(read) }, null, 2)}\n`,
+      `${JSON.stringify({ model: told, run: buildRunOutcome(read) }, null, 2)}\n`,
     );
   } catch (e) {
     if (!(e instanceof AssuranceProblem)) throw e;

@@ -2,8 +2,8 @@
  * The homepage's bounded model (issue #239), read from what the engine answered
  * (evidence/homepage-010/model/). One rule, asked twice: of the public example with one guard taken out of its
  * source, and of the example as it is. A pure projection that refuses what the answers do not say: a
- * counterexample is one, with its steps, and a proof is one only where every state was seen, every guard did what is
- * declared and the engine was contained. Nothing here runs an engine.
+ * counterexample is one, with its steps, and a proof is one only where every state was seen and the
+ * engine was contained; what broke, the counts and the guards are compared in lib/modelGraph.ts. Nothing here runs an engine.
  */
 import { buildModelGraph, type ModelGraph, type RecordedAnswer } from "./modelGraph";
 
@@ -20,11 +20,11 @@ export interface ModelCase {
   engine: string;
   broken: { property: string; steps: ModelStep[] };
   fixed: { states: number; needed: number; redundant: number };
-  /** What the repair adds to the line that was too weak. */
-  repair: string;
+  /** The line as repaired: what was there, what the repair adds, and the rest. */
+  repair: [string, string, string];
   packages: string;
   source: string;
-  /** Its states, drawn only if they are those that the engine counted. */
+  /** Its states, drawn only if they are as many as the engine counted. */
   graph: ModelGraph;
 }
 interface Answer extends Pick<RecordedAnswer, "transitions" | "depth"> {
@@ -43,6 +43,8 @@ interface Answer extends Pick<RecordedAnswer, "transitions" | "depth"> {
   witness: { action: string; state: Record<string, unknown> }[];
 }
 
+/** The commit whose copy of the record the page links: it does not change with a branch. */
+const MODEL_COMMIT = "8d41c12bb72d";
 export const MODEL_DIR = "evidence/homepage-010/model";
 export class AssuranceProblem extends Error {}
 
@@ -86,7 +88,11 @@ export function buildModelCase(read: (rel: string) => string): ModelCase {
   while (a < was.length && was[a] === is[a]) a++;
   while (b < was.length - a && was.at(-1 - b) === is.at(-1 - b)) b++;
   if (a + b !== was.length) no("the repair does more than add to a line");
-  const repair = is.slice(a, is.length - b).trim();
+  const repair: ModelCase["repair"] = [
+    is.slice(0, a).trimStart(),
+    is.slice(a, is.length - b),
+    is.slice(is.length - b),
+  ];
   const versions = [...read(`${MODEL_DIR}/run.sh`).matchAll(/@comforge\/(\w+)@([\d.]+)/g)].map(
     (m) => `${m[1]} ${m[2]}`,
   );
@@ -109,7 +115,7 @@ export function buildModelCase(read: (rel: string) => string): ModelCase {
     },
     repair,
     packages: versions.join(", "),
-    source: "/docs/guides/verify-your-own-models",
+    source: `https://github.com/vikramrao1994/comforge/tree/${MODEL_COMMIT}/${MODEL_DIR}`,
     graph: buildModelGraph(fixed, broken),
   };
 }
@@ -132,7 +138,13 @@ export function buildRunOutcome(read: (rel: string) => string): RunOutcome {
       "blocked" | "passed",
       {
         exit: number;
-        json: { commit: string; status: string; tests: string[]; findings: string[] };
+        json: {
+          commit: string;
+          status: string;
+          tests: string[];
+          security: string;
+          findings: string[];
+        };
       }
     > & {
       status: {
@@ -148,6 +160,9 @@ export function buildRunOutcome(read: (rel: string) => string): RunOutcome {
     no("the first commit did not fail");
   if (r.passed.exit !== 0 || good.status !== "PASS" || good.findings.length)
     no("the second commit did not pass");
+  const blocking = Number(/(\d+) blocking/.exec(bad.security)?.[1]);
+  if (blocking !== bad.findings.length)
+    no("a finding that does not block, or one that is not named");
   if (bad.commit === good.commit) no("one commit both failed and passed");
   if (
     bad.tests.map((t) => t.split(":")[0]).join() !== good.tests.map((t) => t.split(":")[0]).join()

@@ -50,6 +50,60 @@ const film = (page: Page, press: string) =>
     press,
   );
 
+type Frame = { stage: string; results: string[]; says: string; seen: number };
+/** A result is said only at its own stage, with its own mark on the picture, and a proof once every state is lit. */
+function honest(frames: Frame[]) {
+  for (const f of frames) {
+    if (/Counterexample found/.test(f.says))
+      expect([f.stage, f.results]).toEqual(["4", ["counterexample"]]);
+    if (/Proved in all/.test(f.says))
+      expect([f.stage, f.results, f.seen]).toEqual(["checked", ["proved"], 6]);
+  }
+}
+
+test("from one result straight to the other, neither is said before it is there", async ({
+  page,
+}) => {
+  await open(page);
+  for (const name of ["Before", "After", "Before", "After"]) {
+    const frames = await film(page, name);
+    honest(frames);
+    expect(frames.at(-1)?.says).toMatch(
+      name === "After" ? /Proved in all 51 states/ : /Counterexample found: sent-twice/,
+    );
+  }
+  // What the picture has of each is what the engine saw: 50 states until the counterexample, and all 51.
+  const states = () =>
+    model(page)
+      .locator(".model-states")
+      .evaluateAll((all) =>
+        all.reduce((n, e) => n + (e.getAttribute("d")?.match(/M/g)?.length ?? 0), 0),
+      );
+  expect(await states()).toBe(51);
+  await button(page, "Before").click();
+  expect(await states()).toBe(50);
+});
+
+test("Play in the middle of a chosen movement sees it to its end, and reduced motion ends one at once", async ({
+  page,
+}) => {
+  await open(page);
+  await button(page, "Before").click();
+  await page.waitForTimeout(150);
+  await page.getByTestId("model-play").click();
+  await expect(page.getByTestId("model-play")).toHaveText("Pause");
+  await expect(model(page)).toHaveAttribute("data-stage", "4");
+  await expect(model(page).locator(".model-says")).toContainText(
+    "Counterexample found: sent-twice",
+  );
+  await expect(model(page)).toHaveAttribute("data-stage", "repair");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(model(page)).not.toHaveAttribute("data-moving", { timeout: 300 });
+  const stage = await model(page).getAttribute("data-stage");
+  await page.waitForTimeout(1_200);
+  await expect(model(page)).toHaveAttribute("data-stage", stage ?? "");
+});
+
 test("plays the recorded steps in order, then the repair, then the proof, and says each result only once it is there", async ({
   page,
 }) => {
@@ -65,13 +119,7 @@ test("plays the recorded steps in order, then the repair, then the proof, and sa
     "repair",
     "checked",
   ]);
-  for (const f of frames) {
-    if (/Counterexample found/.test(f.says))
-      expect([f.stage, f.results]).toEqual(["4", ["counterexample"]]);
-    if (/Proved in all/.test(f.says))
-      expect([f.stage, f.results, f.seen]).toEqual(["checked", ["proved"], 6]);
-    if (f.results.includes("proved")) expect(f.stage).toBe("checked");
-  }
+  honest(frames);
   expect(frames.at(-1)?.says).toBe(
     "The same step is refused now. Proved in all 51 states of the model.",
   );
@@ -211,7 +259,12 @@ test("the evidence leads with what was checked, and what a campaign measured is 
   );
   await expect(proof.getByRole("link", { name: "Walk through it" })).toHaveAttribute(
     "href",
-    "#capabilities",
+    "#model",
+  );
+  // To the record at a commit, not to whatever a branch has.
+  await expect(proof.getByRole("link", { name: "The record" })).toHaveAttribute(
+    "href",
+    /\/tree\/[0-9a-f]{12}\/evidence\/homepage-010\/model$/,
   );
 });
 
@@ -224,6 +277,8 @@ test.describe("without JavaScript", () => {
       "Counterexample found: sent-twice",
       "Proved in all 51 states of the model",
       "|| s.taken && m.keeps(3u32)",
+      "Blood, an optional engine",
+      "50 before, 51 after",
       "not the code",
       "optional, experimental",
     ])

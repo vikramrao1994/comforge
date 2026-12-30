@@ -83,7 +83,67 @@ no seam, and 19 faults. The ones that matter:
 | the wake and the mark of a failure ended in one frame, and a jump took the token through a shut gate | all three are continuous |
 | nine changes to the code that no test noticed | tests for six groups of them |
 
-R2 and these corrections were not reviewed again by another session.
+R2 and these corrections were reviewed together with R3 ([below](#reviewed-again)).
+
+## Revision R3: a model to walk through, and evidence that begins with what was checked
+
+The revision asked for two things and for nothing else: that the bounded model is played instead of listed, and that the evidence does not begin with
+tokens and cost. Compared with R2 at `8d41c12b`.
+
+**The model.** Before, After and Play go through the four recorded steps to the state that must not be, the repair, and the model as it is. A step
+can be chosen, and a choice in the middle of a movement goes on from there. The picture has the states and transitions that the engine saw: 50 and 79
+until the counterexample, 51 and 82 of the model as it is. Its answers hold their number, not the states, so the public model is written a second time for
+the build, which walks it as the engine does and refuses to draw it unless all of this agrees:
+
+| Compared at every build | |
+|---|---|
+| states, transitions and depth before, up to the counterexample | 50, 79, 4 |
+| the same of the model as it is | 51, 82, 5 |
+| the counterexample | every state after every step |
+| without each needed guard | the same rule breaks, after 2, 3 and 4 steps, with as many states and transitions |
+| without the redundant guard | nothing breaks, in 53 states and 84 transitions |
+
+The order in which the states light up is the picture's, by their distance from the first one. The engine did the proof; the second writing only draws.
+
+**The evidence** begins with two repairs: the model's, and the recorded change, refused as `1976164` and passed as `10b22a4`. What the efficiency campaign
+measured is one press further, with its conditions, its method and the campaign that found no saving.
+
+| | Target | R2, desktop and mobile | R3, desktop and mobile | |
+|---|---|---|---|---|
+| LCP, median | 300, 1150 ms | 256, 1160 ms | 256, 1160 ms | level; mobile **misses the target by 10 ms** |
+| Layout shift | 0.01 | 0, 0 | 0, 0 | met |
+| Script transferred | 445.5, 372.4 kB: 10 % over `01b5038e` | 411.7, 348.3 kB | 414.0, 350.6 kB | met |
+| Document, gzip | 35,000 B | 34,526 B | 34,938 B | met |
+| Press to the changed page, p95, slower renderer | 100 ms | 15.9, 19.6 ms | 15.6, 17.3 ms | met |
+| Interval between submitted frames, p95 | 20, 40 ms | 18.4, 19.1 ms | 18.4, 18.9 ms | met |
+| GPU pass, p95 | 2, 4 ms | 0.26, 0.26 ms | 0.25, 0.26 ms | met |
+| GPU work for a step, median | 24, 19 ms | 17.4, 17.7 ms | 15.9, 17.6 ms | met |
+| Adapter asked for on load, or by the model | none | none | none | met |
+
+**The first build of R3 was slower.** Its LCP on the simulated phone was 1256 ms against 1152. The first explanation, one stylesheet more, was wrong: moving
+three of them changed nothing. A trace showed the time in the layout, 150 ms instead of 57. A cross and a tick had been written as characters, to
+save bytes, and the page's font has neither, so the browser looked through the system's fonts first. As icons they cost nothing, and a test now keeps
+signs that the font lacks off the page.
+
+To make room in the document, the GitHub mark of the header is a file of its own instead of a part of every page. It looks the same.
+
+### Reviewed again
+
+Another independent session read R2 and R3, wrote the model a third time and sampled 7,000 interruptions. It found no jump, one fault that had to be
+fixed before anything else, and 14 more. All 15 are fixed:
+
+| Found | Now |
+|---|---|
+| **from Before straight to After the page said "Proved" at once,** over a red mark that was still leaving, and the other way round | a stage says its own result only; both ways are watched frame by frame |
+| the failure was marked on a state of the repaired model, where it is refused | each of the two has its own picture, with the engine's own counts |
+| the order in which states light up read as the engine's | the page says that it is not |
+| a comment claimed comparisons that the build did not make | it makes them, and 15 spoiled answers are refused by test |
+| "specifications in your repository", which are its issues | both places say so |
+| no link to the record at a commit, and "Walk through it" ended far above the model | both links go where they say |
+| Play during a movement skipped its result | it is seen to its end first |
+| seven changes to the code that no test noticed | tests for them |
+
+These corrections were not reviewed again.
 
 ## Limitations
 
