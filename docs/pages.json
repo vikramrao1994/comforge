@@ -318,6 +318,7 @@
     { "source": "docs/demos/hybrid-sdk.md", "group": "resources", "sub": "demos", "type": "evidence" },
     { "source": "docs/demos/architecture-check.md", "group": "resources", "sub": "demos", "type": "evidence" },
     { "source": "docs/demos/security-blocked-regression.md", "group": "resources", "sub": "demos", "type": "evidence" },
+    { "source": "docs/demos/assurance-loop.md", "group": "resources", "sub": "demos", "type": "evidence" },
     { "source": "docs/demos/tool-call-hook.md", "group": "resources", "sub": "demos", "type": "evidence" },
     { "source": "docs/demos/adopt-existing-work.md", "group": "resources", "sub": "demos", "type": "evidence" },
     { "source": "docs/demos/evidence-history.md", "group": "resources", "sub": "demos", "type": "evidence" },

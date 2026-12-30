@@ -1,0 +1,253 @@
+{
+  "schema": "comforge-demo-evidence/v1",
+  "demo": "assurance-loop",
+  "title": "One change: planned, blocked, repaired and delivered",
+  "transcript": "docs/demos/assurance-loop.md",
+  "world": "local synthetic GitHub at 127.0.0.1, repository acme/widgets",
+  "packages": {
+    "@comforge/cli": "0.29.0",
+    "@comforge/mcp": "0.23.1",
+    "@comforge/validation": "0.7.1"
+  },
+  "records": {
+    "blocked": {
+      "command": "comforge verify ACME-401 --json | jq '{ commit: .commit[0:12], status, tests: [.commands[] | \"\\(.name): exit \\(.exitStatus)\"], security: \"\\(.security.outcome), \\(.security.blocking) blocking\", findings: [.security.findings[] | \"\\(.rule)/\\(.code)\"] }'",
+      "exit": 1,
+      "json": {
+        "commit": "1976164dce9c",
+        "status": "FAIL",
+        "tests": [
+          "test: exit 0",
+          "security: exit 1"
+        ],
+        "security": "fail, 3 blocking",
+        "findings": [
+          "agent/deny-removed",
+          "agent/allow-broad",
+          "ci/check-removed"
+        ]
+      }
+    },
+    "passed": {
+      "command": "comforge verify ACME-401 --json | jq '{ commit: .commit[0:12], status, tests: [.commands[] | \"\\(.name): exit \\(.exitStatus)\"], security: \"\\(.security.outcome), \\(.security.blocking) blocking\", findings: [.security.findings[] | \"\\(.rule)/\\(.code)\"] }'",
+      "exit": 0,
+      "json": {
+        "commit": "10b22a4d1943",
+        "status": "PASS",
+        "tests": [
+          "test: exit 0",
+          "security: exit 0"
+        ],
+        "security": "pass, 0 blocking",
+        "findings": []
+      }
+    },
+    "status": {
+      "command": "comforge status ACME-401 --json",
+      "exit": 0,
+      "json": {
+        "base": {
+          "branch": "main",
+          "remote": "origin",
+          "sha": "64360aefc68409316d990367ed9cff821fc40a69"
+        },
+        "branch": "agent/acme-401",
+        "checkout": "~/widgets-agents/acme-401",
+        "cleanedAt": null,
+        "completions": [
+          {
+            "at": "<time>",
+            "commentId": 102,
+            "commit": "10b22a4d19436945d93c597eb5b1469793b32ef5",
+            "completionDigest": "17e12cfa93344b5e887271063f21c21b317201db219f31280fda60ce9cac1667",
+            "issueNumber": 100,
+            "outcome": "completed",
+            "prNumber": 101
+          }
+        ],
+        "initiative": "ACME-401",
+        "lastCompletion": {
+          "at": "<time>",
+          "commentId": 102,
+          "commit": "10b22a4d19436945d93c597eb5b1469793b32ef5",
+          "completionDigest": "17e12cfa93344b5e887271063f21c21b317201db219f31280fda60ce9cac1667",
+          "issueNumber": 100,
+          "outcome": "completed",
+          "prNumber": 101
+        },
+        "lastPublication": {
+          "at": "<time>",
+          "commit": "10b22a4d19436945d93c597eb5b1469793b32ef5",
+          "prNumber": 101,
+          "url": "https://github.com/acme/widgets/pull/101"
+        },
+        "lastValidation": {
+          "at": "<time>",
+          "commands": [
+            {
+              "durationMs": "<ms>",
+              "exitStatus": 0,
+              "name": "test",
+              "timedOut": false
+            },
+            {
+              "durationMs": "<ms>",
+              "exitStatus": 0,
+              "name": "security",
+              "timedOut": false
+            }
+          ],
+          "commit": "10b22a4d19436945d93c597eb5b1469793b32ef5",
+          "security": {
+            "base": "64360aefc68409316d990367ed9cff821fc40a69",
+            "blocking": 0,
+            "findings": [],
+            "head": "10b22a4d19436945d93c597eb5b1469793b32ef5",
+            "outcome": "pass",
+            "policy": {
+              "digest": "aa359c1fa8180f928130e9b8e5781eb32b7afe7314420e123e56047e6333f8ea",
+              "path": "comforge.security.json",
+              "revision": "64360aefc68409316d990367ed9cff821fc40a69",
+              "source": "base"
+            },
+            "policyChangeOnly": false,
+            "reportSha256": "00510295135d421fdf57f76e837eee96bdc3f629f7021e7654d307b771d490be"
+          },
+          "snapshot": false,
+          "status": "PASS",
+          "trailerRange": {
+            "baseTip": "64360aefc68409316d990367ed9cff821fc40a69",
+            "from": "64360aefc68409316d990367ed9cff821fc40a69"
+          },
+          "tree": "9974d8aa6c747da5ed21fd1314e111adb572e572"
+        },
+        "operations": [
+          "pr-create-f3756fe3d0c67703a6323fa5ce3716a35601b79b",
+          "completion-16d568410a96121d3fe502533846868fa809d57a",
+          "pr-link-c463fb4390e64d9b3e8b0d062ab993a4c4a91c33"
+        ],
+        "publications": [
+          {
+            "at": "<time>",
+            "commit": "10b22a4d19436945d93c597eb5b1469793b32ef5",
+            "prNumber": 101,
+            "url": "https://github.com/acme/widgets/pull/101"
+          }
+        ],
+        "revisions": [],
+        "specification": {
+          "digest": "be2892961d6fefd2caed4acc37e87d206719ff9ab626829d45e1cb0af63188bc",
+          "issueNumber": 100
+        },
+        "stage": "completed",
+        "validations": [
+          {
+            "at": "<time>",
+            "commands": [
+              {
+                "durationMs": "<ms>",
+                "exitStatus": 0,
+                "name": "test",
+                "timedOut": false
+              },
+              {
+                "durationMs": "<ms>",
+                "exitStatus": 1,
+                "name": "security",
+                "timedOut": false
+              }
+            ],
+            "commit": "1976164dce9c0281e6d8e4d895bf36a7b2239d6b",
+            "security": {
+              "base": "64360aefc68409316d990367ed9cff821fc40a69",
+              "blocking": 3,
+              "findings": [
+                {
+                  "code": "deny-removed",
+                  "id": "sec1:f372b3489fde8e5da39d",
+                  "path": ".claude/settings.json",
+                  "rule": "agent",
+                  "status": "new",
+                  "type": "agent-permissions"
+                },
+                {
+                  "code": "allow-broad",
+                  "id": "sec1:533323f6c4ad0e6d4aed",
+                  "path": ".claude/settings.json",
+                  "rule": "agent",
+                  "status": "new",
+                  "type": "agent-permissions"
+                },
+                {
+                  "code": "check-removed",
+                  "id": "sec1:315186d86520cbab5300",
+                  "path": ".github/workflows/ci.yml",
+                  "rule": "ci",
+                  "status": "new",
+                  "type": "workflows"
+                }
+              ],
+              "head": "1976164dce9c0281e6d8e4d895bf36a7b2239d6b",
+              "outcome": "fail",
+              "policy": {
+                "digest": "aa359c1fa8180f928130e9b8e5781eb32b7afe7314420e123e56047e6333f8ea",
+                "path": "comforge.security.json",
+                "revision": "64360aefc68409316d990367ed9cff821fc40a69",
+                "source": "base"
+              },
+              "policyChangeOnly": false,
+              "reportSha256": "3fb91f37a6a77c20423dfe5480b6d94a1e608c264ac177e2af11bfbc8d7d974a"
+            },
+            "snapshot": false,
+            "status": "FAIL",
+            "trailerRange": {
+              "baseTip": "64360aefc68409316d990367ed9cff821fc40a69",
+              "from": "64360aefc68409316d990367ed9cff821fc40a69"
+            },
+            "tree": "498fd1b4e137383ca3a41b2d3db129952bf3ba17"
+          },
+          {
+            "at": "<time>",
+            "commands": [
+              {
+                "durationMs": "<ms>",
+                "exitStatus": 0,
+                "name": "test",
+                "timedOut": false
+              },
+              {
+                "durationMs": "<ms>",
+                "exitStatus": 0,
+                "name": "security",
+                "timedOut": false
+              }
+            ],
+            "commit": "10b22a4d19436945d93c597eb5b1469793b32ef5",
+            "security": {
+              "base": "64360aefc68409316d990367ed9cff821fc40a69",
+              "blocking": 0,
+              "findings": [],
+              "head": "10b22a4d19436945d93c597eb5b1469793b32ef5",
+              "outcome": "pass",
+              "policy": {
+                "digest": "aa359c1fa8180f928130e9b8e5781eb32b7afe7314420e123e56047e6333f8ea",
+                "path": "comforge.security.json",
+                "revision": "64360aefc68409316d990367ed9cff821fc40a69",
+                "source": "base"
+              },
+              "policyChangeOnly": false,
+              "reportSha256": "00510295135d421fdf57f76e837eee96bdc3f629f7021e7654d307b771d490be"
+            },
+            "snapshot": false,
+            "status": "PASS",
+            "trailerRange": {
+              "baseTip": "64360aefc68409316d990367ed9cff821fc40a69",
+              "from": "64360aefc68409316d990367ed9cff821fc40a69"
+            },
+            "tree": "9974d8aa6c747da5ed21fd1314e111adb572e572"
+          }
+        ]
+      }
+    }
+  }
+}

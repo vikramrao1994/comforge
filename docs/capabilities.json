@@ -57,6 +57,7 @@
       "guide": "docs/guides/secure-agent-changes.md",
       "demos": [
         "security-blocked-regression",
+        "assurance-loop",
         "tool-call-hook"
       ],
       "recipes": [

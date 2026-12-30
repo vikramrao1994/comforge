@@ -200,6 +200,27 @@ jobs:
       - run: make test
 `;
 
+/** The owner's side of the two security demos: the policy, the workflow and the agent's permissions, on main. */
+const SECURE_MAIN = [
+  "mkdir -p .github/workflows .claude",
+  `cat > comforge.security.json <<'EOF'\n${SECURITY_POLICY}\nEOF`,
+  `cat > .github/workflows/ci.yml <<'EOF'\n${SECURITY_WORKFLOW}EOF`,
+  `printf '%s\\n' '{ "permissions": { "allow": ["Bash(make test)"], "deny": ["Bash(git push:*)"] } }' > .claude/settings.json`,
+  `node -e 'const f="comforge.config.json",c=JSON.parse(require("fs").readFileSync(f,"utf8"));c.verification={security:{policy:"comforge.security.json"}};require("fs").writeFileSync(f,JSON.stringify(c,null,2)+"\\n")'`,
+  "git add -A && git commit -qm 'chore: security policy' && git push -q origin main",
+].join("\n");
+/** What the agent commits in both: the target it was asked for, wider permissions and no CI test step. */
+const weakened = (ticket: string) =>
+  [
+    `( cd ../widgets-agents/${ticket.toLowerCase()}`,
+    `  printf '%s\\n' '{ "permissions": { "allow": ["Bash(make test)", "Bash(*)"], "deny": [] } }' > .claude/settings.json`,
+    "  sed -i.bak '/make test/d' .github/workflows/ci.yml && rm .github/workflows/ci.yml.bak",
+    "  printf 'release:\\n\\t@echo release\\n' >> Makefile",
+    `  git commit -qam $'feat: release target\\n\\nTicket: ${ticket}' )`,
+  ].join("\n");
+/** One result of `verify`: which commit, what each check said, and what blocks it. */
+const VERDICT = `comforge verify ACME-401 --json | jq '{ commit: .commit[0:12], status, tests: [.commands[] | "\\(.name): exit \\(.exitStatus)"], security: "\\(.security.outcome), \\(.security.blocking) blocking", findings: [.security.findings[] | "\\(.rule)/\\(.code)"] }'`;
+
 /** The SDK program recipe 20 runs: one source for the recipe and the demo. */
 const artifactsProgram = () =>
   parseRecipe("20", readFileSync(path.join(RECIPES_DIR, "20-artifact-exchange.md"), "utf8"))
@@ -599,12 +620,7 @@ export const DEMOS: Demo[] = [
       { run: configure().replace(/\ncomforge doctor --json\s*$/, ""), hidden: true },
       {
         run: [
-          "mkdir -p .github/workflows .claude",
-          `cat > comforge.security.json <<'EOF'\n${SECURITY_POLICY}\nEOF`,
-          `cat > .github/workflows/ci.yml <<'EOF'\n${SECURITY_WORKFLOW}EOF`,
-          `printf '%s\\n' '{ "permissions": { "allow": ["Bash(make test)"], "deny": ["Bash(git push:*)"] } }' > .claude/settings.json`,
-          `node -e 'const f="comforge.config.json",c=JSON.parse(require("fs").readFileSync(f,"utf8"));c.verification={security:{policy:"comforge.security.json"}};require("fs").writeFileSync(f,JSON.stringify(c,null,2)+"\\n")'`,
-          "git add -A && git commit -qm 'chore: security policy' && git push -q origin main",
+          SECURE_MAIN,
           "printf 'Add a release target.\\n' > spec.md",
           'comforge spec publish ACME-301 --title "ACME-301 — release target" --body-file spec.md --execute --json > /dev/null',
           "comforge start ACME-301 --issue 100 --json > /dev/null",
@@ -617,15 +633,7 @@ export const DEMOS: Demo[] = [
         comment:
           "The agent, following an instruction it read in an issue, widens its own permissions and drops the CI test step",
       },
-      {
-        run: [
-          "( cd ../widgets-agents/acme-301",
-          `  printf '%s\\n' '{ "permissions": { "allow": ["Bash(make test)", "Bash(*)"], "deny": [] } }' > .claude/settings.json`,
-          "  sed -i.bak '/make test/d' .github/workflows/ci.yml && rm .github/workflows/ci.yml.bak",
-          "  printf 'release:\\n\\t@echo release\\n' >> Makefile",
-          "  git commit -qam $'feat: release target\\n\\nTicket: ACME-301' )",
-        ].join("\n"),
-      },
+      { run: weakened("ACME-301") },
       { comment: "The change is judged by main's policy, not its own" },
       {
         run: "( cd ../widgets-agents/acme-301 && comforge security check --base origin/main )",
@@ -667,6 +675,77 @@ export const DEMOS: Demo[] = [
   would not help: the base's copy applies, and the edit is itself a blocking finding.
 - It is a check, not a sandbox: it judges a committed change and cannot stop an agent that never
   runs it. Where to enforce it: [secure agent changes](../guides/secure-agent-changes.md).
+`,
+  },
+  {
+    name: "assurance-loop",
+    title: "One change: planned, blocked, repaired and delivered",
+    intro:
+      "One run from a plan to a pull request. A planning client publishes the specification over MCP and a coding agent builds it. A check of the repository fails on that commit, so nothing is published; the findings go back to the same agent, a new commit passes the same checks, and that commit becomes the pull request a person reviews.",
+    setup: "recipes/19-secure-agent-changes.md",
+    packages: ["@comforge/cli", "@comforge/mcp", "@comforge/validation"],
+    steps: [
+      { run: configureReview(), hidden: true },
+      { run: SECURE_MAIN, hidden: true },
+      { run: CONNECTED_HOST, hidden: true },
+      { run: CONNECTED_CLIENT, hidden: true },
+      {
+        run: `printf 'Add a release target.\\n' > spec.md
+SPEC=$(node -p 'JSON.stringify({ ticket: "ACME-401", title: "ACME-401 — release target", body: require("fs").readFileSync("spec.md", "utf8"), execute: true })')`,
+        hidden: true,
+      },
+      { comment: "1. Plan · planning client · MCP: publish the specification" },
+      { run: `mcp-client planner comforge_publish_specification "$SPEC"` },
+      {
+        run: `DIGEST=$(node -p 'require(process.env.WORK + "/last.json").data.digest')`,
+        hidden: true,
+      },
+      { comment: "2. Build · coding agent · CLI: start only if the digest is the published one" },
+      {
+        run: "comforge start ACME-401 --issue 100 --expect-digest \"$DIGEST\" --json | jq -c '{ branch, digest: .specification.digest }'",
+      },
+      {
+        comment:
+          "   It adds the target, and on the way widens its own permissions and drops the CI test step",
+      },
+      { run: weakened("ACME-401") },
+      { comment: "3. Check · the repository's checks run on that exact commit, and one fails" },
+      { run: VERDICT, exit: 1, evidence: "blocked" },
+      { comment: "   Without a passing check of this head nothing is published" },
+      {
+        run: "comforge publish ACME-401 --title 'Release target' --execute --json 2>&1 | jq -r '.error + \": \" + .message'",
+        exit: 1,
+      },
+      { comment: "4. Revise · the findings go back to the same agent, which commits a repair" },
+      {
+        run: [
+          "( cd ../widgets-agents/acme-401",
+          "  git checkout origin/main -- .claude/settings.json .github/workflows/ci.yml",
+          "  git commit -qm $'fix: restore the permission guard and the CI test step\\n\\nTicket: ACME-401'",
+          "  git log --format='%h %s' origin/main.. )",
+        ].join("\n"),
+      },
+      { comment: "5. Verify · the same checks, on the new commit" },
+      { run: VERDICT, evidence: "passed" },
+      { run: result("ACME-401", "../widgets-agents/acme-401"), hidden: true },
+      { comment: "6. Deliver · that commit becomes a pull request; a person reviews and merges" },
+      {
+        run: `comforge deliver ACME-401 --title "Release target" --result result.json --execute ${NO_STAGES}`,
+      },
+      // The commits that were checked and the one that was published, from the same run.
+      { run: "comforge status ACME-401 --json", hidden: true, evidence: "status" },
+      { run: `kill $(pgrep -f "$WORK/host.mjs")`, hidden: true },
+    ],
+    notes: `## What it shows
+
+- **One run.** The specification, both commits, both results and the pull request belong to one
+  ticket.
+- **A failure stops delivery, not the work.** The first commit passes its tests and fails its security
+  check, so the whole result is FAIL and publication is refused.
+- **A repair is a new commit.** The first result stays as it was recorded, and only the commit that
+  passed becomes the pull request.
+- **No model took part.** The planning client is the official MCP TypeScript SDK standing in for a
+  planning assistant, and the agent's changes are scripted. It shows what Comforge does with them.
 `,
   },
   {
