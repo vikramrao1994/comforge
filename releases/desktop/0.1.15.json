@@ -1,0 +1,199 @@
+{
+  "schema": "comforge-desktop-release/v1",
+  "version": "0.1.15",
+  "tag": "desktop/v0.1.15",
+  "commit": "01b5038ea0b75340ad912a377fd2b8b1a26a10a5",
+  "channel": "preview",
+  "published": "2026-12-30T11:31:45+01:00",
+  "summary": "The Verification section also opens reports about models that a repository brings itself, with the guards that each one needs.",
+  "changes": [
+    "If you update from 0.1.13 or earlier: stop every dispatcher on this computer, in Studio and in a terminal, and wait until no agent works. From 0.1.14 this is not needed.",
+    "The bundled engine is CLI 0.31.0 with dispatcher 0.10.0 and validation 0.8.0. Only the CLI is new.",
+    "Repository, Verification: open the report of comforge verification check --scope consumer. For each of the repository's own models it shows the answer, the bounds, what is taken for granted, and which guards are needed, redundant or not as declared.",
+    "It names the models that were not asked in that run, and says that the names and bounds are the repository's own words and that Studio does not check the report's digests.",
+    "A counterexample lists its first 500 steps, so that a very long one stays quick to open. The step buttons still reach all of them.",
+    "Studio still does not run the model checker. No permission, timer or network request was added."
+  ],
+  "platforms": [
+    {
+      "target": "aarch64-apple-darwin",
+      "os": "macOS (Apple silicon)",
+      "support": "supported",
+      "signing": "adhoc",
+      "label": "supported; ad-hoc signed, not notarized (macOS asks before it opens it)"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "os": "Linux (x86-64)",
+      "support": "preview",
+      "signing": "unsigned",
+      "label": "preview; no code signature (verify the checksum)"
+    }
+  ],
+  "candidates": [
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.15",
+      "commit": "01b5038ea0b75340ad912a377fd2b8b1a26a10a5",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.31.0",
+          "@comforge/dispatch": "0.10.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.8.0",
+          "tree-sitter-go": "0.25.0",
+          "tree-sitter-rust": "0.24.0",
+          "ts-morph": "28.0.0",
+          "web-tree-sitter": "0.27.2",
+          "zod": "4.6.6"
+        },
+        "integrity": "dc22766824a129bbac50adf67ee4e03982fe3637f5838e1bdb125e368a6a452d"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.15-aarch64-apple-darwin-adhoc-preview.dmg",
+          "sha256": "bf0aed6ccd3b1fa6784f0d908ff2ddc531e60a920966b2ee0a291ff9c3fbdc0b",
+          "bytes": 36299554
+        }
+      ],
+      "update": {
+        "name": "comforge-dispatcher-0.1.15-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "sha256": "4b8ab360ab952631c8df57bbf4cd340f9626f4248fb1414e9b1d18e2ceb93f00",
+        "bytes": 37097287,
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bkdkOXNxeGs2NDdWR0VzSDhNczV3eTlqRC9DRkt1U25yazVzUloyeGVVbll2MVY1ZWpuUTdQVDJCaXVGMjRpQ2w4Znc2T0crRk8rTENGU2NuTTFhRlFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjM0MDUwCWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMTUKZW1jWUlraXZlby94M1I1eHpWZjVBZEt5eUdIQnhMZzJhZCt3K3RCZmVlbG1pVFBCaFlWYWpxcmlYcmJaOTRaeStqZWZsTklXSlI1KzlRUjlycUVhQUE9PQo="
+      }
+    },
+    {
+      "schema": "comforge-desktop-candidate/v1",
+      "version": "0.1.15",
+      "commit": "01b5038ea0b75340ad912a377fd2b8b1a26a10a5",
+      "target": "x86_64-unknown-linux-gnu",
+      "signing": "unsigned",
+      "engine": {
+        "runtime": "bun 1.4.1",
+        "packages": {
+          "@comforge/artifacts": "0.2.1",
+          "@comforge/cli": "0.31.0",
+          "@comforge/dispatch": "0.10.0",
+          "@comforge/knowledge": "0.1.2",
+          "@comforge/validation": "0.8.0",
+          "tree-sitter-go": "0.25.0",
+          "tree-sitter-rust": "0.24.0",
+          "ts-morph": "28.0.0",
+          "web-tree-sitter": "0.27.2",
+          "zod": "4.6.6"
+        },
+        "integrity": "7500f575d7b2b37e1a388a528abc2f06bfb2095ecd71dee3aed3da8c90da91f8"
+      },
+      "assets": [
+        {
+          "name": "comforge-dispatcher-0.1.15-x86_64-unknown-linux-gnu-preview.deb",
+          "sha256": "c1a04221870bd389a42b97bce6d70a735117ea90955499162ffeb9a1e29c01f7",
+          "bytes": 49133978
+        },
+        {
+          "name": "comforge-dispatcher-0.1.15-x86_64-unknown-linux-gnu-preview.AppImage",
+          "sha256": "c0ebd0ed965762aa06976a037c3cb4427a4772892e5014d0efc00f0cec4b4b29",
+          "bytes": 128776696
+        }
+      ]
+    }
+  ],
+  "installChecks": [
+    {
+      "schema": "comforge-desktop-install-check/v1",
+      "target": "aarch64-apple-darwin",
+      "signing": "adhoc",
+      "image": {
+        "name": "comforge-dispatcher-0.1.15-aarch64-apple-darwin-adhoc-preview.dmg",
+        "sha256": "bf0aed6ccd3b1fa6784f0d908ff2ddc531e60a920966b2ee0a291ff9c3fbdc0b",
+        "bytes": 36299554
+      },
+      "application": {
+        "identifier": "dev.comforge.dispatcher",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 1818,
+        "infoPlistBound": true,
+        "hardenedRuntime": true
+      },
+      "runtime": {
+        "identifier": "comforge-runtime-555549444c4c440755553144a14e3ddc7a476075",
+        "kind": "adhoc",
+        "team": null,
+        "sealedFiles": 0,
+        "infoPlistBound": false,
+        "hardenedRuntime": true
+      },
+      "code": [
+        {
+          "path": "Contents/MacOS/comforge-desktop",
+          "entitlements": {},
+          "hardenedRuntime": true,
+          "team": null,
+          "cdhash": "83f90d2f5a4bfe9b111919c48870ddb226316602"
+        },
+        {
+          "path": "Contents/MacOS/comforge-runtime",
+          "entitlements": {
+            "com.apple.security.cs.allow-jit": true
+          },
+          "hardenedRuntime": true,
+          "team": null,
+          "cdhash": "be3265fac32e567ede8f65df8cfbb9303bd65a28"
+        }
+      ],
+      "jit": true,
+      "selfCheck": {
+        "desktop": "0.1.15",
+        "signing": "adhoc",
+        "verification": "verified",
+        "ok": true
+      },
+      "updateArchive": {
+        "name": "comforge-dispatcher-0.1.15-aarch64-apple-darwin-adhoc-preview.app.tar.gz",
+        "application": {
+          "identifier": "dev.comforge.dispatcher",
+          "kind": "adhoc",
+          "team": null,
+          "sealedFiles": 1818,
+          "infoPlistBound": true,
+          "hardenedRuntime": true
+        },
+        "code": [
+          {
+            "path": "Contents/MacOS/comforge-desktop",
+            "entitlements": {},
+            "hardenedRuntime": true,
+            "team": null,
+            "cdhash": "83f90d2f5a4bfe9b111919c48870ddb226316602"
+          },
+          {
+            "path": "Contents/MacOS/comforge-runtime",
+            "entitlements": {
+              "com.apple.security.cs.allow-jit": true
+            },
+            "hardenedRuntime": true,
+            "team": null,
+            "cdhash": "be3265fac32e567ede8f65df8cfbb9303bd65a28"
+          }
+        ]
+      }
+    }
+  ],
+  "feed": {
+    "version": "0.1.15",
+    "notes": "The Verification section also opens reports about models that a repository brings itself, with the guards that each one needs.\n- If you update from 0.1.13 or earlier: stop every dispatcher on this computer, in Studio and in a terminal, and wait until no agent works. From 0.1.14 this is not needed.\n- The bundled engine is CLI 0.31.0 with dispatcher 0.10.0 and validation 0.8.0. Only the CLI is new.\n- Repository, Verification: open the report of comforge verification check --scope consumer. For each of the repository's own models it shows the answer, the bounds, what is taken for granted, and which guards are needed, redundant or not as declared.\n- It names the models that were not asked in that run, and says that the names and bounds are the repository's own words and that Studio does not check the report's digests.\n- A counterexample lists its first 500 steps, so that a very long one stays quick to open. The step buttons still reach all of them.\n- Studio still does not run the model checker. No permission, timer or network request was added.",
+    "pub_date": "2026-12-30T11:31:45+01:00",
+    "platforms": {
+      "darwin-aarch64": {
+        "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRR1FLbU9WRS90bkdkOXNxeGs2NDdWR0VzSDhNczV3eTlqRC9DRkt1U25yazVzUloyeGVVbll2MVY1ZWpuUTdQVDJCaXVGMjRpQ2w4Znc2T0crRk8rTENGU2NuTTFhRlFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjM0MDUwCWZpbGU6Q29tZm9yZ2UgU3R1ZGlvLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMTUKZW1jWUlraXZlby94M1I1eHpWZjVBZEt5eUdIQnhMZzJhZCt3K3RCZmVlbG1pVFBCaFlWYWpxcmlYcmJaOTRaeStqZWZsTklXSlI1KzlRUjlycUVhQUE9PQo=",
+        "url": "https://github.com/vikramrao1994/comforge/releases/download/desktop/v0.1.15/comforge-dispatcher-0.1.15-aarch64-apple-darwin-adhoc-preview.app.tar.gz"
+      }
+    }
+  }
+}
