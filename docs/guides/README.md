@@ -13,6 +13,7 @@ may hit. The end-to-end script CI runs for each task is a [recipe](../recipes/RE
 | [Govern agent writes](govern-writes.md) | every GitHub write is a plan until someone you chose executes it, and an interrupted one is reconciled |
 | [Run an initiative test-first](run-test-first.md) | each acceptance criterion's tests are proven to fail before the code is written and to pass after, by runs Comforge executes |
 | [Verify evidence](verify-evidence.md) | delivered work you can check and resume weeks later |
+| [Check models of your own rules](verify-your-own-models.md) | a model checker looks for the one sequence of events that breaks your tokens, quotas or retries, locally and in CI (experimental) |
 | [Exchange files between agents](exchange-artifacts.md) | specifications, mockups and screenshots move through issues and pull requests, verified byte for byte, with what each client receives |
 | [Adopt existing work](../getting-started/existing-repository.md) | open issues and pull requests join the lifecycle in place |
 

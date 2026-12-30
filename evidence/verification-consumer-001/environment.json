@@ -1,0 +1,12 @@
+{
+  "measuredAt": "02c573d99071ee9ca2281136f08837880385e4ea",
+  "baseline": "3646235e4a6b691fbd196847432d17fee70ffa7d",
+  "compiler": "Blood 0.0.25",
+  "compilerCommit": "427981f4d5a53da52eaa1f70b75170bd23c2de46",
+  "engines": {
+    "built-in": "5668e099156c6076ec7fe90f113df9ac3ee6811b4d7bb46cca951d6bb13100eb",
+    "example": "57aa78381e0d1437f4d87c3f30521a67588b3b04fa46fa2aaf6c9095573c1ed5",
+    "downstream": "4f26492df8bfc9280ad393d8e1f6329339d86ab89b9eddb99c4c47593b9fc1d0"
+  },
+  "host": { "cpu": "Apple M2 Pro", "memoryGiB": 16, "os": "macOS 26.5.1", "bun": "1.4.1" }
+}

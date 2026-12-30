@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/verification",
+  "bump": "none",
+  "summary": "Covers a smaller set of exports, before their first release.",
+  "breaking": null,
+  "covers": [
+    "1b3963940e51809796d247b6a3f804d1adea09f3"
+  ]
+}

@@ -1,0 +1,80 @@
+namespace acme
+
+// acme-quota/v1: two jobs and a quota of one. A job takes the quota before it starts and gives it back when it
+// fails. Word of a failure may arrive twice.
+
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub enum Job { New, Running, Done, Failed }
+
+@derive(Copy, Eq, Ord, Hash, std.Json)
+pub struct QuotaState {
+    a: Job, b: Job,
+    used: u32,
+    /// More was given back than was taken.
+    returned_twice: bool,
+    refused: bool,
+}
+
+@derive(Copy, Eq, Ord, Hash)
+pub enum QuotaAction { Start { second: bool }, Finish { second: bool }, Fail { second: bool } }
+
+@derive(Copy)
+pub struct QuotaModel { weaken: u32 }
+
+pub const QUOTA_GUARDS: [str; 2] = ["limit", "return-once"]
+const QUOTA: u32 = 1u32
+const ONE_OR_TWO: [bool; 2] = [false, true]
+
+fn QuotaModel.keeps(m: QuotaModel, guard: u32) -> bool { m.weaken != guard + 1u32 }
+fn holds(j: Job) -> u32 { if j == Job.Running || j == Job.Done { 1u32 } else { 0u32 } }
+fn moved(s: QuotaState, second: bool, to: Job) -> QuotaState {
+    let n = s
+    if second { n.b = to } else { n.a = to }
+    n.refused = false
+    n
+}
+
+impl verify.Named<QuotaAction> for QuotaModel {
+    fn action_name(_m: Self, a: QuotaAction) -> str {
+        match a {
+            QuotaAction.Start { second } => "job ${if second { "2" } else { "1" }} asks to start",
+            QuotaAction.Finish { second } => "job ${if second { "2" } else { "1" }} finishes",
+            QuotaAction.Fail { second } => "word arrives that job ${if second { "2" } else { "1" }} failed",
+        }
+    }
+}
+
+impl verify.Model<QuotaState, QuotaAction> for QuotaModel {
+    fn init(_m: Self, mut out: Vec<QuotaState>) { out.push(QuotaState { a: .New, b: .New, used: 0u32, returned_twice: false, refused: false }) }
+    fn actions(_m: Self, s: QuotaState, mut out: Vec<QuotaAction>) {
+        for second in ONE_OR_TWO {
+            let j = if second { s.b } else { s.a }
+            if j == Job.New || j == Job.Failed { out.push(QuotaAction.Start { second }) }
+            if j == Job.Running { out.push(QuotaAction.Finish { second }) }
+            if j == Job.Running || j == Job.Failed { out.push(QuotaAction.Fail { second }) }
+        }
+    }
+    fn step(m: Self, s: QuotaState, a: QuotaAction) -> Option<QuotaState> {
+        match a {
+            QuotaAction.Start { second } => {
+                if s.used >= QUOTA && m.keeps(0u32) { let n = s; n.refused = true; return .Some(n) }
+                let n = moved(s, second, .Running)
+                n.used = s.used + 1u32
+                .Some(n)
+            },
+            QuotaAction.Finish { second } => .Some(moved(s, second, .Done)),
+            QuotaAction.Fail { second } => {
+                let before = if second { s.b } else { s.a }
+                if before == Job.Failed && m.keeps(1u32) { let n = s; n.refused = true; return .Some(n) }
+                let n = moved(s, second, .Failed)
+                if before == Job.Failed { n.returned_twice = true }
+                n.used = if s.used > 0u32 { s.used - 1u32 } else { 0u32 }
+                .Some(n)
+            },
+        }
+    }
+    fn check(_m: Self, s: QuotaState, mut broken: Vec<verify.FailureId>) {
+        if holds(s.a) + holds(s.b) > QUOTA { broken.push(verify.FailureId.invariant("quota", verify.FailureKind.Custom("over-the-quota"))) }
+        else if s.returned_twice { broken.push(verify.FailureId.invariant("quota", verify.FailureKind.Custom("returned-twice"))) }
+    }
+}

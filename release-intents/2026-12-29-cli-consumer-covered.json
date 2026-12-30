@@ -1,0 +1,11 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "Covers the consumer model commands and their review fixes, which the minor intent describes.",
+  "breaking": null,
+  "covers": [
+    "02c573d99071ee9ca2281136f08837880385e4ea",
+    "52714ba81145a81482d05394b34581aeb6b95420"
+  ]
+}

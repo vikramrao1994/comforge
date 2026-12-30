@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/verification",
+  "bump": "minor",
+  "summary": "Models that a repository brings itself: comforge.models.json describes them, the owner registers an engine for their sources, contained by default, and each guard is left out once. New: parseModels, createModelEngine, buildModelEngine, readModelRun, walkReference. The built-in models are unchanged.",
+  "breaking": null,
+  "covers": []
+}

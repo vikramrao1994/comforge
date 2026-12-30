@@ -123,6 +123,16 @@
       "keywords": ["tdd", "test-driven", "red green refactor", "tdd red", "tdd green", "workflow.tdd"]
     },
     {
+      "source": "docs/guides/verify-your-own-models.md",
+      "label": "Check your own models",
+      "group": "guides",
+      "type": "how-to",
+      "task": "verify-own-models",
+      "audience": ["maintainer"],
+      "interfaces": ["cli", "ci"],
+      "keywords": ["model checking", "comforge.models.json"]
+    },
+    {
       "source": "docs/guides/govern-writes.md",
       "label": "Governed changes",
       "group": "guides",
@@ -265,6 +275,7 @@
     { "source": "docs/reference/core.md", "group": "reference", "type": "reference", "label": "@comforge/core" },
     { "source": "docs/reference/configuration.md", "group": "reference", "type": "reference", "keywords": ["comforge.config.json", "settings"] },
     { "source": "docs/reference/verification-models.md", "group": "reference", "type": "reference", "label": "Verification models", "keywords": ["model checking", "counterexample", "verification engine"] },
+    { "source": "docs/reference/consumer-models.md", "group": "reference", "type": "reference", "label": "Models of your own", "keywords": ["comforge.models.json", "engine protocol"] },
     { "source": "docs/reference/errors.md", "group": "reference", "type": "reference", "label": "Errors and exit codes", "keywords": ["error codes", "exit code"] },
     { "source": "docs/reference/compatibility.md", "group": "reference", "type": "reference", "keywords": ["node version", "bun version", "runtimes", "platforms"] },
     { "source": "docs/reference/inventory/cli-commands.md", "group": "reference", "type": "reference" },
@@ -357,6 +368,7 @@
     { "source": "docs/decisions/0016-desktop-release-and-updates.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0017-repository-health-audits.md", "group": "project", "sub": "decisions", "type": "explanation" },
     { "source": "docs/decisions/0018-optional-verification-engine.md", "group": "project", "sub": "decisions", "type": "explanation" },
+    { "source": "docs/decisions/0019-consumer-models.md", "group": "project", "sub": "decisions", "type": "explanation" },
 
     { "source": "docs/reports/documentation-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/documentation-002.md", "group": "project", "sub": "reports", "type": "evidence" },
@@ -379,6 +391,7 @@
     { "source": "docs/reports/homepage-007.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/homepage-006.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/verification-001.md", "group": "project", "sub": "reports", "type": "evidence" },
+    { "source": "docs/reports/verification-consumer-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-go-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/validation-polyglot-hardening-001.md", "group": "project", "sub": "reports", "type": "evidence" },
     { "source": "docs/reports/self-governance-001.md", "group": "project", "sub": "reports", "type": "evidence" },

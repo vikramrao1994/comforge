@@ -1,0 +1,9 @@
+/// The models of the fictional Acme Widgets: one request on stdin, one report on stdout.
+/// It has no file, network, process, clock or random access, and the compiler enforces that.
+Package {
+    name: "acme"
+    entry: "acme.main"
+    toolchain: "0.0.25"
+    caps: [.Stdio]
+    deps: [Dep { name: "verify", source: .Blood }]
+}

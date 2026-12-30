@@ -1,0 +1,204 @@
+{
+  "schema": "comforge-model-run/v1",
+  "action": "check",
+  "scope": "consumer",
+  "state": "completed",
+  "head": "c0ffee1234567890c0ffee1234567890c0ffee12",
+  "advisory": true,
+  "outcome": "proved",
+  "notAsked": [],
+  "results": [
+    {
+      "schema": "comforge-model-report/v1",
+      "outcome": "proved",
+      "reason": null,
+      "detail": "the invariants hold in every state of the model within its bounds, and the loss of each guard has the effect that is declared",
+      "repository": "acme/widgets",
+      "head": "c0ffee1234567890c0ffee1234567890c0ffee12",
+      "namespace": "acme",
+      "model": {
+        "id": "acme-download/v1",
+        "says": "a download link gives its document at most once, only to its owner and never after it expired",
+        "bounds": {
+          "links": 1,
+          "requests": 2
+        },
+        "assumptions": [
+          "taking the link and reading its expiry again are one write in the database",
+          "who asks is known: signing in is not part of the model"
+        ],
+        "invariants": [
+          "sent-twice",
+          "sent-after-expiry",
+          "sent-to-somebody-else"
+        ],
+        "guards": {
+          "owner": "sent-to-somebody-else",
+          "expiry-at-look": "redundant",
+          "expiry-at-send": "sent-after-expiry",
+          "taken-once": "sent-twice"
+        }
+      },
+      "modelDigest": "130338bfcf24740873fc7e69dc54e91c8a7c2510bb313dd53a15a87d12ed81e6",
+      "inputDigest": "b4b709f9c4467927e009df03105bb324859aa605025f3c95a3bc4df531ff02d0",
+      "sourceDigest": "4649f1fb833c8d3825ddd453850b5e3bba4cc9aa780a03b526c709e22dd67d31",
+      "engine": {
+        "id": "acme-models",
+        "version": "1.0.0",
+        "protocol": 1,
+        "sha256": "57aa78381e0d1437f4d87c3f30521a67588b3b04fa46fa2aaf6c9095573c1ed5",
+        "compiler": "blood 0.0.25 (427981f4d5a5)",
+        "containment": "macos-sandbox"
+      },
+      "limits": {
+        "timeoutMs": 10000,
+        "maxStates": 500000,
+        "maxInputBytes": 16777216,
+        "maxOutputBytes": 8388608,
+        "maxMemoryMiB": 1024
+      },
+      "complete": true,
+      "states": 51,
+      "transitions": 82,
+      "depth": 5,
+      "allowed": 19,
+      "refused": 23,
+      "property": null,
+      "witness": [],
+      "guards": [
+        {
+          "name": "owner",
+          "expected": "sent-to-somebody-else",
+          "outcome": "counterexample",
+          "reason": null,
+          "property": "sent-to-somebody-else",
+          "states": 31,
+          "transitions": 37,
+          "steps": 2,
+          "ok": true
+        },
+        {
+          "name": "expiry-at-look",
+          "expected": "redundant",
+          "outcome": "proved",
+          "reason": null,
+          "property": null,
+          "states": 53,
+          "transitions": 84,
+          "steps": 0,
+          "ok": true
+        },
+        {
+          "name": "expiry-at-send",
+          "expected": "sent-after-expiry",
+          "outcome": "counterexample",
+          "reason": null,
+          "property": "sent-after-expiry",
+          "states": 53,
+          "transitions": 70,
+          "steps": 3,
+          "ok": true
+        },
+        {
+          "name": "taken-once",
+          "expected": "sent-twice",
+          "outcome": "counterexample",
+          "reason": null,
+          "property": "sent-twice",
+          "states": 50,
+          "transitions": 79,
+          "steps": 4,
+          "ok": true
+        }
+      ],
+      "resources": {
+        "elapsedMs": 172,
+        "totalMs": 211,
+        "peakMiB": null
+      }
+    },
+    {
+      "schema": "comforge-model-report/v1",
+      "outcome": "proved",
+      "reason": null,
+      "detail": "the invariants hold in every state of the model within its bounds, and the loss of each guard has the effect that is declared",
+      "repository": "acme/widgets",
+      "head": "c0ffee1234567890c0ffee1234567890c0ffee12",
+      "namespace": "acme",
+      "model": {
+        "id": "acme-quota/v1",
+        "says": "jobs never hold more than the quota, and a failed job gives back its share once",
+        "bounds": {
+          "jobs": 2,
+          "quota": 1
+        },
+        "assumptions": [
+          "the quota is read and taken in one write"
+        ],
+        "invariants": [
+          "over-the-quota",
+          "returned-twice"
+        ],
+        "guards": {
+          "limit": "over-the-quota",
+          "return-once": "returned-twice"
+        }
+      },
+      "modelDigest": "f1e40a95bd0515a7644e2a55245cb35c8b6f2838de172083bab95c5a143da61c",
+      "inputDigest": "90f630f25603439c523fd2c0c7928cb54b869ed85318506d5c4b9da71054bb64",
+      "sourceDigest": "4649f1fb833c8d3825ddd453850b5e3bba4cc9aa780a03b526c709e22dd67d31",
+      "engine": {
+        "id": "acme-models",
+        "version": "1.0.0",
+        "protocol": 1,
+        "sha256": "57aa78381e0d1437f4d87c3f30521a67588b3b04fa46fa2aaf6c9095573c1ed5",
+        "compiler": "blood 0.0.25 (427981f4d5a5)",
+        "containment": "macos-sandbox"
+      },
+      "limits": {
+        "timeoutMs": 10000,
+        "maxStates": 500000,
+        "maxInputBytes": 16777216,
+        "maxOutputBytes": 8388608,
+        "maxMemoryMiB": 1024
+      },
+      "complete": true,
+      "states": 23,
+      "transitions": 62,
+      "depth": 6,
+      "allowed": 8,
+      "refused": 11,
+      "property": null,
+      "witness": [],
+      "guards": [
+        {
+          "name": "limit",
+          "expected": "over-the-quota",
+          "outcome": "counterexample",
+          "reason": null,
+          "property": "over-the-quota",
+          "states": 11,
+          "transitions": 12,
+          "steps": 2,
+          "ok": true
+        },
+        {
+          "name": "return-once",
+          "expected": "returned-twice",
+          "outcome": "counterexample",
+          "reason": null,
+          "property": "returned-twice",
+          "states": 15,
+          "transitions": 23,
+          "steps": 3,
+          "ok": true
+        }
+      ],
+      "resources": {
+        "elapsedMs": 16,
+        "totalMs": 32,
+        "peakMiB": null
+      }
+    }
+  ]
+}

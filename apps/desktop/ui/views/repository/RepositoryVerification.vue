@@ -12,13 +12,14 @@ import StatusTag from "../../components/StatusTag.vue";
 import { copyText } from "../../copy.ts";
 import { withoutHome } from "../../evidenceText.ts";
 import type { RepositoryHandle } from "../../types.ts";
-import { type Answer, changesAt, countsOf, handoffText, isCurrent, labelOf, MAX_REPORT_BYTES, parseRun, useOpenedReports, type VerificationOutcome } from "../../verification.ts";
+import { type Answer, changesAt, countsOf, handoffText, isCurrent, labelOf, MAX_REPORT_BYTES, type OwnModel, parseRun, useOpenedReports, type VerificationOutcome } from "../../verification.ts";
 import type { Place } from "../../workspaceStore.ts";
 
 const props = defineProps<{ place: Place; handle: RepositoryHandle | null }>();
 const COMMANDS = [
   { text: "comforge verification doctor --json > verification.json", says: "whether an engine is set up and answers" },
   { text: "comforge verification check --scope all --json > verification.json", says: "ask it, and write the report to open here" },
+  { text: "comforge verification check --scope consumer --json > verification.json", says: "ask about the models that this repository brings itself, in comforge.models.json" },
 ];
 const opened = useOpenedReports();
 const id = computed(() => props.place.key ?? props.place.handle ?? "");
@@ -61,6 +62,12 @@ function close() {
   opened.delete(id.value);
   only.value = chosen.value = null;
 }
+/** How many guards the model needs, and how many of them are as the repository says. */
+const guardsOf = (own: OwnModel) => {
+  const held = own.guards.filter((g) => g.ok);
+  const redundant = held.filter((g) => g.expected === "redundant").length;
+  return `Left out one at a time: ${held.length - redundant} needed, ${redundant} redundant, ${own.guards.length - held.length} not as declared`;
+};
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const handoff = () => answer.value && run.value && copyText(withoutHome(handoffText(run.value, answer.value), props.handle?.path ?? null), "Finding", "Paste it in your own terminal. No agent was started.");
 </script>
@@ -103,6 +110,8 @@ const handoff = () => answer.value && run.value && copyText(withoutHome(handoffT
       </dl>
       <AppNotice v-else-if="run.answers.length === 0" tone="warn">Nothing was asked: {{ run.detail || run.state }}.</AppNotice>
       <template v-else>
+        <AppNotice v-if="run.notAsked?.length" tone="warn">Not asked in this run: {{ run.notAsked.join(", ") }}.</AppNotice>
+        <p v-if="run.answers.some((a) => a.own)" class="pref-note">These models, their names and bounds are the repository's own words. Studio checks that the file agrees with itself, and does not check its digests: someone could have edited it.</p>
         <div class="toolbar" role="group" aria-label="Show">
           <UButton size="sm" color="neutral" :variant="only === null ? 'soft' : 'ghost'" :aria-pressed="only === null" @click="only = null">All {{ run.answers.length }}</UButton>
           <UButton v-for="c in counts" :key="c.outcome" size="sm" color="neutral" :variant="only === c.outcome ? 'soft' : 'ghost'" :aria-pressed="only === c.outcome" @click="only = c.outcome">{{ c.label }} {{ c.count }}</UButton>
@@ -130,11 +139,16 @@ const handoff = () => answer.value && run.value && copyText(withoutHome(handoffT
             <template v-if="answer.gaps.length"><dt>Missing</dt><dd>{{ answer.gaps.join("; ") }}</dd></template>
             <template v-if="answer.tolerated.length"><dt>Let pass</dt><dd>{{ answer.tolerated.join("; ") }}. The policy allows this, so the proof is in spite of it.</dd></template>
             <template v-if="answer.notCovered.length"><dt>Rules not covered</dt><dd>{{ answer.notCovered.join(", ") }}</dd></template>
+            <template v-if="answer.own"><dt>Taken for granted</dt><dd>{{ answer.own.assumptions.join("; ") }}</dd></template>
+            <template v-if="answer.own?.guards.length"><dt>Guards</dt><dd>{{ guardsOf(answer.own) }}</dd></template>
             <dt>Engine</dt>
             <dd>{{ answer.engine || "not asked" }}</dd>
             <template v-if="answer.contained"><dt>Contained</dt><dd>{{ answer.contained }}</dd></template>
           </dl>
           <p v-if="answer.outcome === 'proved'" class="pref-note">Proved of the model, within these bounds. Not of the code that the model describes.</p>
+          <ul v-if="answer.own?.guards.some((g) => !g.ok)" class="evidence-list" aria-label="Guards that are not as declared">
+            <li v-for="g in answer.own.guards.filter((x) => !x.ok)" :key="g.name" class="evidence-row"><span class="evidence-title">Without <code>{{ g.name }}</code>: {{ g.found }}, and the repository declares {{ g.expected }}</span></li>
+          </ul>
           <ul v-if="answer.found.length" class="evidence-list">
             <li v-for="f in answer.found.slice(0, 50)" :key="f" class="evidence-row"><span class="evidence-title">{{ f }}</span></li>
           </ul>
@@ -154,8 +168,8 @@ const handoff = () => answer.value && run.value && copyText(withoutHome(handoffT
               <tbody><tr v-for="c in changes" :key="c.name"><th scope="row"><code>{{ c.name }}</code></th><td>{{ c.before }}</td><td>{{ c.after }}</td></tr></tbody>
             </table>
             <details class="group-block">
-              <summary>All {{ last }} steps</summary>
-              <ol><li v-for="(s, i) in answer.witness.slice(1)" :key="i" :aria-current="step === i + 1 ? 'step' : undefined">{{ s.action }}</li></ol>
+              <summary>{{ last > 500 ? `The first 500 of ${last} steps` : `All ${last} steps` }}</summary>
+              <ol><li v-for="(s, i) in answer.witness.slice(1, 501)" :key="i" :aria-current="step === i + 1 ? 'step' : undefined">{{ s.action }}</li></ol>
             </details>
           </template>
         </section>

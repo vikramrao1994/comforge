@@ -6,65 +6,26 @@
  */
 import { reactive } from "vue";
 import type { Label } from "./model.ts";
+import { count, list, no, object, Refused, text, texts } from "./reportText.ts";
+import {
+  type Answer,
+  containedBy,
+  MAX_STEPS,
+  OUTCOMES,
+  type VerificationOutcome,
+  type VerificationRun,
+  type WitnessStep,
+} from "./verificationForm.ts";
+import { MODEL_RUN, modelRun } from "./verificationModels.ts";
 
-export const OUTCOMES = [
-  "counterexample",
-  "inconclusive",
-  "unsupported",
-  "error",
-  "proved",
-] as const;
-export type VerificationOutcome = (typeof OUTCOMES)[number];
-export interface WitnessStep {
-  action: string;
-  state: Record<string, unknown>;
-}
-export interface Answer {
-  id: string;
-  scope: string;
-  /** What a proof of it would say. */
-  says: string;
-  model: string;
-  outcome: VerificationOutcome;
-  reason: string | null;
-  detail: string;
-  complete: boolean;
-  states: number;
-  transitions: number;
-  relevant: number;
-  bounds: Record<string, number>;
-  engine: string;
-  /** What the system denied the engine while it ran, in words; empty when the report does not say. */
-  contained: string;
-  property: string | null;
-  witness: WitnessStep[];
-  /** Imports and circles of the dependency graph, in words. */
-  found: string[];
-  gaps: string[];
-  notCovered: string[];
-  /** Incomplete facts that the policy let pass: a proof is in spite of them. */
-  tolerated: string[];
-}
-export interface VerificationRun {
-  head: string;
-  outcome: string;
-  state: string;
-  detail: string;
-  answers: Answer[];
-  /** What `doctor` found, when the file is its result: it asks nothing and proves nothing. */
-  setup: { label: Label; next: string; contained: string } | null;
-}
-
-const CONTAINED: Record<string, string> = {
-  "macos-sandbox":
-    "By the macOS sandbox: no network, no files but the system's libraries, no other program",
-  bubblewrap: "By bubblewrap: no network, no files but the system's libraries, no other program",
-  none: "Not contained: this system offered no way. Only the engine's compiler promises that it uses no network and no files",
-};
-const containedBy = (v: unknown): string =>
-  v === undefined || v === null
-    ? ""
-    : (CONTAINED[text(v, "containment", 40)] ?? no("The file names an unknown containment"));
+export {
+  type Answer,
+  OUTCOMES,
+  type OwnModel,
+  type VerificationOutcome,
+  type VerificationRun,
+  type WitnessStep,
+} from "./verificationForm.ts";
 
 const SETUP: Record<string, { label: Label; next: string }> = {
   ready: {
@@ -94,28 +55,6 @@ const SETUP: Record<string, { label: Label; next: string }> = {
 };
 
 export const MAX_REPORT_BYTES = 4 * 1024 * 1024;
-const MAX_STEPS = 500;
-
-class Refused extends Error {}
-const no = (why: string): never => {
-  throw new Refused(why);
-};
-const object = (v: unknown, what: string): Record<string, unknown> =>
-  v !== null && typeof v === "object" && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : no(`${what} is not an object`);
-// Control characters would let a report draw over what stands beside it in a terminal it is copied to.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it refuses
-const UNPLAIN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
-const text = (v: unknown, what: string, max = 2000): string =>
-  typeof v === "string" && v.length <= max && !UNPLAIN.test(v)
-    ? v
-    : no(`${what} is not plain text`);
-const count = (v: unknown, what: string): number =>
-  Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : no(`${what} is not a count`);
-const list = (v: unknown, what: string, max = 5000): unknown[] =>
-  Array.isArray(v) && v.length <= max ? v : no(`${what} is not a list, or too long`);
-const texts = (v: unknown, what: string) => list(v ?? [], what).map((x) => text(x, what));
 
 /**
  * What the CLI asks, in its own words and bounds. A file that says anything else is not one of its files, or
@@ -327,6 +266,7 @@ export function parseRun(
       };
     }
     const r = object(raw, "The file");
+    if (r.schema === MODEL_RUN) return { ok: true, run: modelRun(r) };
     if (
       r.schema !== "comforge-verification-run/v1" ||
       (r.action !== "check" && r.action !== "doctor")
@@ -450,6 +390,10 @@ export function handoffText(run: VerificationRun, a: Answer): string {
     })`,
     `Outcome: ${LABELS[a.outcome].text}${a.reason ? ` (${a.reason})` : ""}; ${a.states} states, ${a.complete ? "all" : "not all"} of them`,
     `Asked: ${a.says}`,
+    ...(a.own?.assumptions ?? []).map((x) => `Assumed: ${x}`),
+    ...(a.own?.guards ?? [])
+      .filter((g) => !g.ok)
+      .map((g) => `Without the guard ${g.name}: ${g.found}; declared: ${g.expected}`),
     ...(a.property ? [`Broken: ${a.property}`] : []),
     ...(a.detail ? [`Detail: ${a.detail}`] : []),
     ...a.witness.slice(1).map((s, i) => `${i + 1}. ${s.action}`),

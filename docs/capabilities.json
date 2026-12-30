@@ -89,7 +89,7 @@
         "verification"
       ],
       "mcp": [],
-      "guide": "docs/reference/verification-models.md",
+      "guide": "docs/guides/verify-your-own-models.md",
       "demos": [],
       "recipes": [],
       "limits": "docs/reference/verification-models.md#limits"
