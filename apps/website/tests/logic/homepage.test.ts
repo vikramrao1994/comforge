@@ -102,11 +102,12 @@ describe("homepage content (utils/homepage.ts)", () => {
   it("leads with who builds and what decides what ships, and says what kind of thing Comforge is", () => {
     expect(HERO.headline).toEqual(HEADLINES.assurance);
     expect(HEADLINES.assurance).toEqual(["Build with agents.", "Verify what ships."]);
-    // Three pillars, each with a chapter of its own.
+    // Four pillars, each with a chapter of its own.
     expect(PILLARS.map((x) => [x.name, x.to])).toEqual([
       ["Assurance", "#capabilities"],
       ["Adaptability", "#adaptability"],
       ["Interoperability", "#connected-agents"],
+      ["Shared knowledge", "#knowledge"],
     ]);
     // What is optional says so, and nothing that is off is called a pass.
     expect(LAYERS.find((l) => l.id === "behavior")?.adoption).toMatch(/optional, experimental/);
@@ -195,11 +196,6 @@ describe("connected agents (#165)", () => {
     });
   });
   it("shows what agents share through the repository, each linked to its chapter, and what they never share", () => {
-    expect(SHARED.roles.map((r) => r.role)).toEqual(["Plan", "Build", "Review"]);
-    // The builders are the runners Comforge Studio knows; no client outside the integrations table.
-    const names = CLIENTS.map((c) => c.name as string);
-    for (const id of SHARED.roles[1].runners)
-      expect(names.map((n) => n.toLowerCase().replace(" ", "-"))).toContain(id);
     expect(SHARED.reused.map((r) => r.id)).toEqual([
       "decisions",
       "policies",

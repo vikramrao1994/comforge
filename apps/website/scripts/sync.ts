@@ -52,6 +52,7 @@ import {
   svgSize,
   THEMES,
 } from "../lib/diagrams";
+import { buildLedger, KnowledgeProblem } from "../lib/knowledge";
 import { markdownProblems, parseMarkdown, walk as walkTree } from "../lib/markdown";
 import { buildMedia } from "../lib/media";
 import { buildProofs, type Ref } from "../lib/proofs";
@@ -773,7 +774,7 @@ export const STATIC_PAGES = [
   {
     route: "/",
     title: "Comforge",
-    text: "Your agents change. Your engineering context stays. An open-source engineering harness for the coding agents you already use: a recorded Comforge Studio tour and terminal session, agents sharing one repository's decisions, policies, specifications, files and evidence, a workflow playground of recorded runs, architecture and security rules enforced by code, measured benchmark evidence and a setup prompt.",
+    text: "Build with agents. Verify what ships. Open-source automated software assurance for the coding agents you already use: a recorded Comforge Studio tour and terminal session, agents sharing one repository's decisions, policies, specifications, files and evidence, a workflow playground of recorded runs, architecture and security rules enforced by code, measured benchmark evidence and a setup prompt.",
   },
   {
     route: "/workflows",
@@ -1093,6 +1094,13 @@ export function generate(): {
   } catch (e) {
     if (!(e instanceof ScenarioProblem)) throw e;
     problems.push(`workflow playground: ${e.message}`);
+  }
+  // The homepage's knowledge ledger (#239, R1): the recorded switch between three agents, each record as a turn left it.
+  try {
+    files.set("data/knowledge.json", `${JSON.stringify(buildLedger(read), null, 2)}\n`);
+  } catch (e) {
+    if (!(e instanceof KnowledgeProblem)) throw e;
+    problems.push(`homepage knowledge: ${e.message}`);
   }
   // The homepage's bounded model (#239): the engine's two recorded answers, refused unless they say what is shown.
   try {

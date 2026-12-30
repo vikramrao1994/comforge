@@ -28,12 +28,13 @@ const method = campaignMethod(benchmarks.guided as unknown as Campaign);
 const capabilities = ref<HTMLElement | null>(null);
 const adaptability = ref<HTMLElement | null>(null);
 const connected = ref<HTMLElement | null>(null);
+const knowledge = ref<HTMLElement | null>(null);
 const workflow = ref<HTMLElement | null>(null);
 const studio = ref<HTMLElement | null>(null);
 const governance = ref<HTMLElement | null>(null);
 const proof = ref<HTMLElement | null>(null);
 const start = ref<HTMLElement | null>(null);
-useReveal([capabilities, adaptability, connected, workflow, governance, proof, studio, start]);
+useReveal([capabilities, adaptability, connected, knowledge, workflow, governance, proof, studio, start]);
 /** The second action goes to the scene, and plays it: counted, so that a press before the scene is live is kept. */
 const asked = useState("comforge-handoff-asked", () => 0);
 
@@ -47,7 +48,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
 <template>
   <!-- Large text: a long word breaks before it makes its column, and so the page, wider than the screen. -->
   <div class="wrap-anywhere">
-    <!-- 1. The claim, the three pillars, and the work that shows it: six recorded steps of one run. -->
+    <!-- 1. The claim, the four pillars, and the work that shows it: six recorded steps of one run. -->
     <section class="ambient-scene relative isolate overflow-hidden border-b border-default" aria-labelledby="hero-title">
       <AmbientField />
       <div class="hero-grid grid-band pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
@@ -70,7 +71,7 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
         <!-- On a phone the scene comes right after the actions; beside it, on a desktop, the rest of the claim. -->
         <LazyRepositoryContextScene hydrate-on-idle class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1" />
         <div class="min-w-0">
-          <ul class="grid gap-x-6 gap-y-2 pb-2 sm:grid-cols-3" aria-label="What it is built on" data-testid="pillars">
+          <ul class="grid gap-x-6 gap-y-2 pb-2 sm:grid-cols-2" aria-label="What it is built on" data-testid="pillars">
             <li v-for="p in PILLARS" :key="p.name" class="border-t border-default pt-1"><NuxtLink :to="p.to" class="text-highlighted" :class="link">{{ p.name }}</NuxtLink><p class="text-sm text-toned">{{ p.says }}</p></li>
           </ul>
           <ul class="flex flex-wrap gap-x-5 text-sm" aria-label="Ways to use it">
@@ -136,22 +137,29 @@ const more = "min-h-11 cursor-pointer py-3 font-semibold text-highlighted";
             </p>
           </div>
         </div>
-        <LazySharedRepository hydrate-never class="mx-auto mt-10 max-w-5xl" />
-        <LazyAgentRelay hydrate-on-visible class="mt-14 lg:mt-20" />
-        <div class="mt-8 grid gap-x-12 border-t border-default lg:grid-cols-2">
-          <details id="knowledge" class="scroll-mt-16 border-b border-default" data-testid="knowledge">
-            <summary :class="more">{{ CHAPTERS.connected.knowledge }}</summary>
-            <p class="max-w-[60ch] text-toned">
-              {{ CHAPTERS.knowledge.lead }}
-              <NuxtLink :to="CHAPTERS.knowledge.link.to" class="text-highlighted" :class="link">{{ CHAPTERS.knowledge.link.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
-            </p>
-            <ContextFlow class="mb-6 mt-4 min-w-0" />
-          </details>
+        <LazyAgentRelay hydrate-on-visible class="mt-10" />
+        <div class="mt-8 border-t border-default">
           <details class="border-b border-default" data-testid="client-paths-disclosure">
             <summary :class="more">{{ CHAPTERS.connected.paths }}</summary>
             <LazyClientPaths hydrate-on-visible class="mb-6 mt-2" />
           </details>
         </div>
+      </div>
+    </section>
+
+    <!-- 4b. Shared knowledge: the records of a recorded switch between agents, and how one is found and cited. -->
+    <section id="knowledge" ref="knowledge" class="scroll-mt-16 border-b border-default" aria-labelledby="knowledge-title" data-testid="knowledge">
+      <div :class="[inner, chapter]">
+        <p class="eyebrow">{{ CHAPTERS.knowledge.kicker }}</p>
+        <h2 id="knowledge-title" class="display-2 mt-4 text-highlighted">{{ CHAPTERS.knowledge.heading }}</h2>
+        <p class="mt-4 max-w-[60ch] text-lg text-toned">{{ CHAPTERS.knowledge.lead }}</p>
+        <LazyKnowledgeLedger hydrate-on-visible class="mt-10" />
+        <h3 class="mt-14 text-2xl font-semibold tracking-tight text-highlighted">{{ CHAPTERS.knowledge.found }}</h3>
+        <p class="mt-2 flex flex-wrap items-center gap-x-6 text-toned">
+          {{ CHAPTERS.knowledge.search }}
+          <NuxtLink v-for="l in [CHAPTERS.knowledge.link, CHAPTERS.knowledge.hybrid]" :key="l.to" :to="l.to" no-prefetch class="text-highlighted" :class="link">{{ l.label }}<UIcon name="i-lucide-arrow-right" aria-hidden="true" /></NuxtLink>
+        </p>
+        <ContextFlow class="mt-6 min-w-0" />
       </div>
     </section>
 

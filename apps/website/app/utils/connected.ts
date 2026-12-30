@@ -73,25 +73,17 @@ export const CONNECTED_CLIENTS = [
 ] as const;
 
 /**
- * What agents share through the repository, and what each keeps (#203, revision 1): the roles with
- * the runner identities that take them, the records every session and supported client reuses
- * (each a link to the chapter that shows it recorded), and what stays per client. Planning,
- * building and reviewing are roles, not runners; the planner and reviewer are the recorded demo's
- * principals, the builders the runners Comforge Studio knows. No name here claims verification.
+ * What agents share through the repository, and what each keeps (#203, #239): the records that every session and
+ * supported client reuses, each a link to the chapter that shows it (the hero's scene), and what stays per client
+ * (the knowledge ledger).
  */
 export const SHARED = {
-  roles: [
-    { role: "Plan", who: "a planning client, over MCP", runners: ["planner"] },
-    { role: "Build", who: "the coding agent you signed in to", runners: ["claude-code", "codex", "opencode"] },
-    { role: "Review", who: "a review client, or you", runners: ["reviewer"] },
-  ],
   reused: [
     { id: "decisions", label: "Decisions", detail: "searched and cited by section", to: "#knowledge", icon: CAPABILITY_ICONS.knowledge },
     { id: "policies", label: "Policies", detail: "the base branch judges every change", to: "#governance", icon: "i-lucide-scale" },
     { id: "specifications", label: "Specifications", detail: "bound to a digest or a SHA-256", to: "#artifacts", icon: "i-lucide-file-check-2" },
     { id: "evidence", label: "Evidence", detail: "bound to the exact commit", to: "#workflow", icon: CAPABILITY_ICONS.evidence },
   ],
-  kept: "decisions and policies as files; specifications, reviews and results on its issues and pull requests.",
   own: {
     label: "Kept per client:",
     detail: "its credential, grants and tools. Nothing shares a secret or passes an authorization between agents.",

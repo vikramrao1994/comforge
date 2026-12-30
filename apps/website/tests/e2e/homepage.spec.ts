@@ -112,7 +112,7 @@ test.describe("layout", () => {
     const clients = page.getByTestId("hero-clients");
     await expect(clients).toContainText("Cursor untested");
     await expect(clients).toContainText("Claude Code registration");
-    await expect(page.locator("#connected-agents").getByTestId("shared-repository")).toHaveCount(1);
+    await expect(page.getByTestId("pillars").getByRole("listitem")).toHaveCount(4);
   });
 
   test("on the smallest phones the claim, both actions and a whole step are in the first screen", async ({
@@ -460,6 +460,7 @@ test("chapters read in order: assurance, adaptability, interoperability, the wor
     "Five independent questions. One commit.",
     "Take the part you need.",
     "Different agents. One engineering context.",
+    "Change the harness. Keep the knowledge.",
     "Step through real runs.",
     "Rules your agents can't talk their way past.",
     "Evidence over promises.",
@@ -1094,7 +1095,7 @@ test.describe("delivery, proof and setup", () => {
 
 const relay = (page: Page) => page.getByTestId("agent-relay");
 test.describe("connected agents", () => {
-  test("what agents share is a map: each record links to the chapter that shows it, and what stays per client is said", async ({
+  test("each record that agents share links to the chapter that shows it, and what stays per client is said", async ({
     page,
   }) => {
     await page.goto("/");
@@ -1107,12 +1108,7 @@ test.describe("connected agents", () => {
       ["Evidence", "#workflow"],
     ] as const)
       await expect(kept.getByRole("link", { name })).toHaveAttribute("href", to);
-    const map = page.getByRole("navigation", { name: "What agents share through your repository" });
-    await expect(map).toContainText("decisions and policies as files");
-    // Roles, not runners: three roles, the builders' faces neutral (a map, not activity).
-    await expect(map.getByRole("list", { name: "Roles" }).getByRole("listitem")).toHaveCount(3);
-    await expect(map.locator(".agent-avatar[data-active]")).toHaveCount(0);
-    await expect(map.getByTestId("per-client")).toContainText(
+    await expect(page.getByTestId("knowledge-ledger").getByTestId("per-client")).toContainText(
       "Nothing shares a secret or passes an authorization",
     );
     await kept.getByRole("link", { name: "Decisions" }).click();
@@ -1336,15 +1332,14 @@ test.describe("without JavaScript", () => {
     await page.goto("/");
     const frame = page.getByTestId("session-frame");
     for (const text of [
-      "comforge knowledge search",
-      "comforge security check",
-      "comforge verify",
-      "comforge deliver",
+      "2 committed documents found",
       "3 blocking findings",
+      "verify PASS",
+      "pull request #101",
     ])
       await expect(frame).toContainText(text);
-    // What each of them printed is one link away.
-    await expect(frame.locator("a", { hasText: "What it printed" })).toHaveCount(4);
+    // All of it is one link away.
+    await expect(frame.locator("a", { hasText: "Its transcript" })).toHaveCount(4);
     const model = page.getByTestId("model-example");
     await expect(model).toContainText("Counterexample: sent-twice, exit 1");
     await expect(model).toContainText("Proved in all 51 states of the model, exit 0");

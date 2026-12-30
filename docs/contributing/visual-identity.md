@@ -10,8 +10,8 @@ repository and checked in CI, so none of them can drift from its source.
 |---|---|---|
 | Mark | an accent tile with a prompt chevron and cursor bar | Comforge is used from a terminal and by agents that run commands; the mark says "developer tool" without borrowing any product's symbol |
 | Wordmark | lowercase `comforge`, geometric monoline strokes drawn as paths | renders identically with no font installed (on GitHub, npm and in the social card) |
-| Headline | *Your agents change. Your engineering context stays.* | says what the reader already sees (agents, sessions and tools change) and what Comforge keeps (the decisions, rules and evidence in the repository). On the homepage since #227 R3 beside a scene that shows it, then by the owner's decision on the README, the social card and the prepared About text, so they say one thing. It replaced *Your agents write code. Comforge makes the work hold together.* (#162), which two of three assessors had understood sooner than the owner's positioning line *Your tools. Your agents. No lock-in.* in a blind comparison ([homepage-006](../reports/homepage-006.md#revision-2-positioning)); the new headline was not in that comparison |
-| Category | *An open-source engineering harness for the agents you already use* | says what kind of thing it is, and that it is not itself an agent |
+| Headline | *Build with agents. Verify what ships.* | who builds, and what decides what ships. On the homepage, the README, the social card and the prepared About text since #239, by the owner's decision, so they say one thing. Before it: *Your agents change. Your engineering context stays.* (#227 R3), and *Your agents write code. Comforge makes the work hold together.* (#162), which two of three assessors had understood sooner than *Your tools. Your agents. No lock-in.* ([homepage-006](../reports/homepage-006.md#revision-2-positioning)). The two newer ones were not in that comparison |
+| Category | *Open-source automated software assurance* | says what kind of thing it is: checks and their evidence, not an agent. It claims no certification and no proof of a whole program |
 | Palette | restrained slate: ink `#0f172a` / `#f8fafc`, muted `#475569` / `#94a3b8`, accent `#1f2937` / `#e2e8f0`, canvas `#ffffff` / `#0f172a` (light / dark), one source for every generated asset and the website (`PALETTE` in `tooling/brand/brand.ts`, mirrored by `apps/website/app/assets/css/main.css`) | aligned with the owner's design system; monochrome so that colour is left for meaning; every text pairing has a contrast ratio of at least 4.5:1 |
 | Signal | cyan `#0e7490` / `#67e8f9`, `#a5d8e8` on code panels, the website only (`--site-signal`, `--site-code-signal`) | the visual grammar's one accent (#165): a live path or a binding, never decoration and never alone (a weight, border or label changes with it); restrained, so the slate identity stays monochrome everywhere else |
 | Counterexample colour | amber `#b45309` / `#f59e0b`, charts only | marks a result where Comforge is larger, so it is never mistaken for a saving (kept on purpose) |
@@ -70,9 +70,8 @@ release, and published releases are never rewritten.
 
 Repository settings are changed by the owner, not by a pull request. Prepared values:
 
-- **About:** Your agents change. Your engineering context stays: an open-source engineering harness
-  for recorded decisions, agent-security checks, verified file exchange and governed pull
-  requests. CLI, MCP server and TypeScript SDK.
+- **About:** Build with agents. Verify what ships: open-source automated software assurance with architecture and
+  security checks, recorded evidence and governed pull requests. CLI, MCP server and TypeScript SDK.
 - **Website:** `https://comforge.dev`
 - **Topics:** `ai-agents`, `coding-agents`, `agent-harness`, `mcp`, `model-context-protocol`,
   `github`, `pull-requests`, `developer-tools`, `cli`, `governance`, `typescript`

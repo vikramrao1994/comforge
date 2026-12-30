@@ -5,9 +5,9 @@
   </picture>
 </p>
 
-<h3 align="center">Your agents change. Your engineering context stays.</h3>
+<h3 align="center">Build with agents. Verify what ships.</h3>
 
-<p align="center">Open-source engineering infrastructure for the agents you already use. It works alongside their own hooks, skills and permissions; it does not replace them.</p>
+<p align="center">Open-source automated software assurance: independent checks, recorded evidence and governed delivery for the agents you already use. It works alongside their own hooks, skills and permissions; it does not replace them.</p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@comforge/cli"><img alt="npm @comforge/cli" src="https://img.shields.io/npm/v/@comforge/cli?label=%40comforge%2Fcli&color=1f2937"></a>

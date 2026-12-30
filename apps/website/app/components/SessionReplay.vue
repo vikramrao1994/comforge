@@ -8,7 +8,7 @@
  * Playback is user-started only. While playing, the active scene prints line by line, then moves
  * on; it stops on pause, a scene chosen by hand, leaving the viewport, a hidden page and unmount,
  * and a finished run never restarts itself. With reduced motion, Play settles on the last scene
- * with every line shown. Without JavaScript every scene names its commands and links its transcript, inside the same
+ * with every line shown. Without JavaScript every scene says how it ended and links its transcript, inside the same
  * fixed-height frame, so hydrating never moves the page.
  */
 import session from "../../.generated/data/session.json";
@@ -141,8 +141,6 @@ const lineClass: Record<Line["kind"], string> = {
   out: "",
   exit: "session-exit",
 };
-/** What was run in a scene, without what it printed. */
-const commands = (s: { lines: Line[] }) => s.lines.filter((l) => l.kind === "cmd").map((l) => l.text).join("\n");
 </script>
 
 <template>
@@ -198,10 +196,9 @@ const commands = (s: { lines: Line[] }) => s.lines.filter((l) => l.kind === "cmd
         <template v-else>
           <section v-for="(s, i) in scenes" :key="s.id" :aria-label="`Scene ${i + 1}: ${s.label}`" class="mb-6">
             <p class="session-note font-mono text-xs">0{{ i + 1 }} {{ s.label }} — {{ s.outcome }}</p>
-            <!-- Before it is live, and without JavaScript: what was run in each scene, with the page that has
-                 all it printed. Four scenes in full were a twelfth of the homepage document (#239). -->
-            <pre class="session-pre">{{ commands(s) }}</pre>
-            <p class="session-source text-sm"><NuxtLink :to="s.page" no-prefetch class="underline underline-offset-2">What it printed</NuxtLink></p>
+            <!-- Before it is live, and without JavaScript: how each scene ended, with the page that has all of
+                 it. Four scenes in full were a twelfth of the homepage document (#239). -->
+            <p class="session-source text-sm"><NuxtLink :to="s.page" no-prefetch class="underline underline-offset-2">Its transcript</NuxtLink></p>
           </section>
         </template>
       </div>

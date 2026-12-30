@@ -99,7 +99,7 @@ export const HERO = {
   kicker: "Open-source automated software assurance",
   headline: HEADLINES.assurance,
   /** The page's description (meta, social card) and the line under the headline. */
-  summary: "Comforge brings architecture validation, security enforcement, automated testing, behavioral verification and evidence-backed delivery into your existing engineering workflow.",
+  summary: "Independent assurance for your software, with shared engineering knowledge that moves across your tools, agents and workflows.",
   /** Who decides, in one line: two readers of the page could not say who merges (#227, R3). */
   control: ["Comforge delivers only what your checks passed.", "You review and merge."],
   /** The three ways in, said early: Studio is one of them and never required. */
@@ -131,13 +131,14 @@ export const CONTEXT = {
 } as const;
 
 /**
- * The three pillars, equally visible beside the claim (issue #239): assurance is what it is for, the other two
- * are what lets a team take it up. Each leads to the chapter that shows it.
+ * The four pillars, equally visible beside the claim (issue #239, R1): assurance is what it is for, the other three
+ * are what lets a team take it up and carry on. Each leads to the chapter that shows it.
  */
 export const PILLARS = [
-  { name: "Assurance", says: "Independent checks and a record of each result, not trust in a model's output.", to: "#capabilities" },
-  { name: "Adaptability", says: "Take one package or all of it. Your rules decide what is asked.", to: "#adaptability" },
-  { name: "Interoperability", says: "Your repository keeps the context, whichever agent or client works.", to: "#connected-agents" },
+  { name: "Assurance", says: "Verify independently, with a record of each result.", to: "#capabilities" },
+  { name: "Adaptability", says: "Take one package or all of it, by your rules.", to: "#adaptability" },
+  { name: "Interoperability", says: "Connect the agents, clients and CI you have.", to: "#connected-agents" },
+  { name: "Shared knowledge", says: "Decisions and evidence outlive any session.", to: "#knowledge" },
 ] as const;
 
 /**
@@ -187,13 +188,16 @@ export const CHAPTERS = {
     link: { label: "MCP reference", to: "/docs/api/mcp" },
     proof: { label: "What it saved, and where it did not", to: "#proof" },
     quickstart: { label: "MCP quickstart", to: "/docs/getting-started/quickstart-mcp" },
-    knowledge: "How a session finds what your team decided",
     paths: "Which client takes which path, and how far it was verified",
   },
   knowledge: {
-    heading: "Every session starts with what your team decided.",
-    lead: "Agents search committed decisions and reports, then cite the one section that matters, with its path, lines and commit.",
+    kicker: "Shared knowledge",
+    heading: "Change the harness. Keep the knowledge.",
+    lead: "Decisions, specifications, policies and evidence stay in your repository and its governed records. Compatible tools retrieve them without the previous agent's conversation.",
+    found: "Found and cited, not remembered.",
+    search: "Search is lexical and works offline. A host can add semantic ranking.",
     link: { label: "Find past decisions", to: "/docs/guides/find-decisions" },
+    hybrid: { label: "Hybrid retrieval", to: "/docs/guides/hybrid-retrieval" },
   },
   workflow: {
     kicker: "Interactive workflow",

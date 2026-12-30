@@ -276,15 +276,7 @@ onBeforeUnmount(clearTimer);
       </div>
     </details>
 
-    <div class="mt-8 grid gap-x-10 gap-y-4 md:grid-cols-3">
-      <div>
-        <h3 class="text-lg font-semibold text-highlighted">Switched mid-task</h3>
-        <p class="mt-1 text-sm text-muted" data-testid="switched">
-          {{ sw.agents[0] }} started; {{ sw.agents[1] }} continued from “{{ sw.prompt }}” alone; {{ sw.agents[2] }} reviewed and opened #{{ sw.pullRequest }}.
-          <template v-if="sw.synthetic">Synthetic GitHub.{{ " " }}</template>
-          <template v-if="sw.contaminated">{{ sw.agents[1] }} also read a stray local draft.</template>
-        </p>
-      </div>
+    <div class="mt-8 grid gap-x-10 gap-y-4 md:grid-cols-2">
       <div id="artifacts" class="scroll-mt-24">
         <h3 class="text-lg font-semibold text-highlighted">Files, verified on read</h3>
         <p class="mt-1 text-sm text-muted">
