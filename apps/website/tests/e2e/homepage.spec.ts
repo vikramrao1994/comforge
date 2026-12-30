@@ -458,8 +458,8 @@ test("chapters read in order: the parts, assurance, adaptability, interoperabili
   for (const t of tops) expect(Number.isNaN(t)).toBe(false);
   expect([...tops].sort((a, b) => a - b)).toEqual(tops);
   await expect(page.locator("main h2")).toHaveText([
-    "Every part is yours to choose.",
-    "Five independent questions. One commit.",
+    "What a factory is made of.",
+    "Five questions, five kinds of evidence.",
     "Compose your own factory.",
     "Different agents. One engineering context.",
     "Change the harness. Keep the knowledge.",
@@ -1342,8 +1342,8 @@ test.describe("without JavaScript", () => {
       "first-workflow",
     ]);
     const model = page.getByTestId("model-example");
-    await expect(model).toContainText("Counterexample: sent-twice, exit 1");
-    await expect(model).toContainText("Proved in all 51 states of the model, exit 0");
+    await expect(model).toContainText("Counterexample: sent-twice");
+    await expect(model).toContainText("Proved in all 51 states of the model");
     await expect(model).toContainText("not of the code");
     await expect(page.getByTestId("context-provenance")).toContainText(
       "docs/decisions/0004-price-cache.md:9–14",

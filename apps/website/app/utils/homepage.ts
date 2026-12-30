@@ -180,7 +180,7 @@ export const TITLE = HERO.headline.join(" ");
 export const CHAPTERS = {
   factory: {
     kicker: "The factory",
-    heading: "Every part is yours to choose.",
+    heading: "What a factory is made of.",
   },
   capabilities: {
     kicker: "Quality control",
