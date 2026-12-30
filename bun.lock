@@ -49,7 +49,7 @@
     },
     "packages/cli": {
       "name": "@comforge/cli",
-      "version": "0.31.0",
+      "version": "0.32.0",
       "bin": {
         "comforge": "./src/cli.ts",
         "comforge-hook": "./src/hook.ts",
