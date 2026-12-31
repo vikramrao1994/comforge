@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "A setup plan ends with a status and one next command; onboarding apply also takes the plan's digest (--expect-digest), and plan --from a receipt of another session. A fixed table of word weights places kinds of tasks.",
+  "breaking": null,
+  "covers": []
+}

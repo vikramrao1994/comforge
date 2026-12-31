@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "One trusted base for every command: the remote this clone came from is asked for its default branch before a credential is used or governed work starts. A checkout that names another base is refused (BASE_AMBIGUOUS, BASE_UNKNOWN).",
+  "breaking": null,
+  "covers": []
+}

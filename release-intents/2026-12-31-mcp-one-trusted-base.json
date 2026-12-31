@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "patch",
+  "summary": "Reads that use a credential follow the CLI's rule for the trusted base, and a base the owner confirmed in the clone. Local reads work as before in a clone that does not know its remote's default branch.",
+  "breaking": null,
+  "covers": []
+}
