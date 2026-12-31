@@ -2,7 +2,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { readWorkingConfig } from "../src/config.ts";
 import { ghHost } from "../src/github.ts";
+import { trustedBase } from "../src/repository.ts";
 import { baseConfig, createWorld, type World } from "./harness.ts";
 
 let w: World;
@@ -35,6 +37,24 @@ const world = () => {
 };
 
 describe("two bases", () => {
+  test("in the usual case each remote question is asked once, on every command", () => {
+    world();
+    const asked: string[] = [];
+    const rt = w.rt();
+    const counting = {
+      ...rt,
+      run: ((command, args, options) => {
+        if (command === "git") asked.push(args.find((a) => !a.startsWith("-")) as string);
+        return rt.run(command, args, options);
+      }) as typeof rt.run,
+    };
+    const { config } = trustedBase(counting, w.primary, readWorkingConfig(w.primary));
+    expect(config.repository.baseBranch).toBe("main");
+    // Every governed command pays for these: a process costs a few times more on macOS than on Linux.
+    expect(asked.filter((a) => a === "fetch" || a === "ls-remote")).toEqual(["fetch", "ls-remote"]);
+    expect(asked.length).toBeLessThanOrEqual(9);
+  });
+
   test("a start waits for the owner, work under way goes on, and a confirmation is of one base", async () => {
     world();
     expect((await start("ACME-1")).code).toBe(0);

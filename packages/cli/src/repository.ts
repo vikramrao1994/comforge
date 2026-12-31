@@ -288,7 +288,7 @@ export function trustedBase(
 ): { base: string; config: ComforgeConfig; digest: string } {
   const base = fetchBase(rt, root, working);
   const { config, digest } = trustedConfigAt(rt, root, base);
-  requireOneBase(rt, root, config);
+  requireOneBase(rt, root, config, working);
   if (
     config.repository.remote !== working.repository.remote ||
     config.repository.baseBranch !== working.repository.baseBranch
@@ -303,6 +303,12 @@ export function trustedBase(
 
 /** The owner's own word, in the clone's Git configuration, which no commit can set. */
 export const CONFIRMED_BASE_KEY = "comforge.confirmedBase";
+
+/** The bases that the owner confirmed in this clone. */
+function confirmedBases(rt: Runtime, root: string): string[] {
+  const said = gitRun(rt, root, ["config", "--local", "--get-all", CONFIRMED_BASE_KEY]);
+  return said.status === 0 ? said.stdout.split("\n").filter(Boolean) : [];
+}
 
 /**
  * The remote whose default branch can vouch for a base: the one this clone came from. Anybody can offer a
@@ -333,8 +339,7 @@ export function baseSource(
   named: { remote: string; baseBranch: string },
 ): { source: BaseSource; base: string; defaultBranchNames: string | null } {
   const base = `${named.remote}/${named.baseBranch}`;
-  const said = gitRun(rt, root, ["config", "--local", "--get-all", CONFIRMED_BASE_KEY]);
-  const confirmed = said.status === 0 && said.stdout.split("\n").includes(base);
+  const confirmed = confirmedBases(rt, root).includes(base);
   const home = homeRemote(rt, root);
   const head = home
     ? gitRun(rt, root, ["symbolic-ref", "--quiet", `refs/remotes/${home}/HEAD`]).stdout.trim()
@@ -358,19 +363,22 @@ export function baseSource(
 /**
  * Asks the home remote which branch is its default one now, and fetches it. What the clone remembers is not
  * enough: the owner can have renamed the branch, and anybody who pushes can make one of the old name. The
- * answer is written where Git itself keeps it. False: there was no answer.
+ * answer is written where Git itself keeps it, and returned as the ref here. Null: there was no answer.
+ * `fetched`: a ref that this command fetched just now, and does not fetch twice.
  */
-function learnDefaultBranch(rt: Runtime, root: string): boolean {
+function learnDefaultBranch(rt: Runtime, root: string, fetched?: string): string | null {
   const home = homeRemote(rt, root);
-  if (!home) return false;
+  if (!home) return null;
   const asked = gitRun(rt, root, ["ls-remote", "--symref", home, "HEAD"]);
   const branch = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(asked.stdout)?.[1];
-  if (asked.status !== 0 || !branch) return false;
+  if (asked.status !== 0 || !branch) return null;
   const ref = `refs/remotes/${home}/${branch}`;
-  return (
-    gitRun(rt, root, ["fetch", "--quiet", home, `+refs/heads/${branch}:${ref}`]).status === 0 &&
-    gitRun(rt, root, ["symbolic-ref", `refs/remotes/${home}/HEAD`, ref]).status === 0
-  );
+  const here =
+    ref === fetched ||
+    gitRun(rt, root, ["fetch", "--quiet", home, `+refs/heads/${branch}:${ref}`]).status === 0;
+  return here && gitRun(rt, root, ["symbolic-ref", `refs/remotes/${home}/HEAD`, ref]).status === 0
+    ? ref
+    : null;
 }
 
 /** Where a remote is, said by a file of the working tree: a commit could say it, through an include. */
@@ -384,8 +392,11 @@ function addressInTree(rt: Runtime, root: string): string | null {
     "^(remote|url)\\.",
   ]);
   if (r.status !== 0) return null;
+  const dot = path.join(root, ".git");
   const gitDir = realpathSync(
-    path.resolve(root, gitRun(rt, root, ["rev-parse", "--git-common-dir"]).stdout.trim()),
+    statSync(dot).isDirectory()
+      ? dot
+      : path.resolve(root, gitRun(rt, root, ["rev-parse", "--git-common-dir"]).stdout.trim()),
   );
   const fields = r.stdout.split("\0");
   for (let i = 0; i + 1 < fields.length; i += 2) {
@@ -405,11 +416,20 @@ function addressInTree(rt: Runtime, root: string): string | null {
  * Nothing trusts a base that is in question or that nobody vouches for: no governed work starts on it, and
  * no credential goes where it says. Work that already started keeps its base (`loadInitiative`).
  */
-function requireOneBase(rt: Runtime, root: string, trusted: ComforgeConfig): void {
+function requireOneBase(
+  rt: Runtime,
+  root: string,
+  trusted: ComforgeConfig,
+  working: ComforgeConfig,
+): void {
   const confirm = (base: string) => `git config --local --add ${CONFIRMED_BASE_KEY} ${base}`;
   // The owner's word in this clone needs no remote; everything else is asked for now.
-  if (baseSource(rt, root, trusted.repository).source === "confirmed") return;
-  const answered = learnDefaultBranch(rt, root);
+  const nameOf = (c: ComforgeConfig) => `${c.repository.remote}/${c.repository.baseBranch}`;
+  if (confirmedBases(rt, root).includes(nameOf(trusted))) return;
+  const fetched = `refs/remotes/${nameOf(working)}`;
+  const answered = learnDefaultBranch(rt, root, fetched);
+  // The usual case: the default branch is the base that was just read, and its configuration names itself.
+  if (answered === fetched && nameOf(trusted) === nameOf(working)) return;
   const { source, base, defaultBranchNames } = baseSource(rt, root, trusted.repository);
   if (source === "confirmed" || (answered && source === "default-branch")) return;
   if (!answered || source === "unknown") {
@@ -461,8 +481,7 @@ export function establishedBase(
     const config = read(ref);
     return config && nameOf(config) === base ? { config: establish(config), ref } : null;
   };
-  const said = gitRun(rt, root, ["config", "--local", "--get-all", CONFIRMED_BASE_KEY]);
-  const confirmed = said.status === 0 ? said.stdout.split("\n").filter(Boolean) : [];
+  const confirmed = confirmedBases(rt, root);
   if (confirmed.length > 0) {
     let here: string | null = null;
     try {
@@ -491,6 +510,7 @@ export function establishedBase(
       remote,
       `+refs/heads/${baseBranch}:refs/remotes/${remote}/${baseBranch}`,
     ]);
+  if (head === `refs/remotes/${nameOf(first)}`) return { config: establish(first), ref: head };
   // On its way to the base branch the first time: the default branch's own copy counts until it is there.
   return (
     itself(nameOf(first)) ??
@@ -539,8 +559,7 @@ export function carryBase(rt: Runtime, from: string, to: string, remote: string)
       gitRun(rt, to, ["symbolic-ref", `refs/remotes/${remote}/HEAD`, head]);
     }
   }
-  const said = gitRun(rt, from, ["config", "--local", "--get-all", CONFIRMED_BASE_KEY]);
-  for (const base of said.status === 0 ? said.stdout.split("\n").filter(Boolean) : [])
+  for (const base of confirmedBases(rt, from))
     gitRun(rt, to, ["config", "--local", "--add", CONFIRMED_BASE_KEY, base]);
 }
 
