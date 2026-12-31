@@ -95,6 +95,11 @@ Two p95 values rose by 13 %, more than the 10 % R1 allows without a reason: `ori
 by 4 to 7 %. The reasons are the word table and the checks of what a folder's own settings would start.
 The packed CLI grew from 461 to about 650 KB, nearly all of it that table.
 
+**A governed command** now asks the remote for its default branch, once more than before, and starts about six more
+short Git processes. R1 first started about sixteen, with two more trips to the remote; CI showed it, when all three macOS
+test jobs ran out of their 30 minutes. In three governed test suites on one Mac: 102 seconds before R1, 215 at first,
+142 now. The limit of those jobs is 40 minutes now, because the same tests already took between 16 and 25.
+
 **Website**, both versions built and served here, medians of 12 ([script](../../benchmarks/onboarding/site.ts),
 [runs](../../evidence/adoption-002/r1/site.json)). What is transferred, layout shift on phones and the largest paint on
 phones are within 1 %. Above 5 %: script time on `/start` on a slowed phone, 89 to 104 ms, for keeping an edited prompt; and
