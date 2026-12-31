@@ -50,6 +50,8 @@ export interface Inspection {
   observations: Observation[];
   recommendation: { profile: Exclude<Profile, "custom">; reasonCode: string; reason: string };
   detectedAgents: Agent[];
+  /** `comforge`, or `npx comforge` where the project has its own (cli 0.32.0). */
+  program?: string;
   stages: Stage[];
   interrupted?: { files: string[] };
 }
@@ -244,18 +246,63 @@ export const byKind = (plan: OnboardingPlan) =>
     return items.length ? [{ kind, items }] : [];
   });
 
-/**
- * The engine's stages for what the person chose. The engine does not know the choice: on a path without
- * agents, Connect is no open step. And where nothing is set up, there is no draft to speak of.
- */
-export const shownStages = (i: Inspection, choices: Choices | null): Stage[] =>
-  i.stages.map((s) =>
-    s.id === "connect" && choices && !usesAgents(choices)
-      ? { ...s, state: "skipped", detail: "The path you chose needs no coding agent." }
-      : s.id === "verify" && i.state === "uninitialized"
-        ? { ...s, detail: "Nothing is set up here yet, so there is nothing to trust." }
-        : s,
+/** What a question of the plan asks for in this window; the engine's own words name a terminal's flags. */
+const ANSWERS: Record<string, string> = {
+  "base-branch": "Name it with Change the choices, under Base branch.",
+  agents: "Choose them with Change the choices.",
+};
+export const answerTo = (u: { id: string; action: string }): string =>
+  ANSWERS[u.id] ?? `${u.action.charAt(0).toUpperCase()}${u.action.slice(1)}.`;
+
+/** Whether the agents a person chose have the skills, by what was read for each of them. */
+function connectOf(i: Inspection, choices: Choices): Pick<Stage, "state" | "detail"> {
+  if (!usesAgents(choices))
+    return { state: "skipped", detail: "The path you chose needs no coding agent." };
+  const skills = (a: Agent) =>
+    i.observations.find((o) => o.kind === "skills" && o.id === a)?.reasonCode;
+  const behind = choices.agents.filter(
+    (a) => !["SKILLS_CURRENT", "SKILLS_EDITED"].includes(skills(a) ?? ""),
   );
+  return choices.agents.length === 0
+    ? { state: "open", detail: "No coding agent is chosen." }
+    : behind.length > 0
+      ? {
+          state: "open",
+          detail: `Not set up yet, or not current: ${behind.map(agentName).join(", ")}.`,
+        }
+      : {
+          state: "done",
+          detail: choices.agents.some((a) => skills(a) === "SKILLS_EDITED")
+            ? "Every agent you chose has the skills; at least one is your own edited text."
+            : "Every agent you chose has the current skills.",
+        };
+}
+/** Whether the choice is the one the engine judged: its own recommendation, for the agents it saw. */
+const isJudged = (i: Inspection, c: Choices) =>
+  c.profile === i.recommendation.profile &&
+  (!usesAgents(c) || [...c.agents].sort().join() === [...i.detectedAgents].sort().join());
+/**
+ * The engine's stages for what the person chose, which the engine does not know. `adds`: how many files the
+ * plan on the screen would write; null without one. Only a plan, or a write just now, says that another
+ * choice than the engine's own has all its files.
+ */
+export const shownStages = (
+  i: Inspection,
+  choices: Choices | null,
+  now: { adds: number | null; written: boolean } = { adds: null, written: false },
+): Stage[] =>
+  i.stages.map((s) => {
+    if (s.id === "connect" && choices) return { ...s, ...connectOf(i, choices) };
+    if (s.id === "configure" && s.state === "done" && choices) {
+      if ((now.adds ?? 0) > 0)
+        return { ...s, state: "open", detail: "The plan has files that are not written yet." };
+      if (now.adds === null && !now.written && !isJudged(i, choices))
+        return { ...s, state: "unknown", detail: "A preview says what this choice still needs." };
+    }
+    return s.id === "verify" && i.state === "uninitialized"
+      ? { ...s, detail: "Nothing is set up here yet, so there is nothing to trust." }
+      : s;
+  });
 /** What the trusted base says of this setup: a draft is only what was written and not merged. */
 export const baseLabel = (i: Inspection): Label => {
   const state = i.stages.find((s) => s.id === "verify")?.state;
@@ -302,15 +349,15 @@ export const CLIENT_NOTE: Partial<Record<Agent, string>> = {
     "Codex keeps its own skills folder read-only for itself. Studio writes the skills with the plan, after you confirm.",
 };
 /** What a coding agent is given to start with: a command to read, never a permission. */
-export const orientationText = (repository: string, state?: string) =>
+export const orientationText = (repository: string, state?: string, program = "comforge") =>
   [
     `Repository: ${repository}`,
     ...(state && state !== "uninitialized"
       ? [
-          "Comforge is set up in this checkout; do not set it up again. To see what is there: comforge onboarding inspect --agent",
+          `Comforge is set up in this checkout; do not set it up again. To see what is there: ${program} onboarding inspect --agent`,
         ]
       : []),
-    'Start with: comforge orient --task "<the task in one sentence>" --agent',
+    `Start with: ${program} orient --task "<the task in one sentence>" --agent`,
     "It is one bounded read: the kind of task, pointers to decisions and files, what may be written, and what is missing.",
     "Read the current source and tests before you rely on a fact in it. It authorizes nothing.",
   ].join("\n");

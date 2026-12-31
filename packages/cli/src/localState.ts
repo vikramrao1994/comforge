@@ -3,7 +3,16 @@
  * process of the repository's. `onboarding inspect` and `orient` use it where `doctor` would also ask
  * `gh` and the remote; the states and capability reports are doctor's own (`onboardingReport`).
  */
-import { accessSync, constants, existsSync, lstatSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
 import path from "node:path";
 import {
   CONFIG_FILE,
@@ -13,11 +22,25 @@ import {
   trustedChanges,
 } from "./config.ts";
 import { type OnboardingReport, onboardingReport } from "./diagnostics.ts";
+import { fail } from "./errors.ts";
 import { type BaseSource, baseSource, locateRepository, sha256 } from "./repository.ts";
-import { gitRun, guardedRuntime, type Runtime } from "./runtime.ts";
+import { gitRun, guardedRuntime, programsNamedIn, type Runtime } from "./runtime.ts";
 
+/** More than any file a setup reads; what is larger is not one of them. */
+const MAX_BYTES = 8 * 1024 * 1024;
+/** Whether it can be read to its end: a link to a device or a pipe never does. */
+export const isOrdinary = (file: string): boolean => {
+  try {
+    const at = statSync(file);
+    return at.isDirectory() || (at.isFile() && at.size <= MAX_BYTES);
+  } catch {
+    // Not there, or not readable: the read itself says so.
+    return true;
+  }
+};
 export const readText = (root: string, rel: string): string | null => {
   try {
+    if (!isOrdinary(path.join(root, rel))) return null;
     return readFileSync(path.join(root, rel), "utf8");
   } catch {
     return null;
@@ -57,8 +80,12 @@ export interface LocalState {
   commonDir: string;
   /** This checkout's own Git directory: a linked worktree has another than its repository. */
   gitDir: string;
+  /** The record of an apply is a file of a commit: then it is nobody's record. */
+  committedRecord: boolean;
   head: string | null;
   branch: string | null;
+  /** Settings of this clone that would make Git start a program; asked for together with `changes`. */
+  programs: string[];
   /** Uncommitted changes; null where they were not asked for. */
   changes: number | null;
   working: ComforgeConfig | null;
@@ -75,6 +102,8 @@ export interface LocalState {
   /** Who says that this is the base; see `baseSource`. */
   baseSource: BaseSource | null;
   baseUnknown: boolean;
+  /** Files of the setup in this checkout that are not on the base branch as they are here. */
+  draft: string[];
   report: OnboardingReport;
   /** present, absent, or unknown: a `gh` login is only asked about by doctor. */
   credential: "present" | "absent" | "unknown";
@@ -89,6 +118,101 @@ export const present = (root: string, rel: string): boolean => {
   }
 };
 
+/** Every file at a fixed place that a setup or an orientation reads. */
+export const READ_FILES = [
+  "package.json",
+  "tsconfig.json",
+  "deno.json",
+  "bun.lock",
+  "bun.lockb",
+  "pnpm-lock.yaml",
+  "yarn.lock",
+  "package-lock.json",
+  "pnpm-workspace.yaml",
+  "go.mod",
+  "go.work",
+  "Cargo.toml",
+  "pyproject.toml",
+  "setup.py",
+  "pytest.ini",
+  "Makefile",
+  CONFIG_FILE,
+  "comforge.architecture.json",
+  "comforge.hygiene.json",
+  "comforge.security.json",
+  "comforge.consumer.json",
+  "context/routing.json",
+  ".mcp.json",
+  ".codex/config.toml",
+  "opencode.json",
+  "opencode.jsonc",
+  ".opencode/opencode.json",
+  ".opencode/opencode.jsonc",
+  ".claude/settings.json",
+  ".claude/settings.local.json",
+  ".codex/hooks.json",
+  ".claude/skills/comforge-skills.json",
+  ".agents/skills/comforge-skills.json",
+];
+const SETUP_FILES = [
+  CONFIG_FILE,
+  "comforge.architecture.json",
+  "comforge.hygiene.json",
+  "comforge.security.json",
+];
+const SKILL_PLACES = [".claude/skills", ".agents/skills"];
+/**
+ * Compared by Git's own object names, computed here: comparing the working tree through Git would let it
+ * run a filter of the folder. A checkout that is only behind the base has no draft.
+ */
+function draftOf(
+  root: string,
+  read: (args: string[]) => string | null,
+  base: string,
+  head: string | null,
+): string[] {
+  const skills = SKILL_PLACES.flatMap((dir) => {
+    try {
+      return readdirSync(path.join(root, dir))
+        .filter((n) => n.startsWith("comforge-"))
+        .map((n) => (n.endsWith(".json") ? `${dir}/${n}` : `${dir}/${n}/SKILL.md`));
+    } catch {
+      return [];
+    }
+  });
+  const files = [...SETUP_FILES, ...skills].flatMap((rel) => {
+    try {
+      return linkIn(root, rel) || !isOrdinary(path.join(root, rel))
+        ? []
+        : [{ rel, bytes: readFileSync(path.join(root, rel)) }];
+    } catch {
+      return [];
+    }
+  });
+  const at = (commit: string) =>
+    new Map(
+      (read(["ls-tree", "-r", commit, "--", ...SETUP_FILES, ...SKILL_PLACES]) ?? "")
+        .split("\n")
+        .flatMap((l) => {
+          const m = /^\d+ blob ([0-9a-f]+)\t(.+)$/.exec(l);
+          return m ? [[m[2] as string, m[1] as string] as const] : [];
+        }),
+    );
+  const [onBase, onHead] = [at(base), head ? at(head) : new Map<string, string>()];
+  const merged = head !== null && (head === base || read(["merge-base", head, base]) === head);
+  const name = (bytes: Buffer, like: string | undefined) =>
+    createHash(like?.length === 64 ? "sha256" : "sha1")
+      .update(`blob ${bytes.length}\0`)
+      .update(bytes)
+      .digest("hex");
+  return files
+    .filter(({ rel, bytes }) => {
+      if (name(bytes, onBase.get(rel)) === onBase.get(rel)) return false;
+      return !merged || name(bytes, onHead.get(rel)) !== onHead.get(rel);
+    })
+    .map((f) => f.rel);
+}
+
 export function readLocalState(
   given: Runtime,
   resolvable: (specifier: string) => boolean,
@@ -100,6 +224,17 @@ export function readLocalState(
 ): LocalState {
   const rt = guardedRuntime(given);
   const { root, commonDir } = locateRepository(rt);
+  const endless = READ_FILES.find((f) => !isOrdinary(path.join(root, f)));
+  if (endless)
+    fail(
+      "conflict",
+      `${endless} is no ordinary file (a device, a pipe or more than 8 MiB): it is not read`,
+      {
+        reason: "NOT_A_FILE",
+        path: endless,
+        action: "look at what it is, and move it away",
+      },
+    );
   const read = (args: string[]) => {
     const r = gitRun(rt, root, args);
     return r.status === 0 ? r.stdout.trim() || null : null;
@@ -178,15 +313,21 @@ export function readLocalState(
   });
   // Compared with the repository's own filters, in a repository the person works in. A failure is unknown,
   // never "no changes".
-  const status = options.changes
-    ? gitRun(rt, root, ["status", "--porcelain", "--untracked-files=normal"])
-    : null;
+  // Where the clone's own settings would start a program for that, it stays unknown.
+  const programs = options.changes ? programsNamedIn(given, root) : [];
+  const status =
+    options.changes && programs.length === 0
+      ? gitRun(rt, root, ["status", "--porcelain", "--untracked-files=normal"])
+      : null;
   const changes = status?.status === 0 ? status.stdout.split("\n").filter(Boolean).length : null;
+  const head = read(["rev-parse", "--verify", "--quiet", "HEAD"]);
   return {
     root,
     commonDir,
+    committedRecord:
+      read(["ls-files", "--", ".comforge/onboarding/onboarding-apply.json"]) !== null,
     gitDir: path.resolve(root, read(["rev-parse", "--absolute-git-dir"]) ?? commonDir),
-    head: read(["rev-parse", "--verify", "--quiet", "HEAD"]),
+    head,
     branch: read(["symbolic-ref", "--quiet", "--short", "HEAD"]),
     changes,
     working,
@@ -195,10 +336,12 @@ export function readLocalState(
     baseRef,
     baseCommit,
     baseDigest: trustedText === null ? null : sha256(trustedText),
+    programs,
     baseMoved,
     otherBase,
     baseSource: baseMoved ? null : (source?.source ?? null),
     baseUnknown,
+    draft: baseCommit ? draftOf(root, read, baseCommit, head) : [],
     report,
     credential,
   };

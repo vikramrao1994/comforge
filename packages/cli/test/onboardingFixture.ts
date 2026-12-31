@@ -40,7 +40,12 @@ export function repo(
   const [home, dir] = [path.join(scratch, "home"), path.join(scratch, "app")];
   mkdirSync(home);
   mkdirSync(dir);
-  const env = gitEnv(home);
+  // A comforge on PATH, as an installed one is: printed commands name it. Nothing here starts it.
+  const bin = path.join(scratch, "bin");
+  mkdirSync(bin);
+  writeFileSync(path.join(bin, "comforge"), "#!/bin/sh\nexit 99\n", { mode: 0o755 });
+  const env = { ...gitEnv(home) };
+  env.PATH = `${bin}:${env.PATH}`;
   const ran: string[][] = [];
   const rt: Runtime = {
     cwd: dir,

@@ -7,6 +7,7 @@
  * and a summary of a ticket never stands for its tests. What is not known is said to be unknown.
  */
 import type { IntentResult } from "./intent.ts";
+import { shellWord } from "./onboardingNext.ts";
 import { SKILLS, type SkillState } from "./skills.ts";
 
 export const ORIENTATION_SCHEMA = "comforge-orientation/v1";
@@ -89,6 +90,10 @@ const nextOf = (o: OrientationInput): string => {
     return `${o.initiative.id}: ${o.initiative.next.action} (${o.initiative.next.why})`;
   const start = stepsOf(o)[0];
   if (start) return start;
+  // No kind of task is sure, and a committed decision was found for its words: that is where to look.
+  const found = o.facts.find((f) => f.kind === "decision");
+  if (found)
+    return `a committed decision may answer it: comforge knowledge get --path ${shellWord(found.source)}${found.section ? ` --section ${shellWord(found.section)}` : ""}; then your own search and read`;
   return "your own search, read and git: no Comforge entry point fits this task better";
 };
 

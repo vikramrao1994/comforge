@@ -74,7 +74,12 @@ export const useOnboarding = defineStore("onboarding", {
         if (mine !== s.asked.read) return;
         const head = s.inspection?.repository.head;
         // A plan of another commit is not shown as if it still held.
-        if (s.plan && head !== read.repository.head) this.drop(place);
+        if (s.plan && head !== read.repository.head) {
+          this.drop(place);
+          s.refused = refusal({ code: "stale", message: "", detail: { reason: "HEAD_MOVED" } });
+        }
+        // What was written is a draft only until it is on the base branch.
+        if (read.stages.find((x) => x.id === "verify")?.state === "done") s.written = null;
         s.inspection = read;
         s.readAt = Date.now();
         s.choices ??= {
@@ -88,7 +93,9 @@ export const useOnboarding = defineStore("onboarding", {
           s.stage =
             read.state === "uninitialized" && !s.written
               ? "discover"
-              : firstOpen(shownStages(read, s.choices));
+              : firstOpen(
+                  shownStages(read, s.choices, { adds: null, written: s.written !== null }),
+                );
       } catch (error) {
         if (mine === s.asked.read) s.problem = problemOf(error).message;
       } finally {

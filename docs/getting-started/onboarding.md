@@ -61,7 +61,7 @@ The plan prints the third command with its digest. It names that plan and no oth
   `conflict` (something of yours is in the way, and stays). `unresolved` holds the questions only you
   can answer. Read it, or have your agent show it to you.
 - **`apply`** computes the plan again and writes only when nothing changed since you read it, all
-  files or none. If it answers `stale`, `detail.reason` says what moved: plan again. Without
+  files or none. If it answers `stale`, `detail.reason` says what moved; by a digest alone that is not known, and it says `NOT_THIS_PLAN`. Plan again. Without
   `--execute` it only checks. `--plan FILE` (or `-`, a pipe) takes the output of `plan --json` instead of a digest.
 - **`--agents`** names the agents that work here: `claude-code`, `codex`, `opencode`, or `none`. Left out, the
   plan takes those whose own files are in the repository: `CLAUDE.md`, `.claude` or `.mcp.json`; `.codex`;
@@ -76,6 +76,9 @@ A plan always ends with a status and one next step:
 | `plan-ready` | the same, but whether they can be written is not known | your agent, after your yes |
 | `assisted-required` | this session cannot write a place of the plan | you, with the printed command |
 | `applied-local-draft` | written, and not on the base branch | you: [merge it](#5-merge-through-review) |
+| `awaiting-trusted-baseline` | committed, and not on the base branch | you: merge it |
+| `awaiting-authorization`, `ready-read-only`, `ready-governed` | nothing to write; see the [setup states](#setup-states) | the owner, for governed writes |
+| `conflict`, `unavailable` | the configuration is not valid; or nothing can be written yet | you, as the plan says |
 
 ### When your agent cannot write the files
 
@@ -116,15 +119,15 @@ same one. A receipt is never an approval. A remote MCP server has no checkout, s
 ### When two branches claim to be the base
 
 The base branch's configuration decides what is trusted. If your checkout names another base than the
-remote's default branch does, a plan is not applied and `comforge start` refuses, with both names. Work that
-has started goes on. For a release branch with a base of its own, the owner confirms it once in the clone:
+remote's default branch does, a plan is not applied, and every command that would trust it refuses with both
+names: nothing starts, and no credential is sent anywhere. Work that has started goes on. For a release branch with a base of its own, the owner confirms it once in the clone:
 
 ```sh
 git config --local --add comforge.confirmedBase origin/release/1.x
 ```
 
-No commit can set that. A clone that does not know the remote's default branch reports the source as `unknown`
-and works as before; `git remote set-head origin --auto` tells it.
+No commit can set that. A clone that does not know the remote's default branch asks the remote once. A default
+branch without a configuration counts as another name too: confirm the base in the same way, or merge the setup there.
 
 An existing value, policy or edited skill is never replaced. `apply` prints the `git add` for what it
 wrote. The result is a local draft: go on with [step 5](#5-merge-through-review). For a first look at

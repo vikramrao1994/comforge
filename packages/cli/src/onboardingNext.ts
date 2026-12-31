@@ -153,7 +153,8 @@ export const applyArgs = (program: readonly string[], plan: OnboardingPlan) => [
   "--execute",
 ];
 
-const CHECK_THEN = "comforge onboarding inspect: read what is there now, then a first quick audit";
+const CHECK_THEN =
+  "comforge onboarding inspect: read what is there now. Then a first quick audit, which reads the last commit";
 
 export function planNext(
   status: SetupStatus,
@@ -181,13 +182,13 @@ export function planNext(
       return action({
         id: "apply-in-own-terminal",
         by: "developer",
-        after: agreed,
+        after: null,
         what: `This session cannot write ${places
           .filter((p) => p.status === "protected")
           .map((p) => p.path)
           .join(
             ", ",
-          )}. The developer runs this command in a terminal of their own, in this checkout. Do not look for another way.`,
+          )}. Show the plan and this command together, and end your turn: the developer who agrees runs it in a terminal of their own, in this checkout. Do not look for another way.`,
         argv,
         followedBy: CHECK_THEN,
       });
@@ -267,7 +268,7 @@ export const continuationOf = (plan: OnboardingPlan, status: SetupStatus): Conti
   choices: plan.choices,
   answered: [
     "profile",
-    ...(plan.choices.agents.length ? (["agents"] as const) : []),
+    ...(plan.choices.agents.length || plan.choices.noAgents ? (["agents"] as const) : []),
     ...(plan.choices.baseBranch ? (["base-branch"] as const) : []),
   ],
   open: plan.unresolved.map((u) => u.id),

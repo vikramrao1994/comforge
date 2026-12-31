@@ -26,8 +26,9 @@ import {
   planMcpEntry,
   planSkillsManifest,
   SKILL_DIRS,
+  skillDirOf,
 } from "../agentAssets.ts";
-import { CONFIG_FILE } from "../config.ts";
+import { CONFIG_FILE, parseConfig } from "../config.ts";
 import { CliError, EXIT, fail } from "../errors.ts";
 import { stableJson } from "../json.ts";
 import {
@@ -76,12 +77,12 @@ import {
   stagesOf,
 } from "../onboardingPlan.ts";
 import { CONFIRMED_BASE_KEY, sha256 } from "../repository.ts";
-import { guardedRuntime, type Runtime } from "../runtime.ts";
+import { guardedRuntime, programsNamedIn, type Runtime } from "../runtime.ts";
 import { parseSkillsManifest, SKILLS, SKILLS_MANIFEST, skillFile, skillState } from "../skills.ts";
 import { PACKAGE_VERSION, resolvesNextToCli } from "./agent.ts";
 import { ANALYZER_FAILED, NEEDS_CARGO, NOT_IN_GIT, type PolicyChoice, planInit } from "./init.ts";
 import type { CommandResult } from "./lifecycle.ts";
-import { VALIDATION_PEER_VERSION, type ValidationLoader } from "./validation.ts";
+import { ANALYZER_PEERS, VALIDATION_PEER_VERSION, type ValidationLoader } from "./validation.ts";
 
 /**
  * `comforge onboarding inspect|plan|apply`: one reviewed plan over what `init`, `agent install` and
@@ -179,7 +180,10 @@ export function skillSummary(
   agents: readonly AgentClient[],
 ): Partial<Record<AgentClient, SkillSummary>> {
   const out: Partial<Record<AgentClient, SkillSummary>> = {};
-  for (const { dir, agents: list } of skillDirs(agents)) {
+  for (const { dir, agents: list } of agents.map((a) => ({
+    dir: skillDirOf(root, a),
+    agents: [a],
+  }))) {
     const states = readSkills(root, dir).map((s) => s.state);
     const word = states.every((s) => s === "missing")
       ? "missing"
@@ -195,9 +199,38 @@ export function skillSummary(
 
 // --- what this session can do -------------------------------------------------------------------
 
-/** How the person starts this CLI here: the project's own copy, or the one on PATH. */
-const program = (root: string) =>
-  there(root, "node_modules/.bin/comforge") ? ["npx", "comforge"] : ["comforge"];
+/**
+ * How a person starts this CLI here: the project's own copy, the one on PATH, or this exact version through
+ * npx where that is how it runs now. npx puts its copy on PATH for its own command only, so a printed
+ * `comforge` would be missing in the next terminal, or be another version.
+ */
+const runsFrom = (dir: string): boolean => {
+  try {
+    return realpathSync(process.argv[1] ?? "").startsWith(realpathSync(dir) + path.sep);
+  } catch {
+    return false;
+  }
+};
+const program = (rt: Runtime, root: string, resolvable = resolvesNextToCli): string[] => {
+  // Only where that copy is the one that runs now: a folder can bring any program under that name.
+  if (runsFrom(path.join(root, "node_modules"))) return ["npx", "comforge"];
+  const throughNpx =
+    rt.env.npm_command === "exec" || /[\\/](?:_npx|bunx-[^\\/]*)[\\/]/.test(process.argv[1] ?? "");
+  if (!throughNpx && onPath(rt, "comforge")) return ["comforge"];
+  // The analyzers that are here now decide the architecture policy, so the same ones have to come along.
+  const analyzers = Object.values(ANALYZER_PEERS)
+    .flat()
+    .filter((p) => resolvable(p.replace(/(?<=.)@[^@]*$/, "")));
+  return [
+    "npx",
+    "--yes",
+    "--ignore-scripts",
+    `--package=@comforge/cli@${PACKAGE_VERSION}`,
+    `--package=@comforge/validation@${VALIDATION_PEER_VERSION}`,
+    ...[...new Set(analyzers)].sort().map((p) => `--package=${p}`),
+    "comforge",
+  ];
+};
 
 /** Asks the system, and writes nothing: a sandbox answers here too. What cannot be asked is unknown. */
 function placeOf(rt: Runtime, root: string, rel: string): Place {
@@ -236,11 +269,12 @@ function guideOf(rt: Runtime, s: LocalState, plan: OnboardingPlan) {
   const files = plan.operations.filter((o) => o.kind === "add").map((o) => o.path);
   const places = placesOf(rt, s.root, files);
   const status = planStatus(plan, places, s.report.state);
+  const run = program(rt, s.root);
   const blocked = places.filter((p) => p.status === "protected").map((p) => p.path);
   const onlyAgents = blocked.length > 0 && blocked.every((p) => p.startsWith("."));
   return {
     status,
-    next: planNext(status, plan, places, program(s.root)),
+    next: planNext(status, plan, places, run),
     // A choice of its own with a review of its own; never a part of this plan, quietly applied.
     ...(onlyAgents && plan.choices.profile !== "assurance"
       ? {
@@ -250,7 +284,7 @@ function guideOf(rt: Runtime, s: LocalState, plan: OnboardingPlan) {
             after: "the developer chose the checks alone",
             what: "A new plan for the checks, without files for an agent. It is reviewed like this one.",
             argv: [
-              ...program(s.root),
+              ...run,
               "onboarding",
               "plan",
               ...choiceArgs({
@@ -258,6 +292,7 @@ function guideOf(rt: Runtime, s: LocalState, plan: OnboardingPlan) {
                 profile: "assurance",
                 capabilities: [],
                 agents: [],
+                noAgents: false,
               }),
             ],
             followedBy: null,
@@ -271,13 +306,13 @@ function guideOf(rt: Runtime, s: LocalState, plan: OnboardingPlan) {
 
 /** For an error's detail: what the setup is now, and one step that helps. */
 const refusal = (status: SetupStatus, next: NextAction) => ({ status, next });
-const replan = (root: string, choices: Choices) =>
+const replan = (rt: Runtime, root: string, choices: Choices) =>
   action({
     id: "plan-again",
     by: "agent",
     after: null,
     what: "Make the plan again and show the developer what is different. An earlier yes was for the earlier plan.",
-    argv: [...program(root), "onboarding", "plan", ...choiceArgs(choices)],
+    argv: [...program(rt, root), "onboarding", "plan", ...choiceArgs(choices)],
     followedBy: null,
   });
 
@@ -398,7 +433,7 @@ function observe(rt: Runtime, s: LocalState): Observation[] {
               : skills[a] === "current"
                 ? "SKILLS_CURRENT"
                 : "SKILLS_INCOMPLETE",
-        evidence: skills[a] === "missing" ? [] : [SKILL_DIRS[a]],
+        evidence: skills[a] === "missing" ? [] : [skillDirOf(root, a)],
         action: skills[a] === "current" ? null : `comforge agent skills status --client ${a}`,
       });
   }
@@ -441,6 +476,31 @@ const identity = (s: LocalState) => {
   return { stableId: known ?? `local:${checkoutIdentity.slice(0, 16)}`, checkoutIdentity };
 };
 
+const COMMIT_NEXT =
+  "the developer reviews the new files and commits them on a branch; the owner merges them to the base branch";
+/**
+ * Doctor's state, and what it does not look at: files written since the base was merged, policies without a
+ * configuration, a configuration that is there and not valid.
+ */
+function setupOf(s: LocalState): { status: SetupStatus; detail?: string } {
+  if (s.otherBase) return { status: "awaiting-owner-decision" };
+  if (s.configProblem || (!s.working && present(s.root, CONFIG_FILE)))
+    return {
+      status: "conflict",
+      detail: `${CONFIG_FILE} is there and is not valid: fix it first.`,
+    };
+  if (
+    !s.working &&
+    ["architecture", "hygiene", "security"].some((p) => there(s.root, `comforge.${p}.json`))
+  )
+    return {
+      status: "applied-local-draft",
+      detail: `Policies are here. ${CONFIG_FILE} is not: it names a GitHub repository, and needs one as a remote.`,
+    };
+  if (s.trusted && s.draft.length > 0) return { status: "applied-local-draft" };
+  return { status: statusOfState(s.report.state) };
+}
+
 export function inspectOnboarding(
   rt: Runtime,
   options: { resolvable?: (specifier: string) => boolean } = {},
@@ -450,7 +510,10 @@ export function inspectOnboarding(
   const recommendation = recommendProfile(observations);
   const agents = detectAgents(s.root);
   const interrupted = readJournal(s);
+  const { status, detail } = setupOf(s);
   const stages = stagesOf({
+    draft: s.draft,
+    ...(detail ? { configureDetail: detail } : {}),
     onboarding: s.report.state,
     capabilities: s.report.capabilities,
     profile: null,
@@ -496,9 +559,11 @@ export function inspectOnboarding(
       observations,
       recommendation,
       detectedAgents: agents,
+      /** How the CLI is started in this checkout, for a text that names a command. */
+      program: program(rt, s.root).join(" "),
       stages,
       limits: { manifestDepth: 3, ran: "nothing of the repository", network: "none" },
-      status: s.otherBase ? "awaiting-owner-decision" : statusOfState(s.report.state),
+      status,
       execution: {
         session: sessionOf(rt.env),
         // Every place a setup for the agents seen here could write to.
@@ -520,9 +585,14 @@ export function inspectOnboarding(
                   },
           }
         : {}),
-      next: stages.some((x) => x.state === "open" && x.id !== "verify")
-        ? [`comforge onboarding plan --profile ${recommendation.profile}`]
-        : [...s.report.next],
+      next:
+        status === "applied-local-draft" && s.trusted
+          ? [COMMIT_NEXT]
+          : status === "conflict"
+            ? [`fix ${CONFIG_FILE} first: it is never replaced`]
+            : stages.some((x) => x.state === "open" && x.id !== "verify")
+              ? [`comforge onboarding plan --profile ${recommendation.profile}`]
+              : [...s.report.next],
     },
   };
 }
@@ -555,6 +625,36 @@ function mergedConfigText(current: string, merged: Record<string, unknown>): str
   if (current === stableJson(JSON.parse(current))) return stableJson(merged);
   const indent = /^[ \t]+(?=")/m.exec(current)?.[0] ?? "  ";
   return `${JSON.stringify(merged, null, indent)}\n`;
+}
+
+/** Pins a package with the package manager whose lockfile is here. */
+const pinWith = (root: string, name: string): string =>
+  there(root, "bun.lock") || there(root, "bun.lockb")
+    ? `bun add --dev --exact ${name}`
+    : there(root, "pnpm-lock.yaml")
+      ? `pnpm add --save-dev --save-exact ${name}`
+      : there(root, "yarn.lock")
+        ? `yarn add --dev --exact ${name}`
+        : `npm install --save-dev --save-exact ${name}`;
+
+/** Everything the proposed configuration makes run, and when: not only the scripts that were found. */
+function configSays(text: string, branch: string): string {
+  const c = parseConfig(text, CONFIG_FILE);
+  const names = c.validation.commands.map((x) => x.name).join(", ");
+  const own = c.validation.commands.some((x) => !["architecture", "hygiene"].includes(x.name));
+  const installs = c.checkout.provision.map((x) => x.join(" ")).join("; ");
+  return [
+    names
+      ? `validation runs: ${names}`
+      : "no validation command was found, so validation fails closed until you name one",
+    ...(names && !own ? ["no check of the repository's own was found: add yours"] : []),
+    ...(c.validation.commands.some((x) => x.run[0] === "npx")
+      ? ["the policy checks fetch their own packages with npx"]
+      : []),
+    ...(installs ? [`a governed checkout first runs: ${installs}`] : []),
+    "none of it runs now",
+    `the trusted base branch is ${branch}`,
+  ].join("; ");
 }
 
 /**
@@ -657,14 +757,25 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
   const { branch } = planned;
   notes.push(...planned.notes.filter((n) => !/offline use passes|not asked \(offline\)/.test(n)));
   const undecided = branch.status === "unknown" || branch.status === "ambiguous";
-  if (!s.working && branch.status !== "confirmed")
+  if (s.working && choices.baseBranch && choices.baseBranch !== s.working.repository.baseBranch)
+    fail(
+      "conflict",
+      `${CONFIG_FILE} already names ${s.working.repository.baseBranch} as the base branch, and a plan changes no value you set`,
+      {
+        reason: "BASE_CONFIGURED",
+        action: `edit repository.baseBranch in ${CONFIG_FILE} yourself, or plan without --base-branch`,
+      },
+    );
+  if (!s.working && undecided)
     unresolved.push({
       id: "base-branch",
-      question: undecided
-        ? "Which branch is the base? Nothing here says so."
-        : `Is ${branch.branch} the base branch? Only this checkout says so (${branch.source}).`,
+      question: "Which branch is the base? Nothing here says so.",
       action: "--base-branch NAME, or --ask-remote to ask the remote",
     });
+  else if (!s.working && branch.status !== "confirmed")
+    notes.push(
+      `${branch.branch} is taken as the base branch, because this checkout says so (${branch.source}); for another one, plan again with --base-branch NAME`,
+    );
   if (has("validation") || has("governed-delivery")) {
     const base = { path: CONFIG_FILE, capability: "validation" as const };
     if (planned.currentText !== null && planned.current === null)
@@ -689,9 +800,8 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
         ...base,
         kind: "suggest",
         reasonCode: "NO_GITHUB_REMOTE",
-        rationale:
-          "the configuration names a GitHub repository, and no remote is one; the policies below work without it",
-        command: "git remote add origin <url>, then plan again",
+        rationale: `the configuration names a GitHub repository, and ${planned.remote.name ? `the remote ${planned.remote.name} is not on GitHub` : "there is no remote"}; the policies below work without it`,
+        command: planned.remote.name ? null : "git remote add origin <url>, then plan again",
       });
     else if (planned.writes === null)
       op({
@@ -707,7 +817,7 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
         reasonCode: planned.currentText === null ? "CONFIG_MISSING" : "SETTINGS_MISSING",
         rationale:
           planned.currentText === null
-            ? `validation commands: ${planned.validation.commands.map((c) => c.name).join(", ") || "none found, so validation fails closed until you name one"}`
+            ? configSays(planned.writes, branch.branch)
             : `adds ${planned.additions.map((a) => a.path).join(", ")}; every value you set is kept`,
         after:
           planned.currentText === null || !planned.merge
@@ -774,11 +884,13 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
   // Skills, per directory: only a file that is not there is written.
   const agents = choices.agents as AgentClient[];
   const wantsAgents = has("agent-skills") || has("mcp");
-  if (wantsAgents && agents.length === 0)
+  if (wantsAgents && agents.length === 0 && choices.noAgents)
+    notes.push("no coding agent, as you said: no skills and no MCP entry are part of this plan");
+  else if (wantsAgents && agents.length === 0)
     unresolved.push({
       id: "agents",
       question: "Which coding agents work in this repository? None of their files are here.",
-      action: `--agents ${AGENT_CLIENTS.join(",")}`,
+      action: `--agents with one or more of ${AGENT_CLIENTS.join(", ")}, or none`,
     });
   if (has("agent-skills"))
     for (const { dir, agents: list } of skillDirs(agents)) {
@@ -833,9 +945,8 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
             ...base,
             kind: "conflict",
             reasonCode: "SKILL_CUSTOMIZED",
-            rationale:
-              "you edited this skill, and it stays. --keep remembers that; --merge writes the new text beside it; --replace takes the new one",
-            command: `comforge agent skills update --client ${client} --keep ${f.skill.name} --write`,
+            rationale: `you edited this skill, and it stays. With the command below: --keep ${f.skill.name} remembers that, --merge writes the new text beside it, --replace takes the new one`,
+            command: `comforge agent skills update --client ${client}`,
           });
         else {
           if (f.state === "current") owned.push(f.skill.name);
@@ -875,7 +986,10 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
       const fallback = {
         "claude-code": ".mcp.json",
         codex: ".codex/config.toml",
-        opencode: "opencode.json",
+        opencode:
+          [".opencode/opencode.jsonc", ".opencode/opencode.json", "opencode.jsonc"].find((f) =>
+            there(root, f),
+          ) ?? "opencode.json",
       }[client];
       try {
         const { mcp, text } = planMcpEntry(root, { client, force: false });
@@ -905,7 +1019,7 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
             path: mcp.path,
             capability,
             reasonCode: current === null ? "MCP_MISSING" : "MCP_ENTRY_MISSING",
-            rationale: `a read-only server for ${client}, the project's own @comforge/mcp ${mcp.executable.version}; the client still asks you to trust it`,
+            rationale: `a read-only server for ${client}, the project's own @comforge/mcp ${mcp.executable.version}; the client still asks you to trust it, and the server starts once the configuration is on the base branch`,
             after: text,
             shown: stableJson({ comforge: mcp.server }),
           });
@@ -937,9 +1051,13 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
               : own.code === "would-overwrite"
                 ? "MCP_ENTRY_DIFFERS"
                 : "MCP_FILE_INVALID",
-          rationale:
-            own instanceof CliError
-              ? own.message
+          rationale: byHand
+            ? `${(own as CliError).message}: ${JSON.stringify((own as CliError).detail.entry)}`
+            : own instanceof CliError
+              ? own.message.replace(
+                  "rerun with --force to replace that entry",
+                  "it stays. comforge agent install --mcp --force replaces it",
+                )
               : there(root, "package.json")
                 ? error.message
                 : "the MCP server runs from the project's own package.json, and there is none; every command works without it",
@@ -950,7 +1068,7 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
               : !there(root, "package.json")
                 ? "npm init -y"
                 : typeof error.detail.run === "string" && error.detail.run.startsWith("npm install")
-                  ? "npm install --save-dev --save-exact @comforge/mcp"
+                  ? pinWith(root, "@comforge/mcp")
                   : null,
         });
       }
@@ -1050,6 +1168,18 @@ function choicesOf(rt: Runtime, o: ChoiceOptions & Injected): Choices {
     baseBranchSource: o.baseBranch ? "owner" : null,
   };
   if (o.askRemote && !o.baseBranch) {
+    const programs = programsNamedIn(rt, s.root);
+    if (programs.length > 0)
+      fail(
+        "policy-denied",
+        `this clone's own Git settings would start a program to ask the remote: ${programs.join(", ")}`,
+        {
+          reason: "PROGRAMS_IN_SETTINGS",
+          settings: programs,
+          action:
+            "name the base branch with --base-branch, or look at these settings first (git config --local --list)",
+        },
+      );
     const asked = discoverBaseBranch(rt, s.root, "origin");
     if (asked.source !== "remote")
       fail("git-failed", asked.remoteError ?? "the remote names no default branch", {
@@ -1061,6 +1191,11 @@ function choicesOf(rt: Runtime, o: ChoiceOptions & Injected): Choices {
     profile: o.profile,
     capabilities: [...(o.capabilities ?? [])],
     agents: o.agents ? AGENT_CLIENTS.filter((a) => o.agents?.includes(a)) : detectAgents(s.root),
+    noAgents:
+      o.agents?.length === 0 &&
+      (o.profile === "custom" ? (o.capabilities ?? []) : PROFILE_CAPABILITIES[o.profile]).some(
+        (c) => c === "agent-skills" || c === "mcp",
+      ),
     languages: [...(o.languages ?? [])],
     ...base,
   });
@@ -1078,10 +1213,28 @@ export async function planOnboarding(
   return {
     result: {
       schema,
-      // First, so that an agent whose output is cut still reads what comes next.
       guide: {
         ...guideOf(rt, state, plan),
         ...(receipt ? { receipt: compareReceipt(receipt, plan) } : {}),
+        // What decides trust is the owner's to say here, whatever the receipt says of it.
+        ...(receipt && !state.working && plan.choices.baseBranch
+          ? {
+              status: "awaiting-owner-decision" as const,
+              next: action({
+                id: "confirm-base",
+                by: "owner",
+                after: null,
+                what: `The receipt names ${plan.choices.baseBranch} as the trusted base branch. If the developer says so too, make the plan with that answer; a receipt is not one.`,
+                argv: [
+                  ...program(rt, state.root),
+                  "onboarding",
+                  "plan",
+                  ...choiceArgs(plan.choices),
+                ],
+                followedBy: "show that plan and ask",
+              }),
+            }
+          : {}),
       },
       ...rest,
     },
@@ -1141,7 +1294,7 @@ type Journal = z.infer<typeof JournalSchema>;
 const journalFiles = (s: LocalState) => [
   path.join(s.gitDir, "comforge", "onboarding-apply.json"),
   // A coding agent's sandbox can protect the Git directory: then the record is in the checkout, ignored.
-  path.join(s.root, CHECKOUT_RECORD, "onboarding-apply.json"),
+  ...(s.committedRecord ? [] : [path.join(s.root, CHECKOUT_RECORD, "onboarding-apply.json")]),
 ];
 const CHECKOUT_RECORD = ".comforge/onboarding";
 const present1 = (file: string) => lstatSync(file, { throwIfNoEntry: false }) !== undefined;
@@ -1165,15 +1318,22 @@ function writable(dir: string): boolean {
     // A directory that is to be made is tried by its own name: some are protected before they exist.
     if (at !== dir) {
       const next = path.join(at, path.relative(at, dir).split(path.sep)[0] as string);
-      mkdirSync(next);
-      rmdirSync(next);
+      try {
+        mkdirSync(next);
+        rmdirSync(next);
+      } catch (error) {
+        // Made by another apply in this moment, which shows that it can be.
+        if (!["EEXIST", "ENOTEMPTY"].includes((error as NodeJS.ErrnoException).code ?? ""))
+          throw error;
+      }
     }
     writeFileSync(probe, "", { flag: "wx" });
     rmSync(probe);
     return true;
-  } catch {
+  } catch (error) {
     rmSync(probe, { force: true });
-    return false;
+    // Anything else (another apply undoing its directory just now) is no protection: the write itself says it.
+    return !["EPERM", "EACCES", "EROFS"].includes((error as NodeJS.ErrnoException).code ?? "");
   }
 }
 /** An apply takes seconds. After this long its process id says nothing: it may be another program's. */
@@ -1328,6 +1488,15 @@ function readPlan(file: string): OnboardingPlan {
     return fail("stale", "the plan file was changed after it was made", {
       reason: "PLAN_EDITED",
       action: "make the plan again, with the choices you want",
+      status: "stale" satisfies SetupStatus,
+      next: action({
+        id: "plan-again",
+        by: "agent",
+        after: null,
+        what: "Make the plan again and show it to the developer. Nothing of an edited plan is used.",
+        argv: ["comforge", "onboarding", "plan", ...choiceArgs(parsed.data.choices)],
+        followedBy: null,
+      }),
     });
   return parsed.data;
 }
@@ -1386,7 +1555,7 @@ export async function applyOnboarding(
   const s = readLocalState(rt, o.resolvable ?? resolvesNextToCli);
   const { root } = s;
   const base = { schema: APPLY_SCHEMA, planDigest: expected };
-  const again = refusal("stale", replan(root, choices));
+  const again = refusal("stale", replan(rt, root, choices));
   if (reviewed && reviewed.repository.checkoutIdentity !== identity(s).checkoutIdentity)
     fail("stale", "this plan was made for another checkout", {
       reason: "OTHER_CHECKOUT",
@@ -1397,6 +1566,17 @@ export async function applyOnboarding(
   if (journal === "unusable" && o.execute)
     fail("conflict", "the record of an earlier apply is not usable, so nothing is undone by it", {
       reason: "JOURNAL_UNUSABLE",
+      ...refusal(
+        "conflict",
+        action({
+          id: "look-at-record",
+          by: "developer",
+          after: null,
+          what: "Look at what is in the checkout, then remove the record that is named here.",
+          argv: null,
+          followedBy: "comforge onboarding plan",
+        }),
+      ),
       action: `look at what is in the checkout, then remove ${path.relative(root, journalFile(s)).startsWith("..") ? "comforge/onboarding-apply.json in this worktree's Git directory" : path.relative(root, journalFile(s))}`,
     });
   if (journal && journal !== "unusable" && running(s, journal))
@@ -1448,7 +1628,11 @@ export async function applyOnboarding(
     fail("stale", "the repository is not what this plan was made for; nothing was written", {
       ...(reviewed
         ? whatChanged(reviewed, now.plan)
-        : { reason: "PROPOSAL_CHANGED", paths: now.writes.map((w) => w.path) }),
+        : {
+            reason: "NOT_THIS_PLAN",
+            detail:
+              "by a digest alone it is not known what moved: a commit, a file, the version or a choice",
+          }),
       action: "comforge onboarding plan again, and review what is different",
       ...again,
     });
@@ -1459,7 +1643,7 @@ export async function applyOnboarding(
       bases: { checkout: s.baseRef, defaultBranch: s.otherBase },
       ...refusal(
         "awaiting-owner-decision",
-        planNext("awaiting-owner-decision", now.plan, [], program(root)),
+        planNext("awaiting-owner-decision", now.plan, [], program(rt, root)),
       ),
     });
   const files = now.writes.map((w) => w.path);
@@ -1472,10 +1656,7 @@ export async function applyOnboarding(
         written: [],
         wouldWrite: files,
         guide: guideOf(rt, s, now.plan),
-        next:
-          files.length > 0
-            ? ["the plan still holds: rerun with --execute to write these files"]
-            : now.plan.next,
+        next: files.length > 0 ? ["the plan still holds"] : now.plan.next,
       },
     };
 
@@ -1519,13 +1700,22 @@ export async function applyOnboarding(
                 reasonCode: "ACCESS_DENIED" as const,
               }))
               .filter((p, i, a) => a.findIndex((q) => q.path === p.path) === i),
-            program(root),
+            program(rt, root),
           ),
         ),
       },
     );
-  const [inGit, inCheckout] = journalFiles(s) as [string, string];
-  const file = writable(path.dirname(inGit)) ? inGit : inCheckout;
+  const [inGit, inCheckout] = journalFiles(s) as [string, string | undefined];
+  if (!writable(path.dirname(inGit)) && !inCheckout)
+    fail(
+      "conflict",
+      `${CHECKOUT_RECORD} is committed to the repository, and an apply keeps its record there`,
+      {
+        reason: "RECORD_COMMITTED",
+        action: `remove ${CHECKOUT_RECORD} from the repository`,
+      },
+    );
+  const file = writable(path.dirname(inGit)) ? inGit : (inCheckout as string);
   if (file === inCheckout) {
     const link = linkIn(root, CHECKOUT_RECORD);
     if (link) fail("conflict", `${link} is a symbolic link`, { reason: "SYMLINK" });
@@ -1591,7 +1781,7 @@ export async function applyOnboarding(
         `review the files, then on a branch: git add ${[...new Set(written.map((f) => (/^\.(claude|agents)\/skills\//.test(f) ? f.split("/").slice(0, 2).join("/") : f)))].join(" ")}`,
         "commit them; the owner merges them to the base branch (comforge pushes nothing)",
         "comforge doctor",
-        "comforge audit plan --mode quick, for a first look at the commit",
+        "comforge audit plan --mode quick, for a first look: it reads the last commit, so these files are in it once they are committed",
       ],
     },
     exit: EXIT.ok,
@@ -1621,7 +1811,12 @@ export function renderOnboarding(result: Record<string, unknown>): string {
       recommendation: { profile: string; reason: string };
       stages: { id: string; state: string; detail: string }[];
     };
-    lines.push(`setup: ${r.state}`);
+    const i = result as unknown as { status: string; interrupted?: { files: string[] } };
+    lines.push(`setup: ${r.state}`, `status: ${i.status}`);
+    if (i.interrupted)
+      lines.push(
+        `an earlier apply stopped part-way (${i.interrupted.files.join(", ") || "its record is not usable"}): the next one undoes it first`,
+      );
     for (const o of r.observations)
       if (o.reasonCode !== "NOT_SEEN")
         lines.push(
@@ -1632,6 +1827,11 @@ export function renderOnboarding(result: Record<string, unknown>): string {
     lines.push(`fits here: ${r.recommendation.profile}, because ${r.recommendation.reason}`);
   } else if (result.schema === PLAN_SCHEMA) {
     const p = result as unknown as OnboardingPlan;
+    const r = (p.guide as { receipt?: ReturnType<typeof compareReceipt> } | undefined)?.receipt;
+    if (r)
+      lines.push(
+        `from a receipt: ${r.meaning}${r.differs.length ? ` (${r.differs.join(", ")})` : ""}`,
+      );
     lines.push(
       `plan for ${p.choices.profile}${p.choices.agents.length ? ` with ${p.choices.agents.join(", ")}` : ""}: nothing is written yet`,
     );
@@ -1644,6 +1844,7 @@ export function renderOnboarding(result: Record<string, unknown>): string {
         if (o.command) lines.push(`    ${o.command}`);
       }
     }
+    if (p.notes.length) lines.push("to know:", ...p.notes.map((n) => `  ${n}`));
     if (p.unresolved.length) lines.push("only you can answer:");
     for (const u of p.unresolved) lines.push(`  ${u.question} ${u.action}`);
     lines.push(`left off: ${p.optIns.map((o) => o.label.toLowerCase()).join(", ")}`);

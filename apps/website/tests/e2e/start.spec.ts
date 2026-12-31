@@ -6,7 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 const prompt = (page: Page) => page.locator("#setup-prompt");
 const ready = async (page: Page) => {
-  await expect(page.getByTestId("copy-prompt")).toBeEnabled();
+  await expect(page.getByTestId("reset")).toBeEnabled();
 };
 
 test("without JavaScript the prompt for connected agents is there to select and copy", async ({
@@ -62,10 +62,38 @@ test("an edited prompt is kept when an option changes, and is replaced only when
   await page.getByRole("radio", { name: "Software factory" }).click();
   await expect(prompt(page)).toHaveValue("My own words.\n");
   await expect(page.getByTestId("prompt-kept")).toContainText("it was kept");
+  // Back to the options it was edited from: nothing to decide. A reset takes no text away.
+  await page.getByRole("radio", { name: "Assurance" }).click();
+  await expect(page.getByTestId("regenerate")).toHaveCount(0);
+  await page.getByTestId("reset").click();
+  await expect(prompt(page)).toHaveValue("My own words.\n");
+  await page.getByRole("radio", { name: "Software factory" }).click();
   await page.getByTestId("regenerate").click();
   await expect(prompt(page)).toHaveValue(/Path: Software factory/);
   await expect(prompt(page)).toBeFocused();
   await expect(page.getByTestId("regenerate")).toHaveCount(0);
+});
+
+test("text typed before the page is ready is kept; custom without a part cannot be copied", async ({
+  page,
+}) => {
+  let typed = () => {};
+  const held = new Promise<void>((done) => {
+    typed = done;
+  });
+  await page.route("**/_nuxt/**/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/start?profile=assurance", { waitUntil: "commit" });
+  await prompt(page).fill("Typed early.\n");
+  typed();
+  await ready(page);
+  await expect(prompt(page)).toHaveValue("Typed early.\n");
+  await page.getByTestId("regenerate").click();
+  await page.getByRole("radio", { name: "Custom" }).click();
+  await expect(page.getByTestId("nothing-chosen")).toBeVisible();
+  await expect(page.getByTestId("copy-prompt")).toBeDisabled();
 });
 
 test("a failed copy says so and selects the prompt for a manual copy", async ({ page }) => {
@@ -79,6 +107,7 @@ test("a failed copy says so and selects the prompt for a manual copy", async ({ 
   await ready(page);
   await page.getByTestId("copy-prompt").click();
   await expect(page.getByTestId("copy-status")).toHaveText(/Copy failed/);
+  await expect(page.getByTestId("copy-failed")).toBeVisible();
   await expect(prompt(page)).toBeFocused();
   const selected = await prompt(page).evaluate(
     (el) => (el as HTMLTextAreaElement).selectionEnd - (el as HTMLTextAreaElement).selectionStart,

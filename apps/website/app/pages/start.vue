@@ -29,17 +29,21 @@ const prompt = computed(() => renderPrompt(options, catalog));
 /** The editable text, copied exactly as shown. A new option makes it anew, unless the person edited it. */
 const text = ref(prompt.value);
 const mounted = ref(false);
-/** Edited, and an option was changed since: the person decides which of the two texts they want. */
+/** Edited, and the options are others than those it was edited from: the person decides which text they want. */
 const kept = ref(false);
+let editedFrom = prompt.value;
 watch(prompt, (p, before) => {
-  if (text.value === before) text.value = p;
-  else if (text.value !== p) kept.value = true;
+  if (text.value === before) {
+    text.value = p;
+    editedFrom = p;
+  } else kept.value = text.value !== p && p !== editedFrom;
 });
 watch(text, (t) => {
   if (t === prompt.value) kept.value = false;
 });
 function regenerate() {
   text.value = prompt.value;
+  editedFrom = prompt.value;
   kept.value = false;
   status.value = "The prompt now follows your options";
   document.getElementById("setup-prompt")?.focus();
@@ -75,7 +79,10 @@ const optInOpen = ref(false);
 function apply(next: PromptOptions) {
   Object.assign(options, { ...next, capabilities: [...next.capabilities] });
 }
+/** Typed before the page's script was there: read now, because taking over the page writes the field anew. */
+const typed = import.meta.client ? (document.getElementById("setup-prompt") as HTMLTextAreaElement | null)?.value : undefined;
 onMounted(() => {
+  if (typed !== undefined && typed.trim() !== prompt.value.trim()) text.value = typed;
   apply(parseOptions(route.query, catalog));
   optInOpen.value = optInRows.value.some((c) => options.capabilities.includes(c.id));
   mounted.value = true;
@@ -106,9 +113,8 @@ function toggle(id: string, on: boolean | "indeterminate") {
   options.capabilities = catalog.capabilities.map((c) => c.id).filter((x) => set.has(x));
 }
 function reset() {
+  // The options only: an edited prompt stays, and the page offers the new one.
   apply({ ...DEFAULT_OPTIONS, capabilities: [] });
-  text.value = prompt.value;
-  kept.value = false;
   status.value = "Options reset to the defaults";
 }
 
@@ -117,6 +123,9 @@ function reset() {
 const textarea = useTemplateRef<{ textareaRef?: HTMLTextAreaElement } | null>("preview");
 const status = ref("");
 const copied = ref(false);
+const failed = ref(false);
+/** Custom without a part: there is nothing to ask an agent for. */
+const nothing = computed(() => options.profile === "custom" && options.capabilities.length === 0);
 /** How long the confirmation stays: a reading time for the feedback, not a motion duration. */
 const FEEDBACK_MS = 2000;
 let clearTimer: ReturnType<typeof setTimeout> | null = null;
@@ -131,9 +140,11 @@ async function copy() {
     if (!navigator.clipboard) throw new Error("clipboard unavailable");
     await navigator.clipboard.writeText(text.value);
     copied.value = true;
+    failed.value = false;
     status.value = "Prompt copied to the clipboard";
   } catch {
     copied.value = false;
+    failed.value = true;
     selectText();
     status.value = "Copy failed: the prompt is selected, copy it with your keyboard";
   }
@@ -163,7 +174,7 @@ onBeforeUnmount(() => {
         <UFormField v-if="usesAgent" label="Coding agent" name="agent" :help="agentNote">
           <USelect v-model="options.agent" :items="agentItems" class="w-full" :disabled="!mounted" aria-label="Coding agent" data-testid="opt-agent" />
         </UFormField>
-        <URadioGroup v-model="options.connection" legend="Connection" :items="connectionItems" :disabled="!mounted" data-testid="opt-connection" />
+        <URadioGroup v-if="usesAgent" v-model="options.connection" legend="Connection" :items="connectionItems" :disabled="!mounted" data-testid="opt-connection" />
 
         <fieldset v-if="options.profile === 'custom'" class="border-t border-default pt-6" data-testid="opt-capabilities">
           <legend class="text-sm font-medium text-highlighted">Capabilities</legend>
@@ -211,12 +222,14 @@ onBeforeUnmount(() => {
           <h2 id="prompt-title" class="text-xl font-semibold text-highlighted">Your setup prompt</h2>
           <div class="flex flex-wrap gap-2">
             <UButton color="neutral" variant="ghost" :disabled="!mounted" data-testid="reset" @click="reset">Reset</UButton>
-            <UButton :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'" :disabled="!mounted" data-testid="copy-prompt" @click="copy">{{ copied ? "Copied" : "Copy prompt" }}</UButton>
+            <UButton :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'" :disabled="!mounted || nothing" data-testid="copy-prompt" @click="copy">{{ copied ? "Copied" : "Copy prompt" }}</UButton>
           </div>
         </div>
+        <p v-if="nothing" class="mt-3 text-sm text-toned" data-testid="nothing-chosen">Select at least one capability: the prompt sets up exactly those.</p>
+        <p v-if="failed" class="mt-3 text-sm font-medium text-highlighted" data-testid="copy-failed">The prompt could not be copied. It is selected: copy it with your keyboard.</p>
         <div role="status" data-testid="prompt-kept">
           <p v-if="kept" class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-toned">
-            <span>You edited this prompt, so it was kept. It does not follow your last change of options.</span>
+            <span>You edited this prompt, so it was kept. It does not follow the options you have now.</span>
             <UButton color="neutral" variant="outline" size="sm" class="min-h-11 sm:min-h-0" data-testid="regenerate" @click="regenerate">Replace it with the new one</UButton>
           </p>
         </div>

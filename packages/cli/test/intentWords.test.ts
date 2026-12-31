@@ -24,6 +24,12 @@ describe("the answer", () => {
       expect(classifyIntent(task).recommendation, task).toBeNull();
   });
 
+  test("a bare setup request is one, and a near miss without a phrase stays unanswered", () => {
+    for (const task of ["set up comforge", "Set up Comforge", "please set up comforge"])
+      expect(classifyIntent(task).class, task).toBe("onboarding");
+    expect(classifyIntent("set up docker").class).toBeNull();
+  });
+
   test("names the words that spoke for it, and the repository's own cue goes first", () => {
     const task = "who signed off on dropping the old importer";
     expect(classifyIntent(task).matched.length).toBeGreaterThan(0);

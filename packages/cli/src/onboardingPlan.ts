@@ -172,6 +172,8 @@ export const ChoicesSchema = z
     /** Custom only. */
     capabilities: z.array(z.enum(PLAN_CAPABILITIES)).max(PLAN_CAPABILITIES.length),
     agents: z.array(z.enum(["claude-code", "codex", "opencode"])).max(3),
+    /** The owner said `none` on a path that has a place for agents: answered, and not asked again. */
+    noAgents: z.boolean(),
     languages: z.array(z.enum(["go", "typescript", "javascript", "rust", "python"])).max(5),
     /** The base branch the owner named, or that the remote named with --ask-remote. */
     baseBranch: z
@@ -315,6 +317,9 @@ export interface Stage {
 export type SkillSummary = "current" | "edited" | "incomplete" | "missing";
 
 export function stagesOf(input: {
+  /** Setup files that are not on the base branch as they are here. */
+  draft?: readonly string[];
+  configureDetail?: string;
   onboarding: OnboardingState;
   capabilities: readonly Pick<CapabilityReport, "id" | "status">[];
   profile: OnboardingProfile | null;
@@ -343,7 +348,12 @@ export function stagesOf(input: {
   return [
     stage("discover", "done", "INSPECTED", "The repository's files were read; nothing of it ran."),
     !configured
-      ? stage("configure", "open", "CONFIG_MISSING", "There is no comforge.config.json yet.")
+      ? stage(
+          "configure",
+          "open",
+          input.configureDetail ? "CONFIG_WAITS" : "CONFIG_MISSING",
+          input.configureDetail ?? "There is no comforge.config.json yet.",
+        )
       : missing.length > 0
         ? stage("configure", "open", "POLICY_MISSING", `Not there yet: ${missing.join(", ")}.`)
         : stage("configure", "done", "FILES_PRESENT", "The chosen files are in this checkout."),
@@ -366,18 +376,27 @@ export function stagesOf(input: {
                 ? "Every chosen agent has the skills; at least one is your own edited text."
                 : "Every chosen agent has the current skills.",
             ),
-    ["ready-read-only", "ready-governed", "awaiting-owner-authorization"].includes(input.onboarding)
+    (input.draft?.length ?? 0) > 0
       ? stage(
           "verify",
-          "done",
-          "BASE_TRUSTED",
-          "The configuration is on the base branch, as last fetched.",
-        )
-      : stage(
-          "verify",
           "open",
-          "BASELINE_MISSING",
-          "A local setup is a draft: the owner reviews it and merges it to the base branch.",
-        ),
+          "DRAFT_FILES",
+          `Not on the base branch yet: ${input.draft?.slice(0, 3).join(", ")}${(input.draft?.length ?? 0) > 3 ? ` and ${(input.draft?.length ?? 0) - 3} more` : ""}. The owner reviews and merges them.`,
+        )
+      : ["ready-read-only", "ready-governed", "awaiting-owner-authorization"].includes(
+            input.onboarding,
+          )
+        ? stage(
+            "verify",
+            "done",
+            "BASE_TRUSTED",
+            "The configuration is on the base branch, as last fetched.",
+          )
+        : stage(
+            "verify",
+            "open",
+            "BASELINE_MISSING",
+            "A local setup is a draft: the owner reviews it and merges it to the base branch.",
+          ),
   ];
 }

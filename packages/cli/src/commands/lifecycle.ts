@@ -30,7 +30,6 @@ import {
   noLocalState,
   PRIMARY_CHECKOUT_KEY,
   parseInitiative,
-  requireOneBase,
   trustedBase,
 } from "../repository.ts";
 import { childEnv, git, gitOk, gitRun } from "../runtime.ts";
@@ -79,7 +78,6 @@ export async function start(
 ): Promise<CommandResult> {
   const { rt, repo } = ctx;
   const { base: baseSha, config: trusted, digest } = trustedBase(rt, repo.root, ctx.working());
-  requireOneBase(rt, repo.root, trusted);
   const initiative = parseInitiative(options.id, trusted);
   const tddState = pinTddPolicy(trusted, options.tdd);
   if (await legacyUnmigrated(ctx, trusted, initiative.id))
@@ -503,7 +501,6 @@ export async function adopt(
   if (!/^[0-9a-f]{40}$/.test(options.expectHead))
     fail("usage", "--expect-head needs the pull request's full 40-hex head SHA");
   const { base: baseSha, config: trusted, digest } = trustedBase(rt, repo.root, ctx.working());
-  requireOneBase(rt, repo.root, trusted);
   const initiative = parseInitiative(options.id, trusted);
   if (initiative.phase)
     fail("usage", "a phase starts with comforge start; adopt takes a ticket id");
@@ -705,7 +702,7 @@ export async function revise(
   options: { pr: number; reviewedHead?: string; provision?: boolean },
 ): Promise<CommandResult> {
   const { rt } = ctx;
-  const working = ctx.working();
+  const working = trustedBase(rt, ctx.repo.root, ctx.working()).config;
   const pull = await ctx.github(working).evidence.getPullRequest(options.pr).catch(githubError);
   const id =
     initiativeFromBranch(pull.head.ref, working)?.id ??
@@ -1788,7 +1785,7 @@ export async function cleanup(
   const { rt, repo } = ctx;
   let id = options.target;
   if (/^\d+$/.test(options.target)) {
-    const working = ctx.working();
+    const working = trustedBase(rt, repo.root, ctx.working()).config;
     const pull = await ctx
       .github(working)
       .evidence.getPullRequest(Number(options.target))

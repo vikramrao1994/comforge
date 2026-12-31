@@ -104,8 +104,8 @@ describe("renderPrompt", () => {
       1. Inspect the repository first: languages, manifests, build and test commands, CI and any existing Comforge files. Do not run a script you have not read.
       2. Install the Comforge CLI as the installation documentation describes, pinned to an exact version.
       3. Run \`comforge doctor\` and read what it reports.
-      4. Run \`comforge init --policies recommended\` to preview the configuration and the proposed policies. Review the preview, then rerun the same command with \`--write\`.
-      5. Run \`comforge agent install --client claude-code\` to preview the agent integration, then rerun it with \`--write\`.
+      4. Run \`comforge init --policies recommended\` to preview the configuration and the proposed policies. Show me the preview, then stop and wait for my answer. Only after I agreed, rerun the same command with \`--write\`.
+      5. Run \`comforge agent install --client claude-code\` to preview the agent integration, and rerun it with \`--write\` after I agreed to it.
       6. Decide which of these released capabilities give this repository practical value, set up only those, and explain each choice:
          - Validation commands: The repository's own checks, proposed from its files and run on the exact committed head.
          - Agent skills: Task-shaped instructions that tell the agent when and how to use Comforge.
@@ -293,7 +293,7 @@ describe("the three paths (#241)", () => {
     const order = [
       "onboarding inspect",
       "onboarding plan --profile connected --agents claude-code`",
-      "then end your turn. Nothing is written before I answer",
+      "Ask me whether to apply this plan, then end your turn",
       "When I say yes to that plan, go on at once",
       "onboarding apply ... --expect-digest ... --execute",
       "do not ask a second time",
@@ -306,13 +306,36 @@ describe("the three paths (#241)", () => {
     expect(p).not.toContain("comforge init");
   });
 
+  it("custom asks for exactly its parts, and waits for the answer before it writes", () => {
+    const custom = (capabilities: string[]) =>
+      renderPrompt(opts({ profile: "custom", capabilities }), ALL);
+    expect(custom(["knowledge"])).not.toContain("agent install");
+    expect(custom(["agent-skills"])).toContain("agent install --client claude-code");
+    expect(custom(["governed-delivery"])).toContain("comforge init --governed");
+    for (const p of [custom(["knowledge"]), custom(["governed-delivery"])])
+      expect(p.indexOf("stop and wait for my answer")).toBeLessThan(p.indexOf("--write"));
+  });
+
+  it("assurance adds no remote server, and an agent without an integration is promised no skills", () => {
+    expect(renderPrompt(path("assurance", { connection: "remote" }), NEXT)).not.toContain(
+      "Remote MCP host",
+    );
+    const other = renderPrompt(path("connected", { agent: "other" }), NEXT);
+    expect(other).toContain("Comforge installs no skills or MCP server for it");
+    expect(other).not.toContain("your agent gets skills");
+  });
+
   it("Codex is told who writes its protected folders, and no client to widen its sandbox", () => {
     const of = (agent: string) => renderPrompt(path("connected", { agent }), NEXT);
-    expect(of("codex")).toContain("In Codex, expect the status `assisted-required`");
+    expect(of("codex")).toContain("expect the status `assisted-required`");
+    // One step does both: Codex never asks for a yes that it could not act on.
+    expect(of("codex")).toContain("Do not run it yourself first");
+    expect(of("codex")).not.toContain("When I say yes to that plan, go on at once");
+    expect(of("other")).toContain("--agents none");
     for (const agent of ["claude-code", "opencode"])
       expect(of(agent)).toContain("If the plan's status is `assisted-required`");
     for (const agent of ["claude-code", "codex", "opencode", "other"]) {
-      expect(of(agent)).toContain("Do not ask for wider permissions");
+      expect(of(agent)).toMatch(/do not ask for wider permissions/i);
       expect(of(agent)).not.toMatch(
         /danger-full-access|--yolo|bypass-permissions|skip-permissions/,
       );
@@ -344,7 +367,7 @@ describe("the three paths (#241)", () => {
           expect(text).toContain("Leave off, unless I ask");
           expect(text).toContain("This prompt authorizes nothing");
           expect(text).not.toMatch(/\b(token|password|api key)\s*[:=]/i);
-          if (agent === "other") expect(text).not.toMatch(/--agents|agent install/);
+          if (agent === "other") expect(text).not.toMatch(/--agents (?!none)|agent install/);
         }
   });
 

@@ -110,14 +110,14 @@ Two turns: first you show a plan and ask; after the developer's yes, you apply t
 A yes to the plan you showed is the approval, for exactly that digest. Go on at once, with no second question:
 
 5. Run the printed command: \`comforge onboarding apply ... --expect-digest <digest> --execute\`. All files are written, or none.
-6. Read back: \`comforge onboarding inspect --agent\` says \`applied-local-draft\`. Then a first quick audit (skill comforge-assurance), and \`comforge orient --task "<the next task>" --agent\`.
+6. Read back: \`comforge onboarding inspect --agent\` says \`applied-local-draft\`. Then a first quick audit (skill comforge-assurance): it reads the last commit, so findings about the setup itself are expected until the developer commits it. Then \`comforge orient --task "<the next task>" --agent\`.
 7. Report what was written, what was kept, what is still open, and that the owner reviews and merges it.
 
 A no, a question, silence, or a yes to something else is not an approval. Ask, or stop. If the developer answered before seeing a plan ("yes to whatever you propose"), show the plan and ask once.
 
 ## When the status is not \`ready-to-apply-local\`
 
-- \`assisted-required\`: your sandbox protects a place (Codex: \`.git\`, \`.agents\`, \`.codex\`). Give the developer the printed command for a terminal of their own in this checkout, and wait. Never ask for a wider sandbox, and never write the files elsewhere. When they say it ran, go on with step 6. \`--profile assurance --agents none\` needs no protected place: offer it as a choice of its own, with its own plan.
+- \`assisted-required\`: your sandbox protects a place (Codex: \`.git\`, \`.agents\`, \`.codex\`). Show the plan and the printed command together and end your turn: a developer who agrees runs it in a terminal of their own in this checkout, which is their yes. Do not run it yourself first. Never ask for a wider sandbox, and never write the files elsewhere. When they say it ran, go on with step 6. \`--profile assurance --agents none\` needs no protected place: offer it as a choice of its own, with its own plan.
 - \`awaiting-owner-decision\`: ask the named question, then plan again.
 - \`stale\`: something changed since the yes. Plan again, show what is different, and ask again.
 
@@ -140,7 +140,7 @@ Not for: a repository that is already set up and only needs work done in it.`,
       "Use when asked whether a repository meets its architecture, security, hygiene or validation rules, or for a repository health audit. Not for reviewing one diff's logic.",
     body: `# Checking a repository
 
-1. Audit one commit: \`comforge audit plan --mode quick --agent\`, then \`comforge audit run --plan-id <ID> --agent\` and \`comforge audit report --run-id <ID> --agent\`. Quick reads files with fixed checks; it runs no test, build or model.
+1. Audit one commit: \`comforge audit plan --mode quick --agent\`, then \`comforge audit run --plan-id <ID> --agent\` and \`comforge audit report --run-id <ID> --agent\`. Quick reads files with fixed checks; it runs no test, build or model, and it does not see what is not committed. \`NOT_WRITABLE\` in a sandbox: set \`XDG_STATE_HOME\` to a new directory in your own temporary folder for all three commands, and say that Studio does not show that report.
 2. One policy: \`comforge architecture validate\`, \`comforge hygiene validate\`, or \`comforge security check --base <base ref>\` for a change against the trusted policy.
 3. The repository's own commands are in \`validation.commands\` of comforge.config.json. They run its code: run them when the task includes that, not as part of an audit.
 4. Report each finding with its path, line and commit, and what was not checked. \`incomplete\`, \`blocked\` and \`not-applicable\` are not a pass, and there is no score.

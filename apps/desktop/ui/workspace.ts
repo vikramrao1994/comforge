@@ -46,7 +46,9 @@ export const findingsOf = (run: Pick<Run, "counts">) =>
     .filter(([severity]) => severity !== "info")
     .reduce((n, [, count]) => n + count, 0);
 
-function health(f: Facts): Pick<Task, "state" | "detail" | "verb"> {
+export function health(
+  f: Pick<Facts, "audits" | "audit">,
+): Pick<Task, "state" | "detail" | "verb"> {
   if (!f.audits)
     return {
       verb: "Open",

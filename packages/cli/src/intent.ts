@@ -486,11 +486,40 @@ const normalize = (s: string) =>
 const OPENING =
   /^(?:(?:please|pls|hey|hi|ok|okay|now|so|can you|could you|would you|will you|i need you to|i need to|i want to|i want you to|i d like to|i d like you to|we need to|we should|we have to|we want to|need to|let s|lets|go ahead and|help me|help us|time to) )+/;
 
+/**
+ * Whether a pattern can take time without end on an ordinary request: a group that is repeated without a
+ * bound, and holds a repetition or a choice itself; or a reference back. Strict on purpose: cues do the rest.
+ */
+const isSlow = (pattern: string): boolean => {
+  if (/\\[1-9k]/.test(pattern)) return true;
+  const plain = pattern.replace(/\\./g, "a").replace(/\[(?:[^\]])*\]/g, "a");
+  const open: number[] = [];
+  for (let i = 0; i < plain.length; i++) {
+    if (plain[i] === "(") open.push(i);
+    if (plain[i] !== ")") continue;
+    const inside = plain.slice((open.pop() ?? 0) + 1, i).replace(/^\?(?:[:=!]|<[=!])/, "");
+    const after = /^(?:[*+]|\{\d+,(\d*)\})/.exec(plain.slice(i + 1));
+    const unbounded = after && (after[1] === undefined || after[1] === "" || Number(after[1]) > 10);
+    if (unbounded && /[*+|{?]/.test(inside)) return true;
+  }
+  return false;
+};
+/** The patterns a repository adds that are not used, because of `isSlow`. */
+export function slowPatterns(overrides: unknown): string[] {
+  if (overrides === undefined) return [];
+  return Object.values(IntentsSchema.parse(overrides)).flatMap((c) =>
+    (c.patterns ?? []).filter(isSlow),
+  );
+}
+
 /** The classes in force: the defaults, with a repository's additions and replacements merged. */
 export function intentClasses(overrides: unknown = undefined): Record<string, IntentClass> {
   const parsed = overrides === undefined ? {} : IntentsSchema.parse(overrides);
   const out: Record<string, IntentClass> = { ...DEFAULT_INTENTS };
-  for (const [id, o] of Object.entries(parsed)) {
+  for (const [id, given] of Object.entries(parsed)) {
+    const o = given.patterns
+      ? { ...given, patterns: given.patterns.filter((p) => !isSlow(p)) }
+      : given;
     const base = out[id];
     const merged: IntentClassInput = base
       ? {
@@ -596,8 +625,17 @@ export function classifyIntent(
   const rules = classifyByRules(task, classes, availability);
   if (ownEvidence(task, classes) || (rules.class === "mixed" && JOINED.test(normalize(task))))
     return rules;
-  const { ranked, words } = rankByWords(task, ruleHits(task));
-  const [top, second] = ranked;
+  const hits = ruleHits(task);
+  const { ranked, words } = rankByWords(task, hits);
+  let [top, second] = ranked;
+  // "Nothing of ours" by a hair, and the phrases know one class alone, the very next: "set up comforge".
+  if (
+    top?.id === "none" &&
+    second &&
+    top.share - second.share < WORD_MARGIN &&
+    Object.entries(hits).every(([id, n]) => n > 0 === (id === second?.id))
+  )
+    [top, second] = [{ ...second, share: top.share + WORD_MARGIN }, top];
   const base = {
     schema: INTENT_SCHEMA as typeof INTENT_SCHEMA,
     components: [] as string[],

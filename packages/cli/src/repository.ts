@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import {
   CONFIG_FILE,
@@ -19,11 +20,45 @@ export interface Repository {
   commonDir: string;
 }
 
+/** The root has to hold the folder asked from, and its own `.git` has to lead to the Git directory in use. */
+function isOwnRoot(root: string, cwd: string, gitDir: string): boolean {
+  try {
+    const [top, here] = [realpathSync(root), realpathSync(cwd)];
+    if (here !== top && !here.startsWith(top + path.sep)) return false;
+    const dot = path.join(top, ".git");
+    const named = statSync(dot).isDirectory()
+      ? dot
+      : path.resolve(
+          top,
+          readFileSync(dot, "utf8")
+            .replace(/^gitdir: /, "")
+            .replace(/\r?\n$/, ""),
+        );
+    return realpathSync(named) === realpathSync(gitDir);
+  } catch {
+    return false;
+  }
+}
+
 export function locateRepository(rt: Runtime, cwd = rt.cwd): Repository {
-  const r = gitRun(rt, cwd, ["rev-parse", "--show-toplevel", "--git-common-dir"]);
-  if (r.status !== 0) fail("usage", `${cwd} is not inside a Git repository`, { cwd });
-  const [root, common] = r.stdout.trim().split("\n") as [string, string];
-  return { root, commonDir: path.resolve(cwd, common) };
+  // Each asked by itself: a directory's name can hold a line break.
+  const ask = (what: string) => {
+    const r = gitRun(rt, cwd, ["rev-parse", what]);
+    if (r.status !== 0) fail("usage", `${cwd} is not inside a Git repository`, { cwd });
+    return r.stdout.replace(/\r?\n$/, "");
+  };
+  const root = ask("--show-toplevel");
+  const commonDir = path.resolve(cwd, ask("--git-common-dir"));
+  if (!isOwnRoot(root, cwd, ask("--absolute-git-dir")))
+    fail(
+      "usage",
+      "the Git settings of this folder name another folder as its working tree; Comforge reads and writes only in the folder itself",
+      {
+        reason: "OTHER_WORKTREE",
+        action: "git config --local --unset core.worktree, if you do not know why it is set",
+      },
+    );
+  return { root, commonDir };
 }
 
 /**
@@ -55,6 +90,18 @@ export function noLocalState(rt: Runtime, root: string, id: string, hint: string
 
 export const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
+const established = new WeakSet<ComforgeConfig>();
+/**
+ * Whether a configuration was read from a commit the CLI chose, not from the working tree. A credential
+ * goes to the API origin a configuration names, so a GitHub client opens for no other.
+ */
+export const isEstablished = (config: ComforgeConfig): boolean => established.has(config);
+/** For an embedding host that holds the trusted configuration itself (it never reads one from a checkout). */
+export const establish = (config: ComforgeConfig): ComforgeConfig => {
+  established.add(config);
+  return config;
+};
+
 /** The trusted configuration: the committed file at `revision`, never the working tree. */
 export function trustedConfigAt(
   rt: Runtime,
@@ -69,6 +116,7 @@ export function trustedConfigAt(
       { revision },
     );
   const config = parseConfig(r.stdout, `${CONFIG_FILE} at ${revision.slice(0, 12)}`);
+  established.add(config);
   return { config, digest: sha256(canonical(trustedPart(config))) };
 }
 
@@ -147,6 +195,16 @@ export const checkoutDir = (config: ComforgeConfig, root: string, initiative: In
 /** Fetches `<remote>/<baseBranch>` into the primary and returns its commit. */
 export function fetchBase(rt: Runtime, root: string, config: ComforgeConfig): string {
   const { remote, baseBranch } = config.repository;
+  // Git takes a name that is no remote for a path, and a commit can bring a repository along.
+  if (!gitRun(rt, root, ["remote"]).stdout.split("\n").includes(remote))
+    fail(
+      "untrusted-config-change",
+      `${CONFIG_FILE} names ${remote} as the remote, and this clone has none of that name`,
+      {
+        reason: "REMOTE_UNKNOWN",
+        action: `the owner corrects repository.remote, or adds that remote: git remote add ${remote} <url>`,
+      },
+    );
   const fetched = gitRun(rt, root, [
     "fetch",
     "--quiet",
@@ -193,6 +251,7 @@ export function trustedBase(
 ): { base: string; config: ComforgeConfig; digest: string } {
   const base = fetchBase(rt, root, working);
   const { config, digest } = trustedConfigAt(rt, root, base);
+  requireOneBase(rt, root, config);
   if (
     config.repository.remote !== working.repository.remote ||
     config.repository.baseBranch !== working.repository.baseBranch
@@ -214,8 +273,9 @@ export const CONFIRMED_BASE_KEY = "comforge.confirmedBase";
  * what only the owner's review changes.
  *
  * default-branch: it names this base. confirmed: it names another, and the owner confirmed this one in
- * the clone. differs: it names another, and nobody did. unknown: the clone does not know the default branch
- * (`git remote set-head origin --auto` asks), or it has no configuration.
+ * the clone. differs: it names another, or has no configuration, and nobody did. unknown: the clone does not
+ * know the remote's default branch. Another remote whose default branch is known counts as well: a
+ * configuration cannot step aside by naming a second one.
  */
 export type BaseSource = "default-branch" | "confirmed" | "differs" | "unknown";
 export function baseSource(
@@ -224,25 +284,48 @@ export function baseSource(
   named: { remote: string; baseBranch: string },
 ): { source: BaseSource; base: string; defaultBranchNames: string | null } {
   const base = `${named.remote}/${named.baseBranch}`;
-  const r = gitRun(rt, root, ["show", `refs/remotes/${named.remote}/HEAD:${CONFIG_FILE}`]);
-  let other: string | null = null;
+  const remotes = gitRun(rt, root, ["remote"]).stdout.split("\n").filter(Boolean);
+  const heads = [named.remote, ...remotes.filter((x) => x !== named.remote)]
+    .map((x) => gitRun(rt, root, ["symbolic-ref", "--quiet", `refs/remotes/${x}/HEAD`]))
+    .flatMap((r) => (r.status === 0 && r.stdout.trim() ? [r.stdout.trim()] : []));
+  const head = heads[0];
+  if (!head) return { source: "unknown", base, defaultBranchNames: null };
+  const defaultBranch = head.replace(/^refs\/remotes\//, "");
+  const r = gitRun(rt, root, ["show", `${head}:${CONFIG_FILE}`]);
+  let other = `${defaultBranch} (no valid ${CONFIG_FILE} there)`;
   try {
     const own = r.status === 0 ? parseConfig(r.stdout, CONFIG_FILE).repository : null;
-    other = own ? `${own.remote}/${own.baseBranch}` : null;
+    if (own) other = `${own.remote}/${own.baseBranch}`;
   } catch {}
-  if (other === null) return { source: "unknown", base, defaultBranchNames: null };
-  if (other === base) return { source: "default-branch", base, defaultBranchNames: other };
+  // Not merged there yet: the default branch itself as the base is what setting up looks like.
+  if (other === base || (r.status !== 0 && defaultBranch === base))
+    return { source: "default-branch", base, defaultBranchNames: base };
   const said = gitRun(rt, root, ["config", "--local", "--get-all", CONFIRMED_BASE_KEY]);
   const confirmed = said.status === 0 && said.stdout.split("\n").includes(base);
   return { source: confirmed ? "confirmed" : "differs", base, defaultBranchNames: other };
 }
 
+/** Asked once for a clone that does not know it: which branch is the remote's default one, and its commit. */
+function learnDefaultBranch(rt: Runtime, root: string, remote: string): void {
+  const asked = gitRun(rt, root, ["ls-remote", "--symref", remote, "HEAD"]);
+  const branch = /^ref: refs\/heads\/([A-Za-z0-9._/-]+)\s+HEAD$/m.exec(asked.stdout)?.[1];
+  if (asked.status !== 0 || !branch) return;
+  const ref = `refs/remotes/${remote}/${branch}`;
+  if (gitRun(rt, root, ["fetch", "--quiet", remote, `+refs/heads/${branch}:${ref}`]).status === 0)
+    gitRun(rt, root, ["symbolic-ref", `refs/remotes/${remote}/HEAD`, ref]);
+}
+
 /**
- * New governed work starts only on a base that is not in question. Work that already started keeps the
- * base it was started from, and a clone that does not know its default branch works as before.
+ * Nothing trusts a base that is in question: no governed work starts on it, and no credential goes where it
+ * says. Work that already started keeps the base it was started from (`loadInitiative`).
  */
-export function requireOneBase(rt: Runtime, root: string, trusted: ComforgeConfig): void {
-  const { source, base, defaultBranchNames } = baseSource(rt, root, trusted.repository);
+function requireOneBase(rt: Runtime, root: string, trusted: ComforgeConfig): void {
+  let found = baseSource(rt, root, trusted.repository);
+  if (found.source === "unknown") {
+    learnDefaultBranch(rt, root, trusted.repository.remote);
+    found = baseSource(rt, root, trusted.repository);
+  }
+  const { source, base, defaultBranchNames } = found;
   if (source !== "differs") return;
   fail(
     "untrusted-config-change",

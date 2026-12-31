@@ -1465,17 +1465,24 @@ export async function main(
     io.out(
       agent || parsed.flags.has("--json")
         ? agent || parsed.flags.has("--compact")
-          ? compactJson(shown)
-          : stableJson(shown)
+          ? visible(compactJson(shown))
+          : visible(stableJson(shown))
         : renderHuman(parsed.command, shown),
     );
     return exit;
   } catch (error) {
     // --agent: the same error object on one line. Without it the error keeps its indented form.
-    io.err((agent ? compactJson : stableJson)(errorJson(error)));
+    io.err(visible((agent ? compactJson : stableJson)(errorJson(error))));
     return error instanceof CliError ? error.exit : EXIT.failed;
   }
 }
+
+/** The same JSON, with control and direction characters escaped: a terminal acts on them, a reader sees nothing. */
+const visible = (json: string): string =>
+  json.replace(
+    /[\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
 
 const invoked = (() => {
   try {

@@ -1,10 +1,17 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { AGENT_CLIENTS } from "../agentAssets.ts";
+import { AGENT_CLIENTS, skillDirOf } from "../agentAssets.ts";
 import { fail } from "../errors.ts";
 import type { Availability } from "../intent.ts";
-import { classifyIntent, DEFAULT_INTENTS, intentClasses, ticketsIn } from "../intent.ts";
-import { type LocalState, linkIn, readLocalState, readText } from "../localState.ts";
+import {
+  classifyIntent,
+  DEFAULT_INTENTS,
+  intentClasses,
+  slowPatterns,
+  ticketsIn,
+} from "../intent.ts";
+import { type LocalState, linkIn, present, readLocalState, readText } from "../localState.ts";
+import { sessionOf } from "../onboardingNext.ts";
 import {
   decisionFacts,
   type OrientationFact,
@@ -13,13 +20,13 @@ import {
   projectOrientation,
 } from "../orientation.ts";
 import { checkManifest, routeTask } from "../routing.ts";
-import type { Runtime } from "../runtime.ts";
+import { guardedRuntime, type Runtime } from "../runtime.ts";
 import { createLifecycleServices } from "../services.ts";
 import { parseSkillsManifest, SKILLS, SKILLS_MANIFEST, skillState } from "../skills.ts";
 import { resolvesNextToCli, sessionAvailability } from "./agent.ts";
 import { knowledge } from "./knowledge.ts";
 import type { CommandResult } from "./lifecycle.ts";
-import { detectAgents, skillDirs } from "./onboarding.ts";
+import { detectAgents } from "./onboarding.ts";
 
 /**
  * `comforge orient --task TEXT`: what an agent needs before it starts, in one bounded read. It joins
@@ -77,7 +84,16 @@ function area(s: LocalState, task: string) {
   if (!manifest) return bad(`${rel} is not a valid manifest: comforge context check`);
   let classes = DEFAULT_INTENTS;
   try {
-    classes = intentClasses((manifest as { intents?: unknown }).intents);
+    const { intents } = manifest as { intents?: unknown };
+    classes = intentClasses(intents);
+    const slow = slowPatterns(intents);
+    if (slow.length > 0)
+      missing.push({
+        id: "routing-patterns",
+        status: "unavailable",
+        detail: `${slow.length} pattern(s) of ${rel} can take without end and are not used`,
+        fallback: "cues, or a pattern without a repeated group in a repeated group",
+      });
   } catch {}
   const match = routeTask(manifest, task).match;
   const list = (v: unknown) =>
@@ -145,6 +161,7 @@ export async function orient(rt: Runtime, options: OrientOptions): Promise<Comma
   const task = options.task.trim();
   if (!task || task.length > MAX_TASK) fail("usage", `--task takes 1 to ${MAX_TASK} characters`);
   const s = readLocalState(rt, options.resolvable ?? resolvesNextToCli, { changes: true });
+  const guarded = guardedRuntime(rt);
   const here = area(s, task);
   const missing = [...here.missing];
   const tickets = ticketsIn(task);
@@ -156,7 +173,7 @@ export async function orient(rt: Runtime, options: OrientOptions): Promise<Comma
         ...options.known,
       };
   const intent = classifyIntent(task, here.classes, availability);
-  const found = s.working ? await initiativeOf(rt, s, task) : null;
+  const found = s.working ? await initiativeOf(guarded, s, task) : null;
   const initiative = found === "unreadable" ? null : found;
   if (tickets.length > 0 && !initiative)
     missing.push({
@@ -193,7 +210,10 @@ export async function orient(rt: Runtime, options: OrientOptions): Promise<Comma
     missing.push({
       id: "working-tree",
       status: "unknown",
-      detail: "Git could not compare the working tree",
+      detail:
+        s.programs.length > 0
+          ? `not compared: this clone's own Git settings would start a program (${s.programs.slice(0, 3).join(", ")})`
+          : "Git could not compare the working tree",
       fallback: "git status",
     });
   if (s.otherBase)
@@ -208,7 +228,7 @@ export async function orient(rt: Runtime, options: OrientOptions): Promise<Comma
   if (intent.class !== "navigation") {
     const search =
       options.search === undefined
-        ? availability.knowledge === false
+        ? availability.knowledge === false || s.programs.length > 0
           ? null
           : async (query: string, ticket: string | undefined) =>
               (
@@ -224,12 +244,22 @@ export async function orient(rt: Runtime, options: OrientOptions): Promise<Comma
       missing.push({
         id: "knowledge",
         status: "unavailable",
-        detail: "decision search is not available here",
+        detail:
+          s.programs.length > 0
+            ? "not searched: this clone's own Git settings would start a program"
+            : "decision search is not available here",
         fallback: "rg in the committed docs, git log -S",
       });
     else
       try {
         facts = decisionFacts(await search(task.slice(0, 400), undefined));
+        if (facts.length === 0)
+          missing.push({
+            id: "decisions",
+            status: "absent",
+            detail: "no committed document was found for these words",
+            fallback: "other words: comforge knowledge search",
+          });
       } catch (error) {
         missing.push({
           id: "knowledge",
@@ -239,8 +269,12 @@ export async function orient(rt: Runtime, options: OrientOptions): Promise<Comma
         });
       }
   }
+  // The agent that asks, where it says so; otherwise the first whose files or skills are here.
+  const host = sessionOf(rt.env).host;
   const agents = detectAgents(s.root);
-  const dir = skillDirs(agents.length ? agents : AGENT_CLIENTS)[0]?.dir as string;
+  const candidates = host ? [host] : agents.length ? agents : AGENT_CLIENTS;
+  const dirs = candidates.map((a) => skillDirOf(s.root, a));
+  const dir = (dirs.find((d) => present(s.root, `${d}/${SKILLS_MANIFEST}`)) ?? dirs[0]) as string;
   const manifest = parseSkillsManifest(readText(s.root, `${dir}/${SKILLS_MANIFEST}`));
   const trusted = s.trusted?.security;
   const result = projectOrientation(

@@ -5,7 +5,7 @@
  * back later continues where the repository is, not where this window was. One button is the next step;
  * a write is only ever the plan on the screen, confirmed natively, and never a commit or a permission.
  */
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { guideActor } from "../actorSources.ts";
 import { supportsAudits } from "../audits.ts";
 import { useAudits } from "../auditStore.ts";
@@ -15,11 +15,12 @@ import EmptyState from "../components/EmptyState.vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
 import StatusTag from "../components/StatusTag.vue";
 import { copyText } from "../copy.ts";
-import { clockTime, shortTime } from "../model.ts";
+import { clockTime } from "../model.ts";
 import { leaveAtOnce } from "../motion.ts";
 import {
   AGENTS,
   type Agent,
+  answerTo,
   baseLabel,
   byKind,
   CLIENT_NOTE,
@@ -46,7 +47,7 @@ import {
 import { useOnboarding } from "../onboardingStore.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { RepositoryHandle } from "../types.ts";
-import { findingsOf } from "../workspace.ts";
+import { findingsOf, health as healthOf } from "../workspace.ts";
 import { localName, type Place, placeId, useWorkspace } from "../workspaceStore.ts";
 
 const store = useDispatcher();
@@ -100,7 +101,7 @@ const inspection = computed(() => setup.value.inspection);
 const at = computed(() => STAGES.findIndex((s) => s.id === setup.value.stage));
 const stage = computed(() => STAGES[at.value] ?? STAGES[0]);
 /** Read from the engine; Verify also needs the first look, which is a record of its own. */
-const stages = computed(() => (inspection.value ? shownStages(inspection.value, setup.value.choices) : []));
+const stages = computed(() => (inspection.value ? shownStages(inspection.value, setup.value.choices, { adds: plan.value ? adds.value : null, written: setup.value.written !== null }) : []));
 const stateOf = (id: StageId) => stages.value.find((s) => s.id === id)?.state ?? "unknown";
 const detailOf = (id: StageId) => stages.value.find((s) => s.id === id)?.detail ?? "";
 async function open(id: StageId) {
@@ -108,6 +109,22 @@ async function open(id: StageId) {
   await nextTick();
   document.getElementById("stage-title")?.focus({ preventScroll: true });
 }
+/**
+ * The heading takes the focus after an answer, for the person who waited for it: where they went on to another
+ * control, or to another repository, it stays with them.
+ */
+let here = true;
+onBeforeUnmount(() => {
+  here = false;
+});
+const waiting = () => {
+  const from = document.activeElement;
+  return async () => {
+    await nextTick();
+    const now = document.activeElement;
+    if (here && (now === null || now === document.body || now === from)) document.getElementById("stage-title")?.focus();
+  };
+};
 const actor = computed(() => guideActor({ id: `setup:${placeId(place)}`, activity: stage.value?.heading ?? "" }));
 
 // ── Configure ───────────────────────────────────────────────────────────────────────────────
@@ -122,25 +139,25 @@ const groups = computed(() => (plan.value ? byKind(plan.value) : []));
 const adds = computed(() => plan.value?.operations.filter((o) => o.kind === "add").length ?? 0);
 async function preview() {
   if (!handle.value) return;
+  const answered = waiting();
   await onboarding.preview(place, handle.value.handle);
-  await nextTick();
-  if (setup.value.stage === "configure") document.getElementById("stage-title")?.focus();
+  // Dropped meanwhile by another choice: there is no answer to go to.
+  if (setup.value.stage === "configure" && (setup.value.plan || setup.value.refused)) await answered();
 }
 async function apply() {
   if (!handle.value) return;
-  const written = onboarding.apply(place, handle.value.handle);
-  await written;
-  // Focus follows only a person who waited for it.
-  const here = !setup.value.moved || setup.value.stage === "configure";
+  const answered = waiting();
+  await onboarding.apply(place, handle.value.handle);
+  const stayed = !setup.value.moved || setup.value.stage === "configure";
   if (setup.value.written) await workspace.look(place, handle.value.handle, false);
-  if (!here) return;
-  await nextTick();
-  document.getElementById("stage-title")?.focus();
+  if (stayed) await answered();
 }
 const inTerminal = computed(() => (plan.value ? terminalCommand(plan.value) : null));
 async function copyCommand() {
   if (inTerminal.value) await copyText(inTerminal.value, "Command", "Run it in a terminal in this checkout. It writes this plan and no other.");
 }
+/** Open for as long as the person has it open, whatever is in the field. */
+const baseOpen = ref(setup.value.choices?.baseBranch ? true : undefined);
 async function change() {
   onboarding.drop(place);
   await nextTick();
@@ -154,7 +171,7 @@ const agentRows = computed(() =>
   }).filter((a) => a.agent && a.agent.reasonCode !== "NOT_SEEN"),
 );
 const tools = computed(() => (inspection.value?.observations ?? []).filter((o) => o.kind === "mcp" || o.kind === "hook"));
-const startText = computed(() => (handle.value ? orientationText(handle.value.repository ?? localName(handle.value), inspection.value?.state) : ""));
+const startText = computed(() => (handle.value ? orientationText(handle.value.repository ?? localName(handle.value), inspection.value?.state, inspection.value?.program) : ""));
 async function copy() {
   if (handle.value) await copyText(startText.value, "Start for an agent", "Paste it into your coding agent. It starts nothing and allows nothing.");
 }
@@ -164,10 +181,10 @@ const audit = computed(() => known.value.audit);
 const auditWords = computed(() => {
   const a = audit.value;
   if (a === undefined) return looked.value ? "The record of audits could not be read. Read again, above, asks once more." : "Not read yet.";
-  if (a === null) return "This repository was not looked at yet.";
-  const n = findingsOf(a);
-  return `${shortTime(a.startedAt)} · ${a.commit.slice(0, 7)} · ${n === 0 ? "nothing found in what was checked" : `${n} finding${n === 1 ? "" : "s"}`}${a.current ? "" : " · an older commit"}`;
+  return a === null ? "This repository was not looked at yet." : healthOf({ audits: true, audit: a }).detail;
 });
+/** The same words as on the repository's own page: no report is never a clean one. */
+const auditTag = computed(() => healthOf({ audits: true, audit: audit.value }).state ?? { text: "Not read", tone: "neutral" as const });
 const auditing = ref(false);
 const health = () => store.go({ name: "health", ...(place.key ? { repositoryKey: place.key } : { handle: place.handle ?? "" }) });
 async function look() {
@@ -201,8 +218,10 @@ const next = computed<Step | null>(() => {
   if (s.stage === "connect")
     return { label: "Continue", icon: "i-lucide-arrow-right", act: () => open("verify") };
   if (audit.value === undefined || !supportsAudits(store.boot?.engine?.versions)) return null;
-  return audit.value && audit.value.current
-    ? { label: "Open the findings", icon: "i-lucide-arrow-right", act: health }
+  const a = audit.value;
+  if (a?.state === "running") return { label: "Watch the audit", icon: "i-lucide-arrow-right", act: health };
+  return a?.current && a.hasReport
+    ? { label: findingsOf(a) > 0 ? "Open the findings" : "Open the report", icon: "i-lucide-arrow-right", act: health }
     : { label: "Run a quick audit", icon: "i-lucide-scan-search", act: look, busy: auditing.value, off: audits.running || audits.elsewhere ? "Another audit is running." : null };
 });
 const said = ref("");
@@ -284,7 +303,8 @@ watch(
         </template>
 
         <template v-else-if="setup.stage === 'configure' && choices">
-          <template v-if="!plan">
+          <!-- While a plan is written and read again no choice is taken, so none can be made. -->
+          <fieldset v-if="!plan" class="setup-form" :disabled="setup.applying">
             <p class="muted">Each path keeps what an earlier one set up, so you can go further later. Choosing one allows nothing.</p>
             <div class="setup-paths" role="radiogroup" aria-label="Where to start">
               <label v-for="p in PATHS" :key="p.id" class="setup-path" :data-on="choices.profile === p.id || undefined">
@@ -307,18 +327,21 @@ watch(
               <legend>Coding agents that work here</legend>
               <UCheckbox v-for="a in AGENTS" :key="a.id" :model-value="choices.agents.includes(a.id)" :label="a.label" @update:model-value="setAgent(a.id, $event)" />
             </fieldset>
-            <details :open="choices.baseBranch !== ''">
+            <details :open="baseOpen" @toggle="baseOpen = ($event.target as HTMLDetailsElement).open">
               <summary>Base branch</summary>
               <label for="setup-base">Name it if the plan asks for it. Empty: as the repository says.</label>
               <UInput id="setup-base" :model-value="choices.baseBranch" class="w-full" spellcheck="false" @update:model-value="onboarding.choose(place, { baseBranch: String($event).trim() })" />
             </details>
-          </template>
+          </fieldset>
           <template v-else>
             <p class="muted">{{ setup.applying ? "Confirm in the system dialog: the files are written after that." : "Nothing is written yet." }} Existing values, policies and edited files are kept.</p>
             <AppNotice v-if="plan.unresolved.length" tone="warn">
               <strong>Open questions</strong>
-              <ul><li v-for="u in plan.unresolved" :key="u.id">{{ u.question }}</li></ul>
+              <ul><li v-for="u in plan.unresolved" :key="u.id">{{ u.question }} {{ answerTo(u) }}</li></ul>
             </AppNotice>
+            <div v-if="undecided(plan)" class="bar">
+              <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :loading="setup.planning" @click="preview">Preview again</UButton>
+            </div>
             <div v-for="g in groups" :key="g.kind" class="setup-group">
               <h3>{{ OPERATION[g.kind].heading }}</h3>
               <div class="list">
@@ -353,7 +376,7 @@ watch(
             <div v-for="a in agentRows" :key="a.id" class="pref-row">
               <div class="pref-text">
                 <span class="pref-label">{{ a.label }}</span>
-                <span class="pref-description">{{ a.agent?.status === "detected" ? "Its files are in the repository." : "Installed on this computer; none of its files are here." }}<template v-if="a.skills?.action">{{ " Check with: " }}<code>{{ a.skills.action }}</code></template><template v-if="CLIENT_NOTE[a.id] && a.skills?.reasonCode !== 'SKILLS_CURRENT'">{{ ` ${CLIENT_NOTE[a.id]}` }}</template></span>
+                <span class="pref-description">{{ a.agent?.status === "detected" ? "Its files are in the repository." : "Installed on this computer; none of its files are here." }}<template v-if="a.skills?.action">{{ " Check with: " }}<code>{{ a.skills.action.replace(/^comforge /, `${inspection.program ?? "comforge"} `) }}</code></template><template v-if="CLIENT_NOTE[a.id] && a.skills?.reasonCode !== 'SKILLS_CURRENT'">{{ ` ${CLIENT_NOTE[a.id]}` }}</template></span>
               </div>
               <StatusTag :label="a.skills ? { ...OBSERVATION[a.skills.status], text: a.skills.reasonCode === 'SKILLS_CURRENT' ? 'Skills are current' : a.skills.reasonCode === 'SKILLS_EDITED' ? 'Skills, some edited by you' : a.skills.reasonCode === 'SKILLS_MISSING' ? 'No skills yet' : 'Some skills are missing or older' } : { text: 'No skills yet', tone: 'neutral' }" />
             </div>
@@ -383,7 +406,7 @@ watch(
                 <span class="pref-label">First look at this commit</span>
                 <span class="pref-description">{{ auditWords }} A quick audit reads the commit with fixed checks. It runs no test and no build, and it gives no score. A deep one is asked for by itself, under Health.</span>
               </div>
-              <StatusTag :label="audit === undefined ? { text: 'Not read', tone: 'neutral' } : audit === null ? { text: 'Not audited', tone: 'neutral' } : findingsOf(audit) > 0 ? { text: 'Findings', tone: 'warn' } : audit.state === 'completed' && audit.current ? { text: 'No finding', tone: 'ok' } : { text: 'Incomplete', tone: 'warn' }" />
+              <StatusTag :label="auditTag" />
             </div>
             <div class="pref-row">
               <div class="pref-text">
@@ -415,7 +438,9 @@ watch(
 .setup-stage small { grid-column: 2; color: var(--ui-text-toned); }
 .setup-stage[aria-current="step"] { border-top-color: var(--ui-primary); color: var(--ui-text-highlighted); font-weight: 600; }
 .setup-stage[data-state="done"] .iconify { color: var(--ui-success); }
-.setup-panel { display: grid; gap: var(--desk-space-3); }
+.setup-panel, .setup-form { display: grid; gap: var(--desk-space-3); }
+.setup-form { margin: 0; padding: 0; border: 0; min-width: 0; }
+.setup-form > p { margin: 0; }
 .setup-panel > :is(h2, h3, p), .setup-group > h3 { margin: 0; }
 #stage-title { width: fit-content; }
 .setup-why { margin: var(--desk-space-1) 0; color: var(--ui-text-toned); font-size: var(--desk-text-meta); }

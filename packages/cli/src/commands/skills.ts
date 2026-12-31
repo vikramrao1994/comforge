@@ -1,6 +1,6 @@
 import { mkdirSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { type AgentClient, planSkillsManifest, SKILL_DIRS } from "../agentAssets.ts";
+import { type AgentClient, planSkillsManifest, skillDirOf } from "../agentAssets.ts";
 import { fail } from "../errors.ts";
 import { insideRepository } from "../hooks/install.ts";
 import { linkIn, present, readText } from "../localState.ts";
@@ -32,7 +32,7 @@ export function agentSkills(
     if (!SKILLS.some((s) => s.name === n)) fail("usage", `${n} is not a Comforge skill`);
   if (new Set(named).size !== named.length)
     fail("usage", "a skill takes one decision: --keep, --merge or --replace");
-  const dir = SKILL_DIRS[o.client];
+  const dir = skillDirOf(root, o.client);
   const manifestPath = `${dir}/${SKILLS_MANIFEST}`;
   const manifestText = readText(root, manifestPath);
   const manifest = parseSkillsManifest(manifestText);

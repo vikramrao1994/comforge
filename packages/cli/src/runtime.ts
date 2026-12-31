@@ -94,37 +94,69 @@ export function gitRun(rt: Runtime, cwd: string, args: readonly string[]): RunRe
 
 /**
  * A runtime for reading a folder nobody vouched for: its Git takes no program from the folder's own
- * settings. A missing object is not fetched, no transport is allowed, and there is no monitor or hook.
- * (Filters run only where the working tree is compared, which these reads never do.)
+ * settings. A missing object is not fetched, no transport is allowed, and there is no monitor, hook or
+ * signature program. (Filters run only where the working tree is compared: see `programsNamedIn`.)
+ * As options, not as variables: Git before 2.31 does not know those, and would go on without them.
  */
 export function guardedRuntime(rt: Runtime): Runtime {
-  const settings = [
+  const guard = [
     ["core.fsmonitor", "false"],
     ["core.hooksPath", "/dev/null"],
     ["protocol.allow", "never"],
-  ] as const;
-  // After what the caller passes the same way (a container's safe.directory, for example).
-  const given = Number(rt.env.GIT_CONFIG_COUNT);
-  const first = Number.isSafeInteger(given) && given > 0 ? given : 0;
-  const guard: Record<string, string> = {
-    GIT_NO_LAZY_FETCH: "1",
-    GIT_ALLOW_PROTOCOL: "none",
-    GIT_OPTIONAL_LOCKS: "0",
-    GIT_CONFIG_COUNT: String(first + settings.length),
-  };
-  settings.forEach(([key, value], i) => {
-    guard[`GIT_CONFIG_KEY_${first + i}`] = key;
-    guard[`GIT_CONFIG_VALUE_${first + i}`] = value;
-  });
+    ["log.showSignature", "false"],
+  ].flatMap(([key, value]) => ["-c", `${key}=${value}`]);
   return {
     ...rt,
     run: (command, args, options) =>
-      rt.run(
-        command,
-        args,
-        command === "git" ? { ...options, env: { ...options.env, ...guard } } : options,
-      ),
+      command === "git"
+        ? rt.run(command, [...guard, ...args], {
+            ...options,
+            env: {
+              ...options.env,
+              GIT_NO_LAZY_FETCH: "1",
+              GIT_ALLOW_PROTOCOL: "none",
+              GIT_OPTIONAL_LOCKS: "0",
+            },
+          })
+        : rt.run(command, args, options),
   };
+}
+
+/** Git LFS as `git lfs install --local` writes it; everybody has it, and it is a program of the computer. */
+const LFS = /^git-lfs (?:clean -- %f|smudge -- %f|filter-process)$/;
+/**
+ * The settings of this clone alone that make Git start a program when it reads, compares or asks a remote.
+ * Reading settings starts nothing. A person's own settings (global, system) are theirs and are not listed.
+ */
+export function programsNamedIn(rt: Runtime, root: string): string[] {
+  const r = gitRun(guardedRuntime(rt), root, [
+    "config",
+    "--list",
+    "--show-scope",
+    "--includes",
+    "-z",
+  ]);
+  if (r.status !== 0) return ["(settings that could not be read)"];
+  const out = new Set<string>();
+  const fields = r.stdout.split("\0");
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const [scope, entry] = [fields[i] as string, fields[i + 1] as string];
+    if (scope !== "local" && scope !== "worktree") continue;
+    const at = entry.indexOf("\n");
+    const key = (at < 0 ? entry : entry.slice(0, at)).toLowerCase();
+    const value = at < 0 ? "" : entry.slice(at + 1);
+    const starts =
+      (key === "core.fsmonitor" && !/^(?:true|false|0|1|)$/i.test(value)) ||
+      (/^filter\..*\.(?:clean|smudge|process)$/.test(key) && !LFS.test(value)) ||
+      /^diff\..*\.(?:command|textconv)$/.test(key) ||
+      /^(?:diff\.external|core\.(?:sshcommand|gitproxy|askpass|alternaterefscommand)|gpg\.program|gpg\..*\.program)$/.test(
+        key,
+      ) ||
+      /^credential\.(?:.*\.)?helper$/.test(key) ||
+      /^remote\..*\.(?:uploadpack|receivepack|vcs)$/.test(key);
+    if (starts) out.add(key);
+  }
+  return [...out].sort();
 }
 
 /** git, returning trimmed stdout; any failure is `git-failed` with the command's stderr. */

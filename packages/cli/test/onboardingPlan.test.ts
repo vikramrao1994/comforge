@@ -97,7 +97,7 @@ describe("inspect and plan", () => {
     expect(empty.repository.head).toBeNull();
     expect(
       empty.operations.find((o: { path: string }) => o.path === "comforge.config.json").rationale,
-    ).toContain("fails closed");
+    ).toContain("no check of the repository's own was found");
   });
 
   test("the hygiene policy protects only what is there or proposed: an empty repository passes its own check", async () => {

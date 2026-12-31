@@ -1,8 +1,16 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { verifyConsumer } from "./commands/consumer.ts";
 import { fail } from "./errors.ts";
 import { insideRepository } from "./hooks/install.ts";
+import { linkIn } from "./localState.ts";
 import {
   parseSkillsManifest,
   SKILLS,
@@ -108,6 +116,22 @@ export const SKILL_DIRS: Record<AgentClient, string> = {
   codex: path.join(".agents", "skills"),
   opencode: path.join(".agents", "skills"),
 };
+/**
+ * Where a client's Comforge skills are in this repository: its own directory, or for OpenCode, which reads
+ * Claude Code's as well, that one where only it has them.
+ */
+export function skillDirOf(root: string, client: AgentClient): string {
+  const has = (dir: string) => {
+    try {
+      return readdirSync(path.join(root, dir)).some((n) => n.startsWith("comforge-"));
+    } catch {
+      return false;
+    }
+  };
+  const own = SKILL_DIRS[client];
+  const other = SKILL_DIRS["claude-code"];
+  return client === "opencode" && !has(own) && has(other) ? other : own;
+}
 /** OpenCode also reads these, so skills already there are reused rather than copied. */
 const OPENCODE_SKILL_DIRS = [
   path.join(".agents", "skills"),
@@ -534,6 +558,16 @@ export function agentInstall(
     ...(mcp && mcpText !== null ? [mcp.path] : []),
   ])
     insideRepository(root, rel);
+  const linked = [
+    ...files.filter((f) => f.action !== "unchanged").map((f) => f.rel),
+    ...(manifest.text !== null ? [manifest.path] : []),
+    ...(mcp && mcpText !== null ? [mcp.path] : []),
+  ].find((rel) => linkIn(root, rel));
+  if (linked)
+    fail("would-overwrite", `${linked} is behind a symbolic link; nothing is written through one`, {
+      reason: "SYMLINK",
+      path: linked,
+    });
   const written: string[] = [];
   if (o.write)
     try {

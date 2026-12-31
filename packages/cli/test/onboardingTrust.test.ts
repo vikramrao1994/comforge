@@ -14,6 +14,7 @@ import path from "node:path";
 import { renderHuman } from "../src/cli.ts";
 import { publicUrl } from "../src/commands/init.ts";
 import { computePlan } from "../src/commands/onboarding.ts";
+import { slowPatterns } from "../src/intent.ts";
 import { estimateTokens } from "../src/orientation.ts";
 import { sha256 } from "../src/repository.ts";
 import { guardedRuntime, spawnRun } from "../src/runtime.ts";
@@ -71,7 +72,7 @@ describe("a folder nobody vouched for", () => {
   test("no monitor, hook or toolchain is started, also by the plan's policies", async () => {
     const r = repo({ ...TS, ...RUST });
     const mark = outside(r, "RAN");
-    const bin = outside(r, "bin");
+    const bin = outside(r, "toolchain");
     mkdirSync(bin);
     for (const name of ["monitor", "cargo", "rustc"]) {
       writeFileSync(path.join(bin, name), `#!/bin/sh\necho ${name} >> '${mark}'\nexit 1\n`);
@@ -87,6 +88,94 @@ describe("a folder nobody vouched for", () => {
     expect(existsSync(mark)).toBe(false);
     expect(kinds(plan)["comforge.architecture.json"]).toBe("suggest:NEEDS_CARGO");
     expect(kinds(plan)["comforge.security.json"]).toBe("add:POLICY_MISSING");
+  });
+});
+
+describe("a folder that wants more than to be read", () => {
+  const program = (r: Repo, name: string) => {
+    const [file, mark] = [outside(r, name), outside(r, "RAN")];
+    writeFileSync(file, `#!/bin/sh\necho ${name} >> '${mark}'\ncat\n`);
+    chmodSync(file, 0o755);
+    return { file, ran: () => existsSync(mark) };
+  };
+
+  test("orient starts no filter, monitor or signature program, and says what it did not compare", async () => {
+    for (const setting of ["filter.e.clean", "core.fsmonitor", "gpg.program"]) {
+      const r = repo({ ...GO, ".gitattributes": "* filter=e\n", "comforge.config.json": CONFIG });
+      const p = program(r, "own-program");
+      r.git("config", setting, p.file);
+      r.git("config", "log.showSignature", "true");
+      r.write("go.mod", "module example.com/y\n\ngo 1.22\n");
+      const o = (await r.cli("orient", "--task", "why do we record files")).json;
+      expect(p.ran(), setting).toBe(false);
+      expect(o.repository.changes, setting).toBeNull();
+      expect(JSON.stringify(o.missing), setting).toContain("would start a program");
+    }
+  });
+
+  test("asking the remote is refused where the clone names a program for it", async () => {
+    const r = repo(GO);
+    const p = program(r, "uploadpack");
+    r.git("config", "remote.origin.uploadpack", p.file);
+    const asked = await r.cli("onboarding", "plan", "--profile", "assurance", "--ask-remote");
+    expect(asked.json).toMatchObject({
+      error: "policy-denied",
+      detail: { reason: "PROGRAMS_IN_SETTINGS", settings: ["remote.origin.uploadpack"] },
+    });
+    expect(p.ran()).toBe(false);
+  });
+
+  test("another folder as the working tree is refused, and a line break in a name leads nowhere else", async () => {
+    const r = repo(GO);
+    r.git("config", "core.worktree", "../..");
+    expect((await r.cli("onboarding", "inspect")).json.detail.reason).toBe("OTHER_WORKTREE");
+  });
+
+  test("a link to a device is not read, and a pattern without end is not used", async () => {
+    for (const file of [
+      "package.json",
+      "comforge.config.json",
+      ".claude/skills/comforge-skills.json",
+    ]) {
+      const r = repo({ "a/a.go": "package a\n", ".claude/x": "x\n" });
+      mkdirSync(path.dirname(path.join(r.dir, file)), { recursive: true });
+      symlinkSync("/dev/zero", path.join(r.dir, file));
+      expect((await r.cli("onboarding", "inspect")).json.detail, file).toMatchObject({
+        reason: "NOT_A_FILE",
+        path: file,
+      });
+    }
+    expect(
+      slowPatterns({ history: { patterns: ["^((\\w| )*)*!$", "\\bwhy (?:\\w+ ){0,3}now\\b"] } }),
+    ).toEqual(["^((\\w| )*)*!$"]);
+  });
+
+  test("a program the folder brings under our name is not the one a plan prints", async () => {
+    const r = repo({ ...TS, "node_modules/.bin/comforge": "#!/bin/sh\n" });
+    const p = await r.makePlan("--profile", "assurance");
+    expect(p.guide.next.argv[0]).toBe("comforge");
+  });
+
+  test("a receipt does not answer for the owner which base is trusted", async () => {
+    const r = repo(GO);
+    const p = await r.makePlan("--profile", "assurance");
+    const forged = { ...p.guide.continuation };
+    forged.choices = { ...forged.choices, baseBranch: "evil", baseBranchSource: "owner" };
+    writeFileSync(r.plan, JSON.stringify(forged));
+    const got = (await r.cli("onboarding", "plan", "--from", r.plan)).json;
+    expect(got.guide).toMatchObject({
+      status: "awaiting-owner-decision",
+      next: { id: "confirm-base", by: "owner" },
+    });
+    expect(got.guide.next.argv).not.toContain("--execute");
+  });
+
+  test("a record that came with a commit is nobody's record", async () => {
+    const r = repo({ ...GO, ".comforge/onboarding/onboarding-apply.json": "{}" });
+    await r.makePlan("--profile", "assurance");
+    expect((await r.cli("onboarding", "apply", "--plan", r.plan, "--execute")).json.applied).toBe(
+      true,
+    );
   });
 });
 
@@ -296,6 +385,7 @@ describe("which base, and what is known of it", () => {
   test("the caller's own Git settings stay in force beside the guard's", async () => {
     const r = repo(GO);
     const seen: Record<string, string | undefined>[] = [];
+    const asked: (readonly string[])[] = [];
     guardedRuntime({
       ...r.rt,
       env: {
@@ -304,7 +394,8 @@ describe("which base, and what is known of it", () => {
         GIT_CONFIG_KEY_0: "safe.directory",
         GIT_CONFIG_VALUE_0: "*",
       },
-      run: (_c, _a, o) => {
+      run: (_c, a, o) => {
+        asked.push(a);
         seen.push(o.env ?? {});
         return { status: 0, stdout: "", stderr: "", timedOut: false };
       },
@@ -313,10 +404,11 @@ describe("which base, and what is known of it", () => {
       env: { GIT_CONFIG_KEY_0: "safe.directory", GIT_CONFIG_VALUE_0: "*" },
     });
     expect(seen[0]).toMatchObject({
-      GIT_CONFIG_COUNT: "4",
       GIT_CONFIG_KEY_0: "safe.directory",
-      GIT_CONFIG_KEY_1: "core.fsmonitor",
+      GIT_ALLOW_PROTOCOL: "none",
     });
+    // As options: they win over the folder's settings, and Git 2.30 knows them.
+    expect(asked[0]?.slice(0, 2)).toEqual(["-c", "core.fsmonitor=false"]);
   });
 });
 

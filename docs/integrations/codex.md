@@ -241,7 +241,7 @@ everything Codex can call through it.
 | every call blocked: "PreToolUse hook failed" | `--fail-closed` and the evaluator is missing, for example in a nested repository or submodule whose root has no `node_modules` | run Codex from a working tree whose root has the pinned packages installed; without `--fail-closed`, in `observe`, the hook failure lets the call proceed unchecked |
 | the plan refuses to add the server to `.codex/config.toml` | the file already defines `mcp_servers` in a way an appended table could conflict with | add the entry the plan gives by hand |
 | `comforge-mcp: … has no comforge.config.json on its base branch` (exit 2) | the configuration is not on the fetched `origin/<base>` | commit and push `comforge.config.json`, then `git fetch` |
-| a commit refused after the hook passed it | Codex's `workspace-write` sandbox keeps `.git` read-only | add `.git` to the sandbox's writable paths |
+| a commit refused after the hook passed it | Codex's `workspace-write` sandbox keeps `.git` read-only | commit in a terminal of your own; the sandbox stays as it is |
 
 Every other code: [errors](../reference/errors.md).
 

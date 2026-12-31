@@ -7,7 +7,7 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, type Pinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import App from "../App.vue";
-import { firstOpen, grouped, incomplete, planParams, refusal, supportsOnboarding } from "../onboarding.ts";
+import { type Choices, firstOpen, grouped, incomplete, planParams, refusal, shownStages, supportsOnboarding } from "../onboarding.ts";
 import { useOnboarding } from "../onboardingStore.ts";
 import { useBridge, useDispatcher } from "../store.ts";
 import type { RepositoryHandle } from "../types.ts";
@@ -114,6 +114,18 @@ describe("the projection", () => {
     expect(refusal({ code: "stale", message: "x", detail: { reason: "HEAD_MOVED" } })).toEqual({ text: expect.stringContaining("new commit"), again: true });
     expect(refusal({ code: "io", message: "disk full" })).toEqual({ text: "disk full", again: false });
   });
+  test("done is said of what the person chose, not of what the engine recommends", () => {
+    const i = read(["comforge.config.json", ".claude/skills/comforge-history/SKILL.md"]);
+    const of = (c: Partial<Choices>, now?: { adds: number | null; written: boolean }) =>
+      Object.fromEntries(shownStages(i, { profile: "connected", capabilities: [], agents: ["claude-code"], baseBranch: "", ...c }, now).map((s) => [s.id, s]));
+    expect(of({}).connect).toMatchObject({ state: "done" });
+    expect(of({}).configure?.state).toBe("done");
+    expect(of({ agents: ["codex"] }).connect).toMatchObject({ state: "open", detail: expect.stringContaining("Codex") });
+    expect(of({ agents: ["codex"] }).configure?.state).toBe("unknown");
+    expect(of({ profile: "factory" }).configure?.state).toBe("unknown");
+    expect(of({ agents: ["codex"] }, { adds: 5, written: false }).configure?.state).toBe("open");
+    expect(of({ agents: ["codex"] }, { adds: null, written: true }).configure?.state).toBe("done");
+  });
   test("an engine without the plan keeps the earlier way", () => {
     expect([supportsOnboarding({ cli: "0.31.0" }), supportsOnboarding({ cli: "0.32.0" }), supportsOnboarding(null)]).toEqual([false, true, false]);
     const f = { key: null, handle: "r", policies: {}, audit: null, audits: true, onboarding: { state: "uninitialized" } as never };
@@ -182,7 +194,82 @@ describe("the four stages", () => {
     await click("Preview the files");
     expect(wrapper.find('[aria-label="Command that writes this plan"]').exists()).toBe(false);
     expect(wrapper.text()).toContain("Two branches are named as the trusted base");
+    // How it is decided is said, and the way to look again is there.
+    expect(wrapper.text()).toContain("The owner.");
+    bridge.state.onboarding = fakeOnboarding();
+    await click("Preview again");
+    expect(wrapper.text()).not.toContain("Two branches");
+  });
+
+  test("while two bases are in question nothing can be written", async () => {
+    await open({ onboarding: fakeOnboarding({ twoBases: true }) });
+    await click("Choose where to start");
+    await click("Preview the files");
     expect(button(/^Write/).element).toHaveProperty("disabled", true);
+  });
+
+  test("an audit without a report is never a clean one, and can be asked for again", async () => {
+    await open();
+    const run = { runId: "r", startedAt: "2026-12-31T08:00:00.000Z", commit: "c0ffee1234567890c0ffee1234567890c0ffee12", current: true, counts: {} };
+    const look = async (over: object) => {
+      useWorkspace(pinia).of({ key: null, handle: "repo-1" }).audit = { ...run, ...over } as never;
+      await click("Verify");
+      return wrapper.text();
+    };
+    for (const state of ["failed", "cancelled"]) {
+      expect(await look({ state, hasReport: false })).not.toMatch(/nothing found|No finding/);
+      expect(wrapper.text()).toContain("no report");
+      button("Run a quick audit");
+    }
+    expect(await look({ state: "running", hasReport: false })).not.toMatch(/nothing found|No finding/);
+    button("Watch the audit");
+    expect(await look({ state: "completed", hasReport: true })).toContain("No finding");
+    button("Open the report");
+  });
+
+  test("the focus goes to an answer only for the person who waited for it", async () => {
+    let answer = () => {};
+    await open();
+    await click("Choose where to start");
+    const real = bridge.repositoryPreview.bind(bridge);
+    bridge.repositoryPreview = async (...args) => {
+      await new Promise<void>((done) => {
+        answer = done;
+      });
+      return real(...args);
+    };
+    const field = () => wrapper.get("#setup-base").element as HTMLInputElement;
+    wrapper
+      .findAll("details")
+      .find((d) => d.text().startsWith("Base branch"))
+      ?.element.setAttribute("open", "");
+    (button("Preview the files").element as HTMLElement).focus();
+    await button("Preview the files").trigger("click");
+    field().focus();
+    await wrapper.get("#setup-base").setValue("rel");
+    answer();
+    await settle();
+    expect(document.activeElement).toBe(field());
+    // Emptied again, the field is still there under the cursor.
+    await wrapper.get("#setup-base").setValue("");
+    await settle();
+    expect(document.activeElement).toBe(field());
+    expect((field().closest("details") as HTMLDetailsElement).open).toBe(true);
+  });
+
+  test("a new commit takes the plan away and says so; a merged setup is called no draft", async () => {
+    await open();
+    await click("Choose where to start");
+    await click("Preview the files");
+    (bridge.state.onboarding as ReturnType<typeof fakeOnboarding>).setup.head = "d".repeat(40);
+    await click("Read again");
+    expect(wrapper.text()).toContain("There is a new commit since you looked at the plan");
+    await click("Preview the files");
+    await click(/^Write/);
+    expect(wrapper.text()).toContain("They are a local draft");
+    (bridge.state.onboarding as ReturnType<typeof fakeOnboarding>).setup.onBase = true;
+    await click("Read again");
+    expect(wrapper.text()).not.toContain("local draft");
   });
 
   test("Codex is told who writes its skills; an agent after the setup is told not to set up again", async () => {

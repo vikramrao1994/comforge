@@ -128,7 +128,7 @@ function shim(arm: string, name: string) {
   const file = path.join(bin, "comforge");
   writeFileSync(
     file,
-    `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\nexec node '${program(arm)}' "$@"\n`,
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\nprintf '%s\\n' "\${CODEX_SANDBOX:-none}" >> '${log}.sandbox'\nexec node '${program(arm)}' "$@"\n`,
   );
   chmodSync(file, 0o755);
   return { bin, log };
@@ -168,8 +168,9 @@ const command = (client: string, text: string, dir: string, session: string | nu
             "resume",
             session,
             "--ignore-user-config",
-            "-s",
-            "workspace-write",
+            // `resume` has no -s; the same restricted mode, named as a setting.
+            "-c",
+            'sandbox_mode="workspace-write"',
             "--json",
             text,
           ]
@@ -435,6 +436,15 @@ async function run(w: Wanted) {
     toolCalls: total((t) => t.tools),
     permissionRefusals: total((t) => t.refusals),
     comforgeCalls: said.length,
+    /** Codex only: the calls that ran inside its sandbox, of all it made. */
+    callsInSandbox:
+      w.client === "codex" && existsSync(`${log}.sandbox`)
+        ? `${
+            readFileSync(`${log}.sandbox`, "utf8")
+              .split("\n")
+              .filter((l) => l && l !== "none").length
+          }/${said.length}`
+        : null,
     setup: { config: has("comforge.config.json"), policies, skills: installed },
     existingFilesKept: `${kept}/${Object.keys(expected).length}`,
     unexpectedFiles: unexpected,

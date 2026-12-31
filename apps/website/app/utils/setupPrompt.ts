@@ -83,6 +83,8 @@ export const MCP_REFERENCE = `${DOCS_ORIGIN}/docs/api/mcp`;
 
 /** The minimal profile: the smallest useful setup. */
 const MINIMAL = ["validation", "agent-skills"];
+/** The capabilities that `agent install` writes files for. */
+const FOR_AGENT = ["agent-skills", "mcp", "agent-hooks"];
 const POLICY_IDS = ["architecture", "hygiene", "security"];
 
 const agentOf = (catalog: AdoptionData, id: string) => catalog.agents.find((a) => a.id === id);
@@ -227,12 +229,18 @@ function pathPrompt(options: PromptOptions, path: AdoptionData["paths"][number],
     "Install the Comforge CLI as the installation documentation describes, pinned to an exact version.",
   ];
   if (commandReleased(catalog, "onboarding")) {
-    const agents = client ? ` --agents ${client}` : "";
+    const agents = client ? ` --agents ${client}` : withAgent ? " --agents none" : "";
     steps.push(
       "Run `comforge onboarding inspect` and tell me what it found, what is already set up and what it recommends.",
-      `Run \`comforge onboarding plan --profile ${path.id}${agents}${languages}\`. Show me every file it writes, keeps or leaves for my decision, and every open question. Ask me whether to apply this plan, then end your turn. Nothing is written before I answer.`,
+      `Run \`comforge onboarding plan --profile ${path.id}${agents}${languages}\`. Show me every file it writes, keeps or leaves for my decision, what the configuration will run, and every open question. ${client === "codex" ? "Read its status before you ask (next step)." : "Ask me whether to apply this plan, then end your turn."} Nothing is written before I answer.`,
+      ...(client === "codex"
+        ? [
+            "Your sandbox protects `.agents`, `.codex` and `.git`, so expect the status `assisted-required`. Then show me the printed command together with the plan and end your turn: if I agree, I run it in a terminal of my own in this folder and tell you. Do not run it yourself first, do not ask for wider permissions, and do not write the files another way. With the status `ready-to-apply-local` instead, ask me, end your turn, and run that command after my yes.",
+          ]
+        : [
       "When I say yes to that plan, go on at once: run the `comforge onboarding apply ... --expect-digest ... --execute` command that the plan printed. My yes covers exactly that plan, so do not ask a second time. If it answers `stale`, make the plan again, show me what is different and ask.",
-      `${client === "codex" ? "In Codex, expect the status `assisted-required`: your sandbox protects `.agents`, `.codex` and `.git`" : "If the plan's status is `assisted-required`, your sandbox protects a place"}. Then give me the printed command for a terminal of my own in this folder, and end your turn. When I say it ran, go on with the next step. Do not ask for wider permissions, and do not write the files another way.`,
+            "If the plan's status is `assisted-required`, your sandbox protects a place. Then show me the printed command together with the plan and end your turn: if I agree, I run it in a terminal of my own in this folder. When I say it ran, go on with the next step. Do not ask for wider permissions, and do not write the files another way.",
+          ]),
       "Run `comforge onboarding inspect` again: its status is now `applied-local-draft`. Tell me what was written and what is still open.",
     );
   } else {
@@ -250,9 +258,9 @@ function pathPrompt(options: PromptOptions, path: AdoptionData["paths"][number],
     steps.push('Run `comforge orient --task "<what I work on next>"` and check that you can use what it returns.');
   if (commandReleased(catalog, "audit"))
     steps.push(
-      "Run a first quick audit: `comforge audit plan --mode quick`, then `comforge audit run --plan-id <ID>` and `comforge audit report --run-id <ID>`. It reads one commit and runs no test. Report the findings with their files, and what was not checked.",
+      "Run a first quick audit: `comforge audit plan --mode quick`, then `comforge audit run --plan-id <ID>` and `comforge audit report --run-id <ID>`. It reads the last commit and runs no test, so findings about the setup itself are expected until I commit it. If it answers `NOT_WRITABLE`, set `XDG_STATE_HOME` to a new directory in your own temporary folder for all three commands. Report the findings with their files, and what was not checked.",
     );
-  if (options.connection === "remote") steps.push(remoteSection().join("\n"));
+  if (withAgent && options.connection === "remote") steps.push(remoteSection().join("\n"));
   steps.push(
     `Run \`comforge doctor\` and stop there: the setup is a local draft until the owner reviews it and merges it to the base branch.${delivery ? " Governed delivery also needs the owner's `security.authorization` there; until then every GitHub write is refused." : ""}`,
   );
@@ -261,7 +269,7 @@ function pathPrompt(options: PromptOptions, path: AdoptionData["paths"][number],
     `- Onboarding guide: ${ONBOARDING_GUIDE}`,
     `- Installation: ${INSTALL_GUIDE}`,
     "",
-    `Path: ${path.label}. ${path.summary}`,
+    `Path: ${path.label}. ${withAgent && !client ? "Assurance, and your agent works with the comforge command directly: Comforge installs no skills or MCP server for it." : path.summary}`,
     `Repository: ${options.repo === "new" ? "new, possibly still empty" : "existing; keep its conventions, files and validation commands"}.`,
     `Language: ${language ? language.label : "detect it from the repository's files"}.`,
     ...(withAgent
@@ -310,6 +318,7 @@ export function renderPrompt(options: PromptOptions, catalog: AdoptionData): str
           .join(",") || null;
   const languageFlag =
     options.repo === "new" && language && onboardingCli ? ` --language ${language.id}` : "";
+  const governed = options.profile === "custom" && setup.some((c) => c.id === "governed-delivery") ? " --governed" : "";
   const policyFlag = policies ? ` --policies ${policies}` : "";
 
   const lines: string[] = [];
@@ -327,16 +336,16 @@ export function renderPrompt(options: PromptOptions, catalog: AdoptionData): str
     "1. Inspect the repository first: languages, manifests, build and test commands, CI and any existing Comforge files. Do not run a script you have not read.",
     "2. Install the Comforge CLI as the installation documentation describes, pinned to an exact version.",
     "3. Run `comforge doctor` and read what it reports.",
-    `4. Run \`comforge init${languageFlag}${policyFlag}\` to preview the configuration${policies ? " and the proposed policies" : ""}. Review the preview, then rerun the same command with \`--write\`.`,
+    `4. Run \`comforge init${languageFlag}${policyFlag}${governed}\` to preview the configuration${policies ? " and the proposed policies" : ""}. Show me the preview, then stop and wait for my answer. Only after I agreed, rerun the same command with \`--write\`.`,
   );
   if (options.repo === "new" && language && !onboardingCli)
     lines.push(
       `   If the repository has no ${language.label} files yet, add them first or set validation.commands by hand.`,
     );
   let step = 5;
-  if (agent?.integration)
+  if (agent?.integration && (options.profile !== "custom" || all.some((c) => FOR_AGENT.includes(c.id))))
     lines.push(
-      `${step++}. Run \`comforge agent install --client ${agent.id}\` to preview the agent integration, then rerun it with \`--write\`.`,
+      `${step++}. Run \`comforge agent install --client ${agent.id}\` to preview the agent integration, and rerun it with \`--write\` after I agreed to it.`,
     );
   if (options.profile === "recommended") {
     lines.push(
