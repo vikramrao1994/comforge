@@ -99,6 +99,7 @@ export {
   openContext,
 } from "./context.ts";
 export { CliError, ERROR_CODES, type ErrorCode, EXIT, type ExitStatus } from "./errors.ts";
+export { ghHost, requirePublicApi } from "./github.ts";
 export { type HostPolicy, type ResolvedHost, resolveHost } from "./host.ts";
 export {
   type Availability,

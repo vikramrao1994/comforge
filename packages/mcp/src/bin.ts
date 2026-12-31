@@ -21,7 +21,7 @@
  * dispatch tools from a dispatch receiver's store (needs the optional `@comforge/dispatch`).
  */
 import path from "node:path";
-import { assumedBase, defaultRuntime, establishedBase } from "@comforge/cli";
+import { assumedBase, defaultRuntime, establishedBase, ghHost } from "@comforge/cli";
 import { PROFILES, type Profile, TOOLSET_NAMES, type Toolset } from "./contracts.ts";
 import { createStoreDispatch } from "./dispatchStore.ts";
 import type { RepositoryBinding } from "./host.ts";
@@ -109,12 +109,16 @@ const runtime = (b: RepositoryBinding) => ({ ...base, cwd: b.root });
 function trackerReads(): { available: true } | { available: false; reason: string } {
   if (offline) return { available: false, reason: "the server was started with --offline" };
   for (const dir of bindings.map((b) => b.root)) {
-    const source = trusted(dir)?.security.credentials;
-    if (!source) return { available: false, reason: "no trusted configuration" };
+    const config = trusted(dir);
+    const source = config?.security.credentials;
+    if (!config || !source) return { available: false, reason: "no trusted configuration" };
     const ok =
       source.source === "env"
         ? Boolean(base.env[source.variable])
-        : base.run("gh", ["auth", "token"], { cwd: dir, timeoutMs: 15_000 }).status === 0;
+        : base.run("gh", ["auth", "token", "--hostname", ghHost(config.repository.apiOrigin)], {
+            cwd: dir,
+            timeoutMs: 15_000,
+          }).status === 0;
     if (!ok)
       return { available: false, reason: "no GitHub credential resolves for this repository" };
   }

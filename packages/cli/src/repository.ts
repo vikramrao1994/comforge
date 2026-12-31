@@ -113,7 +113,11 @@ export function trustedConfigAt(
     throw new CliError(
       "config-missing",
       `${CONFIG_FILE} is not committed at ${revision}; the owner merges it first (comforge init writes it)`,
-      { revision },
+      {
+        revision,
+        action:
+          "comforge doctor says where the setup stands; the configuration has to be merged to the base branch",
+      },
     );
   const config = parseConfig(r.stdout, `${CONFIG_FILE} at ${revision.slice(0, 12)}`);
   established.add(config);
@@ -195,6 +199,18 @@ export const checkoutDir = (config: ComforgeConfig, root: string, initiative: In
 /** Fetches `<remote>/<baseBranch>` into the primary and returns its commit. */
 export function fetchBase(rt: Runtime, root: string, config: ComforgeConfig): string {
   const { remote, baseBranch } = config.repository;
+  // Before the first word with the remote: an address from a commit would already be the wrong one.
+  const included = addressInTree(rt, root);
+  if (included)
+    fail(
+      "untrusted-config-change",
+      `${included}, a file of the working tree, says where a remote is; a commit could change that`,
+      {
+        reason: "REMOTE_IN_TREE",
+        action:
+          "move remote and url settings out of the included file: git config --local --get-regexp include",
+      },
+    );
   // Git takes a name that is no remote for a path, and a commit can bring a repository along.
   if (!gitRun(rt, root, ["remote"]).stdout.split("\n").includes(remote))
     fail(
@@ -211,7 +227,23 @@ export function fetchBase(rt: Runtime, root: string, config: ComforgeConfig): st
     remote,
     `+refs/heads/${baseBranch}:refs/remotes/${remote}/${baseBranch}`,
   ]);
-  if (fetched.status !== 0 && /couldn't find remote ref/i.test(fetched.stderr))
+  if (fetched.status !== 0 && /couldn't find remote ref/i.test(fetched.stderr)) {
+    // Not a first adoption but a renamed branch: pushing the old name again would only bring it back.
+    const known = learnDefaultBranch(rt, root) ? baseSource(rt, root, config.repository) : null;
+    if (
+      known &&
+      known.defaultBranchNames !== null &&
+      !known.defaultBranchNames.includes("(no valid")
+    )
+      fail(
+        "untrusted-config-change",
+        `${remote} has no branch ${baseBranch}; its default branch names ${known.defaultBranchNames} as the trusted base`,
+        {
+          reason: "BASE_AMBIGUOUS",
+          bases: { checkout: known.base, defaultBranch: known.defaultBranchNames },
+          action: "switch to a checkout of that branch, or bring its configuration into this one",
+        },
+      );
     // An empty repository, or a base branch not pushed yet: the first run of every adoption.
     fail(
       "config-missing",
@@ -225,6 +257,7 @@ export function fetchBase(rt: Runtime, root: string, config: ComforgeConfig): st
         ],
       },
     );
+  }
   if (fetched.status !== 0)
     fail("git-failed", `git fetch failed: ${fetched.stderr.trim().slice(0, 300)}`, {
       args: [
@@ -319,18 +352,49 @@ export function baseSource(
 }
 
 /**
- * Asks the home remote which branch is its default one, and fetches it: the clone may never have known it, or
- * the owner renamed it since. The remote's answer is written where Git itself keeps it.
+ * Asks the home remote which branch is its default one now, and fetches it. What the clone remembers is not
+ * enough: the owner can have renamed the branch, and anybody who pushes can make one of the old name. The
+ * answer is written where Git itself keeps it. False: there was no answer.
  */
-function learnDefaultBranch(rt: Runtime, root: string): void {
+function learnDefaultBranch(rt: Runtime, root: string): boolean {
   const home = homeRemote(rt, root);
-  if (!home) return;
+  if (!home) return false;
   const asked = gitRun(rt, root, ["ls-remote", "--symref", home, "HEAD"]);
   const branch = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(asked.stdout)?.[1];
-  if (asked.status !== 0 || !branch) return;
+  if (asked.status !== 0 || !branch) return false;
   const ref = `refs/remotes/${home}/${branch}`;
-  if (gitRun(rt, root, ["fetch", "--quiet", home, `+refs/heads/${branch}:${ref}`]).status === 0)
-    gitRun(rt, root, ["symbolic-ref", `refs/remotes/${home}/HEAD`, ref]);
+  return (
+    gitRun(rt, root, ["fetch", "--quiet", home, `+refs/heads/${branch}:${ref}`]).status === 0 &&
+    gitRun(rt, root, ["symbolic-ref", `refs/remotes/${home}/HEAD`, ref]).status === 0
+  );
+}
+
+/** Where a remote is, said by a file of the working tree: a commit could say it, through an include. */
+function addressInTree(rt: Runtime, root: string): string | null {
+  const r = gitRun(rt, root, [
+    "config",
+    "--show-origin",
+    "--includes",
+    "-z",
+    "--get-regexp",
+    "^(remote|url)\\.",
+  ]);
+  if (r.status !== 0) return null;
+  const gitDir = realpathSync(
+    path.resolve(root, gitRun(rt, root, ["rev-parse", "--git-common-dir"]).stdout.trim()),
+  );
+  const fields = r.stdout.split("\0");
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const file = /^file:(.*)$/s.exec(fields[i] as string)?.[1];
+    if (!file) continue;
+    let at = path.resolve(root, file);
+    try {
+      at = realpathSync(at);
+    } catch {}
+    const inside = (dir: string) => at.startsWith(dir + path.sep);
+    if (inside(realpathSync(root)) && !inside(gitDir)) return path.relative(realpathSync(root), at);
+  }
+  return null;
 }
 
 /**
@@ -338,47 +402,98 @@ function learnDefaultBranch(rt: Runtime, root: string): void {
  * no credential goes where it says. Work that already started keeps its base (`loadInitiative`).
  */
 function requireOneBase(rt: Runtime, root: string, trusted: ComforgeConfig): void {
-  const vouched = (s: BaseSource) => s === "default-branch" || s === "confirmed";
-  if (vouched(baseSource(rt, root, trusted.repository).source)) return;
-  learnDefaultBranch(rt, root);
+  const confirm = (base: string) => `git config --local --add ${CONFIRMED_BASE_KEY} ${base}`;
+  // The owner's word in this clone needs no remote; everything else is asked for now.
+  if (baseSource(rt, root, trusted.repository).source === "confirmed") return;
+  const answered = learnDefaultBranch(rt, root);
   const { source, base, defaultBranchNames } = baseSource(rt, root, trusted.repository);
-  if (vouched(source)) return;
-  const confirm = `git config --local --add ${CONFIRMED_BASE_KEY} ${base}`;
-  if (source === "unknown")
+  if (source === "confirmed" || (answered && source === "default-branch")) return;
+  if (!answered || source === "unknown") {
+    const home = homeRemote(rt, root);
     fail(
       "untrusted-config-change",
-      `nothing vouches for ${base} as the trusted base: the default branch of the remote this clone came from is not known`,
+      home
+        ? `nothing vouches for ${base} as the trusted base: ${home} did not say which branch is its default one`
+        : `nothing vouches for ${base} as the trusted base: this clone has several remotes, and none is called origin`,
       {
         reason: "BASE_UNKNOWN",
         bases: { checkout: base, defaultBranch: null },
-        action: `git remote set-head origin --auto, where the remote can be reached; or the owner confirms this base in this clone: ${confirm}`,
+        action: home
+          ? `try again where ${home} can be reached; or the owner confirms this base in this clone: ${confirm(base)}`
+          : `the owner confirms this base in this clone: ${confirm(base)}`,
       },
     );
+  }
   fail(
     "untrusted-config-change",
     `two branches are named as the trusted base: ${base} by this checkout, ${defaultBranchNames} by the remote's default branch`,
     {
       reason: "BASE_AMBIGUOUS",
       bases: { checkout: base, defaultBranch: defaultBranchNames },
-      action: `the owner decides: ${confirm} confirms it in this clone (a release branch with a base of its own); otherwise make the two agree on the default branch`,
+      action: `the owner decides: ${confirm(base)} confirms it in this clone (a release branch with a base of its own); otherwise make the two agree on the default branch, or switch to a checkout of it`,
     },
   );
 }
 
 /**
- * For a server that has no working configuration to start from: the base that the home remote's default
- * branch names, as last fetched, if that base names itself. Null: nothing vouches. `ask`: where the clone
- * does not know that branch, the remote is asked for it, as before anything that uses a credential.
+ * For a server that has no working configuration to start from. First a base that the owner confirmed in
+ * this clone: the one the checkout's commit names, or the only one. Then the one that the home remote's
+ * default branch names. Either has to name itself. Null: nothing vouches. `ask`: the remote is asked for its
+ * default branch now, as before anything that uses a credential; without an answer nothing vouches.
  */
 export function establishedBase(
   rt: Runtime,
   root: string,
   options: { ask?: boolean } = {},
 ): { config: ComforgeConfig; ref: string } | null {
-  const found = establishedHere(rt, root);
-  if (found || !options.ask) return found;
-  learnDefaultBranch(rt, root);
-  return establishedHere(rt, root);
+  if (options.ask && addressInTree(rt, root)) return null;
+  const read = (at: string): ComforgeConfig | null => {
+    const r = gitRun(rt, root, ["show", `${at}:${CONFIG_FILE}`]);
+    return r.status === 0 ? parseConfig(r.stdout, CONFIG_FILE) : null;
+  };
+  const nameOf = (c: ComforgeConfig) => `${c.repository.remote}/${c.repository.baseBranch}`;
+  const itself = (base: string) => {
+    const ref = `refs/remotes/${base}`;
+    const config = read(ref);
+    return config && nameOf(config) === base ? { config: establish(config), ref } : null;
+  };
+  const said = gitRun(rt, root, ["config", "--local", "--get-all", CONFIRMED_BASE_KEY]);
+  const confirmed = said.status === 0 ? said.stdout.split("\n").filter(Boolean) : [];
+  if (confirmed.length > 0) {
+    let here: string | null = null;
+    try {
+      const own = read("HEAD");
+      here = own && nameOf(own);
+    } catch {}
+    const chosen =
+      here && confirmed.includes(here) ? here : confirmed.length === 1 ? confirmed[0] : null;
+    const found = chosen ? itself(chosen) : null;
+    // A checkout of another base than the confirmed one is judged by the default branch below.
+    if (found && (here === null || here === chosen)) return found;
+  }
+  if (options.ask && !learnDefaultBranch(rt, root)) return null;
+  const home = homeRemote(rt, root);
+  // Only where Git itself points to another branch: a branch that is called HEAD says nothing.
+  const head = home
+    ? gitRun(rt, root, ["symbolic-ref", "--quiet", `refs/remotes/${home}/HEAD`]).stdout.trim()
+    : "";
+  const first = head ? read(head) : null;
+  if (!first) return null;
+  const { remote, baseBranch } = first.repository;
+  if (options.ask && remote === home && head !== `refs/remotes/${home}/${baseBranch}`)
+    gitRun(rt, root, [
+      "fetch",
+      "--quiet",
+      remote,
+      `+refs/heads/${baseBranch}:refs/remotes/${remote}/${baseBranch}`,
+    ]);
+  // On its way to the base branch the first time: the default branch's own copy counts until it is there.
+  return (
+    itself(nameOf(first)) ??
+    (read(`refs/remotes/${nameOf(first)}`) === null
+      ? { config: establish(first), ref: head }
+      : null)
+  );
 }
 /**
  * What a clone that does not know its remote's default branch can still read here: `main` of its remote, if
@@ -397,24 +512,6 @@ export function assumedBase(rt: Runtime, root: string): ComforgeConfig | null {
   return config?.repository.remote === home && config.repository.baseBranch === "main"
     ? config
     : null;
-}
-function establishedHere(
-  rt: Runtime,
-  root: string,
-): { config: ComforgeConfig; ref: string } | null {
-  const home = homeRemote(rt, root);
-  const read = (ref: string): ComforgeConfig | null => {
-    const r = gitRun(rt, root, ["show", `${ref}:${CONFIG_FILE}`]);
-    return r.status === 0 ? parseConfig(r.stdout, CONFIG_FILE) : null;
-  };
-  const first = home ? read(`refs/remotes/${home}/HEAD`) : null;
-  if (!first) return null;
-  const ref = `refs/remotes/${first.repository.remote}/${first.repository.baseBranch}`;
-  const config = read(ref) ?? first;
-  const same =
-    config.repository.remote === first.repository.remote &&
-    config.repository.baseBranch === first.repository.baseBranch;
-  return same ? { config: establish(config), ref } : null;
 }
 /** What the owner confirmed and the default branch, carried into a checkout made from this clone. */
 export function carryBase(rt: Runtime, from: string, to: string, remote: string): void {

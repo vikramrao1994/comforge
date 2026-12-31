@@ -21,6 +21,7 @@ import {
   createLifecycleServices,
   createRemoteGovernance,
   decisionFacts,
+  ghHost,
   type LifecycleServices,
   type Orientation,
   type OrientationInput,
@@ -28,6 +29,7 @@ import {
   projectOrientation,
   type RemoteGovernance,
   type Runtime,
+  requirePublicApi,
   reviewProtocol,
   type ServiceResult,
   specificationProtocol,
@@ -206,7 +208,10 @@ function readToken(c: CallContext, config: ComforgeConfig): string {
   else if (config.security.credentials.source === "env")
     token = rt.env[config.security.credentials.variable];
   else {
-    const r = rt.run("gh", ["auth", "token"], { cwd: rt.cwd, timeoutMs: 15_000 });
+    const r = rt.run("gh", ["auth", "token", "--hostname", ghHost(config.repository.apiOrigin)], {
+      cwd: rt.cwd,
+      timeoutMs: 15_000,
+    });
     token = r.status === 0 ? r.stdout.trim() : undefined;
   }
   if (!token)
@@ -265,6 +270,11 @@ const GOVERNANCE_COMMAND: Partial<Record<ToolName, RemoteGovernanceCommand>> = {
  */
 async function artifactAccess(c: CallContext, write: boolean): Promise<ArtifactAccess> {
   const { config } = await evidence(c);
+  try {
+    requirePublicApi(config.repository.apiOrigin);
+  } catch (error) {
+    throw new ToolRefusal("config-invalid", (error as Error).message, 2);
+  }
   const repository = `${config.repository.owner}/${config.repository.name}`;
   if (write) {
     if (!config.security.capabilities.includes("artifacts:write"))

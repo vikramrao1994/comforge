@@ -22,7 +22,7 @@ generated tables are authoritative for the code lists: [CLI](inventory/cli-error
 | `config-missing` | 2 | no `comforge.config.json` on the base branch | commit and push it to the base branch |
 | `config-invalid` | 2 | the configuration fails the schema, or a required section is missing for this command | `comforge schema config`; `comforge doctor` |
 | `unsupported-platform` | 2 | Windows | run on macOS or Linux (WSL counts as Linux) |
-| `untrusted-config-change` | 1 | the candidate changes a trusted configuration section; or, with `detail.reason` (cli 0.32.0+), two branches are named as the base (`BASE_AMBIGUOUS`) or the remote is none of this clone (`REMOTE_UNKNOWN`) | revert it in the initiative; the owner merges such a change separately. With a reason: `detail.action` says what the owner decides |
+| `untrusted-config-change` | 1 | the candidate changes a trusted configuration section; or, with `detail.reason` (cli 0.32.0+), two branches are named as the base (`BASE_AMBIGUOUS`) nothing vouches for the base (`BASE_UNKNOWN`), or the remote is none of this clone or its address comes from a commit (`REMOTE_UNKNOWN`, `REMOTE_IN_TREE`) | revert it in the initiative; the owner merges such a change separately. With a reason: `detail.action` says what the owner decides |
 | `not-found` | 1 | no such initiative, issue, pull request or file | check the id; `comforge status` |
 | `conflict` | 1 | another process holds the initiative, a branch or PR already exists, or a concurrent change won | wait and rerun; use `revise` or a phase |
 | `stale` | 1 | the issue is closed, the pull request moved, or a recorded state is older than required | re-read; start a new phase or attempt |

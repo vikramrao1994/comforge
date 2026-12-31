@@ -127,7 +127,8 @@ git config --local --add comforge.confirmedBase origin/release/1.x
 ```
 
 No commit can set that. Only the remote this clone came from decides; a fork added as a second remote
-does not vouch for itself. A clone that does not know the default branch asks the remote once. A default
+does not vouch for itself. Comforge asks that remote for its default branch each
+time before it uses a credential or starts governed work, so a renamed branch counts at once. A default
 branch without a configuration counts as another name too: confirm the base in the same way, or merge the setup there.
 
 An existing value, policy or edited skill is never replaced. `apply` prints the `git add` for what it

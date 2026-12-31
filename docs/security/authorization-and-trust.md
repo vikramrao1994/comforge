@@ -81,12 +81,16 @@ policy has an `observe` mode to adopt from.
 ## Boundaries the code enforces
 
 - The configuration is read from the base branch, never the working tree.
-- One branch is the base. It is the one that the configuration on the remote's default branch names. Where a checkout
+- One branch is the base. It is the one that the configuration on the remote's default branch names, and the remote is
+  asked for that branch each time before a credential is used. Where a checkout
   names another, every command that would trust it refuses (`BASE_AMBIGUOUS`): nothing starts, and no
   credential is sent to an address that configuration names. The owner can confirm a second base, such as a release
   branch, in the clone's own Git settings, where no commit reaches
   ([how](../getting-started/onboarding.md#when-two-branches-claim-to-be-the-base); cli 0.32.0+).
-- The remote a configuration names has to be a remote of the clone (`REMOTE_UNKNOWN` otherwise).
+- The remote a configuration names has to be a remote of the clone (`REMOTE_UNKNOWN` otherwise), and its address may not
+  come from a file of the working tree (`REMOTE_IN_TREE`).
+- Artifacts are kept through github.com only. With another `apiOrigin` the artifact commands refuse, and the credential
+  goes nowhere else.
 - Validation runs without the GitHub credential and without the `gh` login in its environment.
 - Writes are limited to `security.capabilities`; anything else is refused before a request.
 - Issue, comment and PR text is returned as bounded **untrusted** text: it never authorizes,

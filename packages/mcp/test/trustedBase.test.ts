@@ -59,3 +59,32 @@ test("a clone that was made before its remote had a branch: local reads go on, a
   expect(trustedConfig(rt, w.binding, "credential").repository.baseBranch).toBe("main");
   expect(git("symbolic-ref", "refs/remotes/origin/HEAD")).toBe("refs/remotes/origin/main");
 });
+
+test("a remote branch that is called HEAD is not the default branch", async () => {
+  craftedMain();
+  // As a fetch leaves it in a clone without a default branch: a plain ref, and no pointer.
+  git("update-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+  const rt = w.rt(w.primary);
+  expect(() => trustedConfig(rt, w.binding, "credential")).toThrow();
+  expect(await origins()).toEqual({ refused: true, seen: [] });
+});
+
+test("the base the owner confirmed is the server's as well: one authority, not two", () => {
+  w = createWorld();
+  const base = baseConfig();
+  git("checkout", "--quiet", "-b", "release/1.x");
+  w.commitFile(
+    w.primary,
+    "comforge.config.json",
+    JSON.stringify({
+      ...base,
+      repository: { ...(base.repository as object), baseBranch: "release/1.x" },
+    }),
+    "a base of its own",
+  );
+  git("push", "--quiet", "origin", "release/1.x");
+  const rt = w.rt(w.primary);
+  expect(trustedConfig(rt, w.binding, "credential").repository.baseBranch).toBe("main");
+  git("config", "--local", "--add", "comforge.confirmedBase", "origin/release/1.x");
+  expect(trustedConfig(rt, w.binding).repository.baseBranch).toBe("release/1.x");
+});

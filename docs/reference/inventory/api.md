@@ -1228,7 +1228,8 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `discussionProtocol` | function | The discussion-comment wire format, bound to the trusted configuration. |
 | `doctor` | function | — |
 | `draftRemediation` | function | — |
-| `establishedBase` | function | For a server that has no working configuration to start from: the base that the home remote's default branch names, as last fetched, if that base names itself. |
+| `establishedBase` | function | For a server that has no working configuration to start from. |
+| `ghHost` | function | The host whose login `gh` gives for an API origin. |
 | `governanceCommands` | constant | The same commands over a supplied governance context (a checkout-free host). |
 | `init` | function | — |
 | `intentClasses` | function | The classes in force: the defaults, with a repository's additions and replacements merged. |
@@ -1248,6 +1249,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `pullRequests` | function | — |
 | `recover` | function | — |
 | `renderHuman` | function | Human rendering: the result's scalar fields, one per line; nested values as compact JSON. |
+| `requirePublicApi` | function | Artifacts are kept through GitHub's public API only; a token of another host is not for it. |
 | `resolveHost` | function | — |
 | `reviewProtocol` | function | — |
 | `revise` | function | — |

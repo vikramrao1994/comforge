@@ -187,6 +187,19 @@ export const repositoryOf = (b: RepositoryBinding) => ({
   commonDir: b.commonDir ?? `${b.root}/.git`,
 });
 
+/** The remote's answer holds for a minute: a session that reads ten issues asks once, not ten times. */
+const ANSWER_MS = 60_000;
+const answers = new Map<string, { at: number; config: ComforgeConfig }>();
+function askedBase(rt: Runtime, root: string): ComforgeConfig | null {
+  const before = answers.get(root);
+  const now = Date.now();
+  if (before && now - before.at < ANSWER_MS) return before.config;
+  answers.delete(root);
+  const config = establishedBase(rt, root, { ask: true })?.config ?? null;
+  if (config) answers.set(root, { at: now, config });
+  return config;
+}
+
 /**
  * The configuration at the base branch's remote-tracking ref: what @comforge/cli trusts.
  * The working tree's copy is ignored. It must name the binding's repository.
@@ -210,8 +223,9 @@ export function trustedConfig(
   let config: ComforgeConfig;
   try {
     const found =
-      establishedBase(rt, binding.root, { ask: use === "credential" })?.config ??
-      (use === "read" ? assumedBase(rt, binding.root) : null);
+      use === "credential"
+        ? askedBase(rt, binding.root)
+        : (establishedBase(rt, binding.root)?.config ?? assumedBase(rt, binding.root));
     if (!found)
       return refused(
         "config-missing",
