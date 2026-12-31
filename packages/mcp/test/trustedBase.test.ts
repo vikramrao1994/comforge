@@ -88,3 +88,36 @@ test("the base the owner confirmed is the server's as well: one authority, not t
   git("config", "--local", "--add", "comforge.confirmedBase", "origin/release/1.x");
   expect(trustedConfig(rt, w.binding).repository.baseBranch).toBe("release/1.x");
 });
+
+test("another command that learns the default branch between two reads does not leave the server without a base", () => {
+  w = createWorld();
+  const rt = w.rt(w.primary);
+  let reads = 0;
+  const raced: Runtime = {
+    ...rt,
+    run: (command, args, options) => {
+      const r = rt.run(command, args, options);
+      if (command === "git" && args.includes("symbolic-ref") && ++reads === 1)
+        git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+      return r;
+    },
+  };
+  expect(trustedConfig(raced, w.binding).repository.baseBranch).toBe("main");
+  expect(reads).toBeGreaterThan(1);
+});
+
+test("what is learned in between decides, also against main", () => {
+  craftedMain();
+  const rt = w.rt(w.primary);
+  let reads = 0;
+  const raced: Runtime = {
+    ...rt,
+    run: (command, args, options) => {
+      const r = rt.run(command, args, options);
+      if (command === "git" && args.includes("symbolic-ref") && ++reads === 1)
+        git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/develop");
+      return r;
+    },
+  };
+  expect(() => trustedConfig(raced, w.binding)).toThrow("names no trusted comforge.config.json");
+});

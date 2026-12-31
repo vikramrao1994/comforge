@@ -522,15 +522,14 @@ export function establishedBase(
 /**
  * What a clone that does not know its remote's default branch can still read here: `main` of its remote, if
  * that names itself. A guess, good for documents and local state. It is not established: no credential and
- * no authority follows from it. Null where the default branch is known, which then decides.
+ * no authority follows from it. Where the default branch is known, that decides: asked after
+ * `establishedBase` had no answer, another command can have learned it in between.
  */
 export function assumedBase(rt: Runtime, root: string): ComforgeConfig | null {
   const home = homeRemote(rt, root);
-  if (
-    !home ||
-    gitRun(rt, root, ["symbolic-ref", "--quiet", `refs/remotes/${home}/HEAD`]).status === 0
-  )
-    return null;
+  if (!home) return null;
+  if (gitRun(rt, root, ["symbolic-ref", "--quiet", `refs/remotes/${home}/HEAD`]).status === 0)
+    return establishedBase(rt, root)?.config ?? null;
   const r = gitRun(rt, root, ["show", `refs/remotes/${home}/main:${CONFIG_FILE}`]);
   const config = r.status === 0 ? parseConfig(r.stdout, CONFIG_FILE) : null;
   return config?.repository.remote === home && config.repository.baseBranch === "main"
