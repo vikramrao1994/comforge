@@ -359,9 +359,7 @@ describe("what a person has is kept or named", () => {
     expect(r.read(beside)).toBe("merged by hand\n");
     chmodSync(path.join(r.dir, file), 0o200);
     await update("--write");
-    expect(kinds(await r.makePlan("--profile", "connected"))[file]).toBe(
-      "conflict:SKILL_CUSTOMIZED",
-    );
+    expect(kinds(await r.makePlan("--profile", "connected"))[file]).toBe("conflict:NOT_READABLE");
     chmodSync(path.join(r.dir, file), 0o600);
     expect(r.read(file)).toBe("mine\n");
   });

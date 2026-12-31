@@ -80,9 +80,14 @@ export interface LocalState {
   credential: "present" | "absent" | "unknown";
 }
 
-/** There, as a file or anything else, also where it cannot be read. */
-export const present = (root: string, rel: string): boolean =>
-  lstatSync(path.join(root, rel), { throwIfNoEntry: false }) !== undefined;
+/** There, as a file or anything else, also where it cannot be read, or a file stands where its directory would be. */
+export const present = (root: string, rel: string): boolean => {
+  try {
+    return lstatSync(path.join(root, rel), { throwIfNoEntry: false }) !== undefined;
+  } catch {
+    return true;
+  }
+};
 
 export function readLocalState(
   given: Runtime,

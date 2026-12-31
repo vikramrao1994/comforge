@@ -1,0 +1,1098 @@
+{
+  "schema": "comforge-routing-holdout/v4",
+  "written": "2026-12-31",
+  "author": "independent agent, blind to the classifier",
+  "sealing": {
+    "sealedDigest": "c432b19c6e845d73acb63878632f90bf8108d484b611b7dc69bbe7f84ccd7590",
+    "classifier": "the digests in evidence/adoption-002/r1/routing.json",
+    "note": "Written blind before the classifier was changed, and opened once after it and the scoring script were frozen. Since then one word of one task was changed for the disclosure scan; the score is the same.",
+    "alsoAmongTheExamples": [
+      "add a dark mode toggle to the settings page",
+      "install docker on this machine",
+      "open a PR for this branch",
+      "install comforge here pls"
+    ]
+  },
+  "items": [
+    {
+      "id": "j001",
+      "task": "The rule is that only the gateway package may talk to the database. Is that actually true across all services at the moment?",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j002",
+      "task": "Our ADR says all timestamps are UTC but the invoice service writes local time. Correct the service.",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j003",
+      "task": "which directories should comforge index for us? our ADRs live in docs/architecture/decisions and not in the default place",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j004",
+      "task": "We have protobuf on the internal bus but plain JSON on the partner feed. What was the reasoning behind that split?",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j005",
+      "task": "who calls flushPendingWrites?",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j006",
+      "task": "Does my patch to the matchmaking code actually do everything ACME-518 asks for?",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j007",
+      "task": "Remind me what the memory benchmark write-up from the autumn found for jemalloc vs mimalloc.",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j008",
+      "task": "we apparently abandoned GraphQL subscriptions at some point. what went wrong with them",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j009",
+      "task": "before I refactor the scheduler: is there a record of us trying a priority queue there? I don't want to repeat a dead end",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j010",
+      "task": "ok im back from holiday. what's the situation with the auth service cutover",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j011",
+      "task": "what came out of the investigation into the March checkout outage",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j012",
+      "task": "review pull request 88, mostly the SQL",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j013",
+      "task": "We're going open source next month. Make sure nothing in the tree is sensitive: passwords, private keys, .env files.",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j014",
+      "task": "Does anything still use LegacyCsvReader, or is it dead code?",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j015",
+      "task": "I'd like to start using Comforge in this repo. What do I do first?",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j016",
+      "task": "What did last spring's penetration test conclude about our session cookies?",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j017",
+      "task": "add a dark mode toggle to the settings page",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j018",
+      "task": "I rewrote the interpolation in the Python resampler. Read through my edits and point out numerical problems, don't touch anything yet.",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j019",
+      "task": "I was pulled away on Tuesday in the middle of splitting the billing module. Which steps are done and which aren't?",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j020",
+      "task": "Did the accessibility audit two years ago flag the colour picker, or was it something else?",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j021",
+      "task": "what's the difference between a pull request and a merge request",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j022",
+      "task": "what made us drop support for Android 8",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j023",
+      "task": "Someone removed Comforge from the repo last month but its entries are still in .claude/settings.json and .mcp.json. Clean those up.",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j024",
+      "task": "do all our workflow files obey the rule about pinning actions to a commit hash?",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j025",
+      "task": "sanity check my last three commits pls, esp. the off by one stuff in pagination",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j026",
+      "task": "Get Comforge going in our Java monorepo, Claude Code and Codex should both be able to talk to it.",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j027",
+      "task": "Would the change I staged leak a file handle if the parser throws?",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j028",
+      "task": "Do the new tests in this changeset really cover the failure they claim to, or would they pass without the fix?",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j029",
+      "task": "i need an endpoint that returns the last 50 trades for an account, paginated",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j030",
+      "task": "Check whether the hotfix that's waiting for my approval contains anything unrelated to the login crash.",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j031",
+      "task": "The I2C read hangs forever if the sensor is unplugged; there should be a timeout of 20 ms.",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j032",
+      "task": "how does ACME-260 look at the moment, incl. whether the open questions in it got answered",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j033",
+      "task": "my branch got merged this morning, tidy up the worktree and the leftover branches",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j034",
+      "task": "I swapped the mutex for a RwLock in the last commit. Any chance that introduces a deadlock?",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j035",
+      "task": "help me prepare for a job interview, they will ask about import cycles and dependency injection",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j036",
+      "task": "Look for private certificates in the entire repository, the compliance people are asking.",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j037",
+      "task": "Someone told me the 15 second gRPC deadline came out of an incident. Which one, and what did we learn from it?",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j038",
+      "task": "The leaderboard shows the same player twice when scores tie. Make it stop.",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j039",
+      "task": "We decided yesterday to go with exponential backoff. Build it into the upload client, max five attempts.",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j040",
+      "task": "any dependency cycles between the crates in the workspace",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j041",
+      "task": "verify that no source file in the project is over the size limit from our policy",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j042",
+      "task": "compare feature/tax-rounding with main and list anything that would break existing invoices",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j043",
+      "task": "The reviewer complained that parseFrame allocates on every call. Rework it so it reuses one buffer.",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j044",
+      "task": "Which tables does the nightly job write to, and from which function?",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j045",
+      "task": "is there already a helper for parsing ISO durations somewhere in here",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j046",
+      "task": "which file registers the websocket handlers",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j047",
+      "task": "The ledger stores amounts as integers in minor units. I'd like the original rationale, not a description of the code.",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j048",
+      "task": "ship the search filter changes, they're finished and tested",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j049",
+      "task": "The spec for ACME-640 has nine acceptance criteria. Go through them one by one against the commits made for it.",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j050",
+      "task": "The work on the haptics API is accepted. Send it upstream and link the issue it resolves.",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j051",
+      "task": "continue with the Kotlin conversion of the settings screens",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j052",
+      "task": "explain what an architecture decision record is, I have never heard of it",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j053",
+      "task": "The push went through but creating the pull request failed with a 502. Get it over the line without making a duplicate.",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j054",
+      "task": "Is comforge.config.json valid as it stands? It was written for a much older version.",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j055",
+      "task": "What would be affected if I renamed the `tenant_key` column? Only list the usages.",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j056",
+      "task": "Let Comforge know that ticket ids look like ACME-123 in this project and not like plain numbers.",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j057",
+      "task": "what does the `reconcile` step in the operator do exactly",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j058",
+      "task": "list the classes implementing PaymentGateway",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j059",
+      "task": "Come up with five names for a mobile game about a lost lighthouse keeper.",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j060",
+      "task": "what does CORS mean, in simple terms",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j061",
+      "task": "can you look over what I just changed in the tokenizer before I show it to anyone",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j062",
+      "task": "Has anyone started on the rate limiter ticket or is it still untouched?",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j063",
+      "task": "Everything the review asked for is in. Update the existing pull request with my new commits.",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j064",
+      "task": "What still needs doing on ACME-1093 before it can go out?",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j065",
+      "task": "laptop crashed right while you were delivering the parser change. figure out what already reached the remote and complete the rest",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j066",
+      "task": "Let admins export the audit log as JSON from the dashboard.",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j067",
+      "task": "we no longer want Comforge in this project, take out everything it added",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j068",
+      "task": "I need to understand how a touch event travels from the driver to the UI thread in this firmware.",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j069",
+      "task": "get rid of the unwraps in the network layer and propagate proper errors",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j070",
+      "task": "You're taking over the BLE pairing task from another agent. Read its notes and tell me what the next step is.",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j071",
+      "task": "put what we have up on GitHub as a draft so the others can see it",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j072",
+      "task": "Every tool call is refused with a message that the comforge hook isn't installed. How do I get it installed?",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j073",
+      "task": "what type does fetchQuotes return and where does its cache live",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j074",
+      "task": "Dig up what our no-ORM rule for the Go services was originally justified with.",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j075",
+      "task": "what's the story behind us writing our own date parser instead of using chrono",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j076",
+      "task": "Users on slow connections see a blank screen for ten seconds. Show a skeleton while the gallery loads.",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j077",
+      "task": "port the thumbnail worker from Python to Rust",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j078",
+      "task": "good, no more edits. make it available for merging and request the platform team on it",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j079",
+      "task": "Do a sweep of every folder for leftovers like merge markers, stray backup files and logs that got checked in.",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j080",
+      "task": "regex that matches semantic version numbers, just paste it here",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j081",
+      "task": "Verification passed for ACME-1201, go ahead with the handoff to GitHub",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j082",
+      "task": "in the go repo, what sets the 30s timeout on outgoing calls? i only see it at runtime",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j083",
+      "task": "How do I find which process is listening on port 5432 on macOS?",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j084",
+      "task": "Look up what we agreed about retrying payment webhooks, and the arguments against doing it on the client side.",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j085",
+      "task": "how come we're on a monorepo? i joined last month and nobody can tell me the reason",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j086",
+      "task": "commit is ready, please raise the merge request against develop, not main",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j087",
+      "task": "how do i undo my last git commit but keep the files",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j088",
+      "task": "Has the reviewer's comment about the unbounded queue been properly addressed in the newest push to !73?",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j089",
+      "task": "ACME-831 is done, wrap it up",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j090",
+      "task": "What were the root causes listed for the two failed firmware rollouts in 2025?",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j091",
+      "task": "The fix for the crash on launch is committed locally. Get it onto GitHub with a proper description.",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j092",
+      "task": "Are generated files or huge binaries tracked that shouldn't be?",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j093",
+      "task": "install docker on this machine",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j094",
+      "task": "now that #310 is in, remove the local checkout and mark its ticket as completed",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j095",
+      "task": "see if the UI packages import each other directly anywhere, they must only go through the design-system package",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j096",
+      "task": "Has the codebase drifted from the module structure we enforce? I want today's violations, not the reasons for the structure.",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j097",
+      "task": "Rename `cust` to `customer` across the billing package and update the callers.",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j098",
+      "task": "Is Rust or Go better for a small CLI? Just your general opinion.",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j099",
+      "task": "Does any code in the domain layer reach into infrastructure? It isn't allowed to.",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j100",
+      "task": "give this project a full health check",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j101",
+      "task": "Which options were on the table when we picked Kafka over NATS, and what tipped it?",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j102",
+      "task": "translate 'your delivery is on its way' into German and French",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j103",
+      "task": "tell comforge that our base branch is called trunk",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j104",
+      "task": "How does a request get from the ingress handler to the pricing engine? Just walk me through it.",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j105",
+      "task": "move this repository to the latest Comforge release",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j106",
+      "task": "Explain the control flow in scheduler/tick.rs, I'm new to this crate.",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j107",
+      "task": "I have a half-done branch for the shader cache from another dev. Work out what's missing and complete it.",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j108",
+      "task": "is the migration in this branch reversible and will it lock the orders table",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j109",
+      "task": "where did we get to with the Stripe v3 upgrade yesterday?",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j110",
+      "task": "teh dropdown closes when you scroll inside it on ios safari, pls fix",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j111",
+      "task": "write a migration that adds a nullable archived_at to projects and backfills it",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j112",
+      "task": "The Comforge skills don't show up in Codex after a restart. What's missing?",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j113",
+      "task": "I'm about to propose moving the save system to SQLite. Has the team been down that road already, and how did it end?",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j114",
+      "task": "set up Prettier and ESLint in this project",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j115",
+      "task": "how far along is the parquet export? customer is asking",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j116",
+      "task": "pick up the tile streaming work again, last session died halfway through",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j117",
+      "task": "replace the hand-rolled LRU in cache.go with the generic one from our util package",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j118",
+      "task": "Connect the Figma MCP server to Claude Code.",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j119",
+      "task": "Find the ADR that made Terraform the only way to create buckets and summarise its trade-offs.",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j120",
+      "task": "entry point of the batch CLI??",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j121",
+      "task": "I cloned a repo which already uses comforge. do i need to do anything on my machine?",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j122",
+      "task": "release the lock and archive the workspace of ACME-902, it was merged on Friday",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j123",
+      "task": "Someone proposed replacing our retry decorator, it's in the open MR. Are there regressions compared to the current behaviour?",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j124",
+      "task": "Be brutal: what's wrong with the diff on this branch?",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j125",
+      "task": "are there circular imports anywhere in this codebase?",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j126",
+      "task": "Phase two of the warehouse migration is supposedly blocked. By whom, and can we proceed with something in the meantime?",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j127",
+      "task": "why was the metric system never adopted in the US?",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j128",
+      "task": "Which React components consume the cart context?",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j129",
+      "task": "did anyone ever evaluate DuckDB for the nightly aggregates before we settled on Spark?",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j130",
+      "task": "open a PR for this branch",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j131",
+      "task": "Can I have Comforge on for only the backend folder of this repo? Arrange it if that's possible.",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j132",
+      "task": "take a look at #2291 and tell me if you'd approve it",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j133",
+      "task": "comforge doctor says the environment isn't ready, help me sort that out",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j134",
+      "task": "I'm supposed to fix a bug in the save-game loader but I have no idea which folder it lives in. Point me to the right module.",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j135",
+      "task": "I inherited this Python project. Before I build on it, tell me how it measures up against its own policies.",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j136",
+      "task": "let's get back to the flaky-sensor bug we were chasing, you had two hypotheses left to check",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j137",
+      "task": "make the CSV importer accept semicolons as separators too",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j138",
+      "task": "A contractor sent this merge request for the CAN driver. Is it safe to take?",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j139",
+      "task": "enemies should lose sight of the player after three seconds behind cover, right now they never do",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j140",
+      "task": "The colleague who was doing ACME-412 is on leave from today. Get me up to speed and carry on from where they stopped.",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j141",
+      "task": "Bump Spring Boot to the newest 3.x and repair whatever stops compiling.",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j142",
+      "task": "did we ever agree whether feature flags may live longer than a quarter, and on what grounds",
+      "label": "history",
+      "accept": []
+    },
+    {
+      "id": "j143",
+      "task": "which modules currently break our layering rules",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j144",
+      "task": "what is 17.5% of 2340",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j145",
+      "task": "we're finished here. submit it",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j146",
+      "task": "Draft a short LinkedIn post about how our team handles code review.",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j147",
+      "task": "is anything holding up the ingest rewrite right now",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j148",
+      "task": "Write a polite message to my team saying that I'll review their PRs tomorrow.",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j149",
+      "task": "The context got compacted. Reconstruct what we were in the middle of and keep going.",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j150",
+      "task": "The bot opened a PR bumping Jackson by two minors. Anything in there that could hurt us?",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j151",
+      "task": "scan the whole repo for API keys someone may have committed by accident",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j152",
+      "task": "do the uncommitted edits in src/audio make sense or did I overcomplicate it",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j153",
+      "task": "second opinion on commit 4f1c2ab please, the author says it's only a rename but it touches 40 files",
+      "label": "review",
+      "accept": []
+    },
+    {
+      "id": "j154",
+      "task": "Turn the finished refactoring on this branch into two pull requests, docs separately from code.",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j155",
+      "task": "Wire the Comforge MCP server into OpenCode with the read-only tools only.",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j156",
+      "task": "does comforge need a github token to get going, and where would I put it",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j157",
+      "task": "Finish the rest of the i18n extraction that was begun last week; about half of the pages still have hardcoded strings.",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j158",
+      "task": "change comforge so that it runs our `make check` as the verification step",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j159",
+      "task": "resume ACME-77",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j160",
+      "task": "thanks, that was great work!",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j161",
+      "task": "All green and I've signed off on the export work. Put it up for the team to merge.",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j162",
+      "task": "You stopped after pushing the branch, probably my VPN. Can you safely run the remaining part again?",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j163",
+      "task": "tail the nginx logs on the box and tell me when the 500s stop",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j164",
+      "task": "split UserManager into smaller classes, behaviour must stay the same",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j165",
+      "task": "which function computes the VAT for cross-border orders?",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j166",
+      "task": "Undo the half-finished comforge init, it stopped after writing two files.",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j167",
+      "task": "The agent never uses the comforge tools although the server entry exists. Find out what's off with the registration.",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j168",
+      "task": "which of our open initiatives are stuck, and on what?",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j169",
+      "task": "whats the signature of ResampleOptions::with_window",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j170",
+      "task": "restart the staging pods, they've been stuck since noon",
+      "label": "none",
+      "accept": []
+    },
+    {
+      "id": "j171",
+      "task": "run the security policy over everything, not only my changes",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j172",
+      "task": "close ACME-55, the change landed last night",
+      "label": "delivery",
+      "accept": []
+    },
+    {
+      "id": "j173",
+      "task": "Show me every place that reads the FEATURE_REGION env var.",
+      "label": "navigation",
+      "accept": []
+    },
+    {
+      "id": "j174",
+      "task": "Summarise the remaining work on the new onboarding wizard so I can hand it to the evening shift",
+      "label": "handover",
+      "accept": []
+    },
+    {
+      "id": "j175",
+      "task": "How well does the repository comply with the boundaries we defined for the packages? A list of offenders would be great.",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j176",
+      "task": "Audit the repo as it is today: architecture, tidiness and security in one go.",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j177",
+      "task": "install comforge here pls",
+      "label": "onboarding",
+      "accept": []
+    },
+    {
+      "id": "j178",
+      "task": "cover the currency converter with unit tests, including negative amounts and zero",
+      "label": "implementation",
+      "accept": []
+    },
+    {
+      "id": "j179",
+      "task": "check hygiene of the repo",
+      "label": "assurance",
+      "accept": []
+    },
+    {
+      "id": "j180",
+      "task": "Where is the definition of the merge strategy enum that the release script imports?",
+      "label": "navigation",
+      "accept": []
+    }
+  ]
+}

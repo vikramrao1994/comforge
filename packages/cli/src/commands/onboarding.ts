@@ -197,14 +197,14 @@ export function skillSummary(
 
 /** How the person starts this CLI here: the project's own copy, or the one on PATH. */
 const program = (root: string) =>
-  present(root, "node_modules/.bin/comforge") ? ["npx", "comforge"] : ["comforge"];
+  there(root, "node_modules/.bin/comforge") ? ["npx", "comforge"] : ["comforge"];
 
 /** Asks the system, and writes nothing: a sandbox answers here too. What cannot be asked is unknown. */
 function placeOf(rt: Runtime, root: string, rel: string): Place {
   if (protectedBy(sessionOf(rt.env), rel))
     return { path: rel, status: "protected", reasonCode: "HOST_PROTECTS" };
   let at = path.join(root, rel);
-  while (at !== root && !lstatSync(at, { throwIfNoEntry: false })) at = path.dirname(at);
+  while (at !== root && !existsSync(at)) at = path.dirname(at);
   try {
     accessSync(at, constants.W_OK);
     // A file is written anew beside itself, so its directory has to take one too.
@@ -803,7 +803,14 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
             rationale: `${f.skill.description} (for ${list.join(", ")})`,
             after: skillFile(f.skill),
           });
-        } else if (f.state === "stale")
+        } else if (f.digest === null)
+          op({
+            ...base,
+            kind: "conflict",
+            reasonCode: "NOT_READABLE",
+            rationale: `something else is at ${f.rel}, or it cannot be read; it stays`,
+          });
+        else if (f.state === "stale")
           op({
             ...base,
             kind: "suggest",
@@ -916,29 +923,35 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
           });
           continue;
         }
-        const overwrite = own instanceof CliError;
+        // Comments would be lost: the entry is offered to add by hand, which is no conflict.
+        const byHand = own instanceof CliError && own.detail.entry !== undefined;
+        const overwrite = own instanceof CliError && !byHand;
         op({
           path: fallback,
           capability,
           kind: overwrite ? "conflict" : "suggest",
-          reasonCode: !overwrite
-            ? "MCP_PACKAGE_MISSING"
-            : own.code === "would-overwrite"
-              ? "MCP_ENTRY_DIFFERS"
-              : "MCP_FILE_INVALID",
-          rationale: overwrite
-            ? own.message
-            : there(root, "package.json")
-              ? error.message
-              : "the MCP server runs from the project's own package.json, and there is none; every command works without it",
+          reasonCode: byHand
+            ? "CUSTOM_LAYOUT"
+            : !overwrite
+              ? "MCP_PACKAGE_MISSING"
+              : own.code === "would-overwrite"
+                ? "MCP_ENTRY_DIFFERS"
+                : "MCP_FILE_INVALID",
+          rationale:
+            own instanceof CliError
+              ? own.message
+              : there(root, "package.json")
+                ? error.message
+                : "the MCP server runs from the project's own package.json, and there is none; every command works without it",
           // Only what can be run as it is printed.
-          command: overwrite
-            ? null
-            : !there(root, "package.json")
-              ? "npm init -y"
-              : typeof error.detail.run === "string" && error.detail.run.startsWith("npm install")
-                ? "npm install --save-dev --save-exact @comforge/mcp"
-                : null,
+          command:
+            own instanceof CliError
+              ? null
+              : !there(root, "package.json")
+                ? "npm init -y"
+                : typeof error.detail.run === "string" && error.detail.run.startsWith("npm install")
+                  ? "npm install --save-dev --save-exact @comforge/mcp"
+                  : null,
         });
       }
     }

@@ -331,4 +331,27 @@ describe("what the independent labels found (R1)", () => {
       "by hand",
     );
   });
+
+  test("something else where a file belongs is a conflict for that place, and the rest of the plan stands", async () => {
+    const r = repo({
+      ...TS,
+      ".claude": "a file\n",
+      "comforge.config.json/README": "a directory\n",
+    });
+    const p = await r.makePlan("--profile", "connected", "--agents", "claude-code");
+    const of = (file: string) => p.operations.find((o: { path: string }) => o.path === file);
+    expect(of("comforge.config.json")).toMatchObject({
+      kind: "conflict",
+      reasonCode: "CONFIG_INVALID",
+    });
+    expect(of(".claude/skills/comforge-history/SKILL.md")).toMatchObject({
+      kind: "conflict",
+      reasonCode: "NOT_READABLE",
+    });
+    expect(of("comforge.hygiene.json").kind).toBe("add");
+    expect((await r.cli("onboarding", "apply", "--plan", r.plan, "--execute")).json.applied).toBe(
+      true,
+    );
+    expect(r.read(".claude")).toBe("a file\n");
+  });
 });

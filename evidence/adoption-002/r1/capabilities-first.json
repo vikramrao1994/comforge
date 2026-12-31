@@ -1,0 +1,216 @@
+{
+  "schema": "comforge-capability-selection-result/v1",
+  "fixtures": 50,
+  "all": {
+    "right": 367,
+    "of": 386,
+    "rate": 0.951
+  },
+  "withoutExclusions": {
+    "right": 218,
+    "of": 228,
+    "rate": 0.956
+  },
+  "notDecidedByTheDocumentation": [
+    {
+      "fixture": "e16",
+      "capability": "validation",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "e31",
+      "capability": "mcp",
+      "expected": null,
+      "got": "conflict"
+    },
+    {
+      "fixture": "e35",
+      "capability": "mcp",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "e36",
+      "capability": "agent-skills",
+      "expected": null,
+      "got": "none"
+    },
+    {
+      "fixture": "e36",
+      "capability": "mcp",
+      "expected": null,
+      "got": "none"
+    },
+    {
+      "fixture": "e37",
+      "capability": "recommended",
+      "expected": null,
+      "got": "assurance"
+    },
+    {
+      "fixture": "e41",
+      "capability": "architecture",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "e42",
+      "capability": "architecture",
+      "expected": null,
+      "got": "suggest"
+    },
+    {
+      "fixture": "e43",
+      "capability": "architecture",
+      "expected": null,
+      "got": "suggest"
+    },
+    {
+      "fixture": "e44",
+      "capability": "validation",
+      "expected": null,
+      "got": "suggest"
+    },
+    {
+      "fixture": "e45",
+      "capability": "architecture",
+      "expected": null,
+      "got": "keep"
+    },
+    {
+      "fixture": "e46",
+      "capability": "agent-skills",
+      "expected": null,
+      "got": "none"
+    },
+    {
+      "fixture": "e46",
+      "capability": "mcp",
+      "expected": null,
+      "got": "none"
+    },
+    {
+      "fixture": "e50",
+      "capability": "recommended",
+      "expected": null,
+      "got": "factory"
+    }
+  ],
+  "different": [
+    {
+      "fixture": "e09",
+      "capability": "validation",
+      "expected": "add",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e09",
+      "capability": "architecture",
+      "expected": "excluded",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e09",
+      "capability": "hygiene",
+      "expected": "excluded",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e09",
+      "capability": "security",
+      "expected": "excluded",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e09",
+      "capability": "agent-skills",
+      "expected": "conflict",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e09",
+      "capability": "mcp",
+      "expected": "excluded",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e09",
+      "capability": "governed-delivery",
+      "expected": "excluded",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e09",
+      "capability": "recommended",
+      "expected": "connected",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e13",
+      "capability": "validation",
+      "expected": "keep",
+      "got": "add"
+    },
+    {
+      "fixture": "e25",
+      "capability": "mcp",
+      "expected": "suggest",
+      "got": "conflict"
+    },
+    {
+      "fixture": "e29",
+      "capability": "mcp",
+      "expected": "suggest",
+      "got": "conflict"
+    },
+    {
+      "fixture": "e49",
+      "capability": "validation",
+      "expected": "conflict",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e49",
+      "capability": "architecture",
+      "expected": "conflict",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e49",
+      "capability": "hygiene",
+      "expected": "add",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e49",
+      "capability": "security",
+      "expected": "add",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e49",
+      "capability": "agent-skills",
+      "expected": "excluded",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e49",
+      "capability": "mcp",
+      "expected": "excluded",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e49",
+      "capability": "governed-delivery",
+      "expected": "excluded",
+      "got": "error:internal"
+    },
+    {
+      "fixture": "e50",
+      "capability": "validation",
+      "expected": "keep",
+      "got": "add"
+    }
+  ]
+}

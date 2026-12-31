@@ -1,0 +1,24 @@
+{
+  "schema": "comforge-routing-dev/v4",
+  "author": "the developer of the classifier: requests about Comforge that are not its setup",
+  "items": [
+    {"task": "why did we install comforge through npm and not vendor it", "label": "history"},
+    {"task": "what made us adopt comforge in the first place", "label": "history"},
+    {"task": "why is comforge pinned to an exact version here, who decided that", "label": "history"},
+    {"task": "did we ever consider another tool before we set up comforge", "label": "history"},
+    {"task": "why did the team turn the comforge hook off last spring", "label": "history"},
+    {"task": "what was the reason for not using the comforge mcp server", "label": "history"},
+    {"task": "how did we end up with two comforge configs", "label": "history"},
+    {"task": "why were the comforge skills removed from this repo back then", "label": "history"},
+    {"task": "was there a decision about which comforge profile we use", "label": "history"},
+    {"task": "install comforge from npm and set it up", "label": "onboarding"},
+    {"task": "comforge is installed but nothing is configured, what now", "label": "onboarding"},
+    {"task": "turn the comforge mcp server on for this repo", "label": "onboarding"},
+    {"task": "which comforge skills are missing here", "label": "onboarding"},
+    {"task": "does the repo pass its comforge policies", "label": "assurance"},
+    {"task": "run the comforge checks over the whole codebase", "label": "assurance"},
+    {"task": "where is the comforge config read in our scripts", "label": "navigation"},
+    {"task": "which file starts the comforge mcp server", "label": "navigation"},
+    {"task": "our wrapper script around comforge crashes on spaces in paths, fix it", "label": "implementation"}
+  ]
+}

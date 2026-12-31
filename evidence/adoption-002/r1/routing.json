@@ -1,0 +1,94 @@
+{
+  "schema": "comforge-routing-result/v1",
+  "set": {
+    "file": "holdout-v4.json",
+    "sha256": "c432b19c6e845d73acb63878632f90bf8108d484b611b7dc69bbe7f84ccd7590"
+  },
+  "classifier": {
+    "intent.ts": "696ca6e9afa92b2a2e1ac250de6fba07c9df18bfed110e6d4398bd5f5f149512",
+    "intentWords.ts": "00c21ac163e1c6bc2e8575a112a083b1c33a9b337c1bb36d3b097f2646c7d529",
+    "intentWeights.ts": "ebf735cf4b7b85c989df29d13a4214c788ad812490a895a751a41d1280a5417a"
+  },
+  "script": "d6fba8e6f663f1a1f8fd19c9fb39cd6b3118b5f9ccbef1aa2721622ee4745471",
+  "tasks": 180,
+  "right": 177,
+  "rightShare": 0.983,
+  "wrongClass": 1,
+  "wrongShare": 0.006,
+  "notSure": 2,
+  "coverage": 0.988,
+  "noneKept": "19 of 20",
+  "perClass": {
+    "assurance": {
+      "of": 20,
+      "right": 20,
+      "recall": 1,
+      "precision": 1
+    },
+    "delivery": {
+      "of": 20,
+      "right": 19,
+      "recall": 0.95,
+      "precision": 1
+    },
+    "handover": {
+      "of": 20,
+      "right": 20,
+      "recall": 1,
+      "precision": 1
+    },
+    "history": {
+      "of": 20,
+      "right": 20,
+      "recall": 1,
+      "precision": 0.952
+    },
+    "implementation": {
+      "of": 20,
+      "right": 20,
+      "recall": 1,
+      "precision": 1
+    },
+    "navigation": {
+      "of": 20,
+      "right": 20,
+      "recall": 1,
+      "precision": 1
+    },
+    "none": {
+      "of": 20,
+      "right": 19,
+      "recall": 0.95,
+      "precision": 0.905
+    },
+    "onboarding": {
+      "of": 20,
+      "right": 20,
+      "recall": 1,
+      "precision": 1
+    },
+    "review": {
+      "of": 20,
+      "right": 19,
+      "recall": 0.95,
+      "precision": 1
+    }
+  },
+  "errors": [
+    {
+      "id": "j088",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j127",
+      "label": "none",
+      "got": "history"
+    },
+    {
+      "id": "j162",
+      "label": "delivery",
+      "got": "none"
+    }
+  ]
+}

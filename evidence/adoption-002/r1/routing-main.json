@@ -1,0 +1,757 @@
+{
+  "schema": "comforge-routing-result/v1",
+  "set": {
+    "file": "holdout-v4.json",
+    "sha256": "c432b19c6e845d73acb63878632f90bf8108d484b611b7dc69bbe7f84ccd7590"
+  },
+  "classifier": {
+    "intent.ts": "65aba3f1c47043c5b0b242de70ef34aba341a8646ce72549a4cad8a8a2421742"
+  },
+  "script": "d6fba8e6f663f1a1f8fd19c9fb39cd6b3118b5f9ccbef1aa2721622ee4745471",
+  "tasks": 180,
+  "right": 44,
+  "rightShare": 0.244,
+  "wrongClass": 17,
+  "wrongShare": 0.094,
+  "notSure": 119,
+  "coverage": 0.256,
+  "noneKept": "16 of 20",
+  "perClass": {
+    "assurance": {
+      "of": 20,
+      "right": 0,
+      "recall": 0,
+      "precision": null
+    },
+    "delivery": {
+      "of": 20,
+      "right": 0,
+      "recall": 0,
+      "precision": 0
+    },
+    "handover": {
+      "of": 20,
+      "right": 5,
+      "recall": 0.25,
+      "precision": 1
+    },
+    "history": {
+      "of": 20,
+      "right": 7,
+      "recall": 0.35,
+      "precision": 0.5
+    },
+    "implementation": {
+      "of": 20,
+      "right": 5,
+      "recall": 0.25,
+      "precision": 0.455
+    },
+    "navigation": {
+      "of": 20,
+      "right": 8,
+      "recall": 0.4,
+      "precision": 0.889
+    },
+    "none": {
+      "of": 20,
+      "right": 16,
+      "recall": 0.8,
+      "precision": 0.119
+    },
+    "onboarding": {
+      "of": 20,
+      "right": 0,
+      "recall": 0,
+      "precision": null
+    },
+    "review": {
+      "of": 20,
+      "right": 3,
+      "recall": 0.15,
+      "precision": 0.75
+    }
+  },
+  "errors": [
+    {
+      "id": "j001",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j002",
+      "label": "implementation",
+      "got": "history"
+    },
+    {
+      "id": "j003",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j006",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j007",
+      "label": "history",
+      "got": "none"
+    },
+    {
+      "id": "j008",
+      "label": "history",
+      "got": "none"
+    },
+    {
+      "id": "j009",
+      "label": "history",
+      "got": "implementation"
+    },
+    {
+      "id": "j010",
+      "label": "handover",
+      "got": "none"
+    },
+    {
+      "id": "j011",
+      "label": "history",
+      "got": "none"
+    },
+    {
+      "id": "j013",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j014",
+      "label": "navigation",
+      "got": "none"
+    },
+    {
+      "id": "j015",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j016",
+      "label": "history",
+      "got": "none"
+    },
+    {
+      "id": "j018",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j023",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j024",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j025",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j026",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j027",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j028",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j029",
+      "label": "implementation",
+      "got": "none"
+    },
+    {
+      "id": "j030",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j031",
+      "label": "implementation",
+      "got": "none"
+    },
+    {
+      "id": "j032",
+      "label": "handover",
+      "got": "none"
+    },
+    {
+      "id": "j033",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j034",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j036",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j039",
+      "label": "implementation",
+      "got": "history"
+    },
+    {
+      "id": "j040",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j041",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j042",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j043",
+      "label": "implementation",
+      "got": "none"
+    },
+    {
+      "id": "j045",
+      "label": "navigation",
+      "got": "none"
+    },
+    {
+      "id": "j048",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j050",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j051",
+      "label": "handover",
+      "got": "none"
+    },
+    {
+      "id": "j052",
+      "label": "none",
+      "got": "history"
+    },
+    {
+      "id": "j053",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j054",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j056",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j057",
+      "label": "navigation",
+      "got": "none"
+    },
+    {
+      "id": "j058",
+      "label": "navigation",
+      "got": "none"
+    },
+    {
+      "id": "j061",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j062",
+      "label": "handover",
+      "got": "none"
+    },
+    {
+      "id": "j063",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j064",
+      "label": "handover",
+      "got": "none"
+    },
+    {
+      "id": "j065",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j066",
+      "label": "implementation",
+      "got": "history"
+    },
+    {
+      "id": "j067",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j068",
+      "label": "navigation",
+      "got": "none"
+    },
+    {
+      "id": "j069",
+      "label": "implementation",
+      "got": "none"
+    },
+    {
+      "id": "j071",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j072",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j074",
+      "label": "history",
+      "got": "none"
+    },
+    {
+      "id": "j076",
+      "label": "implementation",
+      "got": "none"
+    },
+    {
+      "id": "j078",
+      "label": "delivery",
+      "got": "implementation"
+    },
+    {
+      "id": "j079",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j081",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j082",
+      "label": "navigation",
+      "got": "none"
+    },
+    {
+      "id": "j084",
+      "label": "history",
+      "got": "none"
+    },
+    {
+      "id": "j085",
+      "label": "history",
+      "got": "none"
+    },
+    {
+      "id": "j086",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j088",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j089",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j090",
+      "label": "history",
+      "got": "none"
+    },
+    {
+      "id": "j091",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j092",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j094",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j095",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j096",
+      "label": "assurance",
+      "got": "history"
+    },
+    {
+      "id": "j099",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j100",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j101",
+      "label": "history",
+      "got": "none"
+    },
+    {
+      "id": "j102",
+      "label": "none",
+      "got": "delivery"
+    },
+    {
+      "id": "j103",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j104",
+      "label": "navigation",
+      "got": "none"
+    },
+    {
+      "id": "j105",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j106",
+      "label": "navigation",
+      "got": "none"
+    },
+    {
+      "id": "j107",
+      "label": "handover",
+      "got": "none"
+    },
+    {
+      "id": "j108",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j110",
+      "label": "implementation",
+      "got": "none"
+    },
+    {
+      "id": "j111",
+      "label": "implementation",
+      "got": "none"
+    },
+    {
+      "id": "j112",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j113",
+      "label": "history",
+      "got": "none"
+    },
+    {
+      "id": "j115",
+      "label": "handover",
+      "got": "none"
+    },
+    {
+      "id": "j119",
+      "label": "history",
+      "got": "mixed"
+    },
+    {
+      "id": "j120",
+      "label": "navigation",
+      "got": "none"
+    },
+    {
+      "id": "j121",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j122",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j123",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j125",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j126",
+      "label": "handover",
+      "got": "none"
+    },
+    {
+      "id": "j127",
+      "label": "none",
+      "got": "history"
+    },
+    {
+      "id": "j128",
+      "label": "navigation",
+      "got": "none"
+    },
+    {
+      "id": "j130",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j131",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j132",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j133",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j134",
+      "label": "navigation",
+      "got": "implementation"
+    },
+    {
+      "id": "j135",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j136",
+      "label": "handover",
+      "got": "implementation"
+    },
+    {
+      "id": "j137",
+      "label": "implementation",
+      "got": "none"
+    },
+    {
+      "id": "j138",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j139",
+      "label": "implementation",
+      "got": "none"
+    },
+    {
+      "id": "j140",
+      "label": "handover",
+      "got": "none"
+    },
+    {
+      "id": "j141",
+      "label": "implementation",
+      "got": "none"
+    },
+    {
+      "id": "j142",
+      "label": "history",
+      "got": "none"
+    },
+    {
+      "id": "j143",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j145",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j146",
+      "label": "none",
+      "got": "review"
+    },
+    {
+      "id": "j147",
+      "label": "handover",
+      "got": "implementation"
+    },
+    {
+      "id": "j149",
+      "label": "handover",
+      "got": "none"
+    },
+    {
+      "id": "j150",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j151",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j152",
+      "label": "review",
+      "got": "none"
+    },
+    {
+      "id": "j153",
+      "label": "review",
+      "got": "implementation"
+    },
+    {
+      "id": "j154",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j155",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j156",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j157",
+      "label": "handover",
+      "got": "none"
+    },
+    {
+      "id": "j158",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j161",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j162",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j164",
+      "label": "implementation",
+      "got": "none"
+    },
+    {
+      "id": "j166",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j167",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j168",
+      "label": "handover",
+      "got": "none"
+    },
+    {
+      "id": "j171",
+      "label": "assurance",
+      "got": "none"
+    },
+    {
+      "id": "j172",
+      "label": "delivery",
+      "got": "none"
+    },
+    {
+      "id": "j173",
+      "label": "navigation",
+      "got": "none"
+    },
+    {
+      "id": "j174",
+      "label": "handover",
+      "got": "none"
+    },
+    {
+      "id": "j175",
+      "label": "assurance",
+      "got": "navigation"
+    },
+    {
+      "id": "j176",
+      "label": "assurance",
+      "got": "history"
+    },
+    {
+      "id": "j177",
+      "label": "onboarding",
+      "got": "none"
+    },
+    {
+      "id": "j178",
+      "label": "implementation",
+      "got": "none"
+    },
+    {
+      "id": "j179",
+      "label": "assurance",
+      "got": "none"
+    }
+  ]
+}

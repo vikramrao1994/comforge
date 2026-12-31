@@ -1,0 +1,480 @@
+{
+  "schema": "comforge-capability-selection-result/v1",
+  "fixtures": 40,
+  "all": {
+    "right": 243,
+    "of": 264,
+    "rate": 0.92
+  },
+  "withoutExclusions": {
+    "right": 147,
+    "of": 168,
+    "rate": 0.875
+  },
+  "notDecidedByTheDocumentation": [
+    {
+      "fixture": "c02",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c06",
+      "capability": "architecture",
+      "expected": null,
+      "got": "suggest"
+    },
+    {
+      "fixture": "c08",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c09",
+      "capability": "architecture",
+      "expected": null,
+      "got": "suggest"
+    },
+    {
+      "fixture": "c10",
+      "capability": "architecture",
+      "expected": null,
+      "got": "suggest"
+    },
+    {
+      "fixture": "c11",
+      "capability": "architecture",
+      "expected": null,
+      "got": "suggest"
+    },
+    {
+      "fixture": "c12",
+      "capability": "validation",
+      "expected": null,
+      "got": "suggest"
+    },
+    {
+      "fixture": "c12",
+      "capability": "architecture",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "c12",
+      "capability": "hygiene",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "c12",
+      "capability": "security",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "c13",
+      "capability": "validation",
+      "expected": null,
+      "got": "suggest"
+    },
+    {
+      "fixture": "c13",
+      "capability": "architecture",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "c13",
+      "capability": "hygiene",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "c13",
+      "capability": "security",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "c13",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c16",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c17",
+      "capability": "validation",
+      "expected": null,
+      "got": "keep"
+    },
+    {
+      "fixture": "c18",
+      "capability": "architecture",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "c18",
+      "capability": "hygiene",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "c18",
+      "capability": "security",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "c20",
+      "capability": "agent-skills",
+      "expected": null,
+      "got": "conflict"
+    },
+    {
+      "fixture": "c20",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c21",
+      "capability": "agent-skills",
+      "expected": null,
+      "got": "conflict"
+    },
+    {
+      "fixture": "c21",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c22",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c23",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c24",
+      "capability": "agent-skills",
+      "expected": null,
+      "got": "none"
+    },
+    {
+      "fixture": "c24",
+      "capability": "mcp",
+      "expected": null,
+      "got": "none"
+    },
+    {
+      "fixture": "c24",
+      "capability": "recommended",
+      "expected": null,
+      "got": "assurance"
+    },
+    {
+      "fixture": "c25",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c26",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c27",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c28",
+      "capability": "mcp",
+      "expected": null,
+      "got": "suggest"
+    },
+    {
+      "fixture": "c28",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c29",
+      "capability": "mcp",
+      "expected": null,
+      "got": "suggest"
+    },
+    {
+      "fixture": "c29",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c30",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c31",
+      "capability": "validation",
+      "expected": null,
+      "got": "suggest"
+    },
+    {
+      "fixture": "c31",
+      "capability": "architecture",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "c31",
+      "capability": "hygiene",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "c31",
+      "capability": "security",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "c31",
+      "capability": "governed-delivery",
+      "expected": null,
+      "got": "included"
+    },
+    {
+      "fixture": "c31",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c32",
+      "capability": "validation",
+      "expected": null,
+      "got": "add"
+    },
+    {
+      "fixture": "c32",
+      "capability": "architecture",
+      "expected": null,
+      "got": "excluded"
+    },
+    {
+      "fixture": "c32",
+      "capability": "hygiene",
+      "expected": null,
+      "got": "excluded"
+    },
+    {
+      "fixture": "c32",
+      "capability": "security",
+      "expected": null,
+      "got": "excluded"
+    },
+    {
+      "fixture": "c32",
+      "capability": "agent-skills",
+      "expected": null,
+      "got": "none"
+    },
+    {
+      "fixture": "c32",
+      "capability": "mcp",
+      "expected": null,
+      "got": "excluded"
+    },
+    {
+      "fixture": "c32",
+      "capability": "governed-delivery",
+      "expected": null,
+      "got": "excluded"
+    },
+    {
+      "fixture": "c33",
+      "capability": "validation",
+      "expected": null,
+      "got": "excluded"
+    },
+    {
+      "fixture": "c35",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c37",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c38",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c39",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    },
+    {
+      "fixture": "c40",
+      "capability": "recommended",
+      "expected": null,
+      "got": "connected"
+    }
+  ],
+  "different": [
+    {
+      "fixture": "c02",
+      "capability": "architecture",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c02",
+      "capability": "mcp",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c08",
+      "capability": "architecture",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c08",
+      "capability": "mcp",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c13",
+      "capability": "mcp",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c14",
+      "capability": "architecture",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c16",
+      "capability": "mcp",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c20",
+      "capability": "mcp",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c21",
+      "capability": "mcp",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c22",
+      "capability": "mcp",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c23",
+      "capability": "architecture",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c23",
+      "capability": "mcp",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c25",
+      "capability": "mcp",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c26",
+      "capability": "mcp",
+      "expected": "keep",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c27",
+      "capability": "mcp",
+      "expected": "conflict",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c29",
+      "capability": "architecture",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c30",
+      "capability": "mcp",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c31",
+      "capability": "mcp",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c38",
+      "capability": "architecture",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c39",
+      "capability": "mcp",
+      "expected": "add",
+      "got": "suggest"
+    },
+    {
+      "fixture": "c40",
+      "capability": "mcp",
+      "expected": "conflict",
+      "got": "suggest"
+    }
+  ]
+}

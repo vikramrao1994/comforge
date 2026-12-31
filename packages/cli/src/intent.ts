@@ -1,12 +1,13 @@
 import { z } from "zod";
+import { rankByWords } from "./intentWords.ts";
 
 /**
  * Task intent: which kind of engineering task a request is, and where an agent should start.
  *
- * Deterministic and local: whole-phrase cues and bounded regular-expression patterns per class,
- * scored and ranked, with explicit mixed, ambiguous and unclassified outcomes. No model or
- * embedding call, and no confidence is a probability: `high` and `low` describe the margin
- * between scores, nothing more. It recommends; it never grants, never selects a tool for the
+ * Deterministic and local: whole-phrase cues and bounded regular-expression patterns per class, and a
+ * fixed table of word weights over them (`intentWords.ts`), with explicit mixed, ambiguous and
+ * unclassified outcomes. No model or embedding call, and no confidence is a probability: `high` and
+ * `low` describe the margin between scores, nothing more. It recommends; it never grants, never selects a tool for the
  * agent, and never turns a read into a write. A repository may add cues and patterns, replace a
  * class's entry points, or add classes through the `intents` section of its routing manifest.
  *
@@ -555,23 +556,110 @@ function recommend(id: string, c: IntentClass, availability: Availability): Reco
   };
 }
 
+const cuesIn = (text: string, c: IntentClass) =>
+  c.cues.filter((cue) => text.includes(normalize(cue)));
+const compiled = new Map<string, RegExp>();
+const patternsIn = (asked: string, c: IntentClass) =>
+  c.patterns.filter((p) => {
+    let r = compiled.get(p);
+    if (!r) {
+      r = new RegExp(p, "u");
+      compiled.set(p, r);
+    }
+    return r.test(asked);
+  });
+/** How many of the shipped cues and patterns match, for each class: evidence the word table weighs. */
+export function ruleHits(task: string): Record<string, number> {
+  const text = normalize(task);
+  const asked = text.trim().replace(OPENING, "");
+  return Object.fromEntries(
+    Object.entries(DEFAULT_INTENTS).map(([id, c]) => [
+      id,
+      cuesIn(text, c).length + patternsIn(asked, c).length,
+    ]),
+  );
+}
+
+/** The lead the likeliest class needs over the next: below it the answer is "not sure", never a guess. */
+export const WORD_MARGIN = 0.2;
+
 /**
- * Classifies a task. A cue scores its word count, a pattern 2. The top class wins with more than
- * 1.5 times the next class's score. A close pair that is genuinely complementary (decision
- * history with code, for example) is "mixed" and gets both entry points in order; any other
- * close pair is ambiguous, with no recommendation.
+ * Classifies a task. What the repository's own cues say comes first: they were written for it. Then two
+ * asks in one request that belong together are "mixed", with both entry points in order. Everything else
+ * is weighed by its words; where two classes are close there is no recommendation.
  */
 export function classifyIntent(
   task: string,
   classes: Record<string, IntentClass> = DEFAULT_INTENTS,
   availability: Availability = {},
 ): IntentResult {
+  const rules = classifyByRules(task, classes, availability);
+  if (ownEvidence(task, classes) || (rules.class === "mixed" && JOINED.test(normalize(task))))
+    return rules;
+  const { ranked, words } = rankByWords(task, ruleHits(task));
+  const [top, second] = ranked;
+  const base = {
+    schema: INTENT_SCHEMA as typeof INTENT_SCHEMA,
+    components: [] as string[],
+    ambiguous: [] as string[],
+    fallback: FALLBACK,
+  };
+  if (!top || !second) return rules;
+  const lead = top.share - second.share;
+  const chosen = classes[top.id];
+  if (lead < WORD_MARGIN || top.id === "none" || !chosen)
+    return {
+      ...base,
+      class: null,
+      confidence: lead < WORD_MARGIN ? "low" : "none",
+      ambiguous:
+        lead < WORD_MARGIN ? [top.id, second.id].filter((id) => classes[id] !== undefined) : [],
+      matched: lead < WORD_MARGIN ? words : [],
+      recommendation: null,
+    };
+  return {
+    ...base,
+    class: top.id,
+    confidence: lead >= 0.5 ? "high" : "low",
+    matched: words,
+    recommendation: recommend(top.id, chosen, availability),
+  };
+}
+
+/** Whether a cue, a pattern or a class that the repository added matches. */
+function ownEvidence(task: string, classes: Record<string, IntentClass>): boolean {
+  if (classes === DEFAULT_INTENTS) return false;
+  const text = normalize(task);
+  const asked = text.trim().replace(OPENING, "");
+  return Object.entries(classes).some(([id, c]) => {
+    const ours = DEFAULT_INTENTS[id];
+    const added = {
+      ...c,
+      cues: c.cues.filter((x) => !ours?.cues.includes(x)),
+      patterns: c.patterns.filter((x) => !ours?.patterns.includes(x)),
+    };
+    return cuesIn(text, added).length + patternsIn(asked, added).length > 0;
+  });
+}
+/** Two asks joined in one request ("why was X changed, and where is it set") are both wanted. */
+const JOINED = / (?:and|also|plus) (?:where|which|what|how|why|when|who)\b/u;
+
+/**
+ * By phrases alone. A cue scores its word count, a pattern 2. The top class wins with more than 1.5
+ * times the next class's score. A close pair that is genuinely complementary (decision history with code,
+ * for example) is "mixed" and gets both entry points in order; any other close pair is ambiguous.
+ */
+function classifyByRules(
+  task: string,
+  classes: Record<string, IntentClass>,
+  availability: Availability,
+): IntentResult {
   const text = normalize(task);
   const asked = text.trim().replace(OPENING, "");
   const scored = Object.entries(classes)
     .map(([id, c]) => {
-      const cues = c.cues.filter((cue) => text.includes(normalize(cue)));
-      const patterns = c.patterns.filter((p) => new RegExp(p, "u").test(asked));
+      const cues = cuesIn(text, c);
+      const patterns = patternsIn(asked, c);
       const score =
         cues.reduce((a, cue) => a + normalize(cue).trim().split(" ").length, 0) +
         2 * patterns.length;
@@ -591,8 +679,7 @@ export function classifyIntent(
   const pair = second
     ? MIXES.find(([a, b]) => [a, b].includes(top.id) && [a, b].includes(second.id))
     : undefined;
-  // Two asks joined in one request ("why was X changed, and where is it set") are both wanted.
-  const joined = / (?:and|also|plus) (?:where|which|what|how|why|when|who)\b/u.test(text);
+  const joined = JOINED.test(text);
   if (second && (top.score <= 1.5 * second.score || (pair && joined && second.score >= 2))) {
     if (pair && second.score >= 2) {
       const [first, then] = pair.map((id) =>

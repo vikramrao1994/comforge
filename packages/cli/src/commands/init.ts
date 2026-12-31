@@ -501,7 +501,14 @@ export async function planInit(rt: Runtime, options: InitOptions) {
   const text = stableJson(config);
   parseConfig(text, "the proposed configuration"); // never propose what the schema refuses
   const file = path.join(root, CONFIG_FILE);
-  const currentText = existsSync(file) ? readFileSync(file, "utf8") : null;
+  let currentText: string | null = null;
+  if (existsSync(file))
+    try {
+      currentText = readFileSync(file, "utf8");
+    } catch {
+      // Something is there that is no readable file (a directory): not valid, and never replaced.
+      currentText = "";
+    }
   let current: Record<string, unknown> | null = null;
   try {
     if (currentText !== null) {

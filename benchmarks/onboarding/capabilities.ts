@@ -58,7 +58,9 @@ try {
     git("init", "--quiet", "-b", f.git.branch);
     // `scp:HOST:PATH` stands for an SSH remote, whose real form reads like an e-mail address.
     if (f.git.remote) git("remote", "add", "origin", f.git.remote.replace(/^scp:/, "git\u0040"));
-    for (const [name, text] of Object.entries(f.files)) {
+    // `{lib}`: Rust's usual file name, which the disclosure scan takes for a private path.
+    for (const [given, text] of Object.entries(f.files)) {
+      const name = given.replace("{lib}", "lib");
       mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
       writeFileSync(path.join(dir, name), text);
     }

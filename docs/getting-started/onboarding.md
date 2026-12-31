@@ -37,7 +37,7 @@ npx comforge init --policies recommended --write
 | **Software factory** | connected agents, and governed delivery | GitHub, and the owner's authorization on the base branch |
 
 `onboarding inspect` recommends one, and you decide: **connected** when the repository has files of an agent,
-**factory** when its configuration already has a specification section, otherwise **assurance**. Each later
+**factory** (before connected) when its configuration already has a specification section, otherwise **assurance**. Each later
 path keeps what an earlier one set up. Two more profiles exist for a plan: `minimal` (validation commands and
 agent skills) and `custom` (exactly the parts you list with `--capabilities`: `validation`, `architecture`,
 `hygiene`, `security`, `agent-skills`, `mcp`, `governed-delivery`). None needs the
@@ -102,13 +102,15 @@ same one. A receipt is never an approval. A remote MCP server has no checkout, s
 | no GitHub remote | the policies are added; the configuration is a `suggest`, because it names a GitHub repository |
 | no source directory yet, or files that Git does not know | the architecture policy is a `suggest`: `git add` the files, then plan again |
 | JavaScript only, or Python | the architecture policy is a `suggest`. For JavaScript you can write one by hand; Python has no analyzer |
-| Rust | the architecture policy is a `suggest` with its own command, because reading a workspace starts `cargo` |
-| a configuration that is valid | `keep`, or `add` for missing settings only. More validation commands are only named |
-| a file that cannot be read or is not valid (configuration, MCP entry) | `conflict` for that file; the rest of the plan stands |
+| Rust, alone or beside another language | the architecture policy is a `suggest` with its own command, because reading a workspace starts `cargo` |
+| a configuration that is valid | `keep`, or `add` where a section that `init` proposes is missing; the plan names it, and every value you set stays. More validation commands are only named |
+| something that cannot be read or is not valid where a file would go: a cut-off configuration, `.mcp.json` with a comment, a file named `.claude` | `conflict` for that place; the rest of the plan stands |
+| a policy of your own | `keep`, also when it is not valid: `comforge architecture validate` says so |
+| only `AGENTS.md`, or `--agents none` on a path with agents | no skills and no MCP entry in the plan; without a choice it asks |
 | a skill you edited | `conflict` until you decide with `agent skills update`; `keep` after `--keep` |
 | a symbolic link where a file would go | `conflict`: a plan never writes through a link |
 | an MCP entry for `comforge` | `keep` when `agent install --mcp` writes it, with any `--toolset`; `conflict` when you changed it |
-| an MCP file with comments or a layout of its own | `suggest`: the entry to add by hand |
+| an `opencode.json(c)` with comments, or an MCP file with a layout of its own | `suggest`: the entry to add by hand |
 | `@comforge/mcp` missing, not an exact version, or not installed | `suggest`: pin it and install, then plan again |
 
 ### When two branches claim to be the base
