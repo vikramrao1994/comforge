@@ -53,6 +53,57 @@ describe("two bases", () => {
     expect((await start("ACME-5")).code).toBe(0);
   }, 60_000);
 
+  test("a second remote does not vouch for itself, however well it agrees with itself", async () => {
+    world();
+    knowsDefault();
+    git("checkout", "--quiet", "-b", "theirs");
+    const fork = path.join(w.root, "fork.git");
+    w.sh(w.root, "git", "init", "--quiet", "--bare", "-b", "main", fork);
+    git("remote", "add", "mallory", fork);
+    const base = baseConfig();
+    w.commitFile(
+      w.primary,
+      "comforge.config.json",
+      JSON.stringify({ ...base, repository: { ...base.repository, remote: "mallory" } }),
+      "theirs",
+    );
+    git("push", "--quiet", "mallory", "HEAD:refs/heads/main");
+    git("fetch", "--quiet", "mallory");
+    git("symbolic-ref", "refs/remotes/mallory/HEAD", "refs/remotes/mallory/main");
+    expect((await w.cli(["comments", "1"])).json.detail.reason).toBe("BASE_AMBIGUOUS");
+    expect(requests).toBe(0);
+  }, 60_000);
+
+  test("a default branch nobody can tell vouches for nothing; one with an unusual name, or renamed, is asked for", async () => {
+    world();
+    named("crafted");
+    w.sh(w.remote, "git", "symbolic-ref", "HEAD", "refs/heads/gone");
+    expect((await w.cli(["comments", "1"])).json.detail.reason).toBe("BASE_UNKNOWN");
+    w.sh(w.remote, "git", "branch", "rel+1", "main");
+    w.sh(w.remote, "git", "symbolic-ref", "HEAD", "refs/heads/rel+1");
+    expect((await w.cli(["comments", "1"])).json.detail.reason).toBe("BASE_AMBIGUOUS");
+    expect(requests).toBe(0);
+    // The owner renamed the default branch since this clone was made: the remote's answer counts.
+    git("checkout", "--quiet", "main");
+    git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/crafted");
+    w.sh(w.remote, "git", "symbolic-ref", "HEAD", "refs/heads/main");
+    expect((await start("ACME-1")).code).toBe(0);
+  }, 60_000);
+
+  test("the checkout of an initiative trusts what its clone does, not the branch that was checked out there", async () => {
+    world();
+    knowsDefault();
+    git("checkout", "--quiet", "-b", "feature");
+    git("config", "--local", "--add", "comforge.confirmedBase", "origin/release/1.x");
+    const at = (await start("ACME-1")).json.checkout as string;
+    expect(w.sh(at, "git", "symbolic-ref", "refs/remotes/origin/HEAD")).toBe(
+      "refs/remotes/origin/main",
+    );
+    expect(w.sh(at, "git", "config", "--local", "--get-all", "comforge.confirmedBase")).toBe(
+      "origin/release/1.x",
+    );
+  }, 60_000);
+
   test("a clone that does not know the default branch asks once, and refuses the same", async () => {
     world();
     named("release/1.x");

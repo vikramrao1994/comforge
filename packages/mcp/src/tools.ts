@@ -456,7 +456,7 @@ async function remoteEvidence(c: CallContext): Promise<Evidence> {
 async function evidence(c: CallContext): Promise<Evidence> {
   if (c.remote) return remoteEvidence(c);
   const binding = c.binding as RepositoryBinding;
-  const config = trustedConfig(c.rt as Runtime, binding);
+  const config = trustedConfig(c.rt as Runtime, binding, "credential");
   const token = readToken(c, config);
   const services = createEngineeringHost({
     repository: { owner: binding.owner, name: binding.name },

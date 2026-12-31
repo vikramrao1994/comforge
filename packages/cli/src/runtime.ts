@@ -124,6 +124,16 @@ export function guardedRuntime(rt: Runtime): Runtime {
 
 /** Git LFS as `git lfs install --local` writes it; everybody has it, and it is a program of the computer. */
 const LFS = /^git-lfs (?:clean -- %f|smudge -- %f|filter-process)$/;
+const FILTER = new Set(["clean", "smudge", "process"]);
+/** The other settings that name a program, by their first and last part. */
+const PROGRAMS: Readonly<Record<string, ReadonlySet<string>>> = {
+  core: new Set(["sshcommand", "gitproxy", "askpass", "alternaterefscommand"]),
+  credential: new Set(["helper"]),
+  diff: new Set(["command", "textconv", "external"]),
+  gpg: new Set(["program", "defaultkeycommand"]),
+  lfs: FILTER,
+  remote: new Set(["uploadpack", "receivepack", "vcs"]),
+};
 /**
  * The settings of this clone alone that make Git start a program when it reads, compares or asks a remote.
  * Reading settings starts nothing. A person's own settings (global, system) are theirs and are not listed.
@@ -145,16 +155,13 @@ export function programsNamedIn(rt: Runtime, root: string): string[] {
     const at = entry.indexOf("\n");
     const key = (at < 0 ? entry : entry.slice(0, at)).toLowerCase();
     const value = at < 0 ? "" : entry.slice(at + 1);
+    // By its first and last part: what is between them is a name, and can hold any character.
+    const [area, last] = [key.slice(0, key.indexOf(".")), key.slice(key.lastIndexOf(".") + 1)];
     const starts =
       (key === "core.fsmonitor" && !/^(?:true|false|0|1|)$/i.test(value)) ||
-      (/^filter\..*\.(?:clean|smudge|process)$/.test(key) && !LFS.test(value)) ||
-      /^diff\..*\.(?:command|textconv)$/.test(key) ||
-      /^(?:diff\.external|core\.(?:sshcommand|gitproxy|askpass|alternaterefscommand)|gpg\.program|gpg\..*\.program)$/.test(
-        key,
-      ) ||
-      /^credential\.(?:.*\.)?helper$/.test(key) ||
-      /^remote\..*\.(?:uploadpack|receivepack|vcs)$/.test(key);
-    if (starts) out.add(key);
+      (area === "filter" && FILTER.has(last) && !LFS.test(value)) ||
+      (PROGRAMS[area]?.has(last) ?? false);
+    if (starts) out.add(key.replace(/[^\x20-\x7e]/g, "?"));
   }
   return [...out].sort();
 }

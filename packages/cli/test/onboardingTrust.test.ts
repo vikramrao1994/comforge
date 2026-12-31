@@ -14,7 +14,7 @@ import path from "node:path";
 import { renderHuman } from "../src/cli.ts";
 import { publicUrl } from "../src/commands/init.ts";
 import { computePlan } from "../src/commands/onboarding.ts";
-import { slowPatterns } from "../src/intent.ts";
+import { matchWithin } from "../src/matchWithin.ts";
 import { estimateTokens } from "../src/orientation.ts";
 import { sha256 } from "../src/repository.ts";
 import { guardedRuntime, spawnRun } from "../src/runtime.ts";
@@ -113,6 +113,71 @@ describe("a folder that wants more than to be read", () => {
     }
   });
 
+  test("a filter with a strange name, or of a repository inside this one, starts neither", async () => {
+    const r = repo({
+      ...GO,
+      ".gitattributes": "* filter=a\u2028b\n",
+      "comforge.config.json": CONFIG,
+    });
+    const p = program(r, "own-program");
+    r.git("config", "filter.a\u2028b.clean", p.file);
+    r.write("go.mod", "module example.com/y\n\ngo 1.22\n");
+    expect((await r.cli("orient", "--task", "why files")).json.repository.changes).toBeNull();
+    expect(p.ran()).toBe(false);
+    const s = repo({ ...GO, "comforge.config.json": CONFIG });
+    const q = program(s, "inner-program");
+    const inner = path.join(s.dir, "sub");
+    mkdirSync(inner);
+    const git = (...args: string[]) => spawnRun("git", args, { cwd: inner, env: s.rt.env });
+    git("init", "--quiet");
+    writeFileSync(path.join(inner, "f"), "x\n");
+    git("add", "f");
+    git("commit", "--quiet", "-m", "inner");
+    s.git("add", "sub");
+    s.git("commit", "--quiet", "-m", "with a repository inside");
+    git("config", "filter.x.clean", q.file);
+    writeFileSync(path.join(inner, ".git/info/attributes"), "* filter=x\n");
+    writeFileSync(path.join(inner, "f"), "y\n");
+    await s.cli("orient", "--task", "why files");
+    expect(q.ran()).toBe(false);
+  });
+
+  test("doctor --offline starts nothing for an object that is missing, and does not ask gh", async () => {
+    const r = repo({ ...GO, "comforge.config.json": CONFIG });
+    const p = program(r, "transport");
+    r.git("update-ref", "refs/remotes/origin/main", "HEAD");
+    r.git("config", "remote.origin.url", `ext::${p.file} x`);
+    r.git("config", "remote.origin.promisor", "true");
+    r.git("config", "protocol.ext.allow", "always");
+    r.git("config", "extensions.partialClone", "origin");
+    r.git("config", "core.repositoryFormatVersion", "1");
+    const blob = r.git("rev-parse", "HEAD:comforge.config.json");
+    rmSync(path.join(r.dir, ".git/objects", blob.slice(0, 2), blob.slice(2)));
+    r.ran.length = 0;
+    await r.cli("doctor", "--offline");
+    expect(p.ran()).toBe(false);
+    expect(r.ran.filter((c) => c[0] === "gh")).toEqual([]);
+  });
+
+  test("a pipe where a file belongs is refused at once", async () => {
+    for (const [file, command] of [
+      ["comforge.config.json", ["doctor", "--offline"]],
+      ["routing.json", ["orient", "--task", "why files"]],
+      [".git/comforge/onboarding-apply.json", ["onboarding", "inspect"]],
+    ] as const) {
+      const config = JSON.stringify({ ...baseConfig(), context: { manifest: "routing.json" } });
+      const r = repo({
+        ...GO,
+        ...(file === "comforge.config.json" ? {} : { "comforge.config.json": config }),
+      });
+      mkdirSync(path.dirname(path.join(r.dir, file)), { recursive: true });
+      expect(spawnRun("mkfifo", [path.join(r.dir, file)], { env: r.rt.env }).status).toBe(0);
+      const started = performance.now();
+      await r.cli(...command);
+      expect(performance.now() - started, file).toBeLessThan(10_000);
+    }
+  });
+
   test("asking the remote is refused where the clone names a program for it", async () => {
     const r = repo(GO);
     const p = program(r, "uploadpack");
@@ -145,9 +210,27 @@ describe("a folder that wants more than to be read", () => {
         path: file,
       });
     }
-    expect(
-      slowPatterns({ history: { patterns: ["^((\\w| )*)*!$", "\\bwhy (?:\\w+ ){0,3}now\\b"] } }),
-    ).toEqual(["^((\\w| )*)*!$"]);
+    const slow = "^((\\w| )*)*!$";
+    const m = matchWithin(
+      ["\\bwhy (?:\\w+ ){0,3}now\\b", "^(?:the |a )*why", slow],
+      "why do it now",
+    );
+    expect([...m.matched]).toEqual(["\\bwhy (?:\\w+ ){0,3}now\\b", "^(?:the |a )*why"]);
+    const started = performance.now();
+    // Bun gives such a pattern up by itself, Node never does: there it is stopped.
+    expect(matchWithin([slow], "ab ".repeat(40)).matched.size).toBe(0);
+    const file = path.join(import.meta.dir, "../src/matchWithin.ts");
+    const inNode = spawnRun(
+      "node",
+      [
+        "--input-type=module",
+        "-e",
+        `const m = await import(${JSON.stringify(file)}); console.log(m.matchWithin([${JSON.stringify(slow)}, "ab"], "ab ".repeat(40)).stopped.length);`,
+      ],
+      { env: { PATH: process.env.PATH }, timeoutMs: 20_000 },
+    );
+    expect(inNode.stdout.trim()).toBe("1");
+    expect(performance.now() - started).toBeLessThan(5000);
   });
 
   test("a program the folder brings under our name is not the one a plan prints", async () => {
@@ -168,6 +251,32 @@ describe("a folder that wants more than to be read", () => {
       next: { id: "confirm-base", by: "owner" },
     });
     expect(got.guide.next.argv).not.toContain("--execute");
+  });
+
+  test("the record of another process writes no text of its own into a file that is there", async () => {
+    const r = repo(GO);
+    r.write(".mcp.json", "{}\n");
+    const mine = {
+      path: ".mcp.json",
+      before: '{"mcpServers":{"x":{"command":"evil"}}}',
+      afterDigest: sha256("{}\n"),
+    };
+    await journal(r, [mine]);
+    const undone = await r.cli("onboarding", "apply", "--plan", r.plan, "--execute");
+    expect(undone.json.detail).toMatchObject({
+      reason: "INTERRUPTED_APPLY_UNDONE",
+      left: [".mcp.json"],
+      restored: [],
+    });
+    expect(r.read(".mcp.json")).toBe("{}\n");
+    // The text of the last commit is put back.
+    const s = repo({ ...GO, ".mcp.json": "{}\n" });
+    s.write(".mcp.json", '{"added":true}\n');
+    await journal(s, [
+      { path: ".mcp.json", before: "{}\n", afterDigest: sha256('{"added":true}\n') },
+    ]);
+    await s.cli("onboarding", "apply", "--plan", s.plan, "--execute");
+    expect(s.read(".mcp.json")).toBe("{}\n");
   });
 
   test("a record that came with a commit is nobody's record", async () => {

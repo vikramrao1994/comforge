@@ -50,9 +50,18 @@ function askRemote(
   rt: Runtime,
   root: string,
   remote: string,
+  outside = false,
 ): { branch: string | null; empty: boolean; error: string | null } {
-  const r = rt.run("git", ["ls-remote", "--symref", remote, "HEAD"], {
-    cwd: root,
+  // From outside, the folder's settings have no part in it: only its address is taken, and a relative one is
+  // the folder's own neighbour.
+  const url = outside
+    ? gitRun(rt, root, ["config", "--local", "--get", `remote.${remote}.url`]).stdout.trim()
+    : "";
+  const address = /^\.{1,2}\//.test(url) ? path.resolve(root, url) : url;
+  if (outside && (!address || address.startsWith("-")))
+    return { branch: null, empty: false, error: `${remote} has no usable address` };
+  const r = rt.run("git", ["ls-remote", "--symref", outside ? address : remote, "HEAD"], {
+    cwd: outside ? path.parse(root).root : root,
     env: {
       ...childEnv(rt.env),
       GIT_TERMINAL_PROMPT: "0",
@@ -81,7 +90,7 @@ export function discoverBaseBranch(
   rt: Runtime,
   root: string,
   remote: string | null,
-  options: { override?: string; offline?: boolean } = {},
+  options: { override?: string; offline?: boolean; outside?: boolean } = {},
 ): BranchDiscovery {
   const notes: string[] = [];
   const read = (args: string[]) => {
@@ -90,7 +99,7 @@ export function discoverBaseBranch(
   };
   const asked =
     remote && !options.offline
-      ? askRemote(rt, root, remote)
+      ? askRemote(rt, root, remote, options.outside)
       : {
           branch: null,
           empty: false,

@@ -76,13 +76,14 @@ import {
   type SkillSummary,
   stagesOf,
 } from "../onboardingPlan.ts";
+import { readOrdinary } from "../ordinary.ts";
 import { CONFIRMED_BASE_KEY, sha256 } from "../repository.ts";
-import { guardedRuntime, programsNamedIn, type Runtime } from "../runtime.ts";
+import { gitRun, guardedRuntime, programsNamedIn, type Runtime } from "../runtime.ts";
 import { parseSkillsManifest, SKILLS, SKILLS_MANIFEST, skillFile, skillState } from "../skills.ts";
 import { PACKAGE_VERSION, resolvesNextToCli } from "./agent.ts";
 import { ANALYZER_FAILED, NEEDS_CARGO, NOT_IN_GIT, type PolicyChoice, planInit } from "./init.ts";
 import type { CommandResult } from "./lifecycle.ts";
-import { ANALYZER_PEERS, VALIDATION_PEER_VERSION, type ValidationLoader } from "./validation.ts";
+import { VALIDATION_PEER_VERSION, type ValidationLoader } from "./validation.ts";
 
 /**
  * `comforge onboarding inspect|plan|apply`: one reviewed plan over what `init`, `agent install` and
@@ -200,36 +201,32 @@ export function skillSummary(
 // --- what this session can do -------------------------------------------------------------------
 
 /**
- * How a person starts this CLI here: the project's own copy, the one on PATH, or this exact version through
- * npx where that is how it runs now. npx puts its copy on PATH for its own command only, so a printed
- * `comforge` would be missing in the next terminal, or be another version.
+ * How a person starts the program that made this plan. `comforge` where their PATH has one outside this
+ * folder; otherwise the running program by its own place. Never npx: it looks into the folder first, and a
+ * folder can bring packages, a `bin` or an `.npmrc` that make it start something else.
  */
-const runsFrom = (dir: string): boolean => {
-  try {
-    return realpathSync(process.argv[1] ?? "").startsWith(realpathSync(dir) + path.sep);
-  } catch {
-    return false;
-  }
-};
-const program = (rt: Runtime, root: string, resolvable = resolvesNextToCli): string[] => {
-  // Only where that copy is the one that runs now: a folder can bring any program under that name.
-  if (runsFrom(path.join(root, "node_modules"))) return ["npx", "comforge"];
-  const throughNpx =
-    rt.env.npm_command === "exec" || /[\\/](?:_npx|bunx-[^\\/]*)[\\/]/.test(process.argv[1] ?? "");
-  if (!throughNpx && onPath(rt, "comforge")) return ["comforge"];
-  // The analyzers that are here now decide the architecture policy, so the same ones have to come along.
-  const analyzers = Object.values(ANALYZER_PEERS)
-    .flat()
-    .filter((p) => resolvable(p.replace(/(?<=.)@[^@]*$/, "")));
-  return [
-    "npx",
-    "--yes",
-    "--ignore-scripts",
-    `--package=@comforge/cli@${PACKAGE_VERSION}`,
-    `--package=@comforge/validation@${VALIDATION_PEER_VERSION}`,
-    ...[...new Set(analyzers)].sort().map((p) => `--package=${p}`),
-    "comforge",
-  ];
+const program = (rt: Runtime, root: string): string[] => {
+  const real = (file: string) => {
+    try {
+      return realpathSync(file);
+    } catch {
+      return null;
+    }
+  };
+  const [folder, running] = [real(root) ?? root, real(process.argv[1] ?? "")];
+  const inFolder = (file: string | null) => file?.startsWith(folder + path.sep) ?? false;
+  // The project's own copy, where that is what runs now.
+  if (running && real(path.join(root, "node_modules/.bin/comforge")) === running)
+    return ["node_modules/.bin/comforge"];
+  // npx and package scripts put directories on PATH that the next terminal does not have.
+  const passing = /[\\/](?:_npx|bunx-[^\\/]*)[\\/]|[\\/]node_modules[\\/]\.bin[\\/]?$/;
+  const found = (rt.env.PATH ?? "")
+    .split(path.delimiter)
+    .filter((dir) => path.isAbsolute(dir) && !passing.test(dir))
+    .map((dir) => path.join(dir, "comforge"))
+    .find((file) => existsSync(file));
+  if (found && !inFolder(real(found))) return ["comforge"];
+  return running ? [process.execPath, running] : ["comforge"];
 };
 
 /** Asks the system, and writes nothing: a sandbox answers here too. What cannot be asked is unknown. */
@@ -1180,7 +1177,7 @@ function choicesOf(rt: Runtime, o: ChoiceOptions & Injected): Choices {
             "name the base branch with --base-branch, or look at these settings first (git config --local --list)",
         },
       );
-    const asked = discoverBaseBranch(rt, s.root, "origin");
+    const asked = discoverBaseBranch(rt, s.root, "origin", { outside: true });
     if (asked.source !== "remote")
       fail("git-failed", asked.remoteError ?? "the remote names no default branch", {
         action: "name it with --base-branch, or plan without --ask-remote",
@@ -1342,16 +1339,18 @@ function readJournal(s: LocalState): Journal | "unusable" | null {
   const file = journalFile(s);
   if (!lstatSync(file, { throwIfNoEntry: false })) return null;
   try {
-    const j = JournalSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+    if (!lstatSync(file).isFile()) return "unusable";
+    const j = JournalSchema.parse(JSON.parse(readOrdinary(file)));
     return j.checkoutIdentity === identity(s).checkoutIdentity ? j : "unusable";
   } catch {
     return "unusable";
   }
 }
-const running = (s: LocalState, j: Journal) =>
-  j.pid !== process.pid &&
-  alive(j.pid) &&
-  Date.now() - statSync(journalFile(s)).mtimeMs < JOURNAL_MAX_MS;
+const running = (s: LocalState, j: Journal) => {
+  // Gone in this moment: the other one has just finished.
+  const at = statSync(journalFile(s), { throwIfNoEntry: false });
+  return j.pid !== process.pid && alive(j.pid) && !!at && Date.now() - at.mtimeMs < JOURNAL_MAX_MS;
+};
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
@@ -1385,6 +1384,8 @@ function dropTemporaries(root: string, rel: string, pid: number) {
 function undo(
   root: string,
   { files, pid }: Pick<Journal, "files" | "pid">,
+  /** Whether a text may be written back. The record of another process is a file anybody can write. */
+  mayRestore: (rel: string, text: string) => boolean = () => true,
 ): { restored: string[]; left: string[] } {
   const restored: string[] = [];
   const left: string[] = [];
@@ -1404,6 +1405,10 @@ function undo(
       continue;
     }
     const abs = path.join(root, f.path);
+    if (f.before !== null && !mayRestore(f.path, f.before)) {
+      left.push(f.path);
+      continue;
+    }
     if (f.before === null) {
       rmSync(abs);
       dropEmpty(root, f.path);
@@ -1477,7 +1482,7 @@ function readReceipt(file: string): Continuation {
     });
   return parsed.data;
 }
-function readPlan(file: string): OnboardingPlan {
+function readPlan(rt: Runtime, file: string): OnboardingPlan {
   const value = readJsonFile(file, "--plan", "plan file");
   const parsed = PlanSchema.safeParse(value);
   if (!parsed.success)
@@ -1494,7 +1499,7 @@ function readPlan(file: string): OnboardingPlan {
         by: "agent",
         after: null,
         what: "Make the plan again and show it to the developer. Nothing of an edited plan is used.",
-        argv: ["comforge", "onboarding", "plan", ...choiceArgs(parsed.data.choices)],
+        argv: [...program(rt, rt.cwd), "onboarding", "plan", ...choiceArgs(parsed.data.choices)],
         followedBy: null,
       }),
     });
@@ -1549,7 +1554,7 @@ export async function applyOnboarding(
    * By its file, or by its digest and the choices it was made with. Both name one plan exactly, since the
    * digest covers all of it and the plan is made again here; the file only lets a refusal say more.
    */
-  const reviewed = "plan" in o ? readPlan(o.plan) : null;
+  const reviewed = "plan" in o ? readPlan(rt, o.plan) : null;
   const expected = reviewed?.planDigest ?? (o as { expectDigest: string }).expectDigest;
   const choices = reviewed?.choices ?? choicesOf(rt, o as ChoiceOptions & Injected);
   const s = readLocalState(rt, o.resolvable ?? resolvesNextToCli);
@@ -1582,14 +1587,24 @@ export async function applyOnboarding(
   if (journal && journal !== "unusable" && running(s, journal))
     fail("conflict", "another apply is writing in this repository", { reason: "APPLY_RUNNING" });
   if (journal && journal !== "unusable" && o.execute) {
-    const back = undo(root, journal);
-    dropJournal(s);
-    fail("stale", "an earlier apply had stopped part-way; what it wrote was undone first", {
-      reason: "INTERRUPTED_APPLY_UNDONE",
-      ...back,
-      action: "comforge onboarding plan, then review and apply that",
-      ...again,
+    // An existing file gets back only the text it has in the last commit. Another text is not written on the
+    // word of the record; the file keeps the additions, and is named.
+    const guarded = guardedRuntime(rt);
+    const back = undo(root, journal, (rel, text) => {
+      const r = gitRun(guarded, root, ["show", `HEAD:${rel}`]);
+      return r.status === 0 && r.stdout === text;
     });
+    dropJournal(s);
+    fail(
+      "stale",
+      "an earlier apply had stopped part-way; what it wrote was undone first, except what is named under left",
+      {
+        reason: "INTERRUPTED_APPLY_UNDONE",
+        ...back,
+        action: "comforge onboarding plan, then review and apply that",
+        ...again,
+      },
+    );
   }
   const adds = reviewed?.operations.filter((p) => p.kind === "add") ?? [];
   // The same plan again: everything it adds is already there, so there is nothing to do.
@@ -1713,6 +1728,14 @@ export async function applyOnboarding(
       {
         reason: "RECORD_COMMITTED",
         action: `remove ${CHECKOUT_RECORD} from the repository`,
+      },
+    );
+  if (lstatSync(path.dirname(inGit), { throwIfNoEntry: false })?.isSymbolicLink())
+    fail(
+      "conflict",
+      "comforge in this worktree's Git directory is a symbolic link; no record is written through it",
+      {
+        reason: "SYMLINK",
       },
     );
   const file = writable(path.dirname(inGit)) ? inGit : (inCheckout as string);

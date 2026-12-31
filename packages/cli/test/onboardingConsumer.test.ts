@@ -1,6 +1,7 @@
 /** What a first-time developer and their agent ran into (issue #241, R1's independent review). */
 import { afterEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
+import path from "node:path";
 import { baseConfig } from "./harness.ts";
 import { dispose, GO, kinds, type Repo, repo, TS } from "./onboardingFixture.ts";
 
@@ -17,16 +18,27 @@ const text = async (r: Repo, ...a: string[]) => {
 };
 
 describe("the printed command", () => {
-  test("runs where comforge was started through npx: this version, with the analyzers that decided the plan", async () => {
-    const r = repo(TS);
-    Object.assign(r.rt.env, { npm_command: "exec" });
-    const p = await r.makePlan("--profile", "assurance");
-    const argv = p.guide.next.argv as string[];
-    expect(argv.slice(0, 3)).toEqual(["npx", "--yes", "--ignore-scripts"]);
-    expect(argv).toContain(`--package=@comforge/cli@${p.generator.cli}`);
-    expect(argv).toContain(`--package=@comforge/validation@${p.generator.validation}`);
-    expect(argv.some((a) => a.startsWith("--package=ts-morph@"))).toBe(true);
-    expect((await r.cli(...args(p.guide.next))).json.applied).toBe(true);
+  test("is the program that made the plan: a comforge of this computer, or its own place, never what a folder brings", async () => {
+    const r = repo({
+      ...TS,
+      "node_modules/.bin/comforge": "#!/bin/sh\n",
+      "node_modules/@comforge/cli/package.json": "{}",
+      ".npmrc": "script-shell=./x\n",
+    });
+    const first = async () =>
+      (await r.makePlan("--profile", "assurance")).guide.next.argv.slice(0, 2) as string[];
+    expect((await first())[0]).toBe("comforge");
+    // Only the directories that npx and scripts put on PATH, and the folder's own: none lasts.
+    const kept = (r.rt.env.PATH ?? "")
+      .split(":")
+      .filter((d) => !d.endsWith("/bin") || d === "/usr/bin" || d === "/bin");
+    Object.assign(r.rt.env, {
+      PATH: [`${r.dir}/node_modules/.bin`, "/x/_npx/1/node_modules/.bin", ...kept].join(":"),
+    });
+    const [runtime, file] = await first();
+    expect(runtime).toBe(process.execPath);
+    expect(path.isAbsolute(file as string)).toBe(true);
+    expect(file).not.toContain(r.dir);
   });
 });
 

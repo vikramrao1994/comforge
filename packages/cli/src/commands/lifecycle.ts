@@ -23,6 +23,7 @@ import { canonical } from "../json.ts";
 import { specificationProtocol } from "../protocols.ts";
 import { provision } from "../provision.ts";
 import {
+  carryBase,
   checkoutDir,
   checkoutParent,
   fetchBase,
@@ -284,6 +285,7 @@ function createCheckout(
   try {
     git(rt, checkout, ["remote", "set-url", remote, remoteUrl]);
     git(rt, checkout, ["config", "--local", PRIMARY_CHECKOUT_KEY, repo.root]);
+    carryBase(rt, repo.root, checkout, remote);
     for (const branch of options.fetch)
       git(rt, checkout, [
         "fetch",

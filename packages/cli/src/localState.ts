@@ -23,21 +23,10 @@ import {
 } from "./config.ts";
 import { type OnboardingReport, onboardingReport } from "./diagnostics.ts";
 import { fail } from "./errors.ts";
+import { isOrdinary } from "./ordinary.ts";
 import { type BaseSource, baseSource, locateRepository, sha256 } from "./repository.ts";
 import { gitRun, guardedRuntime, programsNamedIn, type Runtime } from "./runtime.ts";
 
-/** More than any file a setup reads; what is larger is not one of them. */
-const MAX_BYTES = 8 * 1024 * 1024;
-/** Whether it can be read to its end: a link to a device or a pipe never does. */
-export const isOrdinary = (file: string): boolean => {
-  try {
-    const at = statSync(file);
-    return at.isDirectory() || (at.isFile() && at.size <= MAX_BYTES);
-  } catch {
-    // Not there, or not readable: the read itself says so.
-    return true;
-  }
-};
 export const readText = (root: string, rel: string): string | null => {
   try {
     if (!isOrdinary(path.join(root, rel))) return null;
@@ -317,7 +306,13 @@ export function readLocalState(
   const programs = options.changes ? programsNamedIn(given, root) : [];
   const status =
     options.changes && programs.length === 0
-      ? gitRun(rt, root, ["status", "--porcelain", "--untracked-files=normal"])
+      ? // A repository inside this one has settings of its own: it is not entered.
+        gitRun(rt, root, [
+          "status",
+          "--porcelain",
+          "--untracked-files=normal",
+          "--ignore-submodules=all",
+        ])
       : null;
   const changes = status?.status === 0 ? status.stdout.split("\n").filter(Boolean).length : null;
   const head = read(["rev-parse", "--verify", "--quiet", "HEAD"]);

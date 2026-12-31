@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { AGENT_CLIENTS, skillDirOf } from "../agentAssets.ts";
 import { fail } from "../errors.ts";
@@ -7,11 +6,12 @@ import {
   classifyIntent,
   DEFAULT_INTENTS,
   intentClasses,
-  slowPatterns,
   ticketsIn,
+  unansweredPatterns,
 } from "../intent.ts";
 import { type LocalState, linkIn, present, readLocalState, readText } from "../localState.ts";
 import { sessionOf } from "../onboardingNext.ts";
+import { readOrdinary } from "../ordinary.ts";
 import {
   decisionFacts,
   type OrientationFact,
@@ -76,7 +76,8 @@ function area(s: LocalState, task: string) {
   };
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(path.join(s.root, rel), "utf8"));
+    if (linkIn(s.root, rel)) return bad(`${rel} is behind a symbolic link`);
+    raw = JSON.parse(readOrdinary(path.join(s.root, rel)));
   } catch {
     return bad(`${rel} is not readable JSON`);
   }
@@ -86,12 +87,12 @@ function area(s: LocalState, task: string) {
   try {
     const { intents } = manifest as { intents?: unknown };
     classes = intentClasses(intents);
-    const slow = slowPatterns(intents);
+    const slow = unansweredPatterns(task, classes);
     if (slow.length > 0)
       missing.push({
         id: "routing-patterns",
         status: "unavailable",
-        detail: `${slow.length} pattern(s) of ${rel} can take without end and are not used`,
+        detail: `${slow.length} pattern(s) of ${rel} took too long for this task and were stopped`,
         fallback: "cues, or a pattern without a repeated group in a repeated group",
       });
   } catch {}

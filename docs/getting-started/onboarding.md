@@ -126,7 +126,8 @@ names: nothing starts, and no credential is sent anywhere. Work that has started
 git config --local --add comforge.confirmedBase origin/release/1.x
 ```
 
-No commit can set that. A clone that does not know the remote's default branch asks the remote once. A default
+No commit can set that. Only the remote this clone came from decides; a fork added as a second remote
+does not vouch for itself. A clone that does not know the default branch asks the remote once. A default
 branch without a configuration counts as another name too: confirm the base in the same way, or merge the setup there.
 
 An existing value, policy or edited skill is never replaced. `apply` prints the `git add` for what it

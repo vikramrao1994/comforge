@@ -23,7 +23,7 @@ import {
 } from "../intent.ts";
 import { locateRepository } from "../repository.ts";
 import { checkManifest, routeTask } from "../routing.ts";
-import { childEnv, gitRun, type Runtime } from "../runtime.ts";
+import { childEnv, gitRun, guardedRuntime, type Runtime } from "../runtime.ts";
 import { openState } from "../state.ts";
 import type { CommandResult } from "./lifecycle.ts";
 
@@ -596,7 +596,7 @@ export const resolvesNextToCli = (specifier: string): boolean => {
 };
 
 export async function doctor(
-  rt: Runtime,
+  given: Runtime,
   options: {
     /** Do not ask the remote for its default branch. */
     offline?: boolean;
@@ -604,6 +604,8 @@ export async function doctor(
     resolvable?: (specifier: string) => boolean;
   } = {},
 ): Promise<CommandResult> {
+  // Asked not to use the network, Git gets none, and no program of the folder either.
+  const rt = options.offline ? guardedRuntime(given) : given;
   const checks: Check[] = [];
   let trustedText: string | null = null;
   let trustedChanged: string[] = [];
@@ -684,6 +686,7 @@ export async function doctor(
           ? `${source.variable} is set (value not shown)`
           : `${source.variable} is not set; GitHub commands will refuse`,
       );
+    else if (options.offline) add("credential", "warn", "gh is asked only without --offline");
     else {
       const gh = rt.run("gh", ["auth", "status"], { cwd: root, env: childEnv(rt.env) });
       add(

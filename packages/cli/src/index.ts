@@ -138,7 +138,7 @@ export {
   type RemoteGovernance,
   type RemoteGovernanceOptions,
 } from "./remoteGovernance.ts";
-export type { Repository } from "./repository.ts";
+export { assumedBase, establishedBase, type Repository } from "./repository.ts";
 export { checkManifest, routeTask } from "./routing.ts";
 export {
   defaultRuntime,

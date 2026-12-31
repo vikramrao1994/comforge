@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { rankByWords } from "./intentWords.ts";
+import { matchWithin } from "./matchWithin.ts";
 
 /**
  * Task intent: which kind of engineering task a request is, and where an agent should start.
@@ -486,40 +487,11 @@ const normalize = (s: string) =>
 const OPENING =
   /^(?:(?:please|pls|hey|hi|ok|okay|now|so|can you|could you|would you|will you|i need you to|i need to|i want to|i want you to|i d like to|i d like you to|we need to|we should|we have to|we want to|need to|let s|lets|go ahead and|help me|help us|time to) )+/;
 
-/**
- * Whether a pattern can take time without end on an ordinary request: a group that is repeated without a
- * bound, and holds a repetition or a choice itself; or a reference back. Strict on purpose: cues do the rest.
- */
-const isSlow = (pattern: string): boolean => {
-  if (/\\[1-9k]/.test(pattern)) return true;
-  const plain = pattern.replace(/\\./g, "a").replace(/\[(?:[^\]])*\]/g, "a");
-  const open: number[] = [];
-  for (let i = 0; i < plain.length; i++) {
-    if (plain[i] === "(") open.push(i);
-    if (plain[i] !== ")") continue;
-    const inside = plain.slice((open.pop() ?? 0) + 1, i).replace(/^\?(?:[:=!]|<[=!])/, "");
-    const after = /^(?:[*+]|\{\d+,(\d*)\})/.exec(plain.slice(i + 1));
-    const unbounded = after && (after[1] === undefined || after[1] === "" || Number(after[1]) > 10);
-    if (unbounded && /[*+|{?]/.test(inside)) return true;
-  }
-  return false;
-};
-/** The patterns a repository adds that are not used, because of `isSlow`. */
-export function slowPatterns(overrides: unknown): string[] {
-  if (overrides === undefined) return [];
-  return Object.values(IntentsSchema.parse(overrides)).flatMap((c) =>
-    (c.patterns ?? []).filter(isSlow),
-  );
-}
-
 /** The classes in force: the defaults, with a repository's additions and replacements merged. */
 export function intentClasses(overrides: unknown = undefined): Record<string, IntentClass> {
   const parsed = overrides === undefined ? {} : IntentsSchema.parse(overrides);
   const out: Record<string, IntentClass> = { ...DEFAULT_INTENTS };
-  for (const [id, given] of Object.entries(parsed)) {
-    const o = given.patterns
-      ? { ...given, patterns: given.patterns.filter((p) => !isSlow(p)) }
-      : given;
+  for (const [id, o] of Object.entries(parsed)) {
     const base = out[id];
     const merged: IntentClassInput = base
       ? {
@@ -587,9 +559,14 @@ function recommend(id: string, c: IntentClass, availability: Availability): Reco
 
 const cuesIn = (text: string, c: IntentClass) =>
   c.cues.filter((cue) => text.includes(normalize(cue)));
+const SHIPPED = new Set(Object.values(DEFAULT_INTENTS).flatMap((c) => c.patterns));
 const compiled = new Map<string, RegExp>();
-const patternsIn = (asked: string, c: IntentClass) =>
-  c.patterns.filter((p) => {
+const patternsIn = (asked: string, c: IntentClass) => {
+  const supplied = c.patterns.filter((p) => !SHIPPED.has(p));
+  const matched = supplied.length > 0 ? matchWithin(supplied, asked).matched : null;
+  return c.patterns.filter((p) => {
+    // A pattern that came with a repository runs under a limit; the shipped ones are tested here.
+    if (matched && !SHIPPED.has(p)) return matched.has(p);
     let r = compiled.get(p);
     if (!r) {
       r = new RegExp(p, "u");
@@ -597,6 +574,15 @@ const patternsIn = (asked: string, c: IntentClass) =>
     }
     return r.test(asked);
   });
+};
+/** The supplied patterns that were stopped for this task, and so say nothing about it. */
+export function unansweredPatterns(task: string, classes: Record<string, IntentClass>): string[] {
+  const asked = normalize(task).trim().replace(OPENING, "");
+  return Object.values(classes).flatMap((c) => {
+    const supplied = c.patterns.filter((p) => !SHIPPED.has(p));
+    return supplied.length > 0 ? matchWithin(supplied, asked).stopped : [];
+  });
+}
 /** How many of the shipped cues and patterns match, for each class: evidence the word table weighs. */
 export function ruleHits(task: string): Record<string, number> {
   const text = normalize(task);

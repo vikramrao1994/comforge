@@ -21,7 +21,7 @@
  * dispatch tools from a dispatch receiver's store (needs the optional `@comforge/dispatch`).
  */
 import path from "node:path";
-import { defaultRuntime, parseConfig } from "@comforge/cli";
+import { assumedBase, defaultRuntime, establishedBase } from "@comforge/cli";
 import { PROFILES, type Profile, TOOLSET_NAMES, type Toolset } from "./contracts.ts";
 import { createStoreDispatch } from "./dispatchStore.ts";
 import type { RepositoryBinding } from "./host.ts";
@@ -79,18 +79,19 @@ const git = (cwd: string, ...a: string[]) => {
   if (r.status !== 0) usage(`${cwd} is not a Git repository`);
   return r.stdout.trim();
 };
+/** What this server reads at start; a call that uses a credential asks for more (`trustedConfig`). */
+const trusted = (root: string) => {
+  const rt = { ...base, cwd: root };
+  return establishedBase(rt, root)?.config ?? assumedBase(rt, root);
+};
 const bindings: RepositoryBinding[] = (dirs.length > 0 ? dirs : [process.cwd()]).map((dir) => {
   const root = git(dir, "rev-parse", "--show-toplevel");
   const commonDir = path.resolve(root, git(root, "rev-parse", "--git-common-dir"));
-  const shown = base.run("git", ["show", "refs/remotes/origin/HEAD:comforge.config.json"], {
-    cwd: root,
-  });
-  const fallback =
-    shown.status === 0
-      ? shown
-      : base.run("git", ["show", "refs/remotes/origin/main:comforge.config.json"], { cwd: root });
-  if (fallback.status !== 0) usage(`${root} has no comforge.config.json on its base branch`);
-  const config = parseConfig(fallback.stdout, "comforge.config.json");
+  const config = trusted(root);
+  if (!config)
+    return usage(
+      `${root} has no comforge.config.json on its base branch: the default branch of its remote names none (git remote set-head origin --auto, if this clone does not know that branch)`,
+    );
   const id = config.repository.name
     .toLowerCase()
     .replace(/[^a-z0-9._-]/g, "-")
@@ -108,15 +109,8 @@ const runtime = (b: RepositoryBinding) => ({ ...base, cwd: b.root });
 function trackerReads(): { available: true } | { available: false; reason: string } {
   if (offline) return { available: false, reason: "the server was started with --offline" };
   for (const dir of bindings.map((b) => b.root)) {
-    const shown = base.run("git", ["show", "refs/remotes/origin/HEAD:comforge.config.json"], {
-      cwd: dir,
-    });
-    const text =
-      shown.status === 0
-        ? shown.stdout
-        : base.run("git", ["show", "refs/remotes/origin/main:comforge.config.json"], { cwd: dir })
-            .stdout;
-    const source = parseConfig(text, "comforge.config.json").security.credentials;
+    const source = trusted(dir)?.security.credentials;
+    if (!source) return { available: false, reason: "no trusted configuration" };
     const ok =
       source.source === "env"
         ? Boolean(base.env[source.variable])

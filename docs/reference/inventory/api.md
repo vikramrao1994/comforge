@@ -1205,6 +1205,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `artifactBatchDigest` | function | The digest of one exact attachment: destination, operation, publication options and every planned file (name, type, size, SHA-256, storage and visibility). |
 | `artifactReadable` | function | Whether `file` may be read remotely under the trusted configuration's artifact policy. |
 | `assertCompletionLinkUnambiguous` | function | Refuses a body whose completion-link block is ambiguous: a marker twice, an end before its begin, a lone marker, or blocks in two namespaces (an earlier name… |
+| `assumedBase` | function | What a clone that does not know its remote's default branch can still read here: `main` of its remote, if that names itself. |
 | `auditCloudEvent` | function | An event as CloudEvents 1.0. |
 | `brief` | function | The resume essentials of one initiative in one read: where it is, what its checkout holds, whether the recorded validation, publication and completion are of… |
 | `capabilities` | function | — |
@@ -1227,6 +1228,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `discussionProtocol` | function | The discussion-comment wire format, bound to the trusted configuration. |
 | `doctor` | function | — |
 | `draftRemediation` | function | — |
+| `establishedBase` | function | For a server that has no working configuration to start from: the base that the home remote's default branch names, as last fetched, if that base names itself. |
 | `governanceCommands` | constant | The same commands over a supplied governance context (a checkout-free host). |
 | `init` | function | — |
 | `intentClasses` | function | The classes in force: the defaults, with a repository's additions and replacements merged. |

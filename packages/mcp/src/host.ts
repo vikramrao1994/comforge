@@ -8,8 +8,10 @@
  */
 import { createHash } from "node:crypto";
 import {
+  assumedBase,
   type ComforgeConfig,
   type CredentialProvider,
+  establishedBase,
   type HostPolicy,
   parseConfig,
   type RemoteAuthorizationDecision,
@@ -188,39 +190,40 @@ export const repositoryOf = (b: RepositoryBinding) => ({
 /**
  * The configuration at the base branch's remote-tracking ref: what @comforge/cli trusts.
  * The working tree's copy is ignored. It must name the binding's repository.
+ *
+ * `credential`: a token goes where this configuration says, so it has to be established by the CLI's own
+ * rule, and the remote is asked where the clone does not know its default branch. `read`: for documents and
+ * local state, `main` is good enough in such a clone, as it always was.
  */
-export function trustedConfig(rt: Runtime, binding: RepositoryBinding): ComforgeConfig {
-  const read = (ref: string) =>
-    rt.run("git", ["show", `${ref}:comforge.config.json`], {
-      cwd: binding.root,
-      timeoutMs: 15_000,
-    });
-  // The base branch comes from the committed configuration itself, read at origin's HEAD
-  // first; a repository without one is refused like the CLI refuses it.
-  let r = read("refs/remotes/origin/HEAD");
-  if (r.status !== 0) r = read("refs/remotes/origin/main");
-  if (r.status !== 0)
-    throw new ToolRefusal(
-      "config-missing",
-      "the repository has no trusted comforge.config.json",
-      2,
-      {
-        repository: binding.id,
-      },
-    );
+export function trustedConfig(
+  rt: Runtime,
+  binding: RepositoryBinding,
+  use: "read" | "credential" = "read",
+): ComforgeConfig {
+  const refused = (
+    code: "config-missing" | "config-invalid",
+    message: string,
+    more = {},
+  ): never => {
+    throw new ToolRefusal(code, message, 2, { repository: binding.id, ...more });
+  };
   let config: ComforgeConfig;
   try {
-    config = parseConfig(r.stdout, "comforge.config.json");
+    const found =
+      establishedBase(rt, binding.root, { ask: use === "credential" })?.config ??
+      (use === "read" ? assumedBase(rt, binding.root) : null);
+    if (!found)
+      return refused(
+        "config-missing",
+        "the default branch of the repository's remote names no trusted comforge.config.json (git remote set-head origin --auto, if this clone does not know that branch)",
+      );
+    config = found;
   } catch (error) {
-    throw new ToolRefusal("config-invalid", "the trusted comforge.config.json is invalid", 2, {
-      repository: binding.id,
+    if (error instanceof ToolRefusal) throw error;
+    return refused("config-invalid", "the trusted comforge.config.json is invalid", {
       reason: error instanceof Error ? error.message.slice(0, 500) : "invalid",
     });
   }
-  const base = `refs/remotes/${config.repository.remote}/${config.repository.baseBranch}`;
-  const atBase = read(base);
-  if (atBase.status === 0 && atBase.stdout !== r.stdout)
-    config = parseConfig(atBase.stdout, "comforge.config.json");
   if (config.repository.owner !== binding.owner || config.repository.name !== binding.name)
     throw new ToolRefusal(
       "repository-mismatch",
