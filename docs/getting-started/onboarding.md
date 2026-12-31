@@ -14,7 +14,8 @@ npx comforge init --policies recommended --write
 
 ## Before you begin
 
-- **Versions:** `@comforge/cli` 0.31.0 and `@comforge/validation` 0.8.0 (published); cli 0.20.0 or later has every step here.
+- **Versions:** `@comforge/cli` 0.31.0 and `@comforge/validation` 0.8.0 (published); cli 0.20.0 or later has the numbered steps;
+  [the reviewed plan](#one-reviewed-plan) and `orient` need 0.32.0.
   With 0.19.0, `init` proposes only `go test` for Go, has no `--policies`,
   `--base-branch` or `--language`, and `doctor` has no `onboarding` section. The output on this
   page comes from cli 0.20.0.
@@ -31,11 +32,15 @@ npx comforge init --policies recommended --write
 
 | Path | You get | It needs |
 |---|---|---|
-| **Assurance** | your own checks, and architecture, hygiene and security rules, on this computer | nothing else: no agent, no account |
-| **Connected agents** | assurance; your agent gets skills, the repository's decisions and a read-only MCP server | Claude Code, Codex or OpenCode; the MCP server needs `@comforge/mcp` pinned in `package.json` |
+| **Assurance** | your own checks, and architecture, hygiene and security rules, on this computer | no agent, no account; the configuration needs a GitHub remote, the policies do not |
+| **Connected agents** | assurance; your agent gets skills, the repository's decisions and a read-only MCP server | Claude Code, Codex or OpenCode; the MCP server needs `@comforge/mcp` pinned to an exact version in `package.json` and installed |
 | **Software factory** | connected agents, and governed delivery | GitHub, and the owner's authorization on the base branch |
 
-Start with the first one that helps; each later path keeps what an earlier one set up. None needs the
+`onboarding inspect` recommends one, and you decide: **connected** when the repository has files of an agent,
+**factory** when its configuration already has a specification section, otherwise **assurance**. Each later
+path keeps what an earlier one set up. Two more profiles exist for a plan: `minimal` (validation commands and
+agent skills) and `custom` (exactly the parts you list with `--capabilities`: `validation`, `architecture`,
+`hygiene`, `security`, `agent-skills`, `mcp`, `governed-delivery`). None needs the
 [dispatcher](../guides/dispatcher-desktop.md). Test-first cycles, model checking and tool-call hooks
 are in no path: you add them yourself.
 
@@ -45,9 +50,11 @@ From cli 0.32.0, one plan covers steps 2 to 4 and 6 of this page:
 
 ```sh
 npx comforge onboarding inspect
-npx comforge onboarding plan --profile connected --json > ../comforge-plan.json
-npx comforge onboarding apply --plan ../comforge-plan.json --execute
+npx comforge onboarding plan --profile connected --agents claude-code
+npx comforge onboarding apply --profile connected --agents claude-code --expect-digest <digest> --execute
 ```
+
+The plan prints the third command with its digest. It names that plan and no other.
 
 - **`inspect`** reads files and Git. It runs nothing of the repository and asks no network.
 - **`plan`** lists every file as `add`, `keep`, `suggest` (a step of its own, with its command) or
@@ -55,7 +62,67 @@ npx comforge onboarding apply --plan ../comforge-plan.json --execute
   can answer. Read it, or have your agent show it to you.
 - **`apply`** computes the plan again and writes only when nothing changed since you read it, all
   files or none. If it answers `stale`, `detail.reason` says what moved: plan again. Without
-  `--execute` it only checks.
+  `--execute` it only checks. `--plan FILE` (or `-`, a pipe) takes the output of `plan --json` instead of a digest.
+- **`--agents`** names the agents that work here: `claude-code`, `codex`, `opencode`, or `none`. Left out, the
+  plan takes those whose own files are in the repository: `CLAUDE.md`, `.claude` or `.mcp.json`; `.codex`;
+  `opencode.json`, `opencode.jsonc` or `.opencode`. `AGENTS.md` alone names no agent, so the plan asks.
+
+A plan always ends with a status and one next step:
+
+| Status | Means | Who goes on |
+|---|---|---|
+| `awaiting-owner-decision` | a question has to be answered first | you |
+| `ready-to-apply-local` | the files can be written from here | your agent, after your yes to this plan |
+| `plan-ready` | the same, but whether they can be written is not known | your agent, after your yes |
+| `assisted-required` | this session cannot write a place of the plan | you, with the printed command |
+| `applied-local-draft` | written, and not on the base branch | you: [merge it](#5-merge-through-review) |
+
+### When your agent cannot write the files
+
+Codex keeps `.git`, `.agents` and `.codex` read-only for the commands it runs. That is right, and Comforge does
+not work around it. The plan says `assisted-required` before anything is written:
+
+1. The agent shows you the plan and its command, and stops.
+2. You run the command in a terminal of your own in the same checkout, or press **Write** in
+   [Studio](../guides/dispatcher-desktop.md).
+3. You tell the agent that it ran. It reads the result with `onboarding inspect` and goes on.
+
+If you want only the checks, `--profile assurance --agents none` needs none of those places. It is a plan of its own.
+
+### In another session
+
+`plan --json` holds a receipt, `guide.continuation`: the choices, the digest and what is open, without any file
+content. `npx comforge onboarding plan --from receipt.json` makes the plan anew from it and says whether it is still the
+same one. A receipt is never an approval. A remote MCP server has no checkout, so it can only name these commands.
+
+### What the plan does with what is there
+
+| In the repository | In the plan |
+|---|---|
+| no GitHub remote | the policies are added; the configuration is a `suggest`, because it names a GitHub repository |
+| no source directory yet, or files that Git does not know | the architecture policy is a `suggest`: `git add` the files, then plan again |
+| JavaScript only, or Python | the architecture policy is a `suggest`. For JavaScript you can write one by hand; Python has no analyzer |
+| Rust | the architecture policy is a `suggest` with its own command, because reading a workspace starts `cargo` |
+| a configuration that is valid | `keep`, or `add` for missing settings only. More validation commands are only named |
+| a file that cannot be read or is not valid (configuration, MCP entry) | `conflict` for that file; the rest of the plan stands |
+| a skill you edited | `conflict` until you decide with `agent skills update`; `keep` after `--keep` |
+| a symbolic link where a file would go | `conflict`: a plan never writes through a link |
+| an MCP entry for `comforge` | `keep` when `agent install --mcp` writes it, with any `--toolset`; `conflict` when you changed it |
+| an MCP file with comments or a layout of its own | `suggest`: the entry to add by hand |
+| `@comforge/mcp` missing, not an exact version, or not installed | `suggest`: pin it and install, then plan again |
+
+### When two branches claim to be the base
+
+The base branch's configuration decides what is trusted. If your checkout names another base than the
+remote's default branch does, a plan is not applied and `comforge start` refuses, with both names. Work that
+has started goes on. For a release branch with a base of its own, the owner confirms it once in the clone:
+
+```sh
+git config --local --add comforge.confirmedBase origin/release/1.x
+```
+
+No commit can set that. A clone that does not know the remote's default branch reports the source as `unknown`
+and works as before; `git remote set-head origin --auto` tells it.
 
 An existing value, policy or edited skill is never replaced. `apply` prints the `git add` for what it
 wrote. The result is a local draft: go on with [step 5](#5-merge-through-review). For a first look at
@@ -291,8 +358,8 @@ Recommendations are advice: `doctor` never enables, grants or installs anything.
 - **A policy is `unavailable`:** `@comforge/validation` is not installed next to the CLI, or is
   older than 0.7.0.
 - **The architecture check is `incomplete`:** the analyzer for your language needs its optional
-  packages (`web-tree-sitter` and `tree-sitter-go` for Go; `ts-morph` for TypeScript). The
-  proposed npx command includes them.
+  packages (`web-tree-sitter` and `tree-sitter-go` for Go; `ts-morph` for TypeScript). The npx
+  command in `validation.commands` that `init` proposes includes them; the one in step 1 does not.
 - **`mcp` or `agent-hooks` is `blocked`:** both are installed from a `package.json`; see step 1.
 
 ## Next steps

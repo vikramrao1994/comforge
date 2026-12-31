@@ -21,6 +21,8 @@ export interface FakeSetup {
   head: string;
   onBase: boolean;
   customized: boolean;
+  /** The remote's default branch names another trusted base than this checkout does. */
+  twoBases?: boolean;
 }
 const hex = (n: number) => n.toString(16).repeat(64).slice(0, 64);
 
@@ -141,8 +143,10 @@ export function planOf(s: FakeSetup, params: Record<string, unknown>): Onboardin
       "--mcp needs @comforge/mcp as a project dependency",
       "npm install --save-dev --save-exact @comforge/mcp@<version>",
     );
+  const command = `comforge onboarding apply --profile ${profile} --agents ${agents.join(",") || "none"} --expect-digest ${hex(3)} --execute`;
   return {
     schema: "comforge-onboarding-plan/v1",
+    guide: s.twoBases ? { status: "awaiting-owner-decision", next: { command: null } } : { status: "ready-to-apply-local", next: { command } },
     repository: {
       stableId: "github.com/example/api",
       checkoutIdentity: hex(1),
@@ -161,8 +165,9 @@ export function planOf(s: FakeSetup, params: Record<string, unknown>): Onboardin
     capabilities: parts,
     inputs: [{ path: "package.json", digest: hex(2), link: false }],
     operations,
-    unresolved:
-      params.baseBranch || s.files.includes("comforge.config.json")
+    unresolved: s.twoBases
+      ? [{ id: "base-differs", question: "This checkout trusts origin/release/1.x, the default branch origin/main. Which one holds?", action: "the owner" }]
+      : params.baseBranch || s.files.includes("comforge.config.json")
         ? []
         : [{ id: "base-branch", question: "Is main the base branch? Only this checkout says so (local).", action: "--base-branch NAME" }],
     optIns: [

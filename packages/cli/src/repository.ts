@@ -205,5 +205,55 @@ export function trustedBase(
   return { base, config, digest };
 }
 
+/** The owner's own word, in the clone's Git configuration, which no commit can set. */
+export const CONFIRMED_BASE_KEY = "comforge.confirmedBase";
+
+/**
+ * Where the trusted base comes from, as last fetched. The base branch's own configuration always agrees
+ * with itself, so anybody who can push a branch could make one a base; the remote's default branch is
+ * what only the owner's review changes.
+ *
+ * default-branch: it names this base. confirmed: it names another, and the owner confirmed this one in
+ * the clone. differs: it names another, and nobody did. unknown: the clone does not know the default branch
+ * (`git remote set-head origin --auto` asks), or it has no configuration.
+ */
+export type BaseSource = "default-branch" | "confirmed" | "differs" | "unknown";
+export function baseSource(
+  rt: Runtime,
+  root: string,
+  named: { remote: string; baseBranch: string },
+): { source: BaseSource; base: string; defaultBranchNames: string | null } {
+  const base = `${named.remote}/${named.baseBranch}`;
+  const r = gitRun(rt, root, ["show", `refs/remotes/${named.remote}/HEAD:${CONFIG_FILE}`]);
+  let other: string | null = null;
+  try {
+    const own = r.status === 0 ? parseConfig(r.stdout, CONFIG_FILE).repository : null;
+    other = own ? `${own.remote}/${own.baseBranch}` : null;
+  } catch {}
+  if (other === null) return { source: "unknown", base, defaultBranchNames: null };
+  if (other === base) return { source: "default-branch", base, defaultBranchNames: other };
+  const said = gitRun(rt, root, ["config", "--local", "--get-all", CONFIRMED_BASE_KEY]);
+  const confirmed = said.status === 0 && said.stdout.split("\n").includes(base);
+  return { source: confirmed ? "confirmed" : "differs", base, defaultBranchNames: other };
+}
+
+/**
+ * New governed work starts only on a base that is not in question. Work that already started keeps the
+ * base it was started from, and a clone that does not know its default branch works as before.
+ */
+export function requireOneBase(rt: Runtime, root: string, trusted: ComforgeConfig): void {
+  const { source, base, defaultBranchNames } = baseSource(rt, root, trusted.repository);
+  if (source !== "differs") return;
+  fail(
+    "untrusted-config-change",
+    `two branches are named as the trusted base: ${base} by this checkout, ${defaultBranchNames} by the remote's default branch`,
+    {
+      reason: "BASE_AMBIGUOUS",
+      bases: { checkout: base, defaultBranch: defaultBranchNames },
+      action: `the owner decides: git config --local --add ${CONFIRMED_BASE_KEY} ${base} confirms it in this clone (a release branch with a base of its own); otherwise make the two agree on the default branch`,
+    },
+  );
+}
+
 export const repositorySlug = (config: ComforgeConfig) =>
   `${config.repository.owner}/${config.repository.name}`;

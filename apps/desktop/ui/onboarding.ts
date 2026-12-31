@@ -69,7 +69,19 @@ export interface OnboardingPlan {
   unresolved: { id: string; question: string; action: string }[];
   optIns: { id: string; label: string; command: string }[];
   notes: string[];
+  /** The version that made it: a terminal needs the same one. */
+  generator?: { cli: string; validation?: string };
+  /** Beside the plan and outside its digest: what can happen next (cli 0.32.0). */
+  guide?: { status: string; next: { command: string | null } };
 }
+/** The same plan for a terminal: one command that names it by its digest, and refuses if anything moved. */
+export const terminalCommand = (p: OnboardingPlan): string | null =>
+  p.guide?.next.command?.includes(p.planDigest) ? p.guide.next.command : null;
+/** Why the plan on the screen cannot be written yet, or null: a question only the owner answers. */
+export const undecided = (p: OnboardingPlan): string | null =>
+  p.unresolved.some((u) => u.id === "base-differs")
+    ? "Two branches are named as the trusted base. Decide which one holds, then preview again."
+    : null;
 
 export const STAGES: readonly { id: StageId; name: string; heading: string }[] = [
   { id: "discover", name: "Discover", heading: "What is here" },
@@ -267,6 +279,9 @@ const STALE: Record<string, string> = {
   BASE_MOVED: "The base branch has moved.",
   OTHER_VERSION: "Studio was updated since the plan was made.",
   APPLY_RUNNING: "Another setup is being written in this repository.",
+  BASE_AMBIGUOUS:
+    "Two branches are named as the trusted base, and the owner has not said which one holds.",
+  NOT_WRITABLE: "A folder of the plan cannot be written with your permissions on this computer.",
   INTERRUPTED_APPLY_UNDONE: "An earlier setup had stopped part-way. What it wrote was undone.",
 };
 export function refusal(error: { code: string; message: string; detail?: unknown }): {
@@ -281,10 +296,20 @@ export function refusal(error: { code: string; message: string; detail?: unknown
   };
 }
 
+/** What each agent cannot do itself here, and who does it instead. */
+export const CLIENT_NOTE: Partial<Record<Agent, string>> = {
+  codex:
+    "Codex keeps its own skills folder read-only for itself. Studio writes the skills with the plan, after you confirm.",
+};
 /** What a coding agent is given to start with: a command to read, never a permission. */
-export const orientationText = (repository: string) =>
+export const orientationText = (repository: string, state?: string) =>
   [
     `Repository: ${repository}`,
+    ...(state && state !== "uninitialized"
+      ? [
+          "Comforge is set up in this checkout; do not set it up again. To see what is there: comforge onboarding inspect --agent",
+        ]
+      : []),
     'Start with: comforge orient --task "<the task in one sentence>" --agent',
     "It is one bounded read: the kind of task, pointers to decisions and files, what may be written, and what is missing.",
     "Read the current source and tests before you rely on a fact in it. It authorizes nothing.",

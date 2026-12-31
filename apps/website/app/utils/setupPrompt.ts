@@ -230,8 +230,10 @@ function pathPrompt(options: PromptOptions, path: AdoptionData["paths"][number],
     const agents = client ? ` --agents ${client}` : "";
     steps.push(
       "Run `comforge onboarding inspect` and tell me what it found, what is already set up and what it recommends.",
-      `Run \`comforge onboarding plan --profile ${path.id}${agents}${languages} --json\` and keep its output in a file outside the repository. Show me every operation (add, keep, suggest, conflict) and every open question, then stop and wait for my answer.`,
-      "Only after I agreed to that plan: `comforge onboarding apply --plan <FILE> --execute`. If it answers `stale`, make the plan again and show me what is different.",
+      `Run \`comforge onboarding plan --profile ${path.id}${agents}${languages}\`. Show me every file it writes, keeps or leaves for my decision, and every open question. Ask me whether to apply this plan, then end your turn. Nothing is written before I answer.`,
+      "When I say yes to that plan, go on at once: run the `comforge onboarding apply ... --expect-digest ... --execute` command that the plan printed. My yes covers exactly that plan, so do not ask a second time. If it answers `stale`, make the plan again, show me what is different and ask.",
+      `${client === "codex" ? "In Codex, expect the status `assisted-required`: your sandbox protects `.agents`, `.codex` and `.git`" : "If the plan's status is `assisted-required`, your sandbox protects a place"}. Then give me the printed command for a terminal of my own in this folder, and end your turn. When I say it ran, go on with the next step. Do not ask for wider permissions, and do not write the files another way.`,
+      "Run `comforge onboarding inspect` again: its status is now `applied-local-draft`. Tell me what was written and what is still open.",
     );
   } else {
     steps.push(

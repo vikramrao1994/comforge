@@ -3,7 +3,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { LanguageId } from "./adoption.ts";
-import { AGENT_CLIENTS, type AgentClient, agentInstall } from "./agentAssets.ts";
+import { AGENT_CLIENTS, type AgentClient, agentInstall, MCP_TOOLSETS } from "./agentAssets.ts";
 import {
   COMMANDS,
   capabilities,
@@ -247,6 +247,15 @@ export function parseArgs(argv: readonly string[]): Parsed {
   return { command, positional: rest, flags, lists };
 }
 
+/** What a setup plan is made from; `onboarding apply --expect-digest` takes the same. */
+const CHOICE_FLAGS = [
+  "--profile",
+  "--capabilities",
+  "--agents",
+  "--language",
+  "--base-branch",
+  "--ask-remote",
+];
 const KNOWN_FLAGS: Record<string, readonly string[]> = {
   init: [
     "--write",
@@ -268,6 +277,8 @@ const KNOWN_FLAGS: Record<string, readonly string[]> = {
     "--ask-remote",
     "--offline",
     "--plan",
+    "--from",
+    "--expect-digest",
     "--execute",
   ],
   orient: ["--task"],
@@ -566,20 +577,32 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
         fail("usage", `onboarding <${ONBOARDING_ACTIONS.join("|")}>`);
       const own: Record<string, readonly string[]> = {
         inspect: ["--offline"],
-        plan: KNOWN_FLAGS.onboarding?.filter((f) => f !== "--plan" && f !== "--execute") ?? [],
-        apply: ["--plan", "--execute", "--offline"],
+        plan: [...CHOICE_FLAGS, "--from", "--offline"],
+        apply: [...CHOICE_FLAGS, "--plan", "--expect-digest", "--execute", "--offline"],
+      };
+      const file = (flag: string) => {
+        const given = required(p, flag);
+        return given === "-" ? given : path.resolve(rt.cwd, given);
       };
       for (const flag of p.flags.keys())
         if (!GLOBAL_FLAGS.includes(flag) && !own[action]?.includes(flag))
           fail("usage", `${flag} is not an option of onboarding ${action}`, { flag, action });
       if (action === "inspect") return inspectOnboarding(rt);
-      if (action === "apply") {
-        const plan = required(p, "--plan");
-        return applyOnboarding(rt, {
-          plan: plan === "-" ? plan : path.resolve(rt.cwd, plan),
-          execute,
-        });
-      }
+      // A plan file and a receipt carry their choices; flags beside them would be a second answer.
+      for (const whole of ["--plan", "--from"])
+        if (p.flags.has(whole)) {
+          const other = [...CHOICE_FLAGS, "--expect-digest"].find((x) => p.flags.has(x));
+          if (other) fail("usage", `${whole} already says what ${other} would`, { flag: other });
+          return whole === "--plan"
+            ? applyOnboarding(rt, { plan: file(whole), execute })
+            : planOnboarding(rt, { from: file(whole) });
+        }
+      const digest = str(p, "--expect-digest");
+      if (action === "apply" && !/^[0-9a-f]{64}$/.test(digest ?? ""))
+        fail(
+          "usage",
+          "onboarding apply takes --plan FILE, or --expect-digest with the plan's 64-digit digest and its choices",
+        );
       const among = (flag: string, known: readonly string[]) => {
         if (!p.flags.has(flag)) return undefined;
         const v = strs(p, flag);
@@ -593,21 +616,26 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       const chosen = among("--capabilities", PLAN_CAPABILITIES);
       if ((profile === "custom") !== (chosen !== undefined))
         fail("usage", "--capabilities belongs to --profile custom, and custom needs it");
-      const agents = among("--agents", AGENT_CLIENTS);
+      const agents =
+        str(p, "--agents") === "none" ? [] : among("--agents", [...AGENT_CLIENTS, "none"]);
+      if (agents?.includes("none")) fail("usage", "--agents none stands alone");
       const languages = among("--language", INIT_LANGUAGES);
       const branch = str(p, "--base-branch");
-      if (branch !== undefined && !/^[A-Za-z0-9._/-]{1,200}$/.test(branch))
+      if (branch !== undefined && !/^[A-Za-z0-9._/][A-Za-z0-9._/-]{0,199}$/.test(branch))
         fail("usage", "--base-branch takes a branch name");
       if (p.flags.has("--ask-remote") && p.flags.has("--offline"))
         fail("usage", "--ask-remote and --offline contradict each other");
-      return planOnboarding(rt, {
+      const choices = {
         profile: profile as OnboardingProfile,
         ...(chosen ? { capabilities: chosen as PlanCapability[] } : {}),
         ...(agents ? { agents: agents as AgentClient[] } : {}),
         ...(languages ? { languages: languages as LanguageId[] } : {}),
         ...(branch ? { baseBranch: branch } : {}),
         askRemote: p.flags.has("--ask-remote"),
-      });
+      };
+      return action === "apply"
+        ? applyOnboarding(rt, { ...choices, expectDigest: digest as string, execute })
+        : planOnboarding(rt, choices);
     }
     case "orient":
       if (p.positional.length > 0) fail("usage", "orient takes --task TEXT");
@@ -726,10 +754,7 @@ export async function runCommand(p: Parsed, rt: Runtime): Promise<CommandResult>
       if (!(AGENT_CLIENTS as readonly string[]).includes(client ?? ""))
         fail("usage", `--client takes ${AGENT_CLIENTS.join(", ")}`);
       const toolset = str(p, "--toolset");
-      if (
-        toolset !== undefined &&
-        !["knowledge", "investigation", "review", "execution", "maintenance"].includes(toolset)
-      )
+      if (toolset !== undefined && !(MCP_TOOLSETS as readonly string[]).includes(toolset))
         fail("usage", "--toolset takes knowledge, investigation, review, execution or maintenance");
       const hooks = p.flags.has("--hooks");
       for (const f of [

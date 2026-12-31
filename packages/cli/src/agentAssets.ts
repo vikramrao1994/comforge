@@ -350,6 +350,15 @@ function planOpenCodeMcp(root: string, launch: string[], force: boolean) {
   };
 }
 
+/** The tool sets of a server entry (`agent install --toolset`). */
+export const MCP_TOOLSETS = [
+  "knowledge",
+  "investigation",
+  "review",
+  "execution",
+  "maintenance",
+] as const;
+
 /** The manifest beside a client's skills, with the entries of other versions' skills kept. */
 export function planSkillsManifest(
   root: string,
@@ -383,9 +392,22 @@ export function planSkillsManifest(
  */
 export function planMcpEntry(
   root: string,
-  o: { client: AgentClient; force: boolean; toolset?: string; offline?: boolean },
+  o: {
+    client: AgentClient;
+    force: boolean;
+    toolset?: string;
+    offline?: boolean;
+    /** Judge an entry that is there, where the server itself is not installed. Never to write one. */
+    judge?: true;
+  },
 ): { mcp: NonNullable<AgentInstallPlan["mcp"]>; text: string | null } {
-  const executable = pinnedMcpExecutable(root);
+  const executable: PinnedExecutable = o.judge
+    ? {
+        command: path.join("node_modules", ".bin", "comforge-mcp"),
+        version: "999.0.0",
+        verifiedBy: "installed-version",
+      }
+    : pinnedMcpExecutable(root);
   // A flag the pinned version does not know would make the server refuse to start.
   const since: [boolean, string, string][] = [
     [Boolean(o.toolset), "--toolset", "0.8.0"],

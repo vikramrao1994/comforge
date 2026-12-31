@@ -176,7 +176,7 @@ export const ChoicesSchema = z
     /** The base branch the owner named, or that the remote named with --ask-remote. */
     baseBranch: z
       .string()
-      .regex(/^[A-Za-z0-9._/-]{1,200}$/)
+      .regex(/^[A-Za-z0-9._/][A-Za-z0-9._/-]{0,199}$/)
       .nullable(),
     baseBranchSource: z.enum(["owner", "remote"]).nullable(),
   })
@@ -247,13 +247,18 @@ export const PlanSchema = z
     notes: z.array(z.string().max(1200)).max(60),
     next: z.array(z.string().max(600)).max(20),
     planDigest: Sha,
+    /**
+     * What this session can do with the plan (`onboardingNext.ts`). Beside the plan, not of it: it is
+     * outside the digest, differs between a sandbox and a terminal, and apply never reads it.
+     */
+    guide: z.unknown().optional(),
   })
   .strict();
 export type OnboardingPlan = z.infer<typeof PlanSchema>;
 
-/** Covers the whole plan but the digest itself: no part of a reviewed plan can change unnoticed. */
+/** Covers the whole plan but the digest itself and the guide: no part of what is reviewed can change unnoticed. */
 export const planDigest = (plan: Omit<OnboardingPlan, "planDigest">): string => {
-  const { planDigest: _own, ...rest } = plan as OnboardingPlan;
+  const { planDigest: _own, guide: _beside, ...rest } = plan as OnboardingPlan;
   return createHash("sha256").update(canonical(rest)).digest("hex");
 };
 

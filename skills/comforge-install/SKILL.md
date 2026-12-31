@@ -24,13 +24,14 @@ Install Comforge in a repository and verify the environment before first use.
 npm install --save-dev --save-exact @comforge/cli @comforge/mcp
 npx comforge doctor --json
 npx comforge onboarding inspect --json                        # cli 0.32.0+: what is here, which path fits
-npx comforge onboarding plan --profile assurance --json > ../plan.json   # review it with the owner
-npx comforge onboarding apply --plan ../plan.json --execute   # only what was reviewed
+npx comforge onboarding plan --profile assurance --agents none   # show it to the owner, ask, and end the turn
+# after a yes to that plan: the command it printed (onboarding apply ... --expect-digest ... --execute)
 ```
 
 ## Decision rules
 
-- The owner chooses the path (`assurance`, `connected`, `factory`) and agrees to the plan before `apply`; `stale` means plan again.
+- The owner chooses the path (`assurance`, `connected`, `factory`) and agrees to the plan before `apply`. A yes covers exactly that plan: apply it without a second question. `stale` means plan again.
+- `assisted-required`: the session cannot write a place (Codex protects `.agents`, `.codex`, `.git`). The owner runs the printed command in their own terminal; never widen the sandbox.
 - Pin exact versions (`--save-exact`); upgrades are reviewed changes.
 - Install only `@comforge/cli` and `@comforge/mcp`; the library packages come with them.
 - On Windows stop: the CLI refuses with `unsupported-platform`.

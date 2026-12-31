@@ -279,6 +279,14 @@ export const publicUrl = (url: string): string => {
 export const ANALYZER_FAILED =
   "the analyzer could not read this repository's files; comforge architecture plan says more";
 
+const ANALYZERS = ["go", "typescript", "rust"] as const;
+const analyzersOf = (detection: Detection) =>
+  ANALYZERS.filter((id) => detection.languages.some((l) => l.root && l.id === id));
+export const JAVASCRIPT_BY_HAND =
+  "a starting policy is made from TypeScript, Go or Rust files; for JavaScript, write the domains by hand (the TypeScript analyzer reads .js files)";
+export const NOT_IN_GIT =
+  "no source file is in Git yet, and only files in Git are read: git add them, then plan again";
+
 async function planPolicies(
   root: string,
   detection: Detection,
@@ -306,9 +314,10 @@ async function planPolicies(
       `the installed @comforge/validation has no policy scaffolds; it needs ${VALIDATION_VERSION} or later`,
     );
   const repo = (v.openRepository as ScaffoldFn)(root, { git });
-  const languages = detection.languages
-    .filter((l) => l.root && ["go", "typescript", "rust"].includes(l.id))
-    .map((l) => l.id);
+  const languages: string[] = analyzersOf(detection);
+  const onlyOutsideGit = () =>
+    git(["ls-files"]).stdout.trim() === "" &&
+    git(["ls-files", "--others", "--exclude-standard", "--directory"]).stdout.trim() !== "";
   const out: PolicyResult[] = [];
   // Hygiene last: it protects the policies that are there or proposed, never one that has none here.
   const order = [...wanted].sort((a, b) => Number(a === "hygiene") - Number(b === "hygiene"));
@@ -352,7 +361,15 @@ async function planPolicies(
             path: file,
             state: "unsupported",
             written: false,
-            notes: [scaffold.reason ?? "not supported here"],
+            notes: [
+              kind !== "architecture"
+                ? (scaffold.reason ?? "not supported here")
+                : languages.length === 0 && detection.languages.some((l) => l.id === "javascript")
+                  ? JAVASCRIPT_BY_HAND
+                  : languages.length > 0 && onlyOutsideGit()
+                    ? NOT_IN_GIT
+                    : (scaffold.reason ?? "not supported here"),
+            ],
           }
         : {
             kind,
@@ -419,10 +436,7 @@ export async function planInit(rt: Runtime, options: InitOptions) {
   const detection = detectRepository(root, options.languages ?? []);
   const validation = proposeValidation(root, detection);
   const tddProposal = proposeTddRunner(root, detection);
-  const analyzerLanguages = detection.languages
-    .filter((l) => l.root)
-    .map((l) => l.id)
-    .filter((id): id is "go" | "typescript" | "rust" => ["go", "typescript", "rust"].includes(id));
+  const analyzerLanguages = analyzersOf(detection);
   const analyzable = analyzerLanguages.length > 0;
   const wanted: PolicyChoice[] =
     options.policies === "recommended"

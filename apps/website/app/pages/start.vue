@@ -26,12 +26,24 @@ const route = useRoute();
 const router = useRouter();
 const options = reactive<PromptOptions>({ ...DEFAULT_OPTIONS, capabilities: [] });
 const prompt = computed(() => renderPrompt(options, catalog));
-/** The editable text: regenerated when an option changes, copied exactly as shown. */
+/** The editable text, copied exactly as shown. A new option makes it anew, unless the person edited it. */
 const text = ref(prompt.value);
 const mounted = ref(false);
-watch(prompt, (p) => {
-  text.value = p;
+/** Edited, and an option was changed since: the person decides which of the two texts they want. */
+const kept = ref(false);
+watch(prompt, (p, before) => {
+  if (text.value === before) text.value = p;
+  else if (text.value !== p) kept.value = true;
 });
+watch(text, (t) => {
+  if (t === prompt.value) kept.value = false;
+});
+function regenerate() {
+  text.value = prompt.value;
+  kept.value = false;
+  status.value = "The prompt now follows your options";
+  document.getElementById("setup-prompt")?.focus();
+}
 
 const languageItems = [
   { label: "Detected by your agent", value: "auto" },
@@ -96,6 +108,7 @@ function toggle(id: string, on: boolean | "indeterminate") {
 function reset() {
   apply({ ...DEFAULT_OPTIONS, capabilities: [] });
   text.value = prompt.value;
+  kept.value = false;
   status.value = "Options reset to the defaults";
 }
 
@@ -201,6 +214,12 @@ onBeforeUnmount(() => {
             <UButton :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'" :disabled="!mounted" data-testid="copy-prompt" @click="copy">{{ copied ? "Copied" : "Copy prompt" }}</UButton>
           </div>
         </div>
+        <div role="status" data-testid="prompt-kept">
+          <p v-if="kept" class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-toned">
+            <span>You edited this prompt, so it was kept. It does not follow your last change of options.</span>
+            <UButton color="neutral" variant="outline" size="sm" class="min-h-11 sm:min-h-0" data-testid="regenerate" @click="regenerate">Replace it with the new one</UButton>
+          </p>
+        </div>
         <label for="setup-prompt" class="sr-only">Setup prompt (editable)</label>
         <UTextarea
           id="setup-prompt"
@@ -213,7 +232,7 @@ onBeforeUnmount(() => {
           data-testid="prompt"
         />
         <p class="sr-only" aria-live="polite" data-testid="copy-status">{{ status }}</p>
-        <p class="mt-3 text-sm text-muted">The text is yours to edit; changing an option regenerates it. Without JavaScript, this is the prompt for connected agents: select it and copy it. See the <NuxtLink to="/docs/getting-started/onboarding" class="text-primary underline underline-offset-2">onboarding guide</NuxtLink> for what each step does.</p>
+        <p class="mt-3 text-sm text-muted">The text is yours to edit; an edited one is kept when you change an option. Without JavaScript, this is the prompt for connected agents: select it and copy it. See the <NuxtLink to="/docs/getting-started/onboarding" class="text-primary underline underline-offset-2">onboarding guide</NuxtLink> for what each step does.</p>
         <p v-if="!usesAgent" class="mt-3 text-sm text-muted">Without an agent: follow the <NuxtLink to="/docs/getting-started/onboarding" class="text-primary underline underline-offset-2">onboarding guide</NuxtLink> in a terminal. These are the same steps.</p>
         <p class="mt-3 text-sm text-muted">This page cannot see your repository: your agent reads it on your computer. Rather see it in a window? <NuxtLink to="/desktop" class="text-primary underline underline-offset-2">Install Comforge Studio</NuxtLink> and choose the folder there.</p>
       </section>

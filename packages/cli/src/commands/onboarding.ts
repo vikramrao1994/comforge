@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import {
+  accessSync,
   chmodSync,
+  constants,
   existsSync,
   linkSync,
   lstatSync,
@@ -20,6 +22,7 @@ import type { LanguageId } from "../adoption.ts";
 import {
   AGENT_CLIENTS,
   type AgentClient,
+  MCP_TOOLSETS,
   planMcpEntry,
   planSkillsManifest,
   SKILL_DIRS,
@@ -36,6 +39,21 @@ import {
   readText,
 } from "../localState.ts";
 import { discoverBaseBranch } from "../onboarding.ts";
+import {
+  action,
+  type Continuation,
+  ContinuationSchema,
+  choiceArgs,
+  continuationOf,
+  type NextAction,
+  type Place,
+  planNext,
+  planStatus,
+  protectedBy,
+  type SetupStatus,
+  sessionOf,
+  statusOfState,
+} from "../onboardingNext.ts";
 import {
   APPLY_SCHEMA,
   boundedDiff,
@@ -57,11 +75,11 @@ import {
   type SkillSummary,
   stagesOf,
 } from "../onboardingPlan.ts";
-import { sha256 } from "../repository.ts";
+import { CONFIRMED_BASE_KEY, sha256 } from "../repository.ts";
 import { guardedRuntime, type Runtime } from "../runtime.ts";
 import { parseSkillsManifest, SKILLS, SKILLS_MANIFEST, skillFile, skillState } from "../skills.ts";
 import { PACKAGE_VERSION, resolvesNextToCli } from "./agent.ts";
-import { ANALYZER_FAILED, NEEDS_CARGO, type PolicyChoice, planInit } from "./init.ts";
+import { ANALYZER_FAILED, NEEDS_CARGO, NOT_IN_GIT, type PolicyChoice, planInit } from "./init.ts";
 import type { CommandResult } from "./lifecycle.ts";
 import { VALIDATION_PEER_VERSION, type ValidationLoader } from "./validation.ts";
 
@@ -109,6 +127,8 @@ const AGENT_BINARY: Record<AgentClient, string> = {
   codex: "codex",
   opencode: "opencode",
 };
+/** The languages an architecture policy can be read from. */
+const ANALYZED = ["go", "typescript", "rust"];
 const DOCS = ["README.md", "docs", "docs/decisions", "docs/adr", "adr", "AGENTS.md"];
 const WORKSPACES = ["pnpm-workspace.yaml", "go.work", "turbo.json", "nx.json", "lerna.json"];
 
@@ -173,6 +193,94 @@ export function skillSummary(
   return out;
 }
 
+// --- what this session can do -------------------------------------------------------------------
+
+/** How the person starts this CLI here: the project's own copy, or the one on PATH. */
+const program = (root: string) =>
+  present(root, "node_modules/.bin/comforge") ? ["npx", "comforge"] : ["comforge"];
+
+/** Asks the system, and writes nothing: a sandbox answers here too. What cannot be asked is unknown. */
+function placeOf(rt: Runtime, root: string, rel: string): Place {
+  if (protectedBy(sessionOf(rt.env), rel))
+    return { path: rel, status: "protected", reasonCode: "HOST_PROTECTS" };
+  let at = path.join(root, rel);
+  while (at !== root && !lstatSync(at, { throwIfNoEntry: false })) at = path.dirname(at);
+  try {
+    accessSync(at, constants.W_OK);
+    // A file is written anew beside itself, so its directory has to take one too.
+    if (!statSync(at).isDirectory()) accessSync(path.dirname(at), constants.W_OK);
+    return { path: rel, status: "writable", reasonCode: "ACCESS_GRANTED" };
+  } catch (error) {
+    const denied = ["EACCES", "EPERM", "EROFS"].includes(
+      (error as NodeJS.ErrnoException).code ?? "",
+    );
+    return denied
+      ? { path: rel, status: "protected", reasonCode: "ACCESS_DENIED" }
+      : { path: rel, status: "unknown", reasonCode: "NOT_KNOWN" };
+  }
+}
+const topOf = (rel: string) => (rel.includes("/") ? (rel.split("/")[0] as string) : rel);
+/** One entry for each place a setup writes to: its first directory, or the file at the root. */
+const placesOf = (rt: Runtime, root: string, files: readonly string[]): Place[] => {
+  const out = new Map<string, Place>();
+  for (const rel of files) {
+    const place = { ...placeOf(rt, root, rel), path: topOf(rel) };
+    const known = out.get(place.path);
+    if (!known || known.status === "writable") out.set(place.path, place);
+  }
+  return [...out.values()];
+};
+
+/** Beside a plan: its status from here, the next action, and the receipt for another session. */
+function guideOf(rt: Runtime, s: LocalState, plan: OnboardingPlan) {
+  const files = plan.operations.filter((o) => o.kind === "add").map((o) => o.path);
+  const places = placesOf(rt, s.root, files);
+  const status = planStatus(plan, places, s.report.state);
+  const blocked = places.filter((p) => p.status === "protected").map((p) => p.path);
+  const onlyAgents = blocked.length > 0 && blocked.every((p) => p.startsWith("."));
+  return {
+    status,
+    next: planNext(status, plan, places, program(s.root)),
+    // A choice of its own with a review of its own; never a part of this plan, quietly applied.
+    ...(onlyAgents && plan.choices.profile !== "assurance"
+      ? {
+          alternative: action({
+            id: "plan-assurance",
+            by: "developer",
+            after: "the developer chose the checks alone",
+            what: "A new plan for the checks, without files for an agent. It is reviewed like this one.",
+            argv: [
+              ...program(s.root),
+              "onboarding",
+              "plan",
+              ...choiceArgs({
+                ...plan.choices,
+                profile: "assurance",
+                capabilities: [],
+                agents: [],
+              }),
+            ],
+            followedBy: null,
+          }),
+        }
+      : {}),
+    execution: { session: sessionOf(rt.env), places, network: "not used" as const },
+    continuation: continuationOf(plan, status),
+  };
+}
+
+/** For an error's detail: what the setup is now, and one step that helps. */
+const refusal = (status: SetupStatus, next: NextAction) => ({ status, next });
+const replan = (root: string, choices: Choices) =>
+  action({
+    id: "plan-again",
+    by: "agent",
+    after: null,
+    what: "Make the plan again and show the developer what is different. An earlier yes was for the earlier plan.",
+    argv: [...program(root), "onboarding", "plan", ...choiceArgs(choices)],
+    followedBy: null,
+  });
+
 // --- inspect ------------------------------------------------------------------------------------
 
 function observe(rt: Runtime, s: LocalState): Observation[] {
@@ -185,10 +293,8 @@ function observe(rt: Runtime, s: LocalState): Observation[] {
     add({
       kind: "language",
       id,
-      status: ["go", "typescript", "rust"].includes(id) ? "detected" : "unsupported",
-      reasonCode: ["go", "typescript", "rust"].includes(id)
-        ? "MANIFEST_AT_ROOT"
-        : "NO_ARCHITECTURE_ANALYZER",
+      status: ANALYZED.includes(id) ? "detected" : "unsupported",
+      reasonCode: ANALYZED.includes(id) ? "MANIFEST_AT_ROOT" : "NO_ARCHITECTURE_ANALYZER",
       evidence: INPUT_FILES.filter(
         (f) => there(root, f) && /^(package|tsconfig|go|Cargo|pyproject|setup)/.test(f),
       ),
@@ -364,6 +470,9 @@ export function inspectOnboarding(
           commit: s.baseCommit,
           configDigest: s.baseDigest,
           asOf: "last fetch",
+          /** default-branch, confirmed by the owner in this clone, differs, or unknown. */
+          source: s.baseSource,
+          defaultBranchNames: s.otherBase ?? (s.baseSource === "default-branch" ? s.baseRef : null),
         },
         languages: s.report.repository.languages,
         layout: s.report.repository.layout,
@@ -389,6 +498,17 @@ export function inspectOnboarding(
       detectedAgents: agents,
       stages,
       limits: { manifestDepth: 3, ran: "nothing of the repository", network: "none" },
+      status: s.otherBase ? "awaiting-owner-decision" : statusOfState(s.report.state),
+      execution: {
+        session: sessionOf(rt.env),
+        // Every place a setup for the agents seen here could write to.
+        places: placesOf(rt, s.root, [
+          CONFIG_FILE,
+          ...skillDirs(agents.length ? agents : AGENT_CLIENTS).map((d) => `${d.dir}/x`),
+          ...(agents.includes("codex") ? [".codex/config.toml"] : []),
+        ]),
+        network: "not used",
+      },
       ...(interrupted
         ? {
             interrupted:
@@ -435,6 +555,30 @@ function mergedConfigText(current: string, merged: Record<string, unknown>): str
   if (current === stableJson(JSON.parse(current))) return stableJson(merged);
   const indent = /^[ \t]+(?=")/m.exec(current)?.[0] ?? "  ";
   return `${JSON.stringify(merged, null, indent)}\n`;
+}
+
+/**
+ * current: an entry `agent install --mcp` writes, with any of its tool sets; each is read-only. An error: the
+ * owner's own, in the way. null: no entry.
+ */
+function entryThere(root: string, client: AgentClient): "current" | CliError | null {
+  let first: CliError | null = null;
+  for (const toolset of [undefined, ...MCP_TOOLSETS])
+    for (const offline of [false, true])
+      try {
+        const { mcp } = planMcpEntry(root, {
+          client,
+          force: false,
+          judge: true,
+          ...(toolset ? { toolset } : {}),
+          ...(offline ? { offline } : {}),
+        });
+        return mcp.action === "unchanged" ? "current" : null;
+      } catch (error) {
+        if (!(error instanceof CliError)) throw error;
+        first ??= error;
+      }
+  return first;
 }
 
 export async function computePlan(rt: Runtime, options: PlanOptions): Promise<ComputedPlan> {
@@ -612,9 +756,11 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
               ? "ANALYZER_FAILED"
               : text === NEEDS_CARGO
                 ? "NEEDS_CARGO"
-                : planned.analyzable
-                  ? "NO_SOURCE_DOMAINS"
-                  : "NO_ANALYZER_LANGUAGE",
+                : text === NOT_IN_GIT
+                  ? "NOT_IN_GIT"
+                  : planned.analyzable
+                    ? "NO_SOURCE_DOMAINS"
+                    : "NO_ANALYZER_LANGUAGE",
         rationale: text,
         command:
           p.state === "unavailable"
@@ -758,15 +904,33 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
           });
       } catch (error) {
         if (!(error instanceof CliError)) throw error;
-        const overwrite = error.code === "would-overwrite";
+        // The server is not installed, for example. An entry that is there is still judged by what it says.
+        const own = entryThere(root, client);
+        if (own === "current") {
+          op({
+            path: fallback,
+            capability,
+            kind: "keep",
+            reasonCode: "MCP_PRESENT",
+            rationale: `read-only server for ${client}; ${error.code === "would-overwrite" ? "with a tool set you chose" : `it starts once the project's packages are installed (${error.message})`}`,
+          });
+          continue;
+        }
+        const overwrite = own instanceof CliError;
         op({
           path: fallback,
           capability,
           kind: overwrite ? "conflict" : "suggest",
-          reasonCode: overwrite ? "MCP_ENTRY_DIFFERS" : "MCP_PACKAGE_MISSING",
-          rationale: there(root, "package.json")
-            ? error.message
-            : "the MCP server runs from the project's own package.json, and there is none; every command works without it",
+          reasonCode: !overwrite
+            ? "MCP_PACKAGE_MISSING"
+            : own.code === "would-overwrite"
+              ? "MCP_ENTRY_DIFFERS"
+              : "MCP_FILE_INVALID",
+          rationale: overwrite
+            ? own.message
+            : there(root, "package.json")
+              ? error.message
+              : "the MCP server runs from the project's own package.json, and there is none; every command works without it",
           // Only what can be run as it is printed.
           command: overwrite
             ? null
@@ -778,6 +942,12 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
         });
       }
     }
+  if (s.otherBase)
+    unresolved.push({
+      id: "base-differs",
+      question: `This checkout's configuration trusts ${s.baseRef}, and the one on the remote's default branch trusts ${s.otherBase}. Which one holds?`,
+      action: `the owner confirms this one in the clone (git config --local --add ${CONFIRMED_BASE_KEY} ${s.baseRef}), or makes the two agree on the default branch`,
+    });
   if (has("governed-delivery") && !s.trusted?.security.authorization)
     unresolved.push({
       id: "authorization",
@@ -831,7 +1001,7 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
       adds > 0
         ? [
             "show every operation to the person who decides, and keep this output in a file outside the repository",
-            "comforge onboarding apply --plan FILE --execute",
+            "after a yes to this plan: the command under guide.next, or comforge onboarding apply --plan FILE --execute",
           ]
         : [
             s.report.state === "uninitialized"
@@ -842,19 +1012,25 @@ export async function computePlan(rt: Runtime, options: PlanOptions): Promise<Co
   return { plan: { ...body, planDigest: planDigest(body) }, writes, state: s };
 }
 
-export async function planOnboarding(
-  rt: Runtime,
-  o: {
-    profile: OnboardingProfile;
-    capabilities?: readonly PlanCapability[];
-    agents?: readonly AgentClient[];
-    languages?: readonly LanguageId[];
-    baseBranch?: string;
-    askRemote?: boolean;
-    validationLoader?: ValidationLoader;
-    resolvable?: (specifier: string) => boolean;
-  },
-): Promise<CommandResult> {
+export interface ChoiceOptions {
+  profile: OnboardingProfile;
+  capabilities?: readonly PlanCapability[];
+  agents?: readonly AgentClient[];
+  languages?: readonly LanguageId[];
+  baseBranch?: string;
+  askRemote?: boolean;
+}
+interface Injected {
+  validationLoader?: ValidationLoader;
+  resolvable?: (specifier: string) => boolean;
+}
+const injected = (o: Injected): Injected => ({
+  ...(o.validationLoader ? { validationLoader: o.validationLoader } : {}),
+  ...(o.resolvable ? { resolvable: o.resolvable } : {}),
+});
+
+/** The choices a person made with flags; the same flags give the same choices anywhere in the checkout. */
+function choicesOf(rt: Runtime, o: ChoiceOptions & Injected): Choices {
   const s = readLocalState(rt, o.resolvable ?? resolvesNextToCli);
   let base: Pick<Choices, "baseBranch" | "baseBranchSource"> = {
     baseBranch: o.baseBranch ?? null,
@@ -868,19 +1044,57 @@ export async function planOnboarding(
       });
     base = { baseBranch: asked.branch, baseBranchSource: "remote" };
   }
-  const choices = ChoicesSchema.parse({
+  return ChoicesSchema.parse({
     profile: o.profile,
     capabilities: [...(o.capabilities ?? [])],
     agents: o.agents ? AGENT_CLIENTS.filter((a) => o.agents?.includes(a)) : detectAgents(s.root),
     languages: [...(o.languages ?? [])],
     ...base,
   });
-  const { plan } = await computePlan(rt, {
-    choices,
-    ...(o.validationLoader ? { validationLoader: o.validationLoader } : {}),
-    ...(o.resolvable ? { resolvable: o.resolvable } : {}),
-  });
-  return { result: plan as unknown as Record<string, unknown> };
+}
+
+/** `from`: a receipt another session made. Only its choices are used; the rest is compared. */
+export async function planOnboarding(
+  rt: Runtime,
+  o: (ChoiceOptions | { from: string }) & Injected,
+): Promise<CommandResult> {
+  const receipt = "from" in o ? readReceipt(o.from) : null;
+  const choices = receipt ? receipt.choices : choicesOf(rt, o as ChoiceOptions & Injected);
+  const { plan, state } = await computePlan(rt, { choices, ...injected(o) });
+  const { schema, ...rest } = plan;
+  return {
+    result: {
+      schema,
+      // First, so that an agent whose output is cut still reads what comes next.
+      guide: {
+        ...guideOf(rt, state, plan),
+        ...(receipt ? { receipt: compareReceipt(receipt, plan) } : {}),
+      },
+      ...rest,
+    },
+  };
+}
+
+/** What a receipt claims, held against this checkout. The same digest means the same plan, to the byte. */
+function compareReceipt(r: Continuation, plan: OnboardingPlan) {
+  const differs = [
+    ...(r.repository.checkoutIdentity !== plan.repository.checkoutIdentity
+      ? ["OTHER_CHECKOUT"]
+      : []),
+    ...(r.repository.head !== plan.repository.head ? ["HEAD_MOVED"] : []),
+    ...(r.generator.cli !== plan.generator.cli ||
+    r.generator.validation !== plan.generator.validation
+      ? ["OTHER_VERSION"]
+      : []),
+  ];
+  const same = r.planDigest === plan.planDigest;
+  return {
+    samePlan: same,
+    differs: same ? [] : differs.length ? differs : ["REPOSITORY_CHANGED"],
+    meaning: same
+      ? "the plan the receipt was made for still holds; it was not approved by the receipt"
+      : "this is another plan: review it as a new one",
+  };
 }
 
 // --- apply --------------------------------------------------------------------------------------
@@ -1057,27 +1271,41 @@ function create(root: string, abs: string, text: string) {
 }
 
 /** `-` is standard input: a client can let an agent pipe a plan and not let it write a file. */
-function readPlan(file: string): OnboardingPlan {
+function readJsonFile(file: string, flag: string, what: string): unknown {
   let text: string;
   try {
     // Standard input is read by its number and never looked at first.
     const piped = file === "-" || file === "/dev/stdin";
     if (!piped && statSync(file).size > MAX_PLAN_BYTES)
-      return fail("usage", "the plan file is too large");
+      return fail("usage", `the ${what} is too large`);
     text = readFileSync(piped ? 0 : file, "utf8");
-    if (text.length > MAX_PLAN_BYTES) return fail("usage", "the plan file is too large");
+    if (text.length > MAX_PLAN_BYTES) return fail("usage", `the ${what} is too large`);
   } catch (error) {
     if (error instanceof CliError) throw error;
-    return fail("usage", "--plan names no readable file");
+    return fail("usage", `${flag} names no readable file`);
   }
-  let value: unknown;
   try {
-    value = JSON.parse(text);
+    return JSON.parse(text);
   } catch {
-    return fail("usage", "the plan file is not JSON", {
+    return fail("usage", `the ${what} is not JSON`, {
       action: "comforge onboarding plan --json > plan.json",
     });
   }
+}
+/** A receipt alone, or the plan output it came in. */
+function readReceipt(file: string): Continuation {
+  const value = readJsonFile(file, "--from", "receipt") as {
+    guide?: { continuation?: unknown };
+  } | null;
+  const parsed = ContinuationSchema.safeParse(value?.guide?.continuation ?? value);
+  if (!parsed.success)
+    return fail("usage", "--from takes the continuation of a plan (guide.continuation)", {
+      issues: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`),
+    });
+  return parsed.data;
+}
+function readPlan(file: string): OnboardingPlan {
+  const value = readJsonFile(file, "--plan", "plan file");
   const parsed = PlanSchema.safeParse(value);
   if (!parsed.success)
     return fail("usage", `the plan file is not a ${PLAN_SCHEMA}`, {
@@ -1127,8 +1355,7 @@ function whatChanged(
 
 export async function applyOnboarding(
   rt: Runtime,
-  o: {
-    plan: string;
+  o: ({ plan: string } | ({ expectDigest: string } & ChoiceOptions)) & {
     execute: boolean;
     validationLoader?: ValidationLoader;
     resolvable?: (specifier: string) => boolean;
@@ -1136,14 +1363,22 @@ export async function applyOnboarding(
     beforeWrite?: (path: string) => void;
   },
 ): Promise<CommandResult> {
-  const reviewed = readPlan(o.plan);
+  /**
+   * By its file, or by its digest and the choices it was made with. Both name one plan exactly, since the
+   * digest covers all of it and the plan is made again here; the file only lets a refusal say more.
+   */
+  const reviewed = "plan" in o ? readPlan(o.plan) : null;
+  const expected = reviewed?.planDigest ?? (o as { expectDigest: string }).expectDigest;
+  const choices = reviewed?.choices ?? choicesOf(rt, o as ChoiceOptions & Injected);
   const s = readLocalState(rt, o.resolvable ?? resolvesNextToCli);
   const { root } = s;
-  const base = { schema: APPLY_SCHEMA, planDigest: reviewed.planDigest };
-  if (reviewed.repository.checkoutIdentity !== identity(s).checkoutIdentity)
+  const base = { schema: APPLY_SCHEMA, planDigest: expected };
+  const again = refusal("stale", replan(root, choices));
+  if (reviewed && reviewed.repository.checkoutIdentity !== identity(s).checkoutIdentity)
     fail("stale", "this plan was made for another checkout", {
       reason: "OTHER_CHECKOUT",
       action: "comforge onboarding plan in this one",
+      ...again,
     });
   const journal = readJournal(s);
   if (journal === "unusable" && o.execute)
@@ -1160,9 +1395,10 @@ export async function applyOnboarding(
       reason: "INTERRUPTED_APPLY_UNDONE",
       ...back,
       action: "comforge onboarding plan, then review and apply that",
+      ...again,
     });
   }
-  const adds = reviewed.operations.filter((p) => p.kind === "add");
+  const adds = reviewed?.operations.filter((p) => p.kind === "add") ?? [];
   // The same plan again: everything it adds is already there, so there is nothing to do.
   if (
     adds.length > 0 &&
@@ -1177,18 +1413,41 @@ export async function applyOnboarding(
         applied: false,
         alreadyApplied: true,
         written: [],
+        status: statusOfState(s.report.state),
         next: ["comforge doctor"],
       },
     };
-  const now = await computePlan(rt, {
-    choices: reviewed.choices,
-    ...(o.validationLoader ? { validationLoader: o.validationLoader } : {}),
-    ...(o.resolvable ? { resolvable: o.resolvable } : {}),
-  });
-  if (now.plan.planDigest !== reviewed.planDigest)
+  const now = await computePlan(rt, { choices, ...injected(o) });
+  if (now.plan.planDigest !== expected) {
+    // By digest alone what the plan was is not known; that nothing is left for these choices is.
+    if (!reviewed && now.writes.length === 0)
+      return {
+        result: {
+          ...base,
+          applied: false,
+          alreadyApplied: false,
+          nothingToWrite: true,
+          written: [],
+          status: statusOfState(s.report.state),
+          next: ["nothing is left to write for these choices", "comforge doctor"],
+        },
+      };
     fail("stale", "the repository is not what this plan was made for; nothing was written", {
-      ...whatChanged(reviewed, now.plan),
+      ...(reviewed
+        ? whatChanged(reviewed, now.plan)
+        : { reason: "PROPOSAL_CHANGED", paths: now.writes.map((w) => w.path) }),
       action: "comforge onboarding plan again, and review what is different",
+      ...again,
+    });
+  }
+  if (now.plan.unresolved.some((u) => u.id === "base-differs") && now.writes.length > 0)
+    fail("conflict", `two branches are named as the trusted base: ${s.baseRef}, ${s.otherBase}`, {
+      reason: "BASE_AMBIGUOUS",
+      bases: { checkout: s.baseRef, defaultBranch: s.otherBase },
+      ...refusal(
+        "awaiting-owner-decision",
+        planNext("awaiting-owner-decision", now.plan, [], program(root)),
+      ),
     });
   const files = now.writes.map((w) => w.path);
   if (!o.execute || files.length === 0)
@@ -1199,6 +1458,7 @@ export async function applyOnboarding(
         alreadyApplied: false,
         written: [],
         wouldWrite: files,
+        guide: guideOf(rt, s, now.plan),
         next:
           files.length > 0
             ? ["the plan still holds: rerun with --execute to write these files"]
@@ -1208,8 +1468,8 @@ export async function applyOnboarding(
 
   const record: Journal = {
     schema: JOURNAL_SCHEMA,
-    planDigest: reviewed.planDigest,
-    checkoutIdentity: reviewed.repository.checkoutIdentity,
+    planDigest: expected,
+    checkoutIdentity: now.plan.repository.checkoutIdentity,
     pid: process.pid,
     files: now.writes.map((w) => ({
       path: w.path,
@@ -1219,9 +1479,12 @@ export async function applyOnboarding(
   };
   // Before anything is written: every place has to take a file. A client's sandbox can protect some (Codex:
   // .git, .agents and .codex), and an agent cannot change that.
-  const refused = now.writes
-    .map((w) => w.path)
-    .filter((rel) => !writable(path.dirname(path.join(root, rel))));
+  const all = now.writes.map((w) => w.path);
+  // Asked first; only where nothing says no is it tried.
+  const denied = all.filter((rel) => placeOf(rt, root, rel).status === "protected");
+  const refused = denied.length
+    ? denied
+    : all.filter((rel) => !writable(path.dirname(path.join(root, rel))));
   if (refused.length > 0)
     fail(
       "io",
@@ -1230,7 +1493,22 @@ export async function applyOnboarding(
         reason: "NOT_WRITABLE",
         paths: refused,
         action:
-          "a coding agent's sandbox can protect them: the developer runs the same apply command in a terminal of their own, or plans with --profile assurance, which writes no agent files",
+          "a coding agent's sandbox can protect them: the developer runs the command under next in a terminal of their own, or plans with --profile assurance, which writes no agent files",
+        ...refusal(
+          "assisted-required",
+          planNext(
+            "assisted-required",
+            now.plan,
+            refused
+              .map((rel) => ({
+                path: topOf(rel),
+                status: "protected" as const,
+                reasonCode: "ACCESS_DENIED" as const,
+              }))
+              .filter((p, i, a) => a.findIndex((q) => q.path === p.path) === i),
+            program(root),
+          ),
+        ),
       },
     );
   const [inGit, inCheckout] = journalFiles(s) as [string, string];
@@ -1282,6 +1560,7 @@ export async function applyOnboarding(
         reason: known?.detail.reason ?? (error as NodeJS.ErrnoException).code ?? "WRITE_FAILED",
         ...back,
         action: "comforge onboarding plan again",
+        ...again,
       },
     );
   }
@@ -1292,6 +1571,7 @@ export async function applyOnboarding(
       applied: true,
       alreadyApplied: false,
       written,
+      status: "applied-local-draft",
       unresolved: now.plan.unresolved,
       next: [
         ...now.plan.unresolved.map((u) => `still open: ${u.question} (${u.action})`),
@@ -1307,6 +1587,12 @@ export async function applyOnboarding(
 
 // --- for people ----------------------------------------------------------------------------------
 
+const sayNext = (status: string, n: NextAction): string[] => [
+  `status: ${status}`,
+  `next (${n.by}${n.after ? `, once ${n.after}` : ""}): ${n.what}`,
+  ...(n.command ? [`  ${n.command}`] : []),
+  ...(n.followedBy ? [`then: ${n.followedBy}`] : []),
+];
 const KIND_WORDS = {
   add: "will be written",
   conflict: "yours, kept: needs your decision",
@@ -1348,16 +1634,26 @@ export function renderOnboarding(result: Record<string, unknown>): string {
     if (p.unresolved.length) lines.push("only you can answer:");
     for (const u of p.unresolved) lines.push(`  ${u.question} ${u.action}`);
     lines.push(`left off: ${p.optIns.map((o) => o.label.toLowerCase()).join(", ")}`);
-    lines.push(
-      "the exact text of each file, and the file apply takes: the same command with --json",
-    );
+    lines.push("the exact text of each file: the same command with --json");
+    const guide = p.guide as ReturnType<typeof guideOf> | undefined;
+    if (guide) {
+      lines.push(...sayNext(guide.status, guide.next));
+      if (guide.alternative)
+        lines.push(
+          `or, a choice of its own: ${guide.alternative.what}`,
+          `  ${guide.alternative.command}`,
+        );
+    }
+    return `${lines.join("\n")}\n`;
   } else {
     lines.push(
       result.applied
         ? `written: ${(result.written as string[]).join(", ")}`
         : result.alreadyApplied
           ? "already there: nothing was written"
-          : `nothing was written; the plan still holds${(result.wouldWrite as string[] | undefined)?.length ? ` for ${(result.wouldWrite as string[]).join(", ")}` : ""}`,
+          : result.nothingToWrite
+            ? "nothing is left to write"
+            : `nothing was written; the plan still holds${(result.wouldWrite as string[] | undefined)?.length ? ` for ${(result.wouldWrite as string[]).join(", ")}` : ""}`,
     );
   }
   for (const n of (result.next as string[] | undefined) ?? []) lines.push(`next: ${n}`);

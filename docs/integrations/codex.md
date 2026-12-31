@@ -105,9 +105,12 @@ code and commit them.
 <a id="trust-and-review"></a>
 
 
-Codex's `workspace-write` sandbox protects `.git`, `.agents` and `.codex`. So an agent inside Codex can plan the
-setup and cannot write its skills: from cli 0.32.0, `onboarding apply` then says `NOT_WRITABLE`, writes nothing,
-and you run the same command in your own terminal. The assurance path writes no agent files and works there.
+Codex's `workspace-write` sandbox protects `.git`, `.agents` and `.codex`. An agent inside Codex can therefore plan
+the setup, and cannot write its own skills. From cli 0.32.0 the plan says so before anything is written
+(`assisted-required`) and prints one command. You run it in your own terminal, or write the plan in Studio, and
+Codex goes on from there: [when your agent cannot write the files](../getting-started/onboarding.md#when-your-agent-cannot-write-the-files).
+Keep the sandbox as it is; Comforge never asks for a wider one. The assurance path writes no agent files and works
+inside it.
 
 ## 3. Trust the project in Codex
 

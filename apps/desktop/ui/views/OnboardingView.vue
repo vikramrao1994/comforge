@@ -22,6 +22,7 @@ import {
   type Agent,
   baseLabel,
   byKind,
+  CLIENT_NOTE,
   grouped,
   incomplete,
   OBSERVATION,
@@ -37,6 +38,8 @@ import {
   type StageId,
   shownStages,
   supportsOnboarding,
+  terminalCommand,
+  undecided,
   usesAgents,
   whyItFits,
 } from "../onboarding.ts";
@@ -134,6 +137,10 @@ async function apply() {
   await nextTick();
   document.getElementById("stage-title")?.focus();
 }
+const inTerminal = computed(() => (plan.value ? terminalCommand(plan.value) : null));
+async function copyCommand() {
+  if (inTerminal.value) await copyText(inTerminal.value, "Command", "Run it in a terminal in this checkout. It writes this plan and no other.");
+}
 async function change() {
   onboarding.drop(place);
   await nextTick();
@@ -147,8 +154,9 @@ const agentRows = computed(() =>
   }).filter((a) => a.agent && a.agent.reasonCode !== "NOT_SEEN"),
 );
 const tools = computed(() => (inspection.value?.observations ?? []).filter((o) => o.kind === "mcp" || o.kind === "hook"));
+const startText = computed(() => (handle.value ? orientationText(handle.value.repository ?? localName(handle.value), inspection.value?.state) : ""));
 async function copy() {
-  if (handle.value) await copyText(orientationText(handle.value.repository ?? localName(handle.value)), "Start for an agent", "Paste it into your coding agent. It starts nothing and allows nothing.");
+  if (handle.value) await copyText(startText.value, "Start for an agent", "Paste it into your coding agent. It starts nothing and allows nothing.");
 }
 
 // ── Verify ──────────────────────────────────────────────────────────────────────────────────
@@ -186,7 +194,7 @@ const next = computed<Step | null>(() => {
   if (!inspection.value) return null;
   if (s.stage === "discover") return { label: "Choose where to start", icon: "i-lucide-arrow-right", act: () => open("configure") };
   if (s.stage === "configure") {
-    if (plan.value && adds.value > 0) return { label: `Write ${adds.value} file${adds.value === 1 ? "" : "s"}…`, icon: "i-lucide-save", act: apply, busy: s.applying };
+    if (plan.value && adds.value > 0) return { label: `Write ${adds.value} file${adds.value === 1 ? "" : "s"}…`, icon: "i-lucide-save", act: apply, busy: s.applying, off: undecided(plan.value) };
     if (plan.value || s.written) return { label: "Continue", icon: "i-lucide-arrow-right", act: () => open(choices.value && usesAgents(choices.value) ? "connect" : "verify") };
     return { label: "Preview the files", icon: "i-lucide-eye", act: preview, off: lacking.value, busy: s.planning };
   }
@@ -325,6 +333,12 @@ watch(
                 </div>
               </div>
             </div>
+            <details v-if="inTerminal && adds > 0">
+              <summary>Write it from a terminal instead</summary>
+              <p class="muted">The same plan, by its digest. Run it in this checkout with Comforge {{ plan.generator?.cli }}; it refuses if anything changed since.</p>
+              <pre class="setup-orient" tabindex="0" aria-label="Command that writes this plan">{{ inTerminal }}</pre>
+              <UButton color="neutral" variant="outline" icon="i-lucide-copy" @click="copyCommand">Copy the command</UButton>
+            </details>
             <details>
               <summary>Left off, for you to add yourself</summary>
               <ul><li v-for="o in plan.optIns" :key="o.id">{{ o.label }}: <code>{{ o.command }}</code></li></ul>
@@ -339,7 +353,7 @@ watch(
             <div v-for="a in agentRows" :key="a.id" class="pref-row">
               <div class="pref-text">
                 <span class="pref-label">{{ a.label }}</span>
-                <span class="pref-description">{{ a.agent?.status === "detected" ? "Its files are in the repository." : "Installed on this computer; none of its files are here." }}<template v-if="a.skills?.action">{{ " Check with: " }}<code>{{ a.skills.action }}</code></template></span>
+                <span class="pref-description">{{ a.agent?.status === "detected" ? "Its files are in the repository." : "Installed on this computer; none of its files are here." }}<template v-if="a.skills?.action">{{ " Check with: " }}<code>{{ a.skills.action }}</code></template><template v-if="CLIENT_NOTE[a.id] && a.skills?.reasonCode !== 'SKILLS_CURRENT'">{{ ` ${CLIENT_NOTE[a.id]}` }}</template></span>
               </div>
               <StatusTag :label="a.skills ? { ...OBSERVATION[a.skills.status], text: a.skills.reasonCode === 'SKILLS_CURRENT' ? 'Skills are current' : a.skills.reasonCode === 'SKILLS_EDITED' ? 'Skills, some edited by you' : a.skills.reasonCode === 'SKILLS_MISSING' ? 'No skills yet' : 'Some skills are missing or older' } : { text: 'No skills yet', tone: 'neutral' }" />
             </div>
@@ -356,7 +370,7 @@ watch(
             </div>
           </div>
           <h3>What an agent starts with</h3>
-          <pre v-if="handle" class="setup-orient" tabindex="0" aria-label="Text for a coding agent">{{ orientationText(handle.repository ?? localName(handle)) }}</pre>
+          <pre v-if="handle" class="setup-orient" tabindex="0" aria-label="Text for a coding agent">{{ startText }}</pre>
           <div class="bar">
             <UButton color="neutral" variant="outline" icon="i-lucide-copy" @click="copy">Copy for an agent</UButton>
           </div>

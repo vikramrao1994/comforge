@@ -292,16 +292,31 @@ describe("the three paths (#241)", () => {
     const p = renderPrompt(path("connected"), NEXT);
     const order = [
       "onboarding inspect",
-      "onboarding plan --profile connected --agents claude-code --json",
-      "stop and wait for my answer",
-      "Only after I agreed",
-      "onboarding apply --plan <FILE> --execute",
+      "onboarding plan --profile connected --agents claude-code`",
+      "then end your turn. Nothing is written before I answer",
+      "When I say yes to that plan, go on at once",
+      "onboarding apply ... --expect-digest ... --execute",
+      "do not ask a second time",
+      "applied-local-draft",
       "comforge orient --task",
       "comforge audit plan --mode quick",
       "local draft until the owner reviews it",
     ].map((s) => p.indexOf(s));
     expect(order.every((at, i) => at > (order[i - 1] ?? -1))).toBe(true);
     expect(p).not.toContain("comforge init");
+  });
+
+  it("Codex is told who writes its protected folders, and no client to widen its sandbox", () => {
+    const of = (agent: string) => renderPrompt(path("connected", { agent }), NEXT);
+    expect(of("codex")).toContain("In Codex, expect the status `assisted-required`");
+    for (const agent of ["claude-code", "opencode"])
+      expect(of(agent)).toContain("If the plan's status is `assisted-required`");
+    for (const agent of ["claude-code", "codex", "opencode", "other"]) {
+      expect(of(agent)).toContain("Do not ask for wider permissions");
+      expect(of(agent)).not.toMatch(
+        /danger-full-access|--yolo|bypass-permissions|skip-permissions/,
+      );
+    }
   });
 
   it("before it: the same order with today's commands, and none of the next release's", () => {

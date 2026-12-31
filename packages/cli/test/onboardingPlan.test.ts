@@ -292,7 +292,9 @@ describe("what is there is kept", () => {
       "suggest:CUSTOM_LAYOUT",
     );
     r.write(".mcp.json", "{ not json");
-    expect(kinds(await r.makePlan("--profile", "connected"))[".mcp.json"]).toMatch(/^suggest:/);
+    expect(kinds(await r.makePlan("--profile", "connected"))[".mcp.json"]).toBe(
+      "conflict:MCP_FILE_INVALID",
+    );
   });
 });
 

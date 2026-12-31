@@ -168,6 +168,35 @@ describe("the four stages", () => {
     expect(bridge.state.onboarding?.setup.files).not.toContain(".claude/skills/comforge-handover/SKILL.md");
   });
 
+  test("the plan can go on in a terminal: one command that names it by its digest, and nothing for a question that is open", async () => {
+    await open();
+    await click("Choose where to start");
+    await click("Preview the files");
+    const command = wrapper.get('[aria-label="Command that writes this plan"]').text();
+    expect(command).toBe(`comforge onboarding apply --profile connected --agents claude-code --expect-digest ${"3".repeat(64)} --execute`);
+    expect(wrapper.text()).toContain("with Comforge 0.32.0");
+    expect(asked("repositoryApply")).toEqual([]);
+    wrapper.unmount();
+    await open({ onboarding: fakeOnboarding({ twoBases: true }) });
+    await click("Choose where to start");
+    await click("Preview the files");
+    expect(wrapper.find('[aria-label="Command that writes this plan"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain("Two branches are named as the trusted base");
+    expect(button(/^Write/).element).toHaveProperty("disabled", true);
+  });
+
+  test("Codex is told who writes its skills; an agent after the setup is told not to set up again", async () => {
+    await open();
+    await click("Connect");
+    expect(wrapper.text()).toContain("Codex keeps its own skills folder read-only");
+    expect(wrapper.get('[aria-label="Text for a coding agent"]').text()).not.toContain("do not set it up again");
+    await click("Configure");
+    await click("Preview the files");
+    await click(/^Write/);
+    await click("Connect");
+    expect(wrapper.get('[aria-label="Text for a coding agent"]').text()).toContain("do not set it up again");
+  });
+
   test("assurance asks for no agent, and its Connect stage says it is not needed", async () => {
     await open();
     await click("Choose where to start");

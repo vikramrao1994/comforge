@@ -160,6 +160,16 @@ GitHub reads it left out and why.
 
 <a id="recovery"></a>
 
+## Set up from any client
+
+A client with a shell uses the same three commands as every other: `onboarding inspect`, `onboarding plan` and, after
+your yes, the `apply` command that the plan prints ([one reviewed plan](../getting-started/onboarding.md#one-reviewed-plan),
+cli 0.32.0+). Name `--agents none` for a client that Comforge writes no files for.
+
+A client with only the MCP server can read an orientation (`comforge_context` with `task` and `orient`) and cannot
+set anything up: no MCP tool writes a setup. A remote server has no checkout either, and answers with the commands to
+run where one is. No client but Claude Code, Codex and OpenCode was tested with the setup plan.
+
 ## Troubleshooting
 
 | Symptom | Cause | Fix |

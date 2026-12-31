@@ -212,6 +212,18 @@ comforge_knowledge_status
 The server found the configuration on the base branch and lists four read-only tools:
 everything OpenCode can call through it.
 
+## Set up in two turns
+
+From cli 0.32.0, an agent can set Comforge up with [one reviewed plan](../getting-started/onboarding.md#one-reviewed-plan).
+It takes two turns: OpenCode shows the plan and asks, you answer, and it applies exactly that plan. With `opencode run`,
+which ends after the first turn, send the answer to the same session:
+
+```sh
+opencode run --session <id> "Yes, apply that plan."
+```
+
+An answer given before the plan exists is not an approval of it, so OpenCode still asks once.
+
 ## Troubleshooting
 
 | Symptom | Cause | Fix |

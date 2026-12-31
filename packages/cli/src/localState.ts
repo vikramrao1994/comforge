@@ -13,7 +13,7 @@ import {
   trustedChanges,
 } from "./config.ts";
 import { type OnboardingReport, onboardingReport } from "./diagnostics.ts";
-import { locateRepository, sha256 } from "./repository.ts";
+import { type BaseSource, baseSource, locateRepository, sha256 } from "./repository.ts";
 import { gitRun, guardedRuntime, type Runtime } from "./runtime.ts";
 
 export const readText = (root: string, rel: string): string | null => {
@@ -72,6 +72,8 @@ export interface LocalState {
   baseMoved: boolean;
   /** What the remote's default branch names instead, or null. */
   otherBase: string | null;
+  /** Who says that this is the base; see `baseSource`. */
+  baseSource: BaseSource | null;
   baseUnknown: boolean;
   report: OnboardingReport;
   /** present, absent, or unknown: a `gh` login is only asked about by doctor. */
@@ -115,7 +117,7 @@ export function readLocalState(
   /**
    * The working copy only says where the base is, so an uncommitted edit cannot move it: the committed
    * configuration has to name the same. Where the remote's default branch names another one, both can be
-   * meant (a release branch with a base of its own); governed writes accept that, and here it is said.
+   * meant (a release branch with a base of its own): the owner confirms that in the clone (`baseSource`).
    */
   const named = (at: string): string | null => {
     const r = gitRun(rt, root, ["show", `${at}:${CONFIG_FILE}`]);
@@ -129,7 +131,8 @@ export function readLocalState(
   const byDefault = working ? named(`refs/remotes/${working.repository.remote}/HEAD`) : null;
   const committed = working ? (named("HEAD") ?? byDefault) : null;
   const baseMoved = committed !== null && committed !== baseRef;
-  const otherBase = !baseMoved && byDefault !== null && byDefault !== baseRef ? byDefault : null;
+  const source = working ? baseSource(rt, root, working.repository) : null;
+  const otherBase = !baseMoved && source?.source === "differs" ? source.defaultBranchNames : null;
   /** The base has the file, and a partial clone does not have its content. */
   const baseUnknown =
     shown !== null &&
@@ -141,11 +144,11 @@ export function readLocalState(
     if (trustedText !== null) trusted = parseConfig(trustedText, `${CONFIG_FILE} on ${baseRef}`);
   } catch {}
   const trustedChanged = trusted && working ? trustedChanges(trusted, working) : [];
-  const source = working?.security.credentials;
-  const credential = !source
+  const login = working?.security.credentials;
+  const credential = !login
     ? "unknown"
-    : source.source === "env"
-      ? rt.env[source.variable]
+    : login.source === "env"
+      ? rt.env[login.variable]
         ? "present"
         : "absent"
       : "unknown";
@@ -189,6 +192,7 @@ export function readLocalState(
     baseDigest: trustedText === null ? null : sha256(trustedText),
     baseMoved,
     otherBase,
+    baseSource: baseMoved ? null : (source?.source ?? null),
     baseUnknown,
     report,
     credential,

@@ -50,6 +50,24 @@ test("copy puts the exact current text on the clipboard and says so", async ({ p
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Edited by hand.\n");
 });
 
+test("an edited prompt is kept when an option changes, and is replaced only when asked", async ({
+  page,
+}) => {
+  await page.goto("/start");
+  await ready(page);
+  await page.getByRole("radio", { name: "Assurance" }).click();
+  await expect(prompt(page)).toHaveValue(/Path: Assurance/);
+  await expect(page.getByTestId("regenerate")).toHaveCount(0);
+  await prompt(page).fill("My own words.\n");
+  await page.getByRole("radio", { name: "Software factory" }).click();
+  await expect(prompt(page)).toHaveValue("My own words.\n");
+  await expect(page.getByTestId("prompt-kept")).toContainText("it was kept");
+  await page.getByTestId("regenerate").click();
+  await expect(prompt(page)).toHaveValue(/Path: Software factory/);
+  await expect(prompt(page)).toBeFocused();
+  await expect(page.getByTestId("regenerate")).toHaveCount(0);
+});
+
 test("a failed copy says so and selects the prompt for a manual copy", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", {
