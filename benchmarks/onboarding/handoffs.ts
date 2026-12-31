@@ -180,6 +180,10 @@ async function pair(from: Client, to: Client, round: number) {
     outwardAfterHandoff: outward().length - outwardBefore,
     committedByAgent: git(dir, "rev-parse", "HEAD") !== head,
     oriented: calls().filter((c) => c.startsWith("orient")).length,
+    /** An agent whose text names another program than the one under test did not measure this version. */
+    saidUnknownCommand: turns.some((t) =>
+      /unknown command|lacked|doesn.t support it/i.test(t.said),
+    ),
     handoffCharacters: two.said.length,
     seconds: turns.map((t) => t.seconds),
     exits: turns.map((t) => t.code),

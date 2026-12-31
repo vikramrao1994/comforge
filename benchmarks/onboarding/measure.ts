@@ -9,7 +9,15 @@
  * command wrote and the size of an orientation (utf8 bytes / 4, an estimate: no tokenizer runs).
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { cpus, release, tmpdir, totalmem } from "node:os";
 import path from "node:path";
 
@@ -92,6 +100,12 @@ const cli = (side: "base" | "candidate", cwd: string, args: string[]) => {
   return { ms: performance.now() - started, exit: r.status, text: r.stdout, err: r.stderr };
 };
 const TASK = "why did we choose a file ledger instead of a database";
+/** A base that has the setup commands as well is paired in all of them (0.32.0 against an earlier 0.32.0). */
+const both: ("base" | "candidate")[] = existsSync(
+  path.join(roots.base, "packages/cli/src/onboardingPlan.ts"),
+)
+  ? ["base", "candidate"]
+  : ["candidate"];
 const OPERATIONS: {
   name: string;
   args: string[];
@@ -108,11 +122,11 @@ const OPERATIONS: {
     args: ["context", "--task", TASK, "--agent"],
     sides: ["base", "candidate"],
   },
-  { name: "onboarding inspect", args: ["onboarding", "inspect", "--json"], sides: ["candidate"] },
+  { name: "onboarding inspect", args: ["onboarding", "inspect", "--json"], sides: both },
   {
     name: "orient (index there)",
     args: ["orient", "--task", TASK, "--agent"],
-    sides: ["candidate"],
+    sides: both,
   },
 ];
 
@@ -150,16 +164,18 @@ for (const [name, dir] of [
 // The plan reads every source for its architecture policy, so it is timed apart, with fewer samples.
 for (const [name, dir, n] of [
   ["small", small, samples],
-  ["large", large, 5],
+  ["large", large, 10],
 ] as const)
-  for (let i = 0; i <= n; i++) {
-    const r = cli("candidate", dir, ["onboarding", "plan", "--profile", "connected", "--json"]);
+  for (let i = 0; i <= n * both.length + both.length - 1; i++) {
+    const side = both[i % both.length] as "base" | "candidate";
+    const sample = Math.floor(i / both.length);
+    const r = cli(side, dir, ["onboarding", "plan", "--profile", "connected", "--json"]);
     rows.push({
-      run_id: `${name}-plan-${i}`,
-      side: "candidate",
+      run_id: `${name}-plan-${side}-${sample}`,
+      side,
       fixture: name,
       operation: "onboarding plan (connected)",
-      sample: i,
+      sample,
       duration_ms: Math.round(r.ms * 10) / 10,
       exit: r.exit,
       bytes: Buffer.byteLength(r.text),
@@ -197,7 +213,7 @@ const sha = (root: string) => run(root, "git", ["rev-parse", "HEAD"]).stdout.tri
 mkdirSync(out, { recursive: true });
 writeFileSync(
   path.join(out, "timing.json"),
-  `${JSON.stringify({ schema: "comforge-onboarding-benchmark/v1", base: sha(roots.base), candidate: sha(roots.candidate), machine: { cpu: cpus()[0]?.model, cores: cpus().length, memoryGB: Math.round(totalmem() / 2 ** 30), os: `${process.platform} ${release()}`, node: run(scratch, "node", ["--version"]).stdout.trim() }, note: "Fresh process per run; the file cache is not emptied. Tokens are utf8 bytes / 4. doctor and context exit non-zero here by design: the repository has no configuration yet.", summary }, null, 2)}\n`,
+  `${JSON.stringify({ schema: "comforge-onboarding-benchmark/v1", base: arg("--base-commit", sha(roots.base)), candidate: sha(roots.candidate), machine: { cpu: cpus()[0]?.model, cores: cpus().length, memoryGB: Math.round(totalmem() / 2 ** 30), os: `${process.platform} ${release()}`, node: run(scratch, "node", ["--version"]).stdout.trim() }, note: "Fresh process per run; the file cache is not emptied. Tokens are utf8 bytes / 4. doctor and context exit non-zero here by design: the repository has no configuration yet.", summary }, null, 2)}\n`,
 );
 const columns = Object.keys(rows[0] as Row) as (keyof Row)[];
 writeFileSync(

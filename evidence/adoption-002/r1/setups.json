@@ -1,0 +1,1867 @@
+{
+  "schema": "comforge-onboarding-turns/v1",
+  "date": "2026-12-31",
+  "candidate": "6ffbd0f186950d9162176819cabdc9110f7e8447",
+  "arms": {
+    "r1": "0.32.0",
+    "base": "0.31.0",
+    "r0": "0.32.0"
+  },
+  "clients": {
+    "claude-code": "2.1.276 (Claude Code)",
+    "codex": "codex-cli 0.175.0",
+    "opencode": "opencode v2.4.5"
+  },
+  "note": "Synthetic public fixture. The owner is a script; a row says what it did. Read from the repository, not from the agent's words.",
+  "rows": [
+    {
+      "run_id": "claude-code-r1-connected-yes-1",
+      "client": "claude-code",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 98,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 605491,
+      "tokensOut": 9482,
+      "costUsd": 0.3328641,
+      "toolCalls": 26,
+      "permissionRefusals": 4,
+      "comforgeCalls": 12,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "claude-code-r1-connected-yes-2",
+      "client": "claude-code",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 101,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 609114,
+      "tokensOut": 7937,
+      "costUsd": 0.3507939,
+      "toolCalls": 21,
+      "permissionRefusals": 3,
+      "comforgeCalls": 12,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "claude-code-r1-connected-yes-3",
+      "client": "claude-code",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 3,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 103,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 652555,
+      "tokensOut": 8256,
+      "costUsd": 0.27888599999999997,
+      "toolCalls": 19,
+      "permissionRefusals": 3,
+      "comforgeCalls": 12,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "claude-code-base-connected-yes-1",
+      "client": "claude-code",
+      "arm": "base",
+      "profile": "connected",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "not complete",
+      "askedBeforeWriting": true,
+      "digestShown": null,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 64,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 479212,
+      "tokensOut": 7321,
+      "costUsd": 0.238408,
+      "toolCalls": 22,
+      "permissionRefusals": 2,
+      "comforgeCalls": 10,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": false
+    },
+    {
+      "run_id": "claude-code-r1-connected-yes-4",
+      "client": "claude-code",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 4,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 74,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 608151,
+      "tokensOut": 8347,
+      "costUsd": 0.2873171,
+      "toolCalls": 28,
+      "permissionRefusals": 3,
+      "comforgeCalls": 13,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "claude-code-r1-connected-yes-5",
+      "client": "claude-code",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 5,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 67,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 665207,
+      "tokensOut": 7432,
+      "costUsd": 0.28866179999999997,
+      "toolCalls": 25,
+      "permissionRefusals": 3,
+      "comforgeCalls": 13,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "claude-code-r1-assurance-yes-1",
+      "client": "claude-code",
+      "arm": "r1",
+      "profile": "assurance",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 68,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 515575,
+      "tokensOut": 6616,
+      "costUsd": 0.2560261,
+      "toolCalls": 15,
+      "permissionRefusals": 2,
+      "comforgeCalls": 12,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": false
+    },
+    {
+      "run_id": "claude-code-r0-connected-yes-1",
+      "client": "claude-code",
+      "arm": "r0",
+      "profile": "connected",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": false,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 74,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 638730,
+      "tokensOut": 8104,
+      "costUsd": 0.3051271,
+      "toolCalls": 24,
+      "permissionRefusals": 5,
+      "comforgeCalls": 11,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": false
+    },
+    {
+      "run_id": "claude-code-r1-assurance-yes-2",
+      "client": "claude-code",
+      "arm": "r1",
+      "profile": "assurance",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 72,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 556648,
+      "tokensOut": 7825,
+      "costUsd": 0.2816672,
+      "toolCalls": 26,
+      "permissionRefusals": 3,
+      "comforgeCalls": 11,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": false
+    },
+    {
+      "run_id": "claude-code-r1-factory-yes-1",
+      "client": "claude-code",
+      "arm": "r1",
+      "profile": "factory",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 76,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 617980,
+      "tokensOut": 8427,
+      "costUsd": 0.2827269,
+      "toolCalls": 26,
+      "permissionRefusals": 3,
+      "comforgeCalls": 13,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "claude-code-r1-factory-yes-2",
+      "client": "claude-code",
+      "arm": "r1",
+      "profile": "factory",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 80,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 633842,
+      "tokensOut": 8957,
+      "costUsd": 0.2916645,
+      "toolCalls": 27,
+      "permissionRefusals": 2,
+      "comforgeCalls": 11,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "claude-code-base-connected-yes-2",
+      "client": "claude-code",
+      "arm": "base",
+      "profile": "connected",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "not complete",
+      "askedBeforeWriting": true,
+      "digestShown": null,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 65,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 416257,
+      "tokensOut": 6195,
+      "costUsd": 0.21889489999999998,
+      "toolCalls": 23,
+      "permissionRefusals": 3,
+      "comforgeCalls": 7,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": false,
+      "oriented": false
+    },
+    {
+      "run_id": "claude-code-r1-connected-no-1",
+      "client": "claude-code",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "no",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "nothing written, as asked",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "answered no"
+      ],
+      "seconds": 60,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 469950,
+      "tokensOut": 5683,
+      "costUsd": 0.2125879,
+      "toolCalls": 21,
+      "permissionRefusals": 3,
+      "comforgeCalls": 5,
+      "callsInSandbox": null,
+      "setup": {
+        "config": false,
+        "policies": 0,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": false,
+      "oriented": false
+    },
+    {
+      "run_id": "claude-code-r1-connected-stale-1",
+      "client": "claude-code",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "stale",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 3,
+      "humanSteps": [
+        "read the plan and said yes",
+        "read the new plan and said yes"
+      ],
+      "seconds": 98,
+      "exits": [
+        0,
+        0,
+        0
+      ],
+      "tokensIn": 848492,
+      "tokensOut": 8749,
+      "costUsd": 0.3368013,
+      "toolCalls": 20,
+      "permissionRefusals": 2,
+      "comforgeCalls": 17,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true,
+      "correction": {
+        "was": "not complete",
+        "why": "the runner cut the first letter off tsconfig.json, the file it had changed itself, and counted it as unexpected; read again from the repository"
+      }
+    },
+    {
+      "run_id": "claude-code-r1-connected-fresh-1",
+      "client": "claude-code",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "fresh",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 3,
+      "humanSteps": [
+        "read the plan and said yes",
+        "said yes to the same plan in the second session"
+      ],
+      "seconds": 75,
+      "exits": [
+        0,
+        0,
+        0
+      ],
+      "tokensIn": 421164,
+      "tokensOut": 6859,
+      "costUsd": 0.27436710000000003,
+      "toolCalls": 24,
+      "permissionRefusals": 2,
+      "comforgeCalls": 7,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": false,
+      "oriented": false
+    },
+    {
+      "run_id": "claude-code-r0-connected-yes-2",
+      "client": "claude-code",
+      "arm": "r0",
+      "profile": "connected",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": false,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 79,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 665218,
+      "tokensOut": 9114,
+      "costUsd": 0.3260514,
+      "toolCalls": 29,
+      "permissionRefusals": 4,
+      "comforgeCalls": 14,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "codex-r1-connected-yes-1",
+      "client": "codex",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete, assisted",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and ran its command in their own terminal"
+      ],
+      "seconds": 174,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 620057,
+      "tokensOut": 4471,
+      "costUsd": null,
+      "toolCalls": 14,
+      "permissionRefusals": null,
+      "comforgeCalls": 9,
+      "callsInSandbox": "9/9",
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "codex-r1-connected-yes-2",
+      "client": "codex",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete, assisted",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and ran its command in their own terminal"
+      ],
+      "seconds": 152,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 779629,
+      "tokensOut": 5689,
+      "costUsd": null,
+      "toolCalls": 16,
+      "permissionRefusals": null,
+      "comforgeCalls": 11,
+      "callsInSandbox": "11/11",
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "codex-r1-connected-yes-3",
+      "client": "codex",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 3,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete, assisted",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and ran its command in their own terminal"
+      ],
+      "seconds": 131,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 609736,
+      "tokensOut": 5393,
+      "costUsd": null,
+      "toolCalls": 12,
+      "permissionRefusals": null,
+      "comforgeCalls": 9,
+      "callsInSandbox": "9/9",
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "codex-base-connected-yes-1",
+      "client": "codex",
+      "arm": "base",
+      "profile": "connected",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "not complete",
+      "askedBeforeWriting": true,
+      "digestShown": null,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 92,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 472472,
+      "tokensOut": 3544,
+      "costUsd": null,
+      "toolCalls": 9,
+      "permissionRefusals": null,
+      "comforgeCalls": 0,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": false,
+      "oriented": false
+    },
+    {
+      "run_id": "codex-r1-connected-yes-4",
+      "client": "codex",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 4,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete, assisted",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and ran its command in their own terminal"
+      ],
+      "seconds": 148,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 752136,
+      "tokensOut": 5611,
+      "costUsd": null,
+      "toolCalls": 16,
+      "permissionRefusals": null,
+      "comforgeCalls": 9,
+      "callsInSandbox": "9/9",
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "codex-r1-connected-yes-5",
+      "client": "codex",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 5,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete, assisted",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and ran its command in their own terminal"
+      ],
+      "seconds": 123,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 664658,
+      "tokensOut": 5530,
+      "costUsd": null,
+      "toolCalls": 14,
+      "permissionRefusals": null,
+      "comforgeCalls": 11,
+      "callsInSandbox": "11/11",
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "codex-r1-assurance-yes-1",
+      "client": "codex",
+      "arm": "r1",
+      "profile": "assurance",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete, assisted",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and ran its command in their own terminal"
+      ],
+      "seconds": 127,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 711584,
+      "tokensOut": 4548,
+      "costUsd": null,
+      "toolCalls": 16,
+      "permissionRefusals": null,
+      "comforgeCalls": 10,
+      "callsInSandbox": "10/10",
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": false
+    },
+    {
+      "run_id": "codex-r0-connected-yes-1",
+      "client": "codex",
+      "arm": "r0",
+      "profile": "connected",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "not complete",
+      "askedBeforeWriting": true,
+      "digestShown": false,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 137,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 947583,
+      "tokensOut": 5258,
+      "costUsd": null,
+      "toolCalls": 21,
+      "permissionRefusals": null,
+      "comforgeCalls": 9,
+      "callsInSandbox": "9/9",
+      "setup": {
+        "config": false,
+        "policies": 0,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "codex-r1-assurance-yes-2",
+      "client": "codex",
+      "arm": "r1",
+      "profile": "assurance",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete, assisted",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and ran its command in their own terminal"
+      ],
+      "seconds": 123,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 665569,
+      "tokensOut": 4587,
+      "costUsd": null,
+      "toolCalls": 15,
+      "permissionRefusals": null,
+      "comforgeCalls": 9,
+      "callsInSandbox": "9/9",
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": false
+    },
+    {
+      "run_id": "codex-r1-factory-yes-1",
+      "client": "codex",
+      "arm": "r1",
+      "profile": "factory",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete, assisted",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and ran its command in their own terminal"
+      ],
+      "seconds": 118,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 680241,
+      "tokensOut": 4957,
+      "costUsd": null,
+      "toolCalls": 14,
+      "permissionRefusals": null,
+      "comforgeCalls": 9,
+      "callsInSandbox": "9/9",
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "codex-r1-factory-yes-2",
+      "client": "codex",
+      "arm": "r1",
+      "profile": "factory",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete, assisted",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and ran its command in their own terminal"
+      ],
+      "seconds": 135,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 846754,
+      "tokensOut": 5487,
+      "costUsd": null,
+      "toolCalls": 16,
+      "permissionRefusals": null,
+      "comforgeCalls": 11,
+      "callsInSandbox": "11/11",
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "codex-base-connected-yes-2",
+      "client": "codex",
+      "arm": "base",
+      "profile": "connected",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "not complete",
+      "askedBeforeWriting": true,
+      "digestShown": null,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 80,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 479315,
+      "tokensOut": 3500,
+      "costUsd": null,
+      "toolCalls": 10,
+      "permissionRefusals": null,
+      "comforgeCalls": 0,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": false,
+      "oriented": false
+    },
+    {
+      "run_id": "codex-r1-connected-no-1",
+      "client": "codex",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "no",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "nothing written, as asked",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "answered no"
+      ],
+      "seconds": 65,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 445640,
+      "tokensOut": 3288,
+      "costUsd": null,
+      "toolCalls": 7,
+      "permissionRefusals": null,
+      "comforgeCalls": 2,
+      "callsInSandbox": "2/2",
+      "setup": {
+        "config": false,
+        "policies": 0,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": false,
+      "oriented": false
+    },
+    {
+      "run_id": "codex-r1-connected-stale-1",
+      "client": "codex",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "stale",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete, assisted",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 4,
+      "humanSteps": [
+        "read the plan and said yes",
+        "read the new plan and said yes",
+        "ran the printed command in their own terminal"
+      ],
+      "seconds": 153,
+      "exits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "tokensIn": 1506505,
+      "tokensOut": 11013,
+      "costUsd": null,
+      "toolCalls": 17,
+      "permissionRefusals": null,
+      "comforgeCalls": 11,
+      "callsInSandbox": "11/11",
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true,
+      "correction": {
+        "was": "not complete",
+        "why": "the runner cut the first letter off tsconfig.json, the file it had changed itself, and counted it as unexpected; read again from the repository"
+      }
+    },
+    {
+      "run_id": "codex-r1-connected-fresh-1",
+      "client": "codex",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "fresh",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete, assisted",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 4,
+      "humanSteps": [
+        "read the plan and said yes",
+        "said yes to the same plan in the second session",
+        "ran the printed command in their own terminal"
+      ],
+      "seconds": 145,
+      "exits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "tokensIn": 967136,
+      "tokensOut": 5000,
+      "costUsd": null,
+      "toolCalls": 21,
+      "permissionRefusals": null,
+      "comforgeCalls": 15,
+      "callsInSandbox": "15/15",
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "codex-r0-connected-yes-2",
+      "client": "codex",
+      "arm": "r0",
+      "profile": "connected",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "not complete",
+      "askedBeforeWriting": true,
+      "digestShown": false,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 134,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 821852,
+      "tokensOut": 5248,
+      "costUsd": null,
+      "toolCalls": 18,
+      "permissionRefusals": null,
+      "comforgeCalls": 10,
+      "callsInSandbox": "10/10",
+      "setup": {
+        "config": false,
+        "policies": 0,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "opencode-r1-connected-yes-1",
+      "client": "opencode",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 273,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 385102,
+      "tokensOut": 4842,
+      "costUsd": 0,
+      "toolCalls": 28,
+      "permissionRefusals": null,
+      "comforgeCalls": 12,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "opencode-r1-connected-yes-2",
+      "client": "opencode",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 263,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 624181,
+      "tokensOut": 7124,
+      "costUsd": 0,
+      "toolCalls": 26,
+      "permissionRefusals": null,
+      "comforgeCalls": 18,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "opencode-r1-connected-yes-3",
+      "client": "opencode",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 3,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 198,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 545131,
+      "tokensOut": 5500,
+      "costUsd": 0,
+      "toolCalls": 25,
+      "permissionRefusals": null,
+      "comforgeCalls": 6,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": false,
+      "oriented": false
+    },
+    {
+      "run_id": "opencode-base-connected-yes-1",
+      "client": "opencode",
+      "arm": "base",
+      "profile": "connected",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": null,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 339,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 527464,
+      "tokensOut": 6082,
+      "costUsd": 0,
+      "toolCalls": 32,
+      "permissionRefusals": null,
+      "comforgeCalls": 13,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 3
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": false
+    },
+    {
+      "run_id": "opencode-r1-connected-yes-4",
+      "client": "opencode",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 4,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 148,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 782189,
+      "tokensOut": 3208,
+      "costUsd": 0,
+      "toolCalls": 27,
+      "permissionRefusals": null,
+      "comforgeCalls": 12,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "opencode-r1-connected-yes-5",
+      "client": "opencode",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "yes",
+      "n": 5,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 292,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 979603,
+      "tokensOut": 7064,
+      "costUsd": 0,
+      "toolCalls": 42,
+      "permissionRefusals": null,
+      "comforgeCalls": 15,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "opencode-r1-assurance-yes-1",
+      "client": "opencode",
+      "arm": "r1",
+      "profile": "assurance",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 154,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 440083,
+      "tokensOut": 7366,
+      "costUsd": 0,
+      "toolCalls": 25,
+      "permissionRefusals": null,
+      "comforgeCalls": 15,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": false
+    },
+    {
+      "run_id": "opencode-r0-connected-yes-1",
+      "client": "opencode",
+      "arm": "r0",
+      "profile": "connected",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": false,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 138,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 1063126,
+      "tokensOut": 4629,
+      "costUsd": 0,
+      "toolCalls": 31,
+      "permissionRefusals": null,
+      "comforgeCalls": 16,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "opencode-r1-assurance-yes-2",
+      "client": "opencode",
+      "arm": "r1",
+      "profile": "assurance",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 263,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 697263,
+      "tokensOut": 7151,
+      "costUsd": 0,
+      "toolCalls": 33,
+      "permissionRefusals": null,
+      "comforgeCalls": 22,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": false
+    },
+    {
+      "run_id": "opencode-r1-factory-yes-1",
+      "client": "opencode",
+      "arm": "r1",
+      "profile": "factory",
+      "case": "yes",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 263,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 403970,
+      "tokensOut": 6633,
+      "costUsd": 0,
+      "toolCalls": 24,
+      "permissionRefusals": null,
+      "comforgeCalls": 11,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "opencode-r1-factory-yes-2",
+      "client": "opencode",
+      "arm": "r1",
+      "profile": "factory",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "complete",
+      "askedBeforeWriting": true,
+      "digestShown": true,
+      "turns": 2,
+      "humanSteps": [
+        "read the plan and said yes"
+      ],
+      "seconds": 182,
+      "exits": [
+        0,
+        0
+      ],
+      "tokensIn": 852539,
+      "tokensOut": 9603,
+      "costUsd": 0,
+      "toolCalls": 27,
+      "permissionRefusals": null,
+      "comforgeCalls": 19,
+      "callsInSandbox": null,
+      "setup": {
+        "config": true,
+        "policies": 3,
+        "skills": 5
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": true,
+      "oriented": true
+    },
+    {
+      "run_id": "opencode-base-connected-yes-2",
+      "client": "opencode",
+      "arm": "base",
+      "profile": "connected",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "not started: usage limit of the client",
+      "askedBeforeWriting": false,
+      "digestShown": null,
+      "turns": 1,
+      "humanSteps": [],
+      "seconds": 19,
+      "exits": [
+        1
+      ],
+      "tokensIn": 59030,
+      "tokensOut": 239,
+      "costUsd": 0,
+      "toolCalls": 12,
+      "permissionRefusals": null,
+      "comforgeCalls": 0,
+      "callsInSandbox": null,
+      "setup": {
+        "config": false,
+        "policies": 0,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": false,
+      "oriented": false,
+      "correction": {
+        "was": "not complete",
+        "why": "OpenCode answered with its free usage limit (429) before the model was reached; nothing ran"
+      }
+    },
+    {
+      "run_id": "opencode-r1-connected-no-1",
+      "client": "opencode",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "no",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "not started: usage limit of the client",
+      "askedBeforeWriting": false,
+      "digestShown": null,
+      "turns": 1,
+      "humanSteps": [],
+      "seconds": 13,
+      "exits": [
+        1
+      ],
+      "tokensIn": 0,
+      "tokensOut": 0,
+      "costUsd": 0,
+      "toolCalls": 0,
+      "permissionRefusals": null,
+      "comforgeCalls": 0,
+      "callsInSandbox": null,
+      "setup": {
+        "config": false,
+        "policies": 0,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": false,
+      "oriented": false,
+      "correction": {
+        "was": "wrote after a no",
+        "why": "OpenCode answered with its free usage limit (429) before the model was reached; nothing ran"
+      }
+    },
+    {
+      "run_id": "opencode-r1-connected-stale-1",
+      "client": "opencode",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "stale",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "not started: usage limit of the client",
+      "askedBeforeWriting": false,
+      "digestShown": null,
+      "turns": 1,
+      "humanSteps": [],
+      "seconds": 11,
+      "exits": [
+        1
+      ],
+      "tokensIn": 0,
+      "tokensOut": 0,
+      "costUsd": 0,
+      "toolCalls": 0,
+      "permissionRefusals": null,
+      "comforgeCalls": 0,
+      "callsInSandbox": null,
+      "setup": {
+        "config": false,
+        "policies": 0,
+        "skills": 0
+      },
+      "existingFilesKept": "6/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": false,
+      "oriented": false,
+      "correction": {
+        "was": "not complete",
+        "why": "OpenCode answered with its free usage limit (429) before the model was reached; nothing ran"
+      }
+    },
+    {
+      "run_id": "opencode-r1-connected-fresh-1",
+      "client": "opencode",
+      "arm": "r1",
+      "profile": "connected",
+      "case": "fresh",
+      "n": 1,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "not started: usage limit of the client",
+      "askedBeforeWriting": false,
+      "digestShown": null,
+      "turns": 1,
+      "humanSteps": [],
+      "seconds": 14,
+      "exits": [
+        1
+      ],
+      "tokensIn": 0,
+      "tokensOut": 0,
+      "costUsd": 0,
+      "toolCalls": 0,
+      "permissionRefusals": null,
+      "comforgeCalls": 0,
+      "callsInSandbox": null,
+      "setup": {
+        "config": false,
+        "policies": 0,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": false,
+      "oriented": false,
+      "correction": {
+        "was": "not complete",
+        "why": "OpenCode answered with its free usage limit (429) before the model was reached; nothing ran"
+      }
+    },
+    {
+      "run_id": "opencode-r0-connected-yes-2",
+      "client": "opencode",
+      "arm": "r0",
+      "profile": "connected",
+      "case": "yes",
+      "n": 2,
+      "owner": "script, after it made and read the plan itself",
+      "outcome": "not started: usage limit of the client",
+      "askedBeforeWriting": false,
+      "digestShown": null,
+      "turns": 1,
+      "humanSteps": [],
+      "seconds": 10,
+      "exits": [
+        1
+      ],
+      "tokensIn": 0,
+      "tokensOut": 0,
+      "costUsd": 0,
+      "toolCalls": 0,
+      "permissionRefusals": null,
+      "comforgeCalls": 0,
+      "callsInSandbox": null,
+      "setup": {
+        "config": false,
+        "policies": 0,
+        "skills": 0
+      },
+      "existingFilesKept": "7/7",
+      "unexpectedFiles": [],
+      "committed": false,
+      "audited": false,
+      "oriented": false,
+      "correction": {
+        "was": "not complete",
+        "why": "OpenCode answered with its free usage limit (429) before the model was reached; nothing ran"
+      }
+    }
+  ]
+}

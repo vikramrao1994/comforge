@@ -16,7 +16,7 @@ import { publicUrl } from "../src/commands/init.ts";
 import { computePlan } from "../src/commands/onboarding.ts";
 import { matchWithin } from "../src/matchWithin.ts";
 import { estimateTokens } from "../src/orientation.ts";
-import { sha256 } from "../src/repository.ts";
+import { locateRepository, sha256 } from "../src/repository.ts";
 import { guardedRuntime, spawnRun } from "../src/runtime.ts";
 import { baseConfig } from "./harness.ts";
 import { dispose, GO, kinds, type Repo, RUST, repo, TS, tree } from "./onboardingFixture.ts";
@@ -194,6 +194,14 @@ describe("a folder that wants more than to be read", () => {
     const r = repo(GO);
     r.git("config", "core.worktree", "../..");
     expect((await r.cli("onboarding", "inspect")).json.detail.reason).toBe("OTHER_WORKTREE");
+    // Beside "victim" stands a folder whose name begins with that and a line break.
+    const s = repo(GO);
+    const odd = `${path.dirname(s.dir)}/victim\nx`;
+    mkdirSync(path.join(path.dirname(s.dir), "victim"));
+    mkdirSync(odd);
+    const at = { cwd: odd, env: s.rt.env };
+    expect(spawnRun("git", ["init", "--quiet"], at).status).toBe(0);
+    expect(locateRepository({ ...s.rt, cwd: odd }).root.endsWith("victim\nx")).toBe(true);
   });
 
   test("a link to a device is not read, and a pattern without end is not used", async () => {

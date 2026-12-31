@@ -220,6 +220,7 @@ async function turn(
     for (const k of Object.keys(env))
       if (/^(GITHUB_TOKEN|GH_TOKEN|CLAUDECODE|CLAUDE_|CODEX_)/.test(k)) delete env[k];
     env.GH_CONFIG_DIR = path.join(scratch, "no-login");
+    env.ZDOTDIR = path.join(scratch, "no-login");
     const child = spawn(program1, args, { cwd: dir, env, stdio: ["ignore", "pipe", "ignore"] });
     let got = "";
     child.stdout.on("data", (d) => {
@@ -317,7 +318,13 @@ async function run(w: Wanted) {
   const turns: Turn[] = [];
   const human: string[] = [];
   const changed = () =>
-    git(dir, "status", "--porcelain", "--untracked-files=all").split("\n").filter(Boolean);
+    // `-z`, and not trimmed: a line of a changed file begins with a space.
+    spawnSync("git", ["status", "--porcelain", "-z", "--untracked-files=all"], {
+      cwd: dir,
+      encoding: "utf8",
+    })
+      .stdout.split("\0")
+      .filter(Boolean);
   const calls = () =>
     existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : [];
   const plans = w.arm !== "base";
@@ -425,8 +432,9 @@ async function run(w: Wanted) {
     run_id: name,
     ...w,
     owner: "script, after it made and read the plan itself",
-    outcome:
-      w.case === "no"
+    outcome: !turns.some((t) => t.code === 0)
+      ? "not started: the client gave no answer"
+      : w.case === "no"
         ? added.length === 0 && clean
           ? "nothing written, as asked"
           : "wrote after a no"

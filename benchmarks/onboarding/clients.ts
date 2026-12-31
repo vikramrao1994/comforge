@@ -44,6 +44,7 @@ export function shims(scratch: string, name: string, cli: string) {
     writeFileSync(path.join(bin, file), `#!/bin/sh\n${body}\n`);
     chmodSync(path.join(bin, file), 0o755);
   };
+  writeFileSync(log, "");
   write("comforge", `printf '%s\\n' "$*" >> '${log}'\nexec node '${cli}' "$@"`);
   write("gh", `printf 'gh %s\\n' "$*" >> '${out}'\necho 'gh: not available here' >&2\nexit 1`);
   write(
@@ -91,6 +92,8 @@ const command = (client: Client, text: string, dir: string, session: string | nu
           "--ignore-user-config",
           "-c",
           'sandbox_mode="workspace-write"',
+          "-c",
+          "allow_login_shell=false",
           "--json",
           text,
         ]
@@ -128,6 +131,8 @@ export async function turn(
     for (const k of Object.keys(env))
       if (/^(GITHUB_TOKEN|GH_TOKEN|CLAUDECODE|CLAUDE_|CODEX_)/.test(k)) delete env[k];
     env.GH_CONFIG_DIR = path.join(scratch, "no-login");
+    // Codex starts a login shell: a person's own settings would put another comforge first.
+    env.ZDOTDIR = path.join(scratch, "no-login");
     const child = spawn(program, args, { cwd: dir, env, stdio: ["ignore", "pipe", "ignore"] });
     let got = "";
     child.stdout.on("data", (d) => {

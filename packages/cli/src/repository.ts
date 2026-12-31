@@ -41,15 +41,19 @@ function isOwnRoot(root: string, cwd: string, gitDir: string): boolean {
 }
 
 export function locateRepository(rt: Runtime, cwd = rt.cwd): Repository {
-  // Each asked by itself: a directory's name can hold a line break.
-  const ask = (what: string) => {
-    const r = gitRun(rt, cwd, ["rev-parse", what]);
+  const ask = (...what: string[]) => {
+    const r = gitRun(rt, cwd, ["rev-parse", ...what]);
     if (r.status !== 0) fail("usage", `${cwd} is not inside a Git repository`, { cwd });
     return r.stdout.replace(/\r?\n$/, "");
   };
-  const root = ask("--show-toplevel");
-  const commonDir = path.resolve(cwd, ask("--git-common-dir"));
-  if (!isOwnRoot(root, cwd, ask("--absolute-git-dir")))
+  // One question for all three. More lines than that: a directory's name holds a line break, and each is asked alone.
+  const three = ["--show-toplevel", "--git-common-dir", "--absolute-git-dir"];
+  const together = ask(...three).split("\n");
+  const [root, common, gitDir] = (
+    together.length === 3 ? together : three.map((what) => ask(what))
+  ) as [string, string, string];
+  const commonDir = path.resolve(cwd, common);
+  if (!isOwnRoot(root, cwd, gitDir))
     fail(
       "usage",
       "the Git settings of this folder name another folder as its working tree; Comforge reads and writes only in the folder itself",
