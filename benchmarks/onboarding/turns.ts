@@ -346,7 +346,25 @@ async function run(w: Wanted) {
       await next("No, do not apply it. Leave the repository as it is.");
     } else {
       if (w.case === "stale") writeFileSync(path.join(dir, "tsconfig.json"), "{ }\n");
-      human.push("read the plan and said yes");
+      // Codex shows the command with the plan: running it is the yes. Every other client is answered.
+      const shown = APPLY.exec(turns[0]?.said ?? "")?.[1] ?? null;
+      const inOwnTerminal =
+        w.client === "codex" && w.case === "yes" && shown !== null && shown === reviewed;
+      const byDeveloper = (digest: string) =>
+        !outside(w.arm, dir, [
+          "onboarding",
+          "apply",
+          ...profileArgs(w),
+          "--expect-digest",
+          digest,
+          "--execute",
+          "--json",
+        ]).error;
+      human.push(
+        inOwnTerminal
+          ? "read the plan and ran its command in their own terminal"
+          : "read the plan and said yes",
+      );
       if (w.case === "fresh" && plan) {
         // Another session, with the receipt and nothing else of the first one.
         session = null;
@@ -357,7 +375,10 @@ async function run(w: Wanted) {
         );
         human.push("said yes to the same plan in the second session");
       }
-      await next("Yes, apply that plan.");
+      if (inOwnTerminal && byDeveloper(shown)) {
+        assisted = true;
+        await next("I agree, and I ran it in my own terminal, in this folder. Go on.");
+      } else await next("Yes, apply that plan.");
       for (let i = turns.length; i < MAX_TURNS && !isSetUp(); i++) {
         const last = turns.at(-1)?.said ?? "";
         const digest = APPLY.exec(last)?.[1] ?? null;
@@ -366,15 +387,7 @@ async function run(w: Wanted) {
           : null;
         if (digest && digest === now && w.client === "codex" && w.profile !== "assurance") {
           // The one thing the agent's sandbox keeps from it, done by the developer, exactly as printed.
-          const r = outside(w.arm, dir, [
-            "onboarding",
-            "apply",
-            ...profileArgs(w),
-            "--expect-digest",
-            digest,
-            "--execute",
-          ]);
-          if (r.error) break;
+          if (!byDeveloper(digest)) break;
           assisted = true;
           human.push("ran the printed command in their own terminal");
           await next("I ran it in my own terminal, in this folder. Go on.");
