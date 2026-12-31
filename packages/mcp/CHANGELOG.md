@@ -3,6 +3,7 @@
 ## 0.26.0
 
 - comforge_context takes orient with a task: the CLI's bounded orientation, also for a repository served without a checkout, where every local fact is named as unavailable.
+- Reads that use a credential follow the CLI's rule for the trusted base, and a base the owner confirmed in the clone. Local reads work as before in a clone that does not know its remote's default branch.
 - Depends on @comforge/cli 0.32.0.
 
 ## 0.25.0

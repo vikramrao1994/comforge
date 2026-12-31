@@ -3,6 +3,9 @@
 ## 0.32.0
 
 - One reviewed setup plan (onboarding inspect, plan, apply), a bounded start for agents (orient), agent skills status|update|uninstall, two more skills, and intents for setup and assurance. Fixed: ticket ids of several parts; the hygiene scaffold named a policy that was not proposed.
+- A plan ends with a status and one next command; onboarding apply also takes the plan's digest (--expect-digest), and plan --from a receipt of another session. Kinds of tasks are placed by a fixed table of word weights beside the phrases.
+- One trusted base for every command: the remote this clone came from is asked for its default branch before a credential is used or governed work starts. Where a checkout names another base, commands refuse (BASE_AMBIGUOUS, BASE_UNKNOWN); a release branch with a base of its own is confirmed once in the clone: git config --local --add comforge.confirmedBase origin/BRANCH.
+- artifacts refuse where repository.apiOrigin is not github.com; gh is asked for the login of the configured host; doctor --offline asks neither gh nor the network.
 
 ## 0.31.0
 
