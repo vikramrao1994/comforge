@@ -84,33 +84,45 @@ test("the guide goes on from where it is when the person turns round, and is the
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await open(page);
   const home = await x(page);
-  await go(page, "Verify");
-  // Sampled in the page: a round trip to it is longer than the movement.
-  const path = await page.evaluate(
-    () =>
-      new Promise<number[]>((done) => {
-        const guide = document.querySelector(".setup-guide") as HTMLElement;
-        const seen: number[] = [];
-        const started = performance.now();
-        let turned = 0;
-        const look = () => {
-          seen.push(guide.getBoundingClientRect().x);
-          if (!turned && seen.length === 5) {
-            turned = performance.now();
-            (document.querySelector(".setup-stage") as HTMLElement).click();
-          }
-          // From the turn on, not from the start: a slow computer draws the first frames late.
-          if (performance.now() - (turned || started) < 1500) requestAnimationFrame(look);
-          else done(seen);
-        };
-        requestAnimationFrame(look);
-      }),
-  );
+  // The movement is stopped at chosen moments: what a slow computer draws, or leaves out, changes nothing.
+  const seen = await page.evaluate(async () => {
+    const guide = document.querySelector(".setup-guide") as HTMLElement;
+    const stages = document.querySelectorAll<HTMLElement>(".setup-stage");
+    const at = () => guide.getBoundingClientRect().x;
+    const move = async (to: number) => {
+      const changed = new Promise<void>((done) => {
+        new MutationObserver((_, o) => {
+          o.disconnect();
+          done();
+        }).observe(guide, { attributes: true, attributeFilter: ["style"] });
+      });
+      (stages[to] as HTMLElement).click();
+      await changed;
+      const [movement, ...more] = guide.getAnimations();
+      if (!movement || more.length > 0) throw new Error(`one movement expected, not ${movement ? more.length + 1 : 0}`);
+      movement.pause();
+      const length = Number(movement.effect?.getComputedTiming().duration);
+      const when = (part: number) => {
+        movement.currentTime = length * part;
+        return at();
+      };
+      return { movement, length, when };
+    };
+    const out = await move(stages.length - 1);
+    const there = [0, 0.25, 0.5].map(out.when);
+    const back = await move(0);
+    const again = [0, 0.25, 0.5, 0.75].map(back.when);
+    back.movement.finish();
+    return { there, again, end: at(), lengths: [out.length, back.length] };
+  });
+  const near = (a: number | undefined, b: number | undefined) => Math.abs((a as number) - (b as number)) <= 1;
+  const falls = (list: number[]) => list.every((v, i) => i === 0 || v < (list[i - 1] as number));
+  expect(seen.lengths.every((ms) => ms > 0 && ms <= 1000)).toBe(true);
+  expect([near(seen.there[0], home), falls([...seen.there].reverse())]).toEqual([true, true]);
+  // Turned round half way: it goes on from that very place, and back from there without a jump.
+  expect([near(seen.again[0], seen.there[2]), falls(seen.again)]).toEqual([true, true]);
+  expect(near(seen.end, home)).toBe(true);
   const width = await page.locator(".setup-stages").evaluate((el) => el.clientWidth);
-  // No step between two frames is a jump of the whole way, also at the turn.
-  const longest = Math.max(...path.slice(1).map((v, i) => Math.abs(v - (path[i] as number))));
-  expect(longest).toBeLessThan(width * 0.5);
-  expect(Math.abs((path.at(-1) as number) - home)).toBeLessThanOrEqual(1);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
