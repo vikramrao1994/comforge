@@ -217,7 +217,11 @@ async function full(context: BrowserContext, theme: "light" | "dark", width: str
     JSON.stringify(updates[0]?.structuredContent ?? {}).includes('"path"') &&
       !JSON.stringify(updates[0]?.structuredContent ?? {}).includes("Retries are bounded"),
   );
-  check(`${label}: sharing announced`, (await announced(view)).startsWith("Shared 1 section"));
+  // The host has the text before the View has the host's answer, and only then it says so.
+  check(
+    `${label}: sharing announced`,
+    await until(async () => (await announced(view)).startsWith("Shared 1 section")),
+  );
 
   // Related: documents with the same ticket, from a search.
   check(
