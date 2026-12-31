@@ -7,7 +7,8 @@ export const SCALE = 0.08335;
 export const BIAS: readonly number[] = [
   -0.273, -0.241, 0.217, 0.342, 0.587, -0.432, -1.19, -0.201, 1.19,
 ];
-export const WEIGHTS = `
+/** Typed as text: otherwise the type declaration repeats all of it. */
+export const WEIGHTS: string = `
 AB=1>A:~>#assurance
 KHJA;MMoG#assurance2
 C9<>5~KB<#delivery

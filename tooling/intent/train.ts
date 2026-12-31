@@ -154,7 +154,8 @@ export const SCALE = ${scale};
 export const BIAS: readonly number[] = [
   ${bias.join(", ")},
 ];
-export const WEIGHTS = \`
+/** Typed as text: otherwise the type declaration repeats all of it. */
+export const WEIGHTS: string = \`
 ${packed}
 \`;
 `,
