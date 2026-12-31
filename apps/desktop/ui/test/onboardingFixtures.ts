@@ -21,6 +21,8 @@ export interface FakeSetup {
   head: string;
   onBase: boolean;
   customized: boolean;
+  /** Nothing in the checkout says which branch is the base: the plan asks. */
+  noBase?: boolean;
   /** The remote's default branch names another trusted base than this checkout does. */
   twoBases?: boolean;
 }
@@ -117,7 +119,12 @@ export function planOf(s: FakeSetup, params: Record<string, unknown>): Onboardin
     });
   const file = (path: string, capability: string, rationale: string) =>
     s.files.includes(path) ? op(path, "keep", capability, "FILE_PRESENT", "kept as it is") : op(path, "add", capability, "FILE_MISSING", rationale);
-  if (parts.includes("validation")) file("comforge.config.json", "validation", "validation commands: lint, test, vet");
+  if (parts.includes("validation"))
+    file(
+      "comforge.config.json",
+      "validation",
+      "validation runs: lint, test, vet, architecture, hygiene; the policy checks fetch their own packages with npx; none of it runs now; the trusted base branch is main",
+    );
   for (const p of POLICIES) if (parts.includes(p)) file(`comforge.${p}.json`, p, `A starting ${p} policy that passes today. Edit it before you commit it.`);
   if (parts.includes("agent-skills"))
     for (const agent of agents) {
@@ -167,9 +174,9 @@ export function planOf(s: FakeSetup, params: Record<string, unknown>): Onboardin
     operations,
     unresolved: s.twoBases
       ? [{ id: "base-differs", question: "This checkout trusts origin/release/1.x, the default branch origin/main. Which one holds?", action: "the owner" }]
-      : params.baseBranch || s.files.includes("comforge.config.json")
-        ? []
-        : [{ id: "base-branch", question: "Is main the base branch? Only this checkout says so (local).", action: "--base-branch NAME" }],
+      : s.noBase && !params.baseBranch && !s.files.includes("comforge.config.json")
+        ? [{ id: "base-branch", question: "Which branch is the base? Nothing here says so.", action: "--base-branch NAME, or --ask-remote to ask the remote" }]
+        : [],
     optIns: [
       { id: "tdd", label: "Test-first cycles", command: "comforge init --tdd off" },
       { id: "model-checking", label: "Bounded model checking", command: "comforge verification doctor" },

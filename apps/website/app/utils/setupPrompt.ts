@@ -258,7 +258,7 @@ function pathPrompt(options: PromptOptions, path: AdoptionData["paths"][number],
     steps.push('Run `comforge orient --task "<what I work on next>"` and check that you can use what it returns.');
   if (commandReleased(catalog, "audit"))
     steps.push(
-      "Run a first quick audit: `comforge audit plan --mode quick`, then `comforge audit run --plan-id <ID>` and `comforge audit report --run-id <ID>`. It reads the last commit and runs no test, so findings about the setup itself are expected until I commit it. If it answers `NOT_WRITABLE`, set `XDG_STATE_HOME` to a new directory in your own temporary folder for all three commands. Report the findings with their files, and what was not checked.",
+      `Run a first quick audit: \`comforge audit plan --mode quick\`, then \`comforge audit run --plan-id <ID>\` and \`comforge audit report --run-id <ID>\`. It reads the last commit and runs no test, so findings about the setup itself are expected until I commit it.${commandReleased(catalog, "onboarding") ? " If it answers \`NOT_WRITABLE\`, set \`XDG_STATE_HOME\` to a new directory in your own temporary folder for all three commands." : ""} Report the findings with their files, and what was not checked.`,
     );
   if (withAgent && options.connection === "remote") steps.push(remoteSection().join("\n"));
   steps.push(

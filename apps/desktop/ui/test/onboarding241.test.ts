@@ -151,7 +151,8 @@ describe("the four stages", () => {
     await click("Preview the files");
     expect(asked("repositoryPreview")[0]?.args).toEqual(["repo-1", "onboarding", { profile: "connected", agents: ["claude-code"] }]);
     expect(wrapper.text()).toContain("Nothing is written yet");
-    expect(wrapper.text()).toContain("Is main the base branch?");
+    expect(wrapper.text()).toContain("the trusted base branch is main");
+    expect(wrapper.text()).not.toContain("Open questions");
     expect(wrapper.text()).toContain("npm install --save-dev --save-exact @comforge/mcp");
     expect(asked("repositoryApply")).toEqual([]);
     await click(/^Write 6 files/);
@@ -199,6 +200,15 @@ describe("the four stages", () => {
     bridge.state.onboarding = fakeOnboarding();
     await click("Preview again");
     expect(wrapper.text()).not.toContain("Two branches");
+  });
+
+  test("a base branch that nothing names is asked for in this window's words", async () => {
+    await open({ onboarding: fakeOnboarding({ noBase: true }) });
+    await click("Choose where to start");
+    await click("Preview the files");
+    expect(wrapper.text()).toContain("Which branch is the base?");
+    expect(wrapper.text()).toContain("under Base branch");
+    expect(wrapper.text()).not.toContain("--ask-remote");
   });
 
   test("while two bases are in question nothing can be written", async () => {
