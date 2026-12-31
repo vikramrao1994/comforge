@@ -600,6 +600,7 @@ describe("isolation the narrowing relies on", () => {
     // site's own prompt.
     const declared = [
       "benchmarks/onboarding/live.ts",
+      "benchmarks/onboarding/site.ts",
       "benchmarks/onboarding/turns.ts",
       "tests/ci/deployment.test.ts",
       "tests/ci/gate.test.ts",
