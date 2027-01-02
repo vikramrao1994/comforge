@@ -1074,6 +1074,18 @@ test.describe("delivery, proof and setup", () => {
     await expect(page).toHaveURL(/\/start\?.*agent=codex/);
   });
 
+  test("without JavaScript the setup leads to the page that has the whole prompt", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto("/");
+    await page.getByText("Read the prompt first").click();
+    await page.getByTestId("agent-setup").getByRole("link", { name: "the setup page" }).click();
+    await expect(page.locator("#setup-prompt")).toHaveValue(/comforge onboarding plan --profile/);
+    await context.close();
+  });
+
   test("a failed copy is said where everybody sees it, with the prompt open", async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "clipboard", {
