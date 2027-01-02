@@ -126,8 +126,24 @@ test("the guide goes on from where it is when the person turns round, and is the
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
-  await go(page, "Verify");
-  await expect.poll(async () => (await x(page)) > home + width / 2, { timeout: 200 }).toBe(true);
+  // At once: in the same step as the change, so that no clock is asked and a slow computer may take its time.
+  const still = await page.evaluate(async () => {
+    const guide = document.querySelector(".setup-guide") as HTMLElement;
+    const changed = new Promise<void>((done) => {
+      new MutationObserver((_, o) => {
+        o.disconnect();
+        done();
+      }).observe(guide, { attributes: true, attributeFilter: ["style"] });
+    });
+    ([...document.querySelectorAll<HTMLElement>(".setup-stage")].at(-1) as HTMLElement).click();
+    await changed;
+    const movements = guide.getAnimations();
+    const longest = Math.max(0, ...movements.map((m) => Number(m.effect?.getComputedTiming().duration)));
+    for (const m of movements) m.finish();
+    return { longest, at: guide.getBoundingClientRect().x };
+  });
+  expect(still.longest).toBeLessThanOrEqual(1);
+  expect(still.at).toBeGreaterThan(home + width / 2);
 });
 
 test("at rest: nothing is asked and nothing is drawn again while the person reads", async ({ page }) => {
