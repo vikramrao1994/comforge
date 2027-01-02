@@ -149,11 +149,32 @@
     },
     "repository-health": {
       "label": "Repository health audits (`comforge audit`)",
-      "triggers": ["audit", "repository health", "health audit", "audit finding", "deep audit", "audit report", "snapshot reader"],
-      "files": ["packages/cli/src/audit", "packages/cli/src/commands/audit.ts", "packages/cli/test/audit.test.ts"],
-      "skills": ["contributor-package-development", "contributor-security-changes"],
-      "docs": ["docs/guides/audit-repository.md", "docs/decisions/0017-repository-health-audits.md", "docs/reference/cli.md"],
-      "validation": ["bun test --isolate packages/cli/test/audit.test.ts packages/cli/test/auditDeep.test.ts packages/cli/test/auditLifecycle.test.ts"]
+      "triggers": [
+        "audit",
+        "repository health",
+        "health audit",
+        "audit finding",
+        "deep audit",
+        "audit report",
+        "snapshot reader"
+      ],
+      "files": [
+        "packages/cli/src/audit",
+        "packages/cli/src/commands/audit.ts",
+        "packages/cli/test/audit.test.ts"
+      ],
+      "skills": [
+        "contributor-package-development",
+        "contributor-security-changes"
+      ],
+      "docs": [
+        "docs/guides/audit-repository.md",
+        "docs/decisions/0017-repository-health-audits.md",
+        "docs/reference/cli.md"
+      ],
+      "validation": [
+        "bun test --isolate packages/cli/test/audit.test.ts packages/cli/test/auditDeep.test.ts packages/cli/test/auditLifecycle.test.ts"
+      ]
     },
     "local-dispatch": {
       "label": "@comforge/dispatch: the optional local agent dispatcher",
@@ -257,6 +278,45 @@
       ],
       "validation": [
         "bun test --isolate packages/cli/test tests/cli"
+      ]
+    },
+    "cli-onboarding": {
+      "label": "The CLI's onboarding plan, orientation and shipped agent skills",
+      "triggers": [
+        "onboarding plan",
+        "onboarding apply",
+        "onboarding inspect",
+        "onboarding contract",
+        "orientation",
+        "shipped skill",
+        "shipped skills",
+        "agent skills update",
+        "skill manifest",
+        "adoption catalog",
+        "setup prompt",
+        "intent routing"
+      ],
+      "files": [
+        "packages/cli/src/onboardingPlan.ts",
+        "packages/cli/src/commands/onboarding.ts",
+        "packages/cli/src/orientation.ts",
+        "packages/cli/src/commands/orient.ts",
+        "packages/cli/src/skills.ts",
+        "packages/cli/src/intent.ts",
+        "packages/cli/src/adoption.ts",
+        "apps/website/app/utils/setupPrompt.ts"
+      ],
+      "skills": [
+        "contributor-package-development",
+        "contributor-api-compatibility"
+      ],
+      "docs": [
+        "docs/getting-started/onboarding.md",
+        "docs/reports/adoption-002.md"
+      ],
+      "validation": [
+        "bun test --isolate packages/cli/test/onboardingPlan.test.ts packages/cli/test/onboardingApply.test.ts packages/cli/test/orientation.test.ts packages/cli/test/intent.test.ts",
+        "bun run docs:generate"
       ]
     },
     "consumer-authorization": {
@@ -942,9 +1002,12 @@
         "configure a repository",
         "claude code setup",
         "codex setup",
-        "cursor setup"
+        "cursor setup",
+        "setup plan",
+        "comforge orient"
       ],
       "files": [
+        "docs/getting-started/onboarding.md",
         "docs/getting-started/quickstart-cli.md",
         "docs/getting-started/quickstart-mcp.md"
       ],

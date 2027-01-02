@@ -89,6 +89,8 @@ describe("protocol", () => {
               checkout,
               ...(name === "knowledgeSearch" ? { query: "release" } : {}),
               ...(name === "agentPreview" ? { client: "claude-code" } : {}),
+              // Issue #241: a setup plan is a preview; only onboardingApply writes.
+              ...(name === "onboardingPlan" ? { profile: "connected", agents: ["codex"] } : {}),
               ...(name === "packagesPreview" ? { packages: ["@comforge/cli@0.26.0"] } : {}),
               ...(name === "knowledgeGet" ? { path: "docs/decisions/0001.md" } : {}),
               ...(name === "specPublishPlan" ? { ticket: "DEMO-1", title: "A title", body: "--execute" } : {}),

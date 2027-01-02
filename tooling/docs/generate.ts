@@ -11,7 +11,9 @@ import {
   ADOPTION_AGENTS,
   ADOPTION_CAPABILITIES,
   ADOPTION_CATALOG_SCHEMA,
+  ADOPTION_COMMANDS,
   ADOPTION_LANGUAGES,
+  ADOPTION_PATHS,
 } from "../../packages/cli/src/adoption";
 import {
   apiContracts,
@@ -132,6 +134,8 @@ export async function renderAll(): Promise<Record<string, string>> {
       agents: ADOPTION_AGENTS,
       languages: ADOPTION_LANGUAGES,
       capabilities: ADOPTION_CAPABILITIES,
+      paths: ADOPTION_PATHS,
+      commands: ADOPTION_COMMANDS,
     },
     null,
     2,

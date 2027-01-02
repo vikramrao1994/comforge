@@ -2,7 +2,7 @@
 
 # Set up Codex with Comforge
 
-Give Codex your repository's committed decisions through four skills and a read-only MCP
+Give Codex your repository's committed decisions through task skills and a read-only MCP
 server, then a tool-call hook that denies direct pushes, merges and GitHub writes before they
 run. Codex runs any of it only in a project you trust, and the hook only after you review it.
 
@@ -103,6 +103,14 @@ defines `mcp_servers`, the plan refuses and gives the entry to add by hand. Revi
 code and commit them.
 
 <a id="trust-and-review"></a>
+
+
+Codex's `workspace-write` sandbox protects `.git`, `.agents` and `.codex`. An agent inside Codex can therefore plan
+the setup, and cannot write its own skills. From cli 0.32.0 the plan says so before anything is written
+(`assisted-required`) and prints one command. You run it in your own terminal, or write the plan in Studio, and
+Codex goes on from there: [when your agent cannot write the files](../getting-started/onboarding.md#when-your-agent-cannot-write-the-files).
+Keep the sandbox as it is; Comforge never asks for a wider one. The assurance path writes no agent files and works
+inside it.
 
 ## 3. Trust the project in Codex
 
@@ -233,7 +241,7 @@ everything Codex can call through it.
 | every call blocked: "PreToolUse hook failed" | `--fail-closed` and the evaluator is missing, for example in a nested repository or submodule whose root has no `node_modules` | run Codex from a working tree whose root has the pinned packages installed; without `--fail-closed`, in `observe`, the hook failure lets the call proceed unchecked |
 | the plan refuses to add the server to `.codex/config.toml` | the file already defines `mcp_servers` in a way an appended table could conflict with | add the entry the plan gives by hand |
 | `comforge-mcp: … has no comforge.config.json on its base branch` (exit 2) | the configuration is not on the fetched `origin/<base>` | commit and push `comforge.config.json`, then `git fetch` |
-| a commit refused after the hook passed it | Codex's `workspace-write` sandbox keeps `.git` read-only | add `.git` to the sandbox's writable paths |
+| a commit refused after the hook passed it | Codex's `workspace-write` sandbox keeps `.git` read-only | commit in a terminal of your own; the sandbox stays as it is |
 
 Every other code: [errors](../reference/errors.md).
 

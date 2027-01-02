@@ -147,6 +147,13 @@ without Comforge, choose what to configure and **Preview changes**: you see ever
 and its exact content, and nothing is written. **Apply local changes…** writes them after you
 confirm. Existing values and policy files are kept.
 
+With an engine of cli 0.32.0 or later, **Setup steps** on a repository's Overview does this in four stages,
+also for a folder that no dispatcher routes. **Discover** says what is here, read from files and Git.
+**Configure** offers assurance, connected agents, the software factory or single parts, then the plan: each
+file that would be written, what is yours and stays, and what only you can answer. **Connect** shows each
+agent's skills and the text to start it with. **Verify** offers a first quick audit, and says whether the
+setup is on the base branch or still a local draft. [The same plan on the command line](../getting-started/onboarding.md#one-reviewed-plan).
+
 Applying is not readiness. Commit the files and merge them to the base branch through your normal
 review: the dispatcher trusts the remote base branch, never a local file or commit. The state
 moves from "Local draft" to "Committed locally" to ready as that happens.

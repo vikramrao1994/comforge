@@ -5,7 +5,13 @@ import { type ComforgeConfig, readWorkingConfig } from "./config.ts";
 import { fail } from "./errors.ts";
 import { type GitHubAccess, openGitHub } from "./github.ts";
 import { type HostPolicy, type ResolvedHost, resolveHost } from "./host.ts";
-import { locateRepository, noLocalState, type Repository, trustedConfigAt } from "./repository.ts";
+import {
+  isEstablished,
+  locateRepository,
+  noLocalState,
+  type Repository,
+  trustedConfigAt,
+} from "./repository.ts";
 import type { Runtime } from "./runtime.ts";
 import { type InitiativeRecord, openState, type StateStore } from "./state.ts";
 
@@ -65,6 +71,11 @@ export function openContext(rt: Runtime, options: ContextOptions = {}): CommandC
       return working;
     },
     github: (trusted) => {
+      if (!isEstablished(trusted))
+        fail(
+          "untrusted-config-change",
+          "a GitHub client opens only for the configuration on the trusted base",
+        );
       const key =
         JSON.stringify(trusted.repository) +
         JSON.stringify(trusted.security) +

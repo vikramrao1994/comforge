@@ -1,0 +1,18 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "Part of 0.32.0, before its release: who goes on with a setup and with which command, kinds of tasks by their words, and one trusted base for every command.",
+  "breaking": null,
+  "covers": [
+    "2970c5ad0d2dc749666d85b8cf50d3f1b1db54de",
+    "f3e5e9caf687c4428f9fb465b541961d823aaa3b",
+    "6ffbd0f186950d9162176819cabdc9110f7e8447",
+    "61356a82b64df0d14ee02557ebfaf8cb9faf248e",
+    "30b4f531a9adc9138c0b6c286f821a00013a903a",
+    "bcc0111a0027cc4981063eeca5be946288073bb4",
+    "8f4b872be4f1c241b53b74df84a7bbc8ad35b050",
+    "5993e2dcc7bc92346bffd40d96fa2d88ba043b7e",
+    "f57336a22d907d6f4c3e031ed1159cc72b6effa6"
+  ]
+}

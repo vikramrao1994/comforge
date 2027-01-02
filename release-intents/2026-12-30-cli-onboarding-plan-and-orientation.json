@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "minor",
+  "summary": "One reviewed setup plan (onboarding inspect, plan, apply), a bounded start for agents (orient), agent skills status|update|uninstall, two more skills, and intents for setup and assurance. Fixed: ticket ids of several parts; the hygiene scaffold named a policy that was not proposed.",
+  "breaking": null,
+  "covers": []
+}

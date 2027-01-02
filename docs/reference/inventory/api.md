@@ -1161,7 +1161,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgecli-0182"></a>
 
-## `@comforge/cli` 0.31.0
+## `@comforge/cli` 0.32.0
 
 ### `@comforge/cli`
 
@@ -1192,6 +1192,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `INITIATIVE_SCHEMA` | constant | Local state, outside every committed artifact: `<git common dir>/comforge/`. |
 | `INTENT_SCHEMA` | constant | Task intent: which kind of engineering task a request is, and where an agent should start. |
 | `LEGACY_FORMAT` | constant | R1: `comforge migrate` imports an earlier lifecycle's local state (`state.legacy` in the trusted configuration) into comforge initiative records. |
+| `ORIENTATION_SCHEMA` | constant | — |
 | `PACKAGE_VERSION` | constant | This package's version. |
 | `PROVISION_RESULT_SCHEMA` | constant | R4: provisioning commands and what they report. |
 | `REVIEW_LIMITS` | constant | Bounds of a published advisory review; generous, fixed, and part of no digest. |
@@ -1204,6 +1205,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `artifactBatchDigest` | function | The digest of one exact attachment: destination, operation, publication options and every planned file (name, type, size, SHA-256, storage and visibility). |
 | `artifactReadable` | function | Whether `file` may be read remotely under the trusted configuration's artifact policy. |
 | `assertCompletionLinkUnambiguous` | function | Refuses a body whose completion-link block is ambiguous: a marker twice, an end before its begin, a lone marker, or blocks in two namespaces (an earlier name… |
+| `assumedBase` | function | What a clone that does not know its remote's default branch can still read here: `main` of its remote, if that names itself. |
 | `auditCloudEvent` | function | An event as CloudEvents 1.0. |
 | `brief` | function | The resume essentials of one initiative in one read: where it is, what its checkout holds, whether the recorded validation, publication and completion are of… |
 | `capabilities` | function | — |
@@ -1219,12 +1221,15 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `createLifecycleServices` | function | — |
 | `createRemoteGovernance` | function | — |
 | `currentResults` | function | The current completion result per ticket on one issue: the newest verified record by a repository owner, member or collaborator. |
+| `decisionFacts` | function | The parts of a knowledge search an orientation points at: where, which revision, how fresh. |
 | `defaultRuntime` | function | — |
 | `deliver` | function | — |
 | `detectSecrets` | function | — |
 | `discussionProtocol` | function | The discussion-comment wire format, bound to the trusted configuration. |
 | `doctor` | function | — |
 | `draftRemediation` | function | — |
+| `establishedBase` | function | For a server that has no working configuration to start from. |
+| `ghHost` | function | The host whose login `gh` gives for an API origin. |
 | `governanceCommands` | constant | The same commands over a supplied governance context (a checkout-free host). |
 | `init` | function | — |
 | `intentClasses` | function | The classes in force: the defaults, with a repository's additions and replacements merged. |
@@ -1233,8 +1238,10 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `migrate` | function | — |
 | `openAudits` | function | — |
 | `openContext` | function | — |
+| `orient` | function | — |
 | `parseArgs` | function | — |
 | `parseConfig` | function | — |
+| `projectOrientation` | function | — |
 | `publish` | function | — |
 | `publishComment` | function | — |
 | `publishReview` | function | — |
@@ -1242,6 +1249,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 | `pullRequests` | function | — |
 | `recover` | function | — |
 | `renderHuman` | function | Human rendering: the result's scalar fields, one per line; nested values as compact JSON. |
+| `requirePublicApi` | function | Artifacts are kept through GitHub's public API only; a token of another host is not for it. |
 | `resolveHost` | function | — |
 | `reviewProtocol` | function | — |
 | `revise` | function | — |
@@ -1330,7 +1338,7 @@ Every runtime export of every published subpath. Types are exported alongside an
 
 <a id="comforgemcp-0122"></a>
 
-## `@comforge/mcp` 0.25.0
+## `@comforge/mcp` 0.26.0
 
 ### `@comforge/mcp`
 

@@ -22,6 +22,7 @@ import {
   run,
 } from "./test/auditFixtures.ts";
 import { event, type Fake, fakeBridge, job, update } from "./test/fake.ts";
+import { fakeOnboarding } from "./test/onboardingFixtures.ts";
 import ui from "./ui.ts";
 import { openWindow } from "./window.ts";
 
@@ -1020,6 +1021,22 @@ Object.assign(scenarios, {
     fakeBridge({ ...local, github: false, engine: AUDITS, audit: fakeAudits() }),
 });
 
+// Issue #241: a folder being set up, from nothing to the draft the owner has to merge.
+const SETUP = { cli: "0.32.0", dispatch: "0.10.0" };
+const setUp = (over: Parameters<typeof fakeOnboarding>[0] = {}) =>
+  fakeBridge({
+    ...local,
+    engine: SETUP,
+    local: folders.slice(0, 1),
+    audit: fakeAudits(),
+    onboarding: fakeOnboarding(over),
+  });
+Object.assign(scenarios, {
+  setup: () => setUp({ customized: true }),
+  "setup-draft": () =>
+    setUp({ files: ["comforge.config.json", ".claude/skills/comforge-history/SKILL.md"] }),
+});
+
 const params = new URLSearchParams(location.search);
 const bridge = (scenarios[params.get("scenario") ?? "inbox"] ?? scenarios.inbox)?.() as Fake;
 // The browser tests read what the window asked (`__calls`); the recordings change the synthetic
@@ -1067,6 +1084,8 @@ if (view === "architecture" || view === "rules")
     repositoryKey: "widgets",
     query: view === "rules" ? "governance" : "architecture",
   });
+if (view === "onboarding")
+  useDispatcher(pinia).go({ name: "onboarding", handle: folders[0]?.handle });
 if (view === "knowledge") useDispatcher(pinia).go({ name: "knowledge" });
 if (view === "new") useDispatcher(pinia).go({ name: "new" });
 if (view === "setup") useDispatcher(pinia).go({ name: "setup" });

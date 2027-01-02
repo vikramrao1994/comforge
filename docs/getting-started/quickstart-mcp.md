@@ -25,7 +25,7 @@ npx comforge agent install --client claude-code --mcp --toolset knowledge --offl
 - **Credentials:** the knowledge tools need none. GitHub reads (issues, pull requests, reviews)
   use the credential the configuration names; when none resolves at launch, or with `--offline`,
   they are not listed. The server never returns the credential to the agent.
-- **Writes:** step 4 writes `.mcp.json` (and the four skills, if they are missing). With the
+- **Writes:** step 4 writes `.mcp.json` (and the skills, if they are missing). With the
   `read-only` profile the server writes nothing; it never merges, approves, deploys, or runs a
   lifecycle write without the repository's authorization mode allowing it.
 - **Launch the installed executable.** Do not launch it with `npx -y` or a version range in a

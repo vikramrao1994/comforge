@@ -12,6 +12,7 @@ const KEY = "comforge.studio.window.v1";
 const MAX = 256 * 1024;
 const ROUTES = [
   "health",
+  "onboarding",
   "inbox",
   "jobs",
   "job",

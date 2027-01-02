@@ -2,7 +2,7 @@
 
 <a id="cli-commands-comforgecli-0182"></a>
 
-# CLI commands (`@comforge/cli` 0.31.0)
+# CLI commands (`@comforge/cli` 0.32.0)
 
 Global flags: `--agent`, `--compact`, `--cwd`, `--help`, `--json`, `--summary`, `--version`.
 
@@ -11,10 +11,12 @@ Flags are what the argument parser accepts (`KNOWN_FLAGS`); a flag marked * is a
 | Command | Usage | Flags | Writes | Dry run by default |
 |---|---|---|---|---|
 | `init` | `comforge init [--governed] [--base-branch NAME] [--language LIST] [--policies recommended\|LIST] [--tdd off\|observe\|enforce] [--offline] [--write] [--force]` | `--base-branch` `--force` `--governed` `--language` `--offline` `--policies` `--tdd` `--write` | repository file, only with --write | yes |
-| `agent` | `comforge agent install --client claude-code\|codex\|opencode [--mcp] [--toolset NAME] [--offline] [--hooks [--mode off\|observe\|enforce] [--tdd-mode off\|observe\|enforce] [--fail-closed] [--scope project\|local] [--github-servers A,B] [--other-servers C,D]] [--write] [--force] \| agent hooks <status\|check\|uninstall> [--client claude-code\|codex\|opencode] [--scope project\|local] [--write] [--force] \| agent hooks evaluate [--client claude-code\|codex\|opencode] --mode MODE [--tdd-mode MODE] [--fail-closed] [--github-servers A,B] [--other-servers C,D] [--event FILE]` | `--client` `--event` `--fail-closed` `--force` `--github-servers` `--hooks` `--mcp` `--mode` `--offline` `--other-servers` `--scope` `--tdd-mode` `--toolset` `--write` | repository files, only with --write | yes |
+| `agent` | `comforge agent install --client claude-code\|codex\|opencode [--mcp] [--toolset NAME] [--offline] [--hooks [--mode off\|observe\|enforce] [--tdd-mode off\|observe\|enforce] [--fail-closed] [--scope project\|local] [--github-servers A,B] [--other-servers C,D]] [--write] [--force] \| agent hooks <status\|check\|uninstall> [--client claude-code\|codex\|opencode] [--scope project\|local] [--write] [--force] \| agent skills <status\|update\|uninstall> --client claude-code\|codex\|opencode [--keep A,B] [--merge A,B] [--replace A,B] [--write] \| agent hooks evaluate [--client claude-code\|codex\|opencode] --mode MODE [--tdd-mode MODE] [--fail-closed] [--github-servers A,B] [--other-servers C,D] [--event FILE]` | `--client` `--event` `--fail-closed` `--force` `--github-servers` `--hooks` `--keep` `--mcp` `--merge` `--mode` `--offline` `--other-servers` `--replace` `--scope` `--tdd-mode` `--toolset` `--write` | repository files, only with --write | yes |
 | `doctor` | `comforge doctor [--offline]` | `--offline` | none | — |
 | `capabilities` | `comforge capabilities` | — | none | — |
 | `context` | `comforge context [--task TEXT] \| context --initiative TICKET[.phase] [--expand LIST] [--known DIGEST] \| context check` | `--expand` `--initiative` `--known` `--task` | none | — |
+| `onboarding` | `comforge onboarding inspect \| onboarding plan --profile assurance\|connected\|factory\|minimal\|custom [--capabilities A,B] [--agents A,B] [--language LIST] [--base-branch NAME] [--ask-remote] [--offline] \| onboarding plan --from RECEIPT\|- \| onboarding apply (--plan FILE\|- \| --expect-digest HEX with the plan's choices) [--execute]` | `--agents` `--ask-remote` `--base-branch` `--capabilities` `--execute` `--expect-digest` `--from` `--language` `--offline` `--plan` `--profile` | repository files, only apply with --execute | yes |
+| `orient` | `comforge orient --task TEXT` | `--task` | none (the derived knowledge index may refresh) | — |
 | `schema` | `comforge schema <config\|capabilities>` | — | none | — |
 | `start` | `comforge start <TICKET[.phase]> [--issue N] [--expect-digest HEX] [--no-provision] [--tdd observe\|enforce]` | `--expect-digest` `--issue` `--no-provision` `--reopen`* `--tdd` | local checkout and state | — |
 | `adopt` | `comforge adopt <TICKET> --issue N --pr P --expect-head SHA [--expect-digest HEX] [--no-provision] [--execute]` | `--execute` `--expect-digest` `--expect-head` `--issue` `--no-provision` `--pr` | local checkout and state, only with --execute | yes |

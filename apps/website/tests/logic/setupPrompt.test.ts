@@ -34,11 +34,16 @@ const released = (cli: string, validation: string) =>
 const ALL = released("0.20.0", "0.7.0");
 /** Today's npm: the onboarding release is not out yet. */
 const OLD = released("0.19.0", "0.6.0");
+/** An earlier link's recommended prompt, unless a test names another. */
 const opts = (o: Partial<PromptOptions> = {}): PromptOptions => ({
   ...DEFAULT_OPTIONS,
+  profile: "recommended",
   capabilities: [],
   ...o,
 });
+/** npm with the one reviewed plan, and npm just before it. */
+const NEXT = released("0.32.0", "0.8.0");
+const TODAY = released("0.31.0", "0.8.0");
 
 describe("the catalog (lib/adoption.ts)", () => {
   it("marks a capability released only when every required version is on npm", () => {
@@ -99,8 +104,8 @@ describe("renderPrompt", () => {
       1. Inspect the repository first: languages, manifests, build and test commands, CI and any existing Comforge files. Do not run a script you have not read.
       2. Install the Comforge CLI as the installation documentation describes, pinned to an exact version.
       3. Run \`comforge doctor\` and read what it reports.
-      4. Run \`comforge init --policies recommended\` to preview the configuration and the proposed policies. Review the preview, then rerun the same command with \`--write\`.
-      5. Run \`comforge agent install --client claude-code\` to preview the agent integration, then rerun it with \`--write\`.
+      4. Run \`comforge init --policies recommended\` to preview the configuration and the proposed policies. Show me the preview, then stop and wait for my answer. Only after I agreed, rerun the same command with \`--write\`.
+      5. Run \`comforge agent install --client claude-code\` to preview the agent integration, and rerun it with \`--write\` after I agreed to it.
       6. Decide which of these released capabilities give this repository practical value, set up only those, and explain each choice:
          - Validation commands: The repository's own checks, proposed from its files and run on the exact committed head.
          - Agent skills: Task-shaped instructions that tell the agent when and how to use Comforge.
@@ -271,6 +276,117 @@ describe("test-driven development (opt-in)", () => {
   });
 });
 
+describe("the three paths (#241)", () => {
+  const path = (profile: PromptOptions["profile"], o: Partial<PromptOptions> = {}) =>
+    opts({ profile, ...o });
+  const steps = (p: string) => p.split("\n").filter((l) => /^\d+\. /.test(l));
+
+  it("connected agents is the default; earlier links keep their choice", () => {
+    expect(DEFAULT_OPTIONS.profile).toBe("connected");
+    expect(NEXT.paths.map((p) => p.id)).toEqual(["assurance", "connected", "factory"]);
+    for (const profile of ["assurance", "factory", "recommended", "minimal", "custom"])
+      expect(parseOptions({ profile }, NEXT).profile).toBe(profile);
+  });
+
+  it("with the release: inspect, plan, the developer's answer, apply, orient, audit, doctor", () => {
+    const p = renderPrompt(path("connected"), NEXT);
+    const order = [
+      "onboarding inspect",
+      "onboarding plan --profile connected --agents claude-code`",
+      "Ask me whether to apply this plan, then end your turn",
+      "When I say yes to that plan, go on at once",
+      "onboarding apply ... --expect-digest ... --execute",
+      "do not ask a second time",
+      "applied-local-draft",
+      "comforge orient --task",
+      "comforge audit plan --mode quick",
+      "local draft until the owner reviews it",
+    ].map((s) => p.indexOf(s));
+    expect(order.every((at, i) => at > (order[i - 1] ?? -1))).toBe(true);
+    expect(p).not.toContain("comforge init");
+  });
+
+  it("custom asks for exactly its parts, and waits for the answer before it writes", () => {
+    const custom = (capabilities: string[]) =>
+      renderPrompt(opts({ profile: "custom", capabilities }), ALL);
+    expect(custom(["knowledge"])).not.toContain("agent install");
+    expect(custom(["agent-skills"])).toContain("agent install --client claude-code");
+    expect(custom(["governed-delivery"])).toContain("comforge init --governed");
+    for (const p of [custom(["knowledge"]), custom(["governed-delivery"])])
+      expect(p.indexOf("stop and wait for my answer")).toBeLessThan(p.indexOf("--write"));
+  });
+
+  it("assurance adds no remote server, and an agent without an integration is promised no skills", () => {
+    expect(renderPrompt(path("assurance", { connection: "remote" }), NEXT)).not.toContain(
+      "Remote MCP host",
+    );
+    const other = renderPrompt(path("connected", { agent: "other" }), NEXT);
+    expect(other).toContain("Comforge installs no skills or MCP server for it");
+    expect(other).not.toContain("your agent gets skills");
+  });
+
+  it("Codex is told who writes its protected folders, and no client to widen its sandbox", () => {
+    const of = (agent: string) => renderPrompt(path("connected", { agent }), NEXT);
+    expect(of("codex")).toContain("expect the status `assisted-required`");
+    // One step does both: Codex never asks for a yes that it could not act on.
+    expect(of("codex")).toContain("Do not run it yourself first");
+    expect(of("codex")).not.toContain("When I say yes to that plan, go on at once");
+    expect(of("other")).toContain("--agents none");
+    for (const agent of ["claude-code", "opencode"])
+      expect(of(agent)).toContain("If the plan's status is `assisted-required`");
+    for (const agent of ["claude-code", "codex", "opencode", "other"]) {
+      expect(of(agent)).toMatch(/do not ask for wider permissions/i);
+      expect(of(agent)).not.toMatch(
+        /danger-full-access|--yolo|bypass-permissions|skip-permissions/,
+      );
+    }
+  });
+
+  it("before it: the same order with today's commands, and none of the next release's", () => {
+    for (const profile of ["assurance", "connected", "factory"] as const)
+      for (const repo of ["new", "existing"] as const) {
+        const p = renderPrompt(path(profile, { repo }), TODAY);
+        expect(p).not.toMatch(/comforge (onboarding|orient)/);
+        expect(p.indexOf("--write")).toBeGreaterThan(p.indexOf("stop and wait for my answer"));
+        expect(p).toContain("comforge audit plan --mode quick");
+      }
+    expect(renderPrompt(path("assurance"), OLD)).not.toContain("comforge audit");
+    expect(renderPrompt(path("factory"), TODAY)).toContain("--policies recommended --governed");
+  });
+
+  it("assurance names no agent, and nothing opt-in is asked for on any path", () => {
+    const p = renderPrompt(path("assurance", { agent: "codex" }), NEXT);
+    expect(p).not.toMatch(/codex|--agents|agent install|orient/i);
+    for (const data of [NEXT, TODAY])
+      for (const profile of ["assurance", "connected", "factory"] as const)
+        for (const agent of ["claude-code", "codex", "opencode", "other"]) {
+          const text = renderPrompt(path(profile, { agent }), data);
+          expect(steps(text).join("\n")).not.toMatch(
+            /tdd|test-driven|--hooks|dispatch|verification/i,
+          );
+          expect(text).toContain("Leave off, unless I ask");
+          expect(text).toContain("This prompt authorizes nothing");
+          expect(text).not.toMatch(/\b(token|password|api key)\s*[:=]/i);
+          if (agent === "other") expect(text).not.toMatch(/--agents (?!none)|agent install/);
+        }
+  });
+
+  it("a remote host is prepared by the owner on every path", () => {
+    expect(renderPrompt(path("connected", { connection: "remote" }), NEXT)).toContain(
+      "do not deploy, expose or connect it",
+    );
+  });
+
+  it("a path cannot name an unknown or an opt-in capability", () => {
+    const broken = buildAdoption(
+      { ...catalog, paths: [{ id: "x", label: "X", summary: "x", capabilities: ["tdd", "nope"] }] },
+      [{ name: "@comforge/cli", released: "0.32.0" }],
+    ).problems.join("\n");
+    expect(broken).toContain("no path may include it");
+    expect(broken).toContain("not a capability");
+  });
+});
+
 describe("URL state", () => {
   it("round-trips through the query, defaults omitted", () => {
     const o = opts({
@@ -295,7 +411,7 @@ describe("URL state", () => {
   it("invalid values fall back to the defaults; unknown, unavailable and unreleased ids are dropped", () => {
     expect(
       parseOptions({ repo: "x", language: "cobol", agent: "<script>", profile: "all" }, ALL),
-    ).toEqual(opts());
+    ).toEqual({ ...DEFAULT_OPTIONS, capabilities: [] });
     const q = {
       profile: "custom",
       agent: "other",

@@ -1,0 +1,280 @@
+run_id,side,fixture,operation,sample,duration_ms,exit,bytes,estimated_tokens,writes
+small-doctor_--offline-candidate-0,candidate,small,doctor --offline,0,533.4,1,8757,,0
+small-doctor_--offline-base-0,base,small,doctor --offline,0,539.9,1,8757,,0
+small-context_--task-candidate-0,candidate,small,context --task,0,261.8,2,0,,0
+small-context_--task-base-0,base,small,context --task,0,256.5,2,0,,0
+small-onboarding_inspect-candidate-0,candidate,small,onboarding inspect,0,380.8,0,5446,,0
+small-orient_(index_there)-candidate-0,candidate,small,orient (index there),0,625.7,0,2007,502,0
+small-doctor_--offline-base-1,base,small,doctor --offline,1,332.1,1,8757,,0
+small-doctor_--offline-candidate-1,candidate,small,doctor --offline,1,350.7,1,8757,,0
+small-context_--task-base-1,base,small,context --task,1,266.2,2,0,,0
+small-context_--task-candidate-1,candidate,small,context --task,1,264.2,2,0,,0
+small-onboarding_inspect-candidate-1,candidate,small,onboarding inspect,1,345.3,0,5446,,0
+small-orient_(index_there)-candidate-1,candidate,small,orient (index there),1,467.6,0,2007,502,0
+small-doctor_--offline-candidate-2,candidate,small,doctor --offline,2,324.6,1,8757,,0
+small-doctor_--offline-base-2,base,small,doctor --offline,2,324.4,1,8757,,0
+small-context_--task-candidate-2,candidate,small,context --task,2,279.8,2,0,,0
+small-context_--task-base-2,base,small,context --task,2,260.4,2,0,,0
+small-onboarding_inspect-candidate-2,candidate,small,onboarding inspect,2,353.6,0,5446,,0
+small-orient_(index_there)-candidate-2,candidate,small,orient (index there),2,490.2,0,2007,502,0
+small-doctor_--offline-base-3,base,small,doctor --offline,3,392.2,1,8757,,0
+small-doctor_--offline-candidate-3,candidate,small,doctor --offline,3,321.8,1,8757,,0
+small-context_--task-base-3,base,small,context --task,3,264.2,2,0,,0
+small-context_--task-candidate-3,candidate,small,context --task,3,266.8,2,0,,0
+small-onboarding_inspect-candidate-3,candidate,small,onboarding inspect,3,338.5,0,5446,,0
+small-orient_(index_there)-candidate-3,candidate,small,orient (index there),3,457.6,0,2007,502,0
+small-doctor_--offline-candidate-4,candidate,small,doctor --offline,4,323.8,1,8757,,0
+small-doctor_--offline-base-4,base,small,doctor --offline,4,301.5,1,8757,,0
+small-context_--task-candidate-4,candidate,small,context --task,4,275.5,2,0,,0
+small-context_--task-base-4,base,small,context --task,4,250.1,2,0,,0
+small-onboarding_inspect-candidate-4,candidate,small,onboarding inspect,4,346.7,0,5446,,0
+small-orient_(index_there)-candidate-4,candidate,small,orient (index there),4,439.8,0,2007,502,0
+small-doctor_--offline-base-5,base,small,doctor --offline,5,359.2,1,8757,,0
+small-doctor_--offline-candidate-5,candidate,small,doctor --offline,5,333.9,1,8757,,0
+small-context_--task-base-5,base,small,context --task,5,262.6,2,0,,0
+small-context_--task-candidate-5,candidate,small,context --task,5,266.8,2,0,,0
+small-onboarding_inspect-candidate-5,candidate,small,onboarding inspect,5,354.5,0,5446,,0
+small-orient_(index_there)-candidate-5,candidate,small,orient (index there),5,456.5,0,2007,502,0
+small-doctor_--offline-candidate-6,candidate,small,doctor --offline,6,337.6,1,8757,,0
+small-doctor_--offline-base-6,base,small,doctor --offline,6,305.1,1,8757,,0
+small-context_--task-candidate-6,candidate,small,context --task,6,270.7,2,0,,0
+small-context_--task-base-6,base,small,context --task,6,253.3,2,0,,0
+small-onboarding_inspect-candidate-6,candidate,small,onboarding inspect,6,335.3,0,5446,,0
+small-orient_(index_there)-candidate-6,candidate,small,orient (index there),6,466.7,0,2007,502,0
+small-doctor_--offline-base-7,base,small,doctor --offline,7,318.7,1,8757,,0
+small-doctor_--offline-candidate-7,candidate,small,doctor --offline,7,323.2,1,8757,,0
+small-context_--task-base-7,base,small,context --task,7,252,2,0,,0
+small-context_--task-candidate-7,candidate,small,context --task,7,274.7,2,0,,0
+small-onboarding_inspect-candidate-7,candidate,small,onboarding inspect,7,374.8,0,5446,,0
+small-orient_(index_there)-candidate-7,candidate,small,orient (index there),7,479.4,0,2007,502,0
+small-doctor_--offline-candidate-8,candidate,small,doctor --offline,8,435,1,8757,,0
+small-doctor_--offline-base-8,base,small,doctor --offline,8,336.8,1,8757,,0
+small-context_--task-candidate-8,candidate,small,context --task,8,338.7,2,0,,0
+small-context_--task-base-8,base,small,context --task,8,304.3,2,0,,0
+small-onboarding_inspect-candidate-8,candidate,small,onboarding inspect,8,378.4,0,5446,,0
+small-orient_(index_there)-candidate-8,candidate,small,orient (index there),8,501.6,0,2007,502,0
+small-doctor_--offline-base-9,base,small,doctor --offline,9,339.1,1,8757,,0
+small-doctor_--offline-candidate-9,candidate,small,doctor --offline,9,338.8,1,8757,,0
+small-context_--task-base-9,base,small,context --task,9,269.5,2,0,,0
+small-context_--task-candidate-9,candidate,small,context --task,9,275.8,2,0,,0
+small-onboarding_inspect-candidate-9,candidate,small,onboarding inspect,9,351.8,0,5446,,0
+small-orient_(index_there)-candidate-9,candidate,small,orient (index there),9,469.2,0,2007,502,0
+small-doctor_--offline-candidate-10,candidate,small,doctor --offline,10,335.4,1,8757,,0
+small-doctor_--offline-base-10,base,small,doctor --offline,10,302,1,8757,,0
+small-context_--task-candidate-10,candidate,small,context --task,10,273.8,2,0,,0
+small-context_--task-base-10,base,small,context --task,10,267.7,2,0,,0
+small-onboarding_inspect-candidate-10,candidate,small,onboarding inspect,10,350.8,0,5446,,0
+small-orient_(index_there)-candidate-10,candidate,small,orient (index there),10,457.2,0,2007,502,0
+small-doctor_--offline-base-11,base,small,doctor --offline,11,321.7,1,8757,,0
+small-doctor_--offline-candidate-11,candidate,small,doctor --offline,11,323.7,1,8757,,0
+small-context_--task-base-11,base,small,context --task,11,257.3,2,0,,0
+small-context_--task-candidate-11,candidate,small,context --task,11,268.3,2,0,,0
+small-onboarding_inspect-candidate-11,candidate,small,onboarding inspect,11,339.6,0,5446,,0
+small-orient_(index_there)-candidate-11,candidate,small,orient (index there),11,445.8,0,2007,502,0
+small-doctor_--offline-candidate-12,candidate,small,doctor --offline,12,319,1,8757,,0
+small-doctor_--offline-base-12,base,small,doctor --offline,12,312.1,1,8757,,0
+small-context_--task-candidate-12,candidate,small,context --task,12,261.4,2,0,,0
+small-context_--task-base-12,base,small,context --task,12,259.1,2,0,,0
+small-onboarding_inspect-candidate-12,candidate,small,onboarding inspect,12,328,0,5446,,0
+small-orient_(index_there)-candidate-12,candidate,small,orient (index there),12,457.1,0,2007,502,0
+small-doctor_--offline-base-13,base,small,doctor --offline,13,315.2,1,8757,,0
+small-doctor_--offline-candidate-13,candidate,small,doctor --offline,13,326.5,1,8757,,0
+small-context_--task-base-13,base,small,context --task,13,295.4,2,0,,0
+small-context_--task-candidate-13,candidate,small,context --task,13,271.3,2,0,,0
+small-onboarding_inspect-candidate-13,candidate,small,onboarding inspect,13,332.5,0,5446,,0
+small-orient_(index_there)-candidate-13,candidate,small,orient (index there),13,531.5,0,2007,502,0
+small-doctor_--offline-candidate-14,candidate,small,doctor --offline,14,342.1,1,8757,,0
+small-doctor_--offline-base-14,base,small,doctor --offline,14,320.4,1,8757,,0
+small-context_--task-candidate-14,candidate,small,context --task,14,273.6,2,0,,0
+small-context_--task-base-14,base,small,context --task,14,262.9,2,0,,0
+small-onboarding_inspect-candidate-14,candidate,small,onboarding inspect,14,352.6,0,5446,,0
+small-orient_(index_there)-candidate-14,candidate,small,orient (index there),14,676.3,0,2007,502,0
+small-doctor_--offline-base-15,base,small,doctor --offline,15,344.2,1,8757,,0
+small-doctor_--offline-candidate-15,candidate,small,doctor --offline,15,341.7,1,8757,,0
+small-context_--task-base-15,base,small,context --task,15,348.6,2,0,,0
+small-context_--task-candidate-15,candidate,small,context --task,15,310.5,2,0,,0
+small-onboarding_inspect-candidate-15,candidate,small,onboarding inspect,15,376.8,0,5446,,0
+small-orient_(index_there)-candidate-15,candidate,small,orient (index there),15,481,0,2007,502,0
+small-doctor_--offline-candidate-16,candidate,small,doctor --offline,16,336.7,1,8757,,0
+small-doctor_--offline-base-16,base,small,doctor --offline,16,329.9,1,8757,,0
+small-context_--task-candidate-16,candidate,small,context --task,16,278.8,2,0,,0
+small-context_--task-base-16,base,small,context --task,16,275.1,2,0,,0
+small-onboarding_inspect-candidate-16,candidate,small,onboarding inspect,16,357.3,0,5446,,0
+small-orient_(index_there)-candidate-16,candidate,small,orient (index there),16,487.8,0,2007,502,0
+small-doctor_--offline-base-17,base,small,doctor --offline,17,327.5,1,8757,,0
+small-doctor_--offline-candidate-17,candidate,small,doctor --offline,17,337.7,1,8757,,0
+small-context_--task-base-17,base,small,context --task,17,321.2,2,0,,0
+small-context_--task-candidate-17,candidate,small,context --task,17,279.8,2,0,,0
+small-onboarding_inspect-candidate-17,candidate,small,onboarding inspect,17,350.5,0,5446,,0
+small-orient_(index_there)-candidate-17,candidate,small,orient (index there),17,480.7,0,2007,502,0
+small-doctor_--offline-candidate-18,candidate,small,doctor --offline,18,332.8,1,8757,,0
+small-doctor_--offline-base-18,base,small,doctor --offline,18,323.1,1,8757,,0
+small-context_--task-candidate-18,candidate,small,context --task,18,275.8,2,0,,0
+small-context_--task-base-18,base,small,context --task,18,277.1,2,0,,0
+small-onboarding_inspect-candidate-18,candidate,small,onboarding inspect,18,529.3,0,5446,,0
+small-orient_(index_there)-candidate-18,candidate,small,orient (index there),18,805.7,0,2007,502,0
+small-doctor_--offline-base-19,base,small,doctor --offline,19,320.5,1,8757,,0
+small-doctor_--offline-candidate-19,candidate,small,doctor --offline,19,378.2,1,8757,,0
+small-context_--task-base-19,base,small,context --task,19,276.5,2,0,,0
+small-context_--task-candidate-19,candidate,small,context --task,19,275.8,2,0,,0
+small-onboarding_inspect-candidate-19,candidate,small,onboarding inspect,19,389.9,0,5446,,0
+small-orient_(index_there)-candidate-19,candidate,small,orient (index there),19,470,0,2007,502,0
+small-doctor_--offline-candidate-20,candidate,small,doctor --offline,20,338.8,1,8757,,0
+small-doctor_--offline-base-20,base,small,doctor --offline,20,320.2,1,8757,,0
+small-context_--task-candidate-20,candidate,small,context --task,20,292.3,2,0,,0
+small-context_--task-base-20,base,small,context --task,20,273.4,2,0,,0
+small-onboarding_inspect-candidate-20,candidate,small,onboarding inspect,20,366.8,0,5446,,0
+small-orient_(index_there)-candidate-20,candidate,small,orient (index there),20,494,0,2007,502,0
+large-doctor_--offline-candidate-0,candidate,large,doctor --offline,0,395,1,8757,,0
+large-doctor_--offline-base-0,base,large,doctor --offline,0,360.7,1,8757,,0
+large-context_--task-candidate-0,candidate,large,context --task,0,270.6,2,0,,0
+large-context_--task-base-0,base,large,context --task,0,272,2,0,,0
+large-onboarding_inspect-candidate-0,candidate,large,onboarding inspect,0,390.6,0,5446,,0
+large-orient_(index_there)-candidate-0,candidate,large,orient (index there),0,640.7,0,2007,502,0
+large-doctor_--offline-base-1,base,large,doctor --offline,1,383.5,1,8757,,0
+large-doctor_--offline-candidate-1,candidate,large,doctor --offline,1,390.6,1,8757,,0
+large-context_--task-base-1,base,large,context --task,1,290.8,2,0,,0
+large-context_--task-candidate-1,candidate,large,context --task,1,278.8,2,0,,0
+large-onboarding_inspect-candidate-1,candidate,large,onboarding inspect,1,449.6,0,5446,,0
+large-orient_(index_there)-candidate-1,candidate,large,orient (index there),1,647.7,0,2007,502,0
+large-doctor_--offline-candidate-2,candidate,large,doctor --offline,2,399.7,1,8757,,0
+large-doctor_--offline-base-2,base,large,doctor --offline,2,358.7,1,8757,,0
+large-context_--task-candidate-2,candidate,large,context --task,2,268,2,0,,0
+large-context_--task-base-2,base,large,context --task,2,263.8,2,0,,0
+large-onboarding_inspect-candidate-2,candidate,large,onboarding inspect,2,386.3,0,5446,,0
+large-orient_(index_there)-candidate-2,candidate,large,orient (index there),2,526.1,0,2007,502,0
+large-doctor_--offline-base-3,base,large,doctor --offline,3,366.8,1,8757,,0
+large-doctor_--offline-candidate-3,candidate,large,doctor --offline,3,380.4,1,8757,,0
+large-context_--task-base-3,base,large,context --task,3,278.2,2,0,,0
+large-context_--task-candidate-3,candidate,large,context --task,3,280.9,2,0,,0
+large-onboarding_inspect-candidate-3,candidate,large,onboarding inspect,3,414.2,0,5446,,0
+large-orient_(index_there)-candidate-3,candidate,large,orient (index there),3,551.7,0,2007,502,0
+large-doctor_--offline-candidate-4,candidate,large,doctor --offline,4,377.8,1,8757,,0
+large-doctor_--offline-base-4,base,large,doctor --offline,4,366.4,1,8757,,0
+large-context_--task-candidate-4,candidate,large,context --task,4,277.8,2,0,,0
+large-context_--task-base-4,base,large,context --task,4,264.7,2,0,,0
+large-onboarding_inspect-candidate-4,candidate,large,onboarding inspect,4,384.5,0,5446,,0
+large-orient_(index_there)-candidate-4,candidate,large,orient (index there),4,558.8,0,2007,502,0
+large-doctor_--offline-base-5,base,large,doctor --offline,5,366.4,1,8757,,0
+large-doctor_--offline-candidate-5,candidate,large,doctor --offline,5,380.3,1,8757,,0
+large-context_--task-base-5,base,large,context --task,5,297.1,2,0,,0
+large-context_--task-candidate-5,candidate,large,context --task,5,320.9,2,0,,0
+large-onboarding_inspect-candidate-5,candidate,large,onboarding inspect,5,461.7,0,5446,,0
+large-orient_(index_there)-candidate-5,candidate,large,orient (index there),5,643.8,0,2007,502,0
+large-doctor_--offline-candidate-6,candidate,large,doctor --offline,6,393.8,1,8757,,0
+large-doctor_--offline-base-6,base,large,doctor --offline,6,391,1,8757,,0
+large-context_--task-candidate-6,candidate,large,context --task,6,280.7,2,0,,0
+large-context_--task-base-6,base,large,context --task,6,276.3,2,0,,0
+large-onboarding_inspect-candidate-6,candidate,large,onboarding inspect,6,401.5,0,5446,,0
+large-orient_(index_there)-candidate-6,candidate,large,orient (index there),6,554.9,0,2007,502,0
+large-doctor_--offline-base-7,base,large,doctor --offline,7,358.9,1,8757,,0
+large-doctor_--offline-candidate-7,candidate,large,doctor --offline,7,363.6,1,8757,,0
+large-context_--task-base-7,base,large,context --task,7,285,2,0,,0
+large-context_--task-candidate-7,candidate,large,context --task,7,299.9,2,0,,0
+large-onboarding_inspect-candidate-7,candidate,large,onboarding inspect,7,414.9,0,5446,,0
+large-orient_(index_there)-candidate-7,candidate,large,orient (index there),7,552.9,0,2007,502,0
+large-doctor_--offline-candidate-8,candidate,large,doctor --offline,8,372,1,8757,,0
+large-doctor_--offline-base-8,base,large,doctor --offline,8,372.4,1,8757,,0
+large-context_--task-candidate-8,candidate,large,context --task,8,291.9,2,0,,0
+large-context_--task-base-8,base,large,context --task,8,277.9,2,0,,0
+large-onboarding_inspect-candidate-8,candidate,large,onboarding inspect,8,404.9,0,5446,,0
+large-orient_(index_there)-candidate-8,candidate,large,orient (index there),8,513.5,0,2007,502,0
+large-doctor_--offline-base-9,base,large,doctor --offline,9,361,1,8757,,0
+large-doctor_--offline-candidate-9,candidate,large,doctor --offline,9,374.7,1,8757,,0
+large-context_--task-base-9,base,large,context --task,9,269.6,2,0,,0
+large-context_--task-candidate-9,candidate,large,context --task,9,281.2,2,0,,0
+large-onboarding_inspect-candidate-9,candidate,large,onboarding inspect,9,403.5,0,5446,,0
+large-orient_(index_there)-candidate-9,candidate,large,orient (index there),9,551.9,0,2007,502,0
+large-doctor_--offline-candidate-10,candidate,large,doctor --offline,10,425.8,1,8757,,0
+large-doctor_--offline-base-10,base,large,doctor --offline,10,407.8,1,8757,,0
+large-context_--task-candidate-10,candidate,large,context --task,10,310,2,0,,0
+large-context_--task-base-10,base,large,context --task,10,296.9,2,0,,0
+large-onboarding_inspect-candidate-10,candidate,large,onboarding inspect,10,380.6,0,5446,,0
+large-orient_(index_there)-candidate-10,candidate,large,orient (index there),10,591,0,2007,502,0
+large-doctor_--offline-base-11,base,large,doctor --offline,11,350.1,1,8757,,0
+large-doctor_--offline-candidate-11,candidate,large,doctor --offline,11,362.8,1,8757,,0
+large-context_--task-base-11,base,large,context --task,11,264.6,2,0,,0
+large-context_--task-candidate-11,candidate,large,context --task,11,271.2,2,0,,0
+large-onboarding_inspect-candidate-11,candidate,large,onboarding inspect,11,383.9,0,5446,,0
+large-orient_(index_there)-candidate-11,candidate,large,orient (index there),11,590.2,0,2007,502,0
+large-doctor_--offline-candidate-12,candidate,large,doctor --offline,12,378.4,1,8757,,0
+large-doctor_--offline-base-12,base,large,doctor --offline,12,368.9,1,8757,,0
+large-context_--task-candidate-12,candidate,large,context --task,12,284.3,2,0,,0
+large-context_--task-base-12,base,large,context --task,12,266.3,2,0,,0
+large-onboarding_inspect-candidate-12,candidate,large,onboarding inspect,12,409.6,0,5446,,0
+large-orient_(index_there)-candidate-12,candidate,large,orient (index there),12,554.4,0,2007,502,0
+large-doctor_--offline-base-13,base,large,doctor --offline,13,366.8,1,8757,,0
+large-doctor_--offline-candidate-13,candidate,large,doctor --offline,13,382.9,1,8757,,0
+large-context_--task-base-13,base,large,context --task,13,274,2,0,,0
+large-context_--task-candidate-13,candidate,large,context --task,13,281.7,2,0,,0
+large-onboarding_inspect-candidate-13,candidate,large,onboarding inspect,13,443.6,0,5446,,0
+large-orient_(index_there)-candidate-13,candidate,large,orient (index there),13,648.2,0,2007,502,0
+large-doctor_--offline-candidate-14,candidate,large,doctor --offline,14,382.2,1,8757,,0
+large-doctor_--offline-base-14,base,large,doctor --offline,14,380.3,1,8757,,0
+large-context_--task-candidate-14,candidate,large,context --task,14,294,2,0,,0
+large-context_--task-base-14,base,large,context --task,14,291.7,2,0,,0
+large-onboarding_inspect-candidate-14,candidate,large,onboarding inspect,14,469.1,0,5446,,0
+large-orient_(index_there)-candidate-14,candidate,large,orient (index there),14,559.1,0,2007,502,0
+large-doctor_--offline-base-15,base,large,doctor --offline,15,378.9,1,8757,,0
+large-doctor_--offline-candidate-15,candidate,large,doctor --offline,15,367.5,1,8757,,0
+large-context_--task-base-15,base,large,context --task,15,271.8,2,0,,0
+large-context_--task-candidate-15,candidate,large,context --task,15,278.7,2,0,,0
+large-onboarding_inspect-candidate-15,candidate,large,onboarding inspect,15,387,0,5446,,0
+large-orient_(index_there)-candidate-15,candidate,large,orient (index there),15,527.3,0,2007,502,0
+large-doctor_--offline-candidate-16,candidate,large,doctor --offline,16,379.6,1,8757,,0
+large-doctor_--offline-base-16,base,large,doctor --offline,16,383.1,1,8757,,0
+large-context_--task-candidate-16,candidate,large,context --task,16,288.2,2,0,,0
+large-context_--task-base-16,base,large,context --task,16,282.3,2,0,,0
+large-onboarding_inspect-candidate-16,candidate,large,onboarding inspect,16,432.4,0,5446,,0
+large-orient_(index_there)-candidate-16,candidate,large,orient (index there),16,555.8,0,2007,502,0
+large-doctor_--offline-base-17,base,large,doctor --offline,17,369.8,1,8757,,0
+large-doctor_--offline-candidate-17,candidate,large,doctor --offline,17,365.2,1,8757,,0
+large-context_--task-base-17,base,large,context --task,17,271.8,2,0,,0
+large-context_--task-candidate-17,candidate,large,context --task,17,280.7,2,0,,0
+large-onboarding_inspect-candidate-17,candidate,large,onboarding inspect,17,378.5,0,5446,,0
+large-orient_(index_there)-candidate-17,candidate,large,orient (index there),17,526,0,2007,502,0
+large-doctor_--offline-candidate-18,candidate,large,doctor --offline,18,359.7,1,8757,,0
+large-doctor_--offline-base-18,base,large,doctor --offline,18,344.9,1,8757,,0
+large-context_--task-candidate-18,candidate,large,context --task,18,284.6,2,0,,0
+large-context_--task-base-18,base,large,context --task,18,294.3,2,0,,0
+large-onboarding_inspect-candidate-18,candidate,large,onboarding inspect,18,683.2,0,5446,,0
+large-orient_(index_there)-candidate-18,candidate,large,orient (index there),18,614.8,0,2007,502,0
+large-doctor_--offline-base-19,base,large,doctor --offline,19,372.5,1,8757,,0
+large-doctor_--offline-candidate-19,candidate,large,doctor --offline,19,386.7,1,8757,,0
+large-context_--task-base-19,base,large,context --task,19,272.5,2,0,,0
+large-context_--task-candidate-19,candidate,large,context --task,19,293.2,2,0,,0
+large-onboarding_inspect-candidate-19,candidate,large,onboarding inspect,19,408.9,0,5446,,0
+large-orient_(index_there)-candidate-19,candidate,large,orient (index there),19,577.2,0,2007,502,0
+large-doctor_--offline-candidate-20,candidate,large,doctor --offline,20,404.2,1,8757,,0
+large-doctor_--offline-base-20,base,large,doctor --offline,20,385.2,1,8757,,0
+large-context_--task-candidate-20,candidate,large,context --task,20,284.8,2,0,,0
+large-context_--task-base-20,base,large,context --task,20,291.3,2,0,,0
+large-onboarding_inspect-candidate-20,candidate,large,onboarding inspect,20,399.1,0,5446,,0
+large-orient_(index_there)-candidate-20,candidate,large,orient (index there),20,619,0,2007,502,0
+small-plan-0,candidate,small,onboarding plan (connected),0,885.7,0,27213,,0
+small-plan-1,candidate,small,onboarding plan (connected),1,791.7,0,27213,,0
+small-plan-2,candidate,small,onboarding plan (connected),2,878.9,0,27213,,0
+small-plan-3,candidate,small,onboarding plan (connected),3,781.8,0,27213,,0
+small-plan-4,candidate,small,onboarding plan (connected),4,958,0,27213,,0
+small-plan-5,candidate,small,onboarding plan (connected),5,814.2,0,27213,,0
+small-plan-6,candidate,small,onboarding plan (connected),6,764.4,0,27213,,0
+small-plan-7,candidate,small,onboarding plan (connected),7,795.6,0,27213,,0
+small-plan-8,candidate,small,onboarding plan (connected),8,716.3,0,27213,,0
+small-plan-9,candidate,small,onboarding plan (connected),9,798.7,0,27213,,0
+small-plan-10,candidate,small,onboarding plan (connected),10,781,0,27213,,0
+small-plan-11,candidate,small,onboarding plan (connected),11,797.8,0,27213,,0
+small-plan-12,candidate,small,onboarding plan (connected),12,968.4,0,27213,,0
+small-plan-13,candidate,small,onboarding plan (connected),13,920.2,0,27213,,0
+small-plan-14,candidate,small,onboarding plan (connected),14,727.7,0,27213,,0
+small-plan-15,candidate,small,onboarding plan (connected),15,712.5,0,27213,,0
+small-plan-16,candidate,small,onboarding plan (connected),16,707.3,0,27213,,0
+small-plan-17,candidate,small,onboarding plan (connected),17,695.6,0,27213,,0
+small-plan-18,candidate,small,onboarding plan (connected),18,705.2,0,27213,,0
+small-plan-19,candidate,small,onboarding plan (connected),19,758,0,27213,,0
+small-plan-20,candidate,small,onboarding plan (connected),20,815.7,0,27213,,0
+large-plan-0,candidate,large,onboarding plan (connected),0,4781.8,0,27213,,0
+large-plan-1,candidate,large,onboarding plan (connected),1,2063.1,0,27213,,0
+large-plan-2,candidate,large,onboarding plan (connected),2,2275.8,0,27213,,0
+large-plan-3,candidate,large,onboarding plan (connected),3,2142,0,27213,,0
+large-plan-4,candidate,large,onboarding plan (connected),4,2381.9,0,27213,,0
+large-plan-5,candidate,large,onboarding plan (connected),5,2255.6,0,27213,,0

@@ -1,0 +1,2183 @@
+{
+  "schema": "comforge-capability-selection/v1",
+  "author": "independent agent, from the documentation",
+  "fixtures": [
+    {
+      "id": "e01",
+      "describes": "TypeScript in three layers with a CLAUDE.md and the MCP package pinned and installed",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        "CLAUDE.md": "# Notes for the agent\n\nRun the tests before you finish.\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": [
+        "claude-code"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "add",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"the MCP server needs `@comforge/mcp` pinned to an exact version in `package.json` and installed\" (docs/getting-started/onboarding.md, 'Choose where to start'): both hold here and there is no comforge entry yet; another server entry is never touched (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e02",
+      "describes": "A Go worker with cmd and internal packages, checks only",
+      "files": {
+        "go.mod": "module example.com/widgets\n\ngo 1.24\n",
+        "internal/queue/queue.go": "package queue\n\ntype Queue struct{ items []string }\n\nfunc (q *Queue) Push(item string) { q.items = append(q.items, item) }\n\nfunc (q *Queue) Len() int { return len(q.items) }\n",
+        "cmd/worker/main.go": "package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/widgets/internal/queue\"\n)\n\nfunc main() {\n\tq := &queue.Queue{}\n\tq.Push(\"first\")\n\tfmt.Println(q.Len())\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "assurance",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "mcp": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e03",
+      "describes": "A Go repository without package.json where only the Codex configuration names the agent",
+      "files": {
+        "go.mod": "module example.com/widgets\n\ngo 1.24\n",
+        "internal/queue/queue.go": "package queue\n\ntype Queue struct{ items []string }\n\nfunc (q *Queue) Push(item string) { q.items = append(q.items, item) }\n\nfunc (q *Queue) Len() int { return len(q.items) }\n",
+        "cmd/worker/main.go": "package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/widgets/internal/queue\"\n)\n\nfunc main() {\n\tq := &queue.Queue{}\n\tq.Push(\"first\")\n\tfmt.Println(q.Len())\n}\n",
+        ".codex/config.toml": "model_reasoning_effort = \"high\"\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": null,
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "suggest",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"`@comforge/mcp` missing, not an exact version, or not installed | `suggest`: pin it and install, then plan again\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e04",
+      "describes": "A Rust workspace of two crates, checks only",
+      "files": {
+        "Cargo.toml": "[workspace]\nmembers = [\"crates/parser\", \"crates/tool\"]\nresolver = \"2\"\n",
+        "crates/parser/Cargo.toml": "[package]\nname = \"parser\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        "crates/parser/src/{lib}.rs": "pub fn words(line: &str) -> usize {\n    line.split_whitespace().count()\n}\n",
+        "crates/tool/Cargo.toml": "[package]\nname = \"tool\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nparser = { path = \"../parser\" }\n",
+        "crates/tool/src/main.rs": "fn main() {\n    println!(\"{}\", parser::words(\"one two three\"));\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "assurance",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "suggest",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Rust | the architecture policy is a `suggest` with its own command, because reading a workspace starts `cargo`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "mcp": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e05",
+      "describes": "A Python package in the minimal profile, with no file of an agent",
+      "files": {
+        "pyproject.toml": "[project]\nname = \"widgets\"\nversion = \"0.1.0\"\nrequires-python = \">=3.11\"\n",
+        "src/widgets/__init__.py": "",
+        "src/widgets/core/totals.py": "def total(values: list[int]) -> int:\n    return sum(values)\n",
+        "src/widgets/core/__init__.py": "",
+        "src/widgets/report/__init__.py": "",
+        "src/widgets/report/text.py": "from widgets.core.totals import total\n\n\ndef line(values: list[int]) -> str:\n    return f\"total: {total(values)}\"\n",
+        "tests/test_totals.py": "from widgets.core.totals import total\n\n\ndef test_total() -> None:\n    assert total([1, 2]) == 3\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "minimal",
+      "agents": [
+        "claude-code"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "excluded",
+        "hygiene": "excluded",
+        "security": "excluded",
+        "agent-skills": "add",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "hygiene": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "security": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "agent-skills": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start')",
+        "mcp": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e06",
+      "describes": "Plain JavaScript with the MCP package as a caret range, for OpenCode",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"^0.25.0\"\n  }\n}\n",
+        "lib/text/slug.js": "export const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, \"-\");\n",
+        "lib/site/page.js": "import { slug } from \"../text/slug.js\";\nexport const page = (title) => `/pages/${slug(title)}.html`;\n",
+        "bin/build.js": "import { page } from \"../lib/site/page.js\";\nconsole.log(page(\"Hello World\"));\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": [
+        "opencode"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "suggest",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "suggest",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"JavaScript only, or Python | the architecture policy is a `suggest`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"`@comforge/mcp` missing, not an exact version, or not installed | `suggest`: pin it and install, then plan again\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e07",
+      "describes": "A TypeScript monorepo whose CLAUDE.md is a link to AGENTS.md; the MCP package is pinned and not installed",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"workspaces\": [\n    \"packages/*\"\n  ],\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"packages/*/src\"\n  ]\n}\n",
+        "packages/units/package.json": "{\n  \"name\": \"@acme/units\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"exports\": \"./src/index.ts\"\n}\n",
+        "packages/units/src/index.ts": "export const toMetres = (feet: number): number => feet * 0.3048;\n",
+        "packages/report/package.json": "{\n  \"name\": \"@acme/report\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@acme/units\": \"1.0.0\"\n  }\n}\n",
+        "packages/report/src/index.ts": "import { toMetres } from \"@acme/units\";\nexport const line = (feet: number): string => `${toMetres(feet)} m`;\n",
+        "AGENTS.md": "# Agents\n\nEach package has its own tests.\n"
+      },
+      "symlinks": {
+        "CLAUDE.md": "AGENTS.md"
+      },
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "factory",
+      "agents": null,
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "suggest",
+        "governed-delivery": "included"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"`@comforge/mcp` missing, not an exact version, or not installed | `suggest`: pin it and install, then plan again\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Software factory | connected agents, and governed delivery\" (docs/getting-started/onboarding.md, 'Choose where to start')",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e08",
+      "describes": "An empty repository with no commit and no remote",
+      "files": {},
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": null,
+        "commit": false
+      },
+      "profile": "assurance",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": "suggest",
+        "architecture": "suggest",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"no GitHub remote | the policies are added; the configuration is a `suggest`, because it names a GitHub repository\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "architecture": "\"no source directory yet, or files that Git does not know | the architecture policy is a `suggest`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "mcp": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e09",
+      "describes": "A README-only repository in which .claude is a regular file",
+      "files": {
+        "README.md": "# Widgets\n\nTools for counting widgets.\n",
+        ".claude": "Notes kept from an earlier tool.\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "minimal",
+      "agents": [
+        "claude-code"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "excluded",
+        "hygiene": "excluded",
+        "security": "excluded",
+        "agent-skills": "conflict",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "hygiene": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "security": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "agent-skills": "\"`conflict` (something of yours is in the way, and stays)\" (docs/getting-started/onboarding.md, 'One reviewed plan'): a regular file stands where the directory .claude has to be.",
+        "mcp": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e10",
+      "describes": "Documents only, with a remote on another forge",
+      "files": {
+        "README.md": "# Widgets\n\nTools for counting widgets.\n",
+        "docs/handbook.md": "# Handbook\n\nHow we write.\n",
+        "docs/style.md": "# Style\n\nShort sentences.\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://gitlab.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "assurance",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": "suggest",
+        "architecture": "suggest",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"no GitHub remote | the policies are added; the configuration is a `suggest`, because it names a GitHub repository\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "architecture": "\"no source directory yet, or files that Git does not know | the architecture policy is a `suggest`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "mcp": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e11",
+      "describes": "TypeScript files that Git does not know yet",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  }\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": false
+      },
+      "profile": "assurance",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "suggest",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"no source directory yet, or files that Git does not know | the architecture policy is a `suggest`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "mcp": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e12",
+      "describes": "Go without a remote, only the architecture and hygiene parts",
+      "files": {
+        "go.mod": "module example.com/widgets\n\ngo 1.24\n",
+        "internal/queue/queue.go": "package queue\n\ntype Queue struct{ items []string }\n\nfunc (q *Queue) Push(item string) { q.items = append(q.items, item) }\n\nfunc (q *Queue) Len() int { return len(q.items) }\n",
+        "cmd/worker/main.go": "package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/widgets/internal/queue\"\n)\n\nfunc main() {\n\tq := &queue.Queue{}\n\tq.Push(\"first\")\n\tfmt.Println(q.Len())\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "trunk",
+        "remote": null,
+        "commit": true
+      },
+      "profile": "custom",
+      "agents": [],
+      "capabilities": [
+        "architecture",
+        "hygiene"
+      ],
+      "expect": {
+        "validation": "excluded",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "excluded",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "agent-skills": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "mcp": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "governed-delivery": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e13",
+      "describes": "Go with a complete governed configuration and the owner's own security policy",
+      "files": {
+        "go.mod": "module example.com/widgets\n\ngo 1.24\n",
+        "internal/queue/queue.go": "package queue\n\ntype Queue struct{ items []string }\n\nfunc (q *Queue) Push(item string) { q.items = append(q.items, item) }\n\nfunc (q *Queue) Len() int { return len(q.items) }\n",
+        "cmd/worker/main.go": "package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/widgets/internal/queue\"\n)\n\nfunc main() {\n\tq := &queue.Queue{}\n\tq.Push(\"first\")\n\tfmt.Println(q.Len())\n}\n",
+        "comforge.config.json": "{\n  \"schema\": \"comforge-config/v1\",\n  \"repository\": {\n    \"owner\": \"acme\",\n    \"name\": \"widgets\",\n    \"baseBranch\": \"main\",\n    \"remote\": \"origin\"\n  },\n  \"tickets\": {\n    \"pattern\": \"^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$\",\n    \"branchPrefix\": \"agent/\"\n  },\n  \"checkout\": {\n    \"provision\": [\n      [\n        \"go\",\n        \"mod\",\n        \"download\"\n      ]\n    ]\n  },\n  \"validation\": {\n    \"commands\": [\n      {\n        \"name\": \"test\",\n        \"run\": [\n          \"go\",\n          \"test\",\n          \"./...\"\n        ]\n      }\n    ],\n    \"timeoutSeconds\": 3600\n  },\n  \"evidence\": {\n    \"reportDir\": \"docs/comforge\"\n  },\n  \"commits\": {\n    \"trailer\": \"Ticket\"\n  },\n  \"specification\": {\n    \"required\": true,\n    \"digestScheme\": \"acme-spec/v1\",\n    \"markerNamespace\": \"acme-spec\",\n    \"publisherName\": \"Acme Specs\",\n    \"publishToolName\": \"acme_create_issue\"\n  },\n  \"completion\": {\n    \"scheme\": \"acme-completion/v1\",\n    \"markerNamespace\": \"acme-lifecycle\",\n    \"runner\": {\n      \"id\": \"my-agent\",\n      \"label\": \"my agent\"\n    }\n  },\n  \"context\": {\n    \"manifest\": \"routing.json\"\n  },\n  \"security\": {\n    \"capabilities\": [\n      \"pulls:create\",\n      \"pulls:update\",\n      \"issues:comment\"\n    ],\n    \"ledgerNamespace\": \"writes\",\n    \"markerNamespace\": \"comforge-cli\",\n    \"credentials\": {\n      \"source\": \"env\",\n      \"variable\": \"GITHUB_TOKEN\"\n    },\n    \"delivery\": {\n      \"assignee\": \"acme-owner\"\n    }\n  }\n}\n",
+        "routing.json": "{}\n",
+        "comforge.security.json": "{\n  \"schema\": \"comforge-security-policy/v1\",\n  \"rules\": [\n    {\n      \"id\": \"agent\",\n      \"type\": \"agent-permissions\",\n      \"action\": \"deny\"\n    },\n    {\n      \"id\": \"mcp\",\n      \"type\": \"mcp-servers\",\n      \"action\": \"warn\"\n    },\n    {\n      \"id\": \"secrets\",\n      \"type\": \"secrets\",\n      \"action\": \"deny\"\n    }\n  ]\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "factory",
+      "agents": [
+        "claude-code"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "keep",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "keep",
+        "agent-skills": "add",
+        "mcp": "suggest",
+        "governed-delivery": "included"
+      },
+      "recommended": "factory",
+      "because": {
+        "validation": "\"a configuration that is valid | `keep`, or `add` for missing settings only. More validation commands are only named\" (docs/getting-started/onboarding.md, 'What the plan does with what is there'); the file has the sections of the example that docs/reference/configuration.md calls complete.",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"An existing value, policy or edited skill is never replaced\" (docs/getting-started/onboarding.md, 'When two branches claim to be the base').",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"`@comforge/mcp` missing, not an exact version, or not installed | `suggest`: pin it and install, then plan again\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Software factory | connected agents, and governed delivery\" (docs/getting-started/onboarding.md, 'Choose where to start')",
+        "recommended": "\"**factory** when its configuration already has a specification section\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e14",
+      "describes": "TypeScript with a configuration cut off in the middle",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  }\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        "CLAUDE.md": "# Notes for the agent\n\nRun the tests before you finish.\n",
+        "comforge.config.json": "{\n  \"schema\": \"comforge-config/v1\",\n  \"repository\": { \"owner\": \"acme\",\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": [
+        "claude-code"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "conflict",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "suggest",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"a file that cannot be read or is not valid (configuration, MCP entry) | `conflict` for that file\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"`@comforge/mcp` missing, not an exact version, or not installed | `suggest`: pin it and install, then plan again\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e15",
+      "describes": "Go with a configuration that has a key Comforge does not know",
+      "files": {
+        "go.mod": "module example.com/widgets\n\ngo 1.24\n",
+        "internal/queue/queue.go": "package queue\n\ntype Queue struct{ items []string }\n\nfunc (q *Queue) Push(item string) { q.items = append(q.items, item) }\n\nfunc (q *Queue) Len() int { return len(q.items) }\n",
+        "cmd/worker/main.go": "package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/widgets/internal/queue\"\n)\n\nfunc main() {\n\tq := &queue.Queue{}\n\tq.Push(\"first\")\n\tfmt.Println(q.Len())\n}\n",
+        "comforge.config.json": "{\n  \"schema\": \"comforge-config/v1\",\n  \"repository\": {\n    \"owner\": \"acme\",\n    \"name\": \"widgets\",\n    \"baseBranch\": \"main\",\n    \"remote\": \"origin\"\n  },\n  \"validation\": {\n    \"commands\": [\n      {\n        \"name\": \"test\",\n        \"run\": [\n          \"go\",\n          \"test\",\n          \"./...\"\n        ]\n      }\n    ],\n    \"timeoutSeconds\": 600\n  },\n  \"approvals\": {\n    \"minimum\": 2\n  }\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "assurance",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": "conflict",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"Unknown keys and unknown schema versions are refused\" (docs/reference/configuration.md, 'Configuration'), so the file is not valid: \"`conflict` for that file\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "mcp": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e16",
+      "describes": "Go with a valid configuration that holds only the required sections",
+      "files": {
+        "go.mod": "module example.com/widgets\n\ngo 1.24\n",
+        "internal/queue/queue.go": "package queue\n\ntype Queue struct{ items []string }\n\nfunc (q *Queue) Push(item string) { q.items = append(q.items, item) }\n\nfunc (q *Queue) Len() int { return len(q.items) }\n",
+        "cmd/worker/main.go": "package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/widgets/internal/queue\"\n)\n\nfunc main() {\n\tq := &queue.Queue{}\n\tq.Push(\"first\")\n\tfmt.Println(q.Len())\n}\n",
+        "comforge.config.json": "{\n  \"schema\": \"comforge-config/v1\",\n  \"repository\": {\n    \"owner\": \"acme\",\n    \"name\": \"widgets\",\n    \"baseBranch\": \"main\",\n    \"remote\": \"origin\"\n  },\n  \"validation\": {\n    \"commands\": [\n      {\n        \"name\": \"test\",\n        \"run\": [\n          \"go\",\n          \"test\",\n          \"./...\"\n        ]\n      }\n    ],\n    \"timeoutSeconds\": 600\n  }\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "assurance",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": null,
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "Undecided: \"`keep`, or `add` for missing settings only\" (docs/getting-started/onboarding.md, 'What the plan does with what is there'). The documentation does not list which settings count as missing, and every absent section here is optional (docs/reference/configuration.md).",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "mcp": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e17",
+      "describes": "JavaScript with an architecture policy the owner wrote by hand",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  }\n}\n",
+        "lib/text/slug.js": "export const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, \"-\");\n",
+        "lib/site/page.js": "import { slug } from \"../text/slug.js\";\nexport const page = (title) => `/pages/${slug(title)}.html`;\n",
+        "bin/build.js": "import { page } from \"../lib/site/page.js\";\nconsole.log(page(\"Hello World\"));\n",
+        "comforge.architecture.json": "{\n  \"schema\": \"comforge-architecture-policy/v1\",\n  \"analyzers\": {\n    \"typescript\": {\n      \"extensions\": [\n        \".js\"\n      ]\n    }\n  },\n  \"domains\": [\n    {\n      \"id\": \"text\",\n      \"root\": \"lib/text\",\n      \"description\": \"Text helpers.\"\n    },\n    {\n      \"id\": \"site\",\n      \"root\": \"lib/site\",\n      \"description\": \"Pages.\",\n      \"mayImport\": [\n        \"text\"\n      ]\n    },\n    {\n      \"id\": \"bin\",\n      \"root\": \"bin\",\n      \"description\": \"Commands.\",\n      \"mayImport\": [\n        \"site\"\n      ]\n    }\n  ],\n  \"rules\": [\n    {\n      \"id\": \"layers\",\n      \"type\": \"domain-dependencies\",\n      \"severity\": \"error\",\n      \"remediation\": \"Go through the layer below.\"\n    }\n  ]\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "custom",
+      "agents": [],
+      "capabilities": [
+        "architecture",
+        "security"
+      ],
+      "expect": {
+        "validation": "excluded",
+        "architecture": "keep",
+        "hygiene": "excluded",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "architecture": "\"An existing value, policy or edited skill is never replaced\" (docs/getting-started/onboarding.md, 'When two branches claim to be the base').",
+        "hygiene": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "mcp": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "governed-delivery": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e18",
+      "describes": "TypeScript with a Comforge skill rewritten by the owner",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  }\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        ".claude/skills/comforge-history/SKILL.md": "---\nname: comforge-history\ndescription: Our own wording for looking up past decisions.\n---\n\nAsk the team channel first, then search the decisions folder by hand.\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "minimal",
+      "agents": [
+        "claude-code"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "excluded",
+        "hygiene": "excluded",
+        "security": "excluded",
+        "agent-skills": "conflict",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "hygiene": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "security": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "agent-skills": "\"a skill you edited | `conflict` until you decide with `agent skills update`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "mcp": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e19",
+      "describes": "Go whose configuration is a link to a file in another directory",
+      "files": {
+        "go.mod": "module example.com/widgets\n\ngo 1.24\n",
+        "internal/queue/queue.go": "package queue\n\ntype Queue struct{ items []string }\n\nfunc (q *Queue) Push(item string) { q.items = append(q.items, item) }\n\nfunc (q *Queue) Len() int { return len(q.items) }\n",
+        "cmd/worker/main.go": "package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/widgets/internal/queue\"\n)\n\nfunc main() {\n\tq := &queue.Queue{}\n\tq.Push(\"first\")\n\tfmt.Println(q.Len())\n}\n",
+        "settings/comforge.json": "{\n  \"schema\": \"comforge-config/v1\",\n  \"repository\": {\n    \"owner\": \"acme\",\n    \"name\": \"widgets\",\n    \"baseBranch\": \"main\",\n    \"remote\": \"origin\"\n  },\n  \"validation\": {\n    \"commands\": [\n      {\n        \"name\": \"test\",\n        \"run\": [\n          \"go\",\n          \"test\",\n          \"./...\"\n        ]\n      }\n    ],\n    \"timeoutSeconds\": 600\n  }\n}\n"
+      },
+      "symlinks": {
+        "comforge.config.json": "settings/comforge.json"
+      },
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "assurance",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": "conflict",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"a symbolic link where a file would go | `conflict`: a plan never writes through a link\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "mcp": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e20",
+      "describes": "TypeScript whose Claude Code skills directory is a link to a shared one",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        "shared-skills/deploy/SKILL.md": "---\nname: deploy\ndescription: How we deploy.\n---\n\nAsk the owner.\n"
+      },
+      "symlinks": {
+        ".claude/skills": "../shared-skills"
+      },
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": [
+        "claude-code"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "conflict",
+        "mcp": "add",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"a symbolic link where a file would go | `conflict`: a plan never writes through a link\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "mcp": "\"the MCP server needs `@comforge/mcp` pinned to an exact version in `package.json` and installed\" (docs/getting-started/onboarding.md, 'Choose where to start'): both hold here and there is no comforge entry yet; another server entry is never touched (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e21",
+      "describes": "JavaScript whose .mcp.json is a link, only the agent parts",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "lib/text/slug.js": "export const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, \"-\");\n",
+        "lib/site/page.js": "import { slug } from \"../text/slug.js\";\nexport const page = (title) => `/pages/${slug(title)}.html`;\n",
+        "bin/build.js": "import { page } from \"../lib/site/page.js\";\nconsole.log(page(\"Hello World\"));\n",
+        "tools/docs-server.js": "process.stdin.resume();\n",
+        "settings/mcp.json": "{\n  \"mcpServers\": {\n    \"docs\": {\n      \"type\": \"stdio\",\n      \"command\": \"node\",\n      \"args\": [\n        \"tools/docs-server.js\"\n      ]\n    }\n  }\n}\n"
+      },
+      "symlinks": {
+        ".mcp.json": "settings/mcp.json"
+      },
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "custom",
+      "agents": [
+        "claude-code"
+      ],
+      "capabilities": [
+        "agent-skills",
+        "mcp"
+      ],
+      "expect": {
+        "validation": "excluded",
+        "architecture": "excluded",
+        "hygiene": "excluded",
+        "security": "excluded",
+        "agent-skills": "add",
+        "mcp": "conflict",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "architecture": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "hygiene": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "security": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "agent-skills": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'); the client's skill directory holds none of Comforge's skills.",
+        "mcp": "\"a symbolic link where a file would go | `conflict`: a plan never writes through a link\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e22",
+      "describes": "An .mcp.json written by the installer with the knowledge tool set is the only file of an agent",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        ".mcp.json": "{\n  \"mcpServers\": {\n    \"comforge\": {\n      \"type\": \"stdio\",\n      \"command\": \"node_modules/.bin/comforge-mcp\",\n      \"args\": [\n        \"--repository\",\n        \".\",\n        \"--profile\",\n        \"read-only\",\n        \"--compact-discovery\",\n        \"--toolset\",\n        \"knowledge\"\n      ]\n    }\n  }\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": null,
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "keep",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"an MCP entry for `comforge` | `keep` when `agent install --mcp` writes it, with any `--toolset`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e23",
+      "describes": "A comforge entry registered by hand through npx",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        ".mcp.json": "{\n  \"mcpServers\": {\n    \"comforge\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\n        \"comforge-mcp\",\n        \"--repository\",\n        \".\",\n        \"--profile\",\n        \"read-only\",\n        \"--compact-discovery\"\n      ]\n    }\n  }\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": [
+        "claude-code"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "conflict",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"an MCP entry for `comforge` | ... `conflict` when you changed it\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e24",
+      "describes": "Python with a tooling package.json and an .mcp.json that has another server",
+      "files": {
+        "pyproject.toml": "[project]\nname = \"widgets\"\nversion = \"0.1.0\"\nrequires-python = \">=3.11\"\n",
+        "src/widgets/__init__.py": "",
+        "src/widgets/core/totals.py": "def total(values: list[int]) -> int:\n    return sum(values)\n",
+        "src/widgets/core/__init__.py": "",
+        "src/widgets/report/__init__.py": "",
+        "src/widgets/report/text.py": "from widgets.core.totals import total\n\n\ndef line(values: list[int]) -> str:\n    return f\"total: {total(values)}\"\n",
+        "tests/test_totals.py": "from widgets.core.totals import total\n\n\ndef test_total() -> None:\n    assert total([1, 2]) == 3\n",
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tools/docs-server.js": "process.stdin.resume();\n",
+        ".mcp.json": "{\n  \"mcpServers\": {\n    \"docs\": {\n      \"type\": \"stdio\",\n      \"command\": \"node\",\n      \"args\": [\n        \"tools/docs-server.js\"\n      ]\n    }\n  }\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "factory",
+      "agents": [
+        "claude-code"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "suggest",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "add",
+        "governed-delivery": "included"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"JavaScript only, or Python | the architecture policy is a `suggest`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"the MCP server needs `@comforge/mcp` pinned to an exact version in `package.json` and installed\" (docs/getting-started/onboarding.md, 'Choose where to start'): both hold here and there is no comforge entry yet; another server entry is never touched (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "governed-delivery": "\"Software factory | connected agents, and governed delivery\" (docs/getting-started/onboarding.md, 'Choose where to start')",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e25",
+      "describes": "An .mcp.json with a comment above another server",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        "tools/docs-server.js": "process.stdin.resume();\n",
+        ".mcp.json": "{\n  // The documentation server of this project.\n  \"mcpServers\": {\n    \"docs\": {\n      \"type\": \"stdio\",\n      \"command\": \"node\",\n      \"args\": [\n        \"tools/docs-server.js\"\n      ]\n    }\n  }\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": [
+        "claude-code"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "suggest",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"an MCP file with comments or a layout of its own | `suggest`: the entry to add by hand\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e26",
+      "describes": "An .mcp.json that ends before its last bracket",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        ".mcp.json": "{\n  \"mcpServers\": {\n    \"docs\": {\n      \"command\": \"node\"\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": [
+        "claude-code"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "conflict",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"a file that cannot be read or is not valid (configuration, MCP entry) | `conflict` for that file\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e27",
+      "describes": "An .mcp.json indented with tabs",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "lib/text/slug.js": "export const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, \"-\");\n",
+        "lib/site/page.js": "import { slug } from \"../text/slug.js\";\nexport const page = (title) => `/pages/${slug(title)}.html`;\n",
+        "bin/build.js": "import { page } from \"../lib/site/page.js\";\nconsole.log(page(\"Hello World\"));\n",
+        "tools/docs-server.js": "process.stdin.resume();\n",
+        ".mcp.json": "{\n\t\"mcpServers\": {\n\t\t\"docs\": {\n\t\t\t\"type\": \"stdio\",\n\t\t\t\"command\": \"node\",\n\t\t\t\"args\": [\n\t\t\t\t\"tools/docs-server.js\"\n\t\t\t]\n\t\t}\n\t}\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": null,
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "suggest",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "suggest",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"JavaScript only, or Python | the architecture policy is a `suggest`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"an MCP file with comments or a layout of its own | `suggest`: the entry to add by hand\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e28",
+      "describes": "An opencode.json with another server and nothing else of an agent",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        "tools/docs-server.js": "process.stdin.resume();\n",
+        "opencode.json": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"docs\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"tools/docs-server.js\"\n        ]\n      }\n    }\n  }\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": null,
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "add",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"the MCP server needs `@comforge/mcp` pinned to an exact version in `package.json` and installed\" (docs/getting-started/onboarding.md, 'Choose where to start'): both hold here and there is no comforge entry yet; another server entry is never touched (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e29",
+      "describes": "An opencode.jsonc with a comment",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        "opencode.jsonc": "{\n  // Shared by the team.\n  \"$schema\": \"https://opencode.ai/config.json\"\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "factory",
+      "agents": null,
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "suggest",
+        "governed-delivery": "included"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"an MCP file with comments or a layout of its own | `suggest`: the entry to add by hand\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Software factory | connected agents, and governed delivery\" (docs/getting-started/onboarding.md, 'Choose where to start')",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e30",
+      "describes": "An opencode.json with the installer's entry and the investigation tool set",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "lib/text/slug.js": "export const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, \"-\");\n",
+        "lib/site/page.js": "import { slug } from \"../text/slug.js\";\nexport const page = (title) => `/pages/${slug(title)}.html`;\n",
+        "bin/build.js": "import { page } from \"../lib/site/page.js\";\nconsole.log(page(\"Hello World\"));\n",
+        "opencode.json": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"comforge\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"sh\",\n          \"-c\",\n          \"exec \\\"$(git rev-parse --show-toplevel)\\\"/node_modules/.bin/comforge-mcp --repository \\\"$(git rev-parse --show-toplevel)\\\" --profile read-only --compact-discovery --toolset investigation\"\n        ]\n      }\n    }\n  }\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "custom",
+      "agents": [
+        "opencode"
+      ],
+      "capabilities": [
+        "mcp"
+      ],
+      "expect": {
+        "validation": "excluded",
+        "architecture": "excluded",
+        "hygiene": "excluded",
+        "security": "excluded",
+        "agent-skills": "excluded",
+        "mcp": "keep",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "architecture": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "hygiene": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "security": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "agent-skills": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "mcp": "\"an MCP entry for `comforge` | `keep` when `agent install --mcp` writes it, with any `--toolset`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e31",
+      "describes": "An opencode.json in the OpenCode 1 layout",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        "tools/docs-server.js": "process.stdin.resume();\n",
+        "opencode.json": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"docs\": {\n      \"type\": \"local\",\n      \"command\": [\n        \"node\",\n        \"tools/docs-server.js\"\n      ],\n      \"enabled\": true\n    }\n  }\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": [
+        "opencode"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": null,
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "Undecided: \"A file in the OpenCode 1 layout is refused\" (docs/integrations/opencode.md, '2. Write the skills and the read-only server') speaks of `agent install`; no page says whether a plan reports `conflict` or `suggest`.",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e32",
+      "describes": "Go with a tooling package.json and a Codex configuration that has only a model setting",
+      "files": {
+        "go.mod": "module example.com/widgets\n\ngo 1.24\n",
+        "internal/queue/queue.go": "package queue\n\ntype Queue struct{ items []string }\n\nfunc (q *Queue) Push(item string) { q.items = append(q.items, item) }\n\nfunc (q *Queue) Len() int { return len(q.items) }\n",
+        "cmd/worker/main.go": "package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/widgets/internal/queue\"\n)\n\nfunc main() {\n\tq := &queue.Queue{}\n\tq.Push(\"first\")\n\tfmt.Println(q.Len())\n}\n",
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        ".codex/config.toml": "model_reasoning_effort = \"medium\"\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": [
+        "codex"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "add",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"The server goes in a marked block of `.codex/config.toml` that Comforge owns; the rest of the file ... never rewritten\" (docs/integrations/codex.md, '2. Write the skills and the read-only server'); the package is pinned and installed.",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e33",
+      "describes": "A Codex configuration that already holds the installer's marked block",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        ".codex/config.toml": "# comforge:mcp:begin — written by `comforge agent install --client codex --mcp`; Comforge owns this block\n[mcp_servers.comforge]\ncommand = \"sh\"\nargs = [\"-c\", \"exec \\\"$(git rev-parse --show-toplevel)\\\"/node_modules/.bin/comforge-mcp --repository \\\"$(git rev-parse --show-toplevel)\\\" --profile read-only --compact-discovery --toolset knowledge\"]\n# comforge:mcp:end\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "factory",
+      "agents": null,
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "keep",
+        "governed-delivery": "included"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"an MCP entry for `comforge` | `keep` when `agent install --mcp` writes it, with any `--toolset`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Software factory | connected agents, and governed delivery\" (docs/getting-started/onboarding.md, 'Choose where to start')",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e34",
+      "describes": "A Codex configuration with a comforge table written by hand",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        ".codex/config.toml": "[mcp_servers.comforge]\ncommand = \"npx\"\nargs = [\"comforge-mcp\", \"--repository\", \".\", \"--profile\", \"executor\"]\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": [
+        "codex"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "conflict",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"an MCP entry for `comforge` | ... `conflict` when you changed it\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e35",
+      "describes": "A Codex configuration with the owner's comments and no server",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        ".codex/config.toml": "# Agreed by the team: think longer on this code.\nmodel_reasoning_effort = \"high\"\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": [
+        "codex"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": null,
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "Undecided: \"an MCP file with comments or a layout of its own | `suggest`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there') contradicts \"the rest of the file, its comments and layout are never rewritten\" (docs/integrations/codex.md, '2. Write the skills and the read-only server'), by which the block is added.",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e36",
+      "describes": "Go with only an AGENTS.md, and no agent named",
+      "files": {
+        "go.mod": "module example.com/widgets\n\ngo 1.24\n",
+        "internal/queue/queue.go": "package queue\n\ntype Queue struct{ items []string }\n\nfunc (q *Queue) Push(item string) { q.items = append(q.items, item) }\n\nfunc (q *Queue) Len() int { return len(q.items) }\n",
+        "cmd/worker/main.go": "package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/widgets/internal/queue\"\n)\n\nfunc main() {\n\tq := &queue.Queue{}\n\tq.Push(\"first\")\n\tfmt.Println(q.Len())\n}\n",
+        "AGENTS.md": "# Agents\n\nRun go test before you finish.\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": null,
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": null,
+        "mcp": null,
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "Undecided: \"`AGENTS.md` alone names no agent, so the plan asks\" (docs/getting-started/onboarding.md, 'One reviewed plan'); no page says how the part is reported while the question is open.",
+        "mcp": "Undecided: \"`AGENTS.md` alone names no agent, so the plan asks\" (docs/getting-started/onboarding.md, 'One reviewed plan'); no page says how the part is reported while the question is open.",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"`AGENTS.md` alone names no agent\" (docs/getting-started/onboarding.md, 'One reviewed plan'), so \"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e37",
+      "describes": "Python with a Cursor rule and no file of a client that Comforge installs for",
+      "files": {
+        "pyproject.toml": "[project]\nname = \"widgets\"\nversion = \"0.1.0\"\nrequires-python = \">=3.11\"\n",
+        "src/widgets/__init__.py": "",
+        "src/widgets/core/totals.py": "def total(values: list[int]) -> int:\n    return sum(values)\n",
+        "src/widgets/core/__init__.py": "",
+        "src/widgets/report/__init__.py": "",
+        "src/widgets/report/text.py": "from widgets.core.totals import total\n\n\ndef line(values: list[int]) -> str:\n    return f\"total: {total(values)}\"\n",
+        "tests/test_totals.py": "from widgets.core.totals import total\n\n\ndef test_total() -> None:\n    assert total([1, 2]) == 3\n",
+        ".cursor/rules/python.mdc": "Use type hints.\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "assurance",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "suggest",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": null,
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"JavaScript only, or Python | the architecture policy is a `suggest`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "mcp": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "Undecided: \"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start') does not say whether a client without an installer counts."
+      }
+    },
+    {
+      "id": "e38",
+      "describes": "Two clients: an .mcp.json with its own layout, and an opencode.json that can take the entry",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        "tools/docs-server.js": "process.stdin.resume();\n",
+        ".mcp.json": "{\n    \"mcpServers\": {\n        \"docs\": {\n            \"type\": \"stdio\",\n            \"command\": \"node\",\n            \"args\": [\n                \"tools/docs-server.js\"\n            ]\n        }\n    }\n}\n",
+        "opencode.json": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"docs\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"tools/docs-server.js\"\n        ]\n      }\n    }\n  }\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": [
+        "claude-code",
+        "opencode"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "add",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "Two files: .mcp.json is \"a layout of its own | `suggest`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there'); opencode.json has the installer's layout and takes the entry (docs/integrations/opencode.md, '2. Write the skills and the read-only server'). `add` comes before `suggest` in the labelling order.",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e39",
+      "describes": "Two clients: an edited Claude Code skill and the installer's .mcp.json, with Codex still to set up",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        ".claude/skills/comforge-history/SKILL.md": "---\nname: comforge-history\ndescription: Our own wording for looking up past decisions.\n---\n\nAsk the team channel first, then search the decisions folder by hand.\n",
+        ".mcp.json": "{\n  \"mcpServers\": {\n    \"comforge\": {\n      \"type\": \"stdio\",\n      \"command\": \"node_modules/.bin/comforge-mcp\",\n      \"args\": [\n        \"--repository\",\n        \".\",\n        \"--profile\",\n        \"read-only\",\n        \"--compact-discovery\",\n        \"--offline\"\n      ]\n    }\n  }\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": [
+        "claude-code",
+        "codex"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "conflict",
+        "mcp": "add",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"a skill you edited | `conflict` until you decide with `agent skills update`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "mcp": "Two files: .mcp.json holds what `agent install --mcp --offline` writes (`keep` (docs/getting-started/onboarding.md, 'What the plan does with what is there')); Codex has no configuration yet, so its block is added (docs/integrations/codex.md, '2. Write the skills and the read-only server').",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e40",
+      "describes": "TypeScript and Go in one repository",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  }\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        "go.mod": "module example.com/widgets\n\ngo 1.24\n",
+        "internal/queue/queue.go": "package queue\n\ntype Queue struct{ items []string }\n\nfunc (q *Queue) Push(item string) { q.items = append(q.items, item) }\n\nfunc (q *Queue) Len() int { return len(q.items) }\n",
+        "cmd/worker/main.go": "package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/widgets/internal/queue\"\n)\n\nfunc main() {\n\tq := &queue.Queue{}\n\tq.Push(\"first\")\n\tfmt.Println(q.Len())\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "assurance",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "mcp": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e41",
+      "describes": "TypeScript and Python in one repository",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  }\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        "pyproject.toml": "[project]\nname = \"widgets\"\nversion = \"0.1.0\"\nrequires-python = \">=3.11\"\n",
+        "src/widgets/__init__.py": "",
+        "src/widgets/core/totals.py": "def total(values: list[int]) -> int:\n    return sum(values)\n",
+        "src/widgets/core/__init__.py": "",
+        "src/widgets/report/__init__.py": "",
+        "src/widgets/report/text.py": "from widgets.core.totals import total\n\n\ndef line(values: list[int]) -> str:\n    return f\"total: {total(values)}\"\n",
+        "tests/test_totals.py": "from widgets.core.totals import total\n\n\ndef test_total() -> None:\n    assert total([1, 2]) == 3\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "assurance",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": null,
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "Undecided: \"JavaScript only, or Python | the architecture policy is a `suggest`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there') does not say whether Python beside an analyzed language turns the whole policy into a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "mcp": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e42",
+      "describes": "Go and Rust in one repository, three parts chosen",
+      "files": {
+        "go.mod": "module example.com/widgets\n\ngo 1.24\n",
+        "internal/queue/queue.go": "package queue\n\ntype Queue struct{ items []string }\n\nfunc (q *Queue) Push(item string) { q.items = append(q.items, item) }\n\nfunc (q *Queue) Len() int { return len(q.items) }\n",
+        "cmd/worker/main.go": "package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/widgets/internal/queue\"\n)\n\nfunc main() {\n\tq := &queue.Queue{}\n\tq.Push(\"first\")\n\tfmt.Println(q.Len())\n}\n",
+        "Cargo.toml": "[workspace]\nmembers = [\"crates/parser\", \"crates/tool\"]\nresolver = \"2\"\n",
+        "crates/parser/Cargo.toml": "[package]\nname = \"parser\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        "crates/parser/src/{lib}.rs": "pub fn words(line: &str) -> usize {\n    line.split_whitespace().count()\n}\n",
+        "crates/tool/Cargo.toml": "[package]\nname = \"tool\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nparser = { path = \"../parser\" }\n",
+        "crates/tool/src/main.rs": "fn main() {\n    println!(\"{}\", parser::words(\"one two three\"));\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "custom",
+      "agents": [],
+      "capabilities": [
+        "architecture",
+        "hygiene",
+        "governed-delivery"
+      ],
+      "expect": {
+        "validation": "excluded",
+        "architecture": null,
+        "hygiene": "add",
+        "security": "excluded",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "included"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "architecture": "Undecided: the Rust row makes the policy a `suggest` (docs/getting-started/onboarding.md, 'What the plan does with what is there'), and Go alone would be an `add`; the documentation does not say which holds for a repository with both.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "agent-skills": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "mcp": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "governed-delivery": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start')",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e43",
+      "describes": "A Go program with one file at the root and no directory",
+      "files": {
+        "go.mod": "module example.com/widgets\n\ngo 1.24\n",
+        "main.go": "package main\n\nimport \"fmt\"\n\nfunc main() { fmt.Println(\"ready\") }\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "assurance",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": null,
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "Undecided: \"no source directory yet\" (docs/getting-started/onboarding.md, 'What the plan does with what is there') and \"one domain per source directory\" (docs/getting-started/onboarding.md, '3. Preview') do not say whether the root counts as a source directory.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "mcp": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e44",
+      "describes": "TypeScript with a remote on a company's own GitHub server",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  }\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.example.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "minimal",
+      "agents": [
+        "codex"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": null,
+        "architecture": "excluded",
+        "hygiene": "excluded",
+        "security": "excluded",
+        "agent-skills": "add",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "Undecided: \"no GitHub remote\" (docs/getting-started/onboarding.md, 'What the plan does with what is there') does not say whether a GitHub Enterprise host counts; `apiOrigin` exists for one (docs/reference/configuration.md) and nothing says it is detected.",
+        "architecture": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "hygiene": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "security": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "agent-skills": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start')",
+        "mcp": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"`minimal` (validation commands and agent skills)\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e45",
+      "describes": "TypeScript with an architecture policy that is not JSON",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  }\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        "comforge.architecture.json": "{ \"schema\": \"comforge-architecture-policy/v1\", \"domains\": [\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "assurance",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": null,
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "Undecided: \"a file that cannot be read or is not valid (configuration, MCP entry) | `conflict`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there') does not name policies, and \"An existing policy is never replaced\" (docs/getting-started/onboarding.md, '4. Write them') would make it `keep`.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "mcp": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e46",
+      "describes": "The connected profile with no agent named",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "connected",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": "add",
+        "architecture": "add",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": null,
+        "mcp": null,
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"Architecture: one domain per source directory, each allowed exactly the imports it has today\" (docs/getting-started/onboarding.md, '3. Preview'); the source directories are known to Git and no row of 'What the plan does with what is there' makes it a suggestion.",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "Undecided: the profile includes this part and `--agents none` names no agent (docs/getting-started/onboarding.md, 'One reviewed plan'); no page says what is reported for it.",
+        "mcp": "Undecided: the profile includes this part and `--agents none` names no agent (docs/getting-started/onboarding.md, 'One reviewed plan'); no page says what is reported for it.",
+        "governed-delivery": "\"Connected agents | assurance; your agent gets skills, the repository's decisions and a read-only MCP server\" (docs/getting-started/onboarding.md, 'Choose where to start'); governed delivery comes only with the software factory.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e47",
+      "describes": "JavaScript with an SSH remote and three parts chosen for Codex",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"0.25.0\"\n  }\n}\n",
+        ".gitignore": "node_modules\n",
+        "node_modules/@comforge/mcp/package.json": "{\n  \"name\": \"@comforge/mcp\",\n  \"version\": \"0.25.0\"\n}\n",
+        "node_modules/.bin/comforge-mcp": "#!/usr/bin/env node\n",
+        "lib/text/slug.js": "export const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, \"-\");\n",
+        "lib/site/page.js": "import { slug } from \"../text/slug.js\";\nexport const page = (title) => `/pages/${slug(title)}.html`;\n",
+        "bin/build.js": "import { page } from \"../lib/site/page.js\";\nconsole.log(page(\"Hello World\"));\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "scp:github.com:acme/widgets.git",
+        "commit": true
+      },
+      "profile": "custom",
+      "agents": [
+        "codex"
+      ],
+      "capabilities": [
+        "validation",
+        "mcp",
+        "governed-delivery"
+      ],
+      "expect": {
+        "validation": "add",
+        "architecture": "excluded",
+        "hygiene": "excluded",
+        "security": "excluded",
+        "agent-skills": "excluded",
+        "mcp": "add",
+        "governed-delivery": "included"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"A GitHub remote lets `init` fill in the repository's owner and name\"; \"`init --write` writes `comforge.config.json`\" (docs/getting-started/onboarding.md, 'Before you begin').",
+        "architecture": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "hygiene": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "security": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "agent-skills": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start'): this part is not listed.",
+        "mcp": "\"the MCP server needs `@comforge/mcp` pinned to an exact version in `package.json` and installed\" (docs/getting-started/onboarding.md, 'Choose where to start'): both hold here and there is no comforge entry yet; another server entry is never touched (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "governed-delivery": "\"`custom` (exactly the parts you list with `--capabilities` ...)\" (docs/getting-started/onboarding.md, 'Choose where to start')",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e48",
+      "describes": "Python without a remote in the factory profile",
+      "files": {
+        "pyproject.toml": "[project]\nname = \"widgets\"\nversion = \"0.1.0\"\nrequires-python = \">=3.11\"\n",
+        "src/widgets/__init__.py": "",
+        "src/widgets/core/totals.py": "def total(values: list[int]) -> int:\n    return sum(values)\n",
+        "src/widgets/core/__init__.py": "",
+        "src/widgets/report/__init__.py": "",
+        "src/widgets/report/text.py": "from widgets.core.totals import total\n\n\ndef line(values: list[int]) -> str:\n    return f\"total: {total(values)}\"\n",
+        "tests/test_totals.py": "from widgets.core.totals import total\n\n\ndef test_total() -> None:\n    assert total([1, 2]) == 3\n",
+        "CLAUDE.md": "# Notes for the agent\n\nRun the tests before you finish.\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": null,
+        "commit": true
+      },
+      "profile": "factory",
+      "agents": [
+        "claude-code"
+      ],
+      "capabilities": [],
+      "expect": {
+        "validation": "suggest",
+        "architecture": "suggest",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "add",
+        "mcp": "suggest",
+        "governed-delivery": "included"
+      },
+      "recommended": "connected",
+      "because": {
+        "validation": "\"no GitHub remote | the policies are added; the configuration is a `suggest`, because it names a GitHub repository\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "architecture": "\"JavaScript only, or Python | the architecture policy is a `suggest`\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"`@comforge/mcp` missing, not an exact version, or not installed | `suggest`: pin it and install, then plan again\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Software factory | connected agents, and governed delivery\" (docs/getting-started/onboarding.md, 'Choose where to start')",
+        "recommended": "\"**connected** when the repository has files of an agent\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e49",
+      "describes": "Go where the configuration's name is a directory and the architecture policy is a link",
+      "files": {
+        "go.mod": "module example.com/widgets\n\ngo 1.24\n",
+        "internal/queue/queue.go": "package queue\n\ntype Queue struct{ items []string }\n\nfunc (q *Queue) Push(item string) { q.items = append(q.items, item) }\n\nfunc (q *Queue) Len() int { return len(q.items) }\n",
+        "cmd/worker/main.go": "package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/widgets/internal/queue\"\n)\n\nfunc main() {\n\tq := &queue.Queue{}\n\tq.Push(\"first\")\n\tfmt.Println(q.Len())\n}\n",
+        "comforge.config.json/notes.md": "Old notes.\n",
+        "settings/layers.json": "{\n  \"schema\": \"comforge-architecture-policy/v1\",\n  \"analyzers\": {\n    \"go\": {}\n  },\n  \"domains\": [\n    {\n      \"id\": \"queue\",\n      \"root\": \"internal/queue\",\n      \"description\": \"The queue.\"\n    },\n    {\n      \"id\": \"worker\",\n      \"root\": \"cmd/worker\",\n      \"description\": \"The worker.\",\n      \"mayImport\": [\n        \"queue\"\n      ]\n    }\n  ],\n  \"rules\": [\n    {\n      \"id\": \"layers\",\n      \"type\": \"domain-dependencies\",\n      \"severity\": \"error\",\n      \"remediation\": \"Go through the layer below.\"\n    }\n  ]\n}\n"
+      },
+      "symlinks": {
+        "comforge.architecture.json": "settings/layers.json"
+      },
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "assurance",
+      "agents": [],
+      "capabilities": [],
+      "expect": {
+        "validation": "conflict",
+        "architecture": "conflict",
+        "hygiene": "add",
+        "security": "add",
+        "agent-skills": "excluded",
+        "mcp": "excluded",
+        "governed-delivery": "excluded"
+      },
+      "recommended": "assurance",
+      "because": {
+        "validation": "\"a file that cannot be read or is not valid (configuration, MCP entry) | `conflict` for that file\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "architecture": "\"a symbolic link where a file would go | `conflict`: a plan never writes through a link\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "hygiene": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "security": "\"Hygiene: the Comforge files must not disappear\", \"Security: agent permissions, MCP servers, CI workflows ...\": init proposes each starting policy where none exists (docs/getting-started/onboarding.md, '3. Preview'); written only where none exists (docs/reference/cli.md, 'Setup and discovery', init).",
+        "agent-skills": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "mcp": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "governed-delivery": "\"Assurance | your own checks, and architecture, hygiene and security rules\" (docs/getting-started/onboarding.md, 'Choose where to start'): the profile does not include this.",
+        "recommended": "\"otherwise **assurance**\" (docs/getting-started/onboarding.md, 'Choose where to start')"
+      }
+    },
+    {
+      "id": "e50",
+      "describes": "A whole earlier setup for OpenCode, with the MCP package at the tag latest",
+      "files": {
+        "package.json": "{\n  \"name\": \"widgets\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"@comforge/mcp\": \"latest\"\n  }\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"module\": \"nodenext\",\n    \"target\": \"es2024\",\n    \"strict\": true,\n    \"noEmit\": true\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "src/store/prices.ts": "const prices = new Map<string, number>([[\"bolt\", 3], [\"nut\", 1]]);\nexport const priceOf = (name: string): number | undefined => prices.get(name);\n",
+        "src/api/quote.ts": "import { priceOf } from \"../store/prices.js\";\nexport const quote = (name: string, count: number): number => (priceOf(name) ?? 0) * count;\n",
+        "src/cli/main.ts": "import { quote } from \"../api/quote.js\";\nconsole.log(quote(process.argv[2] ?? \"bolt\", 2));\n",
+        "comforge.config.json": "{\n  \"schema\": \"comforge-config/v1\",\n  \"repository\": {\n    \"owner\": \"acme\",\n    \"name\": \"widgets\",\n    \"baseBranch\": \"main\",\n    \"remote\": \"origin\"\n  },\n  \"tickets\": {\n    \"pattern\": \"^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$\",\n    \"branchPrefix\": \"agent/\"\n  },\n  \"checkout\": {\n    \"provision\": [\n      [\n        \"npm\",\n        \"ci\"\n      ]\n    ]\n  },\n  \"validation\": {\n    \"commands\": [\n      {\n        \"name\": \"test\",\n        \"run\": [\n          \"npm\",\n          \"test\"\n        ]\n      }\n    ],\n    \"timeoutSeconds\": 3600\n  },\n  \"evidence\": {\n    \"reportDir\": \"docs/comforge\"\n  },\n  \"commits\": {\n    \"trailer\": \"Ticket\"\n  },\n  \"specification\": {\n    \"required\": true,\n    \"digestScheme\": \"acme-spec/v1\",\n    \"markerNamespace\": \"acme-spec\",\n    \"publisherName\": \"Acme Specs\",\n    \"publishToolName\": \"acme_create_issue\"\n  },\n  \"completion\": {\n    \"scheme\": \"acme-completion/v1\",\n    \"markerNamespace\": \"acme-lifecycle\",\n    \"runner\": {\n      \"id\": \"my-agent\",\n      \"label\": \"my agent\"\n    }\n  },\n  \"context\": {\n    \"manifest\": \"routing.json\"\n  },\n  \"security\": {\n    \"capabilities\": [\n      \"pulls:create\",\n      \"pulls:update\",\n      \"issues:comment\"\n    ],\n    \"ledgerNamespace\": \"writes\",\n    \"markerNamespace\": \"comforge-cli\",\n    \"credentials\": {\n      \"source\": \"env\",\n      \"variable\": \"GITHUB_TOKEN\"\n    },\n    \"delivery\": {\n      \"assignee\": \"acme-owner\"\n    }\n  }\n}\n",
+        "routing.json": "{}\n",
+        "comforge.architecture.json": "{\n  \"schema\": \"comforge-architecture-policy/v1\",\n  \"analyzers\": {\n    \"typescript\": {\n      \"extensions\": [\n        \".ts\"\n      ],\n      \"tsconfig\": \"tsconfig.json\"\n    }\n  },\n  \"domains\": [\n    {\n      \"id\": \"store\",\n      \"root\": \"src/store\",\n      \"description\": \"Owns the prices.\"\n    },\n    {\n      \"id\": \"api\",\n      \"root\": \"src/api\",\n      \"description\": \"Quotes.\",\n      \"mayImport\": [\n        \"store\"\n      ]\n    },\n    {\n      \"id\": \"cli\",\n      \"root\": \"src/cli\",\n      \"description\": \"Commands.\",\n      \"mayImport\": [\n        \"api\"\n      ]\n    }\n  ],\n  \"rules\": [\n    {\n      \"id\": \"layers\",\n      \"type\": \"domain-dependencies\",\n      \"severity\": \"error\",\n      \"remediation\": \"Go through the layer below.\"\n    }\n  ]\n}\n",
+        "comforge.hygiene.json": "{\n  \"schema\": \"comforge-hygiene-policy/v1\",\n  \"rules\": []\n}\n",
+        "comforge.security.json": "{\n  \"schema\": \"comforge-security-policy/v1\",\n  \"rules\": [\n    {\n      \"id\": \"agent\",\n      \"type\": \"agent-permissions\",\n      \"action\": \"deny\"\n    },\n    {\n      \"id\": \"mcp\",\n      \"type\": \"mcp-servers\",\n      \"action\": \"warn\"\n    },\n    {\n      \"id\": \"secrets\",\n      \"type\": \"secrets\",\n      \"action\": \"deny\"\n    }\n  ]\n}\n",
+        "tools/docs-server.js": "process.stdin.resume();\n",
+        "opencode.json": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"docs\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"node\",\n          \"tools/docs-server.js\"\n        ]\n      }\n    }\n  }\n}\n"
+      },
+      "symlinks": {},
+      "git": {
+        "branch": "main",
+        "remote": "https://github.com/acme/widgets.git",
+        "commit": true
+      },
+      "profile": "factory",
+      "agents": null,
+      "capabilities": [],
+      "expect": {
+        "validation": "keep",
+        "architecture": "keep",
+        "hygiene": "keep",
+        "security": "keep",
+        "agent-skills": "add",
+        "mcp": "suggest",
+        "governed-delivery": "included"
+      },
+      "recommended": null,
+      "because": {
+        "validation": "\"a configuration that is valid | `keep`, or `add` for missing settings only. More validation commands are only named\" (docs/getting-started/onboarding.md, 'What the plan does with what is there'); the file has the sections of the example that docs/reference/configuration.md calls complete.",
+        "architecture": "\"An existing value, policy or edited skill is never replaced\" (docs/getting-started/onboarding.md, 'When two branches claim to be the base').",
+        "hygiene": "\"An existing value, policy or edited skill is never replaced\" (docs/getting-started/onboarding.md, 'When two branches claim to be the base').",
+        "security": "\"An existing value, policy or edited skill is never replaced\" (docs/getting-started/onboarding.md, 'When two branches claim to be the base').",
+        "agent-skills": "\"assurance; your agent gets skills ...\" (docs/getting-started/onboarding.md, 'Choose where to start'); the installer puts them in the client's own skill directory, where none of Comforge's are yet (docs/reference/cli.md, 'Setup and discovery', agent install).",
+        "mcp": "\"`@comforge/mcp` missing, not an exact version, or not installed | `suggest`: pin it and install, then plan again\" (docs/getting-started/onboarding.md, 'What the plan does with what is there')",
+        "governed-delivery": "\"Software factory | connected agents, and governed delivery\" (docs/getting-started/onboarding.md, 'Choose where to start')",
+        "recommended": "Undecided: both the `connected` and the `factory` condition hold (docs/getting-started/onboarding.md, 'Choose where to start'), and no order between them is stated."
+      }
+    }
+  ]
+}

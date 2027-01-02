@@ -98,7 +98,18 @@ export function processStarted(rt: Runtime, pid: number): string | null {
 }
 
 export function openAuditStore(rt: Runtime, directory: string) {
-  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  try {
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "";
+    if (!["EPERM", "EACCES", "EROFS"].includes(code)) throw error;
+    fail("io", "the place where audits are kept cannot be written from here", {
+      reason: "NOT_WRITABLE",
+      status: "assisted-required",
+      action:
+        "a coding agent's sandbox can protect it: set XDG_STATE_HOME to a directory of this session's own temporary folder for all three audit commands (the report is then not in Studio), or the developer runs them in a terminal of their own",
+    });
+  }
   const at = lstatSync(directory);
   if (!at.isDirectory() || (process.getuid && at.uid !== process.getuid()))
     fail("io", "the audit state directory is not a private directory of this user");

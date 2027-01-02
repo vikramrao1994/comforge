@@ -1,0 +1,10 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "Part of 0.32.0, before its release: a default branch learned between two reads decides, and does not leave a reader without a base.",
+  "breaking": null,
+  "covers": [
+    "668aaefbb3d3e213b9d9e8173bfdf8c0a3c2ad8d"
+  ]
+}

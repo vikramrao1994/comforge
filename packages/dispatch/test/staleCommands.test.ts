@@ -237,15 +237,17 @@ describe.skipIf(!posix)("processes", () => {
       args: [],
       onSpawn: (p) => {
         recorded = p;
-        // The client has ended by then; what it left is told to end and does not listen yet.
-        setTimeout(() => {
-          const left = Number(readFileSync(child, "utf8"));
-          meanwhile = [
-            spawnSync("ps", ["-p", String(p.pid)]).status === 0,
-            processAlive({ pid: left, startToken: null }),
-            processAlive(p),
-          ];
-        }, 600);
+        // Looked at once the client has ended, however long it took to start: what it left is told to
+        // end then, does not listen, and is killed a second later.
+        const looking = setInterval(() => {
+          const left = existsSync(child) ? Number(readFileSync(child, "utf8")) : 0;
+          if (!left) return;
+          const client = spawnSync("ps", ["-p", String(p.pid)]).status === 0;
+          if (client) return;
+          clearInterval(looking);
+          meanwhile = [client, processAlive({ pid: left, startToken: null }), processAlive(p)];
+        }, 20);
+        looking.unref();
       },
     });
     expect(r.code).toBe(0);

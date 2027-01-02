@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, write
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { call } from "../host.ts";
-import { ROUTES } from "../routes.ts";
+import { ROUTES, type Route } from "../routes.ts";
 
 /** A committed repository with no Comforge configuration and no JavaScript in it. */
 function goRepository(options: { remote?: boolean } = {}): { checkout: string; env: Record<string, string> } {
@@ -274,5 +274,45 @@ describe("issue #198 (second revision): a follow-up budget and its stop", () => 
     expect(ROUTES.followUp.kind).toBe("control");
     expect(ROUTES.followUp.argv(ROUTES.followUp.params.parse({ jobId: job, action: "stop" }) as never).args).toEqual(["follow-up", job, "--stop"]);
     expect(ROUTES.followUp.params.safeParse({ jobId: job, action: "merge" }).success).toBe(false);
+  });
+});
+
+describe("one reviewed setup plan (issue #241)", () => {
+  const checkout = "/work/api";
+  const argv = (method: string, params: Record<string, unknown>) => {
+    const route = (ROUTES as Record<string, Route>)[method];
+    if (!route) throw new Error(`no route ${method}`);
+    return route.argv(route.params.parse(params) as never);
+  };
+  test("the plan is asked for offline with known choices only; the inspection takes none", () => {
+    expect(argv("onboardingInspect", { checkout }).args).toEqual(["onboarding", "inspect"]);
+    expect(argv("onboardingPlan", { checkout, profile: "connected", agents: ["claude-code", "codex"], baseBranch: "trunk" }).args).toEqual([
+      "onboarding",
+      "plan",
+      "--profile",
+      "connected",
+      "--agents",
+      "claude-code,codex",
+      "--base-branch",
+      "trunk",
+      "--offline",
+    ]);
+    for (const bad of [
+      { profile: "everything" },
+      { profile: "custom" },
+      { profile: "assurance", capabilities: ["security"] },
+      { profile: "connected", agents: ["cursor"] },
+      { profile: "assurance", baseBranch: "--execute" },
+      { profile: "assurance", execute: true },
+    ])
+      expect(ROUTES.onboardingPlan?.params.safeParse({ checkout, ...bad }).success, JSON.stringify(bad)).toBe(false);
+  });
+  test("applying hands the reviewed plan over as a file, and is a write", () => {
+    const plan = { schema: "comforge-onboarding-plan/v1", planDigest: "d" };
+    const made = argv("onboardingApply", { checkout, plan });
+    expect(made.args).toEqual(["onboarding", "apply", "--execute"]);
+    expect(made.files).toEqual([{ flag: "--plan", name: "plan.json", text: JSON.stringify(plan) }]);
+    expect([ROUTES.onboardingApply?.kind, ROUTES.onboardingPlan?.kind, ROUTES.onboardingInspect?.kind]).toEqual(["control", "read", "read"]);
+    expect(ROUTES.onboardingApply?.params.safeParse({ checkout, plan, path: "/etc/x" }).success).toBe(false);
   });
 });

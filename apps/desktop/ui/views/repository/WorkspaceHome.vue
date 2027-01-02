@@ -11,6 +11,7 @@ import StatusTag from "../../components/StatusTag.vue";
 import { supportsAudits } from "../../audits.ts";
 import { useAudits } from "../../auditStore.ts";
 import { runtimeLabel } from "../../model.ts";
+import { supportsOnboarding } from "../../onboarding.ts";
 import { type Facts, nextStep, stepBlock, type Task, tasks } from "../../workspace.ts";
 import { useDispatcher } from "../../store.ts";
 import type { RepositoryHandle } from "../../types.ts";
@@ -32,6 +33,7 @@ const facts = computed<Facts>(() => ({
   onboarding: known.value.onboarding,
   audits: supportsAudits(store.boot?.engine?.versions),
   waiting: waiting.value,
+  setup: supportsOnboarding(store.boot?.engine?.versions),
 }));
 const list = computed(() => tasks(facts.value));
 const step = computed(() => nextStep(facts.value));
@@ -44,11 +46,12 @@ function open(task: Task) {
 // A step that starts a quick audit shows what would run it, not who ran the last one; an audit that
 // was not read yet shows no one.
 const stepActor = computed(() => {
-  if (step.value?.do === "governance") return guideActor({ id: `home:${props.place.key ?? props.place.handle}`, activity: step.value.title });
+  if (step.value?.do === "governance" || step.value?.do === "setup") return guideActor({ id: `home:${props.place.key ?? props.place.handle}`, activity: step.value.title });
   if (step.value?.do === "audit") return auditActor(null, { repositoryKey: props.place.key, mode: "quick" });
   return known.value.audit === undefined ? null : auditActor(known.value.audit, { repositoryKey: props.place.key });
 });
 const pending = ref(false);
+const setUp = () => store.go({ name: "onboarding", ...(props.place.key ? { repositoryKey: props.place.key } : { handle: props.place.handle ?? "" }) });
 const block = computed(() => stepBlock(facts.value, pending.value, !props.handle || audits.running || audits.planning || audits.elsewhere !== null));
 let here = true;
 onBeforeUnmount(() => {
@@ -58,6 +61,7 @@ async function act() {
   const s = step.value;
   if (!s || pending.value) return;
   if (s.do === "governance") return emit("open", "governance", "setup");
+  if (s.do === "setup") return setUp();
   const health = { name: "health" as const, ...(props.place.key ? { repositoryKey: props.place.key } : { handle: props.place.handle ?? "" }) };
   if (s.do === "audit") {
     // Its runs first, so that the new one is told apart from them; then its screen, while it is planned.

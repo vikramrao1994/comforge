@@ -74,6 +74,7 @@ export {
   verify,
 } from "./commands/lifecycle.ts";
 export { LEGACY_FORMAT, migrate } from "./commands/migrate.ts";
+export { type OrientOptions, orient } from "./commands/orient.ts";
 export {
   type VerificationClaims,
   verificationEvidence,
@@ -98,6 +99,7 @@ export {
   openContext,
 } from "./context.ts";
 export { CliError, ERROR_CODES, type ErrorCode, EXIT, type ExitStatus } from "./errors.ts";
+export { ghHost, requirePublicApi } from "./github.ts";
 export { type HostPolicy, type ResolvedHost, resolveHost } from "./host.ts";
 export {
   type Availability,
@@ -109,6 +111,13 @@ export {
   intentClasses,
 } from "./intent.ts";
 export { stableJson } from "./json.ts";
+export {
+  decisionFacts,
+  ORIENTATION_SCHEMA,
+  type Orientation,
+  type OrientationInput,
+  projectOrientation,
+} from "./orientation.ts";
 export {
   completionProtocol,
   currentResults,
@@ -130,7 +139,7 @@ export {
   type RemoteGovernance,
   type RemoteGovernanceOptions,
 } from "./remoteGovernance.ts";
-export type { Repository } from "./repository.ts";
+export { assumedBase, establishedBase, type Repository } from "./repository.ts";
 export { checkManifest, routeTask } from "./routing.ts";
 export {
   defaultRuntime,

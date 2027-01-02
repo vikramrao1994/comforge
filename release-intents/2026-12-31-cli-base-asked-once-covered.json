@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "none",
+  "summary": "Part of 0.32.0, before its release: the check of the trusted base asks the remote once.",
+  "breaking": null,
+  "covers": ["77dd65c5a3a51fe58f7eff66a4dd01fc572900ff"]
+}

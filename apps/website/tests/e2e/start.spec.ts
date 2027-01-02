@@ -6,10 +6,10 @@ import { expect, type Page, test } from "@playwright/test";
 
 const prompt = (page: Page) => page.locator("#setup-prompt");
 const ready = async (page: Page) => {
-  await expect(page.getByTestId("copy-prompt")).toBeEnabled();
+  await expect(page.getByTestId("reset")).toBeEnabled();
 };
 
-test("without JavaScript the recommended prompt is there to select and copy", async ({
+test("without JavaScript the prompt for connected agents is there to select and copy", async ({
   browser,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
@@ -50,6 +50,52 @@ test("copy puts the exact current text on the clipboard and says so", async ({ p
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Edited by hand.\n");
 });
 
+test("an edited prompt is kept when an option changes, and is replaced only when asked", async ({
+  page,
+}) => {
+  await page.goto("/start");
+  await ready(page);
+  await page.getByRole("radio", { name: "Assurance" }).click();
+  await expect(prompt(page)).toHaveValue(/Path: Assurance/);
+  await expect(page.getByTestId("regenerate")).toHaveCount(0);
+  await prompt(page).fill("My own words.\n");
+  await page.getByRole("radio", { name: "Software factory" }).click();
+  await expect(prompt(page)).toHaveValue("My own words.\n");
+  await expect(page.getByTestId("prompt-kept")).toContainText("it was kept");
+  // Back to the options it was edited from: nothing to decide. A reset takes no text away.
+  await page.getByRole("radio", { name: "Assurance" }).click();
+  await expect(page.getByTestId("regenerate")).toHaveCount(0);
+  await page.getByTestId("reset").click();
+  await expect(prompt(page)).toHaveValue("My own words.\n");
+  await page.getByRole("radio", { name: "Software factory" }).click();
+  await page.getByTestId("regenerate").click();
+  await expect(prompt(page)).toHaveValue(/Path: Software factory/);
+  await expect(prompt(page)).toBeFocused();
+  await expect(page.getByTestId("regenerate")).toHaveCount(0);
+});
+
+test("text typed before the page is ready is kept; custom without a part cannot be copied", async ({
+  page,
+}) => {
+  let typed = () => {};
+  const held = new Promise<void>((done) => {
+    typed = done;
+  });
+  await page.route("**/_nuxt/**/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/start?profile=assurance", { waitUntil: "commit" });
+  await prompt(page).fill("Typed early.\n");
+  typed();
+  await ready(page);
+  await expect(prompt(page)).toHaveValue("Typed early.\n");
+  await page.getByTestId("regenerate").click();
+  await page.getByRole("radio", { name: "Custom" }).click();
+  await expect(page.getByTestId("nothing-chosen")).toBeVisible();
+  await expect(page.getByTestId("copy-prompt")).toBeDisabled();
+});
+
 test("a failed copy says so and selects the prompt for a manual copy", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", {
@@ -61,6 +107,7 @@ test("a failed copy says so and selects the prompt for a manual copy", async ({ 
   await ready(page);
   await page.getByTestId("copy-prompt").click();
   await expect(page.getByTestId("copy-status")).toHaveText(/Copy failed/);
+  await expect(page.getByTestId("copy-failed")).toBeVisible();
   await expect(prompt(page)).toBeFocused();
   const selected = await prompt(page).evaluate(
     (el) => (el as HTMLTextAreaElement).selectionEnd - (el as HTMLTextAreaElement).selectionStart,
@@ -105,7 +152,7 @@ test("reset restores the defaults and clears the URL", async ({ page }) => {
   await page.getByTestId("reset").click();
   await expect(page).toHaveURL(/\/start$/);
   await expect(prompt(page)).toHaveValue(/Adopt Comforge in this existing repository/);
-  await expect(page.getByRole("radio", { name: "Recommended" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Connected agents" })).toBeChecked();
 });
 
 test("320 px wide: stacked, no horizontal overflow, no request to another origin", async ({
@@ -129,12 +176,12 @@ test("320 px wide: stacked, no horizontal overflow, no request to another origin
   expect(external).toEqual([]);
 });
 
-test("test-driven development: a collapsed opt-in group, reachable by keyboard, never in recommended", async ({
+test("test-driven development: a collapsed opt-in group, reachable by keyboard, never in a path", async ({
   page,
 }) => {
   await page.goto("/start");
   await ready(page);
-  await expect(prompt(page)).not.toHaveValue(/test-driven/i);
+  await expect(prompt(page)).toHaveValue(/Leave off, unless I ask: test-driven development/);
   await page.goto("/start?profile=custom");
   await ready(page);
   const group = page.getByTestId("opt-in");
@@ -153,4 +200,39 @@ test("test-driven development: a collapsed opt-in group, reachable by keyboard, 
   await page.goto("/start?profile=custom&capabilities=tdd");
   await ready(page);
   await expect(page.getByTestId("opt-in")).toHaveAttribute("open", /.*/);
+});
+
+test("the three paths: the prompt follows, assurance asks for no agent, an earlier link keeps its choice", async ({
+  page,
+}) => {
+  await page.goto("/start");
+  await ready(page);
+  await expect(prompt(page)).toHaveValue(/Path: Connected agents\./);
+  await page.getByRole("radio", { name: "Assurance" }).focus();
+  await page.keyboard.press("Space");
+  await expect(prompt(page)).toHaveValue(/Path: Assurance\./);
+  await expect(prompt(page)).not.toHaveValue(/Coding agent:/);
+  await expect(page.getByTestId("opt-agent")).toHaveCount(0);
+  await expect(page).toHaveURL(/profile=assurance/);
+  await page.getByRole("radio", { name: "Software factory" }).click();
+  await expect(prompt(page)).toHaveValue(/until then every GitHub write is refused/);
+  await page.goto("/start?profile=minimal");
+  await ready(page);
+  await expect(page.getByRole("radio", { name: "Minimal" })).toBeChecked();
+});
+
+test("200% text at 320 px: every path is readable without scrolling sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      document.documentElement.style.fontSize = "200%";
+    });
+  });
+  await page.goto("/start");
+  await ready(page);
+  await expect(page.getByRole("radio", { name: "Software factory" })).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 });

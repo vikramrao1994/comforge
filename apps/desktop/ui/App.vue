@@ -62,7 +62,7 @@ const section = computed<RouteName>(() => {
   const n = store.route.name;
   if (n === "job" || n === "approval") return store.inbox.some((a) => a.job.jobId === store.route.jobId) ? "inbox" : "jobs";
   if (n === "repository") return "repositories";
-  if (n === "setup") return "repositories";
+  if (n === "setup" || n === "onboarding") return "repositories";
   if (n === "new") return "inbox";
   return n;
 });

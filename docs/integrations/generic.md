@@ -114,6 +114,9 @@ authentication ([MCP reference](../reference/mcp.md)).
 
 ## 4. Route each task before starting it
 
+`comforge orient --task "<task>"` (cli 0.32.0+; over MCP `comforge_context` with `task` and `orient`,
+mcp 0.26.0+) returns one bounded orientation: the kind of task, pointers to decisions and files, what may
+be written, what is missing and a handoff block. Without a checkout, local facts are listed as missing.
 `comforge context --task "<task>"` (or `comforge_context`) returns the one routing category of a
 task, so the agent loads what the task needs instead of the whole repository:
 
@@ -156,6 +159,16 @@ The server found the configuration on the base branch and lists four read-only t
 GitHub reads it left out and why.
 
 <a id="recovery"></a>
+
+## Set up from any client
+
+A client with a shell uses the same three commands as every other: `onboarding inspect`, `onboarding plan` and, after
+your yes, the `apply` command that the plan prints ([one reviewed plan](../getting-started/onboarding.md#one-reviewed-plan),
+cli 0.32.0+). Name `--agents none` for a client that Comforge writes no files for.
+
+A client with only the MCP server can read an orientation (`comforge_context` with `task` and `orient`) and cannot
+set anything up: no MCP tool writes a setup. A remote server has no checkout either, and answers with the commands to
+run where one is. No client but Claude Code, Codex and OpenCode was tested with the setup plan.
 
 ## Troubleshooting
 

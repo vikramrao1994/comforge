@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.32.0
+
+- One reviewed setup plan (onboarding inspect, plan, apply), a bounded start for agents (orient), agent skills status|update|uninstall, two more skills, and intents for setup and assurance. Fixed: ticket ids of several parts; the hygiene scaffold named a policy that was not proposed.
+- artifacts refuse where repository.apiOrigin is not github.com; gh is asked for the login of the configured host; doctor --offline asks neither gh nor the network.
+- A release branch with a base of its own is confirmed once in each clone: git config --local --add comforge.confirmedBase origin/BRANCH.
+- One trusted base for every command: the remote this clone came from is asked for its default branch before a credential is used or governed work starts. A checkout that names another base is refused (BASE_AMBIGUOUS, BASE_UNKNOWN).
+- A setup plan ends with a status and one next command; onboarding apply also takes the plan's digest (--expect-digest), and plan --from a receipt of another session. A fixed table of word weights places kinds of tasks.
+
 ## 0.31.0
 
 - comforge verification for models of your own: list, check --scope consumer or --model, and build, which makes their engine and registers nothing. --scope all stays Comforge's models. Needs @comforge/verification 0.2.0.

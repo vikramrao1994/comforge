@@ -24,6 +24,9 @@ onMounted(() => {
 
 const copied = ref(false);
 const status = ref("");
+/** Said where everybody sees it, with the prompt open below: the clipboard still holds something else. */
+const failed = ref(false);
+const integrated = computed(() => catalog.agents.some((a) => a.id === agent.value && a.integration));
 /** How long the confirmation stays: a reading time for the feedback, not a motion duration. */
 const FEEDBACK_MS = 2000;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -33,10 +36,12 @@ async function copy() {
     if (!navigator.clipboard) throw new Error("clipboard unavailable");
     await navigator.clipboard.writeText(prompt.value);
     copied.value = true;
+    failed.value = false;
     status.value = "Prompt copied to the clipboard";
   } catch {
     copied.value = false;
-    status.value = "Copy failed: open the prompt below and copy it with your keyboard";
+    failed.value = true;
+    status.value = "";
   }
   timer = setTimeout(() => {
     copied.value = false;
@@ -78,11 +83,12 @@ onBeforeUnmount(() => {
       <UButton size="lg" class="min-h-11" :disabled="!mounted" :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'" data-testid="setup-copy" @click="copy">
         {{ copied ? "Copied" : "Copy setup prompt" }}
       </UButton>
-      <UButton :to="customize" size="lg" class="min-h-11" color="neutral" variant="outline" trailing-icon="i-lucide-arrow-right" data-testid="setup-customize">Choose every option</UButton>
+      <UButton :to="customize" size="lg" class="min-h-11" color="neutral" variant="outline" trailing-icon="i-lucide-arrow-right" data-testid="setup-customize">Choose another path</UButton>
     </div>
     <p class="sr-only" aria-live="polite">{{ status }}</p>
-    <p class="mt-3 text-sm text-muted">Paste it into your agent. It follows the official documentation; you decide every permission.</p>
-    <details class="mt-4 text-sm">
+    <div role="alert"><p v-if="failed" class="mt-3 text-sm font-medium text-highlighted" data-testid="setup-failed">The prompt could not be copied. It is open below: select it and copy it with your keyboard.</p></div>
+    <p class="mt-3 text-sm text-muted">{{ integrated ? "This connects your agent." : "Your agent uses the comforge command directly." }} To only check a repository, or to govern deliveries, choose another path. You decide every permission.</p>
+    <details class="mt-4 text-sm" :open="failed || undefined">
       <summary class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-highlighted">Read the prompt first</summary>
       <pre class="code-surface mt-2 max-h-80 overflow-auto rounded-lg p-4 font-mono text-xs whitespace-pre-wrap" tabindex="0" aria-label="Setup prompt" data-testid="setup-prompt">{{ prompt }}</pre>
     </details>

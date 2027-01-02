@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "A release branch with a base of its own is confirmed once in each clone: git config --local --add comforge.confirmedBase origin/BRANCH.",
+  "breaking": null,
+  "covers": []
+}

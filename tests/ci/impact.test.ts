@@ -596,7 +596,12 @@ describe("isolation the narrowing relies on", () => {
     // reads the site's document selection (both in `bun run validate`). The docs inventory
     // (tooling/docs/inventory.ts) imports the site's pure route function; it is an evidence tool
     // that no CI job runs, so nothing narrowed away depends on it.
+    // So does the live setup comparison (issue #241), which a person starts by hand: it takes the
+    // site's own prompt.
     const declared = [
+      "benchmarks/onboarding/live.ts",
+      "benchmarks/onboarding/site.ts",
+      "benchmarks/onboarding/turns.ts",
       "tests/ci/deployment.test.ts",
       "tests/ci/gate.test.ts",
       "tests/ci/impact.test.ts",

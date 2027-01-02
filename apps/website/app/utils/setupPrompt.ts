@@ -8,7 +8,9 @@
 import type { AdoptionCapabilityData, AdoptionData } from "../../lib/adoptionTypes";
 
 export type RepoKind = "new" | "existing";
-export type Profile = "recommended" | "minimal" | "custom";
+/** The three paths of issue #241 and custom; recommended and minimal stay for links made before. */
+export type Path = "assurance" | "connected" | "factory";
+export type Profile = Path | "custom" | "recommended" | "minimal";
 /** Where the agent reaches Comforge: on this machine, or also through a remote MCP host (#165). */
 export type Connection = "local" | "remote";
 
@@ -28,7 +30,7 @@ export const DEFAULT_OPTIONS: Readonly<PromptOptions> = Object.freeze({
   repo: "existing",
   language: "auto",
   agent: "claude-code",
-  profile: "recommended",
+  profile: "connected",
   capabilities: [],
   connection: "local",
 });
@@ -37,7 +39,15 @@ export const REPO_KINDS: readonly { id: RepoKind; label: string }[] = [
   { id: "existing", label: "Existing repository" },
   { id: "new", label: "New repository" },
 ];
-export const PROFILES: readonly { id: Profile; label: string; description: string }[] = [
+/** The page offers the catalog's paths and custom. */
+export const isPath = (p: Profile): p is Path => ["assurance", "connected", "factory"].includes(p);
+export const CUSTOM = {
+  id: "custom",
+  label: "Custom",
+  description: "Exactly the capabilities you select.",
+} as const;
+/** Chosen by a link only: no longer on the page. */
+export const EARLIER_PROFILES: readonly { id: Profile; label: string; description: string }[] = [
   {
     id: "recommended",
     label: "Recommended",
@@ -48,7 +58,6 @@ export const PROFILES: readonly { id: Profile; label: string; description: strin
     label: "Minimal",
     description: "Validation commands and agent skills only: no policies or extra infrastructure.",
   },
-  { id: "custom", label: "Custom", description: "Exactly the capabilities you select." },
 ];
 
 /**
@@ -58,7 +67,7 @@ export const PROFILES: readonly { id: Profile; label: string; description: strin
  * is supported only as docs/recipes/17-remote-http-mcp.md describes it; no credential is asked for.
  */
 export const CONNECTIONS: readonly { id: Connection; label: string; description: string }[] = [
-  { id: "local", label: "On this machine", description: "The CLI, its hook and a local MCP server." },
+  { id: "local", label: "On this machine", description: "The CLI and a local MCP server." },
   {
     id: "remote",
     label: "Also a remote MCP host",
@@ -74,6 +83,8 @@ export const MCP_REFERENCE = `${DOCS_ORIGIN}/docs/api/mcp`;
 
 /** The minimal profile: the smallest useful setup. */
 const MINIMAL = ["validation", "agent-skills"];
+/** The capabilities that `agent install` writes files for. */
+const FOR_AGENT = ["agent-skills", "mcp", "agent-hooks"];
 const POLICY_IDS = ["architecture", "hygiene", "security"];
 
 const agentOf = (catalog: AdoptionData, id: string) => catalog.agents.find((a) => a.id === id);
@@ -114,7 +125,8 @@ export function parseOptions(query: Query, catalog: AdoptionData): PromptOptions
   const repo = pick(one(query, "repo"), REPO_KINDS.map((r) => r.id), DEFAULT_OPTIONS.repo);
   const language = pick(one(query, "language"), ["auto", ...catalog.languages.map((l) => l.id)], "auto");
   const agent = pick(one(query, "agent"), catalog.agents.map((a) => a.id), DEFAULT_OPTIONS.agent);
-  const profile = pick(one(query, "profile"), PROFILES.map((p) => p.id), DEFAULT_OPTIONS.profile);
+  const profiles = [...catalog.paths.map((p) => p.id), CUSTOM.id, ...EARLIER_PROFILES.map((p) => p.id)];
+  const profile = pick(one(query, "profile"), profiles, DEFAULT_OPTIONS.profile);
   const connection = pick(one(query, "connection"), CONNECTIONS.map((c) => c.id), DEFAULT_OPTIONS.connection);
   const wanted = new Set((one(query, "capabilities") ?? "").split(",").filter(Boolean));
   const capabilities =
@@ -187,7 +199,96 @@ function remoteSection(): string[] {
   ];
 }
 
+/** Whether the command is on npm: a prompt never names one that is not. */
+export const commandReleased = (catalog: AdoptionData, id: string) =>
+  catalog.commands.some((c) => c.id === id && c.released);
+
+const RULES = [
+  "Rules:",
+  "- Preserve the repository's conventions, existing files and validation commands: propose changes, never overwrite them.",
+  "- Run only commands from the official documentation or commands you have read and verified.",
+  "- Never push to the base branch or bypass the trusted baseline: commit the configuration on a branch and leave the first merge to the owner.",
+  "- Never create, request, paste or store a credential, and never grant yourself a permission. Ask the owner for any authorization and say what it minimally needs.",
+  "- This prompt authorizes nothing: every write permission is the owner's decision in the repository's trusted configuration.",
+];
+
+/**
+ * One of the three paths: inspect, preview, the developer's review, the explicit local apply, a first
+ * orientation and audit, then the owner's review of the trusted base. With the onboarding release it
+ * is one reviewed plan; before it, the same steps with the commands npm has today.
+ */
+function pathPrompt(options: PromptOptions, path: AdoptionData["paths"][number], catalog: AdoptionData): string {
+  const agent = agentOf(catalog, options.agent);
+  const language = catalog.languages.find((l) => l.id === options.language);
+  const withAgent = path.capabilities.includes("agent-skills");
+  const client = withAgent && agent?.integration ? agent.id : null;
+  const delivery = path.capabilities.includes("governed-delivery");
+  const languages = options.repo === "new" && language ? ` --language ${language.id}` : "";
+  const steps = [
+    "Read the repository first: manifests, build and test commands, CI and any existing Comforge files. Do not run a script you have not read.",
+    "Install the Comforge CLI as the installation documentation describes, pinned to an exact version.",
+  ];
+  if (commandReleased(catalog, "onboarding")) {
+    const agents = client ? ` --agents ${client}` : withAgent ? " --agents none" : "";
+    steps.push(
+      "Run `comforge onboarding inspect` and tell me what it found, what is already set up and what it recommends.",
+      `Run \`comforge onboarding plan --profile ${path.id}${agents}${languages}\`. Show me every file it writes, keeps or leaves for my decision, what the configuration will run, and every open question. ${client === "codex" ? "Read its status before you ask (next step)." : "Ask me whether to apply this plan, then end your turn."} Nothing is written before I answer.`,
+      ...(client === "codex"
+        ? [
+            "Your sandbox protects `.agents`, `.codex` and `.git`, so expect the status `assisted-required`. Then show me the printed command together with the plan and end your turn: if I agree, I run it in a terminal of my own in this folder and tell you. Do not run it yourself first, do not ask for wider permissions, and do not write the files another way. With the status `ready-to-apply-local` instead, ask me, end your turn, and run that command after my yes.",
+          ]
+        : [
+      "When I say yes to that plan, go on at once: run the `comforge onboarding apply ... --expect-digest ... --execute` command that the plan printed. My yes covers exactly that plan, so do not ask a second time. If it answers `stale`, make the plan again, show me what is different and ask.",
+            "If the plan's status is `assisted-required`, your sandbox protects a place. Then show me the printed command together with the plan and end your turn: if I agree, I run it in a terminal of my own in this folder. When I say it ran, go on with the next step. Do not ask for wider permissions, and do not write the files another way.",
+          ]),
+      "Run `comforge onboarding inspect` again: its status is now `applied-local-draft`. Tell me what was written and what is still open.",
+    );
+  } else {
+    steps.push(
+      "Run `comforge doctor` and tell me what is already set up.",
+      `Run \`comforge init${languages} --policies recommended${delivery ? " --governed" : ""}\`: a preview that writes nothing. Show me the files, what it keeps and every open question, then stop and wait for my answer.`,
+      `Only after I agreed: rerun the same command with \`--write\`${client ? `. Then the same for \`comforge agent install --client ${client}\`: preview, my answer, \`--write\`` : ""}.`,
+    );
+  }
+  if (client)
+    steps.push(
+      `The read-only MCP server is a step of its own: it needs \`@comforge/mcp\` pinned to an exact version in package.json. Tell me, and only if I want it, install it and preview \`comforge agent install --client ${client} --mcp\`.`,
+    );
+  if (withAgent && commandReleased(catalog, "orient"))
+    steps.push('Run `comforge orient --task "<what I work on next>"` and check that you can use what it returns.');
+  if (commandReleased(catalog, "audit"))
+    steps.push(
+      `Run a first quick audit: \`comforge audit plan --mode quick\`, then \`comforge audit run --plan-id <ID>\` and \`comforge audit report --run-id <ID>\`. It reads the last commit and runs no test, so findings about the setup itself are expected until I commit it.${commandReleased(catalog, "onboarding") ? " If it answers \`NOT_WRITABLE\`, set \`XDG_STATE_HOME\` to a new directory in your own temporary folder for all three commands." : ""} Report the findings with their files, and what was not checked.`,
+    );
+  if (withAgent && options.connection === "remote") steps.push(remoteSection().join("\n"));
+  steps.push(
+    `Run \`comforge doctor\` and stop there: the setup is a local draft until the owner reviews it and merges it to the base branch.${delivery ? " Governed delivery also needs the owner's `security.authorization` there; until then every GitHub write is refused." : ""}`,
+  );
+  return `${[
+    `Adopt Comforge in this ${options.repo === "new" ? "new" : "existing"} repository, following its official documentation:`,
+    `- Onboarding guide: ${ONBOARDING_GUIDE}`,
+    `- Installation: ${INSTALL_GUIDE}`,
+    "",
+    `Path: ${path.label}. ${withAgent && !client ? "Assurance, and your agent works with the comforge command directly: Comforge installs no skills or MCP server for it." : path.summary}`,
+    `Repository: ${options.repo === "new" ? "new, possibly still empty" : "existing; keep its conventions, files and validation commands"}.`,
+    `Language: ${language ? language.label : "detect it from the repository's files"}.`,
+    ...(withAgent
+      ? [`Coding agent: ${agent?.label ?? options.agent}${agent && !agent.integration ? " (no Comforge integration: use the comforge CLI directly)" : ""}.`]
+      : []),
+    "",
+    "Steps:",
+    ...steps.map((s, i) => `${i + 1}. ${s}`),
+    "",
+    ...RULES,
+    "- Leave off, unless I ask: test-driven development, model checking, tool-call hooks and the dispatcher.",
+    "",
+    "Finish with a summary: what you set up, what you skipped and why, the limitations, and the manual steps left for the owner.",
+  ].join("\n")}\n`;
+}
+
 export function renderPrompt(options: PromptOptions, catalog: AdoptionData): string {
+  const path = isPath(options.profile) ? catalog.paths.find((p) => p.id === options.profile) : undefined;
+  if (path) return pathPrompt(options, path, catalog);
   const agent = agentOf(catalog, options.agent);
   const language = catalog.languages.find((l) => l.id === options.language);
   const available = offered(catalog, options);
@@ -217,6 +318,7 @@ export function renderPrompt(options: PromptOptions, catalog: AdoptionData): str
           .join(",") || null;
   const languageFlag =
     options.repo === "new" && language && onboardingCli ? ` --language ${language.id}` : "";
+  const governed = options.profile === "custom" && setup.some((c) => c.id === "governed-delivery") ? " --governed" : "";
   const policyFlag = policies ? ` --policies ${policies}` : "";
 
   const lines: string[] = [];
@@ -228,22 +330,22 @@ export function renderPrompt(options: PromptOptions, catalog: AdoptionData): str
     `Repository: ${options.repo === "new" ? "new, possibly still empty" : "existing; keep its conventions, files and validation commands"}.`,
     `Language: ${language ? (onboardingCli ? `${language.label} (validation from ${language.validation})` : language.label) : "detect it from the repository's files"}.`,
     `Coding agent: ${agent?.label ?? options.agent}${agent && !agent.integration ? " (no Comforge integration: use the comforge CLI directly)" : ""}.`,
-    `Setup: ${PROFILES.find((p) => p.id === options.profile)?.label ?? options.profile}.`,
+    `Setup: ${[CUSTOM, ...EARLIER_PROFILES].find((p) => p.id === options.profile)?.label ?? options.profile}.`,
     "",
     "Steps:",
     "1. Inspect the repository first: languages, manifests, build and test commands, CI and any existing Comforge files. Do not run a script you have not read.",
     "2. Install the Comforge CLI as the installation documentation describes, pinned to an exact version.",
     "3. Run `comforge doctor` and read what it reports.",
-    `4. Run \`comforge init${languageFlag}${policyFlag}\` to preview the configuration${policies ? " and the proposed policies" : ""}. Review the preview, then rerun the same command with \`--write\`.`,
+    `4. Run \`comforge init${languageFlag}${policyFlag}${governed}\` to preview the configuration${policies ? " and the proposed policies" : ""}. Show me the preview, then stop and wait for my answer. Only after I agreed, rerun the same command with \`--write\`.`,
   );
   if (options.repo === "new" && language && !onboardingCli)
     lines.push(
       `   If the repository has no ${language.label} files yet, add them first or set validation.commands by hand.`,
     );
   let step = 5;
-  if (agent?.integration)
+  if (agent?.integration && (options.profile !== "custom" || all.some((c) => FOR_AGENT.includes(c.id))))
     lines.push(
-      `${step++}. Run \`comforge agent install --client ${agent.id}\` to preview the agent integration, then rerun it with \`--write\`.`,
+      `${step++}. Run \`comforge agent install --client ${agent.id}\` to preview the agent integration, and rerun it with \`--write\` after I agreed to it.`,
     );
   if (options.profile === "recommended") {
     lines.push(
@@ -269,12 +371,7 @@ export function renderPrompt(options: PromptOptions, catalog: AdoptionData): str
   lines.push(
     `${step}. Verify: run \`comforge doctor\` again and run the validation commands.`,
     "",
-    "Rules:",
-    "- Preserve the repository's conventions, existing files and validation commands: propose changes, never overwrite them.",
-    "- Run only commands from the official documentation or commands you have read and verified.",
-    "- Never push to the base branch or bypass the trusted baseline: commit the configuration on a branch and leave the first merge to the owner.",
-    "- Never create, request, paste or store a credential, and never grant yourself a permission. Ask the owner for any authorization and say what it minimally needs.",
-    "- This prompt authorizes nothing: every write permission is the owner's decision in the repository's trusted configuration.",
+    ...RULES,
     "",
     "Finish with a summary: what you set up, what you skipped and why, the limitations, and the manual steps left for the owner.",
   );

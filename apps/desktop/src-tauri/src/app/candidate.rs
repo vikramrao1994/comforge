@@ -87,6 +87,53 @@ impl Candidate {
     }
 }
 
+/// Issue #241: a folder that no dispatcher routes is set up from the plan the person confirms, and no other.
+#[test]
+#[ignore = "needs `bun tooling/desktop-candidate.ts`"]
+fn candidate_onboarding() {
+    let c = open("audit");
+    let checkout = PathBuf::from(c.at["other"].as_str().unwrap());
+    let handle = c.app.workspace.register(checkout.clone());
+    let skill = checkout.join(".agents/skills/comforge-onboarding/SKILL.md");
+    let seen = c.app.repository_read(&handle, "onboardingInspect", json!({})).unwrap();
+    assert_eq!(seen["schema"], "comforge-onboarding-inspection/v1");
+    assert_eq!(seen["stages"].as_array().unwrap().len(), 4);
+    assert!(!seen.to_string().contains(checkout.to_str().unwrap()), "no path of this computer");
+
+    let choices = json!({ "profile": "custom", "capabilities": ["agent-skills"], "agents": ["codex"] });
+    let preview = || c.app.repository_preview(&handle, "onboarding", choices.clone()).unwrap();
+    let apply = |p: &Value| c.app.repository_apply(p["plan"]["planId"].as_str().unwrap(), p["plan"]["digest"].as_str().unwrap(), None);
+    let plan = preview();
+    let files = plan["files"].as_array().unwrap().clone();
+    assert!(files.contains(&json!(".agents/skills/comforge-onboarding/SKILL.md")), "{files:?}");
+    assert!(!skill.exists(), "a preview writes nothing");
+
+    // Declined: nothing is written, and that plan is spent.
+    c.script.answer.store(false, Ordering::SeqCst);
+    assert_eq!(apply(&plan).unwrap_err().code, "cancelled");
+    assert_eq!(apply(&plan).unwrap_err().code, "plan-unknown");
+    assert!(!skill.exists());
+
+    // A file the person makes after the preview: the plan is another one now, and theirs stays.
+    let plan = preview();
+    std::fs::create_dir_all(skill.parent().unwrap()).unwrap();
+    std::fs::write(&skill, "mine").unwrap();
+    c.script.answer.store(true, Ordering::SeqCst);
+    assert_eq!(apply(&plan).unwrap_err().code, "plan-stale");
+    assert_eq!(std::fs::read_to_string(&skill).unwrap(), "mine");
+    std::fs::remove_file(&skill).unwrap();
+
+    // Confirmed: exactly the files the dialog named, and nothing the second time.
+    let plan = preview();
+    let done = apply(&plan).unwrap();
+    let asked = c.script.asked.lock().unwrap().last().unwrap().1.clone();
+    for f in done["files"].as_array().unwrap() {
+        assert!(asked.contains(f.as_str().unwrap()) && checkout.join(f.as_str().unwrap()).is_file(), "{f}");
+    }
+    assert_eq!(done["applied"]["written"].as_array().unwrap().len(), files.len());
+    assert_eq!(preview()["files"], json!([]));
+}
+
 #[test]
 #[ignore = "needs `bun tooling/desktop-candidate.ts`"]
 fn candidate_audit() {

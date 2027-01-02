@@ -267,6 +267,12 @@ pub fn proposed_files(preview: &Value) -> Vec<String> {
             files.push(path.to_owned());
         }
     }
+    // An onboarding plan: only what it adds. What it keeps, suggests or finds in the way is not written.
+    for item in preview["operations"].as_array().into_iter().flatten() {
+        if let (true, Some(path)) = (item["kind"] == "add", item["path"].as_str()) {
+            files.push(path.to_owned());
+        }
+    }
     files.retain(|f| !f.starts_with('/') && !f.split('/').any(|s| s == ".."));
     files.truncate(40);
     files
@@ -349,6 +355,15 @@ mod tests {
         let receipt = ws.remember("repo-1", "setupApply", json!({ "policies": true }), &preview, Some("abc".into()));
         let (id, digest) = (receipt["planId"].as_str().unwrap(), receipt["digest"].as_str().unwrap());
         assert_eq!(ws.take(id, "0000").unwrap_err().code, "plan-stale");
+        // Issue #241: the confirmation names what an onboarding plan adds, and nothing it leaves alone.
+        let onboarding = json!({ "operations": [
+            { "path": "comforge.config.json", "kind": "add" },
+            { "path": "comforge.security.json", "kind": "keep" },
+            { "path": ".claude/skills/x/SKILL.md", "kind": "conflict" },
+            { "path": ".mcp.json", "kind": "suggest" },
+            { "path": "../outside", "kind": "add" },
+        ] });
+        assert_eq!(proposed_files(&onboarding), vec!["comforge.config.json"]);
         assert_eq!(ws.take(id, digest).unwrap_err().code, "plan-unknown", "a refused plan is spent too");
         let receipt = ws.remember("repo-1", "setupApply", json!({}), &preview, Some("abc".into()));
         let plan = ws.take(receipt["planId"].as_str().unwrap(), receipt["digest"].as_str().unwrap()).unwrap();

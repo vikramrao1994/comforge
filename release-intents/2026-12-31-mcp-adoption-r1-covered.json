@@ -1,0 +1,13 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/mcp",
+  "bump": "none",
+  "summary": "Part of 0.26.0, before its release: the CLI's rule for the trusted base wherever a credential is used.",
+  "breaking": null,
+  "covers": [
+    "2970c5ad0d2dc749666d85b8cf50d3f1b1db54de",
+    "6ffbd0f186950d9162176819cabdc9110f7e8447",
+    "61356a82b64df0d14ee02557ebfaf8cb9faf248e",
+    "f57336a22d907d6f4c3e031ed1159cc72b6effa6"
+  ]
+}

@@ -299,7 +299,7 @@ const INTENT_GUIDE: readonly { needs: ToolName; text: string }[] = [
   },
   {
     needs: "comforge_context",
-    text: "Resuming an initiative: comforge_context with initiative (state, blockers, next step). Which kind of task this is, and which files and checks it touches: comforge_context with task.",
+    text: "Resuming an initiative: comforge_context with initiative (state, blockers, next step). At the start of an unfamiliar task (its kind, what is known, allowed and missing here, which files, skills and checks): comforge_context with task and orient.",
   },
   {
     needs: "comforge_status",
@@ -340,8 +340,14 @@ export function instructionsFor(
   repositories: readonly string[],
   tools: readonly ToolName[] = TOOL_NAMES,
   omittedTracker: readonly ToolName[] = [],
+  /** False: every repository is served without a checkout, so nothing local can be resumed. */
+  checkouts = true,
 ): string {
-  const lines = INTENT_GUIDE.filter((g) => tools.includes(g.needs)).map((g) => g.text);
+  const lines = INTENT_GUIDE.filter((g) => tools.includes(g.needs)).map((g) =>
+    g.needs === "comforge_context" && !checkouts
+      ? "At the start of an unfamiliar task: comforge_context with task and orient; local state and files are not visible here."
+      : g.text,
+  );
   const digests = tools.includes("comforge_context") || tools.includes("comforge_knowledge_get");
   return [
     SERVER_INSTRUCTIONS,
@@ -417,6 +423,7 @@ export function createComforgeMcpServer(options: ComforgeMcpOptions): McpServer 
         allowedRepositories(options),
         planned.tools,
         planned.omittedTracker,
+        options.repositories.length > 0,
       ),
       ...(cacheHints ? { cacheHints } : {}),
       // A server's tools are fixed when it is built (one principal, one configuration), so it
@@ -543,8 +550,17 @@ export interface RegisteredComforgeTools {
 /** The intent class a routed task landed in, for the audit event: a label, never the task. */
 function routeOf(name: ToolName, shaped: ToolSuccess | McpError): string | null {
   if (name !== "comforge_context" || !("ok" in shaped)) return null;
-  const intent = (shaped.data as { intent?: { class?: string | null; confidence?: string } })
-    .intent;
+  const data = shaped.data as {
+    intent?: { class?: string | null; confidence?: string };
+    task?: { intent?: string | null; confidence?: string };
+  };
+  const oriented = data.task && typeof data.task === "object" ? data.task : null;
+  const intent = oriented
+    ? {
+        class: oriented.intent ?? null,
+        ...(oriented.confidence ? { confidence: oriented.confidence } : {}),
+      }
+    : data.intent;
   if (!intent) return null;
   return intent.class ?? (intent.confidence === "low" ? "ambiguous" : "unclassified");
 }
@@ -786,6 +802,13 @@ export function registerComforgeTools(
                 1,
                 { repository: remote.id },
               );
+            // An orientation points at decisions only where this principal may search them.
+            if (name === "comforge_context" && input.orient === true)
+              knowledge = knowledgeSource(
+                options.knowledge,
+                (remote ?? binding) as RepositoryBinding,
+                principal,
+              );
             const rt =
               forKnowledge || forDispatch
                 ? null
@@ -895,6 +918,7 @@ export function registerComforgeTools(
       allowedRepositories(options),
       tools,
       omittedTracker,
+      options.repositories.length > 0,
     ),
   };
 }

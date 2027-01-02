@@ -18,6 +18,7 @@ import FoldSection from "../components/FoldSection.vue";
 import StatusTag from "../components/StatusTag.vue";
 import { AUDIT_LABEL, auditScopes, supportsAudits } from "../audits.ts";
 import { type Label, clockTime } from "../model.ts";
+import { supportsOnboarding } from "../onboarding.ts";
 import { readiness } from "../presentation.ts";
 import { localName, type Place, useWorkspace } from "../workspaceStore.ts";
 import { provideRepositoryDraft } from "../repositoryDraft.ts";
@@ -244,7 +245,8 @@ function discard() {
           </div>
           <div class="pref-control">
             <StatusTag :label="ready.label" />
-            <UButton v-if="ready.action.tab !== 'overview'" size="sm" color="neutral" variant="outline" @click="openTab(ready.action.tab)">{{ ready.action.label }}</UButton>
+            <UButton v-if="supportsOnboarding(store.boot?.engine?.versions)" size="sm" color="neutral" variant="outline" @click="store.go({ name: 'onboarding', ...(key ? { repositoryKey: key } : { handle: place.handle ?? '' }) })">Setup steps</UButton>
+            <UButton v-else-if="ready.action.tab !== 'overview'" size="sm" color="neutral" variant="outline" @click="openTab(ready.action.tab)">{{ ready.action.label }}</UButton>
           </div>
         </div>
         <template v-if="key">

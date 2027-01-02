@@ -173,7 +173,8 @@ jobs:
     # the no-op under its own name otherwise (docs/contributing/ci.md#required-checks).
     if: ${{ !cancelled() && needs.checks.result == 'success' && (vars.CI_SKIP_ROUTED_JOBS != 'true' || needs.impact.outputs.tests != 'none') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # A macOS cell took 16 to 25 minutes for the same tests, by the runner it got; 30 cut off slow ones.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:

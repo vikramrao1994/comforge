@@ -1074,6 +1074,21 @@ test.describe("delivery, proof and setup", () => {
     await expect(page).toHaveURL(/\/start\?.*agent=codex/);
   });
 
+  test("a failed copy is said where everybody sees it, with the prompt open", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: () => Promise.reject(new Error("denied")) },
+        configurable: true,
+      });
+    });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await reach(page, "agent-setup", "setup-copy");
+    await page.getByTestId("setup-copy").click();
+    await expect(page.getByTestId("setup-failed")).toBeVisible();
+    await expect(page.getByTestId("setup-prompt")).toBeVisible();
+  });
+
   test("a remote host is a choice: its prompt names the host's prerequisites, asks for no credential, and travels to /start", async ({
     page,
     context,

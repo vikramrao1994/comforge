@@ -2,7 +2,7 @@
 
 # Set up OpenCode with Comforge
 
-Give OpenCode your repository's committed decisions through four skills and a read-only MCP
+Give OpenCode your repository's committed decisions through task skills and a read-only MCP
 server, then a plugin that denies direct pushes, merges and GitHub writes before they run. This
 page is for OpenCode 2; OpenCode 1.x is not supported.
 
@@ -211,6 +211,18 @@ comforge_knowledge_status
 
 The server found the configuration on the base branch and lists four read-only tools:
 everything OpenCode can call through it.
+
+## Set up in two turns
+
+From cli 0.32.0, an agent can set Comforge up with [one reviewed plan](../getting-started/onboarding.md#one-reviewed-plan).
+It takes two turns: OpenCode shows the plan and asks, you answer, and it applies exactly that plan. With `opencode run`,
+which ends after the first turn, send the answer to the same session:
+
+```sh
+opencode run --session <id> "Yes, apply that plan."
+```
+
+An answer given before the plan exists is not an approval of it, so OpenCode still asks once.
 
 ## Troubleshooting
 

@@ -1,0 +1,8 @@
+{
+  "schema": "comforge-release-intent/v1",
+  "package": "@comforge/cli",
+  "bump": "patch",
+  "summary": "artifacts refuse where repository.apiOrigin is not github.com; gh is asked for the login of the configured host; doctor --offline asks neither gh nor the network.",
+  "breaking": null,
+  "covers": []
+}

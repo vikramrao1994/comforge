@@ -1,8 +1,10 @@
 /** A recording stand-in for the native side: synthetic data, no privileged API. */
+
 import type { Bridge, Json } from "../bridge.ts";
 import type { EnvDiscovery } from "../permissions.ts";
 import type { DispatchEvent, FollowUpSetting, JobSummary, RepositoryHandle, RuntimeState, StatusResult, UpdateState } from "../types.ts";
 import { type FixtureArtifact, sha256Hex } from "./artifactFixtures.ts";
+import type { fakeOnboarding } from "./onboardingFixtures.ts";
 
 export const DIGEST = "a".repeat(64);
 
@@ -142,6 +144,8 @@ export interface Fake extends Bridge {
     policies?: Record<string, Json>;
     /** Issue #223: what the architecture engine answers; absent: there is no policy. */
     architecture?: Json;
+    /** Issue #241: a repository being set up; absent: the engine has no such command. */
+    onboarding?: ReturnType<typeof fakeOnboarding>;
     /** The credential store's state per account; absent accounts are "present". */
     secrets?: Record<string, "present" | "absent" | "unreadable" | "unmanaged">;
     /** How the build is signed, as bootstrap reports it; "adhoc" when absent. */
@@ -503,6 +507,8 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
               ],
             },
           } as never;
+        if (method === "onboardingInspect")
+          return (state.onboarding?.inspect() ?? Promise.reject({ code: "usage", message: "unknown command onboarding", detail: {} })) as never;
         if (method === "policyRead") return (state.policies?.[String(params.kind)] ?? policyFile(String(params.kind))) as never;
         if (method === "architecturePlan")
           return (state.architecture ??
@@ -532,91 +538,94 @@ export function fakeBridge(initial: Partial<Fake["state"]> = {}): Fake {
       }),
     repositoryPreview: (handle, kind, params) =>
       record("repositoryPreview", [handle, kind, params], () =>
-        kind === "spec"
-          ? {
-              preview: {
-                ticket: params.ticket,
-                digest: "5f0c2d9e8b7a6f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0f9e8d7c",
-                executed: false,
-                action: state.published ? "replayed" : params.issue ? "update" : "create",
-                issueNumber: state.published ?? params.issue ?? null,
-                ...(state.ownerGrants ? { grantTemplate: { schema: "comforge-command-grant/v1", scope: { command: "publish-specification" } } } : {}),
-              },
-              plan: { planId: "plan-spec", digest: "ps1" },
-              files: [],
-            }
-          : kind === "artifacts"
+        kind === "onboarding" && state.onboarding
+          ? (state.onboarding.preview(params) as never)
+          : kind === "spec"
             ? {
                 preview: {
-                  action: "plan",
-                  operation: "op-1",
-                  files: (params.files as string[]).map((h, i) => ({
-                    id: `art_${String(i).repeat(24)}`,
-                    filename: picked.find((f) => f.handle === h)?.name ?? h,
-                    mime: "image/png",
-                    sha256: "9b2f6c1e0d4a8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d",
-                    provider: "github-issue-artifact",
-                  })),
-                  ...(state.ownerGrants && (state.engine?.cli ?? "0.26.0") >= "0.27.0"
-                    ? {
-                        batch: "b".repeat(64),
-                        grantTemplate: {
-                          schema: "comforge-command-grant/v1",
-                          scope: { version: 1, commands: [{ command: "publish-artifacts", batch: "b".repeat(64) }] },
-                        },
-                      }
-                    : {}),
+                  ticket: params.ticket,
+                  digest: "5f0c2d9e8b7a6f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0f9e8d7c",
+                  executed: false,
+                  action: state.published ? "replayed" : params.issue ? "update" : "create",
+                  issueNumber: state.published ?? params.issue ?? null,
+                  ...(state.ownerGrants ? { grantTemplate: { schema: "comforge-command-grant/v1", scope: { command: "publish-specification" } } } : {}),
                 },
-                plan: { planId: "plan-art", digest: "pa1" },
+                plan: { planId: "plan-spec", digest: "ps1" },
                 files: [],
               }
-            : kind === "policy"
+            : kind === "artifacts"
               ? {
                   preview: {
-                    kind: params.kind,
-                    path: policyFile(String(params.kind)).path,
-                    unchanged: false,
-                    text: `${JSON.stringify(params.draft, null, 2)}\n`,
-                    // What the published diffPolicy answers for these synthetic edits.
-                    ...(params.kind === "config"
+                    action: "plan",
+                    operation: "op-1",
+                    files: (params.files as string[]).map((h, i) => ({
+                      id: `art_${String(i).repeat(24)}`,
+                      filename: picked.find((f) => f.handle === h)?.name ?? h,
+                      mime: "image/png",
+                      sha256: "9b2f6c1e0d4a8b7c6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d",
+                      provider: "github-issue-artifact",
+                    })),
+                    ...(state.ownerGrants && (state.engine?.cli ?? "0.26.0") >= "0.27.0"
                       ? {
-                          classification: "unknown",
-                          changes: [
-                            {
-                              pointer: "/validation/commands",
-                              effect: "unknown",
-                              code: "validation-changed",
-                              detail: "validation command test runs something else",
-                            },
-                          ],
-                          diff: { lines: ["  …", '           "test",', '+          "-race",', '           "./..."', "  …"], truncated: false },
+                          batch: "b".repeat(64),
+                          grantTemplate: {
+                            schema: "comforge-command-grant/v1",
+                            scope: { version: 1, commands: [{ command: "publish-artifacts", batch: "b".repeat(64) }] },
+                          },
                         }
-                      : {
-                          classification: "relaxed",
-                          changes: [{ pointer: "/rules/decisions-kept", effect: "relaxed", code: "rule-removed", detail: "rule decisions-kept is removed" }],
-                          diff: { lines: ['-     "id": "decisions-kept",', '+     "id": "kept",'], truncated: false },
-                        }),
+                      : {}),
                   },
-                  plan: { planId: "plan-2", digest: "pd2" },
-                  files: [policyFile(String(params.kind)).path],
+                  plan: { planId: "plan-art", digest: "pa1" },
+                  files: [],
                 }
-              : {
-                  preview: {
-                    file: "comforge.config.json",
-                    state: "absent",
-                    content: { schema: "comforge-config/v1" },
-                    policies: [
-                      { kind: "hygiene", path: "comforge.hygiene.json", content: {} },
-                      { kind: "architecture", path: "comforge.architecture.json", state: "unsupported", notes: ["no source directories yet"] },
-                    ],
-                    notes: [],
+              : kind === "policy"
+                ? {
+                    preview: {
+                      kind: params.kind,
+                      path: policyFile(String(params.kind)).path,
+                      unchanged: false,
+                      text: `${JSON.stringify(params.draft, null, 2)}\n`,
+                      // What the published diffPolicy answers for these synthetic edits.
+                      ...(params.kind === "config"
+                        ? {
+                            classification: "unknown",
+                            changes: [
+                              {
+                                pointer: "/validation/commands",
+                                effect: "unknown",
+                                code: "validation-changed",
+                                detail: "validation command test runs something else",
+                              },
+                            ],
+                            diff: { lines: ["  …", '           "test",', '+          "-race",', '           "./..."', "  …"], truncated: false },
+                          }
+                        : {
+                            classification: "relaxed",
+                            changes: [{ pointer: "/rules/decisions-kept", effect: "relaxed", code: "rule-removed", detail: "rule decisions-kept is removed" }],
+                            diff: { lines: ['-     "id": "decisions-kept",', '+     "id": "kept",'], truncated: false },
+                          }),
+                    },
+                    plan: { planId: "plan-2", digest: "pd2" },
+                    files: [policyFile(String(params.kind)).path],
+                  }
+                : {
+                    preview: {
+                      file: "comforge.config.json",
+                      state: "absent",
+                      content: { schema: "comforge-config/v1" },
+                      policies: [
+                        { kind: "hygiene", path: "comforge.hygiene.json", content: {} },
+                        { kind: "architecture", path: "comforge.architecture.json", state: "unsupported", notes: ["no source directories yet"] },
+                      ],
+                      notes: [],
+                    },
+                    plan: { planId: "plan-1", digest: "pd1" },
+                    files: ["comforge.config.json", "comforge.hygiene.json"],
                   },
-                  plan: { planId: "plan-1", digest: "pd1" },
-                  files: ["comforge.config.json", "comforge.hygiene.json"],
-                },
       ),
     repositoryApply: (planId, digest, envelope) =>
       record("repositoryApply", envelope === undefined ? [planId, digest] : [planId, digest, envelope], () => {
+        if (planId === "plan-onboarding" && state.onboarding) return state.onboarding.apply();
         if (planId === "plan-spec") {
           state.published = 57;
           return { applied: { ticket: "WIDGET-57", digest: DIGEST, executed: true, action: "create", issueNumber: 57 }, replayed: false };
