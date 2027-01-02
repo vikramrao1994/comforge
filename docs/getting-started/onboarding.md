@@ -14,7 +14,7 @@ npx comforge init --policies recommended --write
 
 ## Before you begin
 
-- **Versions:** `@comforge/cli` 0.31.0 and `@comforge/validation` 0.8.0 (published); cli 0.20.0 or later has the numbered steps;
+- **Versions:** `@comforge/cli` 0.32.0 and `@comforge/validation` 0.8.0 (published); cli 0.20.0 or later has the numbered steps;
   [the reviewed plan](#one-reviewed-plan) and `orient` need 0.32.0.
   With 0.19.0, `init` proposes only `go test` for Go, has no `--policies`,
   `--base-branch` or `--language`, and `doctor` has no `onboarding` section. The output on this
