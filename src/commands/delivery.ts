@@ -962,7 +962,7 @@ export async function complete(
   options: { raw: unknown; execute: boolean; grantFile?: string; authorized?: Authorized },
 ): Promise<CommandResult> {
   const { rt, repo } = ctx;
-  const working = ctx.working();
+  const working = trustedBase(rt, repo.root, ctx.working()).config;
   // The ticket's own record (if any) decides which base, and so which trusted configuration, applies.
   const pre = completionProtocol(working).inputSchema.safeParse(options.raw);
   const ticketHint = pre.success ? (pre.data as CompletionInput).ticketId : null;
@@ -978,16 +978,6 @@ export async function complete(
   const { record, trusted } = local
     ? await loadInitiative(ctx, initiativeId)
     : { record: null, trusted: working };
-  if (!local) {
-    // Without an initiative, the trusted configuration is the base branch's committed one.
-    const { remote, baseBranch } = working.repository;
-    git(rt, repo.root, [
-      "fetch",
-      "--quiet",
-      remote,
-      `+refs/heads/${baseBranch}:refs/remotes/${remote}/${baseBranch}`,
-    ]);
-  }
   const input = parseResult(trusted, options.raw);
   const protocol = completionProtocol(trusted);
   const spec = specificationProtocol(trusted);

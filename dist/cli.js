@@ -2,7 +2,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { AGENT_CLIENTS, agentInstall } from "./agentAssets.js";
+import { AGENT_CLIENTS, agentInstall, MCP_TOOLSETS } from "./agentAssets.js";
 import { COMMANDS, capabilities, context, doctor, PACKAGE_VERSION, sessionAvailability, } from "./commands/agent.js";
 import { ARTIFACT_ACTIONS, artifacts } from "./commands/artifacts.js";
 import { AUDIT_ACTION_FLAGS, AUDIT_ACTIONS, AUDIT_COMMON_FLAGS, audit, renderAudit, } from "./commands/audit.js";
@@ -13,8 +13,11 @@ import { grantCommand } from "./commands/grant.js";
 import { INIT_LANGUAGES, init, POLICY_CHOICES } from "./commands/init.js";
 import { KNOWLEDGE_ACTIONS, knowledge } from "./commands/knowledge.js";
 import { BRIEF_EXPANSIONS } from "./commands/lifecycle.js";
+import { applyOnboarding, inspectOnboarding, ONBOARDING_ACTIONS, planOnboarding, renderOnboarding, } from "./commands/onboarding.js";
+import { orient } from "./commands/orient.js";
 import { REPORT_ACTIONS } from "./commands/report.js";
 import { renderSecurity, SECURITY_ACTIONS, security, } from "./commands/security.js";
+import { agentSkills, SKILL_ACTIONS } from "./commands/skills.js";
 import { TDD_ACTIONS } from "./commands/tdd.js";
 import { ARCHITECTURE_ACTIONS, HYGIENE_ACTIONS, renderValidation, validation, } from "./commands/validation.js";
 import { renderVerification, VERIFICATION_ACTIONS, verification } from "./commands/verification.js";
@@ -25,6 +28,7 @@ import { evaluateHookEvent, HOOK_CLIENTS } from "./hooks/clients.js";
 import { applyHookInstall, HOOK_SCOPES, hooksCheck, hooksStatus, hooksUninstall, MODE_NOTES, planHookInstall, } from "./hooks/install.js";
 import { MODES, POLICY_VERSION } from "./hooks/policy.js";
 import { compactJson, stableJson, summarize } from "./json.js";
+import { ONBOARDING_PROFILES, PLAN_CAPABILITIES, } from "./onboardingPlan.js";
 import { locateRepository } from "./repository.js";
 import { defaultRuntime } from "./runtime.js";
 import { createLifecycleServices } from "./services.js";
@@ -35,6 +39,10 @@ import { TDD_MODES } from "./tdd/policy.js";
  */
 const REPEATABLE_FLAGS = new Set(["--expect-test", "--model"]);
 const VALUE_FLAGS = new Set([
+    "--profile",
+    "--capabilities",
+    "--agents",
+    "--plan",
     "--grant",
     "--format",
     "--base-branch",
@@ -144,6 +152,8 @@ const VALUE_FLAGS = new Set([
     "--max-output-tokens",
     "--max-thinking-tokens",
 ]);
+/** Named skills under `agent skills update`; `verify --keep` stays a switch. */
+const SKILL_DECISIONS = new Set(["--keep", "--merge", "--replace"]);
 export function parseArgs(argv) {
     const positional = [];
     const flags = new Map();
@@ -153,7 +163,7 @@ export function parseArgs(argv) {
         if (arg.startsWith("--")) {
             const eq = arg.indexOf("=");
             const name = eq > 0 ? arg.slice(0, eq) : arg;
-            if (VALUE_FLAGS.has(name)) {
+            if (VALUE_FLAGS.has(name) || (positional[0] === "agent" && SKILL_DECISIONS.has(name))) {
                 const value = eq > 0 ? arg.slice(eq + 1) : argv[++i];
                 const literal = eq > 0 && REPEATABLE_FLAGS.has(name);
                 if (value === undefined || (value.startsWith("--") && !literal))
@@ -171,6 +181,15 @@ export function parseArgs(argv) {
     const [command = "", ...rest] = positional;
     return { command, positional: rest, flags, lists };
 }
+/** What a setup plan is made from; `onboarding apply --expect-digest` takes the same. */
+const CHOICE_FLAGS = [
+    "--profile",
+    "--capabilities",
+    "--agents",
+    "--language",
+    "--base-branch",
+    "--ask-remote",
+];
 const KNOWN_FLAGS = {
     init: [
         "--write",
@@ -183,6 +202,20 @@ const KNOWN_FLAGS = {
         "--offline",
     ],
     doctor: ["--offline"],
+    onboarding: [
+        "--profile",
+        "--capabilities",
+        "--agents",
+        "--language",
+        "--base-branch",
+        "--ask-remote",
+        "--offline",
+        "--plan",
+        "--from",
+        "--expect-digest",
+        "--execute",
+    ],
+    orient: ["--task"],
     capabilities: [],
     context: ["--task", "--initiative", "--expand", "--known"],
     agent: [
@@ -200,6 +233,9 @@ const KNOWN_FLAGS = {
         "--event",
         "--github-servers",
         "--other-servers",
+        "--keep",
+        "--merge",
+        "--replace",
     ],
     schema: [],
     audit: [
@@ -460,6 +496,76 @@ export async function runCommand(p, rt) {
                 return capabilities();
             return fail("usage", `unknown schema ${which}`);
         }
+        case "onboarding": {
+            const action = p.positional[0] ?? "";
+            if (!ONBOARDING_ACTIONS.includes(action) || p.positional.length !== 1)
+                fail("usage", `onboarding <${ONBOARDING_ACTIONS.join("|")}>`);
+            const own = {
+                inspect: ["--offline"],
+                plan: [...CHOICE_FLAGS, "--from", "--offline"],
+                apply: [...CHOICE_FLAGS, "--plan", "--expect-digest", "--execute", "--offline"],
+            };
+            const file = (flag) => {
+                const given = required(p, flag);
+                return given === "-" ? given : path.resolve(rt.cwd, given);
+            };
+            for (const flag of p.flags.keys())
+                if (!GLOBAL_FLAGS.includes(flag) && !own[action]?.includes(flag))
+                    fail("usage", `${flag} is not an option of onboarding ${action}`, { flag, action });
+            if (action === "inspect")
+                return inspectOnboarding(rt);
+            // A plan file and a receipt carry their choices; flags beside them would be a second answer.
+            for (const whole of ["--plan", "--from"])
+                if (p.flags.has(whole)) {
+                    const other = [...CHOICE_FLAGS, "--expect-digest"].find((x) => p.flags.has(x));
+                    if (other)
+                        fail("usage", `${whole} already says what ${other} would`, { flag: other });
+                    return whole === "--plan"
+                        ? applyOnboarding(rt, { plan: file(whole), execute })
+                        : planOnboarding(rt, { from: file(whole) });
+                }
+            const digest = str(p, "--expect-digest");
+            if (action === "apply" && !/^[0-9a-f]{64}$/.test(digest ?? ""))
+                fail("usage", "onboarding apply takes --plan FILE, or --expect-digest with the plan's 64-digit digest and its choices");
+            const among = (flag, known) => {
+                if (!p.flags.has(flag))
+                    return undefined;
+                const v = strs(p, flag);
+                if (v.length === 0 || v.some((x) => !known.includes(x)))
+                    fail("usage", `${flag} takes a list of ${known.join(", ")}`);
+                return [...new Set(v)];
+            };
+            const profile = required(p, "--profile");
+            if (!ONBOARDING_PROFILES.includes(profile))
+                fail("usage", `--profile takes ${ONBOARDING_PROFILES.join(", ")}`);
+            const chosen = among("--capabilities", PLAN_CAPABILITIES);
+            if ((profile === "custom") !== (chosen !== undefined))
+                fail("usage", "--capabilities belongs to --profile custom, and custom needs it");
+            const agents = str(p, "--agents") === "none" ? [] : among("--agents", [...AGENT_CLIENTS, "none"]);
+            if (agents?.includes("none"))
+                fail("usage", "--agents none stands alone");
+            const languages = among("--language", INIT_LANGUAGES);
+            const branch = str(p, "--base-branch");
+            if (branch !== undefined && !/^[A-Za-z0-9._/][A-Za-z0-9._/-]{0,199}$/.test(branch))
+                fail("usage", "--base-branch takes a branch name");
+            if (p.flags.has("--ask-remote") && p.flags.has("--offline"))
+                fail("usage", "--ask-remote and --offline contradict each other");
+            const choices = {
+                profile: profile,
+                ...(chosen ? { capabilities: chosen } : {}),
+                ...(agents ? { agents: agents } : {}),
+                ...(languages ? { languages: languages } : {}),
+                ...(branch ? { baseBranch: branch } : {}),
+                askRemote: p.flags.has("--ask-remote"),
+            };
+            return action === "apply"
+                ? applyOnboarding(rt, { ...choices, expectDigest: digest, execute })
+                : planOnboarding(rt, choices);
+        }
+        case "orient":
+            if (p.positional.length > 0)
+                fail("usage", "orient takes --task TEXT");
+            return orient(rt, { task: required(p, "--task") });
         case "agent": {
             const root = () => locateRepository(rt).root;
             const scope = () => {
@@ -546,14 +652,36 @@ export async function runCommand(p, rt) {
                     },
                 };
             }
+            const decisions = ["--keep", "--merge", "--replace"];
+            if (p.positional[0] === "skills") {
+                const action = p.positional[1] ?? "";
+                if (!SKILL_ACTIONS.includes(action) || p.positional.length !== 2)
+                    fail("usage", `agent skills <${SKILL_ACTIONS.join("|")}> --client CLIENT`);
+                for (const flag of p.flags.keys())
+                    if (!GLOBAL_FLAGS.includes(flag) && !["--client", "--write", ...decisions].includes(flag))
+                        fail("usage", `${flag} is not an option of agent skills`);
+                const client = str(p, "--client");
+                if (!AGENT_CLIENTS.includes(client ?? ""))
+                    fail("usage", `--client takes ${AGENT_CLIENTS.join(", ")}`);
+                return agentSkills(root(), {
+                    action: action,
+                    client: client,
+                    write: p.flags.has("--write"),
+                    keep: strs(p, "--keep"),
+                    merge: strs(p, "--merge"),
+                    replace: strs(p, "--replace"),
+                });
+            }
+            for (const f of decisions)
+                if (p.flags.has(f))
+                    fail("usage", `${f} belongs to agent skills update`);
             if (p.positional[0] !== "install" || p.positional.length !== 1)
                 fail("usage", "agent install --client claude-code|codex|opencode [--mcp] [--hooks [--mode observe|enforce] [--tdd-mode off|observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C]] [--write] | agent hooks <status|check|evaluate|uninstall> [--client CLIENT]");
             const client = str(p, "--client");
             if (!AGENT_CLIENTS.includes(client ?? ""))
                 fail("usage", `--client takes ${AGENT_CLIENTS.join(", ")}`);
             const toolset = str(p, "--toolset");
-            if (toolset !== undefined &&
-                !["knowledge", "investigation", "review", "execution", "maintenance"].includes(toolset))
+            if (toolset !== undefined && !MCP_TOOLSETS.includes(toolset))
                 fail("usage", "--toolset takes knowledge, investigation, review, execution or maintenance");
             const hooks = p.flags.has("--hooks");
             for (const f of [
@@ -1167,6 +1295,8 @@ export function renderHuman(command, result) {
         return renderDispatch(result);
     if (command === "audit")
         return renderAudit(result);
+    if (command === "onboarding")
+        return renderOnboarding(result);
     const lines = [`comforge ${command}`];
     for (const [key, value] of Object.entries(result)) {
         if (value === undefined)
@@ -1206,17 +1336,19 @@ export async function main(argv, rt = defaultRuntime(), io = { out: (t) => proce
         const shown = parsed.flags.has("--summary") ? summarize(result) : result;
         io.out(agent || parsed.flags.has("--json")
             ? agent || parsed.flags.has("--compact")
-                ? compactJson(shown)
-                : stableJson(shown)
+                ? visible(compactJson(shown))
+                : visible(stableJson(shown))
             : renderHuman(parsed.command, shown));
         return exit;
     }
     catch (error) {
         // --agent: the same error object on one line. Without it the error keeps its indented form.
-        io.err((agent ? compactJson : stableJson)(errorJson(error)));
+        io.err(visible((agent ? compactJson : stableJson)(errorJson(error))));
         return error instanceof CliError ? error.exit : EXIT.failed;
     }
 }
+/** The same JSON, with control and direction characters escaped: a terminal acts on them, a reader sees nothing. */
+const visible = (json) => json.replace(/[\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 const invoked = (() => {
     try {
         return (process.argv[1] !== undefined &&

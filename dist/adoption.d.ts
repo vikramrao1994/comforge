@@ -53,4 +53,21 @@ export type CapabilityId = (typeof CAPABILITY_IDS)[number];
 export declare const ADOPTION_AGENTS: readonly AdoptionAgent[];
 export declare const ADOPTION_LANGUAGES: readonly AdoptionLanguage[];
 export declare const ADOPTION_CAPABILITIES: readonly AdoptionCapability[];
+/**
+ * The three ways in (issue #241). A path is a starting point, not a product and not a permission:
+ * `comforge onboarding plan --profile <id>` proposes its files, and each later path keeps what an
+ * earlier one set up. Which capabilities a path plans is `PROFILE_CAPABILITIES` (onboardingPlan.ts).
+ */
+export interface AdoptionPath {
+    readonly id: "assurance" | "connected" | "factory";
+    readonly label: string;
+    readonly summary: string;
+    readonly capabilities: readonly CapabilityId[];
+}
+export declare const ADOPTION_PATHS: readonly AdoptionPath[];
+/** Commands a generated prompt names only once their version is on npm. */
+export declare const ADOPTION_COMMANDS: readonly {
+    readonly id: "audit" | "onboarding" | "orient";
+    readonly requires: Readonly<Record<string, string>>;
+}[];
 export declare const capability: (id: CapabilityId) => AdoptionCapability;

@@ -25,13 +25,30 @@ function credential(rt, config, provider) {
             token = value;
         }
         else {
-            const r = rt.run("gh", ["auth", "token"], { cwd: rt.cwd, env: childEnv(rt.env) });
+            const r = rt.run("gh", ["auth", "token", "--hostname", ghHost(config.repository.apiOrigin)], {
+                cwd: rt.cwd,
+                env: childEnv(rt.env),
+            });
             if (r.status !== 0 || !r.stdout.trim())
                 fail("credential-missing", "gh has no login (gh auth login)", {});
             token = r.stdout.trim();
         }
         return token;
     };
+}
+/**
+ * The host whose login `gh` gives for an API origin. Said each time: without it `gh` gives the login of its
+ * own default host, and that one would go to another.
+ */
+export function ghHost(apiOrigin) {
+    const host = new URL(apiOrigin).hostname;
+    return host === "api.github.com" ? "github.com" : host.replace(/^api\./, "");
+}
+/** Artifacts are kept through GitHub's public API only; a token of another host is not for it. */
+export function requirePublicApi(apiOrigin) {
+    if (new URL(apiOrigin).origin === "https://api.github.com")
+        return;
+    throw new CliError("config-invalid", `artifacts work with github.com only, and this repository's API is at ${new URL(apiOrigin).host}; its credential is not sent anywhere else`, { reason: "ARTIFACTS_NEED_GITHUB_COM" });
 }
 export function githubError(error) {
     if (error instanceof CliError)

@@ -28,6 +28,13 @@ export interface GitHubAccess {
     /** The write ledger (read-only use by `recover`, `status` and the write guards). */
     ledger: Ledger<OperationRecord>;
 }
+/**
+ * The host whose login `gh` gives for an API origin. Said each time: without it `gh` gives the login of its
+ * own default host, and that one would go to another.
+ */
+export declare function ghHost(apiOrigin: string): string;
+/** Artifacts are kept through GitHub's public API only; a token of another host is not for it. */
+export declare function requirePublicApi(apiOrigin: string): void;
 export declare function githubError(error: unknown): never;
 export declare function openGitHub(rt: Runtime, config: ComforgeConfig, commonDir: string, provider?: (config: ComforgeConfig) => string, ledgerFactory?: (config: ComforgeConfig) => Ledger<OperationRecord>): GitHubAccess;
 export interface GitHubAccessOptions {

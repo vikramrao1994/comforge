@@ -27,6 +27,7 @@ export interface BranchDiscovery {
 export declare function discoverBaseBranch(rt: Runtime, root: string, remote: string | null, options?: {
     override?: string;
     offline?: boolean;
+    outside?: boolean;
 }): BranchDiscovery;
 export interface LanguageDetection {
     readonly id: LanguageId;

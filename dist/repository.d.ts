@@ -19,6 +19,13 @@ export declare function primaryCheckoutOf(rt: Runtime, root: string): string | n
 /** "No local state" for an initiative, naming the primary checkout when this is a clone of one. */
 export declare function noLocalState(rt: Runtime, root: string, id: string, hint: string): never;
 export declare const sha256: (text: string) => string;
+/**
+ * Whether a configuration was read from a commit the CLI chose, not from the working tree. A credential
+ * goes to the API origin a configuration names, so a GitHub client opens for no other.
+ */
+export declare const isEstablished: (config: ComforgeConfig) => boolean;
+/** For an embedding host that holds the trusted configuration itself (it never reads one from a checkout). */
+export declare const establish: (config: ComforgeConfig) => ComforgeConfig;
 /** The trusted configuration: the committed file at `revision`, never the working tree. */
 export declare function trustedConfigAt(rt: Runtime, root: string, revision: string): {
     config: ComforgeConfig;
@@ -55,4 +62,44 @@ export declare function trustedBase(rt: Runtime, root: string, working: Comforge
     config: ComforgeConfig;
     digest: string;
 };
+/** The owner's own word, in the clone's Git configuration, which no commit can set. */
+export declare const CONFIRMED_BASE_KEY = "comforge.confirmedBase";
+/**
+ * Where the trusted base comes from, as last fetched. The base branch's own configuration always agrees
+ * with itself, so anybody who can push a branch could make one a base; the default branch of the clone's
+ * home remote is what only the owner's review changes.
+ *
+ * default-branch: it names this base. confirmed: the owner confirmed this base in the clone. differs: it names
+ * another, or has no valid configuration. unknown: which branch it is, is not known here.
+ */
+export type BaseSource = "default-branch" | "confirmed" | "differs" | "unknown";
+export declare function baseSource(rt: Runtime, root: string, named: {
+    remote: string;
+    baseBranch: string;
+}): {
+    source: BaseSource;
+    base: string;
+    defaultBranchNames: string | null;
+};
+/**
+ * For a server that has no working configuration to start from. First a base that the owner confirmed in
+ * this clone: the one the checkout's commit names, or the only one. Then the one that the home remote's
+ * default branch names. Either has to name itself. Null: nothing vouches. `ask`: the remote is asked for its
+ * default branch now, as before anything that uses a credential; without an answer nothing vouches.
+ */
+export declare function establishedBase(rt: Runtime, root: string, options?: {
+    ask?: boolean;
+}): {
+    config: ComforgeConfig;
+    ref: string;
+} | null;
+/**
+ * What a clone that does not know its remote's default branch can still read here: `main` of its remote, if
+ * that names itself. A guess, good for documents and local state. It is not established: no credential and
+ * no authority follows from it. Where the default branch is known, that decides: asked after
+ * `establishedBase` had no answer, another command can have learned it in between.
+ */
+export declare function assumedBase(rt: Runtime, root: string): ComforgeConfig | null;
+/** What the owner confirmed and the default branch, carried into a checkout made from this clone. */
+export declare function carryBase(rt: Runtime, from: string, to: string, remote: string): void;
 export declare const repositorySlug: (config: ComforgeConfig) => string;

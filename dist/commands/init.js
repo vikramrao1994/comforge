@@ -42,7 +42,7 @@ const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
 export function comforgeCommand(root, args, analyzers = []) {
     let pkg = {};
     try {
-        pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+        pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) ?? {};
     }
     catch { }
     const installed = ["dependencies", "devDependencies"].some((k) => isObject(pkg[k]) && pkg[k]["@comforge/cli"] !== undefined);
@@ -150,7 +150,31 @@ export function mergeConfig(current, proposed, pointer = "", changes = []) {
     }
     return { merged, changes };
 }
-async function planPolicies(root, detection, wanted, loader) {
+export const NEEDS_CARGO = "reading a Rust workspace starts cargo, which takes settings from the folder; run it yourself in a repository you trust";
+/** Where a remote is, by its host alone: everything else in an address can be a credential or a path. */
+export const publicUrl = (url) => {
+    if (url === "")
+        return "none";
+    const scp = /^[^\s/@:]+@([A-Za-z0-9.-]+):(?!:)/.exec(url);
+    if (scp)
+        return `an address on ${scp[1]}`;
+    if (/^(?:https?|ssh|git):\/\//i.test(url))
+        try {
+            const { hostname } = new URL(url);
+            if (/^[A-Za-z0-9.-]+$/.test(hostname))
+                return `an address on ${hostname}`;
+        }
+        catch { }
+    return /^(?:file:|[./~]|[A-Za-z]:[\\/])/.test(url)
+        ? "a path on this computer"
+        : "an address that is not shown";
+};
+export const ANALYZER_FAILED = "the analyzer could not read this repository's files; comforge architecture plan says more";
+const ANALYZERS = ["go", "typescript", "rust"];
+const analyzersOf = (detection) => ANALYZERS.filter((id) => detection.languages.some((l) => l.root && l.id === id));
+export const JAVASCRIPT_BY_HAND = "a starting policy is made from TypeScript, Go or Rust files; for JavaScript, write the domains by hand (the TypeScript analyzer reads .js files)";
+export const NOT_IN_GIT = "no source file is in Git yet, and only files in Git are read: git add them, then plan again";
+async function planPolicies(root, detection, wanted, loader, git, onlyGit) {
     const unavailable = (note) => wanted.map((kind) => ({
         kind,
         path: `comforge.${kind}.json`,
@@ -167,13 +191,14 @@ async function planPolicies(root, detection, wanted, loader) {
     }
     if (typeof v.scaffoldArchitecture !== "function")
         return unavailable(`the installed @comforge/validation has no policy scaffolds; it needs ${VALIDATION_VERSION} or later`);
-    const repo = v.openRepository(root);
-    const languages = detection.languages
-        .filter((l) => l.root && ["go", "typescript", "rust"].includes(l.id))
-        .map((l) => l.id);
-    const planned = wanted.map((k) => `comforge.${k}.json`);
+    const repo = v.openRepository(root, { git });
+    const languages = analyzersOf(detection);
+    const onlyOutsideGit = () => git(["ls-files"]).stdout.trim() === "" &&
+        git(["ls-files", "--others", "--exclude-standard", "--directory"]).stdout.trim() !== "";
     const out = [];
-    for (const kind of wanted) {
+    // Hygiene last: it protects the policies that are there or proposed, never one that has none here.
+    const order = [...wanted].sort((a, b) => Number(a === "hygiene") - Number(b === "hygiene"));
+    for (const kind of order) {
         const file = `comforge.${kind}.json`;
         if (fileExists(root, file)) {
             out.push({
@@ -185,18 +210,41 @@ async function planPolicies(root, detection, wanted, loader) {
             });
             continue;
         }
-        const scaffold = (kind === "architecture"
-            ? await v.scaffoldArchitecture(repo, languages)
-            : kind === "hygiene"
-                ? v.scaffoldHygiene(repo, languages, planned)
-                : v.scaffoldSecurity(repo, languages));
+        if (kind === "architecture" && onlyGit && languages.includes("rust")) {
+            out.push({ kind, path: file, state: "unsupported", written: false, notes: [NEEDS_CARGO] });
+            continue;
+        }
+        let scaffold;
+        try {
+            scaffold = (kind === "architecture"
+                ? await v.scaffoldArchitecture(repo, languages)
+                : kind === "hygiene"
+                    ? v.scaffoldHygiene(repo, languages, [
+                        ...out
+                            .filter((p) => p.state === "absent" || p.state === "exists")
+                            .map((p) => p.path),
+                        file,
+                    ])
+                    : v.scaffoldSecurity(repo, languages));
+        }
+        catch {
+            scaffold = { reason: ANALYZER_FAILED };
+        }
         out.push(scaffold.text === undefined
             ? {
                 kind,
                 path: file,
                 state: "unsupported",
                 written: false,
-                notes: [scaffold.reason ?? "not supported here"],
+                notes: [
+                    kind !== "architecture"
+                        ? (scaffold.reason ?? "not supported here")
+                        : languages.length === 0 && detection.languages.some((l) => l.id === "javascript")
+                            ? JAVASCRIPT_BY_HAND
+                            : languages.length > 0 && onlyOutsideGit()
+                                ? NOT_IN_GIT
+                                : (scaffold.reason ?? "not supported here"),
+                ],
             }
             : {
                 kind,
@@ -207,7 +255,7 @@ async function planPolicies(root, detection, wanted, loader) {
                 text: scaffold.text,
             });
     }
-    return out;
+    return wanted.map((k) => out.find((p) => p.kind === k));
 }
 // --- test-driven development (opt-in) ---------------------------------------------------------
 /**
@@ -239,7 +287,11 @@ function tddReport(current, proposal, chosen) {
     };
 }
 // --- init -------------------------------------------------------------------------------------
-export async function init(rt, options) {
+/**
+ * Everything `init` would propose, and the exact text it would write, without writing. One
+ * computation for `init` and `onboarding plan`, so the two cannot propose different files.
+ */
+export async function planInit(rt, options) {
     const repo = locateRepository(rt);
     const root = repo.root;
     const remote = readRemote(rt, root);
@@ -250,16 +302,13 @@ export async function init(rt, options) {
     const detection = detectRepository(root, options.languages ?? []);
     const validation = proposeValidation(root, detection);
     const tddProposal = proposeTddRunner(root, detection);
-    const analyzerLanguages = detection.languages
-        .filter((l) => l.root)
-        .map((l) => l.id)
-        .filter((id) => ["go", "typescript", "rust"].includes(id));
+    const analyzerLanguages = analyzersOf(detection);
     const analyzable = analyzerLanguages.length > 0;
     const wanted = options.policies === "recommended"
         ? ["architecture", "hygiene", "security"]
         : [...(options.policies ?? [])];
     const policies = wanted.length
-        ? await planPolicies(root, detection, wanted, options.validationLoader)
+        ? await planPolicies(root, detection, wanted, options.validationLoader, (args) => gitRun(rt, root, args), options.onlyGit ?? false)
         : [];
     const present = (kind) => fileExists(root, `comforge.${kind}.json`) ||
         policies.some((p) => p.kind === kind && p.state === "absent");
@@ -280,7 +329,7 @@ export async function init(rt, options) {
     if (commands.some((c) => c.run[0] === "npx"))
         notes.push("the comforge checks run through npx with exact versions and install scripts off; npx fetches them from the registry without a lockfile's integrity check. A package.json with @comforge/cli and @comforge/validation pinned (and its lockfile) checks integrity and also enables the MCP server and the tool-call hook");
     if (!remote.repository)
-        notes.push(`no GitHub remote detected (${remote.name ?? "no remote"}: ${remote.url || "none"}); set repository.owner and repository.name`);
+        notes.push(`no GitHub remote detected (${remote.name ?? "no remote"}: ${publicUrl(remote.url)}); set repository.owner and repository.name`);
     if (validation.commands.length === 0)
         notes.push("no test command detected; validation fails closed until validation.commands is configured");
     const reportDir = fileExists(root, "docs") ? "docs/comforge" : "comforge-reports";
@@ -296,7 +345,15 @@ export async function init(rt, options) {
     const text = stableJson(config);
     parseConfig(text, "the proposed configuration"); // never propose what the schema refuses
     const file = path.join(root, CONFIG_FILE);
-    const currentText = existsSync(file) ? readFileSync(file, "utf8") : null;
+    let currentText = null;
+    if (existsSync(file))
+        try {
+            currentText = readFileSync(file, "utf8");
+        }
+        catch {
+            // Something is there that is no readable file (a directory): not valid, and never replaced.
+            currentText = "";
+        }
     let current = null;
     try {
         if (currentText !== null) {
@@ -316,6 +373,33 @@ export async function init(rt, options) {
         ? mergeConfig(current, JSON.parse(text))
         : null;
     const additions = merge?.changes.filter((c) => c.kind === "add") ?? [];
+    return {
+        root,
+        remote,
+        branch,
+        detection,
+        validation,
+        tddProposal,
+        analyzable,
+        wanted,
+        policies,
+        notes,
+        config,
+        text,
+        file,
+        currentText,
+        current,
+        state,
+        merge,
+        additions,
+        /** What `--write` leaves in comforge.config.json; null when it writes nothing there. */
+        writes: state === "absent" ? text : merge && additions.length > 0 ? stableJson(merge.merged) : null,
+    };
+}
+export async function init(rt, options) {
+    const planned = await planInit(rt, options);
+    const { root, remote, branch, detection, validation, tddProposal, analyzable, wanted } = planned;
+    const { policies, notes, config, text, file, currentText, current, state, merge, additions } = planned;
     const recommendations = [
         ...validation.recommendations,
         ...(analyzable &&

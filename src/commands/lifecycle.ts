@@ -23,6 +23,7 @@ import { canonical } from "../json.ts";
 import { specificationProtocol } from "../protocols.ts";
 import { provision } from "../provision.ts";
 import {
+  carryBase,
   checkoutDir,
   checkoutParent,
   fetchBase,
@@ -284,6 +285,7 @@ function createCheckout(
   try {
     git(rt, checkout, ["remote", "set-url", remote, remoteUrl]);
     git(rt, checkout, ["config", "--local", PRIMARY_CHECKOUT_KEY, repo.root]);
+    carryBase(rt, repo.root, checkout, remote);
     for (const branch of options.fetch)
       git(rt, checkout, [
         "fetch",
@@ -702,7 +704,7 @@ export async function revise(
   options: { pr: number; reviewedHead?: string; provision?: boolean },
 ): Promise<CommandResult> {
   const { rt } = ctx;
-  const working = ctx.working();
+  const working = trustedBase(rt, ctx.repo.root, ctx.working()).config;
   const pull = await ctx.github(working).evidence.getPullRequest(options.pr).catch(githubError);
   const id =
     initiativeFromBranch(pull.head.ref, working)?.id ??
@@ -1785,7 +1787,7 @@ export async function cleanup(
   const { rt, repo } = ctx;
   let id = options.target;
   if (/^\d+$/.test(options.target)) {
-    const working = ctx.working();
+    const working = trustedBase(rt, repo.root, ctx.working()).config;
     const pull = await ctx
       .github(working)
       .evidence.getPullRequest(Number(options.target))

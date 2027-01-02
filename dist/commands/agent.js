@@ -8,7 +8,7 @@ import { writeLedgerDir } from "../github.js";
 import { classifyIntent, DEFAULT_INTENTS, intentClasses, ticketsIn, } from "../intent.js";
 import { locateRepository } from "../repository.js";
 import { checkManifest, routeTask } from "../routing.js";
-import { childEnv, gitRun } from "../runtime.js";
+import { childEnv, gitRun, guardedRuntime } from "../runtime.js";
 import { openState } from "../state.js";
 /**
  * This package's version. A literal on purpose: reading package.json when the module loads fails
@@ -16,7 +16,7 @@ import { openState } from "../state.js";
  * tooling sets it in each version PR (tooling/release/packages.ts `versionConstant`), and
  * test/version.test.ts fails when it differs from package.json.
  */
-export const PACKAGE_VERSION = "0.31.0";
+export const PACKAGE_VERSION = "0.32.0";
 /** What each command does, for `--help`, `capabilities` and documentation. One table, one truth. */
 export const COMMANDS = [
     {
@@ -28,8 +28,8 @@ export const COMMANDS = [
     },
     {
         name: "agent",
-        usage: "agent install --client claude-code|codex|opencode [--mcp] [--toolset NAME] [--offline] [--hooks [--mode off|observe|enforce] [--tdd-mode off|observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C,D]] [--write] [--force] | agent hooks <status|check|uninstall> [--client claude-code|codex|opencode] [--scope project|local] [--write] [--force] | agent hooks evaluate [--client claude-code|codex|opencode] --mode MODE [--tdd-mode MODE] [--fail-closed] [--github-servers A,B] [--other-servers C,D] [--event FILE]",
-        summary: "Plan (or write) the agent integration: task-shaped skills, with --mcp a comforge entry in .mcp.json, and with --hooks an opt-in tool-call hook (Claude Code and Codex PreToolUse, an OpenCode plugin) that denies direct git push, GitHub writes and package publication before they run (observe by default; enforce explicitly). hooks status/check/uninstall inspect, test and remove only Comforge's own entry; evaluate shows the decision for one event.",
+        usage: "agent install --client claude-code|codex|opencode [--mcp] [--toolset NAME] [--offline] [--hooks [--mode off|observe|enforce] [--tdd-mode off|observe|enforce] [--fail-closed] [--scope project|local] [--github-servers A,B] [--other-servers C,D]] [--write] [--force] | agent hooks <status|check|uninstall> [--client claude-code|codex|opencode] [--scope project|local] [--write] [--force] | agent skills <status|update|uninstall> --client claude-code|codex|opencode [--keep A,B] [--merge A,B] [--replace A,B] [--write] | agent hooks evaluate [--client claude-code|codex|opencode] --mode MODE [--tdd-mode MODE] [--fail-closed] [--github-servers A,B] [--other-servers C,D] [--event FILE]",
+        summary: "Plan (or write) the agent integration: task-shaped skills, with --mcp a comforge entry in .mcp.json, and with --hooks an opt-in tool-call hook (Claude Code and Codex PreToolUse, an OpenCode plugin) that denies direct git push, GitHub writes and package publication before they run (observe by default; enforce explicitly). hooks status/check/uninstall inspect, test and remove only Comforge's own entry; evaluate shows the decision for one event. skills compares the installed skills with this version: unedited ones can be updated or removed, an edited one is kept until --keep, --merge or --replace names it.",
         writes: "repository files, only with --write",
         dryRunByDefault: true,
     },
@@ -52,6 +52,20 @@ export const COMMANDS = [
         usage: "context [--task TEXT] | context --initiative TICKET[.phase] [--expand LIST] [--known DIGEST] | context check",
         summary: "The one routing category a task matches; or one initiative's resume brief: state, blockers and the next step in one read.",
         writes: "none",
+        dryRunByDefault: false,
+    },
+    {
+        name: "onboarding",
+        usage: "onboarding inspect | onboarding plan --profile assurance|connected|factory|minimal|custom [--capabilities A,B] [--agents A,B] [--language LIST] [--base-branch NAME] [--ask-remote] [--offline] | onboarding plan --from RECEIPT|- | onboarding apply (--plan FILE|- | --expect-digest HEX with the plan's choices) [--execute]",
+        summary: "One reviewed setup plan over init, agent install and doctor. inspect says what is here, what is in force and which profile fits. plan lists every file as add, keep, suggest or conflict, with a digest over the repository, its inputs and the choices; no network unless --ask-remote. Beside it, guide says what this session can write, the status, the one next command and a receipt that plan --from takes in another session. apply computes the plan again and writes only when nothing changed, all files or none. It keeps existing values and edited files, and never installs, commits, grants or starts anything.",
+        writes: "repository files, only apply with --execute",
+        dryRunByDefault: true,
+    },
+    {
+        name: "orient",
+        usage: "orient --task TEXT",
+        summary: "What an agent needs before it starts, in one bounded read (about 2,000 estimated tokens at most): the kind of task, pointers to committed decisions and files with their freshness, what may be written here, the ticket's state, the skills to open, what is missing, a handoff block and the next step. Local; starts nothing.",
+        writes: "none (the derived knowledge index may refresh)",
         dryRunByDefault: false,
     },
     {
@@ -478,7 +492,9 @@ export const resolvesNextToCli = (specifier) => {
         return false;
     }
 };
-export async function doctor(rt, options = {}) {
+export async function doctor(given, options = {}) {
+    // Asked not to use the network, Git gets none, and no program of the folder either.
+    const rt = options.offline ? guardedRuntime(given) : given;
     const checks = [];
     let trustedText = null;
     let trustedChanged = [];
@@ -533,6 +549,8 @@ export async function doctor(rt, options = {}) {
             add("credential", rt.env[source.variable] ? "pass" : "warn", rt.env[source.variable]
                 ? `${source.variable} is set (value not shown)`
                 : `${source.variable} is not set; GitHub commands will refuse`);
+        else if (options.offline)
+            add("credential", "warn", "gh is asked only without --offline");
         else {
             const gh = rt.run("gh", ["auth", "status"], { cwd: root, env: childEnv(rt.env) });
             add("credential", gh.status === 0 ? "pass" : "warn", gh.status === 0

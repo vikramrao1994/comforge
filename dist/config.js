@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { CliError, fail } from "./errors.js";
 import { canonical } from "./json.js";
+import { isOrdinary, readOrdinary } from "./ordinary.js";
 import { RUNNER_KINDS, TDD_MODES } from "./tdd/policy.js";
 import { TASK_TYPE, TRISTATE } from "./tdd/recommend.js";
 /**
@@ -651,9 +651,13 @@ export function readWorkingConfig(root) {
     const file = path.join(root, CONFIG_FILE);
     let text;
     try {
-        text = readFileSync(file, "utf8");
+        text = readOrdinary(file);
     }
     catch {
+        if (!isOrdinary(file))
+            throw new CliError("config-invalid", `${CONFIG_FILE} is no ordinary file, and is not read`, {
+                root,
+            });
         throw new CliError("config-missing", `no ${CONFIG_FILE} in ${root}; run comforge init`, {
             root,
         });

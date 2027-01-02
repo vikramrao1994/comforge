@@ -315,5 +315,67 @@ export const ADOPTION_CAPABILITIES: readonly AdoptionCapability[] = [
   },
 ];
 
+/**
+ * The three ways in (issue #241). A path is a starting point, not a product and not a permission:
+ * `comforge onboarding plan --profile <id>` proposes its files, and each later path keeps what an
+ * earlier one set up. Which capabilities a path plans is `PROFILE_CAPABILITIES` (onboardingPlan.ts).
+ */
+export interface AdoptionPath {
+  readonly id: "assurance" | "connected" | "factory";
+  readonly label: string;
+  readonly summary: string;
+  readonly capabilities: readonly CapabilityId[];
+}
+export const ADOPTION_PATHS: readonly AdoptionPath[] = [
+  {
+    id: "assurance",
+    label: "Assurance",
+    summary:
+      "Check this repository: its own validation commands, architecture, hygiene and security rules. No coding agent needed.",
+    capabilities: ["validation", "architecture", "hygiene", "security"],
+  },
+  {
+    id: "connected",
+    label: "Connected agents",
+    summary:
+      "Assurance, and your agent gets skills, the repository's decisions and a read-only MCP server.",
+    capabilities: [
+      "validation",
+      "architecture",
+      "hygiene",
+      "security",
+      "agent-skills",
+      "knowledge",
+      "mcp",
+    ],
+  },
+  {
+    id: "factory",
+    label: "Software factory",
+    summary:
+      "Connected agents, and governed delivery: specifications, isolated checkouts and pull requests, each write authorized by the owner.",
+    capabilities: [
+      "validation",
+      "architecture",
+      "hygiene",
+      "security",
+      "agent-skills",
+      "knowledge",
+      "mcp",
+      "governed-delivery",
+    ],
+  },
+];
+
+/** Commands a generated prompt names only once their version is on npm. */
+export const ADOPTION_COMMANDS: readonly {
+  readonly id: "audit" | "onboarding" | "orient";
+  readonly requires: Readonly<Record<string, string>>;
+}[] = [
+  { id: "audit", requires: { [CLI]: "0.29.0" } },
+  { id: "onboarding", requires: { [CLI]: "0.32.0" } },
+  { id: "orient", requires: { [CLI]: "0.32.0" } },
+];
+
 export const capability = (id: CapabilityId): AdoptionCapability =>
   ADOPTION_CAPABILITIES.find((c) => c.id === id) as AdoptionCapability;

@@ -18,7 +18,7 @@ import { openContext } from "./context.ts";
 import { fail } from "./errors.ts";
 import { githubError } from "./github.ts";
 import { specificationProtocol } from "./protocols.ts";
-import type { Repository } from "./repository.ts";
+import { establish, type Repository } from "./repository.ts";
 import type { Runtime } from "./runtime.ts";
 
 /** An attachment's destination (structurally `@comforge/artifacts`' `Target`). */
@@ -129,7 +129,8 @@ export async function artifactAttachGrant(
   reason?: string;
 }> {
   const ctx = openContext(rt, repo ? { repository: repo } : {});
-  const evidence = ctx.github(trusted).evidence;
+  // The caller read it from the trusted base: `artifacts attach` here, the host's own binding over MCP.
+  const evidence = ctx.github(establish(trusted)).evidence;
   const spec = specificationProtocol(trusted);
   if (!spec)
     return fail("config-invalid", "owner-grant artifact writes need a specification section");

@@ -254,4 +254,47 @@ export const ADOPTION_CAPABILITIES = [
         docs: "docs/concepts/test-driven-development.md",
     },
 ];
+export const ADOPTION_PATHS = [
+    {
+        id: "assurance",
+        label: "Assurance",
+        summary: "Check this repository: its own validation commands, architecture, hygiene and security rules. No coding agent needed.",
+        capabilities: ["validation", "architecture", "hygiene", "security"],
+    },
+    {
+        id: "connected",
+        label: "Connected agents",
+        summary: "Assurance, and your agent gets skills, the repository's decisions and a read-only MCP server.",
+        capabilities: [
+            "validation",
+            "architecture",
+            "hygiene",
+            "security",
+            "agent-skills",
+            "knowledge",
+            "mcp",
+        ],
+    },
+    {
+        id: "factory",
+        label: "Software factory",
+        summary: "Connected agents, and governed delivery: specifications, isolated checkouts and pull requests, each write authorized by the owner.",
+        capabilities: [
+            "validation",
+            "architecture",
+            "hygiene",
+            "security",
+            "agent-skills",
+            "knowledge",
+            "mcp",
+            "governed-delivery",
+        ],
+    },
+];
+/** Commands a generated prompt names only once their version is on npm. */
+export const ADOPTION_COMMANDS = [
+    { id: "audit", requires: { [CLI]: "0.29.0" } },
+    { id: "onboarding", requires: { [CLI]: "0.32.0" } },
+    { id: "orient", requires: { [CLI]: "0.32.0" } },
+];
 export const capability = (id) => ADOPTION_CAPABILITIES.find((c) => c.id === id);

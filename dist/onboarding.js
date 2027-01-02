@@ -9,13 +9,23 @@ import path from "node:path";
 import { childEnv, gitRun } from "./runtime.js";
 const REMOTE_TIMEOUT_MS = 15_000;
 /** Asks the remote which branch its HEAD names (`git ls-remote --symref`), without credentials prompts. */
-function askRemote(rt, root, remote) {
-    const r = rt.run("git", ["ls-remote", "--symref", remote, "HEAD"], {
-        cwd: root,
+function askRemote(rt, root, remote, outside = false) {
+    // From outside, the folder's settings have no part in it: only its address is taken, and a relative one is
+    // the folder's own neighbour.
+    const url = outside
+        ? gitRun(rt, root, ["config", "--local", "--get", `remote.${remote}.url`]).stdout.trim()
+        : "";
+    const address = /^\.{1,2}\//.test(url) ? path.resolve(root, url) : url;
+    if (outside && (!address || address.startsWith("-")))
+        return { branch: null, empty: false, error: `${remote} has no usable address` };
+    const r = rt.run("git", ["ls-remote", "--symref", outside ? address : remote, "HEAD"], {
+        cwd: outside ? path.parse(root).root : root,
         env: {
             ...childEnv(rt.env),
             GIT_TERMINAL_PROMPT: "0",
             GIT_ASKPASS: "true",
+            // Never a transport that is a command (ext::), whatever the folder's own settings allow.
+            GIT_ALLOW_PROTOCOL: rt.env.GIT_ALLOW_PROTOCOL ?? "https:http:ssh:git:file",
             SSH_ASKPASS: "true",
             // Never wait for a password or a host-key prompt (a caller's own ssh command is kept).
             GIT_SSH_COMMAND: rt.env.GIT_SSH_COMMAND ?? "ssh -o BatchMode=yes -o ConnectTimeout=10",
@@ -42,7 +52,7 @@ export function discoverBaseBranch(rt, root, remote, options = {}) {
         return r.status === 0 ? r.stdout.trim() || null : null;
     };
     const asked = remote && !options.offline
-        ? askRemote(rt, root, remote)
+        ? askRemote(rt, root, remote, options.outside)
         : {
             branch: null,
             empty: false,
@@ -220,7 +230,7 @@ export function proposeValidation(root, detection) {
     if (exists(root, "package.json")) {
         let pkg = {};
         try {
-            pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+            pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) ?? {};
         }
         catch {
             recommendations.push("package.json is not valid JSON; its scripts were not read");
@@ -289,7 +299,7 @@ export function proposeTddRunner(root, detection) {
     if (existsSync(path.join(root, "package.json"))) {
         let pkg = {};
         try {
-            pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+            pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) ?? {};
         }
         catch {
             return unsupported("package.json is not valid JSON; no runner was read", ["package.json"]);

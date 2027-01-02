@@ -10,7 +10,7 @@ import { githubError } from "../github.js";
 import { canonical } from "../json.js";
 import { specificationProtocol } from "../protocols.js";
 import { provision } from "../provision.js";
-import { checkoutDir, checkoutParent, fetchBase, initiativeFromBranch, noLocalState, PRIMARY_CHECKOUT_KEY, parseInitiative, trustedBase, } from "../repository.js";
+import { carryBase, checkoutDir, checkoutParent, fetchBase, initiativeFromBranch, noLocalState, PRIMARY_CHECKOUT_KEY, parseInitiative, trustedBase, } from "../repository.js";
 import { childEnv, git, gitOk, gitRun } from "../runtime.js";
 import { nowIso, stateDir, } from "../state.js";
 import { excusals, finalFindings, initialState, nextAction, policyProblems, resolveMode, tddSummary, } from "../tdd/policy.js";
@@ -197,6 +197,7 @@ function createCheckout(ctx, trusted, checkout, options) {
     try {
         git(rt, checkout, ["remote", "set-url", remote, remoteUrl]);
         git(rt, checkout, ["config", "--local", PRIMARY_CHECKOUT_KEY, repo.root]);
+        carryBase(rt, repo.root, checkout, remote);
         for (const branch of options.fetch)
             git(rt, checkout, [
                 "fetch",
@@ -531,7 +532,7 @@ export async function adoptedInitiative(ctx, pr, headRef) {
 // --- revise -----------------------------------------------------------------------------
 export async function revise(ctx, options) {
     const { rt } = ctx;
-    const working = ctx.working();
+    const working = trustedBase(rt, ctx.repo.root, ctx.working()).config;
     const pull = await ctx.github(working).evidence.getPullRequest(options.pr).catch(githubError);
     const id = initiativeFromBranch(pull.head.ref, working)?.id ??
         (await adoptedInitiative(ctx, options.pr, pull.head.ref)) ??
@@ -1463,7 +1464,7 @@ export async function cleanup(ctx, options) {
     const { rt, repo } = ctx;
     let id = options.target;
     if (/^\d+$/.test(options.target)) {
-        const working = ctx.working();
+        const working = trustedBase(rt, repo.root, ctx.working()).config;
         const pull = await ctx
             .github(working)
             .evidence.getPullRequest(Number(options.target))

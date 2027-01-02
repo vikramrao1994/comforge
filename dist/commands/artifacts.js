@@ -11,6 +11,7 @@ import path from "node:path";
 import { artifactAttachGrant, artifactBatchDigest } from "../artifactBatch.js";
 import { readWorkingConfig } from "../config.js";
 import { CliError, fail } from "../errors.js";
+import { requirePublicApi } from "../github.js";
 import { locateRepository, repositorySlug, trustedBase } from "../repository.js";
 import { childEnv } from "../runtime.js";
 /**
@@ -136,12 +137,16 @@ export async function artifactReader(rt, loader) {
     const A = await loadArtifacts(loader);
     const repo = locateRepository(rt);
     const trusted = trustedBase(rt, repo.root, readWorkingConfig(repo.root)).config;
+    requirePublicApi(trusted.repository.apiOrigin);
     const repository = repositorySlug(trusted);
     const source = trusted.security.credentials;
     const token = async () => {
         if (source.source === "env")
             return rt.env[source.variable] ?? fail("credential-missing", `${source.variable} is not set`);
-        const r = rt.run("gh", ["auth", "token"], { cwd: rt.cwd, env: childEnv(rt.env) });
+        const r = rt.run("gh", ["auth", "token", "--hostname", "github.com"], {
+            cwd: rt.cwd,
+            env: childEnv(rt.env),
+        });
         if (r.status !== 0 || !r.stdout.trim())
             fail("credential-missing", "gh has no login (gh auth login)");
         return r.stdout.trim();
@@ -215,12 +220,16 @@ export async function artifacts(rt, o) {
     const working = readWorkingConfig(repo.root);
     // Capabilities and trusted publishers come from the base revision, never the working tree.
     const trusted = trustedBase(rt, repo.root, working).config;
+    requirePublicApi(trusted.repository.apiOrigin);
     const repository = repositorySlug(trusted);
     const source = trusted.security.credentials;
     const token = async () => {
         if (source.source === "env")
             return rt.env[source.variable] ?? fail("credential-missing", `${source.variable} is not set`);
-        const r = rt.run("gh", ["auth", "token"], { cwd: rt.cwd, env: childEnv(rt.env) });
+        const r = rt.run("gh", ["auth", "token", "--hostname", "github.com"], {
+            cwd: rt.cwd,
+            env: childEnv(rt.env),
+        });
         if (r.status !== 0 || !r.stdout.trim())
             fail("credential-missing", "gh has no login (gh auth login)");
         return r.stdout.trim();

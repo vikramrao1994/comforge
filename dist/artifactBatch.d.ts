@@ -1,6 +1,6 @@
 import { type Authorized } from "./authorization.ts";
 import type { ComforgeConfig } from "./config.ts";
-import type { Repository } from "./repository.ts";
+import { type Repository } from "./repository.ts";
 import type { Runtime } from "./runtime.ts";
 /** An attachment's destination (structurally `@comforge/artifacts`' `Target`). */
 export interface BatchTarget {

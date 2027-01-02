@@ -13,6 +13,7 @@ import { openContext } from "./context.js";
 import { fail } from "./errors.js";
 import { githubError } from "./github.js";
 import { specificationProtocol } from "./protocols.js";
+import { establish } from "./repository.js";
 /** The schema of the digest a `publish-artifacts` grant binds (`batch`). */
 export const ARTIFACT_BATCH_SCHEMA = "comforge-artifact-batch/v1";
 /**
@@ -73,7 +74,8 @@ function specificationHint(body) {
  */
 export async function artifactAttachGrant(rt, repo, trusted, target, batch, options) {
     const ctx = openContext(rt, repo ? { repository: repo } : {});
-    const evidence = ctx.github(trusted).evidence;
+    // The caller read it from the trusted base: `artifacts attach` here, the host's own binding over MCP.
+    const evidence = ctx.github(establish(trusted)).evidence;
     const spec = specificationProtocol(trusted);
     if (!spec)
         return fail("config-invalid", "owner-grant artifact writes need a specification section");

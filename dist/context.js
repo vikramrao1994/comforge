@@ -3,7 +3,7 @@ import { readWorkingConfig } from "./config.js";
 import { fail } from "./errors.js";
 import { openGitHub } from "./github.js";
 import { resolveHost } from "./host.js";
-import { locateRepository, noLocalState, trustedConfigAt } from "./repository.js";
+import { isEstablished, locateRepository, noLocalState, trustedConfigAt, } from "./repository.js";
 import { openState } from "./state.js";
 export function openContext(rt, options = {}) {
     const repo = options.repository ?? locateRepository(rt);
@@ -21,6 +21,8 @@ export function openContext(rt, options = {}) {
             return working;
         },
         github: (trusted) => {
+            if (!isEstablished(trusted))
+                fail("untrusted-config-change", "a GitHub client opens only for the configuration on the trusted base");
             const key = JSON.stringify(trusted.repository) +
                 JSON.stringify(trusted.security) +
                 JSON.stringify(trusted.state);

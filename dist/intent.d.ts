@@ -2,10 +2,10 @@ import { z } from "zod";
 /**
  * Task intent: which kind of engineering task a request is, and where an agent should start.
  *
- * Deterministic and local: whole-phrase cues and bounded regular-expression patterns per class,
- * scored and ranked, with explicit mixed, ambiguous and unclassified outcomes. No model or
- * embedding call, and no confidence is a probability: `high` and `low` describe the margin
- * between scores, nothing more. It recommends; it never grants, never selects a tool for the
+ * Deterministic and local: whole-phrase cues and bounded regular-expression patterns per class, and a
+ * fixed table of word weights over them (`intentWords.ts`), with explicit mixed, ambiguous and
+ * unclassified outcomes. No model or embedding call, and no confidence is a probability: `high` and
+ * `low` describe the margin between scores, nothing more. It recommends; it never grants, never selects a tool for the
  * agent, and never turns a read into a write. A repository may add cues and patterns, replace a
  * class's entry points, or add classes through the `intents` section of its routing manifest.
  *
@@ -93,11 +93,16 @@ export interface IntentResult {
     /** Always present: what to do when Comforge is not the right entry point. */
     fallback: string;
 }
+/** The supplied patterns that were stopped for this task, and so say nothing about it. */
+export declare function unansweredPatterns(task: string, classes: Record<string, IntentClass>): string[];
+/** How many of the shipped cues and patterns match, for each class: evidence the word table weighs. */
+export declare function ruleHits(task: string): Record<string, number>;
+/** The lead the likeliest class needs over the next: below it the answer is "not sure", never a guess. */
+export declare const WORD_MARGIN = 0.2;
 /**
- * Classifies a task. A cue scores its word count, a pattern 2. The top class wins with more than
- * 1.5 times the next class's score. A close pair that is genuinely complementary (decision
- * history with code, for example) is "mixed" and gets both entry points in order; any other
- * close pair is ambiguous, with no recommendation.
+ * Classifies a task. What the repository's own cues say comes first: they were written for it. Then two
+ * asks in one request that belong together are "mixed", with both entry points in order. Everything else
+ * is weighed by its words; where two classes are close there is no recommendation.
  */
 export declare function classifyIntent(task: string, classes?: Record<string, IntentClass>, availability?: Availability): IntentResult;
 /** Ticket-like ids named in a task (for a bounded local state lookup), at most three. */
