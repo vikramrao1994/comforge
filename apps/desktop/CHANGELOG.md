@@ -6,6 +6,23 @@ One section per released version, newest first. The release intent
 ([`release.json`](release.json)) names the version a merge to `main` releases; its section here is
 required before that release starts ([release](../../docs/guides/dispatcher-desktop.md#release)).
 
+## 0.1.16
+
+Setting up a repository (issue #241). A developer preview, like 0.1.15.
+
+- **If you update from 0.1.13 or earlier**, stop every dispatcher on this computer first, in Studio and
+  in a terminal, and let no agent work ([why](#0114)). From 0.1.14 this is not needed.
+- **The bundled engine** is CLI 0.32.0 with dispatcher 0.10.0 and validation 0.8.0. Only the CLI is new.
+- **Overview › Setup steps** sets a repository up in four stages: Discover, Configure, Connect and Verify.
+  You choose assurance, connected agents or a software factory, and see every file first.
+- **One plan.** Nothing is written before you confirm it in a system dialog. If the folder changed since,
+  the plan is made again. Your own files are kept, and what needs your decision is listed.
+- **Where the setup stands** is said: a local draft, or on the base branch; and how to go on in a terminal.
+- **Security.** The engine no longer sends a GitHub token to an address that a branch names by itself. If two
+  branches claim to be the trusted base, new governed work waits until you confirm one
+  ([how](../../docs/getting-started/onboarding.md#when-two-branches-claim-to-be-the-base)).
+- No permission, timer or network request was added to the window.
+
 ## 0.1.15
 
 Reports about a repository's own models (issue #236). A developer preview, like 0.1.14.

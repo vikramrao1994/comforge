@@ -6,7 +6,7 @@
       "name": "comforge-desktop",
       "dependencies": {
         "@comforge/artifacts": "0.2.1",
-        "@comforge/cli": "0.31.0",
+        "@comforge/cli": "0.32.0",
         "@comforge/dispatch": "0.10.0",
         "@comforge/knowledge": "0.1.2",
         "@comforge/validation": "0.8.0",
@@ -59,7 +59,7 @@
 
     "@comforge/artifacts": ["@comforge/artifacts@0.2.1", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-Pxv52U+rNXC//r9QWQn0Z8zGlbDJoRSTwCljTHookudMN96lWOBF9J04WLrbG+Mc78XNLzl/4Y6PTI63v1sDyg=="],
 
-    "@comforge/cli": ["@comforge/cli@0.31.0", "", { "dependencies": { "@comforge/core": "0.6.0", "@comforge/github": "0.9.0", "@comforge/ledger": "0.1.1", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/artifacts": "0.2.1", "@comforge/dispatch": "0.10.0", "@comforge/knowledge": "0.1.2", "@comforge/validation": "0.8.0", "@comforge/verification": "0.2.0" }, "optionalPeers": ["@comforge/artifacts", "@comforge/dispatch", "@comforge/knowledge", "@comforge/validation", "@comforge/verification"], "bin": { "comforge": "dist/cli.js", "comforge-hook": "dist/hook.js" } }, "sha512-XrDNOybkGoX1txWj7cLE8lUd/6hb4iqrKWXuWIodBzXgBfMyBnIKlBsoBD6Qkyx49MCX11wNL4ujUB3oQ+FMTw=="],
+    "@comforge/cli": ["@comforge/cli@0.32.0", "", { "dependencies": { "@comforge/core": "0.6.0", "@comforge/github": "0.9.0", "@comforge/ledger": "0.1.1", "zod": "^4.6.6" }, "peerDependencies": { "@comforge/artifacts": "0.2.1", "@comforge/dispatch": "0.10.0", "@comforge/knowledge": "0.1.2", "@comforge/validation": "0.8.0", "@comforge/verification": "0.2.0" }, "optionalPeers": ["@comforge/artifacts", "@comforge/dispatch", "@comforge/knowledge", "@comforge/validation", "@comforge/verification"], "bin": { "comforge": "dist/cli.js", "comforge-hook": "dist/hook.js" } }, "sha512-dmWTUsENqyhNz3EIPq2kOTXiIiJK0dNAjA58FzQNHb1lwV3DAAPDlGHzPCxIvmAbce9d/RgkhW9bEvIsjvO+Rw=="],
 
     "@comforge/core": ["@comforge/core@0.6.0", "", { "dependencies": { "zod": "^4.6.6" } }, "sha512-ODruDYn1HFKJ6Kn9T+n+zUog5Mz09YQv+GLTguYPSCRekXWIWkX4Yj0e/yOt7VREt2KUYTs+T1KVcxnZu9tQ6g=="],
 

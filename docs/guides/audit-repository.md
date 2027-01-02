@@ -12,7 +12,7 @@ npx comforge audit run --plan-id aud-plan-…
 ## Before you begin
 
 - **Runtime:** Node.js 22.18 or later, or Bun 1.4 or later; Git; macOS or Linux.
-- **Packages:** `@comforge/cli` 0.31.0 (published). The architecture, hygiene and security checks also need
+- **Packages:** `@comforge/cli` 0.32.0 (published). The architecture, hygiene and security checks also need
   `@comforge/validation`; a deep audit and a handoff need `@comforge/dispatch` 0.9.0.
 - **Repository:** any Git repository with a commit. No Comforge configuration is needed; checks that
   need one say so.

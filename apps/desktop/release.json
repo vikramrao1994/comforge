@@ -1,13 +1,14 @@
 {
   "schema": "comforge-desktop-release-intent/v1",
-  "version": "0.1.15",
-  "summary": "The Verification section also opens reports about models that a repository brings itself, with the guards that each one needs.",
+  "version": "0.1.16",
+  "summary": "Set up a repository in four stages, with one plan that you read before anything is written.",
   "changes": [
     "If you update from 0.1.13 or earlier: stop every dispatcher on this computer, in Studio and in a terminal, and wait until no agent works. From 0.1.14 this is not needed.",
-    "The bundled engine is CLI 0.31.0 with dispatcher 0.10.0 and validation 0.8.0. Only the CLI is new.",
-    "Repository, Verification: open the report of comforge verification check --scope consumer. For each of the repository's own models it shows the answer, the bounds, what is taken for granted, and which guards are needed, redundant or not as declared.",
-    "It names the models that were not asked in that run, and says that the names and bounds are the repository's own words and that Studio does not check the report's digests.",
-    "A counterexample lists its first 500 steps, so that a very long one stays quick to open. The step buttons still reach all of them.",
-    "Studio still does not run the model checker. No permission, timer or network request was added."
+    "The bundled engine is CLI 0.32.0 with dispatcher 0.10.0 and validation 0.8.0. Only the CLI is new.",
+    "Overview, Setup steps: Discover, Configure, Connect and Verify. You choose assurance, connected agents or a software factory, and see every file before it is written.",
+    "Nothing is written before you confirm the plan in a system dialog. If the folder changed since, Studio makes the plan again instead of writing. Your own files are kept.",
+    "It says whether the setup is a local draft or on the base branch, and how to go on in a terminal.",
+    "Security: the engine no longer sends a GitHub token to an address that a branch names by itself. Two branches that both claim to be the trusted base wait for your decision.",
+    "No permission, timer or network request was added to the window."
   ]
 }

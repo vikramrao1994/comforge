@@ -90,7 +90,9 @@ onBeforeUnmount(() => {
     <p class="mt-3 text-sm text-muted">{{ integrated ? "This connects your agent." : "Your agent uses the comforge command directly." }} To only check a repository, or to govern deliveries, choose another path. You decide every permission.</p>
     <details class="mt-4 text-sm" :open="failed || undefined">
       <summary class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-highlighted">Read the prompt first</summary>
-      <pre class="code-surface mt-2 max-h-80 overflow-auto rounded-lg p-4 font-mono text-xs whitespace-pre-wrap" tabindex="0" aria-label="Setup prompt" data-testid="setup-prompt">{{ prompt }}</pre>
+      <!-- The document is measured (check-output): this text comes with the script that the button needs anyway. -->
+      <pre v-if="mounted" class="code-surface mt-2 max-h-80 overflow-auto rounded-lg p-4 font-mono text-xs whitespace-pre-wrap" tabindex="0" aria-label="Setup prompt" data-testid="setup-prompt">{{ prompt }}</pre>
+      <p v-else class="mt-2 text-muted">The whole prompt is on <NuxtLink to="/start" class="underline">the setup page</NuxtLink>.</p>
     </details>
   </div>
 </template>

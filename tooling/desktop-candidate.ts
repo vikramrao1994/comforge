@@ -361,7 +361,7 @@ try {
   console.log(
     `engine: ${JSON.stringify(packages)}, Bun ${Bun.version}, ${process.platform} ${process.arch}`,
   );
-  // The setup plan (issue #241) needs cli 0.32.0: with --published only once Studio pins it.
+  // The setup plan (issue #241) needs cli 0.32.0; an older pin has no such command.
   const setup =
     published &&
     !existsSync(path.join(engine, "node_modules/@comforge/cli/dist/commands/onboarding.js"));
