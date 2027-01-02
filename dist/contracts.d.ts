@@ -47,6 +47,7 @@ export declare const INPUTS: {
     readonly comforge_context: z.ZodObject<{
         repository: z.ZodString;
         task: z.ZodOptional<z.ZodString>;
+        orient: z.ZodOptional<z.ZodBoolean>;
         initiative: z.ZodOptional<z.ZodString>;
         expand: z.ZodOptional<z.ZodArray<z.ZodEnum<{
             delivery: "delivery";

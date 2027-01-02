@@ -140,8 +140,12 @@ export declare const repositoryOf: (b: RepositoryBinding) => {
 /**
  * The configuration at the base branch's remote-tracking ref: what @comforge/cli trusts.
  * The working tree's copy is ignored. It must name the binding's repository.
+ *
+ * `credential`: a token goes where this configuration says, so it has to be established by the CLI's own
+ * rule, and the remote is asked where the clone does not know its default branch. `read`: for documents and
+ * local state, `main` is good enough in such a clone, as it always was.
  */
-export declare function trustedConfig(rt: Runtime, binding: RepositoryBinding): ComforgeConfig;
+export declare function trustedConfig(rt: Runtime, binding: RepositoryBinding, use?: "read" | "credential"): ComforgeConfig;
 /**
  * An allowlisted repository the host serves without a local checkout: GitHub evidence reads
  * only (issue, pull request, pull requests, comments, advisory reviews, artifacts). Lifecycle,

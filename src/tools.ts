@@ -15,13 +15,21 @@ import {
   PACKAGE_VERSION as CLI_VERSION,
   type ComforgeConfig,
   type CredentialProvider,
+  classifyIntent,
   capabilities as cliCapabilities,
   context as cliContext,
   createLifecycleServices,
   createRemoteGovernance,
+  decisionFacts,
+  ghHost,
   type LifecycleServices,
+  type Orientation,
+  type OrientationInput,
+  orient,
+  projectOrientation,
   type RemoteGovernance,
   type Runtime,
+  requirePublicApi,
   reviewProtocol,
   type ServiceResult,
   specificationProtocol,
@@ -99,7 +107,7 @@ export const SERVER_NAME = "comforge-mcp";
  * Reported as `serverInfo.version`. A literal on purpose: a bundler cannot resolve a runtime
  * read of package.json. test/version.test.ts fails when it differs from package.json.
  */
-export const SERVER_VERSION = "0.25.0";
+export const SERVER_VERSION = "0.26.0";
 
 export interface CallContext {
   principal: Principal;
@@ -200,7 +208,10 @@ function readToken(c: CallContext, config: ComforgeConfig): string {
   else if (config.security.credentials.source === "env")
     token = rt.env[config.security.credentials.variable];
   else {
-    const r = rt.run("gh", ["auth", "token"], { cwd: rt.cwd, timeoutMs: 15_000 });
+    const r = rt.run("gh", ["auth", "token", "--hostname", ghHost(config.repository.apiOrigin)], {
+      cwd: rt.cwd,
+      timeoutMs: 15_000,
+    });
     token = r.status === 0 ? r.stdout.trim() : undefined;
   }
   if (!token)
@@ -218,6 +229,8 @@ function readToken(c: CallContext, config: ComforgeConfig): string {
  */
 export const REMOTE_READ_TOOLS: readonly ToolName[] = [
   "comforge_capabilities",
+  // 0.26.0: a task with orient only; what is local to a checkout is reported as unavailable.
+  "comforge_context",
   "comforge_issue",
   "comforge_pr",
   "comforge_prs",
@@ -257,6 +270,11 @@ const GOVERNANCE_COMMAND: Partial<Record<ToolName, RemoteGovernanceCommand>> = {
  */
 async function artifactAccess(c: CallContext, write: boolean): Promise<ArtifactAccess> {
   const { config } = await evidence(c);
+  try {
+    requirePublicApi(config.repository.apiOrigin);
+  } catch (error) {
+    throw new ToolRefusal("config-invalid", (error as Error).message, 2);
+  }
   const repository = `${config.repository.owner}/${config.repository.name}`;
   if (write) {
     if (!config.security.capabilities.includes("artifacts:write"))
@@ -373,6 +391,8 @@ interface Evidence {
   config: ComforgeConfig;
   reads: GitHubEvidence;
   services: EngineeringHost;
+  /** The base revision a checkout-free repository's configuration was confirmed at. */
+  revision?: string;
 }
 
 /**
@@ -440,13 +460,13 @@ async function remoteEvidence(c: CallContext): Promise<Evidence> {
       2,
       { repository: binding.id },
     );
-  return { config, reads: services.evidence, services };
+  return { config, reads: services.evidence, services, revision: snapshot.revision };
 }
 
 async function evidence(c: CallContext): Promise<Evidence> {
   if (c.remote) return remoteEvidence(c);
   const binding = c.binding as RepositoryBinding;
-  const config = trustedConfig(c.rt as Runtime, binding);
+  const config = trustedConfig(c.rt as Runtime, binding, "credential");
   const token = readToken(c, config);
   const services = createEngineeringHost({
     repository: { owner: binding.owner, name: binding.name },
@@ -725,6 +745,14 @@ export const HANDLERS: {
   },
 
   async comforge_context(c, input) {
+    if (input.task !== undefined && input.orient === true) return orientation(c, input.task);
+    if (c.remote)
+      throw new ToolRefusal(
+        "checkout-required",
+        `comforge_context needs a repository checkout, except with task and orient; ${c.remote.id} is served without one`,
+        1,
+        { repository: c.remote.id },
+      );
     if (input.initiative !== undefined) {
       const brief = (services(c) as Partial<LifecycleServices>).brief;
       // The installed @comforge/cli decides the lifecycle; one without the brief cannot answer.
@@ -1540,6 +1568,97 @@ async function dispatchEvents(
     "comforge_dispatch_events",
     `${n} events${data.more === true ? " (more)" : ""}${shrunk ? `; page reduced to ${limit} to fit one result` : ""}${gap ? `; events ${gap.from} to ${gap.to} were dropped by retention` : ""}${ahead ? `; your cursor is past this store (newest ${ahead.newestSeq}): start again without one` : ""}`,
     shrunk ? { ...data, pageSize: limit } : data,
+  );
+}
+
+// --- orientation (0.26.0) ------------------------------------------------------------------------
+
+/**
+ * The CLI's own orientation. With a checkout it is `comforge orient`, with this server's knowledge
+ * source; without one it is the same projection of what the host may show this principal, and every
+ * local fact is named as unavailable instead of guessed.
+ */
+async function orientation(c: CallContext, task: string): Promise<HandlerOutcome> {
+  const { knowledge } = c;
+  const search = knowledge
+    ? async (query: string) =>
+        knowledgeRead(c, "comforge_context", (s) => s.search({ query, limit: 3 }))
+    : null;
+  const tools = c.server.tools;
+  const known = {
+    knowledge: knowledge !== null && knowledge !== undefined,
+    ...(tools.includes("comforge_issue") ? {} : { tracker: false }),
+  };
+  let value: Orientation;
+  if (!c.remote) {
+    const rt = { ...(c.rt as Runtime), cwd: (c.binding as RepositoryBinding).root };
+    try {
+      const r = await orient(rt, { task, surface: "mcp", known, search });
+      value = r.result as unknown as Orientation;
+    } catch (error) {
+      return fromServiceError(toServiceError(error));
+    }
+  } else {
+    const { config, revision } = await remoteEvidence(c);
+    const missing: OrientationInput["missing"] = [
+      {
+        id: "checkout",
+        status: "unavailable",
+        detail: "served without a checkout: no working tree, installed skills or ticket state here",
+        fallback: "comforge orient in a checkout",
+      },
+    ];
+    let facts: OrientationInput["facts"] = [];
+    if (!search)
+      missing.push({
+        id: "knowledge",
+        status: "unavailable",
+        detail: "no decision search is served to you for this repository",
+        fallback: "the repository's documents, with your own reads",
+      });
+    else
+      try {
+        facts = decisionFacts(await search(task.slice(0, 400)));
+      } catch (error) {
+        missing.push({
+          id: "knowledge",
+          status: "unknown",
+          detail: `the search failed: ${error instanceof ToolRefusal ? error.code : "unavailable"}`,
+          fallback: "the repository's documents, with your own reads",
+        });
+      }
+    const mode = config.security.authorization?.mode ?? "refused";
+    value = projectOrientation({
+      surface: "mcp-remote",
+      task,
+      repository: {
+        id: `${config.repository.owner}/${config.repository.name}`,
+        head: null,
+        branch: null,
+        changes: null,
+        base: {
+          ref: `${config.repository.remote}/${config.repository.baseBranch}`,
+          commit: revision ?? null,
+        },
+        setup: null,
+      },
+      intent: classifyIntent(task, undefined, { ...known, state: false }),
+      route: null,
+      permissions: {
+        writes: mode,
+        capabilities: config.security.authorization ? [...config.security.capabilities] : [],
+        source: "the trusted configuration at that commit",
+      },
+      facts,
+      skills: [],
+      initiative: null,
+      missing,
+    });
+  }
+  return success(
+    "comforge_context",
+    `orientation: ${value.task.intent ?? "no class"}; ${value.facts.length} facts, ${value.missing.length} missing`,
+    value as unknown as Record<string, unknown>,
   );
 }
 

@@ -121,7 +121,9 @@ export declare const SERVER_INSTRUCTIONS = "Comforge: this repository's engineer
  * A server's initialization instructions: the intent lines its listed tools support, when not
  * to use it, the repositories, and what it left out. They describe; they never grant anything.
  */
-export declare function instructionsFor(toolset: Toolset | undefined, repositories: readonly string[], tools?: readonly ToolName[], omittedTracker?: readonly ToolName[]): string;
+export declare function instructionsFor(toolset: Toolset | undefined, repositories: readonly string[], tools?: readonly ToolName[], omittedTracker?: readonly ToolName[], 
+/** False: every repository is served without a checkout, so nothing local can be resumed. */
+checkouts?: boolean): string;
 /** The private cache hint for the per-principal listings, or none (the SDK default, ttl 0). */
 export declare function discoveryCacheHints(ttlMs: number | undefined): Partial<Record<"tools/list" | "server/discover", CacheHint>> | undefined;
 /** The comforge server: a new McpServer with exactly the native tools (`registerComforgeTools`). */

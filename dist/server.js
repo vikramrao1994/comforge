@@ -113,7 +113,7 @@ const INTENT_GUIDE = [
     },
     {
         needs: "comforge_context",
-        text: "Resuming an initiative: comforge_context with initiative (state, blockers, next step). Which kind of task this is, and which files and checks it touches: comforge_context with task.",
+        text: "Resuming an initiative: comforge_context with initiative (state, blockers, next step). At the start of an unfamiliar task (its kind, what is known, allowed and missing here, which files, skills and checks): comforge_context with task and orient.",
     },
     {
         needs: "comforge_status",
@@ -146,8 +146,12 @@ const KNOWN_GUIDANCE = "Pass a digest back as known only while you still hold th
  * A server's initialization instructions: the intent lines its listed tools support, when not
  * to use it, the repositories, and what it left out. They describe; they never grant anything.
  */
-export function instructionsFor(toolset, repositories, tools = TOOL_NAMES, omittedTracker = []) {
-    const lines = INTENT_GUIDE.filter((g) => tools.includes(g.needs)).map((g) => g.text);
+export function instructionsFor(toolset, repositories, tools = TOOL_NAMES, omittedTracker = [], 
+/** False: every repository is served without a checkout, so nothing local can be resumed. */
+checkouts = true) {
+    const lines = INTENT_GUIDE.filter((g) => tools.includes(g.needs)).map((g) => g.needs === "comforge_context" && !checkouts
+        ? "At the start of an unfamiliar task: comforge_context with task and orient; local state and files are not visible here."
+        : g.text);
     const digests = tools.includes("comforge_context") || tools.includes("comforge_knowledge_get");
     return [
         SERVER_INSTRUCTIONS,
@@ -207,7 +211,7 @@ export function createComforgeMcpServer(options) {
     const offerDispatch = planned.dispatchRepositories.length > 0 && planned.tools.includes("comforge_dispatch_status");
     const subscribe = offerDispatch && options.transport === "stdio";
     const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }, {
-        instructions: instructionsFor(options.toolset, allowedRepositories(options), planned.tools, planned.omittedTracker),
+        instructions: instructionsFor(options.toolset, allowedRepositories(options), planned.tools, planned.omittedTracker, options.repositories.length > 0),
         ...(cacheHints ? { cacheHints } : {}),
         // A server's tools are fixed when it is built (one principal, one configuration), so it
         // never sends tools/list_changed. Advertising it would invite 2026-07-28 clients to hold a
@@ -321,8 +325,14 @@ function viewsOf(apps, listed) {
 function routeOf(name, shaped) {
     if (name !== "comforge_context" || !("ok" in shaped))
         return null;
-    const intent = shaped.data
-        .intent;
+    const data = shaped.data;
+    const oriented = data.task && typeof data.task === "object" ? data.task : null;
+    const intent = oriented
+        ? {
+            class: oriented.intent ?? null,
+            ...(oriented.confidence ? { confidence: oriented.confidence } : {}),
+        }
+        : data.intent;
     if (!intent)
         return null;
     return intent.class ?? (intent.confidence === "low" ? "ambiguous" : "unclassified");
@@ -509,6 +519,9 @@ export function registerComforgeTools(server, options) {
                         !(REMOTE_GOVERNANCE_TOOLS.includes(name) &&
                             governanceAvailable(options.remote, remote, principal)))
                         throw new ToolRefusal("checkout-required", `${name} needs a repository checkout; ${remote.id} is served without one`, 1, { repository: remote.id });
+                    // An orientation points at decisions only where this principal may search them.
+                    if (name === "comforge_context" && input.orient === true)
+                        knowledge = knowledgeSource(options.knowledge, (remote ?? binding), principal);
                     const rt = forKnowledge || forDispatch
                         ? null
                         : binding
@@ -608,7 +621,7 @@ export function registerComforgeTools(server, options) {
     }
     return {
         tools,
-        instructions: instructionsFor(options.toolset, allowedRepositories(options), tools, omittedTracker),
+        instructions: instructionsFor(options.toolset, allowedRepositories(options), tools, omittedTracker, options.repositories.length > 0),
     };
 }
 /**
